@@ -241,6 +241,22 @@ async function payoutBatchWebhook(payload,env) {
   }
   return asJson({...await reconcilePayoutBatch(env,withdrawalId,batchId,payload.id),recorded:true});
 }
+// Independent wallet/crypto endpoints have their own opt-in, ledger and signature gates.
+// Do not couple their readiness to the PayPal enable switch: the alternatives route is
+// dispatched before any PayPal launch flag is consulted anywhere in this file.
+async function dispatchAlternatives(request,env){
+  const url=new URL(request.url),origin=request.headers.get("origin")||"";
+  const permitted=String(env.IFUND_ALLOWED_ORIGINS||"").split(",").map(x=>x.trim()).filter(Boolean);
+  const cors=permitted.includes(origin)?{"access-control-allow-origin":origin,"vary":"Origin",
+    "access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"Content-Type,Authorization"}:{};
+  const path=url.pathname;
+  if(path.startsWith("/api/payments/alternatives/")) {
+    const response=await handleAlternatePayments(request,env);
+    for(const [k,v] of Object.entries(cors))response.headers.set(k,v);
+    return response;
+  }
+  return null;
+}
 async function executePayout(req,env) {
   // Defense in depth: never permit a provider payout from an internal caller
   // unless the independent execution switch is explicitly enabled.
@@ -724,14 +740,8 @@ export default {
     const cors=permitted.includes(origin)?{"access-control-allow-origin":origin,"vary":"Origin",
       "access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"Content-Type,Authorization"}:{};
     if(request.method==="OPTIONS")return new Response(null,{status:permitted.includes(origin)?204:403,headers:cors});
+    const early=await dispatchAlternatives(request,env);if(early)return early;
     const path=url.pathname;
-    // Independent wallet/crypto endpoints have their own opt-in, ledger and signature gates.
-    // Do not couple their readiness to the PayPal enable switch.
-    if(path.startsWith("/api/payments/alternatives/")) {
-      const response=await handleAlternatePayments(request,env);
-      for(const [k,v] of Object.entries(cors))response.headers.set(k,v);
-      return response;
-    }
     if(path==="/api/payments/health")return asJson({ok:true,service:"ifund-payments",enabled:env.IFUND_PAYMENTS_ENABLED==="true",
       mode:env.IFUND_PAYPAL_MODE||"unset",version:"verified-ledger-v1"},200,cors);
     if(path==="/api/payments/payouts/readiness"&&request.method==="GET"){

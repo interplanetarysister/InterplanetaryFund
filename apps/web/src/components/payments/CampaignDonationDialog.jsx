@@ -4,24 +4,23 @@ import { CreditCard, Loader2, ShieldCheck, LockKeyhole, CircleCheck, HandHeart }
 import { paymentQuoteCents } from "@/lib/paymentQuote";
 import { parseDonationCents } from "@/lib/donationAmount.mjs";
 import GooglePayDonationButton from "./GooglePayDonationButton";
+import AlternativeDonationOptions from "./AlternativeDonationOptions";
 import { authClient } from "@/api/auth";
 import { Link } from "react-router-dom";
 import { isNativeBundle } from "@/lib/nativeApi";
 
 // PayPal-hosted card fields; no cardholder PAN/CVV touches iFund.
 let sdkPromise, sdkClient;
-function loadPayPal(clientId, sandbox=false) {
-  const sdkKey=(sandbox?"sandbox:":"live:")+clientId;
-  if (sdkPromise) return sdkClient === sdkKey ? sdkPromise : Promise.reject(new Error("Reload checkout: account changed"));
-  sdkClient = sdkKey;
+function loadPayPal(clientId) {
+  if (sdkPromise) return sdkClient === clientId ? sdkPromise : Promise.reject(new Error("Reload checkout: account changed"));
+  sdkClient = clientId;
   sdkPromise = new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = "https://www.paypal.com/sdk/js?client-id=" + encodeURIComponent(clientId)
-      + (sandbox?"&components=buttons":"&components=buttons,card-fields,googlepay")
-      + "&currency=USD&intent=capture";
+      + "&components=buttons,card-fields,googlepay&currency=USD&intent=capture";
     script.async = true;
-    script.onload = () => window.paypal?.Buttons ? resolve(window.paypal) : reject(new Error("Secure checkout is unavailable."));
-    script.onerror = () => reject(new Error("Secure checkout is unavailable."));
+    script.onload = () => window.paypal?.Buttons ? resolve(window.paypal) : reject(new Error("PayPal SDK unavailable"));
+    script.onerror = () => reject(new Error("PayPal SDK unavailable"));
     document.head.appendChild(script);
   }).catch(e => { sdkPromise = null; sdkClient = null; throw e; });
   return sdkPromise;
@@ -33,7 +32,7 @@ async function api(path, options={}) {
   if(!response.ok||data.ok===false) {
     if(data.error==="payments_disabled") throw new Error("Campaign checkout is temporarily unavailable. No payment was started.");
     if(data.error==="capture_failed_check_receipt_before_retry") throw new Error("Payment confirmation is delayed. Check your receipt or donation history before attempting another payment.");
-    throw new Error(data.error||"Checkout is temporarily unavailable.");
+    throw new Error(data.error||"Payment API unavailable");
   }
   return data;
 }
@@ -48,15 +47,11 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
   const cardSession=useRef(null), tokens=useRef(new Map()), keys=useRef(new Map()), checkoutTokens=useRef(new Map()), latestPaid=useRef(onPaid);
   useEffect(()=>{latestPaid.current=onPaid;});
   const nativeCheckoutUnavailable = isNativeBundle();
-  // The preview site accepts only isolated PayPal sandbox payments.
-  const sandboxMode = typeof window !== "undefined" &&
-    /^(?:[a-z0-9-]+\.)?interplanetaryfund-migration\.pages\.dev$/.test(window.location.hostname);
-  const mode = sandboxMode ? "sandbox" : "live";
   const checkoutLocked=status==="capturing"||complete;
   const parsedGift=parseDonationCents(amount);
   const gift=parsedGift ?? 0;
   const valid=parsedGift !== null;
-  const tip=valid&&support&&!sandboxMode?Math.round(gift*.10):0;
+  const tip=valid&&support?Math.round(gift*.10):0;
   const quote = valid ? paymentQuoteCents(gift, tip) : null;
   const requestKey=channel=>{
     const key=[campaign?.id,gift,tip,channel].join("|");
@@ -66,15 +61,6 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
   const begin=async channel=>{
     if(!valid||!campaign?.id)throw new Error("Enter a donation of at least $1");
     if(campaign.status!=="active"||campaign.preview_only)throw new Error("This campaign is not accepting donations.");
-    if(sandboxMode){
-      if(tip!==0)throw new Error("Sandbox checkout cannot include platform support.");
-      if(gift>10000)throw new Error("Sandbox test amount must be between $1 and $100.");
-      const result=await api("/api/paypal/sandbox/orders",{method:"POST",
-        body:JSON.stringify({campaign_id:campaign.id,amount_cents:gift})});
-      if(result.mode!=="sandbox"||!result.order_id)
-        throw new Error("Sandbox order could not be verified.");
-      return result.order_id;
-    }
     const key=requestKey(channel);
     let checkoutToken=checkoutTokens.current.get(key);
     if(!checkoutToken){
@@ -94,7 +80,7 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
       payment_channel:channel,request_key:key,checkout_token:checkoutToken,
     })});
     if(!data.id||data.checkout_token!==checkoutToken||data.environment!=="live")
-      throw new Error("This payment needs review. No payment was started or recorded.");
+      throw new Error("Payment checkout requires reconciliation");
     if(!Number.isSafeInteger(data.amount_cents)||
        data.amount_cents!==paymentQuoteCents(gift,tip,channel)?.totalCents)
       throw new Error("The payment charge changed. Do not approve checkout. Please retry.");
@@ -103,20 +89,12 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
   };
   const capture=async data=>{
     const id=data?.orderID,token=tokens.current.get(id);
-    if(!id||(!sandboxMode&&!token))throw new Error("This payment needs review. No payment was confirmed.");
+    if(!id||!token)throw new Error("Unknown payment order");
     setStatus("capturing");
-    if(sandboxMode){
-      const result=await api("/api/paypal/sandbox/capture",{
-        method:"POST",body:JSON.stringify({order_id:id})});
-      if(result.mode!=="sandbox"||result.status!=="captured"||!result.capture_id)
-        throw new Error("Sandbox capture requires reconciliation.");
-      setComplete(true);setStatus("complete");
-      return; // Never credit a test receipt to My Giving or the real donation ledger.
-    }
     const result=await api("/api/payments/capture-order",{
       method:"POST",body:JSON.stringify({order_id:id,checkout_token:token}),
     });
-    if(result.ok!==true||result.status!=="captured"||!result.donation_id)throw new Error("This payment needs review. No payment was confirmed.");
+    if(result.ok!==true||result.status!=="captured"||!result.donation_id)throw new Error("Capture requires reconciliation");
     tokens.current.delete(id);setComplete(true);setStatus("complete");latestPaid.current?.(result);
   };
   useEffect(()=>{
@@ -128,11 +106,10 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
     setError("");setStatus("loading");setEligible(null);
     (async()=>{
       try{
-        const config=await api(sandboxMode?"/api/paypal/sandbox/config":"/api/payments/config");
+        const config=await api("/api/payments/config");
         if(cancelled)return;
-        if(config.environment!==mode||!config.client_id)
-          throw new Error((sandboxMode?"Sandbox test":"Live")+" checkout is unavailable. No payment was started.");
-        const paypal=await loadPayPal(config.client_id,sandboxMode);
+        if(config.environment!=="live"||!config.client_id)throw new Error("Live checkout is unavailable. No payment was started.");
+        const paypal=await loadPayPal(config.client_id);
         if(cancelled)return;
         const onApprove=async data=>{
           try{await capture(data);}catch(e){if(!cancelled){setError(e.message);setStatus("error");}}
@@ -162,7 +139,7 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
           }else if(!cancelled)setEligible(false);
         }else if(!cancelled)setEligible(false);
         if(!cancelled)setStatus("ready");
-      }catch(e){if(!cancelled){setError(e.message||"Secure checkout is unavailable.");setStatus("error");}}
+      }catch(e){if(!cancelled){setError(e.message||"Secure checkout unavailable");setStatus("error");}}
     })();
     return ()=>{
       cancelled=true;
@@ -172,7 +149,7 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
         try{node?.replaceChildren();}catch(_){}
       }
     };
-  },[nativeCheckoutUnavailable,open,campaign?.id,campaign?.status,campaign?.preview_only,gift,tip,valid,sandboxMode,mode]);
+  },[nativeCheckoutUnavailable,open,campaign?.id,campaign?.status,campaign?.preview_only,gift,tip,valid]);
   // Native payment eligibility remains provider- and store-policy gated.
   // Preserve access to financial history while preventing an unusable PayPal
   // iframe or a misleading payment success state inside the native shell.
@@ -182,8 +159,8 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
         <DialogHeader>
           <DialogTitle>Mobile donations are not available yet</DialogTitle>
           <DialogDescription>
-            Donations are not available in this app yet because the required
-            app-store and provider checks are not complete. No payment
+            This app cannot begin or complete a donation until its payment flow
+            has passed the required app-store and provider checks. No payment
             was started or recorded.
           </DialogDescription>
         </DialogHeader>
@@ -209,18 +186,16 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c5d6ee] bg-white px-3 py-1 text-[11px] font-semibold text-[#003087]"><LockKeyhole className="h-3.5 w-3.5" /> Secure checkout by PayPal</span>
         </div>
         <DialogTitle className="pr-9 text-xl font-bold leading-snug text-[#11264b] sm:text-2xl">Support {campaign?.title || "this campaign"}</DialogTitle>
-        <DialogDescription className="text-sm text-slate-600">{sandboxMode
-          ?"SANDBOX TEST ONLY - no real money, donation or withdrawal will be recorded. Use a PayPal sandbox Personal buyer account."
-          :"Review your payment before approving it securely with PayPal. You do not need an iFund account, and you can choose to donate as a guest. PayPal decides whether guests can pay by card. Guest donations are not automatically added to an iFund giving history."}</DialogDescription>
+        <DialogDescription className="text-sm text-slate-600">Give as a guest in a few steps. Use Google Pay when available, enter a card securely, or choose PayPal. No iFund account is required.</DialogDescription>
       </DialogHeader>
       {complete?<div role="status" className="m-5 space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900">
-        <p className="font-bold"><CircleCheck className="mr-2 inline h-5 w-5" />{sandboxMode?"Sandbox capture verified. No real donation was recorded.":"Donation verified with PayPal and recorded. Thank you!"}</p>
-        <p className="text-sm">{sandboxMode?"This is a test receipt only. It is excluded from financial totals and withdrawals.":"If you were signed in, you can find your verified receipt in My Giving. Guest donations are private and are not automatically added to an iFund giving history."}</p>
-        {!sandboxMode&&<Link to="/giving" className="inline-flex min-h-11 items-center rounded-xl border border-emerald-300 bg-white px-4 py-2 text-sm font-bold text-emerald-900 hover:bg-emerald-100">View My Giving</Link>}
+        <p className="font-bold"><CircleCheck className="mr-2 inline h-5 w-5" />Donation verified with PayPal and recorded. Thank you!</p>
+        <p className="text-sm">Signed-in donors can find their verified campaign receipts in My Giving. Guest donations remain private and are not automatically assigned to an account.</p>
+        <Link to="/giving" className="inline-flex min-h-11 items-center rounded-xl border border-emerald-300 bg-white px-4 py-2 text-sm font-bold text-emerald-900 hover:bg-emerald-100">View My Giving</Link>
       </div>:
       <div className="space-y-4 px-5 py-5 sm:px-6">
         <div className="space-y-2">
-          <p className="text-sm font-semibold text-slate-900">Choose your donation</p>
+          <p className="text-sm font-semibold text-slate-900">Choose a one-time donation amount</p>
           <div className="grid grid-cols-4 gap-2">
             {[5,10,25,50].map(value=><button key={value} type="button" disabled={checkoutLocked} aria-pressed={Number(amount)===value}
               className={Number(amount)===value
@@ -229,14 +204,14 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
               onClick={()=>setAmount(String(value))}>{"$"+value}</button>)}
           </div>
         </div>
-        <label className="block text-sm font-semibold text-slate-900">Other amount (USD)
+        <label className="block text-sm font-semibold text-slate-900">Custom amount (USD)
           <input type="text" inputMode="decimal" autoComplete="off" className={field} disabled={checkoutLocked} value={amount} onChange={e=>setAmount(e.target.value)}/>
         </label>
         <label className="flex items-start gap-3 rounded-xl border border-[#dbe6f5] bg-[#f9fbff] px-4 py-4 text-sm text-[#173764]">
-          <input type="checkbox" disabled={checkoutLocked||sandboxMode} className="mt-1 h-4 w-4 accent-cyan-600" checked={!sandboxMode&&support} onChange={e=>setSupport(e.target.checked)}/>
+          <input type="checkbox" disabled={checkoutLocked} className="mt-1 h-4 w-4 accent-cyan-600" checked={support} onChange={e=>setSupport(e.target.checked)}/>
           <span className="font-semibold">Add 10% optional support for Interplanetary Fund <span className="mt-1 block text-xs font-normal text-slate-600">Entirely optional, separate from the campaign donation; unchecked by default.</span></span>
         </label>
-        {valid&&<section aria-label="Your PayPal payment summary" aria-live="polite" className="overflow-hidden rounded-2xl border border-[#c9d9f1] bg-[#f6f9ff] text-sm text-[#183153] shadow-sm">
+        {valid&&<section aria-label="Your donation payment summary" aria-live="polite" className="overflow-hidden rounded-2xl border border-[#c9d9f1] bg-[#f6f9ff] text-sm text-[#183153] shadow-sm">
           <div className="flex items-center justify-between border-b border-[#dce6f5] bg-white px-4 py-3">
             <h3 className="font-bold text-[#003087]">Your payment summary</h3>
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#127549]"><CircleCheck className="h-3.5 w-3.5" /> Reviewed before payment</span>
@@ -244,18 +219,21 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
           <dl className="space-y-2 px-4 py-4">
             <div className="flex justify-between gap-4"><dt>Campaign donation</dt><dd className="font-semibold tabular-nums">{"$"+(gift/100).toFixed(2)}</dd></div>
             <div className="flex justify-between gap-4"><dt>Optional IFund platform support</dt><dd className="font-semibold tabular-nums">{"$"+(tip/100).toFixed(2)}</dd></div>
-            <div className="flex justify-between gap-4"><dt>PayPal processing surcharge</dt><dd className="font-semibold tabular-nums">$0.00</dd></div>
-            <div className="flex justify-between gap-4 border-t border-[#c9d9f1] pt-3 text-base font-extrabold text-[#003087]"><dt>Total you approve in PayPal</dt><dd className="tabular-nums">{"$"+((quote?.totalCents ?? gift+tip)/100).toFixed(2)} USD</dd></div>
+            <div className="flex justify-between gap-4"><dt>Additional payment surcharge</dt><dd className="font-semibold tabular-nums">$0.00</dd></div>
+            <div className="flex justify-between gap-4 border-t border-[#c9d9f1] pt-3 text-base font-extrabold text-[#003087]"><dt>Total to approve at checkout</dt><dd className="tabular-nums">{"$"+((quote?.totalCents ?? gift+tip)/100).toFixed(2)} USD</dd></div>
           </dl>
-          <p className="border-t border-[#dce6f5] bg-white px-4 py-3 text-xs leading-relaxed text-slate-600">IFund covers payment processing costs. The existing 7% IFund platform fee is deducted from the organizer's eligible withdrawal, not charged again to you. PayPal will display the same donation and optional support items for your approval.</p>
+          <p className="border-t border-[#dce6f5] bg-white px-4 py-3 text-xs leading-relaxed text-slate-600">IFund covers payment processing costs. The existing 7% IFund platform fee is deducted from the organizer's eligible withdrawal, not charged again to you. Your selected checkout provider will show the total for approval.</p>
         </section>}
         {!valid?<p className="text-xs text-red-700">Enter a valid USD amount ($1–$1,000,000) with no more than two decimal places.</p>:
-          sandboxMode&&gift>10000?<p role="alert" className="text-xs text-amber-700">Sandbox test payments are limited to $100. Choose a smaller amount.</p>:
           <>
             {status==="loading"&&<p role="status" className="flex items-center gap-2 text-xs"><Loader2 className="h-4 w-4 animate-spin"/> Loading secure checkout…</p>}
+              <GooglePayDonationButton campaignId={campaign?.id} amountCents={quote?.totalCents}
+                enabled={status==="ready"&&!checkoutLocked} begin={begin} capture={capture}/>
+              <AlternativeDonationOptions campaignId={campaign?.id} giftCents={gift}
+                supportCents={tip} enabled={open && !checkoutLocked && valid && campaign?.status==="active" && !campaign?.preview_only}/>
             <section aria-busy={status==="capturing"} className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3" aria-label="Credit or debit card checkout" style={{display:eligible===false?"none":"block"}}>
               <h3 className="flex gap-2 items-center text-sm font-semibold text-slate-900"><CreditCard className="h-4 w-4"/> Credit or debit card</h3>
-              <p className="text-xs text-slate-500">PayPal provides these secure card fields. PayPal decides whether guests can pay by card; you may not need a PayPal account.</p>
+              <p className="text-xs text-slate-500">Enter card details here when available; a PayPal account is not required for eligible hosted card payments. iFund never sees your card number.</p>
               <label className="block text-xs">Name on card<div ref={nameHost} className={field}/></label>
               <label className="block text-xs">Card number<div ref={numberHost} className={field}/></label>
               <div className="grid grid-cols-2 gap-2">
@@ -265,15 +243,13 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
             </section>
             {eligible===false&&<p className="text-xs text-slate-500">Direct card fields are unavailable for this account or device. PayPal may offer guest card checkout.</p>}
             <section aria-label="Payment actions" className="sticky bottom-0 z-10 -mx-5 -mb-5 space-y-3 border-t border-slate-200 bg-white/95 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 shadow-[0_-12px_25px_rgba(15,23,42,0.08)] backdrop-blur-sm sm:-mx-6 sm:px-6">
-              <div className="space-y-1 text-center"><h3 className="text-sm font-bold text-[#003087]">Pay securely with PayPal</h3><p className="text-xs text-slate-600">You will approve {"$"+((quote?.totalCents ?? gift+tip)/100).toFixed(2)} USD before any capture.</p></div>
+              <div className="space-y-1 text-center"><h3 className="text-sm font-bold text-[#003087]">Choose your secure payment method</h3><p className="text-xs text-slate-600">You will approve {"$"+((quote?.totalCents ?? gift+tip)/100).toFixed(2)} USD before any capture. No recurring charge is created.</p></div>
               {eligible===true&&<button type="button" className="min-h-12 w-full rounded-xl bg-[#003087] px-4 font-semibold text-white shadow-sm hover:bg-[#002466] disabled:opacity-50"
                 disabled={status!=="ready"||!eligible}
                 onClick={async()=>{setError("");try{await cardSession.current.submit();}catch(_){setError("Card checkout could not be confirmed. If you approved a payment, check your receipt or donation history before retrying.");}}}>
                 {status==="capturing"?"Verifying donation…":"Pay by debit or credit card"}
               </button>}
-              {!sandboxMode&&<GooglePayDonationButton campaignId={campaign?.id} amountCents={quote?.totalCents}
-                enabled={status==="ready"&&!checkoutLocked} begin={begin} capture={capture}/>}
-              <div ref={paypalHost} aria-label="Eligible PayPal payment buttons" className="min-h-[44px]"/>
+              <div className="space-y-1"><p className="text-xs font-semibold text-slate-700">PayPal wallet (optional)</p><div ref={paypalHost} aria-label="Eligible PayPal payment buttons" className="min-h-[44px]"/></div>
               <p className="flex items-center justify-center gap-2 text-center text-[11px] text-slate-500"><ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#003087]"/> Checkout and card fields securely provided by PayPal. Your payment details are never stored by IFund.</p>
             </section>
           </>}
