@@ -110,7 +110,70 @@ create policy ifund_campaign_documents_storage_delete on storage.objects
       else false end
   );
 
--- Private, agent-consented summary retrieval. Never sends raw files to LLMs.
+-- Enforce limits at Storage ingress, including files whose metadata row has not
+-- yet been registered. A metadata-only quota can be bypassed by orphan uploads.
+-- Serialize all owner uploads on the existing profile row. No client-supplied
+-- size or user id is trusted; unknown finalized size fails closed.
+-- Reserve the full 8 MiB while Storage size metadata is pending. This prevents
+-- concurrent orphan uploads bypassing quotas; final size is checked on UPDATE.
+create or replace function public.ifund_private_document_storage_ingress_guard()
+returns trigger language plpgsql security definer set search_path='' as $storage_guard$
+declare
+  v_owner uuid;
+  v_campaign uuid;
+  v_size bigint;
+  v_total bigint;
+  v_count bigint;
+  v_exclude_id uuid;
+begin
+  -- Guard relocation *out* of this bucket as well as relocation within it.
+  -- Otherwise changing bucket_id to a public bucket bypasses the early return.
+  if tg_op='UPDATE' and old.bucket_id='ifund-campaign-documents' and
+     (new.name is distinct from old.name or new.bucket_id is distinct from old.bucket_id) then
+    raise exception 'Private document object relocation is forbidden' using errcode='23514';
+  end if;
+  if new.bucket_id is distinct from 'ifund-campaign-documents' then return new; end if;
+  if tg_op='UPDATE' and (new.name is distinct from old.name or new.bucket_id is distinct from old.bucket_id) then
+    raise exception 'Private document object relocation is forbidden' using errcode='23514';
+  end if;
+  if new.name !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](pdf|docx|xlsx|txt|md|csv)$' then
+    raise exception 'Invalid private document path' using errcode='23514';
+  end if;
+  v_owner:=split_part(new.name,'/',1)::uuid;
+  v_campaign:=split_part(new.name,'/',2)::uuid;
+  if not public.ifund_owns_campaign_document_context(v_owner,v_campaign) then
+    raise exception 'Verified campaign owner required' using errcode='42501';
+  end if;
+  perform 1 from public.ifund_profiles p where p.id=v_owner for update;
+  if not found then raise exception 'Active owner required' using errcode='42501'; end if;
+  if new.metadata ? 'size' and coalesce(new.metadata->>'size','') !~ '^[0-9]{1,10}$' then
+    raise exception 'Invalid private upload size' using errcode='23514';
+  end if;
+  v_size:=case when coalesce(new.metadata->>'size','') ~ '^[0-9]{1,10}$'
+    then (new.metadata->>'size')::bigint else 8388608 end;
+  if v_size not between 1 and 8388608 then
+    raise exception 'Private document exceeds 8 MB limit' using errcode='23514';
+  end if;
+  -- OLD is unassigned during INSERT. Never dereference OLD.id in a SQL
+  -- predicate even when an OR branch appears to short-circuit it.
+  if tg_op='UPDATE' then v_exclude_id:=old.id; end if;
+  select coalesce(sum(case when coalesce(o.metadata->>'size','') ~ '^[0-9]{1,10}$'
+    then (o.metadata->>'size')::bigint else 8388608 end),0),
+    count(*) filter (where split_part(o.name,'/',2)=v_campaign::text)
+    into v_total,v_count
+    from storage.objects o where o.bucket_id='ifund-campaign-documents'
+      and split_part(o.name,'/',1)=v_owner::text
+      and (v_exclude_id is null or o.id<>v_exclude_id);
+  if v_total+v_size>209715200 or v_count>=15 then
+    raise exception 'Private Storage allowance reached' using errcode='23514';
+  end if;
+  return new;
+end $storage_guard$;
+revoke all on function public.ifund_private_document_storage_ingress_guard() from public,anon,authenticated;
+drop trigger if exists ifund_private_document_storage_ingress on storage.objects;
+create trigger ifund_private_document_storage_ingress before insert or update on storage.objects
+  for each row execute function public.ifund_private_document_storage_ingress_guard();
+
 -- Reads are owner-scoped through RLS, with no privileged bypass.
 create or replace function public.ifund_campaign_agent_document_briefs(p_campaign_id uuid)
 returns jsonb language sql stable security invoker set search_path='' as $$
@@ -170,10 +233,10 @@ begin
       or actual_bytes<>new.file_size then
       raise exception 'Verified private upload size is required' using errcode='23514';
     end if;
-    if coalesce((select sum(d.file_size) from public.ifund_campaign_documents d
-      where d.owner_id=new.owner_id),0)+actual_bytes>209715200 then
-      raise exception 'Private document allowance reached (200 MB per account)' using errcode='23514';
-    end if;
+    -- The Storage ingress trigger already counts every owner object, including
+    -- this newly uploaded file and unregistered orphans. Adding metadata sizes
+    -- here would double-count registered objects and incorrectly cap usage.
+    -- Do not repeat the 200 MiB calculation against this second ledger.
     if (select count(*) from public.ifund_campaign_documents d
       where d.owner_id=new.owner_id and d.campaign_id=new.campaign_id)>=15 then
       raise exception 'Campaign document limit reached' using errcode='23514';

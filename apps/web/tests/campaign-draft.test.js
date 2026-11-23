@@ -17,7 +17,7 @@ const input = {
 const suggestion = (assistance = "assisted") => ({
   titles: ["One", "Two", "Three", "Four", "Five"],
   summaries: ["First summary", "Second summary"],
-  story: "A factual story.",
+  story: "A factual story about the documented community need. ".repeat(22).trim(),
   image_prompt: "A symbolic garden illustration.",
   assistance,
   ai_inference: assistance === "assisted",
@@ -62,7 +62,13 @@ test("draft responses require all five titles, two summaries, story and honest a
     validateDraftSuggestion(suggestion("outline")).assistance,
     "outline",
   );
-  assert.equal(validateDraftSuggestion(suggestion()).story, "A factual story.");
+  assert.equal(validateDraftSuggestion(suggestion()).story.length, suggestion().story.length);
+  assert.throws(() => validateDraftSuggestion({ ...suggestion(), story: "x".repeat(999) }), /incomplete/);
+  assert.equal(validateDraftSuggestion({ ...suggestion(), story: "x".repeat(1000) }).story.length, 1000);
+  assert.equal(validateDraftSuggestion({ ...suggestion(), story: "x".repeat(2500) }).story.length, 2500);
+  assert.throws(() => validateDraftSuggestion({ ...suggestion(), story: "x".repeat(2501) }), /incomplete/);
+  // A free factual outline and manually edited stories are not bound by the AI-only length rule.
+  assert.equal(validateDraftSuggestion(suggestion("outline")).story.length, suggestion("outline").story.length);
 });
 test("no authenticated session means no service request", async () => {
   await assert.rejects(
@@ -92,7 +98,7 @@ test("campaign creation requests the permanent writing service without choosing 
       return Response.json(suggestion());
     },
   });
-  assert.equal(result.story, "A factual story.");
+  assert.equal(result.story, suggestion().story);
   assert.equal(count, 1);
 });
 test("queued writing is not reported as generated content and never automatically retries", async () => {

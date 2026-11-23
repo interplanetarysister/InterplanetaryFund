@@ -1,3 +1,4 @@
+import { handleAlternatePayments } from "./alternateCheckout.mjs";
 // iFund Cloudflare payment API — verified PayPal Orders v2; no browser card data.
 // Live activation requires IFUND_PAYMENTS_ENABLED=true after independent checkout
 // and webhook/ledger verification. Existing secrets remain in Cloudflare Secrets Store.
@@ -486,13 +487,29 @@ async function verifiedSubscriptionSale(env,saleId,subscriptionId,merchantId,all
 }
 async function subscriptionWebhook(payload,env) {
   const kind=String(payload.event_type||"");
-  const id=kind.startsWith("PAYMENT.SALE.")?String(payload.resource?.billing_agreement_id||""):
+  // Refund webhooks identify the refund, not the subscription. Resolve the
+  // billing agreement exclusively from the provider-verified parent sale.
+  let id=kind.startsWith("PAYMENT.SALE.")?String(payload.resource?.billing_agreement_id||""):
     String(payload.resource?.id||"");
-  if(!SUBSCRIPTION_ID.test(id))return asError("subscription_reference_unverified",409);
+
+  // Reject invalid delivery IDs and unavailable atomic ledger before any provider lookup.
   if(!PAYPAL_EVENT_ID.test(String(payload.id||"")))return asError("invalid_paypal_event",400);
   if(kind==="PAYMENT.SALE.REVERSED")return asError("subscription_reversal_event_unverified",409);
   const atomic=await subscriptionAtomicReadiness(env);
   if(!atomic.ready)return asError("subscription_atomic_ledger_unavailable",503);
+
+  if(kind==="PAYMENT.SALE.REFUNDED"){
+    const refundId=payload.resource?.id, parentSaleId=payload.resource?.sale_id;
+    if(!ORDER_ID.test(refundId||"")||!ORDER_ID.test(parentSaleId||"")||
+       refundId===parentSaleId||refundId===payload.id)
+      return asError("subscription_refund_identity_unverified",409);
+    const parentSale=await paypal(env,"/v1/payments/sale/"+encodeURIComponent(parentSaleId));
+    id=String(parentSale?.billing_agreement_id||"");
+    if(parentSale?.id!==parentSaleId||!SUBSCRIPTION_ID.test(id)||
+       (payload.resource?.billing_agreement_id&&payload.resource.billing_agreement_id!==id))
+      return asError("subscription_refund_parent_unverified",409);
+  }
+  if(!SUBSCRIPTION_ID.test(id))return asError("subscription_reference_unverified",409);
   if(kind==="PAYMENT.SALE.COMPLETED"||kind==="PAYMENT.SALE.REFUNDED"){
     const resource=payload.resource,resourceId=resource?.id;
     if(!ORDER_ID.test(resourceId||"")||resourceId===payload.id)
@@ -585,7 +602,8 @@ async function webhook(req,env) {
     const claim=await signLedger(env,"get",{paypal_order_id:orderId});
     if(claim.intent.environment!=="live")return asError("unexpected_payment_environment",409);
     // Reject invalid capture references before any ledger mutation.
-    if(!ORDER_ID.test(payload.id||"")||!ORDER_ID.test(payload.resource?.id||""))
+    if(!PAYPAL_EVENT_ID.test(String(payload.id||""))||!ORDER_ID.test(payload.resource?.id||"")
+      ||payload.id===payload.resource.id)
       return asError("webhook_capture_reference_mismatch",409);
     // Check the signed notification's capture against PayPal's current order
     // BEFORE posting any financial ledger mutation.
@@ -621,7 +639,7 @@ async function webhook(req,env) {
     if(kind==="PAYMENT.CAPTURE.REFUNDED"
       &&(!ORDER_ID.test(refundId||"")||refundId===captureId||refundId===payload.id))
       return asError("capture_refund_identity_unverified",409);
-    if(!ORDER_ID.test(captureId||"")||!ORDER_ID.test(payload.id||"")
+    if(!ORDER_ID.test(captureId||"")||!PAYPAL_EVENT_ID.test(String(payload.id||""))
       ||(linked&&related&&linked!==related)||linkedCaptures.size>1)
       return asError("reversal_reference_missing",409);
     // Supabase requires a verified amount to reject partial or mismatched reversals.
@@ -925,6 +943,13 @@ export default {
       "access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"Content-Type,Authorization"}:{};
     if(request.method==="OPTIONS")return new Response(null,{status:permitted.includes(origin)?204:403,headers:cors});
     const path=url.pathname;
+    // Independent wallet/crypto endpoints have their own opt-in, ledger and signature gates.
+    // Do not couple their readiness to the PayPal enable switch.
+    if(path.startsWith("/api/payments/alternatives/")) {
+      const response=await handleAlternatePayments(request,env);
+      for(const [k,v] of Object.entries(cors))response.headers.set(k,v);
+      return response;
+    }
     if(path==="/api/payments/health")return asJson({ok:true,service:"ifund-payments",enabled:env.IFUND_PAYMENTS_ENABLED==="true",
       mode:env.IFUND_PAYPAL_MODE||"unset",version:"verified-ledger-v1"},200,cors);
     if(path==="/api/payments/payouts/readiness"&&request.method==="GET"){
