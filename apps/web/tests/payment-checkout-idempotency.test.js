@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
 
 const source=readFileSync(new URL("../../../workers/ifund-payments/worker.js",import.meta.url),"utf8")
-  .replace("export default {","globalThis.__worker = {");
+  .replace("export default {","globalThis.__worker = {")
+  .replace(/^import\s[^\r\n]*\r?\n/m,"");
 const campaignId="a48d705e-2118-4464-b97d-605e116d91d2";
 const requestKey="0123456789ABCDEF0123456789ABCDEF";
 const token="ab".repeat(32), orderId="5O190127TN364715T";
@@ -17,6 +18,9 @@ async function harness(enabled=true) {
   const events=[],intents=new Map(),beginData=[];
   let created=0;
   const sandbox={crypto:webcrypto,TextEncoder,URL,Response,Request,atob,btoa,console};
+  // worker.js imports handleAlternatePayments; this classic-script harness must
+  // provide a fail-closed stub for the alternate-payment path (unused by tests).
+  sandbox.handleAlternatePayments=async()=>new Response(JSON.stringify({ok:false,error:"alternate_checkout_unavailable"}),{status:503});
   sandbox.fetch=async (url,opts={})=>{
     const path=String(url);
     if(path.endsWith("/functions/v1/ifund-payment-ledger")){

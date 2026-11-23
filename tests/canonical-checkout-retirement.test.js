@@ -1,9 +1,9 @@
-import test from 'node:test';
+﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { webcrypto } from 'node:crypto';
-const code=readFileSync(new URL('../workers/ifund-payments/worker.js',import.meta.url),'utf8').replace('export default {','globalThis.worker = {');
+const code=readFileSync(new URL('../workers/ifund-payments/worker.js',import.meta.url),'utf8').replace('export default {','globalThis.worker = {').replace(/^import\s[^\r\n]*\r?\n/m,'');
 const origin='https://interplanetaryfund.com';
 const campaign='11111111-1111-4111-8111-111111111111';
 const token='a'.repeat(64);
@@ -24,7 +24,8 @@ async function harness({existing=false,wrongToken=false}={}){
    if(String(url).endsWith('/v2/checkout/orders')&&init.method==='POST')return Response.json({id:'FRESHORDER12345',links:[{rel:'approve',href:'https://untrusted.example/steal'}]});
    throw Error('Unexpected provider operation '+url);
   }};
- vm.runInNewContext(code,sandbox);
+ sandbox.handleAlternatePayments=async()=>Response.json({ok:false,error:'alternate_checkout_unavailable'},{status:503});
+  vm.runInNewContext(code,sandbox);
  const env={IFUND_ALLOWED_ORIGINS:origin,IFUND_PAYMENTS_ENABLED:'true',IFUND_PAYPAL_MODE:'live',IFUND_SUPABASE_URL:'https://db.example.test',PAYPAL_CLIENT_ID:'synthetic',PAYPAL_CLIENT_SECRET:'synthetic',IFUND_PAYMENTS_EDGE_SIGNING_PRIVATE_JWK:JSON.stringify(await webcrypto.subtle.exportKey('jwk',key.privateKey))};
  return {calls,send:(path,body)=>sandbox.worker.fetch(new Request(origin+path,{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(body)}),env)};
 }
@@ -42,3 +43,4 @@ test('a different checkout secret cannot request a provider capture',async()=>{
  const h=await harness({wrongToken:true});const reply=await h.send('/api/payments/capture-order',{order_id:'FRESHORDER12345',checkout_token:token});
  assert.equal(reply.status,403);assert.equal((await reply.json()).error,'checkout_not_authorized');assert.equal(h.calls.filter(x=>x.url.includes('paypal.com')).length,0);
 });
+

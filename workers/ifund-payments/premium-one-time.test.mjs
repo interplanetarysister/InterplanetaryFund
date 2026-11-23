@@ -25,7 +25,9 @@ function harness(order=providerOrder()){
     Response,Request,URL,TextEncoder,TextDecoder,crypto:globalThis.crypto,
     btoa,atob,Date,console
   });
-  vm.runInContext(code.replace("export default {","globalThis.__worker = {"),context);
+  // worker.js imports handleAlternatePayments; provide a fail-closed stub.
+  context.handleAlternatePayments=async()=>new Response(JSON.stringify({ok:false,error:"alternate_checkout_unavailable"}),{status:503});
+  vm.runInContext(code.replace("export default {","globalThis.__worker = {").replace(/^import\s[^\r\n]*\r?\n/m,""),context);
   context.__paypal=async(_env,path,method="GET")=>{
     requests.push({path,method});
     if(method==="GET"&&path.includes("/v2/checkout/orders/"))return order;
