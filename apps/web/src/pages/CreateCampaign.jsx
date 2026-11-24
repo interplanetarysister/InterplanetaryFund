@@ -1,37 +1,45 @@
-import { useEffect, useRef, useState } from "react";
 import AgentAdviceReview from "@/components/agents/AgentAdviceReview";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import CampaignTemplatePreview from "@/components/campaigns/CampaignTemplatePreview";
+import { isTemplateCategory, isTemplateStyle, templateCategory, templateStyle } from "@/lib/campaignTemplates";
+import { useEffect, useRef, useState } from "react";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { authClient } from "@/api/auth";
 import { uploadCampaignCover, validateCoverFile } from "@/api/campaignMedia";
 import { makeDraftRequest, requestCampaignDraft } from "@/api/campaignDraft";
 import { loadCampaignSetup, saveCampaignSetup, campaignSetupPayload } from "@/api/campaignSetup";
 import { WIZARD_STEPS, emptyWizard, restoreWizard, rememberWizard, forgetWizard, importGuestWizard, withStoryVersion } from "@/lib/campaignWizard";
 import AgentFeatureLauncher from "@/components/agents/AgentFeatureLauncher";
-import {rememberPendingCampaignSetup,pendingCampaignSetup,clearPendingCampaignSetup} from "@/lib/campaignCreationRecovery.mjs";
+import { rememberPendingCampaignSetup, pendingCampaignSetup, clearPendingCampaignSetup } from "@/lib/campaignCreationRecovery.mjs";
 import { createOwnerSessionGuard } from "@/lib/ownerSessionGuard";
 import { createCampaignWritingRequests } from "@/lib/campaignWritingRequests";
 import { CAMPAIGN_WRITING_PATHS, guidedCampaignDetails } from "@/lib/campaignWritingPaths";
 import { loadOwnerCampaign, saveOwnerCampaign, isCampaignConflict } from "@/api/ownerCampaigns";
-import { CAMPAIGN_CATEGORIES, TITLE_MAX, SUMMARY_MAX, STORY_MAX, COVER_URL_MAX, validateCampaignForm, publishReadiness } from "@/lib/campaignLifecycle";
+import { CAMPAIGN_CATEGORIES, TITLE_MAX, SUMMARY_MAX, STORY_MAX, COVER_URL_MAX, coverImageUrl, coverIsAI, validateCampaignForm, publishReadiness } from "@/lib/campaignLifecycle";
 import { categoryLabels } from "@/components/campaigns/CampaignCard";
 import MemberAccess from "@/components/auth/MemberAccess";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { restoreBrowserCampaign, restoreWritingBrief, emptyWritingBrief, rememberBrowserCampaign, forgetBrowserCampaign, hasUnclaimedGuestCampaign, importGuestCampaign } from "@/lib/browserCampaignDraft";
 import WritingDraftReview from "@/components/campaigns/WritingDraftReview";
-import PrepublicationGate from "@/components/campaigns/PrepublicationGate";
-import CampaignReadinessScore from "@/components/campaigns/CampaignReadinessScore";
+import CampaignVoiceInput from "@/components/campaigns/CampaignVoiceInput";
+import CampaignVoiceGuide from "@/components/campaigns/CampaignVoiceGuide";
+import CampaignImageChoices from "@/components/campaigns/CampaignImageChoices";
+import PremiumOpportunity from "@/components/subscriptions/PremiumOpportunity";
+import TrialCreationBalance from "@/components/subscriptions/TrialCreationBalance";
+import { SUPPORT_NEEDS, supportNeed } from "@/lib/supportNeeds.mjs";
+import { Target, BookOpen, Rocket } from "lucide-react";
+
 import CampaignLocationFields from "@/components/atlas/CampaignLocationFields";
 import ExternalCampaignHandoff from "@/components/campaigns/ExternalCampaignHandoff";
 import CampaignDocuments from "@/components/campaigns/CampaignDocuments";
 import { usePublicCampaignFundraising } from "@/lib/useFundraisingMode";
+import { linkCampaignToMission, loadMission } from "@/api/missions";
 
 export default function CreateCampaign() {
   const [params] = useSearchParams();
   const draftId = params.get("draft");
-  // The member gate clears private saved text when the account changes.
-  return draftId
-    ? <MemberAccess><NewCampaign draftId={draftId} /></MemberAccess>
-    : <NewCampaign />;
+  if (!draftId && params.get("manual") !== "1" && !params.has("mission") && import.meta.env.VITE_IFUND_WHAT_IF_ENABLED === "enabled")
+    return <Navigate to="/what-if" replace />;
+  return <NewCampaign draftId={draftId} />;
 }
 
 function NewCampaign({ draftId = null }) {
@@ -40,39 +48,64 @@ function NewCampaign({ draftId = null }) {
   // Anonymous Supabase sessions are guests, not durable draft owners.
   // Keep their browser draft eligible for handoff after email verification.
   const ownerId = session.user?.is_anonymous === true || !session.user?.email_confirmed_at ? null : (session.user?.id || null);
-  // Recover an owned campaign row saved before separate setup metadata.
-  let pending=null;
-  if(ownerId&&!draftId){try{pending=pendingCampaignSetup(sessionStorage,ownerId);}catch{}}
-  if(pending)return <MemberAccess><Navigate to={"/create?draft="+encodeURIComponent(pending.campaignId)} replace /></MemberAccess>;
   // Reset all unsaved form and assistant state on account changes, preserving
   // only the explicit guest-to-first-owner handoff in scoped browser storage.
-  return <CampaignComposer key={(draftId || "new") + ":" + (ownerId || "guest")} ownerId={ownerId} memberAccess={Boolean(draftId)} />;
+  const composer=<CampaignComposer key={(draftId || "new") + ":" + (ownerId || "guest")} ownerId={ownerId} memberAccess={Boolean(draftId)} />;
+  // Confirmed members can accept the current agreement before their first save.
+  // Guest drafting remains available; private saved drafts always require access.
+  return ownerId || draftId ? <MemberAccess><CampaignEntry key={(ownerId||"guest")+":"+(draftId||"new")} ownerId={ownerId} draftId={draftId}>{composer}</CampaignEntry></MemberAccess> : composer;
+}
+
+function CampaignEntry({ownerId,draftId,children}){
+  const [recovery]=useState(()=>{try{return ownerId&&!draftId?pendingCampaignSetup(sessionStorage,ownerId):null;}catch{return null;}});
+  return recovery?<Navigate to={"/create?draft="+encodeURIComponent(recovery.campaignId)} replace />:children;
 }
 
 function CampaignComposer({ memberAccess = false, ownerId = null }) {
   const donationsEnabled = usePublicCampaignFundraising();
   const navigate = useNavigate();
+  const location = useLocation();
   const [params] = useSearchParams();
   const draftId = params.get("draft");
+  // A homepage prompt is transient input for this exact editor, never a
+  // separate Mission, payment authorization or permission to publish.
+  const transferredPrompt = !draftId && location.state?.source === "home-what-if" &&
+    typeof location.state.prompt === "string" && location.state.prompt.trim().length <= 1500
+      ? location.state.prompt.trim() : "";
+  const [landingPrompt] = useState(() => {
+    if (!transferredPrompt) return "";
+    try {
+      const existing=restoreBrowserCampaign(sessionStorage,ownerId);
+      const brief=restoreWritingBrief(sessionStorage,ownerId);
+      // Never mix a newly submitted idea into an existing guest or owner draft.
+      if(existing.title||existing.summary||existing.story||
+        brief.details||brief.beneficiary||brief.need) return "";
+    } catch { return ""; }
+    return transferredPrompt;
+  });
+  const missionSourceId = params.get("mission");
+  const validMissionSourceId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(missionSourceId || "");
   const campaignId = useRef(draftId || null);
   const saveLock = useRef(false);
   const wizardSaveStep=useRef(null);
-  const aiReturnStep=useRef(1);
   const headingRef=useRef(null);
-  const pendingFocusRef=useRef(null);
+  const fieldToFocus=useRef(null);
   const storyEditStarted=useRef(false);
   const [wizard,setWizard]=useState(()=>{try{return restoreWizard(sessionStorage,ownerId,draftId);}catch{return emptyWizard();}});
   const [wizardError,setWizardError]=useState("");
   const [progressNotice,setProgressNotice]=useState("");
   const step=wizard.draft_step;
   useEffect(()=>{
-    headingRef.current?.focus();
-    const id=pendingFocusRef.current;
-    if(id){
-      const target=document.getElementById(id);
-      if(target&&target.getClientRects().length){pendingFocusRef.current=null;target.scrollIntoView({block:"center"});target.focus({preventScroll:true});}
-    }
+    if(fieldToFocus.current){
+      const target=document.getElementById(fieldToFocus.current);fieldToFocus.current=null;
+      target?.scrollIntoView({behavior:"smooth",block:"center"});target?.focus({preventScroll:true});
+    }else headingRef.current?.focus();
   },[step]);
+  function focusCampaignField(field){
+    const target=field==="title"?"campaign-title":field==="summary"?"campaign-summary":field==="goal_amount"?"campaign-goal":field==="category"?"campaign-category":field==="cover_image_url"?"campaign-cover-url":"campaign-story";
+    fieldToFocus.current=target;
+    setWizard(previous=>({...previous,draft_step:["title","goal_amount","category","cover_image_url"].includes(field)?0:1}));
+  }
   // Explicit edits, not mount/effect replays, authorize clearing restored text.
   const userEditedDraft = useRef(false);
   const coverUploadLock = useRef(false);
@@ -103,37 +136,23 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
       try {
         const data = await loadOwnerCampaign(authClient(), draftId, ownerScope.current);
         if (data.status !== "draft") {
-          // A completed publication must not trap the owner in a stale recovery
-          // redirect whenever they return to /create.
-          if(ownerId&&pendingCampaignSetup(sessionStorage,ownerId,draftId))
-            clearPendingCampaignSetup(sessionStorage,ownerId,draftId);
+          try{if(ownerId&&pendingCampaignSetup(sessionStorage,ownerId,draftId))clearPendingCampaignSetup(sessionStorage,ownerId,draftId);}catch{/* Keep private recovery untouched if storage cannot be checked. */}
           throw new Error("This campaign is no longer a draft. Open My campaigns to view its current status.");
         }
-        // A failed setup request must not hide an already-saved campaign row.
-        // Only use a local recovery payload that is verified for this owner
-        // AND this exact campaign. Never silently fall back to an empty setup.
-        const localRecovery=ownerId?pendingCampaignSetup(sessionStorage,ownerId,draftId):null;
-        let setup=null;
-        let setupUnavailable=false;
-        try {
-          setup=await loadCampaignSetup(authClient(),draftId,ownerScope.current);
-        } catch (setupError) {
-          if(!localRecovery)throw setupError;
-          setupUnavailable=true;
-        }
+        const setup=await loadCampaignSetup(authClient(),draftId,ownerScope.current);
         if (active && alive.current) {
           invalidateWriting();
-          const restoredSetup=localRecovery?.setup||(setup?campaignSetupPayload(setup,setup.draft_step):emptyWizard());
-          if(localRecovery)setProgressNotice(setupUnavailable
-            ?"Your campaign details are saved. Setup service is unavailable; recovered changes are kept in this tab. Retry Save private draft before leaving."
-            :"Your campaign is saved. Recovered setup changes still need Save private draft to confirm them to your account.");
+          let recovery=null;try{recovery=pendingCampaignSetup(sessionStorage,ownerId,draftId);}catch{/* Account saves remain available without device storage. */}
+          const restoredSetup=recovery?.setup||(setup?campaignSetupPayload({...setup,writing_brief:{...setup.ai_profile?.writing_brief,wizard_version:setup.ai_profile?.writing_brief?.wizard_version===2?2:1}},setup.draft_step):emptyWizard());
+          if(recovery)setProgressNotice("Your campaign is saved. Recovered setup changes still need Save private draft to confirm them to your account.");
           setWizard(restoredSetup);
           const brief=restoredSetup.ai_profile.writing_brief;
           setWritingPath(CAMPAIGN_WRITING_PATHS.some(path=>path.id===brief.writingPath)?brief.writingPath:"write");
           setDraftDetails(brief.details);setDraftBeneficiary(brief.beneficiary);setDraftNeed(brief.need);
+          setSupportType(supportNeed(brief.support_type).id);
           const sections=splitStory(data.story || "");
           storySectionsRef.current=sections;setStorySections(sections);
-          setForm({ title:data.title||"", summary:data.summary||"", story:data.story||"", category:data.category||"community", goal_amount:Number(data.goal_amount)>0 ? String(data.goal_amount) : "", cover_image_url:data.cover_image_url||"", map_opt_in:data.map_opt_in===true, public_location_label:data.public_location_label||"", map_latitude:data.map_latitude===null ? "" : String(data.map_latitude), map_longitude:data.map_longitude===null ? "" : String(data.map_longitude) });
+          setForm({ title:data.title||"", summary:data.summary||"", story:data.story||"", category:data.category||"community", goal_amount:Number(data.goal_amount)>0 ? String(data.goal_amount) : "", cover_image_url:coverImageUrl(data.cover_image_url||""), cover_image_is_ai:restoredSetup.cover_image_is_ai===true||coverIsAI(data.cover_image_url), map_opt_in:data.map_opt_in===true, public_location_label:data.public_location_label||"", map_latitude:data.map_latitude===null ? "" : String(data.map_latitude), map_longitude:data.map_longitude===null ? "" : String(data.map_longitude) });
           setLoadedDraftId(draftId);
           setSaved(data.id);
           setSavedStatus("draft");
@@ -145,10 +164,44 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
   }, [draftId,navigate]);
   const [form, setForm] = useState(() => {
     try {
-      if (!draftId) return restoreBrowserCampaign(sessionStorage, ownerId);
+      if (!draftId) {
+        const restored = restoreBrowserCampaign(sessionStorage, ownerId);
+        if (!landingPrompt || restored.title || restored.summary || restored.story) return restored;
+        // Fill only untouched fields; keep cover, location and donor inputs as-is.
+        return {...restored,
+          title:landingPrompt.split(/[.!?\n]/u)[0].trim().slice(0, TITLE_MAX),
+          summary:landingPrompt.slice(0, SUMMARY_MAX)};
+      }
     } catch { /* session storage unavailable */ }
-    return { title: "", summary: "", story: "", category: "community", goal_amount: "", cover_image_url: "", map_opt_in: false, public_location_label: "", map_latitude: "", map_longitude: "" };
+    return { title: "", summary: "", story: "", category: "community", goal_amount: "", cover_image_url: "", cover_image_is_ai: false, map_opt_in: false, public_location_label: "", map_latitude: "", map_longitude: "" };
   });
+  // A template link chooses a starting category and layout preview for a new
+  // campaign only. It never overwrites restored or typed content, and nothing
+  // is persisted beyond the normal campaign fields.
+  const [previewViewport, setPreviewViewport] = useState("desktop");
+  const templateParam = params.get("template");
+  const [previewStyle] = useState(() => templateStyle(isTemplateStyle(templateParam) ? templateParam : templateCategory(params.get("category")).style).id);
+  useEffect(() => {
+    const requestedCategory = params.get("category");
+    if (draftId || !isTemplateCategory(requestedCategory) || userEditedDraft.current) return;
+    setForm(previous => (previous.title || previous.summary || previous.story)
+      ? previous
+      : { ...previous, category: requestedCategory });
+  }, [draftId, params]);
+  // Pre-fill only an empty new draft, and only with the current owner's private Mission.
+  // User-entered or restored campaign content is never overwritten by a Mission.
+  useEffect(() => {
+    if (!validMissionSourceId || draftId || !ownerId || campaignId.current) return;
+    let active=true;
+    loadMission(authClient(),missionSourceId).then(m=>{
+      if(!active || userEditedDraft.current)return;
+      setForm(previous=>(previous.title||previous.summary||previous.story)
+        ? previous
+        : {...previous,title:m.title.slice(0,150),
+            summary:(m.summary||m.original_prompt).slice(0,600)});
+    }).catch(()=>{/* No foreign or inaccessible Mission data is applied. */});
+    return ()=>{active=false;};
+  },[validMissionSourceId,missionSourceId,draftId,ownerId]);
   const [busy, setBusy] = useState(false);
   const [coverUploading, setCoverUploading] = useState(false);
   const [coverUploadMessage, setCoverUploadMessage] = useState("");
@@ -183,10 +236,6 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
       sessionStorage.getItem("ifund-guest-campaign-v1:owner:" + encodeURIComponent(ownerId || ""));
       sessionStorage.getItem("ifund-guest-campaign-v1:guest");
       sessionStorage.getItem("ifund-guest-campaign-v1");
-      // Probe the wizard namespace as well; a blocked wizard read must not
-      // be interpreted as an absent draft and then overwritten by autosave.
-      sessionStorage.getItem("ifund-campaign-wizard-v1:owner:" + encodeURIComponent(ownerId || "") + ":" + encodeURIComponent(draftId || "new"));
-      sessionStorage.getItem("ifund-campaign-wizard-v1:guest:new");
       return true;
     } catch { return false; }
   });
@@ -195,10 +244,6 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
       sessionStorage.getItem("ifund-guest-campaign-v1:owner:" + encodeURIComponent(ownerId || ""));
       sessionStorage.getItem("ifund-guest-campaign-v1:guest");
       sessionStorage.getItem("ifund-guest-campaign-v1");
-      // Probe the wizard namespace as well; a blocked wizard read must not
-      // be interpreted as an absent draft and then overwritten by autosave.
-      sessionStorage.getItem("ifund-campaign-wizard-v1:owner:" + encodeURIComponent(ownerId || "") + ":" + encodeURIComponent(draftId || "new"));
-      sessionStorage.getItem("ifund-campaign-wizard-v1:guest:new");
       // Reload so draft hydration reruns before autosave can resume.
       window.location.reload();
     } catch {
@@ -207,13 +252,28 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
     }
   }
   const [restoredBrief] = useState(() => {
-    try { return draftId ? emptyWritingBrief() : restoreWritingBrief(sessionStorage, ownerId); }
-    catch { return emptyWritingBrief(); }
+    try {
+      const restored=draftId ? emptyWritingBrief() : restoreWritingBrief(sessionStorage, ownerId);
+      if(!landingPrompt || restored.details || restored.beneficiary || restored.need)return restored;
+      return {...restored,details:landingPrompt};
+    } catch { return landingPrompt ? {...emptyWritingBrief(),details:landingPrompt} : emptyWritingBrief(); }
   });
   const [writingPath, setWritingPath] = useState(restoredBrief.writingPath);
   const [draftDetails, setDraftDetails] = useState(restoredBrief.details);
   const [draftBeneficiary, setDraftBeneficiary] = useState(restoredBrief.beneficiary);
   const [draftNeed, setDraftNeed] = useState(restoredBrief.need);
+  useEffect(()=>{
+    // The first sentence in a user's own words is sufficient to start a draft.
+    // Only seed EMPTY story/summary fields; never overwrite manually edited text.
+    if(step!==1||!draftDetails.trim()||loadingDraft||draftLoadError)return;
+    setForm(previous=>previous.story.trim()?previous:{
+      ...previous,
+      story:draftDetails.trim(),
+      summary:previous.summary||draftDetails.trim().slice(0,SUMMARY_MAX)
+    });
+  },[step,draftDetails,loadingDraft,draftLoadError]);
+
+  const [supportType,setSupportType] = useState(()=>supportNeed(wizard.ai_profile?.writing_brief?.support_type).id);
   const [suggestions, setSuggestions] = useState(null);
   const [suggesting, setSuggesting] = useState(false);
   const [suggestionError, setSuggestionError] = useState("");
@@ -255,9 +315,11 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
     try {
       const result = await requestCampaignDraft(authClient(), { ...input, campaign_id: linkedCampaignId }, { requestId: id });
       writingRequests.current.delete(key);
+      if(result?.ai_inference===true)window.dispatchEvent(new Event("ifund-ai-creation-completed"));
       return result;
     } catch (error) {
       if (error?.code === "new_request_required") writingRequests.current.delete(key);
+      if (error?.code === "queued") window.dispatchEvent(new Event("ifund-ai-creation-completed"));
       throw error;
     }
   }
@@ -329,7 +391,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
       setAutosaveError(stored ? "" : "Automatic draft saving failed. Copy your changes before leaving.");
     } catch { setAutosaveError("Browser storage is unavailable. Copy your changes before leaving."); }
   }, [form, draftId, saved, ownerId, writingPath, draftDetails, draftBeneficiary, draftNeed, privacyDecisionPending, storageReadable]);
-  const disabled = Boolean(!storageReadable || privacyDecisionPending || busy || coverUploading || handoffBusy || loadingDraft || draftLoadError || (draftId && loadedDraftId !== draftId));
+  const disabled = Boolean((!storageReadable&&!draftId) || privacyDecisionPending || busy || coverUploading || handoffBusy || loadingDraft || draftLoadError || (draftId && loadedDraftId !== draftId));
   const readiness = publishReadiness(form);
   function decideGuestDraft(importIt) {
     if (ownerTransitionPending) return; // No consent can bridge two account identities without a remount.
@@ -365,9 +427,8 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
     }
   }
   function retryGuestCopyCleanup(){
-    // This is an explicit user action. Import succeeds only when the owner
-    // copy is byte-for-byte identical to the retained guest draft. Never
-    // discard a new guest's draft or overwrite a subsequently edited owner.
+    // Explicit retry, never an unattended deletion. Only a byte-identical
+    // owner copy can authorize cleanup of its matching guest source.
     if (!ownerId || ownerTransitionPending || disabled) return;
     try {
       const outcome=importGuestCampaign(sessionStorage,ownerId);
@@ -384,22 +445,6 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
       setGuestCopyRetained(true);
       setGuestImportMessage("Browser storage blocked the cleanup attempt. Your account draft was not changed.");
     }
-  }
-  function focusCampaignField(id){
-    const steps={
-      "campaign-title":1,"campaign-goal":1,"campaign-category":1,
-      "campaign-cover":1,"campaign-cover-url":1,
-      "campaign-summary":2,"campaign-story":2,
-      "campaign-sharing-plan":3
-    };
-    if(!Object.hasOwn(steps,id)||disabled)return;
-    pendingFocusRef.current=id;
-    setWizard(previous=>({...previous,draft_step:steps[id]}));
-    // Same-stage clicks do not rerun the step effect.
-    requestAnimationFrame(()=>{
-      const target=document.getElementById(id);
-      if(target&&target.getClientRects().length){pendingFocusRef.current=null;target.scrollIntoView({block:"center"});target.focus({preventScroll:true});}
-    });
   }
   function change(key, value) {
     if(key==="category"||key==="goal_amount")invalidateWriting(true);
@@ -428,7 +473,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
     setter(value);
   }
   function wizardSnapshot(nextStep=step){
-    return campaignSetupPayload({...wizard,writing_brief:{writingPath,details:draftDetails,beneficiary:draftBeneficiary,need:draftNeed}},nextStep);
+    return campaignSetupPayload({...wizard,cover_image_is_ai:form.cover_image_is_ai===true,writing_brief:{wizard_version:2,writingPath,details:draftDetails,beneficiary:draftBeneficiary,need:draftNeed,support_type:supportType}},nextStep);
   }
   function changeWizard(field,value){
     invalidateWriting(true);setSaved("");setProgressNotice("");
@@ -439,7 +484,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
     setWizard(previous=>({...previous,ai_profile:{...previous.ai_profile,[field]:value}}));
   }
   async function advanceWizard(next){
-    if(disabled||saveLock.current||next<0||next>3)return;
+    if(disabled||saveLock.current||!Number.isInteger(next)||next<0||next>2)return;
     if(form.title.trim()&&(ownerId||next>step)){
       wizardSaveStep.current=next;
       try{if(await save("draft")){if(alive.current)setWizard(previous=>({...previous,draft_step:next}));}}
@@ -468,7 +513,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
     try {
       const url = await uploadCampaignCover(authClient(), file);
       if (!alive.current) return;
-      change("cover_image_url", url);
+      applyCampaignFields({cover_image_url:coverImageUrl(url),cover_image_is_ai:false});
       setCoverUploadMessage("Your cover image uploaded. Save this draft or publish to attach it to your campaign.");
     } catch (cause) {
       if (alive.current) setError(cause?.message || "The cover image could not be uploaded. Try a smaller JPG or PNG.");
@@ -517,22 +562,6 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
         setError("Your account changed while editing. Copy any unsaved changes, then reload the campaign editor before saving.");
         return;
       }
-      // New untitled campaigns may be saved locally without weakening server
-      // validation. This remains owner-scoped and explicitly browser-only.
-      if (status === "draft" && !form.title.trim() && !campaignId.current) {
-        const localFormSaved=rememberBrowserCampaign(sessionStorage,ownerId,form,
-          {writingPath,details:draftDetails,beneficiary:draftBeneficiary,need:draftNeed},
-          {allowBlankOverwrite:userEditedDraft.current});
-        const localSetupSaved=rememberWizard(sessionStorage,ownerId,null,
-          wizardSnapshot(wizardSaveStep.current??step));
-        if (!localFormSaved || !localSetupSaved) {
-          setError("Browser-only draft storage is unavailable. No account draft was created; copy your work before leaving.");
-          return false;
-        }
-        setBrowserSaved(true);
-        setProgressNotice("Untitled draft saved in this browser tab only. Add a title to save it to your account.");
-        return true;
-      }
       const problems = validateCampaignForm(form, { publish: status === "active" });
       if (problems.length) { setError(problems[0]); return; }
       const scope=ownerScope.current;
@@ -545,26 +574,31 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
       scope.assertActive();
       campaignId.current = data.id;
       setSaved(data.id);
-      const recoveryStored=rememberPendingCampaignSetup(sessionStorage,ownerId,data.id,setupToSave);
-      if(!recoveryStored)setAutosaveError("Campaign details saved, but setup recovery could not be stored in this browser. Keep this page open until setup saving succeeds.");
+      let recoveryStored=false;try{recoveryStored=rememberPendingCampaignSetup(sessionStorage,ownerId,data.id,setupToSave);}catch{/* Preserve the confirmed account receipt below. */}
+      if(!recoveryStored)setAutosaveError("Campaign data is saved, but setup recovery could not be kept in this browser. Keep this page open until setup saving succeeds.");
       await saveCampaignSetup(client,data.id,setupToSave,setupToSave.draft_step,scope);
+      let missionLinkIssue = "";
+      if (validMissionSourceId) {
+        try { await linkCampaignToMission(client,missionSourceId,data.id); }
+        catch (cause) { missionLinkIssue = cause?.message || "The Mission link could not be confirmed."; }
+      }
       if(status==="active")await saveOwnerCampaign(client,form,{id:data.id,status:"active",expectedStatus:"draft",scope});
       if(!alive.current)return false;
-      setSavedStatus(status);setProgressNotice("Campaign and setup progress saved to your account.");
+      setSavedStatus(status);setProgressNotice(missionLinkIssue
+        ? "Campaign saved, but its Mission association needs attention: "+missionLinkIssue
+        : "Campaign and setup progress saved to your account.");
       storyEditStarted.current=false;
       // A server save succeeded, but local cleanup can fail (disabled storage,
       // malformed legacy data, or a blocked removeItem). Do not report that
       // the browser copy was removed unless cleanup actually succeeded.
       let browserCleanupFailed = false;
       try {
-        // Attempt every scoped cleanup independently. Short-circuiting here
-        // would leave private wizard/recovery data behind when an earlier
-        // browser delete failed.
         const cleared = forgetBrowserCampaign(sessionStorage, ownerId);
         const wizardNewCleared=forgetWizard(sessionStorage,ownerId,null);
         const wizardCampaignCleared=forgetWizard(sessionStorage,ownerId,data.id);
         const recoveryCleared=clearPendingCampaignSetup(sessionStorage,ownerId,data.id);
-        browserCleanupFailed = !cleared||!wizardNewCleared||!wizardCampaignCleared||!recoveryCleared;
+        const wizardCleared=wizardNewCleared&&wizardCampaignCleared&&recoveryCleared;
+        browserCleanupFailed = !cleared||!wizardCleared;
         if (browserCleanupFailed) setAutosaveError("Campaign saved to your account, but an older browser draft could not be cleared. It may contain private information on this device. Review browser storage before using a shared device.");
         else setAutosaveError("");
       } catch {
@@ -586,179 +620,119 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
     }
     finally { saveLock.current = false; if(alive.current)setBusy(false); }
   }
-  const actions = <div className="flex flex-wrap gap-3">
-    <button form="campaign-editor" type="submit" disabled={disabled} className="min-h-12 rounded-xl border border-border px-6 font-semibold disabled:opacity-50">{busy === "draft" ? "Saving…" : "Save private draft"}</button>
-    {step===3&&<button type="button" onClick={() => save("active")} disabled={disabled || !readiness.ready} aria-describedby="campaign-publish-readiness" className="min-h-12 rounded-xl bg-primary px-6 font-semibold text-primary-foreground disabled:opacity-50">{busy === "active" ? "Publishing…" : "Publish campaign"}</button>}
-  </div>;
-  return <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-    <header><h1 ref={headingRef} tabIndex={-1} className="font-display text-3xl font-bold">Create a campaign · {WIZARD_STEPS[step]}</h1><p className="mt-2 text-muted-foreground">Explore the campaign creator without identity verification. Guest drafts stay in this browser. Sign in with a verified email account to save a campaign to your account or publish it.</p><div className="mt-3 flex flex-wrap items-center gap-4"><Link to="/campaigns" className="underline">My campaigns</Link><Link to="/fundraising-partners" className="font-semibold text-primary underline">Use iFund to prepare for another fundraising platform</Link></div></header>
-    <nav aria-label="Three-step campaign creation progress" className="space-y-3">
-      <ol className="grid grid-cols-3 gap-2">{WIZARD_STEPS.slice(1).map((label,index)=><li key={label} aria-current={step===index+1?"step":undefined}><button type="button" disabled={disabled||index+1>step} onClick={()=>advanceWizard(index+1)} className={"min-h-12 w-full rounded-xl border p-2 text-xs sm:p-3 sm:text-sm "+(step===index+1?"border-primary bg-primary/10 font-semibold":"border-border")}>{index+1}. {label}</button></li>)}</ol>
-      <p className="text-xs text-muted-foreground">Three essential steps. Save at any point; untitled drafts stay in this browser until you add a title.</p>
-      <button type="button" disabled={disabled} onClick={()=>{if(step===0)advanceWizard(aiReturnStep.current);else{aiReturnStep.current=step;advanceWizard(0);}}} className="min-h-11 text-sm font-medium text-primary underline underline-offset-4 disabled:opacity-50">{step===0?"Return to campaign editor":"Optional AI preparation and writing preferences"}</button>
-    </nav>
-    <AgentFeatureLauncher campaignId={ownerId?(draftId||saved||campaignId.current):null} disabled={disabled} />
-    {wizardError&&<p role="alert" className="rounded-xl border border-destructive p-4">{wizardError}</p>}
-    {progressNotice&&<p role="status" className="text-sm text-muted-foreground">{progressNotice}</p>}
-    {!storageReadable && <section role="alert" className="rounded-xl border border-destructive p-4 space-y-2">
-      <p>Browser draft storage could not be read. Saving is paused to protect any existing private draft. Copy your work before leaving this page.</p>
-      <button type="button" onClick={retryStorageRead} className="min-h-12 rounded-xl border border-border px-4 font-semibold">Retry browser storage</button>
-    </section>}
-    {guestDecisionPending && <section role="region" aria-label="Guest draft transfer" className="space-y-3 rounded-xl border p-3"><p>A guest campaign draft is stored on this device and may belong to another person. Import it only if it is yours. Existing account drafts will not be overwritten.</p><div className="flex flex-wrap gap-2"><button type="button" className="min-h-11 rounded border px-3" onClick={() => decideGuestDraft(true)}>Import my guest draft</button><button type="button" className="min-h-11 rounded border px-3" onClick={() => decideGuestDraft(false)}>Keep separate</button></div></section>}
-    {guestImportMessage && <section className="space-y-2 rounded-xl border border-border p-3" aria-live="polite">
-      <p className="text-sm break-words">{guestImportMessage}</p>
-      {guestCopyRetained && <button type="button" disabled={disabled || !ownerId} onClick={retryGuestCopyCleanup} className="min-h-11 rounded-lg border border-border px-4 text-sm font-semibold disabled:opacity-50">Retry guest-copy cleanup</button>}
-    </section>}
-    {loadingDraft && <p role="status">Loading your saved draft…</p>}
-    {draftLoadError && <p role="alert" className="text-destructive">{draftLoadError} <Link to="/campaigns" className="underline">My campaigns</Link></p>}
-    <div hidden={step!==0}><ExternalCampaignHandoff form={form} disabled={privacyDecisionPending || loadingDraft || Boolean(draftLoadError) || (draftId && loadedDraftId !== draftId)} /></div>
-    <div hidden={step<2}><CampaignDocuments key={(ownerId||"guest")+":"+(draftId||saved||campaignId.current||"new")} campaignId={draftId||saved||campaignId.current||null} ownerId={ownerId} /></div>
-    <div hidden={step!==2}><WritingDraftReview onBusyChange={setHandoffBusy} ownerId={ownerId} campaignId={draftId || null} disabled={disabled} onApply={copy => { applyCampaignFields(copy); setError(""); }} /></div>
-    <div hidden={step!==2}><AgentAdviceReview ownerId={ownerId} campaignId={draftId||null} currentStory={form.story} disabled={disabled} onBusyChange={setHandoffBusy} onApply={text => change("story",text)}/></div>
-    <section hidden={step!==0&&step!==2} className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-8" aria-label="Campaign writing assistant">
-      <fieldset disabled={disabled} className="space-y-4">
-      <div hidden={step!==0} className="space-y-4">
-      <h2 className="text-xl font-semibold">Your campaign details</h2>
-      <fieldset className="space-y-3">
-        <legend className="font-semibold">What kind of campaign are you creating?</legend>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {CAMPAIGN_WRITING_PATHS.map(path => <label key={path.id} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border p-3 ${writingPath === path.id ? "border-primary bg-primary/10" : "border-border"}`}>
-            <input type="radio" name="writingPath" value={path.id} checked={writingPath === path.id} onChange={() => changeWritingBrief(setWritingPath, path.id)} disabled={busy || loadingDraft} />
-            <span>{path.title}</span>
-          </label>)}
-        </div>
-        <p className="text-sm text-muted-foreground">Choose a starting direction. Generate five title ideas, two short descriptions and one editable story.</p>
-      </fieldset>
-      <p className="text-sm text-muted-foreground">Get writing suggestions, check the facts, and choose what to include in your campaign. Your setup answers, writing preferences and progress are saved privately with your campaign when you save your account draft. Apply the suggestions you want to keep to your campaign title, description, or story before leaving.</p>
-      <label className="block font-semibold">What is your fundraiser about?
-        <textarea rows={4} maxLength={1500} value={draftDetails} disabled={busy || loadingDraft || Boolean(draftLoadError)}
-          onChange={e => changeWritingBrief(setDraftDetails, e.target.value)} placeholder="Describe the situation and how funds would help."
-          className="mt-2 w-full rounded-xl border border-input bg-background p-4" />
-      </label>
-      <label className="block font-semibold">Who benefits? (optional)
-        <input maxLength={100} value={draftBeneficiary} disabled={busy}
-          onChange={e => changeWritingBrief(setDraftBeneficiary, e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-4" />
-      </label>
-      <label className="block font-semibold">What is needed? (optional)
-        <input maxLength={100} value={draftNeed} disabled={busy}
-          onChange={e => changeWritingBrief(setDraftNeed, e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-4" />
-      </label>
-      <label className="block font-semibold">Preferred writing tone<input maxLength={200} value={wizard.ai_profile.tone} onChange={event=>changeWritingPreference("tone",event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-4" placeholder="For example: clear, warm and practical" /></label>
-      <label className="block font-semibold">Facts or wording to preserve<textarea maxLength={2000} rows={4} value={wizard.ai_profile.never_change} onChange={event=>changeWritingPreference("never_change",event.target.value)} className="mt-2 w-full rounded-xl border border-input bg-background p-4" /></label>
-      <p className="text-sm text-muted-foreground">Writing preferences guide proposed copy. They never authorize publishing, messages or financial actions.</p>
-      </div><div hidden={step!==2} className="space-y-4">
-      <h2 className="text-xl font-semibold">Campaign writing assistant</h2>
-      <button type="button" onClick={suggestDraft}
-        disabled={suggesting || busy || loadingDraft || Boolean(draftLoadError) || draftDetails.trim().length < 12}
-        className="min-h-12 rounded-xl border border-border px-6 font-semibold disabled:opacity-50">
-        {suggesting ? "Preparing ideas…" : "Generate campaign ideas"}
-      </button>
-      {suggestionError && <p role="alert" className="text-destructive">{suggestionError} <Link to="/permissions" className="underline">Review AI permissions in My Profile</Link></p>}
-      {writingQueued && <p className="text-sm"><Link to="/agents" className="underline">View saved writing requests</Link></p>}
-      {suggestions && <div aria-label="Campaign ideas" className="space-y-4" role="region">
-        <p role="status" className="text-sm">{suggesting || suggestionError ? (suggestions.assistance === "outline" ? "Your previous basic outline remains available below for review." : "Your previous writing suggestions remain available below for review.") : suggestions.assistance === "outline" ? "A basic outline is ready, using only the facts you supplied. Edit it and choose what to include." : "Writing suggestions are ready. Check the facts and choose which ideas to apply below."}</p>
-        <h3 className="font-semibold">Title ideas</h3>
-        {suggestions.titles.map((v, i) => <div key={i} className="flex flex-wrap items-center justify-between gap-3">
-          <p className="min-w-0 flex-1">{v}</p>
-          <button type="button" className="rounded-xl border border-border px-4 py-2"
-            onClick={() => change("title",v)}>Use title</button>
-        </div>)}
-        <h3 className="font-semibold">Short descriptions</h3>
-        {suggestions.summaries.map((v, i) => <div key={i} className="flex flex-wrap items-center justify-between gap-3">
-          <p className="min-w-0 flex-1">{v}</p>
-          <button type="button" className="rounded-xl border border-border px-4 py-2"
-            onClick={() => change("summary",v)}>Use description</button>
-        </div>)}
-        <h3 className="font-semibold">Story idea</h3>
-        <p className="whitespace-pre-wrap">{suggestions.story}</p>
-        <button type="button" className="rounded-xl border border-border px-4 py-2"
-          onClick={() => change("story",suggestions.story)}>Use story</button>
-        {suggestions.imagePrompt && <details><summary>Suggested illustration concept (no image generated)</summary>
-          <p>{suggestions.imagePrompt}</p>
-        </details>}
-      </div>}
-      {storySections.length>0&&<>
-        <div className="space-y-4" aria-label="Story section editor">
-          <p className="text-sm text-muted-foreground">{suggestions?.assistance === "outline" ? "Edit this basic outline section by section, then apply your edited story below." : "Edit each section separately. Rewriting produces a suggestion for your review and never overwrites other sections."}</p>
-          {storySections.map((part, index) => <div key={index} className="space-y-2 rounded-xl border border-border p-4">
-            <label className="block font-semibold">Section {index + 1}
-              <textarea rows={5} value={part} onChange={e => editSection(index,e.target.value)} className="mt-2 w-full rounded-xl border border-input bg-background p-3" />
-            </label>
-            <button type="button" disabled={suggestions?.assistance === "outline" || regeneratingSection !== -1 || suggesting || busy} onClick={() => regenerateSection(index)} className="rounded-xl border border-border px-4 py-2 disabled:opacity-50">
-              {regeneratingSection === index ? "Generating…" : "Regenerate this section"}
-            </button>
-            {sectionProposals[index] && <div className="space-y-2 rounded-xl border border-primary/30 p-3">
-              <p className="font-semibold">Suggested replacement</p>
-              <p className="whitespace-pre-wrap">{sectionProposals[index]}</p>
-              <button type="button" className="rounded-xl border border-border px-4 py-2" onClick={() => { editSection(index,sectionProposals[index]); setSectionProposals(previous => { const next = {...previous}; delete next[index]; return next; }); }}>Accept</button>
-              <button type="button" className="ml-2 rounded-xl border border-border px-4 py-2" onClick={() => setSectionProposals(previous => { const next = {...previous}; delete next[index]; return next; })}>Discard</button>
+  const stepIcons = [Target, BookOpen, Rocket];
+  const stepNames=["Your idea","Your story","Ready to share"];
+  const fld="mt-2 w-full min-h-12 rounded-2xl border border-white/20 bg-slate-950/60 px-4 py-3 text-base text-white placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300";
+  const btn="min-h-12 rounded-xl border border-white/25 px-4 text-sm font-semibold text-white transition hover:bg-white/10 disabled:opacity-50";
+  const primary="min-h-12 rounded-xl bg-cyan-300 px-5 font-semibold text-slate-950 transition hover:bg-cyan-200 disabled:opacity-50";
+  const next=(target)=>{
+    if(step===0&&target===1&&!form.story.trim()&&draftDetails.trim()){
+      setForm(previous=>previous.story.trim()?previous:{...previous,story:draftDetails.trim(),summary:previous.summary||draftDetails.trim().slice(0,SUMMARY_MAX)});
+    }
+    void advanceWizard(target);
+  };
+  return <main className="mx-auto w-full max-w-3xl px-3 py-4 pb-28 sm:px-6 sm:py-8" aria-label="Campaign creator">
+    <section className={"relative mx-auto w-full max-w-2xl overflow-hidden rounded-[2rem] border border-cyan-300/25 bg-slate-950 text-white shadow-2xl "+(step===2?"ifund-eclipse-moment":"")}
+      style={{backgroundImage:step===2?undefined:"radial-gradient(ellipse at 16% 5%,rgba(23,204,226,.19),transparent 43%),radial-gradient(ellipse at 88% 78%,rgba(178,82,226,.19),transparent 46%),repeating-linear-gradient(110deg,transparent,transparent 74px,rgba(170,210,255,.025) 75px,transparent 76px)"}}>
+      <div className="relative space-y-5 px-5 py-6 sm:px-10 sm:py-10">
+        <header className="space-y-2">
+          <div className="flex items-center justify-between"><p className="text-xs font-semibold uppercase tracking-[.2em] text-cyan-200">What If? · Campaign</p><span className="text-xs text-slate-300">{step+1} / 3</span></div>
+          <h1 ref={headingRef} tabIndex={-1} className="font-display text-2xl font-semibold sm:text-3xl">{stepNames[step]}</h1>
+          <p className="text-sm text-slate-300">{["Tell us a little. We'll help with the rest.","Your words are enough. Add extras only if you want.","Review it, then decide when to publish."][step]}</p>
+          <nav aria-label="Campaign setup progress" className="pt-2"><ol className="grid grid-cols-3 gap-2">{WIZARD_STEPS.map((label,index)=>{const Icon=stepIcons[index];return <li key={label}><button type="button" title={label} aria-label={"Step "+(index+1)+": "+label}
+            aria-current={step===index?"step":undefined} disabled={disabled||index>step} onClick={()=>next(index)}
+            className={"flex min-h-12 w-full items-center justify-center rounded-xl border disabled:opacity-50 "+(step===index?"border-cyan-300 bg-cyan-300/20 text-cyan-100":"border-white/20 bg-white/[.05] text-slate-300")}><Icon size={20}/></button></li>})}</ol></nav>
+        </header>
+        {landingPrompt&&<p role="status" aria-label="Your starting idea" className="text-xs text-cyan-200">Your homepage idea is ready below.</p>}
+        {!landingPrompt&&transferredPrompt&&<p role="status" className="text-xs text-amber-200">An existing draft was found, so your new idea was not merged.</p>}
+        {templateParam&&<p role="status" className="text-xs text-cyan-200">Starting layout: {templateStyle(previewStyle).name}</p>}
+        {wizardError&&<p role="alert" className="text-sm text-amber-200">{wizardError}</p>}
+        {progressNotice&&<p role="status" className="text-xs text-slate-300">{progressNotice}</p>}
+        {!storageReadable&&<div role="alert" className="space-y-2 text-sm"><p>Browser storage is unavailable. Saving is paused to protect your work.</p><button type="button" className={btn} onClick={retryStorageRead}>Retry storage</button></div>}
+        {guestDecisionPending&&<div role="region" aria-label="Guest draft transfer" className="space-y-2 text-sm"><p>A guest draft was found on this device. Import only your own work; existing account drafts will not be overwritten.</p><div className="flex gap-2"><button type="button" className={btn} onClick={()=>decideGuestDraft(true)}>Import</button><button type="button" className={btn} onClick={()=>decideGuestDraft(false)}>Keep separate</button></div></div>}
+        {guestImportMessage&&<div aria-live="polite" className="text-sm"><p>{guestImportMessage}</p>{guestCopyRetained && <button type="button" disabled={disabled||!ownerId} className={btn} onClick={retryGuestCopyCleanup}>Retry cleanup</button>}</div>}
+        {loadingDraft && <p role="status">Loading draft…</p>}
+        {draftLoadError&&<p role="alert" className="text-sm text-amber-200">{draftLoadError} <Link to="/campaigns" className="underline">My campaigns</Link></p>}
+        <form id="campaign-editor" hidden={step===2} onSubmit={event => { event.preventDefault(); save("draft"); }} className="space-y-5">
+          <fieldset disabled={disabled} className="space-y-5">
+            {step===0&&<div className="space-y-5">
+              <label className="block text-sm font-medium">Campaign name<input id="campaign-title" maxLength={TITLE_MAX} value={form.title} onChange={e=>change("title",e.target.value)} placeholder="Give it a short name" className={fld}/></label>
+              <label className="block text-sm font-medium">What are we making possible?<textarea rows={3} maxLength={1500} value={draftDetails} onChange={e=>changeWritingBrief(setDraftDetails,e.target.value)} placeholder="Tell us what you hope to accomplish…" className={fld}/></label>
+              <CampaignVoiceInput value={draftDetails} onChange={value=>changeWritingBrief(setDraftDetails,value)} disabled={disabled}/>
+              <label className="block text-sm font-medium">How much would help? (USD)<input id="campaign-goal" inputMode="decimal" value={form.goal_amount} onChange={e=>change("goal_amount",e.target.value)} placeholder="100" className={fld}/></label>
+              <details className="border-t border-white/10 pt-3"><summary className="cursor-pointer py-2 text-sm text-cyan-100">A little more context (optional)</summary>
+                <div className="mt-3 space-y-4">
+                  <label className="block text-sm">Who or what is this for?<input maxLength={100} value={draftBeneficiary} onChange={e=>changeWritingBrief(setDraftBeneficiary,e.target.value)} className={fld}/></label>
+                  <label className="block text-sm">What resources or help would make this possible?<input maxLength={100} value={draftNeed} onChange={e=>changeWritingBrief(setDraftNeed,e.target.value)} className={fld}/></label>
+                  <label className="block text-sm">Type of support<select id="campaign-support-type" value={supportType} onChange={e=>changeWritingBrief(setSupportType,e.target.value)} className={fld}>{SUPPORT_NEEDS.map(v=><option key={v.id} value={v.id}>{v.label}</option>)}</select></label>
+                  {supportType!=="money"&&<p className="text-xs text-slate-300">For noncash help, <Link to="/what-if" className="underline">create a private Mission</Link> without a cash goal.</p>}
+                  <label className="block text-sm">Category<select id="campaign-category" value={form.category} onChange={e=>change("category",e.target.value)} className={fld}>{CAMPAIGN_CATEGORIES.map(v=><option key={v} value={v}>{categoryLabels[v]||v}</option>)}</select></label>
+                  <label className="block text-sm">What feeling should the story and images convey?<input maxLength={200} value={wizard.ai_profile.tone} onChange={e=>changeWritingPreference("tone",e.target.value)} className={fld}/></label>
+                  <label className="block text-sm">Important facts to preserve<textarea rows={2} maxLength={2000} value={wizard.ai_profile.never_change} onChange={e=>changeWritingPreference("never_change",e.target.value)} className={fld}/></label>
+                  <fieldset><legend className="text-sm">Writing style</legend>{CAMPAIGN_WRITING_PATHS.map(v=><label key={v.id} className="flex min-h-10 items-center gap-2 text-sm"><input type="radio" name="writingPath" checked={writingPath===v.id} onChange={()=>changeWritingBrief(setWritingPath,v.id)}/>{v.title}</label>)}</fieldset>
+                </div>
+              </details>
+              <details className="border-t border-white/10 pt-3"><summary className="cursor-pointer py-2 text-sm text-cyan-100">Talk through it with NEXUS (optional)</summary>
+                <CampaignVoiceGuide supportType={supportType} onDetails={v=>changeWritingBrief(setDraftDetails,v)} onBeneficiary={v=>changeWritingBrief(setDraftBeneficiary,v)}
+                  onNeed={v=>changeWritingBrief(setDraftNeed,v)} onGoal={v=>change("goal_amount",v)} onStory={v=>change("story",v)} onTone={v=>changeWritingPreference("tone",v)} disabled={disabled}/>
+              </details>
+              <details className="border-t border-white/10 pt-3"><summary className="cursor-pointer py-2 text-sm text-cyan-100">Already fundraising somewhere else? (optional)</summary><div className="mt-2 text-slate-900 dark:text-white"><ExternalCampaignHandoff form={form} disabled={disabled}/></div></details>
             </div>}
-          </div>)}
-          {sectionError && <p role="alert">{sectionError}</p>}
-          <button type="button" className="rounded-xl border border-border px-4 py-2" onClick={() => change("story",storySections.join("\n\n"))}>Use edited story sections</button>
-        </div>
-      </>}
-      </div></fieldset>
-    </section>
-    <form hidden={step===0||step===3} id="campaign-editor" onSubmit={event => { event.preventDefault(); save("draft"); }} className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-8">
-      <fieldset disabled={disabled} className="space-y-5">
-      <div hidden={step!==1} className="space-y-5"><label className="block font-semibold">Campaign title<input id="campaign-title" maxLength={TITLE_MAX} value={form.title} onChange={e=>change("title",e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-4" /></label>
-      </div><div hidden={step!==2} className="space-y-5"><label className="block font-semibold">Short description<textarea id="campaign-summary" aria-label="Short description" maxLength={SUMMARY_MAX} rows={3} value={form.summary} onChange={e=>change("summary",e.target.value)} className="mt-2 w-full rounded-xl border border-input bg-background p-4" /></label>
-      <p className="text-sm text-muted-foreground">Write in your own words. No minimum character count, paragraph count, or fixed writing format is required. AI refinements are optional.</p>
-      <label className="block font-semibold">Your story<textarea id="campaign-story" aria-label="Your story" maxLength={STORY_MAX} rows={8} value={form.story} onChange={e=>change("story",e.target.value)} className="mt-2 w-full rounded-xl border border-input bg-background p-4" /></label>
-      </div><div hidden={step!==1} className="space-y-5"><label className="block font-semibold">Category<select id="campaign-category" value={form.category} onChange={e=>change("category",e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-4">{CAMPAIGN_CATEGORIES.map(value => <option key={value} value={value}>{categoryLabels[value] || value}</option>)}</select></label>
-      <label className="block font-semibold">Fundraising goal (USD)<input id="campaign-goal" inputMode="decimal" value={form.goal_amount} onChange={e=>change("goal_amount",e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-4" /></label>
-      <div id="campaign-cover" tabIndex={-1} className="space-y-3 rounded-2xl border border-border p-4" aria-label="Campaign cover image">
-        <div>
-          <h3 className="font-semibold">Campaign cover image (optional)</h3>
-          <p className="mt-1 text-sm text-muted-foreground">Upload a JPG, PNG, WebP or AVIF image up to 5 MB. Uploaded covers are publicly viewable when someone has their link; do not upload private documents or images without permission.</p>
-        </div>
-        <label className="block text-sm font-semibold">Upload your cover
-          <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" disabled={disabled}
-            onChange={event => { const file=event.currentTarget.files?.[0]; event.currentTarget.value=""; if(file) void handleCoverUpload(file); }}
-            className="mt-2 block w-full rounded-xl border border-input bg-background p-3 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-2 file:text-primary-foreground" />
-        </label>
-        {coverUploading && <p role="status" className="text-sm text-blue-700">Uploading cover image securely… Saving and publishing are temporarily disabled.</p>}
-        {coverUploadMessage && <p role="status" className="text-sm text-emerald-700">{coverUploadMessage}</p>}
-        <label className="block text-sm font-semibold">Or paste an image URL
-          <input id="campaign-cover-url" type="url" maxLength={COVER_URL_MAX} value={form.cover_image_url}
-            onChange={event => { change("cover_image_url",event.target.value); setCoverUploadMessage(""); }}
-            className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-4" />
-        </label>
-        {form.cover_image_url && <div className="rounded-xl border border-border p-3">
-          <p className="mb-2 text-xs text-muted-foreground">Cover preview — confirm the image displays before publishing</p>
-          <img src={form.cover_image_url} alt="Campaign cover preview" loading="lazy" className="max-h-56 w-full rounded-lg object-contain" />
+            {step===1&&<div className="space-y-5">
+              <label className="block text-sm font-medium">Your story<textarea id="campaign-story" aria-label="Your story" maxLength={STORY_MAX} rows={5} value={form.story} onChange={e=>change("story",e.target.value)} placeholder="What should supporters know?" className={fld}/></label>
+              <TrialCreationBalance compact />
+              <PremiumOpportunity context="creator" compact />
+              <button type="button" onClick={suggestDraft} disabled={suggesting||busy||loadingDraft||Boolean(draftLoadError)||draftDetails.trim().length<12} className={btn+" w-full"} title="Generate campaign ideas">{suggesting?"Preparing ideas…":"Help me write this with AI"}</button>
+              {suggestionError&&<p role="alert" className="text-sm text-amber-200">{suggestionError} <Link to="/permissions" className="underline">AI permissions</Link></p>}
+              {writingQueued&&<Link to="/agents" className="text-sm underline">View queued writing request</Link>}
+              {suggestions&&<details open className="border-t border-white/10 pt-3"><summary className="cursor-pointer text-sm text-cyan-100">Review AI suggestions</summary><p className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap text-sm">{suggestions.story}</p><button type="button" className={btn} onClick={()=>change("story",suggestions.story)}>Use suggested story</button>
+                <details className="mt-3"><summary className="cursor-pointer text-sm">More titles and descriptions</summary>{suggestions.titles.map((v,i)=><div key={i} className="mt-2 flex items-center gap-2 text-sm"><span className="flex-1">{v}</span><button type="button" className={btn} onClick={()=>change("title",v)}>Use</button></div>)}{suggestions.summaries.map((v,i)=><div key={i} className="mt-2 flex items-center gap-2 text-sm"><span className="flex-1">{v}</span><button type="button" className={btn} onClick={()=>change("summary",v)}>Use</button></div>)}</details>
+              </details>}
+              <details className="border-t border-white/10 pt-3"><summary className="cursor-pointer py-2 text-sm text-cyan-100">Add photo or illustration (optional)</summary>
+                <div id="campaign-cover" className="mt-3 space-y-3">
+                  <label className="block text-sm">Upload your photo<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" disabled={disabled} onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value="";if(file)void handleCoverUpload(file);}} className="mt-2 block w-full rounded-xl border border-white/20 p-3 text-sm"/></label>
+                  {coverUploading&&<p role="status">Uploading photo…</p>}{coverUploadMessage&&<p role="status">{coverUploadMessage}</p>}
+                  <div className="text-slate-900 dark:text-white"><CampaignImageChoices title={form.title} description={(form.summary||form.story||draftDetails).slice(0,900)} onApply={(url,provenance)=>{applyCampaignFields({cover_image_url:coverImageUrl(url),cover_image_is_ai:provenance?.cover_image_is_ai===true});setCoverUploadMessage("Your original iFund illustration is selected. Save your campaign draft to retain the cover.");}} disabled={disabled}/></div>
+                  {form.cover_image_url&&<img src={form.cover_image_url} alt="Campaign cover preview" className="max-h-44 w-full rounded-xl object-contain"/>}
+                  <details><summary className="cursor-pointer text-sm text-cyan-100">Use an image URL instead</summary><input id="campaign-cover-url" type="url" maxLength={COVER_URL_MAX} value={form.cover_image_url} onChange={e=>{const url=e.target.value;applyCampaignFields({cover_image_url:coverImageUrl(url),cover_image_is_ai:coverIsAI(url)});setCoverUploadMessage("");}} className={fld}/></details>
+                </div>
+              </details>
+              <details className="border-t border-white/10 pt-3"><summary className="cursor-pointer py-2 text-sm text-cyan-100">More editing tools (optional)</summary>
+                <div className="mt-3 space-y-4"><label className="block text-sm">Short description<textarea id="campaign-summary" aria-label="Short description" rows={2} maxLength={SUMMARY_MAX} value={form.summary} onChange={e=>change("summary",e.target.value)} className={fld}/></label>
+                  <div className="text-slate-900 dark:text-white"><CampaignDocuments key={(ownerId||"guest")+":"+(draftId||saved||campaignId.current||"new")} campaignId={draftId||saved||campaignId.current||null} ownerId={ownerId}/></div>
+                  <div className="text-slate-900 dark:text-white"><WritingDraftReview onBusyChange={setHandoffBusy} ownerId={ownerId} campaignId={draftId||null} disabled={disabled} onApply={copy=>{applyCampaignFields(copy);setError("");}}/></div>
+                  <div className="text-slate-900 dark:text-white"><AgentAdviceReview ownerId={ownerId} campaignId={draftId||null} currentStory={form.story} disabled={disabled} onBusyChange={setHandoffBusy} onApply={text => change("story",text)}/></div>
+                  {storySections.length>0&&<><details aria-label="Story section editor"><summary className="cursor-pointer text-sm">Story sections</summary>{storySections.map((v,i)=><div key={i} className="mt-2"><textarea rows={3} value={v} onChange={e=>editSection(i,e.target.value)} className={fld}/><button type="button" className={btn} disabled={regeneratingSection!==-1||suggesting||busy} onClick={()=>regenerateSection(i)}>Suggest revision</button>{sectionProposals[i]&&<button type="button" className={btn} onClick={()=>editSection(i,sectionProposals[i])}>Use revision</button>}</div>)}{sectionError&&<p role="alert">{sectionError}</p>}</details></>}
+                  {wizard.story_versions.length>0&&<details><summary>Previous story versions</summary>{wizard.story_versions.map((v,i)=><div key={i} className="mt-2"><p className="max-h-28 overflow-auto whitespace-pre-wrap text-sm">{v.text}</p><button type="button" className={btn} onClick={()=>change("story",v.text)}>Restore</button></div>)}</details>}
+                </div>
+              </details>
+            </div>}
+          </fieldset>
+        </form>
+        {step===2&&<div aria-label="Campaign launch review" className="space-y-4">
+          <div className="rounded-2xl border border-white/15 bg-white/[.06] p-4">{form.cover_image_url&&<img src={form.cover_image_url} alt="Campaign cover" className="mb-3 max-h-44 w-full rounded-xl object-cover"/>}<h2 className="text-xl font-semibold">{form.title||"Your campaign"}</h2><p className="mt-2 text-sm">{form.summary||draftDetails||"Your campaign description"}</p>{Number(form.goal_amount)>0&&<p className="mt-3 text-sm font-semibold text-cyan-200">Goal: {"$"+Number(form.goal_amount).toLocaleString("en-US")}</p>}{form.story&&<details className="mt-3"><summary className="cursor-pointer text-sm text-cyan-100">Read full story</summary><p className="mt-2 whitespace-pre-wrap text-sm">{form.story}</p></details>}</div>
+          <div id="campaign-publish-readiness" aria-live="polite" className="text-sm"><p className="font-semibold">{readiness.ready?"Ready to publish":"Before you publish"}</p>{!readiness.ready&&<ul className="mt-2 list-disc pl-5 text-amber-200">{readiness.missing.map(v=><li key={v}>{v}</li>)}</ul>}</div>
+          <details className="border-t border-white/10 pt-3"><summary className="cursor-pointer py-2 text-sm text-cyan-100">Preview or advanced settings (optional)</summary><div className="mt-3 space-y-4">
+            <div className="flex gap-2"><button type="button" className={btn} onClick={()=>setPreviewViewport("mobile")}>Mobile</button><button type="button" className={btn} onClick={()=>setPreviewViewport("desktop")}>Desktop</button></div>
+            <div className="text-slate-900 dark:text-white"><CampaignTemplatePreview template={previewStyle} category={form.category} content={form} viewport={previewViewport}/></div>
+            <label className="block text-sm">Optional end date<input type="date" value={wizard.end_date||""} onChange={e=>changeWizard("end_date",e.target.value)} className={fld}/></label>
+            <label className="block text-sm">Private location note<input maxLength={160} value={wizard.location} onChange={e=>changeWizard("location",e.target.value)} className={fld}/></label>
+            <div className="text-slate-900 dark:text-white"><CampaignLocationFields form={form} change={change} disabled={disabled}/><AgentFeatureLauncher campaignId={ownerId?(draftId||saved||campaignId.current):null} disabled={disabled}/></div>
+          </div></details>
+          <p className="text-xs text-slate-300">Publishing does not require an AI review or a story-length target. You may improve your campaign afterward in Command Center.</p>
+          <p className="text-xs text-slate-300">{donationsEnabled?"Publishing makes this active campaign eligible for verified PayPal donations.":"Campaign checkout is temporarily unavailable; you can still save and publish."}</p>
         </div>}
+        {error&&<p role="alert" className="text-sm text-amber-200">{error}</p>}
+        {browserSaved&&<p role="status" className="text-xs text-slate-300">Draft saved in this browser tab only. It is not published.</p>}
+        {saved&&!loadingDraft&&!draftLoadError&&<p role="status" className="text-xs text-cyan-200">{savedStatus==="active"?"Campaign published.":"Private draft saved."} <Link className="underline" to={savedStatus==="active"?"/campaign/"+encodeURIComponent(saved):"/create?draft="+encodeURIComponent(saved)}>View saved campaign</Link></p>}
+        {autosaveError && <p role="alert" className="text-xs text-amber-200">{autosaveError}</p>}
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-white/15 pt-4">
+          <button type="button" className={btn} disabled={disabled||step===0} onClick={()=>next(step-1)}>Back</button>
+          {step<2&&<button type="button" className={btn} disabled={disabled} onClick={()=>save("draft")}>Save draft</button>}
+          {step<2&&<button type="button" className={primary} disabled={disabled} onClick={()=>next(step+1)}>Continue</button>}
+          {step===2&&<button type="button" onClick={() => save("active")} className={primary+" flex-1"} disabled={disabled||!readiness.ready} aria-describedby="campaign-publish-readiness">{busy==="active"?"Publishing…":"Publish campaign"}</button>}
+        </footer>
       </div>
-      <label className="block font-semibold">Optional campaign end date<input type="date" value={wizard.end_date||""} onChange={event=>changeWizard("end_date",event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-4" /></label>
-      <label className="block font-semibold">Private location note<input maxLength={160} value={wizard.location} onChange={event=>changeWizard("location",event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-4" /></label>
-      <p className="text-sm text-muted-foreground">This setup note stays private. Public Atlas placement below is a separate choice.</p>
-      <CampaignLocationFields form={form} change={change} disabled={disabled} />
-      </div>
-      </fieldset>
-    </form>
-      {error && <p role="alert" className="text-destructive">{error}</p>}
-      {browserSaved && <p role="status" className="rounded-xl border border-cyan-500/40 p-4">{ownerId?"Untitled draft saved in this browser tab only. It has not been uploaded. Add a title and save to your account before leaving this device.":"Draft saved in this browser tab only. It has not been uploaded or published. Keep this tab open until your account is linked."}</p>}
-      {saved && !loadingDraft && !draftLoadError && <p role="status" className="rounded-xl border border-border p-4">{savedStatus === "active" ? "Campaign published to your account." : "Private draft saved to your account."} <Link to={savedStatus==="active"?`/campaign/${encodeURIComponent(saved)}`:`/create?draft=${encodeURIComponent(saved)}`} className="underline">{savedStatus==="active"?"View published campaign":"Reopen saved draft"}</Link></p>}
-
-    {step===2&&wizard.story_versions.length>0&&<details className="rounded-xl border border-border p-4"><summary>Previous story versions ({wizard.story_versions.length})</summary><ul className="space-y-3 pt-3">{wizard.story_versions.map((version,index)=><li key={index} className="space-y-2"><p className="max-h-40 overflow-auto whitespace-pre-wrap text-sm">{version.text}</p><button type="button" disabled={disabled} onClick={()=>change("story",version.text)} className="min-h-11 rounded-lg border px-3 text-sm">Restore this version</button></li>)}</ul></details>}
-    {step===3&&<section aria-label="Campaign launch review" className="space-y-3 rounded-xl border border-border p-5"><h2 className="text-xl font-semibold">{form.title||"Untitled campaign"}</h2><p>{form.summary||"Add a short description before publishing."}</p><p className="whitespace-pre-wrap">{form.story||"A short explanation of your campaign is needed before publishing; it can be as brief as you like."}</p><p className="text-sm text-muted-foreground">{wizard.end_date?"End date: "+wizard.end_date:"No end date set"}. Private setup details are never published by this review.</p></section>}
-    <div hidden={step!==3}><CampaignReadinessScore form={form} onFocusField={focusCampaignField} /></div>
-    {autosaveError && <div role="alert" className="space-y-2 text-sm text-destructive break-words"><p>{autosaveError}</p>{saved && <Link className="inline-block underline font-semibold" to={savedStatus==="active"?`/campaign/${encodeURIComponent(saved)}`:`/create?draft=${encodeURIComponent(saved)}`}>{savedStatus==="active"?"View published campaign":"Reopen saved draft"}</Link>}</div>}
-    <div hidden={step!==3}><PrepublicationGate form={form} campaignId={draftId || saved || null} onFocusField={focusCampaignField} disabled={disabled} onApply={value=>change("story", value)} onApplyFields={applyCampaignFields} /></div>
-    <section hidden={step!==3} aria-label="Save or publish campaign" className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-8">
-      <div id="campaign-publish-readiness" aria-live="polite">
-        <h2 className="text-xl font-semibold">{readiness.ready ? "Ready to publish" : "Before you publish"}</h2>
-        {readiness.ready ? <p className="mt-2 text-sm text-muted-foreground">Publishing makes your campaign visible on Discover and gives you a public link to share.</p>
-          : <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{readiness.missing.map(item => <li key={item}>{item}</li>)}</ul>}
-      </div>
-      <p className="text-sm text-muted-foreground">{donationsEnabled ? "Publishing makes this active campaign eligible for verified PayPal donations." : "Campaign checkout is temporarily unavailable; you can still save and publish."}</p>
-      {actions}
     </section>
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4">
-      <button type="button" disabled={disabled||step<=1} onClick={()=>advanceWizard(step-1)} className="min-h-12 rounded-xl border border-border px-5 font-semibold disabled:opacity-50">Back</button>
-      {step<3&&<button type="button" disabled={disabled} onClick={()=>advanceWizard(step+1)} className="min-h-12 rounded-xl bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-50">{step===0?"Go to campaign basics":step===1?"Continue to story":"Review and publish"}</button>}
-      {step<3&&<button type="button" disabled={disabled} onClick={()=>save("draft")} className="min-h-12 rounded-xl border border-border px-5 font-semibold">Save private draft</button>}
-    </div>
   </main>;
 }

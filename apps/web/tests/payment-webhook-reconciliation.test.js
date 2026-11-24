@@ -5,7 +5,8 @@ import vm from "node:vm";
 import { webcrypto } from "node:crypto";
 
 const source = readFileSync(new URL("../../../workers/ifund-payments/worker.js", import.meta.url), "utf8")
-  .replace("export default {", "globalThis.__paymentWorker = {");
+  .replace("export default {", "globalThis.__paymentWorker = {")
+  .replace(/^import\s[^\r\n]*\r?\n/m,"");
 
 async function makeHarness(event, { intent = null, providerOrder = null } = {}) {
   const ledger = [];
