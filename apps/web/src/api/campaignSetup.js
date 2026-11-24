@@ -24,7 +24,7 @@ export function campaignSetupPayload(form={},draftStep=0){
     if(value===""||value==null)return null;
     const n=Number(value);if(!Number.isFinite(n)||Math.abs(n)>limit)throw Error("Choose a valid private campaign location.");return n;
   };
-  return {draft_step:Number.isInteger(draftStep)?Math.max(0,Math.min(2,brief.wizard_version===1?(draftStep===3?2:draftStep===2?1:0):draftStep)):0,end_date:endDate,
+  return {draft_step:Number.isInteger(draftStep)?Math.max(0,Math.min(3,brief.wizard_version===1?(draftStep===3?2:draftStep===2?1:0):draftStep)):0,end_date:endDate,
     location:text(form.location,160),location_lat:coordinate(form.location_lat,90),location_lng:coordinate(form.location_lng,180),
     cover_image_is_ai:form.cover_image_is_ai===true,ai_profile:profile,story_versions:versions};
 }
