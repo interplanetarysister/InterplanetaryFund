@@ -18,6 +18,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   COMMITTED_MIGRATIONS,
   actAs,
@@ -57,6 +58,10 @@ const DISASTER_MIGRATIONS = [
   // ifund_disaster_authorize to accept the live 'supabase_vault' extension
   // name. No-op in PGlite (no vault extension at all).
   "supabase/migrations/20261128160000_ifund_disaster_vault_guard.sql",
+  // Notification-type fix: admits 'disaster_checkin' to the
+  // ifund_notifications type check. No-op in PGlite (the table has no repo
+  // DDL); the dedicated test below exercises it against a stand-in.
+  "supabase/migrations/20261128170000_ifund_disaster_notification_type.sql",
 ];
 
 async function fixture() {
@@ -600,6 +605,67 @@ test("promotion draft is visible to the owner in the editorial queue read path",
     const after = await db.query("select * from public.ifund_my_editorial_agent_reviews()");
     assert.equal(after.rows.length, 1);
     assert.equal(after.rows[0].review_status, "acknowledged");
+  } finally {
+    await db.close();
+  }
+});
+
+test("disaster check-in notification type is allowed by ifund_notifications", { skip: SKIP }, async () => {
+  const db = await freshDb(PGlite);
+  try {
+    // Stand-in for the live ifund_notifications table: it has no repo DDL,
+    // so the harness mirrors its live shape — including the five check
+    // constraints as they stood before the fix. The live type list held
+    // only the six legacy types, so the watch's type='disaster_checkin'
+    // insert was rejected (23514) and no check-in could ever land. That
+    // was caught live on 2026-11-28, not by this suite — this test pins
+    // the fix so it cannot regress silently again.
+    await db.exec(`
+      create table public.ifund_notifications (
+        id uuid primary key default gen_random_uuid(),
+        owner_id uuid not null,
+        title text not null,
+        body text,
+        type text not null,
+        link text,
+        canonical_operation_id text,
+        constraint ifund_notifications_body_check check (body is null or length(body) <= 4000),
+        constraint ifund_notifications_canonical_operation_id_check check (canonical_operation_id is null or length(canonical_operation_id) <= 256),
+        constraint ifund_notifications_link_check check (link is null or length(link) <= 512),
+        constraint ifund_notifications_title_check check (length(title) >= 1 and length(title) <= 240),
+        constraint ifund_notifications_type_check check (type = any (array['donation','update','thank_you','announcement','milestone','system']::text[]))
+      );
+    `);
+    // The exact row shape the disaster-watch edge function inserts.
+    const insert = (type) =>
+      db.query(
+        `insert into public.ifund_notifications (owner_id, title, body, type, link, canonical_operation_id)
+         values ($1, 'Disaster check-in: Winter Storm Warning', 'A winter storm warning is active in your campaign area. Do you need emergency assistance?', $2, '/notifications', 'disaster-checkin:v1:campaign-flood-everett')`,
+        [OWNER, type],
+      );
+    // Pre-fix: the watch's type is rejected, exactly as live.
+    await assert.rejects(() => insert("disaster_checkin"), /check constraint/);
+    // Apply the fix migration.
+    const sql = readFileSync(
+      new URL(
+        "../supabase/migrations/20261128170000_ifund_disaster_notification_type.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    await db.exec(sql);
+    // Post-fix: the watch's insert lands, legacy types still land, and an
+    // unknown type is still rejected (the constraint was widened, not dropped).
+    await insert("disaster_checkin");
+    await insert("system");
+    await assert.rejects(() => insert("bogus"), /check constraint/);
+    const { rows } = await db.query(
+      "select type from public.ifund_notifications order by type",
+    );
+    assert.deepEqual(
+      rows.map((r) => r.type),
+      ["disaster_checkin", "system"],
+    );
   } finally {
     await db.close();
   }
