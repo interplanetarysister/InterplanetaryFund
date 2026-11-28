@@ -1,4 +1,4 @@
-import { routeCaptionGeneration } from "../../../../../worker/captionGeneration.js";
+import { routeCaptionGeneration } from "../../../../../../worker/captionGeneration.js";
 
 const SECURE_HEADERS = {
   "Cache-Control": "no-store",
