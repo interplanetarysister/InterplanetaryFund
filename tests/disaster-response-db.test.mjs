@@ -62,6 +62,11 @@ const DISASTER_MIGRATIONS = [
   // ifund_notifications type check. No-op in PGlite (the table has no repo
   // DDL); the dedicated test below exercises it against a stand-in.
   "supabase/migrations/20261128170000_ifund_disaster_notification_type.sql",
+  // Anonymous/authenticated SELECT on the disaster flag columns: Discover
+  // and Campaign Detail select them via PUBLIC_COLUMNS, and the disaster
+  // migration never granted them, so anonymous Discover loads failed live
+  // with 42501. Column-scoped grants only — never whole-table SELECT.
+  "supabase/migrations/20261128180300_ifund_disaster_columns_anon_select.sql",
 ];
 
 async function fixture() {
@@ -666,6 +671,91 @@ test("disaster check-in notification type is allowed by ifund_notifications", { 
       rows.map((r) => r.type),
       ["disaster_checkin", "system"],
     );
+  } finally {
+    await db.close();
+  }
+});
+
+test("anon/authenticated can select the disaster flag columns, not owner_id (Discover regression)", { skip: SKIP }, async () => {
+  // Live regression (2026-11-28): Discover's PUBLIC_COLUMNS select includes
+  // disaster_relief + disaster_relief_since, but the disaster migration
+  // never granted SELECT on them, so every anonymous Discover load failed
+  // with 42501 and the page never loaded. The fix migration grants only
+  // those two columns — never whole-table SELECT, so owner_id stays private.
+  const db = await fixture();
+  try {
+    // Mirror the live column-scoped grant state: the initial migration's
+    // whole-table SELECT is gone live (only per-column grants remain), so
+    // drop it here too — otherwise the assertions below would pass
+    // vacuously through the table grant instead of the column grants.
+    // Ordering matters: in Postgres a table-level REVOKE also removes
+    // column-level grants of the same privilege, so the revoke must come
+    // FIRST and the fix migration is re-applied after it — exactly as live,
+    // where the column grants were granted after the table grant was gone.
+    await db.exec(
+      "revoke select on public.ifund_campaigns from anon, authenticated;",
+    );
+    await db.exec(
+      readFileSync(
+        new URL(
+          "../supabase/migrations/20261128180300_ifund_disaster_columns_anon_select.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    // Scaffolding only: restore SELECT on the only other columns the
+    // Discover-shaped query below touches (id in the select list, status
+    // in the filter) — anon needs a grant on every column the query reads.
+    // The two disaster columns are deliberately NOT granted here: the fix
+    // migration above is the only source of those grants, so the
+    // column_privileges assertion below stays non-vacuous.
+    await db.exec(`
+      grant select (id, status)
+        on table public.ifund_campaigns to anon, authenticated;`);
+    // One active campaign, so the public-read RLS policy admits anon rows.
+    // The prepublication story gate requires a 3,500-char story on publish.
+    await db.query(
+      "update public.ifund_campaigns set status = 'active', story = repeat('Flood relief for Everett. ', 200) where id = $1",
+      [CAMPAIGN],
+    );
+
+    // The grant itself exists for both browser roles on both columns.
+    const { rows } = await db.query(`
+      select grantee, column_name
+      from information_schema.column_privileges
+      where table_schema = 'public' and table_name = 'ifund_campaigns'
+        and column_name in ('disaster_relief', 'disaster_relief_since')
+        and grantee in ('anon', 'authenticated')
+        and privilege_type = 'SELECT'`);
+    assert.deepEqual(
+      rows.map((r) => `${r.grantee}.${r.column_name}`).sort(),
+      [
+        "anon.disaster_relief",
+        "anon.disaster_relief_since",
+        "authenticated.disaster_relief",
+        "authenticated.disaster_relief_since",
+      ],
+    );
+
+    for (const role of ["anon", "authenticated"]) {
+      await actAs(db, role, role === "authenticated" ? OWNER : "");
+      // The exact Discover/Campaign Detail shape: the two flag columns on
+      // an active campaign.
+      const flag = await db.query(
+        `select id, disaster_relief, disaster_relief_since
+         from public.ifund_campaigns where status = 'active'`,
+      );
+      assert.equal(flag.rows.length, 1);
+      assert.equal(flag.rows[0].id, CAMPAIGN);
+      assert.equal(flag.rows[0].disaster_relief, false);
+      // Private columns stay unreadable to both browser roles.
+      await assert.rejects(
+        () => db.query("select owner_id from public.ifund_campaigns"),
+        /permission denied/,
+      );
+      await actAs(db, "postgres");
+    }
   } finally {
     await db.close();
   }
