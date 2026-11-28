@@ -4,10 +4,12 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight, Compass, Sparkles } from "lucide-react";
 import BrandLogo from "@/components/brand/BrandLogo";
 import LegalFooter from "@/components/LegalFooter";
+import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
 
 export default function About() {
   return (
     <div className="ifund-public min-h-dvh bg-background">
+      <CosmicEventBackground event="galaxy" />
       {/* Hero */}
       <section className="ifund-public-hero relative overflow-hidden deep-space">
         <div className="relative px-5 sm:px-8 py-16 sm:py-24 max-w-3xl mx-auto text-center">

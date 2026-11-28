@@ -8,6 +8,7 @@ import MobileBottomNav from "@/components/MobileBottomNav";
 import QuickActions from "@/components/QuickActions";
 import { listActiveCampaigns } from "@/api/publicData";
 import { useAuthSession } from "@/hooks/useAuthSession";
+import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
 
 // Public entry is deliberately focused. The full story lives at /our-story
 // as a standalone page, while the established three-step creator remains at /create.
@@ -32,6 +33,7 @@ export default function Home() {
     navigate("/create?manual=1", { state: { prompt, source: "home-what-if" } });
   }
   return <div className="ifund-public min-h-dvh bg-[#080c18] text-white pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
+    <CosmicEventBackground event="supernova" />
     <QuickActions user={signedIn ? user : null} />
     <MobileBottomNav user={signedIn ? user : null} />
     <div className="relative isolate min-h-[min(850px,100dvh)] overflow-hidden">

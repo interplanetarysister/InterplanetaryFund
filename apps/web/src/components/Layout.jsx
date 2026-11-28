@@ -10,6 +10,8 @@ import LegalFooter from "@/components/LegalFooter";
 import PlatformSupportHostedButton from "@/components/payments/PlatformSupportHostedButton";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import BackToTop from "@/components/BackToTop";
+import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
+import { eventForPath } from "@/lib/cosmicEvents";
 import QuickActions from "@/components/QuickActions";
 import ScrollableNav from "@/components/ScrollableNav";
 import MobileBottomNav from "@/components/MobileBottomNav";
@@ -340,6 +342,7 @@ export default function Layout() {
       <MobileBottomNav user={user} onNavigate={() => setOpen(false)} />
 
       <main data-page-scroll className="ifund-experience ifund-stage flex-1 min-h-0 w-full min-w-0 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-background text-foreground">
+        <CosmicEventBackground event={eventForPath(pathname)} />
         <div className="ifund-workspace-bar hidden md:flex sticky top-0 z-20 items-center justify-between gap-3 px-4 py-3 sm:px-7">
           <div className="flex items-center gap-3 min-w-0">
             <span className="ifund-page-icon" aria-hidden="true"><PageIcon className="w-5 h-5" strokeWidth={1.85} /></span>
@@ -367,7 +370,7 @@ export default function Layout() {
             animate={{ opacity: 1, x: 0 }}
             exit={prefersReducedMotion ? { opacity: 1, x: 0 } : { opacity: 0, x: "100%" }}
             transition={{ duration: prefersReducedMotion ? 0 : 0.25, ease: "easeOut" }}
-            className="w-full min-w-0 max-w-full overflow-x-hidden"
+            className="relative z-10 w-full min-w-0 max-w-full overflow-x-hidden"
           >
             <ErrorBoundary key={pathname}>
               <Outlet />

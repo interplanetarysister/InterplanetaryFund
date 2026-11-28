@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowUpRight, HeartHandshake, Lightbulb, ShieldCheck, Share2 } from "lucide-react";
+import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
 
 // Independent campaign destinations, not claimed partners or authorized integrations.
 // Keep user-managed sharing distinct from API-based publishing.
@@ -11,6 +12,7 @@ const DESTINATIONS = [
 
 export default function FundraisingPartners() {
   return <main className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6">
+    <CosmicEventBackground event="planetary-alignment" />
     <header className="max-w-3xl space-y-4">
       <p className="text-sm font-semibold uppercase tracking-widest text-primary">Grow together</p>
       <h1 className="font-display text-4xl font-black leading-tight">Your cause. Your choice of fundraising platform.</h1>

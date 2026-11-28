@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { safeReturnTo } from "@/lib/safeReturnTo";
 import { authClient } from "@/api/auth";
 import { completeAuthCallback, verifiedAuthUser } from "@/lib/authFlow";
+import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
 export default function ResetPassword() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -61,6 +62,7 @@ export default function ResetPassword() {
   }
   return (
     <main className="ifund-public ifund-auth min-h-dvh px-5 py-12 text-white">
+      <CosmicEventBackground event="lunar-eclipse" />
       <section className="ifund-auth-card mx-auto max-w-md rounded-3xl p-7 sm:p-10">
         <h1 className="text-3xl font-semibold">Choose a new password</h1>
         <p className="mt-3 text-sm text-slate-300">

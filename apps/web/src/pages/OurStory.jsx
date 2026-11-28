@@ -11,6 +11,7 @@ import QuickActions from "@/components/QuickActions";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import useDocumentTitle from "@/hooks/useDocumentTitle";
+import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
 
 // Archived original Base44 hero artwork, bundled locally with Cloudflare Pages.
 // SHA-256 and original source are recorded in public/images/base44-archive/manifest.json.
@@ -50,6 +51,7 @@ export default function OurStory() {
 
   return (
     <div className="ifund-public min-h-dvh bg-background pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
+      <CosmicEventBackground event="nebula" />
       <MobileBottomNav user={isAuthenticated ? user : null} />
       <QuickActions user={isAuthenticated ? user : null} />
       {platformOnlyMode && (

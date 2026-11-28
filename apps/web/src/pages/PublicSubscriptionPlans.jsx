@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { isNativeBundle } from "@/lib/nativeApi";
 import { authClient } from "@/api/auth";
+import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
 
 const PLAN_NAMES = {
   basic: "Interplanetary Fund Premium",
@@ -50,6 +51,7 @@ export default function PublicSubscriptionPlans() {
   const returnTo = encodeURIComponent("/subscriptions");
   const native = isNativeBundle();
   return <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-8">
+    <CosmicEventBackground event="pulsar" />
     <header className="space-y-2">
       <h1 className="text-3xl font-bold">iFund plans</h1>
       <p className="text-muted-foreground">Browse plans without signing in. Paid access is activated only after a verified PayPal subscription payment.</p>

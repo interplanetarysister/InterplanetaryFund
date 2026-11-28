@@ -1,11 +1,13 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import MobileStoreDeleteAccount from "@/mobile/MobileStoreDeleteAccount";
+import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
 
 // Same direct request + status verification on the website and in signed app.
 // Public resource remains accessible without having to reinstall either app.
 export default function DeleteAccount(){
   return <main className="min-h-screen bg-[#091821] px-4 py-10 text-slate-100 sm:px-6">
+    <CosmicEventBackground event="starfield" />
     <div className="mx-auto max-w-3xl space-y-8">
       <header className="space-y-3">
         <Link to="/" className="inline-flex min-h-11 items-center text-emerald-200 underline">

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
 
 export default function StudioPublishedPage() {
   const { slug } = useParams();
@@ -24,6 +25,7 @@ export default function StudioPublishedPage() {
   if (error || !page) return <main className="studio-public-shell"><h1>Page unavailable</h1><p>{error || "This page could not be found."}</p><Link to="/">Return to Interplanetary Fund</Link></main>;
   return (
     <main className="studio-public-shell">
+      <CosmicEventBackground event="nebula" />
       <header className="studio-public-header"><Link to="/">Interplanetary Fund</Link><span>What if?</span></header>
       <article className="studio-public-page">
         <p className="studio-eyebrow">INTERPLANETARY FUND</p>

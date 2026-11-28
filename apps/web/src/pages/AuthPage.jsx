@@ -11,6 +11,7 @@ import { TERMS_VERSION } from "@/lib/legalPolicy";
 import { rememberSignupAgreement, finalizeSignupAgreement, recordLegalAcceptance } from "@/lib/legalAcceptance";
 import { enterGuestMode, payoutIdentity } from "@/lib/guestAccess";
 import { rememberSignupAIChoices, finalizeSignupAIChoices } from "@/lib/signupAIPreferences";
+import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
 
 export default function AuthPage({ mode = "login" }) {
   const navigate = useNavigate();
@@ -38,6 +39,7 @@ export default function AuthPage({ mode = "login" }) {
   const isNativeApp = isNativeBundle();
   const isRegister = mode === "register";
   const isReset = mode === "forgot-password";
+  const cosmicEvent = isRegister ? "nebula" : "lunar-eclipse";
   async function continueAsGuest() {
     // Store-review binaries use truly account-free public browsing. Never
     // create an anonymous Supabase Auth user when someone taps Explore.
@@ -247,6 +249,7 @@ export default function AuthPage({ mode = "login" }) {
   if (isRegister && !legalReviewed) {
     return (
       <main className="ifund-public ifund-auth min-h-dvh px-5 py-12 text-white">
+        <CosmicEventBackground event={cosmicEvent} />
         <div className="mx-auto w-full max-w-xl">
           <Link to="/" className="inline-flex min-h-11 items-center"><BrandLogo size="sm" nameClassName="text-slate-100" /></Link>
           <section className="ifund-auth-card mt-7 rounded-3xl p-6 sm:p-10">
