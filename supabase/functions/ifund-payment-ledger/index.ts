@@ -547,14 +547,19 @@ Deno.serve(async req=>{
       const p=body.data||{};
       const memberId=await resolveVerifiedDonor(p.member_access_token);
       if(!memberId)return fail("Verified member session required",401);
-      // Only the independently price-checked Basic monthly contract is supported here.
-      // Other tiers must remain unavailable until their own provider-backed pricing and webhook acceptance exist.
-      if(p.tier!=="basic"||p.interval!=="monthly")return fail("Subscription tier is not provider-verified",409);
+      // Only the independently price-checked Basic contracts are supported
+      // here: $4.99/mo and $49.99/yr. Other tiers must remain unavailable
+      // until their own provider-backed pricing and webhook acceptance exist.
+      // The amount is checked against the catalog row for that tier/interval,
+      // never assumed: monthly must be 499 cents, annual must be 4999.
+      const expectedAmount=(p.tier==="basic"&&p.interval==="monthly")?499
+        :(p.tier==="basic"&&p.interval==="annual")?4999:null;
+      if(expectedAmount===null)return fail("Subscription tier is not provider-verified",409);
       const plan=await findOne("ifund_subscription_plans?select=*&tier=eq."+encodeURIComponent(p.tier)
         +"&interval=eq."+encodeURIComponent(p.interval));
-      if(!plan||plan.active!==true||plan.currency!=="USD"||plan.amount_cents!==499||
+      if(!plan||plan.active!==true||plan.currency!=="USD"||plan.amount_cents!==expectedAmount||
         !plan.verified_at||!plan.webhook_verified_at||!planId.test(plan.paypal_plan_id||""))
-        return fail("The $4.99 plan requires matching PayPal and webhook verification",409);
+        return fail("The selected Basic plan requires matching PayPal and webhook verification",409);
       const current=await db("ifund_subscription_intents?select=id,status,paypal_subscription_id&member_id=eq."+memberId
         +"&status=in.(initiated,approval_pending,pending,active,past_due)&order=created_at.desc&limit=1");
       if(current.length)return fail("Manage the existing subscription before starting another",409);

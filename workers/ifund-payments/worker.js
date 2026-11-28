@@ -10,6 +10,12 @@ const SUBSCRIPTION_ID = /^I-[A-Z0-9]{10,30}$/;
 const PAYPAL_PLAN_ID = /^P-[A-Z0-9]{20,32}$/;
 const PAYPAL_EVENT_ID = /^WH-[A-Z0-9-]{8,90}$/;
 const BASIC_MONTHLY_PLAN = Object.freeze({tier:"basic",interval:"monthly",amount_cents:499,plan_id:"P-8RG59105D5286480MNMBOKJA"});
+// Owner decision 2026-11-28: Basic annual is $49.99/yr. The PayPal plan is
+// already created live ("Interplanetary Fund Basic Annual", status On) under
+// product "Interplanetary Fund Premium" (subscription-002). Never invent a
+// plan ID; the monthly plan above is untouched.
+const BASIC_ANNUAL_PLAN = Object.freeze({tier:"basic",interval:"annual",amount_cents:4999,plan_id:"P-77828359FT9590437NMFTFLI"});
+const BASIC_PLANS = [BASIC_MONTHLY_PLAN,BASIC_ANNUAL_PLAN];
 // Standalone platform support: one PayPal purchase unit, never a campaign
 // gift. Amount bounds match the campaign gift bounds (min $1.00).
 const PLATFORM_SUPPORT_REFERENCE_ID="ifund-platform-support";
@@ -146,6 +152,14 @@ function exactBasicPlan(plan) {
     cycle?.frequency?.interval_unit==="MONTH"&&Number(cycle?.frequency?.interval_count||1)===1&&
     Number(cycle?.total_cycles)===0&&cycle?.pricing_scheme?.fixed_price?.currency_code==="USD"&&
     cents(cycle?.pricing_scheme?.fixed_price?.value)===BASIC_MONTHLY_PLAN.amount_cents&&
+    typeof plan?.product_id==="string"&&plan.product_id.length>=6);
+}
+function exactBasicAnnualPlan(plan) {
+  const cycle=plan?.billing_cycles?.find(row=>row.tenure_type==="REGULAR");
+  return Boolean(plan?.id===BASIC_ANNUAL_PLAN.plan_id&&plan?.status==="ACTIVE"&&
+    cycle?.frequency?.interval_unit==="YEAR"&&Number(cycle?.frequency?.interval_count||1)===1&&
+    Number(cycle?.total_cycles)===0&&cycle?.pricing_scheme?.fixed_price?.currency_code==="USD"&&
+    cents(cycle?.pricing_scheme?.fixed_price?.value)===BASIC_ANNUAL_PLAN.amount_cents&&
     typeof plan?.product_id==="string"&&plan.product_id.length>=6);
 }
 async function payoutReadiness(env) {
@@ -351,25 +365,35 @@ async function subscriptionAtomicReadiness(env) {
 }
 async function subscriptionReadiness(env) {
   const atomic=await subscriptionAtomicReadiness(env);
-  if(!atomic.ready)return {ready:false,plan_ready:false,webhook_ready:false,atomic_ready:false};
+  if(!atomic.ready)return {ready:false,plan_ready:false,monthly_plan_ready:false,annual_plan_ready:false,webhook_ready:false,atomic_ready:false};
   const webhookId=await getSecret(env.PAYPAL_WEBHOOK_ID);
-  const [plan,hook]=await Promise.all([
+  const [monthlyPlan,annualPlan,hook]=await Promise.all([
     paypal(env,"/v1/billing/plans/"+encodeURIComponent(BASIC_MONTHLY_PLAN.plan_id)).catch(()=>null),
+    paypal(env,"/v1/billing/plans/"+encodeURIComponent(BASIC_ANNUAL_PLAN.plan_id)).catch(()=>null),
     paypal(env,"/v1/notifications/webhooks/"+encodeURIComponent(webhookId)).catch(()=>null),
   ]);
-  const planReady=exactBasicPlan(plan);
+  const monthlyReady=exactBasicPlan(monthlyPlan);
+  const annualReady=exactBasicAnnualPlan(annualPlan);
+  const planReady=monthlyReady&&annualReady;
   const names=new Set(Array.isArray(hook?.event_types)?hook.event_types.map(x=>x?.name):[]);
   const webhookReady=hook?.id===webhookId&&typeof hook?.url==="string"&&
     [...SUBSCRIPTION_EVENTS].every(name=>names.has(name)||names.has("*"));
-  if(planReady){
+  // The webhook is per-merchant, not per-plan, so the same webhook id is
+  // recorded for both plans. Each plan is verified against the live provider
+  // independently; a staged-but-unverified annual plan never activates.
+  for(const [known,providerPlan,ready] of [
+    [BASIC_MONTHLY_PLAN,monthlyPlan,monthlyReady],
+    [BASIC_ANNUAL_PLAN,annualPlan,annualReady],
+  ]){
+    if(!ready)continue;
     await signLedger(env,"subscription_plan_readiness",{
-      tier:BASIC_MONTHLY_PLAN.tier,interval:BASIC_MONTHLY_PLAN.interval,
-      amount_cents:BASIC_MONTHLY_PLAN.amount_cents,paypal_plan_id:BASIC_MONTHLY_PLAN.plan_id,
-      paypal_product_id:plan.product_id,plan_ready:planReady,webhook_ready:webhookReady,
+      tier:known.tier,interval:known.interval,
+      amount_cents:known.amount_cents,paypal_plan_id:known.plan_id,
+      paypal_product_id:providerPlan.product_id,plan_ready:ready,webhook_ready:webhookReady,
       paypal_webhook_id:webhookReady?webhookId:null
     });
   }
-  return {ready:planReady&&webhookReady,plan_ready:planReady,webhook_ready:webhookReady};
+  return {ready:planReady&&webhookReady,plan_ready:planReady,monthly_plan_ready:monthlyReady,annual_plan_ready:annualReady,webhook_ready:webhookReady};
 }
 async function reconcileSubscription(env,subscriptionReference,token="",financial=null) {
   const atomic=await subscriptionAtomicReadiness(env);
@@ -399,7 +423,9 @@ async function subscriptionPlans(env) {
   const catalog=await signLedger(env,"subscription_plans",{});
   return {ok:true,readiness,plans:(catalog.plans||[]).map(row=>({
     tier:row.tier,interval:row.interval,amount_cents:row.amount_cents,currency:row.currency,
-    available:Boolean(readiness.ready&&row.active&&row.verified_at&&row.tier===BASIC_MONTHLY_PLAN.tier&&row.interval===BASIC_MONTHLY_PLAN.interval&&row.paypal_plan_id===BASIC_MONTHLY_PLAN.plan_id&&Number(row.amount_cents)===BASIC_MONTHLY_PLAN.amount_cents&&row.currency==="USD"),
+    available:Boolean(readiness.ready&&row.active&&row.verified_at&&row.currency==="USD"&&
+      BASIC_PLANS.some(known=>row.tier===known.tier&&row.interval===known.interval&&
+        row.paypal_plan_id===known.plan_id&&Number(row.amount_cents)===known.amount_cents)),
     verified:Boolean(row.active&&row.verified_at)
   }))};
 }
@@ -407,7 +433,11 @@ async function startSubscription(req,env,origin) {
   const token=memberToken(req);
   if(!token)return asError("sign_in_required",401);
   const body=await readBody(req);
-  if(body.tier!=="basic"||body.interval!=="monthly")return asError("subscription_plan_unavailable",409);
+  // Only the two provider-verified Basic contracts are enrollable: $4.99/mo
+  // and $49.99/yr. Every other tier/interval stays unavailable until its own
+  // provider-backed pricing and webhook acceptance exist.
+  const knownPlan=BASIC_PLANS.some(known=>body.tier===known.tier&&body.interval===known.interval);
+  if(!knownPlan)return asError("subscription_plan_unavailable",409);
   const readiness=await subscriptionReadiness(env);
   if(!readiness.ready)return asError("subscription_billing_not_ready",503);
   const intent=await signLedger(env,"subscription_begin",{
@@ -1224,8 +1254,9 @@ export default {
         return asJson({ok:true,live:false,plan_ready:false,webhook_ready:false,atomic_ready:false},200,cors);
       try{
         const webhookId=await getSecret(env.PAYPAL_WEBHOOK_ID);
-        const [plan,hook,atomic]=await Promise.all([
+        const [monthlyPlan,annualPlan,hook,atomic]=await Promise.all([
           paypal(env,"/v1/billing/plans/"+encodeURIComponent(BASIC_MONTHLY_PLAN.plan_id)).catch(()=>null),
+          paypal(env,"/v1/billing/plans/"+encodeURIComponent(BASIC_ANNUAL_PLAN.plan_id)).catch(()=>null),
           webhookId?paypal(env,"/v1/notifications/webhooks/"+encodeURIComponent(webhookId)).catch(()=>null):null,
           subscriptionAtomicReadiness(env)
         ]);
@@ -1233,9 +1264,13 @@ export default {
         const webhookReady=Boolean(webhookId&&hook?.id===webhookId&&
           typeof hook?.url==="string"&&
           [...SUBSCRIPTION_EVENTS].every(name=>names.has(name)||names.has("*")));
-        return asJson({ok:true,live:true,plan_ready:exactBasicPlan(plan),
+        const monthlyPlanReady=exactBasicPlan(monthlyPlan);
+        const annualPlanReady=exactBasicAnnualPlan(annualPlan);
+        const planReady=monthlyPlanReady&&annualPlanReady;
+        return asJson({ok:true,live:true,plan_ready:planReady,
+          monthly_plan_ready:monthlyPlanReady,annual_plan_ready:annualPlanReady,
           webhook_ready:webhookReady,atomic_ready:atomic.ready===true,
-          purchase_ready:exactBasicPlan(plan)&&webhookReady&&atomic.ready===true},200,cors);
+          purchase_ready:planReady&&webhookReady&&atomic.ready===true},200,cors);
       }catch(_){return asJson({ok:false,error:"subscription_provider_readiness_unavailable"},503,cors)}
     }
     if(path==="/api/payments/subscriptions/plans"&&request.method==="GET"){
