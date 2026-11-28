@@ -2,12 +2,14 @@ import React from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Compass, House, LifeBuoy, ArrowUpRight } from "lucide-react";
 import BrandLogo from "@/components/brand/BrandLogo";
+import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
 
 // A useful recovery page, not a dead-end or a developer/agent instruction.
 export default function PageNotFound() {
   const { pathname } = useLocation();
   return (
     <main className="ifund-public ifund-auth min-h-dvh flex items-center justify-center px-5 py-12 text-white">
+      <CosmicEventBackground event="starfield" />
       <div className="w-full max-w-xl">
         <Link to="/" className="inline-flex items-center rounded-xl py-2" aria-label="Return to Interplanetary Fund">
           <BrandLogo size="sm" nameClassName="text-slate-100" />

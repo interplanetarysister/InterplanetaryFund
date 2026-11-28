@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Mail, MessageSquare } from "lucide-react";
 import BrandLogo from "@/components/brand/BrandLogo";
 import LegalFooter from "@/components/LegalFooter";
+import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
 
 const CONTACT_EMAIL = "hello@interplanetaryfund.com";
 
@@ -10,6 +11,7 @@ const CONTACT_EMAIL = "hello@interplanetaryfund.com";
 // Until an independently verified endpoint exists, never pretend a message was sent.
 export default function Contact() {
   return <div className="ifund-public min-h-dvh bg-background text-foreground">
+    <CosmicEventBackground event="aurora" />
     <section className="ifund-public-hero relative overflow-hidden deep-space">
       <div className="relative mx-auto max-w-3xl px-5 py-16 text-center sm:px-8 sm:py-24">
         <div className="mb-8 flex justify-center"><Link to="/" aria-label="Interplanetary Fund home"><BrandLogo size="sm" nameClassName="text-slate-100 text-sm" /></Link></div>

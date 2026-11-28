@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Download, Smartphone, MonitorDown, ArrowLeft } from "lucide-react";
 import BrandLogo from "@/components/brand/BrandLogo";
+import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
 
 // Install the existing website as a browser-managed app. The site does not
 // advertise an APK until a signed, public release URL has been verified.
@@ -46,6 +47,7 @@ export default function DownloadApp() {
 
   return (
     <section className="mx-auto max-w-2xl px-5 py-12 sm:py-20 text-foreground">
+      <CosmicEventBackground event="meteor-shower" />
       <div className="flex justify-center mb-6"><BrandLogo size="lg" /></div>
       <h1 className="font-display text-center text-3xl sm:text-4xl font-bold">Download IFund</h1>
       <p className="mx-auto mt-4 max-w-lg text-center text-muted-foreground">

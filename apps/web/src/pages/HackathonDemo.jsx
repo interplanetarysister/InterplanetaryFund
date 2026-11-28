@@ -6,6 +6,7 @@ import FinanceDataGrid, { formatUsdCents } from "@/components/finance/FinanceDat
 import { financeDemoRows, demoFinanceStats } from "@/lib/hackathonFinanceDemo.mjs";
 import DemoJourney from "@/components/hackathon/DemoJourney";
 import AgentPreviewLab from "@/components/hackathon/AgentPreviewLab";
+import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
 
 const financeColumns = [
   { field: "id", headerName: "Example record", minWidth: 150 },
@@ -95,6 +96,7 @@ export default function HackathonDemo() {
     finally{setWorking(false)}
   }
   return <main className="mx-auto max-w-6xl space-y-7 px-4 py-10 pb-24">
+    <CosmicEventBackground event="comet" />
     <header>
       <nav aria-label="Demo navigation" className="mb-5 flex flex-wrap gap-3 text-sm">
         <Link to="/" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 font-semibold">IFund home</Link>
