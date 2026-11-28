@@ -53,6 +53,10 @@ const DISASTER_MIGRATIONS = [
   "supabase/migrations/20261126190000_ifund_disaster_response.sql",
   // pg_cron is absent in PGlite; the migration must apply as a no-op there.
   "supabase/migrations/20261126191000_ifund_disaster_watch_cron.sql",
+  // Vault-guard correction: creates the disaster cron token and corrects
+  // ifund_disaster_authorize to accept the live 'supabase_vault' extension
+  // name. No-op in PGlite (no vault extension at all).
+  "supabase/migrations/20261128160000_ifund_disaster_vault_guard.sql",
 ];
 
 async function fixture() {
