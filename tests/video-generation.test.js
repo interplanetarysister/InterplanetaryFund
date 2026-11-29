@@ -4,7 +4,7 @@ import {
   routeVideoGeneration, videoAIReady, validateVideoRequest,
   normalizeWorkersAiResult, normalizeModelStudioTask, allowanceDenial,
   videoProviderId, pilotUsedSeconds, PILOT_CAPACITY_MESSAGE,
-  VIDEO_MODEL, VIDEO_I2V_MODEL, CONCIERGE_PROVIDER_ID, buildConciergeBrief,
+  VIDEO_MODEL, VIDEO_I2V_MODEL, CONCIERGE_PROVIDER_ID, buildConciergeBrief, buildVideoPrompt,
 } from "../worker/videoGeneration.js";
 import { findPublicFacingViolations } from "../apps/web/src/lib/campaignCopyQuality.mjs";
 import { goalFingerprint } from "../worker/agents/goalKnowledge.js";
@@ -332,7 +332,7 @@ test("full lifecycle: submit reserves as video, advance generates, stores into t
   assert.ok(job.media_id);
   assert.equal(counter.calls, 1);
   assert.equal(counter.model, VIDEO_MODEL);
-  assert.match(counter.input.prompt, /No text, letters, logos or watermarks/);
+  assert.match(counter.input.prompt, /no text, letters, logos or watermarks/i);
   assert.ok(counter.input.prompt.includes(PROMPT));
   assert.equal(counter.input.resolution, "480P");
   assert.equal(service.state.completeCalls, 1);
@@ -1071,4 +1071,133 @@ test("status reports the concierge provider with no pilot data", async () => {
   assert.equal(body.provider, "executive-concierge");
   assert.equal(body.model, "executive-concierge");
   assert.equal(body.pilot, undefined);
+});
+
+// --- Content-generation-context wiring (workstream 3, branch C) -------------
+// The context doc (workspace/ifund_stitch_exports/content-generation-
+// context.md) was written but wired into nothing: the provider path sent
+// the raw member direction plus a fixed prefix and never read the
+// campaign at all. Both generation paths now share buildVideoPrompt,
+// built from the subject's own context under the doc's rules.
+
+test("video prompt builder reads the campaign first: one subject, real numbers, hook first", () => {
+  const prompt = buildVideoPrompt({
+    campaign: CAMPAIGN, prompt: PROMPT, resolution: "720P", ratio: "9:16", duration: 7,
+  });
+  // The named subject and its real numbers lead the prompt; nothing is invented.
+  assert.match(prompt, /Campaign: Community Garden Book Stall/);
+  assert.match(prompt, /Category: community/);
+  assert.match(prompt, /A free book stall and seed library/);
+  assert.match(prompt, /Our garden has lent tools for years/);
+  assert.match(prompt, /\$2,500/);
+  assert.match(prompt, /garden-cover\.jpg/);
+  assert.ok(prompt.includes(PROMPT));
+  // Hook first, one idea, one ask; no invented claims.
+  assert.match(prompt, /open on the person or the result in the first 1–2 seconds/);
+  assert.match(prompt, /One idea and one clear call to action only/);
+  assert.match(prompt, /Never invent donors, amounts, quotes, deadlines, or outcomes/);
+  assert.match(prompt, /Keep the organizer’s own words and tone/);
+  // Platform shape: vertical feeds, sound-off first, captions burned in.
+  assert.match(prompt, /Made for vertical social feeds/);
+  assert.match(prompt, /captions burned in/);
+  assert.match(prompt, /change the picture on every new thought/);
+  // The hard rules survive: no text in the video, no real people depicted.
+  assert.match(prompt, /no text, letters, logos or watermarks/);
+  assert.match(prompt, /do not depict real people/i);
+  assert.match(prompt, /7 seconds, 9:16 aspect, 720P/);
+  // A wide format does not claim a vertical shape.
+  const wide = buildVideoPrompt({
+    campaign: CAMPAIGN, prompt: PROMPT, resolution: "480P", ratio: "16:9", duration: 5,
+  });
+  assert.doesNotMatch(wide, /Made for vertical social feeds/);
+  assert.match(wide, /Design for sound-off first/);
+});
+
+test("video prompt builder handles a goal subject and an image starting frame", () => {
+  const goal = buildVideoPrompt({
+    goal: { title: GOAL_TITLE, category: "community" }, prompt: PROMPT,
+    resolution: "480P", ratio: "adaptive", duration: 5,
+  });
+  assert.match(goal, /personal goal or plan on Interplanetary Fund/);
+  assert.match(goal, new RegExp("Goal or plan this video promotes: " + GOAL_TITLE));
+  assert.match(goal, /Category: community/);
+  assert.match(goal, /adaptive aspect/);
+  assert.ok(!goal.includes("Campaign:"));
+  assert.doesNotMatch(goal, /\$\d/);
+  const image = buildVideoPrompt({
+    campaign: CAMPAIGN, prompt: PROMPT, mode: "image",
+    imageUrl: "https://images.example.org/stall.jpg",
+    resolution: "720P", ratio: "9:16", duration: 7,
+  });
+  assert.match(image, /Starting image supplied by the organizer/);
+  assert.match(image, /images\.example\.org\/stall\.jpg/);
+  const bare = buildVideoPrompt({ prompt: PROMPT, resolution: "480P", ratio: "adaptive", duration: 5 });
+  assert.match(bare, /adaptive aspect/);
+  assert.ok(!bare.includes("Campaign:"));
+});
+
+test("provider advance builds its prompt from the member's campaign, not the raw direction", async () => {
+  const counter = { calls: 0 };
+  const service = fakeServices({ campaigns: [CAMPAIGN] });
+  const env = baseEnv(fakeBucket(), goodAi(counter));
+  const submitted = await routeVideoGeneration(
+    generateRequest({ prompt: PROMPT, request_id: REQUEST_ID, campaign_id: CAMPAIGN_ID }),
+    env, service.fetcher);
+  assert.equal(submitted.status, 202);
+  const advanced = await routeVideoGeneration(jobRequest(REQUEST_ID, "POST"), env, service.fetcher);
+  assert.equal(advanced.status, 200);
+  assert.equal((await advanced.json()).job.state, "completed");
+  assert.equal(counter.calls, 1);
+  // The provider received the campaign-grounded prompt, not the raw text.
+  assert.match(counter.input.prompt, /Campaign: Community Garden Book Stall/);
+  assert.match(counter.input.prompt, /\$2,500/);
+  assert.match(counter.input.prompt, /hook first/);
+  assert.match(counter.input.prompt, /no text, letters, logos or watermarks/i);
+  assert.ok(counter.input.prompt.includes(PROMPT));
+  assert.ok(counter.input.prompt.length > PROMPT.length + 100);
+  // The job read now carries its subject anchor through to the poll.
+  const polled = await routeVideoGeneration(jobRequest(REQUEST_ID), env, service.fetcher);
+  assert.equal((await polled.json()).job.campaign_id, CAMPAIGN_ID);
+});
+
+test("provider advance builds its prompt from a goal subject when there is no campaign", async () => {
+  const counter = { calls: 0 };
+  const service = fakeServices();
+  const env = baseEnv(fakeBucket(), goodAi(counter));
+  await routeVideoGeneration(generateRequest(), env, service.fetcher);
+  const advanced = await routeVideoGeneration(jobRequest(REQUEST_ID, "POST"), env, service.fetcher);
+  assert.equal((await advanced.json()).job.state, "completed");
+  assert.match(counter.input.prompt, new RegExp("Goal or plan this video promotes: " + GOAL_TITLE));
+  assert.match(counter.input.prompt, /One idea and one clear call to action only/);
+  assert.ok(counter.input.prompt.includes(PROMPT));
+  const polled = await routeVideoGeneration(jobRequest(REQUEST_ID), env, service.fetcher);
+  assert.equal((await polled.json()).job.goal_title, GOAL_TITLE);
+});
+
+test("provider advance strips pleading before the provider is ever called", async () => {
+  const counter = { calls: 0 };
+  const dirty = {
+    ...CAMPAIGN,
+    title: "Help Me Raise Money For The Garden",
+    story: "I need money for seeds and tools. The garden lends tools to forty families on our block.",
+  };
+  const service = fakeServices({ campaigns: [dirty] });
+  const env = baseEnv(fakeBucket(), goodAi(counter));
+  const pleadingPrompt = "Please help me raise $2500 — I need money to buy myself new tools";
+  const submitted = await routeVideoGeneration(
+    generateRequest({ prompt: pleadingPrompt, request_id: REQUEST_ID, campaign_id: CAMPAIGN_ID }),
+    env, service.fetcher);
+  assert.equal(submitted.status, 202);
+  const advanced = await routeVideoGeneration(jobRequest(REQUEST_ID, "POST"), env, service.fetcher);
+  assert.equal(advanced.status, 200);
+  assert.equal((await advanced.json()).job.state, "completed");
+  assert.equal(counter.calls, 1);
+  // The provider received the cleaned prompt: pleading gone, clean facts kept.
+  assert.doesNotMatch(counter.input.prompt, /help me raise/i);
+  assert.doesNotMatch(counter.input.prompt, /i need money/i);
+  assert.doesNotMatch(counter.input.prompt, /buy myself/i);
+  assert.match(counter.input.prompt, /forty families/);
+  assert.match(counter.input.prompt, /Category: community/);
+  const source = [dirty.title, dirty.summary, dirty.story, pleadingPrompt].join("\n");
+  assert.deepEqual(findPublicFacingViolations(counter.input.prompt, source), []);
 });
