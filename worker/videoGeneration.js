@@ -79,15 +79,13 @@ export const VIDEO_I2V_RESOLUTIONS = Object.freeze(['720P', '1080P']);
 export const VIDEO_RATIOS = Object.freeze(['adaptive', '16:9', '9:16', '1:1', '4:3', '3:4']);
 const CANONICAL_URL = 'https://ssibsfmtodgximseeqsv.supabase.co';
 const JOBS = '/rest/v1/ifund_video_generations';
-const JOB_SELECT = 'owner_id,request_id,provider,model,state,prompt,resolution,ratio,duration_seconds,mode,image_url,rights_confirmed,provider_job_id,provider_video_url,media_id,allowance_tracked,error,created_at,updated_at';
-// Concierge reads additionally carry the campaign reference and the
-// brief. The member routes keep the original select on purpose: the
-// brief is generator-facing material and is never exposed through the
-// member job API.
-const CONCIERGE_JOB_SELECT = JOB_SELECT + ',campaign_id,brief';
-// Goal-subject reads additionally carry the goal/plan anchor (migration
-// 20261128020000, source-only until the release that applies it).
-const SUBJECT_JOB_SELECT = CONCIERGE_JOB_SELECT + ',goal_title,goal_category';
+// Every job read carries its subject anchor (campaign or goal/plan) so
+// the generation prompt can be built from that subject's context on any
+// path, not only at submit time. Concierge reads additionally carry the
+// brief. The brief itself is generator-facing material and is never
+// exposed through the member job API.
+const JOB_SELECT = 'owner_id,request_id,provider,model,state,prompt,resolution,ratio,duration_seconds,mode,image_url,rights_confirmed,provider_job_id,provider_video_url,media_id,allowance_tracked,error,created_at,updated_at,campaign_id,goal_title,goal_category';
+const CONCIERGE_JOB_SELECT = JOB_SELECT + ',brief';
 const CAMPAIGNS = '/rest/v1/ifund_campaigns';
 const CAMPAIGN_SELECT = 'id,owner_id,title,summary,story,category,goal_amount,cover_image_url,status';
 const MAX_BRIEF_CHARS = 4000; // matches the brief column check (migration 20261128010000)
@@ -95,9 +93,6 @@ const CONCIERGE_PENDING_LIMIT = 20;
 const MAX_VIDEO_BYTES = 41943040; // member-media video cap (memberMedia.js)
 const MIN_VIDEO_BYTES = 1024;
 const RUNNING_STALE_MS = 10 * 60 * 1000;
-const PROMPT_PREFIX = 'Original short promotional video for a personal fundraiser. ' +
-  'No text, letters, logos or watermarks anywhere in the video. Do not depict real ' +
-  'people, claimed donations, or fundraising totals. Scene: ';
 
 export class VideoProviderError extends Error {}
 
@@ -485,20 +480,25 @@ async function readOwnCampaign(env, fetcher, actor, campaignId) {
 }
 
 /**
- * The concierge generation brief: assembled server-side from the
- * campaign's own context (title, summary, story, category, goal, cover
- * image) plus the member's direction, with the output constraints the
- * Studio asked for. Before it is stored on the job it passes through
- * the PR #404 public-facing discretion scan with the raw campaign text
- * and the member's direction as the source: pleading, raw-need echoes
- * and internal objectives are stripped sentence by sentence, so nothing
- * private or pleading reaches the generator. The cleaned brief is
- * re-scanned; any residual violation fails closed instead of shipping.
+ * The video prompt every generation path sends, built from the subject's
+ * own context under the content-generation-context rules
+ * (workspace/ifund_stitch_exports/content-generation-context.md): read the
+ * campaign or goal first (one named subject, real numbers, the organizer's
+ * own words and tone), then hook first, one idea and one clear call to
+ * action, no invented donors, amounts, quotes, deadlines or outcomes, and
+ * the platform's shape (vertical 9:16 for social feeds, sound-off first
+ * with captions burned in, a new picture on every new thought). The subject
+ * is centred as a story — illustrative scenes only, never a depiction of a
+ * real person, donor or event. The provider prompt used to be the raw member
+ * direction plus a fixed prefix; the campaign context was read only for
+ * concierge briefs, so provider generations ignored the campaign entirely.
+ * Both paths now share this builder. The 28–45 second length in the
+ * context doc does not apply to one generation: Wan clips are 3–10 seconds,
+ * so the length is the job's real duration, and the doc length belongs to
+ * a finished video assembled from clips, not to a single generation.
  */
-export function buildConciergeBrief({ campaign = null, goal = null, prompt, mode = 'text',
+export function buildVideoPrompt({ campaign = null, goal = null, prompt, mode = 'text',
   imageUrl = null, resolution, ratio, duration }) {
-  const source = [campaign?.title, campaign?.summary, campaign?.story, goal?.title, prompt]
-    .filter(Boolean).join('\n');
   const lines = [
     goal && !campaign
       ? 'Original short promotional video for a personal goal or plan on Interplanetary Fund.'
@@ -511,8 +511,7 @@ export function buildConciergeBrief({ campaign = null, goal = null, prompt, mode
   if (goal && !campaign) {
     // The goal/plan subject: the video is prepared from the plan's own
     // context (its name and category), the same way a campaign subject
-    // contributes its story below. The assembled brief passes through
-    // the same discretion strip and re-scan as campaign briefs.
+    // contributes its story below.
     lines.push('Goal or plan this video promotes: ' + goal.title);
     if (goal.category)
       lines.push('Category: ' + String(goal.category).replace(/_/g, ' '));
@@ -535,7 +534,34 @@ export function buildConciergeBrief({ campaign = null, goal = null, prompt, mode
   if (mode === 'image' && imageUrl)
     lines.push('Starting image supplied by the organizer, with rights confirmed: ' + imageUrl);
   lines.push("Organizer's direction for this video: " + prompt);
-  const cleaned = stripPublicFacingViolations(lines.join('\n\n'), source);
+  lines.push(
+    'How to build this video: open on the person or the result in the first 1–2 seconds — ' +
+      'hook first, never a greeting, a logo, or background context. One idea and one clear call ' +
+      'to action only; the video ends on that single ask. Use only the real facts above — the ' +
+      'named campaign or goal, its real goal amount, its real story. Never invent donors, amounts, ' +
+      'quotes, deadlines, or outcomes. Keep the organizer’s own words and tone from the direction ' +
+      'above; polish the structure, not the personality. ' +
+      (ratio === '9:16' || ratio === 'adaptive'
+        ? 'Made for vertical social feeds — design for sound-off first with captions burned in, and change the picture on every new thought.'
+        : 'Design for sound-off first with captions burned in, and change the picture on every new thought.'),
+  );
+  return lines.join('\n\n');
+}
+
+/**
+ * The concierge generation brief: the shared video prompt above, passed
+ * through the PR #404 public-facing discretion scan with the raw campaign
+ * text and the member's direction as the source: pleading, raw-need echoes
+ * and internal objectives are stripped sentence by sentence, so nothing
+ * private or pleading reaches the generator. The cleaned brief is
+ * re-scanned; any residual violation fails closed instead of shipping.
+ */
+export function buildConciergeBrief({ campaign = null, goal = null, prompt, mode = 'text',
+  imageUrl = null, resolution, ratio, duration }) {
+  const source = [campaign?.title, campaign?.summary, campaign?.story, goal?.title, prompt]
+    .filter(Boolean).join('\n');
+  const built = buildVideoPrompt({ campaign, goal, prompt, mode, imageUrl, resolution, ratio, duration });
+  const cleaned = stripPublicFacingViolations(built, source);
   if (!cleaned || findPublicFacingViolations(cleaned, source).length > 0)
     fail(503, 'A video brief could not be prepared from this campaign wording. ' +
       'Remove direct appeals from the campaign text and the video description, then try again.');
@@ -670,9 +696,9 @@ async function submitJob(request, env, fetcher) {
   if (!input.campaignId && input.goalSubject) {
     // The goal/plan anchor is recorded on the job (migration
     // 20261128020000) so the generation stays attributable to its subject.
+    // JOB_SELECT already carries goal_title/goal_category.
     body.goal_title = input.goalTitle;
     body.goal_category = input.goalCategory;
-    select = SUBJECT_JOB_SELECT;
   }
   if (brief !== null) {
     body.state = 'awaiting_concierge';
@@ -781,10 +807,32 @@ async function advanceJob(request, env, fetcher, requestId) {
     job = claimed;
     const provider = createVideoProvider(env, fetcher, job.provider);
     if (!provider) fail(503, 'AI video generation is not currently available.');
+    // The provider prompt is built from the job's own subject — the
+    // member's campaign (read here, ownership-verified) or the named
+    // goal/plan — under the same content-generation-context rules as the
+    // concierge brief, and through the same discretion strip, so pleading
+    // or private wording never reaches a provider either.
+    const subjectCampaign = job.campaign_id
+      ? await readOwnCampaign(env, fetcher, actor, job.campaign_id) : null;
+    const subjectGoal = !subjectCampaign && job.goal_title
+      ? { title: job.goal_title, category: job.goal_category ?? null } : null;
+    const subjectSource = [
+      subjectCampaign?.title, subjectCampaign?.summary, subjectCampaign?.story,
+      subjectGoal?.title, job.prompt,
+    ].filter(Boolean).join('\n');
+    const providerPrompt = stripPublicFacingViolations(buildVideoPrompt({
+      campaign: subjectCampaign,
+      goal: subjectGoal,
+      prompt: job.prompt, mode: job.mode, imageUrl: job.image_url,
+      resolution: job.resolution, ratio: job.ratio, duration: job.duration_seconds,
+    }), subjectSource);
+    if (!providerPrompt || findPublicFacingViolations(providerPrompt, subjectSource).length > 0)
+      fail(503, 'A video prompt could not be prepared from this campaign wording. ' +
+        'Remove direct appeals from the campaign text and the video description, then try again.');
     let outcome;
     try {
       outcome = await provider.submit({
-        prompt: PROMPT_PREFIX + job.prompt, resolution: job.resolution,
+        prompt: providerPrompt, resolution: job.resolution,
         ratio: job.ratio, duration: job.duration_seconds,
         image: job.mode === 'image' ? job.image_url : undefined,
       });

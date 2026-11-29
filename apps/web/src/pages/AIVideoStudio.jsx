@@ -49,7 +49,7 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
   const [imageUrl, setImageUrl] = useState("");
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [resolution, setResolution] = useState("480P");
-  const [ratio, setRatio] = useState("adaptive");
+  const [ratio, setRatio] = useState("9:16");
   const [duration, setDuration] = useState(5);
   const [job, setJob] = useState(null);
   const [busy, setBusy] = useState("");
@@ -366,6 +366,7 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
         <p className="text-xs text-muted-foreground">
           Use illustrative scenes only; do not imply that an AI-created person or scene is a real beneficiary,
           donor or event. Longer and higher-resolution videos cost the provider more per generation.
+          Short clips are made for vertical feeds — 9:16 is the default. One idea per video, with one clear ask.
         </p>
         <button type="submit" className="ifund-interactive min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-60" disabled={Boolean(busy)}>
           {busy === "generate" ? "Generating video… this can take a few minutes" : "Generate video"}

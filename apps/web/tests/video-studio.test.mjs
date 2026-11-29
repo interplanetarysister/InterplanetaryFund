@@ -37,6 +37,10 @@ test("video studio component drives the real job lifecycle and never fakes a res
   assert.match(component, /rights_confirmed: rightsConfirmed/);
   assert.match(component, /I confirm this image is mine or I have the right to animate it/);
   assert.match(component, /private media library cannot be/);
+  // The context doc shapes short clips for vertical feeds: 9:16 is the
+  // default format, one idea per video, one clear ask.
+  assert.match(component, /const \[ratio, setRatio\] = useState\("9:16"\)/);
+  assert.match(component, /One idea per video, with one clear ask/);
 });
 
 test("videos Pages Function only forwards the canonical video routes", async () => {
