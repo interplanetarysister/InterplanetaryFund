@@ -205,8 +205,7 @@ export function describeBalance(gains = {}) {
 
 // Plain-language level check from measured peak/RMS (0..1) of the live mix.
 // Measured in the browser only; never presented as a certified loudness value.
-export function classifyMixLevel({ peak = 0, rms = 0 } = {}) {
-  const measuredPeak = clampNumber(peak, 0, 0, 1);
+export function classifyMixLevel({ peak = 0, rms = 0 } = {}) {  const measuredPeak = clampNumber(peak, 0, 0, 1);
   const measuredRms = clampNumber(rms, 0, 0, 1);
   if (measuredPeak >= 0.99) return { level: "Too loud", note: "The mix is clipping at the top — turn a layer down before sharing." };
   if (measuredRms < 0.02) return { level: "Very quiet", note: "Almost no sound is coming through — check a layer is loaded and its level is up." };
@@ -225,6 +224,82 @@ export const TONE_PRESETS = Object.freeze([
 
 export function toneForId(value) {
   return TONE_PRESETS.find((tone) => tone.id === value) || TONE_PRESETS[0];
+}
+
+// Solo / mute: the levels the mix actually plays at. A muted layer is
+// silent; when any layer is soloed, only soloed layers are heard (a
+// muted soloed layer stays silent). Everything else plays at its slider.
+export function effectiveGains({ gains = {}, muted = {}, soloed = {} } = {}) {
+  const anySolo = AUDIO_LAYERS.some((layer) => soloed[layer.id]);
+  const out = {};
+  for (const layer of AUDIO_LAYERS) {
+    const base = clampNumber(gains[layer.id], 0, 0, 1);
+    if (muted[layer.id]) out[layer.id] = 0;
+    else if (anySolo && !soloed[layer.id]) out[layer.id] = 0;
+    else out[layer.id] = base;
+  }
+  return out;
+}
+
+// Custom presets: a member's own saved set of levels, named by them and
+// kept in this browser only (localStorage). Names are the identity —
+// saving under an existing name replaces that preset. At most 12.
+export const CUSTOM_PRESETS_KEY = "ifund-media-studio-custom-presets-v1";
+export const MAX_CUSTOM_PRESETS = 12;
+
+export function validateCustomPreset({ name, gains } = {}) {
+  const label = typeof name === "string" ? name.trim() : "";
+  if (!label || label.length > 40) return null;
+  if (!gains || typeof gains !== "object") return null;
+  const clean = {};
+  for (const layer of AUDIO_LAYERS) {
+    const value = Number(gains[layer.id]);
+    if (!Number.isFinite(value) || value < 0 || value > 1) return null;
+    clean[layer.id] = value;
+  }
+  return { id: label.toLowerCase(), name: label, gains: clean };
+}
+
+export function saveCustomPreset(list, preset) {
+  const valid = validateCustomPreset(preset);
+  const current = (Array.isArray(list) ? list : [])
+    .map((entry) => validateCustomPreset(entry)).filter(Boolean);
+  if (!valid) return current;
+  return [valid, ...current.filter((entry) => entry.id !== valid.id)]
+    .slice(0, MAX_CUSTOM_PRESETS);
+}
+
+export function deleteCustomPreset(list, name) {
+  const id = typeof name === "string" ? name.trim().toLowerCase() : "";
+  return (Array.isArray(list) ? list : []).filter((entry) => entry.id !== id);
+}
+
+export function loadCustomPresets(raw) {
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((entry) => validateCustomPreset(entry))
+      .filter(Boolean).slice(0, MAX_CUSTOM_PRESETS);
+  } catch {
+    return [];
+  }
+}
+
+// Voice clarity: one presence control in plain language. A peaking filter
+// around 2.8 kHz on the voice track only — the frequency where speech
+// cuts through music — from -6 dB (softer) to +6 dB (clearer). No EQ
+// curve is shown and no frequency is claimed as a certified preset.
+export function clarityFilterParams(clarityDb = 0) {
+  return { type: "peaking", frequency: 2800, q: 1, gain: clampNumber(clarityDb, 0, -6, 6) };
+}
+
+// Auto-ducking: how much the music is turned down while the voice is
+// speaking. The voice level is measured live from the voice track; above
+// a quiet-room threshold the music drops to about a third, and returns
+// when the voice stops. A plain multiplier, never a certified dB duck.
+export function duckFactorForVoiceLevel(rms = 0, enabled = false) {
+  if (!enabled) return 1;
+  return clampNumber(rms, 0, 0, 1) > 0.03 ? 0.35 : 1;
 }
 
 export const STUDIO_LIBRARY_KEY = "ifund-media-studio-library-v1";
