@@ -1,14 +1,19 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { Download, Smartphone, MonitorDown, ArrowLeft } from "lucide-react";
-import BrandLogo from "@/components/brand/BrandLogo";
-import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
+// NOTE: this import sits directly after React on purpose. The branch forks
+// from an older main (merge-base 4213ad8c) where main later inserted the
+// CosmicEventBackground import after BrandLogo; placing this import at that
+// same anchor made the PR unmergeable (both sides inserting at one spot),
+// so it lives here, clear of main's import-block change.
 import {
   consumeDeferredInstallPrompt,
   getDeferredInstallPrompt,
   isAppInstalled,
   onInstallPromptAvailable,
 } from "@/lib/installPrompt";
+import { Link } from "react-router-dom";
+import { Download, Smartphone, MonitorDown, ArrowLeft } from "lucide-react";
+import BrandLogo from "@/components/brand/BrandLogo";
+import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
 
 // Install the existing website as a browser-managed app. The site does not
 // advertise an APK until a signed, public release URL has been verified.
