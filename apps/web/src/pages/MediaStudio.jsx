@@ -13,16 +13,25 @@ import {
   FRAME_OPTIONS,
   MEDIA_STUDIO_TABS,
   STUDIO_LIBRARY_KEY,
+  SUBJECT_ANCHOR_X,
+  SUBJECT_ANCHOR_Y,
   VIEW_GRADES,
+  anchorForId,
+  anchorObjectPosition,
   buildVideoFilter,
   classifyMixLevel,
+  cropOffsets,
   describeBalance,
   frameForId,
+  gradedExportFilename,
+  pickRecorderMimeType,
+  platformNotesForFrame,
   presetForId,
   tabFromParam,
   toneForId,
   TONE_PRESETS,
 } from "@/lib/mediaStudio.mjs";
+import { publicMediaDirectSources, videoFromUrl } from "@/lib/videoLinks.js";
 
 const field = "mt-2 w-full min-h-11 rounded-xl border border-input bg-background px-4 py-2";
 const button = "ifund-interactive min-h-11 rounded-xl border border-border px-4 py-2 font-semibold disabled:opacity-60";
@@ -98,7 +107,10 @@ function downloadBlob(blob, filename) {
  * videos are stored in the member's private media library. Audio is mixed
  * in this browser with the Web Audio API; there is no audio backend.
  * Viewing controls under the video
- * change the live preview the moment they move.
+ * change the live preview the moment they move. The Editor also exports a
+ * graded video (the current look baked into the clip, with its sound) and
+ * imports public video links for preview; linked videos are session-only
+ * and cannot be frame-stilled or graded-exported.
  */
 export default function MediaStudio() {
   const [params, setParams] = useSearchParams();
@@ -115,11 +127,17 @@ export default function MediaStudio() {
   // Editor state: crash-test lab look, real preview only.
   const [frameId, setFrameId] = useState("9:16");
   const [safeZone, setSafeZone] = useState(true);
+  const [anchorX, setAnchorX] = useState("center");
+  const [anchorY, setAnchorY] = useState("center");
+  const [linkUrl, setLinkUrl] = useState("");
   const [viewing, setViewing] = useState({ brightness: 100, contrast: 100, saturation: 100, warmth: 0, grade: "none" });
   const [videoMeta, setVideoMeta] = useState(null);
   const videoRef = useRef(null);
+  const exportAudioRef = useRef(null);
   const filter = useMemo(() => buildVideoFilter(viewing), [viewing]);
   const frame = frameForId(frameId);
+  const frameNotes = platformNotesForFrame(frameId);
+  const anchorPosition = anchorObjectPosition(anchorX, anchorY);
 
   // Audio state: three uploaded layers mixed in the browser.
   const [tracks, setTracks] = useState({ voice: null, music: null, effects: null });
@@ -161,14 +179,19 @@ export default function MediaStudio() {
       try { engine.tone.gain.disconnect(); } catch { /* already disconnected */ }
     }
     if (engine.ctx) { try { void engine.ctx.close(); } catch { /* already closed */ } }
+    const exportAudio = exportAudioRef.current;
+    if (exportAudio?.ctx) { try { void exportAudio.ctx.close(); } catch { /* already closed */ } }
   }, []);
 
   // The File is kept in memory only (never persisted) so the Audio tab can
-  // load an uploaded track without a second upload.
-  function addItem({ file, url, name, kind, source, savedUrl = "", sessionOnly = true }) {
+  // load an uploaded track without a second upload. Linked videos carry
+  // embed/provider/sourceUrl instead of a File: they play from their
+  // provider and are session-only by design.
+  function addItem({ file, url, name, kind, source, savedUrl = "", sessionOnly = true, embed = false, provider = "", sourceUrl = "" }) {
     const item = {
       id: nextItemId(), file, kind, name, url, savedUrl, source,
       sessionOnly, persisted: !sessionOnly, createdAt: Date.now(),
+      embed, provider, sourceUrl,
     };
     setItems((current) => [item, ...current]);
     return item;
@@ -186,6 +209,37 @@ export default function MediaStudio() {
       if (dataUrl) setItems((current) => current.map((entry) => (entry.id === item.id ? { ...entry, dataUrl, url: dataUrl } : entry)));
     }
     return item;
+  }
+
+  // Import a public video from a link for preview: YouTube / Vimeo play
+  // from their privacy-safe embed, and IFund public video links play
+  // directly. Only approved links are accepted — anything else is refused
+  // with an honest reason, never fetched or embedded. Linked videos are
+  // session-only: they have no file here, so frame stills and graded
+  // export need an uploaded file instead.
+  async function importVideoFromLink() {
+    const value = linkUrl.trim();
+    if (!value || busy) return;
+    setBusy("import-link"); setError(""); setNotice("");
+    try {
+      const found = videoFromUrl(value, { directSources: publicMediaDirectSources(window.location.origin) });
+      if (!found) throw new Error("That link is not a YouTube, Vimeo or IFund public video link. Upload the video file instead.");
+      const item = addItem({
+        file: null, url: found.src, name: `${found.provider} video`, kind: "video",
+        source: "linked", sessionOnly: true,
+        embed: found.type !== "direct", provider: found.provider, sourceUrl: found.url,
+      });
+      setSelectedId(item.id);
+      setVideoMeta(null);
+      setLinkUrl("");
+      setNotice(found.type === "direct"
+        ? "Video link added — it plays here from its public link."
+        : `${found.provider} video added for preview. It plays from ${found.provider}; frame stills and graded export need an uploaded file.`);
+    } catch (cause) {
+      setError(cause?.message || "That video link could not be added.");
+    } finally {
+      setBusy("");
+    }
   }
 
   async function deleteStoredCover(item){
@@ -283,11 +337,9 @@ export default function MediaStudio() {
       if (!context) throw new Error("This browser could not prepare a frame still.");
       context.filter = filter;
       const drawCover = (sourceWidth, sourceHeight, draw) => {
-        const sourceAspect = sourceWidth / sourceHeight;
-        const targetAspect = width / height;
-        let sx = 0; let sy = 0; let sw = sourceWidth; let sh = sourceHeight;
-        if (sourceAspect > targetAspect) { sw = sourceHeight * targetAspect; sx = (sourceWidth - sw) / 2; }
-        else { sh = sourceWidth / targetAspect; sy = (sourceHeight - sh) / 2; }
+        const { sx, sy, sw, sh } = cropOffsets({
+          sourceWidth, sourceHeight, targetAspect: width / height, anchorX, anchorY,
+        });
         draw(sx, sy, sw, sh);
       };
       if (selected.kind === "video") {
@@ -309,6 +361,115 @@ export default function MediaStudio() {
     } catch (cause) {
       setError(cause?.message || "The frame still could not be downloaded.");
     } finally {
+      setBusy("");
+    }
+  }
+
+  // --- Editor: graded video export (current look baked into the clip). ---
+  // The preview is re-drawn frame by frame onto a canvas with the same
+  // filter string, recorded in real time with the clip's own sound, and
+  // downloaded as a WebM. The original file is never changed. Linked
+  // (embedded) videos have no playable file here, so they cannot be
+  // exported — the button is not shown for them. A browser without
+  // MediaRecorder or canvas filters gets an honest refusal, not a
+  // silent ungraded file.
+  async function downloadGradedVideo() {
+    if (!selected || selected.kind !== "video" || selected.embed || busy) return;
+    setBusy("graded-video"); setError(""); setNotice("");
+    const video = videoRef.current;
+    let raf = 0;
+    let recorder = null;
+    try {
+      if (!video || !video.videoWidth) throw new Error("Load a video and let it play a frame before exporting it.");
+      if (!Number.isFinite(video.duration) || video.duration <= 0) throw new Error("This video has no playable length to export.");
+      if (video.duration > 120) throw new Error("Clips longer than 2 minutes cannot be exported in the browser — download a frame still or the original file instead.");
+      if (typeof MediaRecorder === "undefined") throw new Error("This browser cannot record a graded video — download a frame still instead.");
+      const mimeType = pickRecorderMimeType(MediaRecorder.isTypeSupported?.bind(MediaRecorder));
+      if (!mimeType) throw new Error("This browser cannot record a graded video — download a frame still instead.");
+      const [widthRatio, heightRatio] = frame.aspect.split("/").map(Number);
+      const width = 1080;
+      const height = Math.round((width * heightRatio) / widthRatio);
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context || !("filter" in context)) throw new Error("This browser cannot bake the viewing settings into a video — download a frame still instead.");
+      context.filter = filter;
+      const stream = canvas.captureStream(30);
+      // Route the clip's sound into the recording. A media element can
+      // only be captured once, so the routing is kept for the session and
+      // rebuilt only when the preview switches to a different element.
+      let exportAudio = exportAudioRef.current;
+      if (!exportAudio || exportAudio.element !== video) {
+        if (exportAudio?.ctx) { try { void exportAudio.ctx.close(); } catch { /* already closed */ } }
+        exportAudio = null;
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          try {
+            const ctx = new AudioContextClass();
+            const source = ctx.createMediaElementSource(video);
+            const destination = ctx.createMediaStreamDestination();
+            source.connect(destination);
+            source.connect(ctx.destination);
+            exportAudio = { ctx, source, destination, element: video };
+            exportAudioRef.current = exportAudio;
+          } catch { /* the video exports without its sound if audio routing fails */ }
+        }
+      }
+      if (exportAudio?.destination) {
+        for (const track of exportAudio.destination.stream.getAudioTracks()) stream.addTrack(track);
+      }
+      const chunks = [];
+      recorder = new MediaRecorder(stream, { mimeType });
+      recorder.ondataavailable = (event) => { if (event.data?.size) chunks.push(event.data); };
+      let exportError = null;
+      const finished = new Promise((resolve, reject) => {
+        recorder.onstop = resolve;
+        recorder.onerror = () => reject(new Error("The graded video could not be recorded."));
+      });
+      const stopRecording = () => { try { recorder.stop(); } catch { /* already stopped */ } };
+      const onPaused = () => {
+        // A natural end also pauses the element — only a real mid-clip
+        // pause is an export failure.
+        if (video.ended) return;
+        exportError = new Error("The export stopped because the video was paused — press play and export again from the start.");
+        stopRecording();
+      };
+      const onEnded = () => stopRecording();
+      video.addEventListener("ended", onEnded, { once: true });
+      video.addEventListener("pause", onPaused);
+      const drawFrame = () => {
+        const { sx, sy, sw, sh } = cropOffsets({
+          sourceWidth: video.videoWidth, sourceHeight: video.videoHeight,
+          targetAspect: width / height, anchorX, anchorY,
+        });
+        context.drawImage(video, sx, sy, sw, sh, 0, 0, width, height);
+        if (!video.ended && !video.paused) raf = requestAnimationFrame(drawFrame);
+      };
+      try {
+        video.muted = false;
+        video.volume = 1;
+        video.currentTime = 0;
+        await video.play();
+        recorder.start(250);
+        raf = requestAnimationFrame(drawFrame);
+        const watchdog = window.setTimeout(stopRecording, Math.ceil(video.duration * 1000) + 15000);
+        await finished;
+        window.clearTimeout(watchdog);
+      } finally {
+        video.removeEventListener("ended", onEnded);
+        video.removeEventListener("pause", onPaused);
+      }
+      if (exportError) throw exportError;
+      const blob = new Blob(chunks, { type: "video/webm" });
+      if (!blob.size) throw new Error("The graded video came out empty — download a frame still instead.");
+      downloadBlob(blob, gradedExportFilename(frameId));
+      setNotice(`Graded video downloaded at ${frameId} with the current viewing settings applied. The original file is unchanged.`);
+    } catch (cause) {
+      setError(cause?.message || "The graded video could not be exported.");
+      try { video?.pause(); } catch { /* already paused */ }
+    } finally {
+      if (raf) cancelAnimationFrame(raf);
       setBusy("");
     }
   }
@@ -623,12 +784,28 @@ export default function MediaStudio() {
                 </label>
               )}
             </div>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="block min-w-0 flex-1 text-sm font-medium">Import a video from a link
+                <input type="url" inputMode="url" value={linkUrl} disabled={busy === "import-link"}
+                  onChange={(e) => setLinkUrl(e.target.value)}
+                  placeholder="https://www.youtube.com/watch?v=… or a Vimeo or IFund public video link"
+                  className="mt-2 min-h-11 w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2 text-slate-100" />
+              </label>
+              <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-slate-600 px-4 py-2 font-semibold text-slate-100 disabled:opacity-60"
+                disabled={busy === "import-link" || !linkUrl.trim()} onClick={importVideoFromLink}>
+                {busy === "import-link" ? "Importing…" : "Import link"}
+              </button>
+            </div>
+            <p className="text-xs text-slate-400">
+              YouTube and Vimeo links play here for preview; IFund public video links play directly.
+              Linked videos stay in this session and cannot be frame-stilled or graded-exported — upload the file for that.
+            </p>
 
             {!selected || selected.kind === "audio" ? (
               <p className="rounded-xl border border-dashed border-slate-600 p-5 text-sm text-slate-300">
                 {selected?.kind === "audio"
                   ? "That item is audio. Open it in the Audio tab to mix it — the Editor works with video and images."
-                  : "No media on the bench yet. Generate artwork in the Generator tab and send it to the Editor, or upload a video or image above."}
+                  : "No media on the bench yet. Generate artwork in the Generator tab, send it to the Editor, upload a video or image above, or import a video from a link."}
               </p>
             ) : (
               <>
@@ -640,9 +817,13 @@ export default function MediaStudio() {
                   <div className="mx-auto w-full overflow-hidden rounded-xl border border-slate-700 bg-black"
                     style={{ aspectRatio: frame.aspect, maxWidth: frame.id === "16:9" ? "100%" : "540px" }}>
                     <div className="relative h-full w-full">
-                      {selected.kind === "video" ? (
+                      {selected.embed ? (
+                        <iframe src={selected.url} title={`Preview of ${selected.name} on ${selected.provider}`}
+                          className="h-full w-full border-0" allowFullScreen
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" />
+                      ) : selected.kind === "video" ? (
                         <video ref={videoRef} key={selected.id} src={selected.url} controls playsInline
-                          className="h-full w-full object-cover" style={{ filter }}
+                          className="h-full w-full object-cover" style={{ filter, objectPosition: anchorPosition }}
                           onLoadedMetadata={(e) => {
                             const video = e.currentTarget;
                             setVideoMeta({
@@ -650,7 +831,7 @@ export default function MediaStudio() {
                             });
                           }} />
                       ) : (
-                        <img src={selected.url} alt={`Preview of ${selected.name}`} className="h-full w-full object-cover" style={{ filter }} />
+                        <img src={selected.url} alt={`Preview of ${selected.name}`} className="h-full w-full object-cover" style={{ filter, objectPosition: anchorPosition }} />
                       )}
                       {safeZone && (
                         <div aria-hidden="true" className="pointer-events-none absolute inset-[10%] rounded-lg border-2 border-dashed border-yellow-400/90">
@@ -661,7 +842,7 @@ export default function MediaStudio() {
                     </div>
                   </div>
                   <p className="font-mono text-xs text-slate-400">
-                    PREVIEW CHECK — frame {frame.label} · safe zone {safeZone ? "on" : "off"} · brightness {viewing.brightness}% · contrast {viewing.contrast}% · colour {viewing.saturation}% · warmth {viewing.warmth} · grade {VIEW_GRADES.find((grade) => grade.id === viewing.grade)?.label}
+                    PREVIEW CHECK — frame {frame.label} · safe zone {safeZone ? "on" : "off"} · subject {anchorX}/{anchorY} · brightness {viewing.brightness}% · contrast {viewing.contrast}% · colour {viewing.saturation}% · warmth {viewing.warmth} · grade {VIEW_GRADES.find((grade) => grade.id === viewing.grade)?.label}
                   </p>
                 </div>
 
@@ -676,10 +857,40 @@ export default function MediaStudio() {
                       </button>
                     ))}
                   </div>
+                  <p className="text-sm text-slate-300">
+                    {frameNotes.platforms} — {frameNotes.note}
+                  </p>
                   <label className="flex min-h-11 items-center gap-3 text-sm">
                     <input type="checkbox" checked={safeZone} onChange={(e) => setSafeZone(e.target.checked)} />
                     Show the safe-zone guide (where apps cover the edges with buttons and captions)
                   </label>
+                </fieldset>
+
+                <fieldset className="space-y-3 rounded-xl border border-slate-700 p-4">
+                  <legend className="px-2 font-mono text-sm font-semibold text-yellow-300">SUBJECT IN FRAME</legend>
+                  <p className="text-sm text-slate-300">
+                    When the frame crops the picture, keep the subject where you put it. Pick the edge the
+                    subject sits on — the preview, the frame still and the graded video all crop to it.
+                    No tracking and no score: this is your choice, not a measurement.
+                  </p>
+                  <div className="flex flex-wrap gap-2" role="group" aria-label="Subject left, centre or right">
+                    {SUBJECT_ANCHOR_X.map((option) => (
+                      <button key={option.id} type="button" onClick={() => setAnchorX(option.id)}
+                        aria-pressed={anchorX === option.id}
+                        className={`${button} ${anchorX === option.id ? "bg-yellow-400 text-black" : "text-slate-100"}`}>
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-2" role="group" aria-label="Subject top, centre or bottom">
+                    {SUBJECT_ANCHOR_Y.map((option) => (
+                      <button key={option.id} type="button" onClick={() => setAnchorY(option.id)}
+                        aria-pressed={anchorY === option.id}
+                        className={`${button} ${anchorY === option.id ? "bg-yellow-400 text-black" : "text-slate-100"}`}>
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
                 </fieldset>
 
                 <fieldset className="space-y-4 rounded-xl border border-slate-700 p-4">
@@ -713,13 +924,28 @@ export default function MediaStudio() {
                 </fieldset>
 
                 <div className="flex flex-wrap gap-3">
-                  <button type="button" className="ifund-interactive min-h-11 rounded-xl bg-yellow-400 px-5 font-semibold text-black disabled:opacity-60"
-                    disabled={busy === "frame"} onClick={downloadFrameStill}>
-                    {busy === "frame" ? "Rendering still…" : "Download frame still (current look + frame)"}
-                  </button>
-                  <button type="button" className={`${button} text-slate-100`} onClick={() => downloadOriginal(selected)}>
-                    Download original file
-                  </button>
+                  {!selected.embed && (
+                    <button type="button" className="ifund-interactive min-h-11 rounded-xl bg-yellow-400 px-5 font-semibold text-black disabled:opacity-60"
+                      disabled={busy === "frame"} onClick={downloadFrameStill}>
+                      {busy === "frame" ? "Rendering still…" : "Download frame still (current look + frame)"}
+                    </button>
+                  )}
+                  {selected.kind === "video" && !selected.embed && (
+                    <button type="button" className="ifund-interactive min-h-11 rounded-xl bg-yellow-400 px-5 font-semibold text-black disabled:opacity-60"
+                      disabled={busy === "graded-video"} onClick={downloadGradedVideo}>
+                      {busy === "graded-video" ? "Exporting graded video…" : "Download graded video (current look + frame)"}
+                    </button>
+                  )}
+                  {selected.embed ? (
+                    <a href={selected.sourceUrl || selected.url} target="_blank" rel="noreferrer"
+                      className={`${button} inline-flex items-center text-slate-100`}>
+                      Open on {selected.provider || "the video site"}
+                    </a>
+                  ) : (
+                    <button type="button" className={`${button} text-slate-100`} onClick={() => downloadOriginal(selected)}>
+                      Download original file
+                    </button>
+                  )}
                   {selected.kind === "image" && !selected.savedUrl && (
                     <button type="button" className={`${button} text-slate-100`} disabled={busy === "save-cover"}
                       onClick={() => saveItemToCoverStorage(selected)}>
@@ -727,6 +953,13 @@ export default function MediaStudio() {
                     </button>
                   )}
                 </div>
+                {selected.kind === "video" && !selected.embed && (
+                  <p className="text-xs text-slate-400">
+                    The graded video records the clip in real time with its sound, at the chosen frame and
+                    with the current viewing settings baked in. Clips longer than 2 minutes cannot be
+                    exported in the browser.
+                  </p>
+                )}
               </>
             )}
           </section>
@@ -888,7 +1121,13 @@ export default function MediaStudio() {
                           Save to cover storage
                         </button>
                       )}
-                      <button type="button" className={button} onClick={() => downloadOriginal(item)}>Download</button>
+                      {item.embed ? (
+                        <a href={item.sourceUrl || item.url} target="_blank" rel="noreferrer" className={`${button} inline-flex items-center`}>
+                          Open on {item.provider || "the video site"}
+                        </a>
+                      ) : (
+                        <button type="button" className={button} onClick={() => downloadOriginal(item)}>Download</button>
+                      )}
                       {item.savedUrl&&<button type="button" className={button} disabled={!!busy}
                         onClick={()=>void deleteStoredCover(item)}>Delete saved cover</button>}
                       <button type="button" className={button} onClick={() => removeItem(item.id)}>Remove locally</button>

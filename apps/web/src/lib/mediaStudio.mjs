@@ -32,6 +32,108 @@ export function frameForId(value) {
   return FRAME_OPTIONS.find((option) => option.id === value) || FRAME_OPTIONS[2];
 }
 
+// Per-platform safe-zone guidance for each frame, in plain language.
+// Text guidance only: the Studio cannot measure whether a platform's
+// buttons cover a clip, so nothing here claims a pass/fail check.
+export const FRAME_PLATFORM_NOTES = Object.freeze([
+  {
+    id: "1:1",
+    platforms: "Instagram feed, Facebook feed",
+    note: "Square posts sit in the feed without cropping. Keep text inside the safe zone — the like and comment buttons sit beside the post, not over it.",
+  },
+  {
+    id: "4:5",
+    platforms: "Instagram feed, LinkedIn, Facebook feed",
+    note: "Tall portrait fills more of the feed. Keep the headline near the top — the caption and action buttons cover the bottom of the frame.",
+  },
+  {
+    id: "9:16",
+    platforms: "TikTok, Instagram Reels, YouTube Shorts",
+    note: "Vertical full-screen. Keep text inside the safe zone — apps cover the right edge with buttons and the bottom with captions, so the middle of the frame is the safe place for words.",
+  },
+  {
+    id: "16:9",
+    platforms: "X, YouTube, Facebook feed",
+    note: "Wide video for timelines and YouTube. Keep the subject near the centre — wide clips are letterboxed on phones, so the top and bottom edges are the first to go.",
+  },
+]);
+
+export function platformNotesForFrame(value) {
+  return FRAME_PLATFORM_NOTES.find((entry) => entry.id === value) || FRAME_PLATFORM_NOTES[2];
+}
+
+// Manual subject anchor: where the subject sits in the frame when a
+// still or export is cropped to the chosen frame. The manual version of
+// "keep the subject in frame" — no tracking, no claimed lock percentage,
+// just the crop centred on the edge the member picks.
+export const SUBJECT_ANCHOR_X = Object.freeze([
+  { id: "left", label: "Subject left" },
+  { id: "center", label: "Subject centre" },
+  { id: "right", label: "Subject right" },
+]);
+
+export const SUBJECT_ANCHOR_Y = Object.freeze([
+  { id: "top", label: "Subject top" },
+  { id: "center", label: "Subject centre" },
+  { id: "bottom", label: "Subject bottom" },
+]);
+
+export function anchorForId(list, value) {
+  return list.find((entry) => entry.id === value) || list[1];
+}
+
+// Cover-crop offsets for a source of the given size into a target aspect,
+// anchored on the chosen edges instead of always the centre. Returns the
+// source rectangle { sx, sy, sw, sh } to draw.
+export function cropOffsets({ sourceWidth, sourceHeight, targetAspect, anchorX = "center", anchorY = "center" } = {}) {
+  const sw0 = Number(sourceWidth);
+  const sh0 = Number(sourceHeight);
+  const aspect = Number(targetAspect);
+  if (!Number.isFinite(sw0) || !Number.isFinite(sh0) || sw0 <= 0 || sh0 <= 0 ||
+      !Number.isFinite(aspect) || aspect <= 0)
+    return { sx: 0, sy: 0, sw: 0, sh: 0 };
+  const sourceAspect = sw0 / sh0;
+  let sx = 0; let sy = 0; let sw = sw0; let sh = sh0;
+  if (sourceAspect > aspect) {
+    sw = sh0 * aspect;
+    sx = anchorX === "left" ? 0 : anchorX === "right" ? sw0 - sw : (sw0 - sw) / 2;
+  } else if (sourceAspect < aspect) {
+    sh = sw0 / aspect;
+    sy = anchorY === "top" ? 0 : anchorY === "bottom" ? sh0 - sh : (sh0 - sh) / 2;
+  }
+  return { sx, sy, sw, sh };
+}
+
+// CSS object-position for the live preview, matching the same anchor.
+export function anchorObjectPosition(anchorX = "center", anchorY = "center") {
+  const x = anchorX === "left" ? "left" : anchorX === "right" ? "right" : "center";
+  const y = anchorY === "top" ? "top" : anchorY === "bottom" ? "bottom" : "center";
+  return `${x} ${y}`;
+}
+
+// Graded video export (browser-only MediaRecorder path): the recorded file
+// name for a frame, and the first recorder type the browser supports.
+// No recording is faked: an unsupported browser gets no file at all.
+export function gradedExportFilename(frameId) {
+  return `ifund-graded-${String(frameId || "9:16").replace(":", "x")}.webm`;
+}
+
+export const RECORDER_MIME_CANDIDATES = Object.freeze([
+  "video/webm;codecs=vp9,opus",
+  "video/webm;codecs=vp8,opus",
+  "video/webm",
+]);
+
+export function pickRecorderMimeType(isTypeSupported) {
+  if (typeof isTypeSupported !== "function") return "";
+  for (const candidate of RECORDER_MIME_CANDIDATES) {
+    try {
+      if (isTypeSupported(candidate)) return candidate;
+    } catch { /* try the next candidate */ }
+  }
+  return "";
+}
+
 // Viewing / wavelength controls, applied LIVE to the preview as changed.
 // Plain-language grades (G7): no "spectral" or "DSP" jargon in labels.
 export const VIEW_GRADES = Object.freeze([
