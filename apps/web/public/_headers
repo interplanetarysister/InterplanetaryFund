@@ -18,6 +18,16 @@
 /embed/*
   Content-Security-Policy: object-src 'none'; base-uri 'self'; frame-ancestors *
 
+# The service worker script itself must always be revalidated: a cached
+# /sw.js would delay installability fixes and worker updates indefinitely.
+/sw.js
+  Cache-Control: no-cache
+
+# The install manifest is revalidated for the same reason: a stale manifest
+# would keep an old name, icon set, or start URL attached to the install.
+/manifest.json
+  Cache-Control: public, max-age=0, must-revalidate
+
 # Vite emits content-hashed asset filenames, so they are safe to cache forever.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

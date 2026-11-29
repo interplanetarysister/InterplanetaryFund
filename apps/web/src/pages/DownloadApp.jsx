@@ -2,6 +2,13 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Download, Smartphone, MonitorDown, ArrowLeft } from "lucide-react";
 import BrandLogo from "@/components/brand/BrandLogo";
+import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
+import {
+  consumeDeferredInstallPrompt,
+  getDeferredInstallPrompt,
+  isAppInstalled,
+  onInstallPromptAvailable,
+} from "@/lib/installPrompt";
 
 // Install the existing website as a browser-managed app. The site does not
 // advertise an APK until a signed, public release URL has been verified.
@@ -12,10 +19,18 @@ export default function DownloadApp() {
   const instructionsRef = useRef(null);
 
   useEffect(() => {
-    const isInstalled = window.matchMedia("(display-mode: standalone)").matches
-      || window.navigator.standalone === true;
-    setInstalled(isInstalled);
+    setInstalled(isAppInstalled());
+    // The prompt is normally captured globally at app boot (see
+    // src/lib/installPrompt.js, imported by main.jsx) because this page
+    // loads lazily, after the browser's one-shot beforeinstallprompt has
+    // already fired. Seed from the captured event and subscribe in case a
+    // prompt arrives while this page is mounted.
+    setInstallPrompt(getDeferredInstallPrompt());
+    const unsubscribe = onInstallPromptAvailable((event) => setInstallPrompt(event));
     const onPrompt = (event) => {
+      // Fallback for a prompt that fires while this page is mounted, e.g.
+      // if the boot capture did not run. Same handling: hold the event
+      // instead of letting the browser show its own mini-infobar.
       event.preventDefault();
       setInstallPrompt(event);
     };
@@ -27,6 +42,7 @@ export default function DownloadApp() {
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
     return () => {
+      unsubscribe();
       window.removeEventListener("beforeinstallprompt", onPrompt);
       window.removeEventListener("appinstalled", onInstalled);
     };
@@ -54,12 +70,17 @@ export default function DownloadApp() {
     } catch {
       setMessage("Use your browser menu to install IFund.");
     } finally {
+      // The deferred prompt is single-use: clear the globally captured copy
+      // as well as this page's local state, so a second tap cannot re-prompt
+      // with a spent event.
+      consumeDeferredInstallPrompt();
       setInstallPrompt(null);
     }
   };
 
   return (
     <section className="mx-auto max-w-2xl px-5 py-12 sm:py-20 text-foreground">
+      <CosmicEventBackground event="meteor-shower" />
       <div className="flex justify-center mb-6"><BrandLogo size="lg" /></div>
       <h1 className="font-display text-center text-3xl sm:text-4xl font-bold">Download IFund</h1>
       <p className="mx-auto mt-4 max-w-lg text-center text-muted-foreground">
