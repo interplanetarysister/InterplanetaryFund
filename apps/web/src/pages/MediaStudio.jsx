@@ -10,19 +10,28 @@ import AIVideoStudio from "./AIVideoStudio";
 import {
   AUDIO_LAYERS,
   AUDIO_PRESETS,
+  CUSTOM_PRESETS_KEY,
   FRAME_OPTIONS,
   MEDIA_STUDIO_TABS,
   STUDIO_LIBRARY_KEY,
   VIEW_GRADES,
   buildVideoFilter,
+  clarityFilterParams,
   classifyMixLevel,
+  deleteCustomPreset,
   describeBalance,
+  duckFactorForVoiceLevel,
+  effectiveGains,
   frameForId,
+  loadCustomPresets,
   presetForId,
+  saveCustomPreset,
   tabFromParam,
   toneForId,
+  validateCustomPreset,
   TONE_PRESETS,
 } from "@/lib/mediaStudio.mjs";
+import { encodeWavPCM16 } from "@/lib/audioExport.mjs";
 
 const field = "mt-2 w-full min-h-11 rounded-xl border border-input bg-background px-4 py-2";
 const button = "ifund-interactive min-h-11 rounded-xl border border-border px-4 py-2 font-semibold disabled:opacity-60";
@@ -125,6 +134,14 @@ export default function MediaStudio() {
   const [tracks, setTracks] = useState({ voice: null, music: null, effects: null });
   const [gains, setGains] = useState({ ...presetForId("balanced").gains });
   const [presetId, setPresetId] = useState("balanced");
+  const [muted, setMuted] = useState({ voice: false, music: false, effects: false });
+  const [soloed, setSoloed] = useState({ voice: false, music: false, effects: false });
+  const [clarity, setClarityState] = useState(0);
+  const [ducking, setDuckingState] = useState(false);
+  const [customPresets, setCustomPresets] = useState(() => {
+    try { return loadCustomPresets(localStorage.getItem(CUSTOM_PRESETS_KEY)); } catch { return []; }
+  });
+  const [presetName, setPresetName] = useState("");
   const [balance, setBalance] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [meter, setMeter] = useState({ peak: 0, rms: 0 });
@@ -133,7 +150,7 @@ export default function MediaStudio() {
   const [activeSnapshot, setActiveSnapshot] = useState("");
   const [toneId, setToneId] = useState("528");
   const [tonePlaying, setTonePlaying] = useState("");
-  const audioRef = useRef({ ctx: null, master: null, analyser: null, panner: null, gainNodes: {}, sources: [], raf: 0, buffers: new Map(), tone: null });
+  const audioRef = useRef({ ctx: null, master: null, analyser: null, panner: null, gainNodes: {}, sources: [], raf: 0, buffers: new Map(), tone: null, voiceAnalyser: null, clarityFilter: null, duckFactor: 1, duckingEnabled: false, baseMusicGain: 0 });
   const spectrumRef = useRef(null);
 
   const selected = items.find((item) => item.id === selectedId) || null;
@@ -151,6 +168,15 @@ export default function MediaStudio() {
       // Storage full or unavailable: session items still work; nothing is faked.
     }
   }, [items]);
+
+  // Custom presets are the member's own saved levels, kept in this browser.
+  useEffect(() => {
+    try {
+      localStorage.setItem(CUSTOM_PRESETS_KEY, JSON.stringify(customPresets));
+    } catch {
+      // Storage full or unavailable: the built-in presets still work.
+    }
+  }, [customPresets]);
 
   useEffect(() => () => {
     const engine = audioRef.current;
@@ -324,7 +350,7 @@ export default function MediaStudio() {
   }
 
   // --- Audio: real Web Audio mixing, metering and test tones. ---
-  function ensureAudioEngine() {
+  function ensureAudioEngine(mutedState = muted, soloedState = soloed) {
     const engine = audioRef.current;
     if (!engine.ctx) {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -340,20 +366,67 @@ export default function MediaStudio() {
       engine.gainNodes = {};
       for (const layer of AUDIO_LAYERS) {
         const node = engine.ctx.createGain();
-        node.gain.value = gains[layer.id] ?? 0;
-        node.connect(engine.master);
+        node.gain.value = effectiveGains({ gains, muted: mutedState, soloed: soloedState })[layer.id] ?? 0;
+        if (layer.id === "voice") {
+          // Voice chain: gain -> clarity filter -> voice analyser -> master.
+          // The analyser measures the voice alone so the music can soften
+          // under it; the filter is the one voice-clarity control.
+          const params = clarityFilterParams(clarity);
+          const filterNode = engine.ctx.createBiquadFilter();
+          filterNode.type = params.type;
+          filterNode.frequency.value = params.frequency;
+          filterNode.Q.value = params.q;
+          filterNode.gain.value = params.gain;
+          const voiceAnalyser = engine.ctx.createAnalyser();
+          voiceAnalyser.fftSize = 1024;
+          node.connect(filterNode);
+          filterNode.connect(voiceAnalyser);
+          voiceAnalyser.connect(engine.master);
+          engine.clarityFilter = filterNode;
+          engine.voiceAnalyser = voiceAnalyser;
+        } else {
+          node.connect(engine.master);
+        }
         engine.gainNodes[layer.id] = node;
       }
+      engine.baseMusicGain = effectiveGains({ gains, muted: mutedState, soloed: soloedState }).music ?? 0;
+      engine.duckFactor = 1;
+      engine.duckingEnabled = ducking;
     }
     return engine;
   }
 
-  function applyGains(next, engine = audioRef.current) {
+  function applyGains(next, engine = audioRef.current, mutedState = muted, soloedState = soloed) {
     if (!engine.ctx) return;
+    const effective = effectiveGains({ gains: next, muted: mutedState, soloed: soloedState });
+    engine.baseMusicGain = effective.music ?? 0;
     for (const layer of AUDIO_LAYERS) {
       const node = engine.gainNodes[layer.id];
-      if (node) node.gain.setTargetAtTime(next[layer.id] ?? 0, engine.ctx.currentTime, 0.03);
+      if (!node) continue;
+      // The music node carries the live ducking multiplier on top of its
+      // level while ducking is on; every other layer plays its level.
+      const value = layer.id === "music"
+        ? (effective.music ?? 0) * (engine.duckingEnabled ? (engine.duckFactor ?? 1) : 1)
+        : (effective[layer.id] ?? 0);
+      node.gain.setTargetAtTime(value, engine.ctx.currentTime, 0.03);
     }
+  }
+
+  // While the mix plays, measure the voice alone: when someone is
+  // speaking, the music softens to about a third, and returns when the
+  // voice stops. Live playback only — the exported file uses the levels.
+  function updateDucking() {
+    const engine = audioRef.current;
+    if (!engine.ctx || !engine.duckingEnabled || !engine.voiceAnalyser || !engine.gainNodes.music) return;
+    const time = new Float32Array(engine.voiceAnalyser.fftSize);
+    engine.voiceAnalyser.getFloatTimeDomainData(time);
+    let sum = 0;
+    for (const sample of time) sum += sample * sample;
+    const factor = duckFactorForVoiceLevel(Math.sqrt(sum / time.length), true);
+    if (factor === engine.duckFactor) return;
+    engine.duckFactor = factor;
+    engine.gainNodes.music.gain.setTargetAtTime(
+      (engine.baseMusicGain ?? 0) * factor, engine.ctx.currentTime, 0.05);
   }
 
   async function decodeTrack(file) {
@@ -400,15 +473,19 @@ export default function MediaStudio() {
         context.fillRect((width / bars) * i + 1, height - barHeight, width / bars - 2, barHeight);
       }
     }
+    updateDucking();
     engine.raf = requestAnimationFrame(drawSpectrum);
   }
 
-  async function playMix({ keepSnapshot = false } = {}) {
+  async function playMix({ keepSnapshot = false, mutedOverride, soloedOverride } = {}) {
     setError(""); setNotice("");
     try {
-      const engine = ensureAudioEngine();
+      // Overrides exist so "Listen alone" can start playback with the
+      // solo it just set, before React has flushed the state update.
+      const engine = ensureAudioEngine(mutedOverride ?? muted, soloedOverride ?? soloed);
       if (engine.ctx.state === "suspended") await engine.ctx.resume();
       stopSources();
+      engine.duckFactor = 1;
       let loaded = 0;
       for (const layer of AUDIO_LAYERS) {
         const file = tracks[layer.id];
@@ -423,7 +500,7 @@ export default function MediaStudio() {
       }
       if (!loaded) throw new Error("Add at least one audio file — a voice, music, or effects track — before playing the mix.");
       engine.panner.pan.value = balance;
-      applyGains(gains, engine);
+      applyGains(gains, engine, mutedOverride ?? muted, soloedOverride ?? soloed);
       setPlaying(true);
       if (!keepSnapshot) setActiveSnapshot("");
       drawSpectrum();
@@ -439,6 +516,7 @@ export default function MediaStudio() {
     stopSources();
     setPlaying(false);
     setMeter({ peak: 0, rms: 0 });
+    audioRef.current.duckFactor = 1;
   }
 
   function applyPreset(preset) {
@@ -454,6 +532,138 @@ export default function MediaStudio() {
     setPresetId("");
     setActiveSnapshot("");
     applyGains(next);
+  }
+
+  // Solo / mute / audition: hearing one layer alone, or silencing one.
+  // The level sliders stay where they were — mute and solo only change
+  // what is heard, never the saved levels.
+  function toggleMute(layerId) {
+    const next = { ...muted, [layerId]: !muted[layerId] };
+    setMuted(next);
+    applyGains(gains, audioRef.current, next, soloed);
+  }
+
+  function toggleSolo(layerId) {
+    const next = { ...soloed, [layerId]: !soloed[layerId] };
+    setSoloed(next);
+    applyGains(gains, audioRef.current, muted, next);
+  }
+
+  function auditionLayer(layerId) {
+    if (!tracks[layerId]) {
+      setError(`Add a ${layerId} file first, then listen to it alone.`);
+      return;
+    }
+    const nextSolo = { voice: false, music: false, effects: false, [layerId]: true };
+    const nextMuted = { voice: false, music: false, effects: false };
+    setSoloed(nextSolo);
+    setMuted(nextMuted);
+    applyGains(gains, audioRef.current, nextMuted, nextSolo);
+    setError("");
+    setNotice(`Listening to the ${layerId} track alone. Solo another track, or turn solo off, to hear the mix again.`);
+    if (!playing) void playMix({ mutedOverride: nextMuted, soloedOverride: nextSolo });
+  }
+
+  function setClarity(value) {
+    const next = Math.max(-6, Math.min(6, Number(value) || 0));
+    setClarityState(next);
+    const filterNode = audioRef.current.clarityFilter;
+    const engine = audioRef.current;
+    if (filterNode && engine.ctx) filterNode.gain.setTargetAtTime(next, engine.ctx.currentTime, 0.03);
+  }
+
+  function setDucking(enabled) {
+    setDuckingState(enabled);
+    const engine = audioRef.current;
+    engine.duckingEnabled = enabled;
+    if (!enabled) {
+      engine.duckFactor = 1;
+      applyGains(gains);
+    }
+  }
+
+  function saveCurrentPreset() {
+    const valid = validateCustomPreset({ name: presetName, gains });
+    if (!valid) {
+      setError("Name the preset (1 to 40 characters) before saving the current levels.");
+      return;
+    }
+    setCustomPresets((current) => saveCustomPreset(current, valid));
+    setPresetName("");
+    setError("");
+    setNotice(`Preset “${valid.name}” saved in this browser.`);
+  }
+
+  function applyCustomPreset(preset) {
+    setGains({ ...preset.gains });
+    setPresetId("");
+    setActiveSnapshot("");
+    applyGains(preset.gains);
+    setNotice(`Preset “${preset.name}” applied.`);
+  }
+
+  function removeCustomPreset(preset) {
+    setCustomPresets((current) => deleteCustomPreset(current, preset.name));
+    setNotice(`Preset “${preset.name}” removed from this browser.`);
+  }
+
+  // Export the finished mix as a WAV file: the live mix is rendered
+  // offline with the current levels, balance and voice clarity, then
+  // encoded as 16-bit PCM. Music-softening under voice is a live
+  // playback setting and is not baked into the file. Nothing is uploaded.
+  async function downloadMix() {
+    if (busy) return;
+    setBusy("export-mix"); setError(""); setNotice("");
+    try {
+      const loaded = AUDIO_LAYERS.filter((layer) => tracks[layer.id]);
+      if (!loaded.length) throw new Error("Add at least one audio file — a voice, music, or effects track — before exporting the mix.");
+      const sampleRate = 44100;
+      const buffers = {};
+      for (const layer of loaded) buffers[layer.id] = await decodeTrack(tracks[layer.id]);
+      const duration = Math.max(...loaded.map((layer) => buffers[layer.id].duration));
+      if (!duration || !Number.isFinite(duration)) throw new Error("The mix has no playable length to export.");
+      if (duration > 600) throw new Error("Mixes longer than 10 minutes cannot be exported in the browser.");
+      const OfflineClass = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!OfflineClass) throw new Error("This browser cannot render a mix file — play the mix here instead.");
+      const offline = new OfflineClass(2, Math.ceil(sampleRate * duration), sampleRate);
+      const master = offline.createGain();
+      const panner = offline.createStereoPanner();
+      panner.pan.value = balance;
+      master.connect(panner);
+      panner.connect(offline.destination);
+      const effective = effectiveGains({ gains, muted, soloed });
+      for (const layer of loaded) {
+        const source = offline.createBufferSource();
+        source.buffer = buffers[layer.id];
+        const gain = offline.createGain();
+        gain.gain.value = effective[layer.id] ?? 0;
+        source.connect(gain);
+        if (layer.id === "voice") {
+          const params = clarityFilterParams(clarity);
+          const filterNode = offline.createBiquadFilter();
+          filterNode.type = params.type;
+          filterNode.frequency.value = params.frequency;
+          filterNode.Q.value = params.q;
+          filterNode.gain.value = params.gain;
+          gain.connect(filterNode);
+          filterNode.connect(master);
+        } else {
+          gain.connect(master);
+        }
+        source.start();
+      }
+      const rendered = await offline.startRendering();
+      const bytes = encodeWavPCM16({
+        channels: [rendered.getChannelData(0), rendered.getChannelData(1)],
+        sampleRate,
+      });
+      downloadBlob(new Blob([bytes], { type: "audio/wav" }), "ifund-mix.wav");
+      setNotice("Mix downloaded as a WAV file with the current levels, balance and voice clarity applied. The live mix is unchanged.");
+    } catch (cause) {
+      setError(cause?.message || "The mix could not be exported.");
+    } finally {
+      setBusy("");
+    }
   }
 
   function listenSnapshot(which) {
@@ -740,8 +950,8 @@ export default function MediaStudio() {
             <p className="text-sm text-muted-foreground">
               Mix sound for the clips and posts you make here. Add up to three tracks — one voice track, one
               music track, one effects track — and mix them in this browser with the Web Audio API. There is
-              no audio backend and no separate sound files are created: a mixed file is never claimed to be
-              split into layers, and the levels below are measured from your real mix as it plays.
+              no audio backend: a mixed file is never claimed to be split into layers, and the levels below
+              are measured from your real mix as it plays. Download the finished mix as a WAV file below.
             </p>
 
             <div className="grid gap-4 md:grid-cols-3">
@@ -768,8 +978,39 @@ export default function MediaStudio() {
                       className="mt-2 w-full"
                       onChange={(e) => setLayerGain(layer.id, Number(e.target.value) / 100)} />
                   </label>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className={button} aria-pressed={muted[layer.id]} onClick={() => toggleMute(layer.id)}>
+                      {muted[layer.id] ? "Unmute" : "Mute"}
+                    </button>
+                    <button type="button" className={button} aria-pressed={soloed[layer.id]} onClick={() => toggleSolo(layer.id)}>
+                      {soloed[layer.id] ? "Unsolo" : "Solo"}
+                    </button>
+                    <button type="button" className={button} disabled={!tracks[layer.id]} onClick={() => auditionLayer(layer.id)}>
+                      Listen alone
+                    </button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {muted[layer.id] ? "Muted — the level stays where it was." : soloed[layer.id] ? "Soloed — only this track is heard." : "Mute silences this track; solo hears only this track."}
+                  </p>
                 </div>
               ))}
+            </div>
+
+            <div className="space-y-2">
+              <h3 className="font-semibold">Voice clarity</h3>
+              <p className="text-sm text-muted-foreground">
+                One control that helps the voice cut through the music. It lifts the part of the voice
+                people listen for — turn it up when words get lost, down when the voice sounds harsh.
+              </p>
+              <label className="block text-sm font-medium">Voice clarity: {clarity === 0 ? "Off" : clarity > 0 ? `Clearer +${clarity}` : `Softer ${clarity}`}
+                <input type="range" min={-6} max={6} step={1} value={clarity} aria-label="Voice clarity"
+                  className="mt-2 w-full"
+                  onChange={(e) => setClarity(Number(e.target.value))} />
+              </label>
+              <label className="flex min-h-11 items-center gap-3 text-sm">
+                <input type="checkbox" checked={ducking} onChange={(e) => setDucking(e.target.checked)} />
+                Music softens under voice (the music drops while someone is speaking, and returns when they stop)
+              </label>
             </div>
 
             <div className="space-y-2">
@@ -783,6 +1024,32 @@ export default function MediaStudio() {
                 ))}
               </div>
               <p className="text-sm text-muted-foreground">{describeBalance(gains)}</p>
+              {customPresets.length > 0 && (
+                <div className="space-y-2">
+                  <h4 className="text-sm font-semibold">Your saved presets</h4>
+                  <ul className="space-y-2">
+                    {customPresets.map((preset) => (
+                      <li key={preset.id} className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-medium">{preset.name}</span>
+                        <button type="button" className={button} onClick={() => applyCustomPreset(preset)}>Apply</button>
+                        <button type="button" className={button} onClick={() => removeCustomPreset(preset)}>Delete</button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="block text-sm font-medium">Save the current levels as a preset
+                  <input type="text" value={presetName} maxLength={40}
+                    onChange={(e) => setPresetName(e.target.value)}
+                    placeholder="e.g. Quiet interview"
+                    className="mt-2 min-h-11 w-full rounded-xl border border-input bg-background px-4 py-2 sm:w-64" />
+                </label>
+                <button type="button" className={button} disabled={!presetName.trim()} onClick={saveCurrentPreset}>
+                  Save current levels as a preset
+                </button>
+              </div>
+              <p className="text-xs text-muted-foreground">Saved presets live in this browser only. Saving under an existing name replaces that preset.</p>
               <label className="block text-sm font-medium">Left / right balance: {balance === 0 ? "Centred" : balance < 0 ? `Left ${Math.round(-balance * 100)}%` : `Right ${Math.round(balance * 100)}%`}
                 <input type="range" min={-100} max={100} value={Math.round(balance * 100)} aria-label="Left right balance"
                   className="mt-2 w-full"
@@ -798,12 +1065,16 @@ export default function MediaStudio() {
               <button type="button" className="ifund-interactive min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-60"
                 disabled={playing} onClick={() => playMix()}>Play mix</button>
               <button type="button" className={button} disabled={!playing} onClick={stopMix}>Stop</button>
+              <button type="button" className="ifund-interactive min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-60"
+                disabled={busy === "export-mix"} onClick={downloadMix}>
+                {busy === "export-mix" ? "Rendering mix…" : "Download mix as WAV"}
+              </button>
               <button type="button" className={button} onClick={() => setSnapshotA({ ...gains })}>Save mix as A</button>
               <button type="button" className={button} onClick={() => setSnapshotB({ ...gains })}>Save mix as B</button>
               <button type="button" className={button} disabled={!snapshotA} onClick={() => listenSnapshot("A")}>Listen to A{activeSnapshot === "A" ? " (playing)" : ""}</button>
               <button type="button" className={button} disabled={!snapshotB} onClick={() => listenSnapshot("B")}>Listen to B{activeSnapshot === "B" ? " (playing)" : ""}</button>
             </div>
-            <p className="text-xs text-muted-foreground">A/B compare: save two mixes, then switch between them while listening. Only saved mixes can be compared — nothing is guessed.</p>
+            <p className="text-xs text-muted-foreground">A/B compare: save two mixes, then switch between them while listening. Only saved mixes can be compared — nothing is guessed. The downloaded WAV uses the current levels, balance and voice clarity; music-softening under voice is live playback only and is not baked into the file.</p>
 
             <div className="space-y-2">
               <h3 className="font-semibold">Sound check — measured live from your mix</h3>
