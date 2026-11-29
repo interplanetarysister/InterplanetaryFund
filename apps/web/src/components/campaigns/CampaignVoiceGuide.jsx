@@ -1,6 +1,11 @@
 import {useEffect,useRef,useState} from "react";
 import {makeRecognition,speakAgent,stopSpeaking} from "@/lib/agentSpeech.mjs";
 import {supportNeed} from "@/lib/supportNeeds.mjs";
+// The question order is not a fixed script: before generating, the guide
+// asks only for the field parameters still missing for the target field,
+// in the order the shared missing-fields logic defines — and never asks
+// for a parameter it already has. See lib/storyFieldAdjust.mjs.
+import {nextMissingFieldQuestion} from "@/lib/storyFieldAdjust.mjs";
 import {Mic,Volume2} from "lucide-react";
 
 const QUESTIONS={
@@ -11,46 +16,79 @@ const QUESTIONS={
  goal:"What dollar amount would you like to raise if you choose to publish a donation campaign? Say a number, or skip if you are still exploring.",
  story:"What happened or inspired this goal? Tell me in your own words. You can say skip.",
  tone:"How would you like the story and artwork to feel: hopeful, practical, warm, bold, or something else? You can say skip.",
+ audience:"Who should hear about this campaign first — who is it for? You can say skip.",
+ deadline:"Is there a date this needs to happen by? Say a month and day, like December 15, or say skip.",
+ location:"Where is this happening — a city or place supporters would recognize? You can say skip.",
  image:"Finally, would you rather upload your own photograph, or generate an original iFund illustration?"
 };
-export default function CampaignVoiceGuide({supportType,onDetails,onBeneficiary,onNeed,onGoal,onStory,onTone,disabled=false}){
+// Voice steps are question ids; "goal" is the voice name for the
+// goalAmount parameter the missing-fields logic uses.
+const paramForStep=(stepId)=>stepId==="goal"?"goalAmount":stepId;
+const stepForParam=(param)=>param==="goalAmount"?"goal":param;
+export default function CampaignVoiceGuide({supportType,values={},targetField="story",onDetails,onBeneficiary,onNeed,onGoal,onStory,onTone,onAudience,onDeadline,onLocation,disabled=false}){
  const [step,setStep]=useState("mode");
  const [mode,setMode]=useState("");
  const [status,setStatus]=useState("");
  const [listening,setListening]=useState(false);
  const recognition=useRef(null);
  const token=useRef(0);
+ // Parameters the organizer skipped this session: never asked again.
+ const skipped=useRef(new Set());
+ // Current field values from the parent (updated as answers land).
+ const valuesRef=useRef(values);
+ valuesRef.current=values;
  useEffect(()=>()=>{token.current++;recognition.current?.abort();stopSpeaking();},[]);
- function nextStep(previous,currentMode){
-  if(previous==="mode")return "details";
-  if(previous==="details")return "beneficiary";
-  if(previous==="beneficiary")return "need";
-  if(previous==="need")return supportNeed(supportType).cash===true?"goal":currentMode==="detailed"?"story":"tone";
-  if(previous==="goal")return currentMode==="detailed"?"story":"tone";
-  if(previous==="story")return "tone";
-  if(previous==="tone")return "image";
-  return "done";
+ // The next question is the first parameter still missing for the target
+ // field — never a parameter already filled or already skipped. When
+ // nothing is missing, the guide moves to the cover-image question.
+ function nextQuestionStep(currentMode,valuesOverride,skippedOverride){
+  const skippedParams=new Set(skippedOverride??skipped.current);
+  // Non-cash support never asks for a dollar goal (as before: the goal
+  // question only followed when the support type is cash).
+  const cashSupport=supportNeed(supportType).cash===true;
+  if(!cashSupport)skippedParams.add("goalAmount");
+  const next=nextMissingFieldQuestion(valuesOverride??valuesRef.current,targetField,{
+   detailed:currentMode==="detailed",
+   skipped:skippedParams,
+  });
+  return next?stepForParam(next.key):"image";
+ }
+ function chooseMode(nextMode){
+  setMode(nextMode);
+  const next=nextQuestionStep(nextMode);
+  setStep(next);
+  say(QUESTIONS[next]);
  }
  function say(text){const utterance=text||QUESTIONS[step];setStatus(utterance);speakAgent(utterance,"nexus");}
  function answer(value){
   const text=value.trim();if(!text)return;
   if(step==="mode"){
-   if(/\b(quick|short|fast|simple)\b/i.test(text)){setMode("quick");setStep("details");say(QUESTIONS.details);return;}
-   if(/\b(detailed|step.by.step|in.depth|thorough|guided)\b/i.test(text)){setMode("detailed");setStep("details");say(QUESTIONS.details);return;}
+   if(/\b(quick|short|fast|simple)\b/i.test(text)){chooseMode("quick");return;}
+   if(/\b(detailed|step.by.step|in.depth|thorough|guided)\b/i.test(text)){chooseMode("detailed");return;}
    say("Please say quick, or detailed, or select one of the buttons.");return;
   }
   const skip=/^(skip|pass|not now|i don.t know|unsure)$/i.test(text);
-  if(!skip){
-    if(step==="details")onDetails(text.slice(0,1500));
-    else if(step==="beneficiary")onBeneficiary(text.slice(0,100));
-    else if(step==="need")onNeed(text.slice(0,100));
-    else if(step==="story")onStory(text.slice(0,15000));
-    else if(step==="tone")onTone(text.slice(0,200));
-    else if(step==="goal"){
-      const amount=text.replace(/,/g,"").match(/\b\d+(?:\.\d{1,2})?\b/);
-      if(!amount||!(Number(amount[0])>0)){say("Please say a dollar amount in numbers, such as one hundred written as 100, or say skip.");return;}
-      onGoal(amount[0]);
-    }
+  const updatedValues={...valuesRef.current};
+  if(skip){
+   skipped.current=new Set([...skipped.current,paramForStep(step)]);
+  } else if(step==="details"){onDetails(text.slice(0,1500));updatedValues.details=text;}
+  else if(step==="beneficiary"){onBeneficiary(text.slice(0,100));updatedValues.beneficiary=text;}
+  else if(step==="need"){onNeed(text.slice(0,100));updatedValues.need=text;}
+  else if(step==="story"){onStory(text.slice(0,15000));updatedValues.story=text;}
+  else if(step==="tone"){onTone(text.slice(0,200));updatedValues.tone=text;}
+  else if(step==="audience"){onAudience?.(text.slice(0,200));updatedValues.audience=text;}
+  else if(step==="location"){onLocation?.(text.slice(0,160));updatedValues.location=text;}
+  else if(step==="deadline"){
+   const parsed=Date.parse(text);
+   if(Number.isNaN(parsed)){say("I could not turn that into a date. Try a month and day, like December 15, or say skip.");return;}
+   const date=new Date(parsed);
+   const iso=date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0");
+   onDeadline?.(iso);updatedValues.deadline=iso;
+  }
+  else if(step==="goal"){
+   const amount=text.replace(/,/g,"").match(/\b\d+(?:\.\d{1,2})?\b/);
+   if(!amount||!(Number(amount[0])>0)){say("Please say a dollar amount in numbers, such as one hundred written as 100, or say skip.");return;}
+   onGoal(amount[0]);updatedValues.goalAmount=amount[0];
   }
   if(step==="image"){
    const imageAction=/\b(upload|my photo|my picture|camera)\b/i.test(text)?"upload":
@@ -63,7 +101,7 @@ export default function CampaignVoiceGuide({supportType,onDetails,onBeneficiary,
    document.getElementById("campaign-cover")?.scrollIntoView({behavior:"smooth",block:"center"});
    return;
   }
-  const next=nextStep(step,mode);setStep(next);
+  const next=nextQuestionStep(mode,updatedValues,skipped.current);setStep(next);
   say(QUESTIONS[next]||"Your details have been entered. Review your information and save a private draft, then choose when to publish.");
  }
  function startListen(){
@@ -86,15 +124,15 @@ export default function CampaignVoiceGuide({supportType,onDetails,onBeneficiary,
  }
  if(step==="done")return <div role="status" className="space-y-2 text-sm text-muted-foreground">
    <p>Your answers have been placed in the campaign editor. Review your draft and choose an illustration or photo when you are ready.</p>
-   <button type="button" onClick={()=>{setStep("mode");setMode("");}} className="min-h-11 rounded-lg border border-border px-3">Start voice guide again</button>
+   <button type="button" onClick={()=>{skipped.current=new Set();setStep("mode");setMode("");}} className="min-h-11 rounded-lg border border-border px-3">Start voice guide again</button>
  </div>;
  return <details className="rounded-xl border border-cyan-400/35 p-3" aria-label="NEXUS spoken campaign walkthrough">
    <summary className="cursor-pointer text-sm font-semibold">Have NEXUS guide me by voice (optional)</summary>
    <p className="mt-3 text-xs text-muted-foreground">Answer each question aloud. You stay in control; spoken answers only fill draft fields. No microphone is kept constantly active, and voice answers do not authorize publication.</p>
    <p className="mt-3 font-medium">{QUESTIONS[step]}</p>
    {step==="mode"&&<div className="mt-2 flex flex-wrap gap-2">
-     <button type="button" disabled={disabled} onClick={()=>{setMode("quick");setStep("details");say(QUESTIONS.details);}} className="min-h-11 rounded-lg border border-border px-3">Quick setup</button>
-     <button type="button" disabled={disabled} onClick={()=>{setMode("detailed");setStep("details");say(QUESTIONS.details);}} className="min-h-11 rounded-lg border border-border px-3">Detailed guidance</button>
+     <button type="button" disabled={disabled} onClick={()=>chooseMode("quick")} className="min-h-11 rounded-lg border border-border px-3">Quick setup</button>
+     <button type="button" disabled={disabled} onClick={()=>chooseMode("detailed")} className="min-h-11 rounded-lg border border-border px-3">Detailed guidance</button>
    </div>}
    <div className="mt-3 flex flex-wrap gap-2">
      <button type="button" disabled={disabled||listening} onClick={startListen} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-cyan-400/50 px-4 text-sm font-semibold disabled:opacity-50"><Mic size={17}/> {listening?"Listening…":"Answer by voice"}</button>
