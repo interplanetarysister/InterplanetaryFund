@@ -263,12 +263,16 @@ export default function Profile() {
           ["/campaigns", "My Campaigns"], ["/following", "Following"], ["/my-blog", "My Blog"],
           ["/permissions", "Manage iFund Permissions"], ["/delete-account", "Delete account & data"], ["/notifications", "Notifications"], ["/help", "Help Center"],
         ].map(([to, label]) => <Link key={to} to={to} className={action}>{label}</Link>)}
-        <button type="button" className={action} disabled={Boolean(busy)} onClick={() => act("sign-out", async () => {
-          const { error: signOutError } = await authClient().auth.signOut();
-          if (signOutError) throw new Error("Sign-out failed. Try again.");
-          navigate("/login", { replace: true });
-        })}>Sign out</button>
       </div>
+    </section>
+    <section className={panel} aria-label="Session">
+      <h2 className="text-xl font-semibold">Session</h2>
+      <p className="text-sm text-muted-foreground">You are signed in as {profile.email}. Signing out ends your session on this browser.</p>
+      <button type="button" className="inline-flex min-h-11 items-center rounded-xl bg-primary text-primary-foreground px-5 font-semibold shadow hover:bg-primary/90 disabled:opacity-50" disabled={Boolean(busy)} onClick={() => act("sign-out", async () => {
+        const { error: signOutError } = await authClient().auth.signOut();
+        if (signOutError) throw new Error("Sign-out failed. Try again.");
+        navigate("/login", { replace: true });
+      })}>{busy === "sign-out" ? "Signing out…" : "Sign out"}</button>
     </section>
     </div>}
     {tab === "referrals" && <div role="tabpanel" id="profile-panel-referrals"
