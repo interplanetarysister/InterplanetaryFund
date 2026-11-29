@@ -72,8 +72,8 @@ test("viewing controls build the exact live filter string for the preview", () =
   assert.deepEqual(FRAME_OPTIONS.map((option) => option.id), ["1:1", "4:5", "9:16", "16:9"]);
   assert.deepEqual(VIEW_GRADES.map((grade) => grade.id), ["none", "warm", "cool", "bold", "soft"]);
   const page = read("src/pages/MediaStudio.jsx");
-  assert.match(page, /<video[^>]*style=\{\{ filter \}\}/);
-  assert.match(page, /style=\{\{ filter \}\}/);
+  assert.match(page, /<video[^>]*style=\{\{ filter, objectPosition: anchorPosition \}\}/);
+  assert.match(page, /<img[^>]*style=\{\{ filter, objectPosition: anchorPosition \}\}/);
   assert.match(page, /buildVideoFilter\(viewing\)/);
   assert.match(page, /VIEWING CONTROLS — UNDER THE VIDEO, LIVE AS CHANGED/);
   assert.match(page, /change this preview the moment you move them/);
