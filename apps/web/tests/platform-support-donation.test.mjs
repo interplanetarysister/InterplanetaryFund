@@ -89,6 +89,14 @@ test("create-order sends amount, channel, request_key and checkout_token; captur
   // the receipt records the server fee for the captured order.
   assert.match(dialog, /PayPal processing fee/);
   assert.match(dialog, /PayPal charges a processing fee on every PayPal payment/);
+  assert.match(dialog, /Covering it is optional/);
+  assert.match(dialog, /the fee comes out of your support/);
+  // Covering the fee is optional and donor-chosen: the dialog offers a
+  // pre-selected cover at the computed fee, sends the chosen cover, and
+  // validates the server echo against it.
+  assert.match(dialog, /Cover the PayPal processing fee \(optional\)/);
+  assert.match(dialog, /cover_tip_cents: coverCents/);
+  assert.match(dialog, /data\.fee_cents !== coverCents/);
   assert.match(dialog, /parseProcessingFeeSchedule\(config\)/);
   assert.match(dialog, /receipt\.feeCents/);
   assert.match(dialog, /fees\.current\.set\(data\.id, data\.fee_cents\)/);

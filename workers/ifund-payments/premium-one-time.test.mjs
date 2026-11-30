@@ -11,7 +11,7 @@ const MEMBER="22222222-2222-4222-8222-222222222222";
 const CUSTOM="IFUND-PREMIUM-33333333-3333-4333-8333-333333333333";
 const time=()=>new Date(Date.now()-10000).toISOString();
 const purchase=()=>({id:PURCHASE,member_id:MEMBER,status:"created",
-  paypal_order_id:ORDER,custom_id:CUSTOM,amount_cents:499,processing_fee_cents:64,currency:"USD",environment:"live"});
+  paypal_order_id:ORDER,custom_id:CUSTOM,amount_cents:499,processing_fee_cents:64,computed_fee_cents:64,currency:"USD",environment:"live"});
 const providerOrder=()=>({id:ORDER,status:"COMPLETED",purchase_units:[{
   reference_id:"ifund-premium-one-time",custom_id:CUSTOM,
   payee:{merchant_id:"MERCHANT12345"},

@@ -33,11 +33,11 @@ const campaignOrder=()=>({id:ORDER,status:"COMPLETED",purchase_units:[{
     amount:{currency_code:"USD",value:"26.24"}}]}
 }]});
 const intent=()=>({support_id:SUPPORT,custom_id:CUSTOM,amount_cents:2500,
-  total_cents:2624,processing_fee_cents:124,
+  total_cents:2624,processing_fee_cents:124,computed_fee_cents:124,
   currency:"USD",environment:"live",status:"created",
   checkout_token_hash:TOKEN_HASH,payment_channel:"paypal",paypal_capture_id:null});
 const campaignIntent=()=>({campaign_id:CAMPAIGN,gift_cents:2500,
-  optional_support_cents:0,total_cents:2624,processing_fee_cents:124,environment:"live",status:"created",
+  optional_support_cents:0,total_cents:2624,processing_fee_cents:124,computed_fee_cents:124,environment:"live",status:"created",
   checkout_token_hash:TOKEN_HASH,payment_channel:"paypal",paypal_capture_id:null});
 
 function harness(options={}) {
@@ -56,7 +56,7 @@ function harness(options={}) {
   });
   vm.runInContext(code.replace("export default {","globalThis.__worker = {"),context);
   context.__paypal=async(_env,path,method="GET",_body,requestId)=>{
-    requests.push({path,method,requestId});
+    requests.push({path,method,body:_body,requestId});
     if(method==="POST"&&path==="/v1/notifications/verify-webhook-signature")
       return {verification_status:"SUCCESS"};
     if(method==="GET"&&path.startsWith("/v2/checkout/orders/"))return state.order;
@@ -145,6 +145,7 @@ test("guest create succeeds without an Authorization header",async()=>{
   assert.equal(body.support_id,SUPPORT);
   assert.equal(body.amount_cents,2624);
   assert.equal(body.fee_cents,124);
+  assert.equal(body.cover_tip_cents,124,"an absent cover defaults to the full computed fee");
   assert.equal(body.support_cents,2500);
   assert.equal(body.currency,"USD");
   assert.equal(body.checkout_token,TOKEN);
@@ -154,11 +155,28 @@ test("guest create succeeds without an Authorization header",async()=>{
   assert.equal(h.writes[0].payload.amount_cents,2500);
   assert.equal(h.writes[0].payload.total_cents,2624);
   assert.equal(h.writes[0].payload.processing_fee_cents,124);
+  assert.equal(h.writes[0].payload.computed_fee_cents,124);
   assert.equal(h.writes[0].payload.campaign_id,undefined);
   assert.equal(h.requests.length,1);
   assert.equal(h.requests[0].path,"/v2/checkout/orders");
   assert.equal(h.requests[0].method,"POST");
   assert.equal(h.requests[0].requestId,REQUEST_KEY);
+});
+
+test("create with a $0 cover charges the amount only and omits the fee line",async()=>{
+  const h=harness();
+  const response=await h.fn("createPlatformSupportOrder")(createRequest({cover_tip_cents:0}),{});
+  assert.equal(response.status,200);
+  const body=await response.json();
+  assert.equal(body.amount_cents,2500);
+  assert.equal(body.fee_cents,0);
+  assert.equal(body.cover_tip_cents,0);
+  assert.equal(h.writes[0].payload.processing_fee_cents,0);
+  assert.equal(h.writes[0].payload.computed_fee_cents,124);
+  const orderCall=h.requests.find(x=>x.method==="POST"&&x.path==="/v2/checkout/orders");
+  assert.deepEqual(JSON.parse(JSON.stringify(orderCall.body.purchase_units[0].items.map(i=>[i.name,i.unit_amount.value]))),[
+    ["IFund platform support","25.00"],
+  ]);
 });
 
 test("signed-in donor token reaches the ledger and no client donor id is trusted",async()=>{

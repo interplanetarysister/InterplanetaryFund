@@ -107,7 +107,7 @@ export default function Donate() {
           </div>
           <div className="space-y-2 rounded-xl border border-border bg-background p-4 text-sm">
             <h3 className="font-semibold">How your donation is allocated</h3>
-            <p className="text-muted-foreground">Choose your amount in secure checkout. You may add an optional 10% support for Interplanetary Fund, separate from the campaign donation. PayPal charges a processing fee on every PayPal payment; the fee is added on top of your donation so the full amount reaches the campaign. The 7% platform fee is deducted once from the organizer&apos;s eligible withdrawal, not added to your checkout amount.</p>
+            <p className="text-muted-foreground">Choose your amount in secure checkout. You may add an optional 10% support for Interplanetary Fund, separate from the campaign donation. PayPal charges a processing fee on every PayPal payment. You can optionally cover it at checkout so the full amount reaches the campaign; if you don&apos;t, the fee comes out of your donation. The 7% platform fee is deducted once from the organizer&apos;s eligible withdrawal, not added to your checkout amount.</p>
           </div>
           <button type="button" onClick={() => setCampaignDialogOpen(true)}
             className="inline-flex min-h-12 items-center rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground">

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
-import { paymentQuoteCents, parseProcessingFeeSchedule, processingFeeCents } from "../src/lib/paymentQuote.js";
+import { paymentQuoteCents, parseProcessingFeeSchedule, processingFeeCents, parseCoverCents } from "../src/lib/paymentQuote.js";
 
 const workerSource = readFileSync(new URL("../../../workers/ifund-payments/worker.js", import.meta.url), "utf8");
 const serverQuote = vm.runInNewContext(workerSource.replace("export default {", "globalThis.__paymentWorker = {") + "\nquote", { URL, TextEncoder, Response, Request });
@@ -22,10 +22,46 @@ test("donor charge matches the production Worker quote in integer cents", () => 
           `gift=${gift},support=${support},channel=${channel}`);
         assert.equal(estimate.totalCents, estimate.giftCents + estimate.optionalSupportCents + estimate.processingCents);
         assert.equal(estimate.processingCents, serverFee({}, gift + support));
-        assert.ok(estimate.processingCents > 0, "the donor covers the PayPal processing fee on top of the gift");
+        assert.ok(estimate.processingCents > 0, "the default cover is the full computed fee");
+        assert.equal(estimate.suggestedFeeCents, serverFee({}, gift + support));
+        assert.equal(estimate.coverCents, serverFee({}, gift + support));
       }
     }
   }
+});
+
+test("donor-chosen cover: $0, partial, and full all quote exactly, and the cap is enforced", () => {
+  // $10 gift + $1 support: computed fee 82c.
+  assert.equal(paymentQuoteCents(1000, 100, "paypal", FEE_SCHEDULE, 0).totalCents, 1100);
+  assert.equal(paymentQuoteCents(1000, 100, "paypal", FEE_SCHEDULE, 0).processingCents, 0);
+  assert.equal(paymentQuoteCents(1000, 100, "paypal", FEE_SCHEDULE, 41).totalCents, 1141);
+  assert.equal(paymentQuoteCents(1000, 100, "paypal", FEE_SCHEDULE, 41).processingCents, 41);
+  assert.equal(paymentQuoteCents(1000, 100, "paypal", FEE_SCHEDULE, 82).totalCents, 1182);
+  // The frontend quote with an explicit cover matches the Worker quote
+  // with the same cover.
+  for (const cover of [0, 1, 41, 82]) {
+    assert.equal(paymentQuoteCents(1000, 100, "paypal", FEE_SCHEDULE, cover).totalCents,
+      serverQuote({}, 1000, 100, cover), `cover=${cover}`);
+  }
+  // Above the computed fee, negative, and fractional covers are invalid.
+  assert.equal(paymentQuoteCents(1000, 100, "paypal", FEE_SCHEDULE, 83), null);
+  assert.equal(paymentQuoteCents(1000, 100, "paypal", FEE_SCHEDULE, -1), null);
+  assert.equal(paymentQuoteCents(1000, 100, "paypal", FEE_SCHEDULE, 41.5), null);
+  assert.equal(paymentQuoteCents(1000, 100, "paypal", FEE_SCHEDULE, "82"), null);
+});
+
+test("cover input parses exact cents with no $1 minimum and never above the suggestion", () => {
+  assert.equal(parseCoverCents("0.82", 82), 82);
+  assert.equal(parseCoverCents("0.01", 82), 1, "a cover may be a few cents");
+  assert.equal(parseCoverCents("0", 82), 0);
+  assert.equal(parseCoverCents("0.00", 82), 0);
+  assert.equal(parseCoverCents("0.41", 82), 41);
+  assert.equal(parseCoverCents("0.83", 82), null, "above the suggestion");
+  assert.equal(parseCoverCents("1.00", 82), null);
+  assert.equal(parseCoverCents("0.825", 82), null, "fractional cents never round into a charge");
+  assert.equal(parseCoverCents("abc", 82), null);
+  assert.equal(parseCoverCents("", 82), null);
+  assert.equal(parseCoverCents("-0.01", 82), null);
 });
 
 test("fee examples match the published schedule", () => {
@@ -51,15 +87,23 @@ test("invalid quote inputs do not produce charge estimates", () => {
   for (const [gift,tip] of [[99,0],[NaN,0],[100,11],[100,-1],[100,1.1],[100000001,0],[Number.MAX_SAFE_INTEGER,0]]) {
     assert.equal(paymentQuoteCents(gift,tip), null);
   }
+  // A cover outside 0..computed fee is not a charge estimate either.
+  for (const cover of [83,-1,41.5,"82",NaN]) {
+    assert.equal(paymentQuoteCents(1000,100,"paypal",FEE_SCHEDULE,cover), null, `cover=${cover}`);
+  }
 });
 
 test("checkout UI shows processing charges before provider approval", () => {
   const src=readFileSync(new URL("../src/components/payments/CampaignDonationDialog.jsx",import.meta.url),"utf8");
-  assert.match(src, /paymentQuoteCents\(gift, tip, "paypal", feeSchedule\)/);
+  assert.match(src, /paymentQuoteCents\(gift, tip, "paypal", feeSchedule, coverCents\)/);
   assert.match(src, /PayPal processing fee/);
   assert.match(src, /Total you approve/);
   assert.match(src, /PayPal charges a processing fee on every PayPal payment/);
-  assert.match(src, /The fee is added on top of your donation so the full amount reaches the campaign/);
+  assert.match(src, /Covering it is optional/);
+  assert.match(src, /the fee comes out of your gift/);
+  assert.match(src, /Cover the PayPal processing fee \(optional\)/);
+  assert.match(src, /cover_tip_cents:coverCents/);
+  assert.match(src, /data\.fee_cents!==coverCents/);
   assert.match(src, /7% IFund platform fee is deducted from the organizer/);
   assert.match(src, /data\.amount_cents!==gift\+tip\+data\.fee_cents/);
   assert.match(src, /The payment charge changed/);

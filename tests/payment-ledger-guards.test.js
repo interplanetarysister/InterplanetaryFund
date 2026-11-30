@@ -59,7 +59,10 @@ test('Edge rejects overcharge, undercharge and fractional checkout quotes before
   for (const changes of [{ total_cents: 163 }, { total_cents: 161 }, { gift_cents: 100.1 },
     { optional_support_cents: 11 }, { gift_cents: 100000001, total_cents: 100000001 },
     { processing_fee_cents: 53 }, { processing_fee_cents: 51 },
-    { processing_fee_cents: undefined, total_cents: 110 }]) {
+    { processing_fee_cents: undefined, total_cents: 110 },
+    // The computed fee is the suggestion and the cap: it must be at least
+    // the donor-chosen cover, never below it or negative or fractional.
+    { computed_fee_cents: 51 }, { computed_fee_cents: -1 }, { computed_fee_cents: 52.5 }]) {
     const h = harness();
     assert.equal((await h.run('begin', { ...quote(), ...changes })).status, 400);
     assert.equal(h.calls.length, 0);
@@ -71,6 +74,18 @@ test('Edge accepts the exact gift plus optional support plus processing fee and 
   assert.equal(writes(h).length, 1);
   assert.equal(writes(h)[0].body.total_cents, 162);
   assert.equal(writes(h)[0].body.processing_fee_cents, 52);
+  // An absent computed fee defaults to the cover (the pre-rework behavior).
+  assert.equal(writes(h)[0].body.computed_fee_cents, 52);
+});
+test('Edge accepts a partial cover and stores the computed fee alongside it', async () => {
+  const h = harness({ reads: [[{ id: quote().campaign_id, status: 'active' }], []] });
+  const result = await h.run('begin', { ...quote(), processing_fee_cents: 0,
+    computed_fee_cents: 52, total_cents: 110 });
+  assert.equal(result.status, 200);
+  assert.equal(writes(h).length, 1);
+  assert.equal(writes(h)[0].body.total_cents, 110);
+  assert.equal(writes(h)[0].body.processing_fee_cents, 0);
+  assert.equal(writes(h)[0].body.computed_fee_cents, 52);
 });
 test('Edge rejects a Premium purchase whose price, fee, or total does not match $4.99 plus the fee', async () => {
   const member = 'x'.repeat(45);
@@ -82,7 +97,8 @@ test('Edge rejects a Premium purchase whose price, fee, or total does not match 
     currency: 'USD', environment: 'live' };
   for (const changes of [{ total_cents: 564 }, { total_cents: 562 },
     { processing_fee_cents: 65 }, { processing_fee_cents: 63 },
-    { amount_cents: 500 }, { processing_fee_cents: undefined, total_cents: 499 }]) {
+    { amount_cents: 500 }, { processing_fee_cents: undefined, total_cents: 499 },
+    { computed_fee_cents: 63 }, { computed_fee_cents: -1 }]) {
     const h = harness({ reads: [user] });
     assert.equal((await h.run('premium_one_time_begin', { ...base, ...changes })).status, 400);
     assert.equal(h.calls.length, 1);
@@ -100,6 +116,22 @@ test('Edge accepts a Premium purchase at $4.99 plus the processing fee', async (
   assert.equal(result.status, 200);
   assert.equal(writes(h).length, 1);
   assert.equal(writes(h)[0].body.p_processing_fee_cents, 64);
+  // An absent computed fee defaults to the cover.
+  assert.equal(writes(h)[0].body.p_computed_fee_cents, 64);
+});
+test('Edge accepts a Premium purchase with a $0 cover and forwards the computed fee', async () => {
+  const member = 'x'.repeat(45);
+  const user = { id: '22222222-2222-4222-8222-222222222222',
+    email_confirmed_at: '2026-11-15T12:00:00.000Z', is_anonymous: false };
+  const h = harness({ reads: [user, [{ account_status: 'active', account_deletion_pending: false }]] });
+  const result = await h.run('premium_one_time_begin', { member_access_token: member,
+    request_key: 'synthetic_premium_0002', checkout_token_hash: 'a'.repeat(64),
+    payment_channel: 'paypal', amount_cents: 499, processing_fee_cents: 0,
+    computed_fee_cents: 64, total_cents: 499, currency: 'USD', environment: 'live' });
+  assert.equal(result.status, 200);
+  assert.equal(writes(h).length, 1);
+  assert.equal(writes(h)[0].body.p_processing_fee_cents, 0);
+  assert.equal(writes(h)[0].body.p_computed_fee_cents, 64);
 });
 test('Edge rejects platform support whose amount, fee, or total does not match', async () => {
   const base = { request_key: 'synthetic_platform_0001',
@@ -107,7 +139,8 @@ test('Edge rejects platform support whose amount, fee, or total does not match',
     amount_cents: 2500, processing_fee_cents: 124, total_cents: 2624 };
   for (const changes of [{ total_cents: 2625 }, { total_cents: 2623 },
     { processing_fee_cents: 125 }, { processing_fee_cents: 123 },
-    { processing_fee_cents: undefined, total_cents: 2500 }]) {
+    { processing_fee_cents: undefined, total_cents: 2500 },
+    { computed_fee_cents: 123 }, { computed_fee_cents: -1 }]) {
     const h = harness();
     assert.equal((await h.run('platform_support_begin', { ...base, ...changes })).status, 400);
     assert.equal(h.calls.length, 0);
@@ -121,6 +154,18 @@ test('Edge accepts platform support at the amount plus the processing fee', asyn
   assert.equal(result.status, 200);
   assert.equal(writes(h).length, 1);
   assert.equal(writes(h)[0].body.p_processing_fee_cents, 124);
+  // An absent computed fee defaults to the cover.
+  assert.equal(writes(h)[0].body.p_computed_fee_cents, 124);
+});
+test('Edge accepts platform support with a $0 cover and forwards the computed fee', async () => {
+  const h = harness();
+  const result = await h.run('platform_support_begin', { request_key: 'synthetic_platform_0002',
+    checkout_token_hash: 'a'.repeat(64), payment_channel: 'card', environment: 'live',
+    amount_cents: 2500, processing_fee_cents: 0, computed_fee_cents: 124, total_cents: 2500 });
+  assert.equal(result.status, 200);
+  assert.equal(writes(h).length, 1);
+  assert.equal(writes(h)[0].body.p_processing_fee_cents, 0);
+  assert.equal(writes(h)[0].body.p_computed_fee_cents, 124);
 });
 test('provider readiness cannot enable a plan without a verified webhook reference', async () => {
   const ready = { tier: 'basic', interval: 'monthly', paypal_plan_id: plan, paypal_product_id: 'PROD1234567',

@@ -98,6 +98,12 @@ Deno.serve(async req=>{
     }
     if(body.op==="begin"){
       const p=body.data||{};
+      // computed_fee_cents is the fee the schedule computes for the amount
+      // (the suggestion and the cap). It is optional here: an older worker
+      // that does not send it falls back to the cover, which reproduces the
+      // pre-rework behavior. When present it must be at least the cover.
+      const computedFee=p.computed_fee_cents===undefined||p.computed_fee_cents===null
+        ?p.processing_fee_cents:p.computed_fee_cents;
       if(!patternId.test(p.campaign_id||"")||!/^[A-Za-z0-9_-]{16,100}$/.test(p.request_key||"")
         || !["paypal","card","googlepay","applepay","venmo"].includes(p.payment_channel)
         || !["live","sandbox"].includes(p.environment)
@@ -105,6 +111,7 @@ Deno.serve(async req=>{
         || !Number.isSafeInteger(p.optional_support_cents)||p.optional_support_cents<0
         || p.optional_support_cents>Math.round(p.gift_cents*0.1)
         || !Number.isSafeInteger(p.processing_fee_cents)||p.processing_fee_cents<0
+        || !Number.isSafeInteger(computedFee)||computedFee<0||computedFee<p.processing_fee_cents
         || !Number.isSafeInteger(p.total_cents)||p.total_cents!==p.gift_cents+p.optional_support_cents+p.processing_fee_cents
         || !/^[0-9a-f]{64}$/.test(p.checkout_token_hash||"")) return fail("Invalid payment quote");
       const donorId=await resolveVerifiedDonor(p.donor_access_token);
@@ -115,7 +122,7 @@ Deno.serve(async req=>{
         try{
           const created=await db("ifund_payment_intents","POST",{request_key:p.request_key,campaign_id:p.campaign_id,
              gift_cents:p.gift_cents,optional_support_cents:p.optional_support_cents,total_cents:p.total_cents,
-             processing_fee_cents:p.processing_fee_cents,
+             processing_fee_cents:p.processing_fee_cents,computed_fee_cents:computedFee,
              environment:p.environment,payment_channel:p.payment_channel,currency:"USD",checkout_token_hash:p.checkout_token_hash,donor_id:donorId,status:"creating"});
           existing=created[0];
         }catch(error){
@@ -126,6 +133,7 @@ Deno.serve(async req=>{
       if(!existing|| existing.campaign_id!==p.campaign_id||existing.environment!==p.environment
          ||existing.gift_cents!==p.gift_cents||existing.optional_support_cents!==p.optional_support_cents
          ||existing.total_cents!==p.total_cents||existing.processing_fee_cents!==p.processing_fee_cents||existing.payment_channel!==p.payment_channel
+         ||(existing.computed_fee_cents!==null&&existing.computed_fee_cents!==undefined&&existing.computed_fee_cents!==computedFee)
          ||existing.checkout_token_hash!==p.checkout_token_hash || existing.donor_id!==donorId) return fail("Checkout request conflicts with existing intent",409);
       return Response.json({ok:true,status:existing.status,order_id:existing.paypal_order_id||null});
     }
@@ -147,7 +155,7 @@ Deno.serve(async req=>{
       if(!row) return fail("Order not found",404);
       return Response.json({ok:true,intent:{campaign_id:row.campaign_id,gift_cents:row.gift_cents,
          optional_support_cents:row.optional_support_cents,total_cents:row.total_cents,
-         processing_fee_cents:row.processing_fee_cents,environment:row.environment,
+         processing_fee_cents:row.processing_fee_cents,computed_fee_cents:row.computed_fee_cents??null,environment:row.environment,
          status:row.status,checkout_token_hash:row.checkout_token_hash,payment_channel:row.payment_channel,
          paypal_capture_id:row.paypal_capture_id}});
     }
@@ -265,11 +273,17 @@ Deno.serve(async req=>{
       if(body.op==="premium_one_time_begin"){
         const owner=await resolveVerifiedDonor(p.member_access_token);
         if(!owner)return fail("Verified member required",401);
+        // computed_fee_cents is the fee the schedule computes for the $4.99
+        // price (the suggestion and the cap); an absent value falls back to
+        // the cover. When present it must be at least the cover.
+        const computedFee=p.computed_fee_cents===undefined||p.computed_fee_cents===null
+          ?p.processing_fee_cents:p.computed_fee_cents;
         if(!/^[A-Za-z0-9_-]{16,100}$/.test(p.request_key||"")
           || !/^[0-9a-f]{64}$/.test(p.checkout_token_hash||"")
           || !["paypal","card","googlepay"].includes(p.payment_channel)
           || p.environment!=="live" || p.amount_cents!==499 || p.currency!=="USD"
           || !Number.isSafeInteger(p.processing_fee_cents)||p.processing_fee_cents<0
+          || !Number.isSafeInteger(computedFee)||computedFee<0||computedFee<p.processing_fee_cents
           || p.total_cents!==499+p.processing_fee_cents)
           return fail("Invalid Premium purchase request");
         const profile=await findOne("ifund_profiles?select=account_status,account_deletion_pending&id=eq."+owner);
@@ -281,7 +295,8 @@ Deno.serve(async req=>{
           p_member_id:owner,p_request_key:p.request_key,
           p_checkout_token_hash:p.checkout_token_hash,
           p_payment_channel:p.payment_channel,
-          p_processing_fee_cents:p.processing_fee_cents
+          p_processing_fee_cents:p.processing_fee_cents,
+          p_computed_fee_cents:computedFee
         });
         if(claim?.ok!==true)return fail("Premium checkout intent unavailable",503);
         return Response.json(claim);
@@ -311,7 +326,7 @@ Deno.serve(async req=>{
           paypal_capture_id:row.paypal_capture_id,custom_id:row.custom_id,
           checkout_token_hash:row.checkout_token_hash,payment_channel:row.payment_channel,
           status:row.status,amount_cents:row.amount_cents,
-          processing_fee_cents:row.processing_fee_cents,
+          processing_fee_cents:row.processing_fee_cents,computed_fee_cents:row.computed_fee_cents??null,
           total_cents:row.amount_cents+(row.processing_fee_cents||0),currency:row.currency,
           environment:row.environment,captured_at:row.captured_at,valid_until:row.valid_until
         }});
@@ -327,6 +342,7 @@ Deno.serve(async req=>{
           paypal_order_id:row.paypal_order_id,paypal_capture_id:row.paypal_capture_id,
           provider_merchant_id:row.provider_merchant_id,status:row.status,
           amount_cents:row.amount_cents,processing_fee_cents:row.processing_fee_cents,
+          computed_fee_cents:row.computed_fee_cents??null,
           total_cents:row.amount_cents+(row.processing_fee_cents||0),currency:row.currency
         }});
       }
@@ -480,18 +496,25 @@ Deno.serve(async req=>{
     if(body.op?.startsWith("platform_support_")){
       const p=body.data||{};
       if(body.op==="platform_support_begin"){
+        // computed_fee_cents is the fee the schedule computes for the amount
+        // (the suggestion and the cap); an absent value falls back to the
+        // cover. When present it must be at least the cover.
+        const computedFee=p.computed_fee_cents===undefined||p.computed_fee_cents===null
+          ?p.processing_fee_cents:p.computed_fee_cents;
         if(!/^[A-Za-z0-9_-]{16,100}$/.test(p.request_key||"")
           || !/^[0-9a-f]{64}$/.test(p.checkout_token_hash||"")
           || !["paypal","card","googlepay","applepay","venmo"].includes(p.payment_channel)
           || p.environment!=="live"
           || !Number.isSafeInteger(p.amount_cents)||p.amount_cents<100||p.amount_cents>100000000
           || !Number.isSafeInteger(p.processing_fee_cents)||p.processing_fee_cents<0
+          || !Number.isSafeInteger(computedFee)||computedFee<0||computedFee<p.processing_fee_cents
           || p.total_cents!==p.amount_cents+p.processing_fee_cents)
           return fail("Invalid platform support request");
         const donorId=await resolveVerifiedDonor(p.donor_access_token);
         const claim=await db("rpc/ifund_platform_support_begin","POST",{
           p_request_key:p.request_key,p_amount_cents:p.amount_cents,
           p_processing_fee_cents:p.processing_fee_cents,
+          p_computed_fee_cents:computedFee,
           p_checkout_token_hash:p.checkout_token_hash,
           p_payment_channel:p.payment_channel,p_donor_id:donorId
         });
@@ -517,6 +540,7 @@ Deno.serve(async req=>{
           support_id:row.id,custom_id:row.custom_id,
           amount_cents:row.amount_cents,currency:row.currency,
           processing_fee_cents:row.processing_fee_cents,
+          computed_fee_cents:row.computed_fee_cents??null,
           total_cents:row.amount_cents+(row.processing_fee_cents||0),
           environment:row.environment,status:row.status,
           checkout_token_hash:row.checkout_token_hash,
