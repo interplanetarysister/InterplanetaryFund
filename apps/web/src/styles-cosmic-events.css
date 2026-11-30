@@ -1,0 +1,395 @@
+/* Per-page cosmic event backgrounds (owner choice 2026-11-28).
+   One fixed layer per page, painted by CosmicEventBackground behind the
+   content. Pure CSS: no images, no canvas, no network. Every animation
+   moves transform/opacity only, runs slow (8s–90s), and freezes entirely
+   under prefers-reduced-motion. Opacity stays low in light theme so text
+   keeps its contrast; dark theme gets the full glow. */
+
+.cosmic-event {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+.dark .cosmic-event {
+  opacity: 0.85;
+}
+
+.cosmic-event > div {
+  position: absolute;
+}
+
+/* Shared star field: every event keeps a quiet sky underneath it. */
+.ce-stars {
+  inset: 0;
+  background-image:
+    radial-gradient(circle 1px, rgba(255, 255, 255, 0.9) 1px, transparent 1.6px),
+    radial-gradient(circle 1px, rgba(255, 255, 255, 0.55) 1px, transparent 1.6px),
+    radial-gradient(circle 1.4px, rgba(255, 255, 255, 0.7) 1px, transparent 2px);
+  background-size: 180px 140px, 260px 210px, 340px 300px;
+  background-position: 0 0, 60px 90px, 130px 40px;
+  animation: ce-twinkle 7s ease-in-out infinite alternate;
+}
+
+@keyframes ce-twinkle {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
+/* Supernova — Home, Campaign Workspace. A bright burst, top center. */
+.ce-burst-core {
+  top: -12vmin;
+  left: 50%;
+  width: 46vmin;
+  height: 46vmin;
+  margin-left: -23vmin;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff8e6 0%, #ffd27a 26%, rgba(255, 140, 60, 0.45) 52%, transparent 70%);
+  animation: ce-burst-pulse 8s ease-in-out infinite alternate;
+}
+
+.ce-burst-ring {
+  top: -6vmin;
+  left: 50%;
+  width: 34vmin;
+  height: 34vmin;
+  margin-left: -17vmin;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 205, 130, 0.55);
+  animation: ce-ring-expand 12s ease-out infinite;
+}
+
+.ce-burst-rays {
+  top: -30vmin;
+  left: 50%;
+  width: 90vmin;
+  height: 90vmin;
+  margin-left: -45vmin;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0deg, rgba(255, 210, 130, 0.28) 8deg, transparent 20deg, transparent 60deg, rgba(255, 180, 100, 0.22) 70deg, transparent 84deg, transparent 140deg, rgba(255, 210, 130, 0.26) 150deg, transparent 164deg, transparent 220deg, rgba(255, 180, 100, 0.2) 230deg, transparent 244deg, transparent 300deg, rgba(255, 210, 130, 0.24) 310deg, transparent 324deg);
+  mask-image: radial-gradient(circle, black 0%, transparent 68%);
+  animation: ce-spin-slow 90s linear infinite;
+}
+
+@keyframes ce-burst-pulse {
+  from { transform: scale(1); opacity: 0.85; }
+  to { transform: scale(1.08); opacity: 1; }
+}
+
+@keyframes ce-ring-expand {
+  0% { transform: scale(0.6); opacity: 0.7; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+
+@keyframes ce-spin-slow {
+  to { transform: rotate(360deg); }
+}
+
+/* Comet — Discover, Events. One bright head with a tail, crossing slowly. */
+.ce-comet-head {
+  top: 18vh;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #bfefff 45%, rgba(120, 210, 255, 0) 75%);
+  box-shadow: 0 0 18px 6px rgba(140, 220, 255, 0.55);
+  animation: ce-comet-fly 26s linear infinite;
+}
+
+.ce-comet-tail {
+  top: calc(18vh + 4px);
+  left: -2vmin;
+  width: 30vmin;
+  height: 2px;
+  border-radius: 2px;
+  rotate: -32deg;
+  transform-origin: right center;
+  background: linear-gradient(to left, rgba(160, 225, 255, 0.85), rgba(160, 225, 255, 0));
+  filter: blur(1px);
+  animation: ce-comet-fly 26s linear infinite;
+}
+
+@keyframes ce-comet-fly {
+  0% { transform: translate(-15vw, 0); opacity: 0; }
+  8% { opacity: 1; }
+  82% { opacity: 1; }
+  100% { transform: translate(115vw, 42vh); opacity: 0; }
+}
+
+/* Solar eclipse — Campaign Detail, Donate, My Campaigns, Impact. */
+.ce-eclipse-corona {
+  top: -10vmin;
+  right: -8vmin;
+  width: 48vmin;
+  height: 48vmin;
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 33%, rgba(255, 190, 90, 0.6) 42%, rgba(255, 120, 40, 0.2) 55%, transparent 68%);
+  animation: ce-burst-pulse 9s ease-in-out infinite alternate;
+}
+
+.ce-eclipse-disc {
+  top: -2vmin;
+  right: 0;
+  width: 30vmin;
+  height: 30vmin;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 34%, #1a2340 0%, #070b16 62%);
+  box-shadow: 0 0 40px rgba(255, 180, 90, 0.35);
+}
+
+/* Lunar eclipse — Help, Log In, Reset Password, Fundraising Tips. */
+.ce-lunar-glow {
+  bottom: -14vmin;
+  left: -10vmin;
+  width: 52vmin;
+  height: 52vmin;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(217, 138, 74, 0.4) 0%, rgba(217, 138, 74, 0.12) 55%, transparent 70%);
+  animation: ce-burst-pulse 11s ease-in-out infinite alternate;
+}
+
+.ce-lunar-disc {
+  bottom: -4vmin;
+  left: -2vmin;
+  width: 26vmin;
+  height: 26vmin;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 32%, #f2c184 0%, #d98a4a 45%, #7a3b1e 78%);
+  box-shadow: 0 0 44px rgba(217, 138, 74, 0.45);
+}
+
+/* Solar flare — Start a Campaign, Agents, Missions. Light rising from below. */
+.ce-flare-arc {
+  bottom: -22vmin;
+  left: 50%;
+  width: 90vmin;
+  height: 48vmin;
+  margin-left: -45vmin;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255, 190, 80, 0.55) 0%, rgba(255, 110, 40, 0.25) 48%, transparent 72%);
+  animation: ce-flare-rise 10s ease-in-out infinite alternate;
+}
+
+.ce-flare-ember {
+  bottom: 6vh;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffd27a;
+  filter: blur(1px);
+  box-shadow: 0 0 14px 4px rgba(255, 190, 90, 0.6);
+  animation: ce-ember-rise 9s ease-in infinite;
+}
+
+.ce-ember-1 { left: 42%; animation-delay: 0s; }
+.ce-ember-2 { left: 58%; animation-delay: 3.5s; }
+
+@keyframes ce-flare-rise {
+  from { transform: translateY(3vmin); opacity: 0.7; }
+  to { transform: translateY(-2vmin); opacity: 1; }
+}
+
+@keyframes ce-ember-rise {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translateY(-34vh); opacity: 0; }
+}
+
+/* Nebula — Our Story, Media Studio, Create Account, Onboarding. */
+.ce-nebula {
+  width: 62vmin;
+  height: 62vmin;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.55;
+}
+
+.ce-nebula-1 {
+  top: -10vmin;
+  left: -8vmin;
+  background: radial-gradient(circle, rgba(150, 110, 255, 0.75), transparent 68%);
+  animation: ce-drift 48s ease-in-out infinite alternate;
+}
+
+.ce-nebula-2 {
+  top: 34vh;
+  right: -14vmin;
+  background: radial-gradient(circle, rgba(60, 200, 210, 0.6), transparent 68%);
+  animation: ce-drift 58s ease-in-out infinite alternate-reverse;
+}
+
+.ce-nebula-3 {
+  bottom: -18vmin;
+  left: 28vw;
+  background: radial-gradient(circle, rgba(255, 120, 170, 0.45), transparent 68%);
+  animation: ce-drift 52s ease-in-out infinite alternate;
+}
+
+@keyframes ce-drift {
+  from { transform: translate(0, 0); }
+  to { transform: translate(4vmin, -3vmin); }
+}
+
+/* Galaxy — About, Dashboard, Grants, Profile. A slow spiral, upper left. */
+.ce-galaxy-core {
+  top: 8vh;
+  left: -6vmin;
+  width: 22vmin;
+  height: 22vmin;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff6da 0%, rgba(255, 220, 150, 0.6) 34%, transparent 68%);
+}
+
+.ce-galaxy-spiral {
+  top: -14vh;
+  left: -22vmin;
+  width: 64vmin;
+  height: 64vmin;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0deg, rgba(150, 180, 255, 0.4) 40deg, transparent 90deg, rgba(200, 150, 255, 0.35) 150deg, transparent 210deg, rgba(140, 210, 255, 0.3) 270deg, transparent 330deg);
+  mask-image: radial-gradient(circle, black 0%, transparent 66%);
+  animation: ce-spin-slow 90s linear infinite;
+}
+
+/* Planetary alignment — Fundraising Partners, Connections, External Platforms. */
+.ce-orbit {
+  top: 50%;
+  left: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+  rotate: -18deg;
+}
+
+.ce-orbit::after {
+  content: "";
+  position: absolute;
+  top: 12%;
+  left: 78%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #9fc4ff 55%, #3a6fd8);
+  box-shadow: 0 0 12px rgba(160, 200, 255, 0.7);
+}
+
+.ce-orbit-1 { width: 34vmin; height: 34vmin; margin: -17vmin 0 0 -17vmin; }
+.ce-orbit-2 { width: 52vmin; height: 52vmin; margin: -26vmin 0 0 -26vmin; }
+.ce-orbit-2::after { background: radial-gradient(circle at 35% 30%, #ffffff, #ffc98a 55%, #c97b2e); box-shadow: 0 0 12px rgba(255, 200, 130, 0.7); }
+.ce-orbit-3 { width: 70vmin; height: 70vmin; margin: -35vmin 0 0 -35vmin; }
+.ce-orbit-3::after { background: radial-gradient(circle at 35% 30%, #ffffff, #b8f0d8 55%, #2e9d7a); box-shadow: 0 0 12px rgba(150, 240, 210, 0.7); }
+
+/* Pulsar — Pricing & Plans, Finance, Withdrawals, Subscriptions. */
+.ce-pulsar-core {
+  top: 22vh;
+  left: 12vw;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #eaf6ff;
+  box-shadow: 0 0 22px 8px rgba(160, 210, 255, 0.7);
+  animation: ce-pulsar-beat 2.4s ease-in-out infinite;
+}
+
+.ce-pulsar-beam {
+  top: calc(22vh - 24vmin);
+  left: calc(12vw - 24vmin);
+  width: 48vmin;
+  height: 48vmin;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(140, 200, 255, 0.45) 0deg, transparent 16deg, transparent 180deg, rgba(140, 200, 255, 0.45) 196deg, transparent 212deg);
+  mask-image: radial-gradient(circle, black 0%, transparent 68%);
+  animation: ce-spin-fast 8s linear infinite;
+}
+
+@keyframes ce-pulsar-beat {
+  0%, 100% { transform: scale(1); opacity: 0.8; }
+  50% { transform: scale(1.6); opacity: 1; }
+}
+
+@keyframes ce-spin-fast {
+  to { transform: rotate(360deg); }
+}
+
+/* Meteor shower — Download, Notifications, IFund Social. */
+.ce-meteor {
+  top: 0;
+  width: 16vmin;
+  height: 2px;
+  border-radius: 2px;
+  rotate: 38deg;
+  background: linear-gradient(to left, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0));
+  filter: blur(0.5px);
+  animation: ce-meteor-fall 6s linear infinite;
+}
+
+.ce-meteor-1 { right: 18vw; animation-delay: 0s; }
+.ce-meteor-2 { right: 38vw; animation-delay: 2.2s; animation-duration: 5s; }
+.ce-meteor-3 { right: 58vw; animation-delay: 4.1s; animation-duration: 7s; }
+
+@keyframes ce-meteor-fall {
+  0% { transform: translate(0, -6vh); opacity: 0; }
+  12% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(-38vw, 42vh); opacity: 0; }
+}
+
+/* Aurora — Contact, Saved & Following, Forums, Mail, My Giving. */
+.ce-aurora {
+  left: -10vw;
+  width: 120vw;
+  height: 34vh;
+  filter: blur(34px);
+  opacity: 0.5;
+}
+
+.ce-aurora-1 {
+  top: -6vh;
+  background: linear-gradient(100deg, transparent 8%, rgba(90, 230, 170, 0.55) 34%, rgba(90, 200, 255, 0.5) 62%, transparent 92%);
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+  animation: ce-aurora-sway 26s ease-in-out infinite alternate;
+}
+
+.ce-aurora-2 {
+  top: 2vh;
+  background: linear-gradient(80deg, transparent 20%, rgba(180, 130, 255, 0.45) 50%, rgba(90, 230, 170, 0.4) 78%, transparent 96%);
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+  animation: ce-aurora-sway 32s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes ce-aurora-sway {
+  from { transform: translateX(-3vw) skewX(-4deg); }
+  to { transform: translateX(3vw) skewX(4deg); }
+}
+
+/* Black hole — Admin Console. A dark disc with a slow accretion ring. */
+.ce-accretion {
+  top: 6vh;
+  right: 4vw;
+  width: 34vmin;
+  height: 34vmin;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(255, 170, 80, 0.85), rgba(255, 90, 60, 0.4) 25%, transparent 45%, rgba(255, 200, 120, 0.7) 70%, transparent 88%);
+  mask-image: radial-gradient(circle, transparent 56%, black 60%, black 68%, transparent 72%);
+  animation: ce-spin-slow 60s linear infinite;
+}
+
+.ce-hole {
+  top: calc(6vh + 6vmin);
+  right: calc(4vw + 6vmin);
+  width: 22vmin;
+  height: 22vmin;
+  border-radius: 50%;
+  background: radial-gradient(circle at 42% 38%, #05070d 0%, #000000 70%);
+  box-shadow: 0 0 50px rgba(255, 170, 80, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cosmic-event *,
+  .cosmic-event {
+    animation: none !important;
+  }
+}

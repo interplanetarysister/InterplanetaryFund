@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createServer } from "vite";
+
+test("download page resolves its background and the meteor shower renders", async () => {
+  const server = await createServer({ server: { middlewareMode: true }, appType: "custom", optimizeDeps: { noDiscovery: true, include: [] } });
+  try {
+    const page = await server.transformRequest("/src/pages/DownloadApp.jsx");
+    assert.match(page.code, /src\/components\/cosmic\/CosmicEventBackground\.jsx/);
+    assert.match(page.code, /meteor-shower/);
+    assert.match(page.code, /Install IFund/);
+    const { default: Background } = await server.ssrLoadModule("/src/components/cosmic/CosmicEventBackground.jsx");
+    const html = renderToStaticMarkup(React.createElement(Background, { event: "meteor-shower" }));
+    assert.match(html, /data-cosmic-event="meteor-shower"/);
+    assert.match(html, /class="ce-meteor ce-meteor-1"/);
+    assert.equal(renderToStaticMarkup(React.createElement(Background, { event: "none" })), "");
+    assert.equal(renderToStaticMarkup(React.createElement(Background, { event: "unknown" })), "");
+
+    const [index, css] = await Promise.all([
+      readFile(new URL("../src/index.css", import.meta.url), "utf8"),
+      readFile(new URL("../src/styles-cosmic-events.css", import.meta.url), "utf8"),
+    ]);
+    assert.match(index, /@import "\.\/styles-cosmic-events\.css";/);
+    assert.match(css, /\.cosmic-event\s*\{[^}]*pointer-events:\s*none/);
+    assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+  } finally {
+    await server.close();
+  }
+});
