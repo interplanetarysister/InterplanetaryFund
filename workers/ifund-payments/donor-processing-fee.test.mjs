@@ -1,0 +1,280 @@
+// Synthetic read-only proof harness for the donor-covers-PayPal-fee build.
+// Never calls PayPal or moves funds.
+// Run: node --test workers/ifund-payments/donor-processing-fee.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import {readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
+
+const code=readFileSync(new URL("./worker.js",import.meta.url),"utf8");
+const ORDER="ORDER12345678",CAPTURE="CAPTURE12345678";
+const CAMPAIGN="33333333-3333-4333-8333-333333333333";
+const DONATION="44444444-4444-4444-8444-444444444444";
+const SUPPORT="11111111-1111-4111-8111-111111111111";
+const PURCHASE="22222222-2222-4222-8222-222222222222";
+const CUSTOM_PLATFORM="IFUND-PLATFORM-55555555-5555-4555-8555-555555555555";
+const CUSTOM_PREMIUM="IFUND-PREMIUM-66666666-6666-4666-8666-666666666666";
+const TOKEN="a".repeat(64);
+const TOKEN_HASH=createHash("sha256").update(TOKEN).digest("hex");
+const ORIGIN="https://interplanetaryfund.com";
+
+// Fee schedule: 2.99% + $0.49 (PayPal published U.S. standard commercial
+// rate, configured via env). fee(base) = round(base * 0.0299) + 49.
+const campaignOrder=(feeValue="0.82",breakdown=true)=>({id:ORDER,status:"COMPLETED",purchase_units:[{
+  reference_id:CAMPAIGN,custom_id:["ifund",CAMPAIGN,1000,100,82,"paypal"].join("|"),
+  amount:{currency_code:"USD",value:"11.82"},
+  payments:{captures:[{id:CAPTURE,status:"COMPLETED",
+    amount:{currency_code:"USD",value:"11.82"},create_time:new Date(Date.now()-10000).toISOString(),
+    ...(breakdown?{seller_receivable_breakdown:{gross_amount:{currency_code:"USD",value:"11.82"},
+      paypal_fee:{currency_code:"USD",value:feeValue},
+      net_amount:{currency_code:"USD",value:"11.00"}}}:{})}]}
+}]});
+const campaignIntent=()=>({campaign_id:CAMPAIGN,gift_cents:1000,
+  optional_support_cents:100,total_cents:1182,processing_fee_cents:82,
+  environment:"live",status:"created",checkout_token_hash:TOKEN_HASH,
+  payment_channel:"paypal",paypal_capture_id:null});
+const platformOrder=()=>({id:ORDER,status:"COMPLETED",purchase_units:[{
+  reference_id:"ifund-platform-support",custom_id:CUSTOM_PLATFORM,
+  amount:{currency_code:"USD",value:"26.24"},
+  payments:{captures:[{id:CAPTURE,status:"COMPLETED",
+    amount:{currency_code:"USD",value:"26.24"},create_time:new Date(Date.now()-10000).toISOString(),
+    seller_receivable_breakdown:{gross_amount:{currency_code:"USD",value:"26.24"},
+      paypal_fee:{currency_code:"USD",value:"1.24"},
+      net_amount:{currency_code:"USD",value:"25.00"}}}]}
+}]});
+const platformIntent=()=>({support_id:SUPPORT,custom_id:CUSTOM_PLATFORM,amount_cents:2500,
+  total_cents:2624,processing_fee_cents:124,currency:"USD",environment:"live",status:"created",
+  checkout_token_hash:TOKEN_HASH,payment_channel:"paypal",paypal_capture_id:null});
+const premiumOrder=(amount="5.63")=>({id:ORDER,status:"COMPLETED",purchase_units:[{
+  reference_id:"ifund-premium-one-time",custom_id:CUSTOM_PREMIUM,
+  payee:{merchant_id:"MERCHANT12345"},
+  amount:{currency_code:"USD",value:amount},
+  payments:{captures:[{id:CAPTURE,status:"COMPLETED",
+    amount:{currency_code:"USD",value:amount},create_time:new Date(Date.now()-10000).toISOString(),
+    seller_receivable_breakdown:{gross_amount:{currency_code:"USD",value:amount},
+      paypal_fee:{currency_code:"USD",value:"0.64"},
+      net_amount:{currency_code:"USD",value:"4.99"}}}]}
+}]});
+const premiumPurchase=()=>({id:PURCHASE,member_id:"77777777-7777-4777-8777-777777777777",
+  status:"created",paypal_order_id:ORDER,custom_id:CUSTOM_PREMIUM,
+  amount_cents:499,processing_fee_cents:64,currency:"USD",environment:"live"});
+
+function harness(options={}) {
+  const requests=[],writes=[];
+  const state={
+    order:options.order||campaignOrder(),
+    begin:options.begin||{ok:true,status:"initiated",order_id:null},
+    intent:options.intent===undefined?campaignIntent():options.intent,
+    platformIntent:options.platformIntent===undefined?platformIntent():options.platformIntent,
+    platformBegin:options.platformBegin||{ok:true,support_id:SUPPORT,custom_id:CUSTOM_PLATFORM,status:"initiated",order_id:null},
+    premiumPurchase:options.premiumPurchase===undefined?premiumPurchase():options.premiumPurchase,
+  };
+  const context=vm.createContext({
+    Response,Request,URL,TextEncoder,TextDecoder,crypto:globalThis.crypto,
+    btoa,atob,Date,console
+  });
+  vm.runInContext(code.replace("export default {","globalThis.__worker = {"),context);
+  context.__paypal=async(_env,path,method="GET",body,requestId)=>{
+    requests.push({path,method,body,requestId});
+    if(method==="GET"&&path.startsWith("/v2/checkout/orders/"))return state.order;
+    if(method==="POST"&&path==="/v2/checkout/orders")return {id:ORDER,status:"CREATED"};
+    if(method==="POST"&&path.endsWith("/capture"))return {id:ORDER,status:"COMPLETED"};
+    throw new Error("Provider call not stubbed: "+method+" "+path);
+  };
+  context.__ledger=async(_env,op,payload)=>{
+    writes.push({op,payload});
+    if(op==="begin")return state.begin;
+    if(op==="bind")return {ok:true};
+    if(op==="get")return {ok:true,intent:state.intent};
+    if(op==="finalize")return {ok:true,donation_id:DONATION};
+    if(op==="event")return {ok:true,recorded:true};
+    if(op==="platform_support_begin")return state.platformBegin;
+    if(op==="platform_support_bind")return {ok:true};
+    if(op==="platform_support_get")return {ok:true,intent:state.platformIntent};
+    if(op==="platform_support_finalize")
+      return {ok:true,support_id:SUPPORT,status:"captured",duplicate:false};
+    throw new Error("Unexpected broker op "+op);
+  };
+  context.__atomic=async()=>({ready:true,merchant_id:"MERCHANT12345"});
+  vm.runInContext("paypal=__paypal;signLedger=__ledger;subscriptionAtomicReadiness=__atomic;",context);
+  return {fn:name=>vm.runInContext(name,context),worker:context.__worker,requests,writes,state};
+}
+
+test("fee math matches the published 2.99% + $0.49 schedule in integer cents",()=>{
+  const h=harness();
+  const fee=h.fn("paypalFeeCents");
+  assert.equal(fee({},100),52,"$1.00 -> 52c (corroborated live receipt)");
+  assert.equal(fee({},1100),82,"$10 gift + $1 support -> 82c");
+  assert.equal(fee({},499),64,"Premium $4.99 -> 64c");
+  assert.equal(fee({},2500),124,"$25.00 -> 124c");
+  assert.equal(fee({},100000000),2990049,"$1,000,000 maximum stays exact");
+  assert.equal(fee({},333),59,"$3.33 rounds to the cent");
+  const quote=h.fn("quote");
+  assert.equal(quote({},1000,100),1182);
+  assert.equal(quote({},100,0),152);
+  assert.equal(quote({},499,0),563);
+});
+
+test("fee schedule is env-configured and an invalid configuration fails closed",()=>{
+  const h=harness();
+  const fee=h.fn("paypalFeeCents");
+  assert.equal(fee({IFUND_PAYPAL_FEE_PCT:"1.5",IFUND_PAYPAL_FEE_FIXED_CENTS:"30"},10000),180);
+  for(const env of [
+    {IFUND_PAYPAL_FEE_PCT:"abc"},
+    {IFUND_PAYPAL_FEE_PCT:"0"},
+    {IFUND_PAYPAL_FEE_PCT:"101"},
+    {IFUND_PAYPAL_FEE_PCT:"-1"},
+    {IFUND_PAYPAL_FEE_FIXED_CENTS:"-1"},
+    {IFUND_PAYPAL_FEE_FIXED_CENTS:"49.5"},
+    {IFUND_PAYPAL_FEE_FIXED_CENTS:"10001"},
+  ])assert.throws(()=>fee(env,1000),/paypal_fee_config_invalid/);
+});
+
+test("config endpoint publishes the server fee schedule for checkout display",async()=>{
+  const h=harness();
+  const response=await h.worker.fetch(new Request(ORIGIN+"/api/payments/config",{
+    headers:{origin:ORIGIN}}),
+    {IFUND_PAYMENTS_ENABLED:"true",IFUND_PAYPAL_MODE:"live",
+     IFUND_ALLOWED_ORIGINS:ORIGIN,PAYPAL_CLIENT_ID:"synthetic-client"});
+  assert.equal(response.status,200);
+  const body=await response.json();
+  assert.equal(body.client_id,"synthetic-client");
+  assert.deepEqual(body.processing_fee,{percent:2.99,fixed_cents:49});
+  const bad=await h.worker.fetch(new Request(ORIGIN+"/api/payments/config",{
+    headers:{origin:ORIGIN}}),
+    {IFUND_PAYMENTS_ENABLED:"true",IFUND_PAYPAL_MODE:"live",
+     IFUND_ALLOWED_ORIGINS:ORIGIN,PAYPAL_CLIENT_ID:"synthetic-client",
+     IFUND_PAYPAL_FEE_PCT:"not-a-rate"});
+  assert.equal(bad.status,503);
+  assert.equal((await bad.json()).error,"paypal_config_unavailable");
+});
+
+test("campaign create carries the fee in the ledger intent, the PayPal order, and the response",async()=>{
+  const h=harness();
+  const request=new Request(ORIGIN+"/api/payments/create-order",{method:"POST",
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify({campaign_id:CAMPAIGN,gift_cents:1000,optional_support_cents:100,
+      payment_channel:"paypal",request_key:"donor-fee-test-0001",checkout_token:TOKEN})});
+  const response=await h.fn("createOrder")(request,{});
+  assert.equal(response.status,200);
+  const body=await response.json();
+  assert.equal(body.amount_cents,1182);
+  assert.equal(body.fee_cents,82);
+  assert.equal(body.gift_cents,1000);
+  assert.equal(body.optional_support_cents,100);
+  assert.deepEqual(h.writes.map(x=>x.op),["begin","bind"]);
+  assert.equal(h.writes[0].payload.total_cents,1182);
+  assert.equal(h.writes[0].payload.processing_fee_cents,82);
+  const orderCall=h.requests.find(x=>x.method==="POST"&&x.path==="/v2/checkout/orders");
+  assert.ok(orderCall);
+  const unit=orderCall.body.purchase_units[0];
+  assert.equal(unit.custom_id,["ifund",CAMPAIGN,1000,100,82,"paypal"].join("|"));
+  assert.equal(unit.amount.value,"11.82");
+  assert.equal(unit.amount.breakdown.item_total.value,"11.82");
+  assert.deepEqual(JSON.parse(JSON.stringify(unit.items.map(i=>[i.name,i.unit_amount.value]))),[
+    ["IFund campaign gift","10.00"],
+    ["Optional IFund support","1.00"],
+    ["PayPal processing fee","0.82"],
+  ]);
+});
+
+test("campaign retry with the same request key returns the fee-inclusive order without a second PayPal order",async()=>{
+  const h=harness({begin:{ok:true,status:"created",order_id:ORDER}});
+  const request=new Request(ORIGIN+"/api/payments/create-order",{method:"POST",
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify({campaign_id:CAMPAIGN,gift_cents:1000,optional_support_cents:100,
+      payment_channel:"paypal",request_key:"donor-fee-test-0001",checkout_token:TOKEN})});
+  const response=await h.fn("createOrder")(request,{});
+  assert.equal(response.status,200);
+  const retryBody=await response.json();
+  assert.equal(retryBody.amount_cents,1182);
+  assert.equal(retryBody.fee_cents,82);
+  assert.equal(h.requests.length,0);
+  assert.deepEqual(h.writes.map(x=>x.op),["begin"]);
+});
+
+test("campaign capture records the actual PayPal fee for reconciliation",async()=>{
+  // PayPal took 90c while the donor was quoted 82c: the worker passes the
+  // actual fee to the ledger, which absorbs the 8c difference.
+  const h=harness({order:campaignOrder("0.90")});
+  const request=new Request(ORIGIN+"/api/payments/capture-order",{method:"POST",
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify({order_id:ORDER,checkout_token:TOKEN})});
+  const response=await h.fn("captureOrder")(request,{});
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).status,"captured");
+  const finalize=h.writes.find(x=>x.op==="finalize");
+  assert.ok(finalize);
+  assert.equal(finalize.payload.captured_cents,1182);
+  assert.equal(finalize.payload.provider_fee_cents,90);
+});
+
+test("campaign capture without a provider fee breakdown records a null actual fee",async()=>{
+  const h=harness({order:campaignOrder("0.82",false)});
+  const request=new Request(ORIGIN+"/api/payments/capture-order",{method:"POST",
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify({order_id:ORDER,checkout_token:TOKEN})});
+  const response=await h.fn("captureOrder")(request,{});
+  assert.equal(response.status,200);
+  const finalize=h.writes.find(x=>x.op==="finalize");
+  assert.equal(finalize.payload.provider_fee_cents,null);
+});
+
+test("campaign capture fails closed when the intent has no stored processing fee",async()=>{
+  const intent=campaignIntent();delete intent.processing_fee_cents;
+  const h=harness({intent});
+  const request=new Request(ORIGIN+"/api/payments/capture-order",{method:"POST",
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify({order_id:ORDER,checkout_token:TOKEN})});
+  await assert.rejects(h.fn("captureOrder")(request,{}));
+  assert.equal(h.writes.filter(x=>x.op==="finalize").length,0);
+});
+
+test("platform support create carries the fee in the ledger intent, the PayPal order, and the response",async()=>{
+  const h=harness({order:platformOrder()});
+  const request=new Request(ORIGIN+"/api/payments/platform-support/create-order",{method:"POST",
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify({amount_cents:2500,payment_channel:"card",
+      request_key:"donor-fee-platform-0001",checkout_token:TOKEN})});
+  const response=await h.fn("createPlatformSupportOrder")(request,{});
+  assert.equal(response.status,200);
+  const body=await response.json();
+  assert.equal(body.amount_cents,2624);
+  assert.equal(body.fee_cents,124);
+  assert.equal(body.support_cents,2500);
+  assert.equal(h.writes[0].payload.total_cents,2624);
+  assert.equal(h.writes[0].payload.processing_fee_cents,124);
+  const orderCall=h.requests.find(x=>x.method==="POST"&&x.path==="/v2/checkout/orders");
+  const unit=orderCall.body.purchase_units[0];
+  assert.equal(unit.amount.value,"26.24");
+  assert.equal(unit.amount.breakdown.item_total.value,"26.24");
+  assert.deepEqual(JSON.parse(JSON.stringify(unit.items.map(i=>[i.name,i.unit_amount.value]))),[
+    ["IFund platform support","25.00"],
+    ["PayPal processing fee","1.24"],
+  ]);
+});
+
+test("platform support capture verifies the fee-inclusive total and records the actual fee",async()=>{
+  const h=harness({order:platformOrder()});
+  const request=new Request(ORIGIN+"/api/payments/platform-support/capture-order",{method:"POST",
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify({order_id:ORDER,checkout_token:TOKEN})});
+  const response=await h.fn("capturePlatformSupportOrder")(request,{});
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).status,"captured");
+  const finalize=h.writes.find(x=>x.op==="platform_support_finalize");
+  assert.equal(finalize.payload.provider_fee_cents,124);
+});
+
+test("premium capture verifies the fee-inclusive $5.63 receipt and rejects a price-only $4.99 order",async()=>{
+  const h=harness({order:premiumOrder("5.63")});
+  const proof=await h.fn("verifyPremiumOneTimeCapture")({},ORDER,premiumPurchase());
+  assert.equal(proof.paypal_capture_id,CAPTURE);
+  assert.equal(proof.provider_fee_cents,64);
+  const priceOnly=harness({order:premiumOrder("4.99")});
+  await assert.rejects(priceOnly.fn("verifyPremiumOneTimeCapture")({},ORDER,premiumPurchase()));
+  const noFee=harness({order:premiumOrder("5.63")});
+  const purchase=premiumPurchase();delete purchase.processing_fee_cents;
+  await assert.rejects(noFee.fn("verifyPremiumOneTimeCapture")({},ORDER,purchase));
+});

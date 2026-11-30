@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { CreditCard, Loader2, ShieldCheck, LockKeyhole, CircleCheck, HandHeart } from "lucide-react";
-import { paymentQuoteCents } from "@/lib/paymentQuote";
+import { paymentQuoteCents, parseProcessingFeeSchedule } from "@/lib/paymentQuote";
 import { parseDonationCents } from "@/lib/donationAmount.mjs";
 import GooglePayDonationButton from "./GooglePayDonationButton";
 import { authClient } from "@/api/auth";
@@ -48,6 +48,9 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
   const [walletNotice,setWalletNotice]=useState("");
   const [sdkFailed,setSdkFailed]=useState(false);
   const [loadAttempt,setLoadAttempt]=useState(0);
+  const [feeSchedule,setFeeSchedule]=useState(null);
+  const [serverFee,setServerFee]=useState(null);
+  const [serverTotal,setServerTotal]=useState(null);
   const paypalHost=useRef(null), numberHost=useRef(null),expiryHost=useRef(null),cvvHost=useRef(null);
   const cardSession=useRef(null), tokens=useRef(new Map()), keys=useRef(new Map()), checkoutTokens=useRef(new Map()), latestPaid=useRef(onPaid);
   useEffect(()=>{latestPaid.current=onPaid;});
@@ -61,7 +64,11 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
   const gift=parsedGift ?? 0;
   const valid=parsedGift !== null;
   const tip=valid&&support&&!sandboxMode?Math.round(gift*.10):0;
-  const quote = valid ? paymentQuoteCents(gift, tip) : null;
+  const quote = valid ? paymentQuoteCents(gift, tip, "paypal", feeSchedule) : null;
+  // The fee shown before approval comes from the server fee schedule; the
+  // create-order response is authoritative and replaces it once known.
+  const displayedFee=serverFee!==null?serverFee:quote?.processingCents;
+  const displayedTotal=serverTotal ?? quote?.totalCents ?? gift+tip;
   const requestKey=channel=>{
     const key=[campaign?.id,gift,tip,channel].join("|");
     if(!keys.current.has(key))keys.current.set(key,crypto.randomUUID().replace(/-/g,""));
@@ -71,6 +78,8 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
     if(!valid||!campaign?.id)throw new Error("Enter a donation of at least $1");
     if(campaign.status!=="active"||campaign.preview_only)throw new Error("This campaign is not accepting donations.");
     if(sandboxMode){
+      // Sandbox test payments carry no processing fee: the fee is a live
+      // PayPal charge and the sandbox credits nothing.
       if(tip!==0)throw new Error("Sandbox checkout cannot include platform support.");
       if(gift>10000)throw new Error("Sandbox test amount must be between $1 and $100.");
       const result=await api("/api/paypal/sandbox/orders",{method:"POST",
@@ -99,9 +108,18 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
     })});
     if(!data.id||data.checkout_token!==checkoutToken||data.environment!=="live")
       throw new Error("This payment needs review. No payment was started or recorded.");
+    // The server is authoritative for the fee and total: validate that the
+    // total is exactly gift + support + the server fee, then show the server
+    // values in the summary. A fee that changed since the schedule was
+    // fetched updates the display; the approval sheet always shows the
+    // server total before the donor approves.
     if(!Number.isSafeInteger(data.amount_cents)||
-       data.amount_cents!==paymentQuoteCents(gift,tip,channel)?.totalCents)
+       !Number.isSafeInteger(data.fee_cents)||data.fee_cents<0||
+       data.amount_cents!==gift+tip+data.fee_cents||
+       data.gift_cents!==gift||data.optional_support_cents!==tip)
       throw new Error("The payment charge changed. Do not approve checkout. Please retry.");
+    setServerFee(data.fee_cents);
+    setServerTotal(data.amount_cents);
     tokens.current.set(data.id,checkoutToken);
     return data.id;
   };
@@ -138,6 +156,9 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
         if(cancelled)return;
         if(config.environment!==mode||!config.client_id)
           throw new Error((sandboxMode?"Sandbox test":"Live")+" checkout is unavailable. No payment was started.");
+        // The fee schedule is server-configured; the sandbox config has
+        // none, which is correct — sandbox test payments carry no fee.
+        setFeeSchedule(parseProcessingFeeSchedule(config));
         const paypal=await loadPayPal(config.client_id,sandboxMode);
         sdkLoaded=true;
         if(cancelled)return;
@@ -268,10 +289,10 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
           <dl className="space-y-2 px-4 py-4">
             <div className="flex justify-between gap-4"><dt>Campaign donation</dt><dd className="font-semibold tabular-nums">{"$"+(gift/100).toFixed(2)}</dd></div>
             <div className="flex justify-between gap-4"><dt>Optional IFund platform support</dt><dd className="font-semibold tabular-nums">{"$"+(tip/100).toFixed(2)}</dd></div>
-            <div className="flex justify-between gap-4"><dt>PayPal processing surcharge</dt><dd className="font-semibold tabular-nums">$0.00</dd></div>
-            <div className="flex justify-between gap-4 border-t border-[#c9d9f1] pt-3 text-base font-extrabold text-[#003087]"><dt>Total you approve</dt><dd className="tabular-nums">{"$"+((quote?.totalCents ?? gift+tip)/100).toFixed(2)} USD</dd></div>
+            <div className="flex justify-between gap-4"><dt>PayPal processing fee</dt><dd className="font-semibold tabular-nums">{displayedFee===null||displayedFee===undefined?"Calculated at checkout":"$"+(displayedFee/100).toFixed(2)}</dd></div>
+            <div className="flex justify-between gap-4 border-t border-[#c9d9f1] pt-3 text-base font-extrabold text-[#003087]"><dt>Total you approve</dt><dd className="tabular-nums">{"$"+(displayedTotal/100).toFixed(2)} USD</dd></div>
           </dl>
-          <p className="border-t border-[#dce6f5] bg-white px-4 py-3 text-xs leading-relaxed text-slate-600">IFund covers payment processing costs. The existing 7% IFund platform fee is deducted from the organizer's eligible withdrawal, not charged again to you. Review the total here before approving your payment.</p>
+          <p className="border-t border-[#dce6f5] bg-white px-4 py-3 text-xs leading-relaxed text-slate-600">PayPal charges a processing fee on every PayPal payment. The fee is added on top of your donation so the full amount reaches the campaign. Crypto donations will have a lower fee (about 1%) once that launches. The existing 7% IFund platform fee is deducted from the organizer's eligible withdrawal, not charged again to you. Review the total here before approving your payment.</p>
         </section>}
         {!valid?<p className="text-xs text-red-700">Enter a valid USD amount ($1–$1,000,000) with no more than two decimal places.</p>:
           sandboxMode&&gift>10000?<p role="alert" className="text-xs text-amber-700">Sandbox test payments are limited to $100. Choose a smaller amount.</p>:
@@ -296,7 +317,7 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
             </section>
             {eligible===false&&<p className="text-xs text-slate-500">Direct card fields are unavailable for this account or device. Choose PayPal wallet checkout only if you prefer that separate payment method.</p>}
             <section aria-label="Confirm card payment" className="space-y-3 border-t border-slate-200 bg-white pt-4">
-              <div className="space-y-1 text-center"><h3 className="text-sm font-bold text-[#003087]">Confirm your payment securely</h3><p className="text-xs text-slate-600">You will approve {"$"+((quote?.totalCents ?? gift+tip)/100).toFixed(2)} USD before any capture.</p></div>
+              <div className="space-y-1 text-center"><h3 className="text-sm font-bold text-[#003087]">Confirm your payment securely</h3><p className="text-xs text-slate-600">You will approve {"$"+(displayedTotal/100).toFixed(2)} USD before any capture.</p></div>
               {eligible===true&&<button type="button" className="min-h-12 w-full rounded-xl bg-[#003087] px-4 font-semibold text-white shadow-sm hover:bg-[#002466] disabled:opacity-50"
                 disabled={status!=="ready"||!eligible}
                 onClick={async()=>{setError("");try{await cardSession.current.submit();}catch(_){setError("Card checkout could not be confirmed. If you approved a payment, check your receipt or donation history before retrying.");}}}>

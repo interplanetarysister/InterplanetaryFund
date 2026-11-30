@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { CreditCard, Loader2, ShieldCheck, LockKeyhole, CircleCheck, HandHeart, ArrowUpRight } from "lucide-react";
 import { parseDonationCents } from "@/lib/donationAmount.mjs";
+import { parseProcessingFeeSchedule, processingFeeCents } from "@/lib/paymentQuote";
 import GooglePayDonationButton from "./GooglePayDonationButton";
 import { IFUND_PLATFORM_SUPPORT_PAYMENT_LINK } from "@/lib/paypalLink";
 import { authClient } from "@/api/auth";
@@ -90,16 +91,23 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
   const [sdkFailed, setSdkFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [embeddedUnavailable, setEmbeddedUnavailable] = useState(false);
+  const [feeSchedule, setFeeSchedule] = useState(null);
+  const [serverFee, setServerFee] = useState(null);
+  const [serverTotal, setServerTotal] = useState(null);
   const paypalHost = useRef(null), numberHost = useRef(null), expiryHost = useRef(null), cvvHost = useRef(null);
   const cardSession = useRef(null), tokens = useRef(new Map()), keys = useRef(new Map()),
     checkoutTokens = useRef(new Map()), supportIds = useRef(new Map()),
-    amounts = useRef(new Map()), latestSupported = useRef(onSupported);
+    amounts = useRef(new Map()), fees = useRef(new Map()), latestSupported = useRef(onSupported);
   useEffect(() => { latestSupported.current = onSupported; });
   const nativeCheckoutUnavailable = isNativeBundle();
   const checkoutLocked = status === "capturing" || complete;
   const parsedAmount = parseDonationCents(amount);
   const gift = parsedAmount ?? 0;
   const valid = parsedAmount !== null;
+  // The fee shown before approval comes from the server fee schedule; the
+  // create-order response is authoritative and replaces it once known.
+  const displayedFee = serverFee !== null ? serverFee : processingFeeCents(gift, feeSchedule);
+  const displayedTotal = serverTotal ?? (displayedFee === null ? gift : gift + displayedFee);
   const requestKey = channel => {
     const key = ["platform-support", gift, channel].join("|");
     if (!keys.current.has(key)) keys.current.set(key, crypto.randomUUID().replace(/-/g, ""));
@@ -136,13 +144,21 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
     }
     if (!data.id || data.checkout_token!==checkoutToken || data.environment!=="live")
       throw new Error("This payment needs review. No payment was started or recorded.");
-    if (!Number.isSafeInteger(data.amount_cents) || data.amount_cents!==gift)
+    // The server is authoritative for the fee and total: validate that the
+    // total is exactly the support amount + the server fee, then show the
+    // server values in the summary.
+    if (!Number.isSafeInteger(data.amount_cents)
+      || !Number.isSafeInteger(data.fee_cents) || data.fee_cents < 0
+      || data.amount_cents !== gift + data.fee_cents)
       throw new Error("The payment charge changed. Do not approve checkout. Please retry.");
     if (typeof data.support_id !== "string" || !data.support_id)
       throw new Error("This payment needs review. No payment was started or recorded.");
+    setServerFee(data.fee_cents);
+    setServerTotal(data.amount_cents);
     tokens.current.set(data.id, checkoutToken);
     supportIds.current.set(data.id, data.support_id);
     amounts.current.set(data.id, gift);
+    fees.current.set(data.id, data.fee_cents);
     return data.id;
   };
   const capture = async data => {
@@ -157,9 +173,11 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
     tokens.current.delete(id);
     setReceipt({
       amountCents: amounts.current.get(id) ?? gift,
+      feeCents: fees.current.get(id) ?? null,
       supportId: result.support_id, captureId: result.capture_id, orderId: result.order_id || id,
     });
     amounts.current.delete(id);
+    fees.current.delete(id);
     setComplete(true); setStatus("complete"); latestSupported.current?.(result);
   };
   useEffect(() => {
@@ -192,6 +210,9 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
         setStatus("unavailable");
         return;
       }
+      // The fee schedule is server-configured; it drives the fee shown in
+      // the summary and the Google Pay total before approval.
+      setFeeSchedule(parseProcessingFeeSchedule(config));
       try {
         const paypal = await loadPayPal(config.client_id);
         sdkLoaded = true;
@@ -298,6 +319,7 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
         <p className="font-bold"><CircleCheck className="mr-2 inline h-5 w-5" />Support verified with PayPal and recorded. Thank you!</p>
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between gap-4"><dt>Amount supported</dt><dd className="font-semibold tabular-nums">{"$" + (receipt.amountCents / 100).toFixed(2)} USD</dd></div>
+          {receipt.feeCents !== null && receipt.feeCents !== undefined && <div className="flex justify-between gap-4"><dt>PayPal processing fee</dt><dd className="font-semibold tabular-nums">{"$" + (receipt.feeCents / 100).toFixed(2)} USD</dd></div>}
           <div className="flex justify-between gap-4"><dt>Support reference</dt><dd className="font-semibold break-all">{receipt.supportId}</dd></div>
           <div className="flex justify-between gap-4"><dt>PayPal capture</dt><dd className="font-semibold break-all">{receipt.captureId}</dd></div>
         </dl>
@@ -340,10 +362,10 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
           </div>
           <dl className="space-y-2 px-4 py-4">
             <div className="flex justify-between gap-4"><dt>Platform support</dt><dd className="font-semibold tabular-nums">{"$" + (gift / 100).toFixed(2)}</dd></div>
-            <div className="flex justify-between gap-4"><dt>PayPal processing surcharge</dt><dd className="font-semibold tabular-nums">$0.00</dd></div>
-            <div className="flex justify-between gap-4 border-t border-[#c9d9f1] pt-3 text-base font-extrabold text-[#003087]"><dt>Total you approve</dt><dd className="tabular-nums">{"$" + (gift / 100).toFixed(2)} USD</dd></div>
+            <div className="flex justify-between gap-4"><dt>PayPal processing fee</dt><dd className="font-semibold tabular-nums">{displayedFee === null || displayedFee === undefined ? "Calculated at checkout" : "$" + (displayedFee / 100).toFixed(2)}</dd></div>
+            <div className="flex justify-between gap-4 border-t border-[#c9d9f1] pt-3 text-base font-extrabold text-[#003087]"><dt>Total you approve</dt><dd className="tabular-nums">{"$" + (displayedTotal / 100).toFixed(2)} USD</dd></div>
           </dl>
-          <p className="border-t border-[#dce6f5] bg-white px-4 py-3 text-xs leading-relaxed text-slate-600">IFund covers payment processing costs. The 7% campaign-owner withdrawal fee does not apply to platform support. Review the total here before approving your payment.</p>
+          <p className="border-t border-[#dce6f5] bg-white px-4 py-3 text-xs leading-relaxed text-slate-600">PayPal charges a processing fee on every PayPal payment. The fee is added on top of your support so the full amount reaches Interplanetary Fund. Crypto donations will have a lower fee (about 1%) once that launches. The 7% campaign-owner withdrawal fee does not apply to platform support. Review the total here before approving your payment.</p>
         </section>}
         {!valid ? <p className="text-xs text-red-700">Enter a valid USD amount ($1–$1,000,000) with no more than two decimal places.</p> :
           <>
@@ -367,7 +389,7 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
               </section>
               {eligible === false && <p className="text-xs text-slate-500">Direct card fields are unavailable for this account or device. Choose PayPal wallet checkout only if you prefer that separate payment method.</p>}
               <section aria-label="Confirm card payment" className="space-y-3 border-t border-slate-200 bg-white pt-4">
-                <div className="space-y-1 text-center"><h3 className="text-sm font-bold text-[#003087]">Confirm your payment securely</h3><p className="text-xs text-slate-600">You will approve {"$" + (gift / 100).toFixed(2)} USD before any capture.</p></div>
+                <div className="space-y-1 text-center"><h3 className="text-sm font-bold text-[#003087]">Confirm your payment securely</h3><p className="text-xs text-slate-600">You will approve {"$" + (displayedTotal / 100).toFixed(2)} USD before any capture.</p></div>
                 {eligible === true && <button type="button" className="min-h-12 w-full rounded-xl bg-[#003087] px-4 font-semibold text-white shadow-sm hover:bg-[#002466] disabled:opacity-50"
                   disabled={status !== "ready" || !eligible}
                   onClick={async () => { setError(""); try { await cardSession.current.submit(); } catch (_) { setError("Card checkout could not be confirmed. If you approved a payment, check your receipt before retrying."); } }}>
@@ -376,7 +398,7 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
               </section>
               <section aria-label="Google Pay checkout" className="space-y-2 border-t border-slate-200 bg-white pt-4">
                 <p className="text-center text-xs font-semibold text-slate-600">Or pay with Google Pay</p>
-                <GooglePayDonationButton platformSupport amountCents={gift}
+                <GooglePayDonationButton platformSupport amountCents={displayedTotal}
                   enabled={status === "ready" && !checkoutLocked} begin={begin} capture={capture} />
               </section>
               <section aria-label="PayPal checkout" className="relative isolate space-y-3 border-t border-slate-200 bg-white pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">

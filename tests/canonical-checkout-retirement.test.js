@@ -31,7 +31,7 @@ async function harness({existing=false,wrongToken=false}={}){
 const input={campaign_id:campaign,gift_cents:100,optional_support_cents:0,payment_channel:'paypal',request_key:'request-key-1234567890',checkout_token:token};
 test('canonical SDK checkout exposes an order identity without untrusted provider redirect URLs',async()=>{
  const h=await harness();const reply=await h.send('/api/payments/create-order',input);assert.equal(reply.status,200);
- const data=await reply.json();assert.equal(data.id,'FRESHORDER12345');assert.equal(data.checkout_token,token);assert.equal(data.amount_cents,100);
+ const data=await reply.json();assert.equal(data.id,'FRESHORDER12345');assert.equal(data.checkout_token,token);assert.equal(data.amount_cents,152);assert.equal(data.fee_cents,52);
  assert.equal(data.approval_url,undefined);assert.ok(!JSON.stringify(data).includes('untrusted.example'));
 });
 test('a bound request retry reuses its authoritative order without creating another provider order',async()=>{

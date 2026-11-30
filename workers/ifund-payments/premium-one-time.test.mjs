@@ -11,13 +11,13 @@ const MEMBER="22222222-2222-4222-8222-222222222222";
 const CUSTOM="IFUND-PREMIUM-33333333-3333-4333-8333-333333333333";
 const time=()=>new Date(Date.now()-10000).toISOString();
 const purchase=()=>({id:PURCHASE,member_id:MEMBER,status:"created",
-  paypal_order_id:ORDER,custom_id:CUSTOM,amount_cents:499,currency:"USD",environment:"live"});
+  paypal_order_id:ORDER,custom_id:CUSTOM,amount_cents:499,processing_fee_cents:64,currency:"USD",environment:"live"});
 const providerOrder=()=>({id:ORDER,status:"COMPLETED",purchase_units:[{
   reference_id:"ifund-premium-one-time",custom_id:CUSTOM,
   payee:{merchant_id:"MERCHANT12345"},
-  amount:{currency_code:"USD",value:"4.99"},
+  amount:{currency_code:"USD",value:"5.63"},
   payments:{captures:[{id:CAPTURE,status:"COMPLETED",
-    amount:{currency_code:"USD",value:"4.99"},create_time:time()}]}
+    amount:{currency_code:"USD",value:"5.63"},create_time:time()}]}
 }]});
 function harness(order=providerOrder()){
   const requests=[],writes=[];
@@ -50,7 +50,7 @@ test("Premium one-time checkout is closed without explicit enablement",()=>{
   assert.equal(enabled({IFUND_PAYMENTS_ENABLED:"true",IFUND_PAYPAL_MODE:"live"}),false);
   assert.equal(enabled({IFUND_PREMIUM_ONE_TIME_ENABLED:"true",IFUND_PAYMENTS_ENABLED:"true",IFUND_PAYPAL_MODE:"live"}),true);
 });
-test("verified $4.99 receipt has immutable merchant, order, custom id, capture and time",async()=>{
+test("verified $5.63 receipt ($4.99 Premium + $0.64 processing fee) has immutable merchant, order, custom id, capture and time",async()=>{
   const h=harness();
   const proof=await h.fn("verifyPremiumOneTimeCapture")({},ORDER,purchase());
   assert.equal(proof.paypal_capture_id,CAPTURE);
@@ -63,6 +63,7 @@ test("verified $4.99 receipt has immutable merchant, order, custom id, capture a
 for(const [label,mutate] of [
   ["wrong merchant",o=>{o.purchase_units[0].payee.merchant_id="OTHER";}],
   ["wrong amount",o=>{o.purchase_units[0].amount.value="499.00";}],
+  ["price-only amount",o=>{o.purchase_units[0].amount.value="4.99";o.purchase_units[0].payments.captures[0].amount.value="4.99";}],
   ["wrong capture amount",o=>{o.purchase_units[0].payments.captures[0].amount.value="5.00";}],
   ["wrong custom identity",o=>{o.purchase_units[0].custom_id="OTHER";}],
   ["unsettled capture",o=>{o.purchase_units[0].payments.captures[0].status="PENDING";}],

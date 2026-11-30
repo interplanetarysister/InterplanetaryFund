@@ -82,8 +82,16 @@ test("create-order sends amount, channel, request_key and checkout_token; captur
   // The server-echoed token must match the token that was sent.
   assert.match(dialog, /data\.checkout_token!==checkoutToken/);
   assert.match(dialog, /data\.environment!=="live"/);
-  assert.match(dialog, /data\.amount_cents!==gift/);
+  assert.match(dialog, /data\.amount_cents !== gift \+ data\.fee_cents/);
+  assert.match(dialog, /data\.fee_cents/);
   assert.match(dialog, /data\.support_id/);
+  // The fee shown before approval comes from the server fee schedule, and
+  // the receipt records the server fee for the captured order.
+  assert.match(dialog, /PayPal processing fee/);
+  assert.match(dialog, /PayPal charges a processing fee on every PayPal payment/);
+  assert.match(dialog, /parseProcessingFeeSchedule\(config\)/);
+  assert.match(dialog, /receipt\.feeCents/);
+  assert.match(dialog, /fees\.current\.set\(data\.id, data\.fee_cents\)/);
   // The token is stored per order id at create and read back at capture.
   assert.match(dialog, /tokens\.current\.set\(data\.id, checkoutToken\)/);
   assert.match(dialog, /const id = data\?\.orderID, token = tokens\.current\.get\(id\)/);
@@ -183,7 +191,7 @@ test("OurStory button opens the embedded dialog and keeps the hosted link as fal
 });
 
 test("Google Pay works for platform support without a fabricated campaign id", () => {
-  assert.match(dialog, /<GooglePayDonationButton platformSupport amountCents=\{gift\}/);
+  assert.match(dialog, /<GooglePayDonationButton platformSupport amountCents=\{displayedTotal\}/);
   assert.match(googlePay, /platformSupport = false/);
   assert.match(googlePay, /\(!campaignId && !platformSupport\)/);
   assert.match(googlePay, /Interplanetary Fund platform support/);

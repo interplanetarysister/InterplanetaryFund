@@ -3,6 +3,7 @@ import {authClient} from "@/api/auth";
 import {CreditCard,ShieldCheck,Loader2} from "lucide-react";
 import {isNativeBundle} from "@/lib/nativeApi";
 import {premiumCardErrorMessage,premiumPurchaseState} from "@/lib/premiumCardCheckoutFeedback.mjs";
+import {parseProcessingFeeSchedule,processingFeeCents} from "@/lib/paymentQuote";
 
 const API="/api/payments/premium-one-time";
 // A dedicated SDK namespace prevents the subscription card form from using
@@ -54,6 +55,9 @@ export default function PremiumOneTimeCheckout({method,activeSubscription=false}
   const [readinessRetry,setReadinessRetry]=useState(0);
   const [readinessChecking,setReadinessChecking]=useState(true);
   const [checkoutPhase,setCheckoutPhase]=useState("idle");
+  const [feeSchedule,setFeeSchedule]=useState(null);
+  const [serverFee,setServerFee]=useState(null);
+  const [serverTotal,setServerTotal]=useState(null);
   const [fieldErrors,setFieldErrors]=useState({number:false,expiry:false,cvv:false});
   const [walletNotice,setWalletNotice]=useState("");
   const [purchaseState,setPurchaseState]=useState("none");
@@ -109,6 +113,9 @@ export default function PremiumOneTimeCheckout({method,activeSubscription=false}
       try{
         const cfg=await api("/api/payments/config");
         if(cfg.environment!=="live"||!cfg.client_id)throw Error("Live card checkout unavailable");
+        // The fee schedule is server-configured; the Premium price is fixed
+        // at $4.99, so the fee and total are known before approval.
+        setFeeSchedule(parseProcessingFeeSchedule(cfg));
         const paypal=await loadPayPal(cfg.client_id);
         if(disposed)return;
         async function createOrder(channel){
@@ -127,8 +134,13 @@ export default function PremiumOneTimeCheckout({method,activeSubscription=false}
             if(!disposed){setCheckoutPhase("create-error");setError(premiumCardErrorMessage({stage:"create",providerCode:cause?.code,hasOrder:false}));}
             throw cause;
           }
-          if(!response.id||response.amount_cents!==499||response.currency!=="USD")
+          if(!response.id||response.currency!=="USD"
+            ||!Number.isSafeInteger(response.fee_cents)||response.fee_cents<0
+            ||!Number.isSafeInteger(response.amount_cents)
+            ||response.amount_cents!==499+response.fee_cents
+            ||(response.price_cents!==undefined&&response.price_cents!==499))
             throw Error("PayPal order does not match the one-month purchase.");
+          if(!disposed){setServerFee(response.fee_cents);setServerTotal(response.amount_cents);}
           intent.current={orderId:response.id,token};
           if(!disposed){setCheckoutPhase("order-created");setPurchaseState("pending");}
           return response.id;
@@ -251,12 +263,21 @@ export default function PremiumOneTimeCheckout({method,activeSubscription=false}
     <p className="mt-1 text-sm">Access through {new Date(complete).toLocaleDateString()}. No future payments are scheduled.</p>
   </div>;
   const field="min-h-11 w-full rounded-lg border border-border bg-background px-2 py-2";
+  // The Premium price is fixed at $4.99; the fee comes from the server fee
+  // schedule, and the create-order response is authoritative once known.
+  const displayedFee=serverFee!==null?serverFee:processingFeeCents(499,feeSchedule);
+  const displayedTotal=serverTotal??(displayedFee===null?null:499+displayedFee);
   // Single-sheet checkout: card first (the default), then Google Pay, then
   // PayPal — no tab switching is required to pay by card. The method picker
   // default remains card via initialBillingChoice("card").
   return <div className="mt-4 space-y-3">
     <p className="text-sm font-semibold">Pay by card · $4.99 USD once</p>
-    <p className="text-xs text-muted-foreground">One month of access, no automatic renewal. You may buy another month manually after it expires.</p>
+    <dl className="space-y-1 rounded-xl border border-border p-3 text-sm">
+      <div className="flex justify-between gap-4"><dt>Premium — one month</dt><dd className="font-semibold tabular-nums">$4.99</dd></div>
+      <div className="flex justify-between gap-4"><dt>PayPal processing fee</dt><dd className="font-semibold tabular-nums">{displayedFee===null?"Calculated at checkout":"$"+(displayedFee/100).toFixed(2)}</dd></div>
+      <div className="flex justify-between gap-4 border-t border-border pt-2 font-bold"><dt>Total you approve</dt><dd className="tabular-nums">{displayedTotal===null?"Calculated at checkout":"$"+(displayedTotal/100).toFixed(2)+" USD"}</dd></div>
+    </dl>
+    <p className="text-xs text-muted-foreground">One month of access, no automatic renewal. You may buy another month manually after it expires. PayPal charges a processing fee on every PayPal payment; the fee is added on top of the $4.99 price.</p>
     <p className="text-xs text-muted-foreground">Visa, Mastercard, Discover, and American Express may be used when enabled by PayPal for this merchant and card. American Express cards have a four-digit security code. No PayPal account is needed for eligible direct card payments.</p>
     <section aria-label="Secure one-time card fields" className="space-y-2">
       <label className="block text-xs">Card number<div className={field} ref={numberHost}/></label>

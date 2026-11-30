@@ -32,9 +32,11 @@ function harness({ reads = [], insertConflict = false, patchResult = [{}], atomi
     Deno: { env: { get: name => ({ SUPABASE_URL: 'https://example.invalid', SUPABASE_SERVICE_ROLE_KEY: 'synthetic-key', IFUND_SUBSCRIPTION_ATOMIC_ENABLED: atomicEnabled ? 'true' : 'false' })[name] },
       serve: value => { handler = value; } },
     fetch: async (url, options) => {
-      const method = options.method;
+      const method = options.method || 'GET';
       if (url.endsWith('/rpc/ifund_subscription_atomic_readiness')) return Response.json({enabled:true,version:1,merchant_id:'MERCHANT12345'});
       calls.push({ url, method, body: options.body ? JSON.parse(options.body) : null });
+      if (url.endsWith('/rpc/ifund_premium_one_time_begin')) return Response.json({ok:true,purchase_id:'synthetic-purchase',custom_id:'IFUND-PREMIUM-00000000-0000-4000-8000-000000000000',status:'initiated',processing_fee_cents:64});
+      if (url.endsWith('/rpc/ifund_platform_support_begin')) return Response.json({ok:true,support_id:'synthetic-support',custom_id:'IFUND-PLATFORM-00000000-0000-4000-8000-000000000000',status:'initiated',processing_fee_cents:124});
       if (method === 'GET') return Response.json(queue.shift() ?? []);
       if (method === 'POST' && insertConflict) return Response.json({ code: '23505' }, { status: 409 });
       return Response.json(method === 'PATCH' ? patchResult : [{ ...JSON.parse(options.body), id: 'synthetic-row', status: 'creating' }]);
@@ -51,21 +53,74 @@ function harness({ reads = [], insertConflict = false, patchResult = [{}], atomi
 const writes = h => h.calls.filter(call => call.method !== 'GET');
 const quote = () => ({ campaign_id: '12345678-1234-1234-1234-123456789abc', request_key: 'synthetic_checkout_0001',
   payment_channel: 'paypal', environment: 'live', gift_cents: 100, optional_support_cents: 10,
-  total_cents: 110, checkout_token_hash: 'a'.repeat(64) });
+  processing_fee_cents: 52, total_cents: 162, checkout_token_hash: 'a'.repeat(64) });
 
 test('Edge rejects overcharge, undercharge and fractional checkout quotes before database access', async () => {
-  for (const changes of [{ total_cents: 111 }, { total_cents: 109 }, { gift_cents: 100.1 },
-    { optional_support_cents: 11 }, { gift_cents: 100000001, total_cents: 100000001 }]) {
+  for (const changes of [{ total_cents: 163 }, { total_cents: 161 }, { gift_cents: 100.1 },
+    { optional_support_cents: 11 }, { gift_cents: 100000001, total_cents: 100000001 },
+    { processing_fee_cents: 53 }, { processing_fee_cents: 51 },
+    { processing_fee_cents: undefined, total_cents: 110 }]) {
     const h = harness();
     assert.equal((await h.run('begin', { ...quote(), ...changes })).status, 400);
     assert.equal(h.calls.length, 0);
   }
 });
-test('Edge accepts the exact gift plus optional support and records the approved amount', async () => {
+test('Edge accepts the exact gift plus optional support plus processing fee and records the approved amount', async () => {
   const h = harness({ reads: [[{ id: quote().campaign_id, status: 'active' }], []] });
   assert.equal((await h.run('begin', quote())).status, 200);
   assert.equal(writes(h).length, 1);
-  assert.equal(writes(h)[0].body.total_cents, 110);
+  assert.equal(writes(h)[0].body.total_cents, 162);
+  assert.equal(writes(h)[0].body.processing_fee_cents, 52);
+});
+test('Edge rejects a Premium purchase whose price, fee, or total does not match $4.99 plus the fee', async () => {
+  const member = 'x'.repeat(45);
+  const user = { id: '22222222-2222-4222-8222-222222222222',
+    email_confirmed_at: '2026-11-15T12:00:00.000Z', is_anonymous: false };
+  const base = { member_access_token: member, request_key: 'synthetic_premium_0001',
+    checkout_token_hash: 'a'.repeat(64), payment_channel: 'paypal',
+    amount_cents: 499, processing_fee_cents: 64, total_cents: 563,
+    currency: 'USD', environment: 'live' };
+  for (const changes of [{ total_cents: 564 }, { total_cents: 562 },
+    { processing_fee_cents: 65 }, { processing_fee_cents: 63 },
+    { amount_cents: 500 }, { processing_fee_cents: undefined, total_cents: 499 }]) {
+    const h = harness({ reads: [user] });
+    assert.equal((await h.run('premium_one_time_begin', { ...base, ...changes })).status, 400);
+    assert.equal(h.calls.length, 1);
+  }
+});
+test('Edge accepts a Premium purchase at $4.99 plus the processing fee', async () => {
+  const member = 'x'.repeat(45);
+  const user = { id: '22222222-2222-4222-8222-222222222222',
+    email_confirmed_at: '2026-11-15T12:00:00.000Z', is_anonymous: false };
+  const h = harness({ reads: [user, [{ account_status: 'active', account_deletion_pending: false }]] });
+  const result = await h.run('premium_one_time_begin', { member_access_token: member,
+    request_key: 'synthetic_premium_0001', checkout_token_hash: 'a'.repeat(64),
+    payment_channel: 'paypal', amount_cents: 499, processing_fee_cents: 64,
+    total_cents: 563, currency: 'USD', environment: 'live' });
+  assert.equal(result.status, 200);
+  assert.equal(writes(h).length, 1);
+  assert.equal(writes(h)[0].body.p_processing_fee_cents, 64);
+});
+test('Edge rejects platform support whose amount, fee, or total does not match', async () => {
+  const base = { request_key: 'synthetic_platform_0001',
+    checkout_token_hash: 'a'.repeat(64), payment_channel: 'card', environment: 'live',
+    amount_cents: 2500, processing_fee_cents: 124, total_cents: 2624 };
+  for (const changes of [{ total_cents: 2625 }, { total_cents: 2623 },
+    { processing_fee_cents: 125 }, { processing_fee_cents: 123 },
+    { processing_fee_cents: undefined, total_cents: 2500 }]) {
+    const h = harness();
+    assert.equal((await h.run('platform_support_begin', { ...base, ...changes })).status, 400);
+    assert.equal(h.calls.length, 0);
+  }
+});
+test('Edge accepts platform support at the amount plus the processing fee', async () => {
+  const h = harness();
+  const result = await h.run('platform_support_begin', { request_key: 'synthetic_platform_0001',
+    checkout_token_hash: 'a'.repeat(64), payment_channel: 'card', environment: 'live',
+    amount_cents: 2500, processing_fee_cents: 124, total_cents: 2624 });
+  assert.equal(result.status, 200);
+  assert.equal(writes(h).length, 1);
+  assert.equal(writes(h)[0].body.p_processing_fee_cents, 124);
 });
 test('provider readiness cannot enable a plan without a verified webhook reference', async () => {
   const ready = { tier: 'basic', interval: 'monthly', paypal_plan_id: plan, paypal_product_id: 'PROD1234567',
