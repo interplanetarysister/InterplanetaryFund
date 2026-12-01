@@ -101,7 +101,7 @@ test("guest navigation exposes campaign drafting without bypassing account prote
   const composer = page("CreateCampaign");
   assert.match(composer, /user\.is_anonymous === true \|\| !user\.email_confirmed_at/,
     "cloud save and publishing must still require verified identity");
-  assert.match(composer, /rememberBrowserCampaign\(sessionStorage, null, form/,
+  assert.match(composer, /rememberBrowserCampaign\(sessionStorage, null, activeForm/,
     "guest draft saves must remain browser-local");
 });
 
@@ -139,7 +139,7 @@ test("unverified sessions cannot claim guest drafts or falsely acknowledge rejec
   const composer = page("CreateCampaign");
   assert.match(composer, /!session\.user\?\.email_confirmed_at \? null : \(session\.user\?\.id \|\| null\)/,
     "only email-verified identities can claim a guest draft");
-  assert.match(composer, /const stored = rememberBrowserCampaign\(sessionStorage, null, form/,
+  assert.match(composer, /const stored = rememberBrowserCampaign\(sessionStorage, null, activeForm/,
     "guest save must retain the storage helper result");
   assert.match(composer, /setBrowserSaved\(stored&&wizardStored\)/,
     "a rejected owner-mismatch write must not show a saved receipt");

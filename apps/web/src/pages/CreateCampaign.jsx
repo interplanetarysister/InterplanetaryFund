@@ -504,10 +504,25 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
   }
   async function advanceWizard(next){
     if(disabled||saveLock.current||!Number.isInteger(next)||next<0||next>2)return;
-    if(form.title.trim()&&(ownerId||next>step)){
-      wizardSaveStep.current=next;
-      try{if(await save("draft")){if(alive.current)setWizard(previous=>({...previous,draft_step:next}));}}
-      finally{wizardSaveStep.current=null;}
+    // A step transition persists the draft to the account whenever there is
+    // content to keep. A missing title must not silently drop the work into
+    // browser-only storage: the provisional title is the first sentence of
+    // the user's own "what are we making possible" answer — the same
+    // derivation the homepage prompt already uses — and it stays editable
+    // in the title field afterwards. With neither a title nor details there
+    // is nothing to save, so the browser snapshot is enough. Guests keep
+    // the browser-only save, exactly as before. Continue never publishes:
+    // the status saved here is always "draft".
+    const derivedTitle = !form.title.trim() && draftDetails.trim()
+      ? draftDetails.trim().split(/[.!?\n]/u)[0].trim().slice(0, TITLE_MAX) : "";
+    const effectiveForm = derivedTitle ? { ...form, title: derivedTitle } : form;
+    const accountSave = ownerId && (form.title.trim() || derivedTitle);
+    const guestSave = !ownerId && next > step && (form.title.trim() || derivedTitle);
+    if (accountSave || guestSave) {
+      if (derivedTitle) setForm(previous => previous.title.trim() ? previous : { ...previous, title: derivedTitle });
+      wizardSaveStep.current = next;
+      try { if (await save("draft", effectiveForm)) { if (alive.current) setWizard(previous => ({ ...previous, draft_step: next })); } }
+      finally { wizardSaveStep.current = null; }
       return;
     }
     try{
@@ -541,8 +556,12 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
       if (alive.current) setCoverUploading(false);
     }
   }
-  async function save(status) {
+  async function save(status, formOverride) {
     if (saveLock.current || disabled) return;
+    // Step transitions may pass the form with a provisional title derived
+    // from the user's own words (see advanceWizard). Every other caller
+    // passes nothing and the live form is used unchanged.
+    const activeForm = formOverride ?? form;
     saveLock.current = true;
     // Keep the last confirmed server receipt while retrying a save. Clearing it
     // here would briefly re-enable the browser autosave effect and recreate a
@@ -567,7 +586,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
           return;
         }
         try {
-          const stored = rememberBrowserCampaign(sessionStorage, null, form, { writingPath, details: draftDetails, beneficiary: draftBeneficiary, need: draftNeed }, { allowBlankOverwrite: userEditedDraft.current });
+          const stored = rememberBrowserCampaign(sessionStorage, null, activeForm, { writingPath, details: draftDetails, beneficiary: draftBeneficiary, need: draftNeed }, { allowBlankOverwrite: userEditedDraft.current });
           const wizardStored=rememberWizard(sessionStorage,null,null,wizardSnapshot(wizardSaveStep.current??step));
           setBrowserSaved(stored&&wizardStored);
           if (!stored||!wizardStored) setError("A draft from another account is stored in this tab. Your changes were not saved. Copy your work before switching accounts or tabs.");
@@ -581,13 +600,13 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
         setError("Your account changed while editing. Copy any unsaved changes, then reload the campaign editor before saving.");
         return;
       }
-      const problems = validateCampaignForm(form, { publish: status === "active" });
+      const problems = validateCampaignForm(activeForm, { publish: status === "active" });
       if (problems.length) { setError(problems[0]); return; }
       const scope=ownerScope.current;
       if(!scope)throw Error("Your account could not be verified. Reload before saving.");
       scope.assertActive();
       const setupToSave=wizardSnapshot(wizardSaveStep.current??step);
-      const data = await saveOwnerCampaign(client, form, { id: campaignId.current, status:"draft", expectedStatus: "draft", scope });
+      const data = await saveOwnerCampaign(client, activeForm, { id: campaignId.current, status:"draft", expectedStatus: "draft", scope });
       // Set the receipt before routing so another click cannot insert a second
       // campaign while React is committing the new URL.
       scope.assertActive();
@@ -601,7 +620,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
         try { await linkCampaignToMission(client,missionSourceId,data.id); }
         catch (cause) { missionLinkIssue = cause?.message || "The Mission link could not be confirmed."; }
       }
-      if(status==="active")await saveOwnerCampaign(client,form,{id:data.id,status:"active",expectedStatus:"draft",scope});
+      if(status==="active")await saveOwnerCampaign(client,activeForm,{id:data.id,status:"active",expectedStatus:"draft",scope});
       if(!alive.current)return false;
       setSavedStatus(status);setProgressNotice(missionLinkIssue
         ? "Campaign saved, but its Mission association needs attention: "+missionLinkIssue

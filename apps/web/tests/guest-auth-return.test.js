@@ -14,7 +14,7 @@ test("guest drafts stay local until cloud save and never require login", () => {
   assert.match(creator, /rememberBrowserCampaign\(sessionStorage, ownerId, form,/);
   assert.match(creator, /forgetBrowserCampaign\(sessionStorage, ownerId\)/);
   assert.match(creator, /<CampaignComposer key=\{\(draftId \|\| "new"\) \+ ":" \+ \(ownerId \|\| "guest"\)/);
-  assert.match(creator, /rememberBrowserCampaign\(sessionStorage, null, form,/);
+  assert.match(creator, /rememberBrowserCampaign\(sessionStorage, null, activeForm,/);
   assert.doesNotMatch(creator, /navigate\("\/login\?returnTo="/);
   assert.match(creator, /Draft saved in this browser tab only/);
 });
