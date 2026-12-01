@@ -6,9 +6,9 @@
 //
 // Usage: node scripts/check-live-ai-connectivity.mjs [--base-url https://interplanetaryfund.com]
 // Exit code is 0 when every surface matches its expected live state and
-// non-zero on any regression. Video is intentionally not_configured
-// (allowlisted): it only fails the check if it ever reports enabled
-// without a provider decision.
+// non-zero on any regression. Video is enabled via the executive concierge
+// (provider: executive-concierge); it fails the check if it ever reports
+// anything other than enabled with that provider.
 
 import { pathToFileURL } from "node:url";
 
@@ -56,12 +56,12 @@ const CHECKS = [
         : `expected 200 with captionAi:"enabled", got ${status} ${JSON.stringify(body)}`,
   },
   {
-    name: "video (intentionally off)",
+    name: "video (executive concierge)",
     path: "/api/ai/videos/status",
     expect: ({ status, body }) =>
-      status === 200 && body?.videoGeneration === "not_configured"
+      status === 200 && body?.videoGeneration === "enabled" && body?.provider === "executive-concierge"
         ? null
-        : `expected 200 with videoGeneration:"not_configured" (allowlisted off), got ${status} ${JSON.stringify(body)}`,
+        : `expected 200 with videoGeneration:"enabled" and provider:"executive-concierge", got ${status} ${JSON.stringify(body)}`,
   },
   {
     name: "studio status",
