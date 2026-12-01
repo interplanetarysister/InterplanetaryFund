@@ -48,6 +48,40 @@
     background-repeat: repeat-y, repeat-y, no-repeat, no-repeat !important;
   }
 }
+/* Light theme: the same geometry with light versioned coloring. The dark
+   mandala's bright-on-dark strokes wash out on the near-white light
+   background, so light mode uses cosmic-symmetry-light.svg (identical
+   mandala geometry, deep indigo/violet/teal strokes) with slightly
+   stronger radial washes. Dark mode is untouched: these rules only match
+   html:not(.dark), and the dark rules above keep applying there. These
+   rules sit after the dark ones so first-match tests keep reading the
+   dark rules; they still win in light mode by higher specificity. */
+html:not(.dark) .ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-shell [data-page-scroll] {
+  background-image:
+    radial-gradient(ellipse 45rem 37rem at 5% 10%, rgb(52 208 231 / .10), transparent 72%),
+    radial-gradient(ellipse 44rem 36rem at 95% 88%, rgb(144 85 238 / .14), transparent 74%),
+    url("/cosmic-symmetry-light.svg") !important;
+}
+html:not(.dark) .ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-public:not(.ifund-auth) {
+  background-image:
+    radial-gradient(ellipse 40rem 35rem at 5% 12%, rgb(63 205 230 / .10), transparent 74%),
+    radial-gradient(ellipse 40rem 35rem at 95% 89%, rgb(124 84 226 / .14), transparent 74%),
+    url("/cosmic-symmetry-light.svg") !important;
+}
+html:not(.dark) .ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-public.ifund-legal {
+  background-image:
+    radial-gradient(ellipse 40rem 35rem at 5% 12%, rgb(63 205 230 / .10), transparent 74%),
+    radial-gradient(ellipse 40rem 35rem at 95% 89%, rgb(124 84 226 / .14), transparent 74%) !important;
+}
+@media (min-width: 1100px) {
+  html:not(.dark) .ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-public.ifund-legal {
+    background-image:
+      url("/cosmic-symmetry-light.svg"),
+      url("/cosmic-symmetry-light.svg"),
+      radial-gradient(ellipse 40rem 35rem at 5% 12%, rgb(63 205 230 / .10), transparent 74%),
+      radial-gradient(ellipse 40rem 35rem at 95% 89%, rgb(124 84 226 / .14), transparent 74%) !important;
+  }
+}
 .ifund-global-companion-shell .ifund-sacred-social::before {
   opacity: .30;
   background:

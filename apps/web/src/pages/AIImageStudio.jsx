@@ -168,6 +168,14 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
     } catch (cause) { setError(cause?.message || "Artwork could not be saved."); }
     finally { operationLock.current = false; setBusy(""); }
   }
+  // Edit renders whenever an image exists, with or without the
+  // onSendToEditor prop: the only render site passes it today, but the
+  // button must not vanish if a future site does not. Without a handler
+  // it says where to edit instead of doing nothing.
+  function editInEditor() {
+    if (onSendToEditor) onSendToEditor({ file, url: imageUrl, kind: artworkKind });
+    else setMessage("Open the Media Studio Editor tab to edit this image.");
+  }
   async function copy() {
     if (!savedUrl) return;
     try {
@@ -251,6 +259,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
         {busy === "generate" ? "Generating artwork…" : "Generate original artwork"}
       </button>
     </form>
+    {!imageUrl && <p className="text-sm text-muted-foreground">Generate artwork first — Save and Edit appear here with your image.</p>}
     {error && <p role="alert" className="ifund-feedback-error">{error}</p>}
     {message && <p role="status" className="ifund-feedback-success">{message}</p>}
     {imageUrl && <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
@@ -260,12 +269,9 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
         <button type="button" onClick={save} className={button} disabled={Boolean(busy)}>
           {busy === "upload" ? "Saving image…" : savedUrl ? "Save again to IFund cover storage" : "Save to IFund cover storage"}
         </button>
-        {onSendToEditor && (
-          <button type="button" className={button}
-            onClick={() => onSendToEditor({ file, url: imageUrl, kind: artworkKind })}>
-            Edit
-          </button>
-        )}
+        <button type="button" className={button} onClick={editInEditor}>
+          Edit
+        </button>
         <a href={imageUrl} download={artworkKind === "improved" ? "ifund-improved-cover.jpg" : "ifund-generated-cover.jpg"} className={button}>Download JPEG</a>
       </div>
       {savedUrl && <div className="space-y-3">

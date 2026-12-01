@@ -15,7 +15,11 @@ const read = (path) => readFileSync(resolve(root, path), "utf8");
 test("Generator review: Edit and Save sit side by side, both optional", () => {
   const studio = read("src/pages/AIImageStudio.jsx");
   // Edit is labelled Edit and opens the Editor with the generated item.
-  assert.match(studio, /onSendToEditor\(\{ file, url: imageUrl, kind: artworkKind \}\)\}>\s*Edit\s*</);
+  // It renders whenever an image exists, with or without the
+  // onSendToEditor prop (editInEditor falls back to naming the Editor
+  // tab when no handler was passed).
+  assert.match(studio, /onClick=\{editInEditor\}>\s*Edit\s*<\/button>/);
+  assert.match(studio, /function editInEditor\(\) \{[\s\S]*?onSendToEditor\(\{ file, url: imageUrl, kind: artworkKind \}\)/);
   // Save is never disabled just because the image was already saved once;
   // a second save is an explicit re-save, not a blocked action.
   assert.doesNotMatch(studio, /disabled=\{Boolean\(busy\) \|\| Boolean\(savedUrl\)\}/);

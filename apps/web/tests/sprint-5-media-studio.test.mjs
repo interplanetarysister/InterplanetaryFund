@@ -114,9 +114,13 @@ test("Generator reuses the existing image studio and states video generation hon
   assert.match(studio, /onArtworkSaved\?\.\(url\)/);
   // Owner decision 2026-11-30: the review button is labelled "Edit" (it
   // still opens the Editor via onSendToEditor); the old "Send to Editor"
-  // label is gone on purpose.
+  // label is gone on purpose. Owner decision 2026-11-30 (light-background
+  // and studio-buttons build): Edit renders whenever an image exists,
+  // with or without the onSendToEditor prop — the old `{onSendToEditor &&`
+  // guard is gone; without a handler it says where to edit instead.
   assert.match(studio, />\s*Edit\s*<\/button>/);
-  assert.match(studio, /onSendToEditor &&/);
+  assert.doesNotMatch(studio, /onSendToEditor &&/);
+  assert.match(studio, /function editInEditor\(\)/);
 });
 
 test("Send-to-Editor moves an item into the Editor tab", () => {
