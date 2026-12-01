@@ -202,6 +202,21 @@ export default function CampaignWorkspace() {
   const disabled = busy || handoffBusy || phase !== "ready";
   const readiness = publishReadiness(form);
 
+  // Optional Edit: jump to the first editable field of the current tab and
+  // focus it. It changes nothing and saves nothing — it only moves the
+  // cursor to where editing happens. Offered only on the tabs that have
+  // editable fields (Story, Media, Goals); the other tabs show read-only
+  // records or links, so there is nothing to focus there.
+  const EDITABLE_TABS = ["story", "media", "goals"];
+  function editCurrentTab() {
+    const panel = document.getElementById(`workspace-panel-${tab}`);
+    const field = panel?.querySelector("input:not([disabled]), textarea:not([disabled]), select:not([disabled])");
+    if (field) {
+      field.scrollIntoView({ behavior: "smooth", block: "center" });
+      field.focus({ preventScroll: true });
+    }
+  }
+
   async function save(nextStatus) {
     if (lock.current || handoffBusy || phase !== "ready") return;
     const problems = validateCampaignForm(form, { publish: nextStatus === "active" && status !== "active" });
@@ -496,6 +511,13 @@ export default function CampaignWorkspace() {
       {notice && <p role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-900">{notice}</p>}
 
       <div className="flex flex-wrap gap-3">
+        {EDITABLE_TABS.includes(tab) && (
+          <button type="button" onClick={editCurrentTab} disabled={disabled}
+            aria-label="Edit this section"
+            className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-border px-6 font-semibold disabled:opacity-50">
+            Edit
+          </button>
+        )}
         <button type="submit" disabled={disabled}
           className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-6 font-semibold text-primary-foreground disabled:opacity-50">
           <Save className="h-4 w-4" aria-hidden="true" /> {busy ? "Saving…" : "Save changes"}

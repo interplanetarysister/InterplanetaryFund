@@ -112,7 +112,10 @@ test("Generator reuses the existing image studio and states video generation hon
   assert.match(studio, /AIImageStudio\(\{ onArtworkReady, onArtworkSaved, onSendToEditor \}/);
   assert.match(studio, /onArtworkReady\?\.\(\{ file: jpeg, url, kind:/);
   assert.match(studio, /onArtworkSaved\?\.\(url\)/);
-  assert.match(studio, /Send to Editor/);
+  // Owner decision 2026-11-30: the review button is labelled "Edit" (it
+  // still opens the Editor via onSendToEditor); the old "Send to Editor"
+  // label is gone on purpose.
+  assert.match(studio, />\s*Edit\s*<\/button>/);
   assert.match(studio, /onSendToEditor &&/);
 });
 
@@ -122,7 +125,9 @@ test("Send-to-Editor moves an item into the Editor tab", () => {
   assert.match(page, /setSelectedId\(item\.id\)/);
   assert.match(page, /setTab\("editor"\)/);
   assert.match(page, /entry\.file === file \|\| entry\.url === url/);
-  assert.match(page, /Open in Editor/);
+  // Owner decision 2026-11-30: the Library button is labelled "Edit" (it
+  // still opens the item in the Editor via sendToEditor).
+  assert.match(page, /sendToEditor\(item\)\}>Edit<\/button>/);
   assert.match(page, /selectedId/);
   assert.match(page, /selected\.kind === "video"/);
 });
