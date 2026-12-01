@@ -26,15 +26,25 @@ async function bodyBytes(request){
   finally{reader.releaseLock();}
   const bytes=new Uint8Array(size);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.length;}return bytes;
 }
+// A dropped Supabase connection is not a refused verification: retry a
+// read once after a short bounded delay. An HTTP error response is never
+// retried, and a second throw still propagates so the caller fails closed.
+async function fetchWithOneRetry(fetcher,url,options){
+ try{return await fetcher(url,options);}
+ catch{
+  await new Promise(resolve=>setTimeout(resolve,250));
+  return await fetcher(url,options);
+ }
+}
 export async function ownerIdentity(request,env,fetcher=fetch){
   const bearer=request.headers.get("authorization")||"",endpoint=env.SUPABASE_URL;
   const key=env.SUPABASE_PUBLISHABLE_KEY||env.VITE_SUPABASE_PUBLISHABLE_KEY;
   if(!/^Bearer [A-Za-z0-9._~-]{20,8192}$/.test(bearer)||endpoint!=="https://ssibsfmtodgximseeqsv.supabase.co"||!key)return null;
   const headers={apikey:key,authorization:bearer,accept:"application/json"};
-  const response=await fetcher(endpoint+"/auth/v1/user",{headers,redirect:"error",signal:AbortSignal.timeout(8000)});
+  const response=await fetchWithOneRetry(fetcher,endpoint+"/auth/v1/user",{headers,redirect:"error",signal:AbortSignal.timeout(8000)});
   if(!response.ok)return null;const user=await readJsonBody(response,64000);
   if(!UUID.test(user?.id||"")||user.is_anonymous===true||!user.email_confirmed_at)return null;
-  const profile=await fetcher(endpoint+"/rest/v1/ifund_profiles?select=account_status,account_deletion_pending&id=eq."+encodeURIComponent(user.id),{headers,redirect:"error",signal:AbortSignal.timeout(8000)});
+  const profile=await fetchWithOneRetry(fetcher,endpoint+"/rest/v1/ifund_profiles?select=account_status,account_deletion_pending&id=eq."+encodeURIComponent(user.id),{headers,redirect:"error",signal:AbortSignal.timeout(8000)});
   if(!profile.ok)return null;const rows=await readJsonBody(profile,16000);
   return Array.isArray(rows)&&rows.length===1&&rows[0].account_status==="active"&&rows[0].account_deletion_pending===false?user.id:null;
 }
