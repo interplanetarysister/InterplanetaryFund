@@ -56,8 +56,20 @@ export default {
       }
       return routeTeamQuestion(request, env);
     }
-    if (pathname.startsWith('/api/agents/strategy/')) return strategyRoute(request, env);
-    if (pathname.startsWith('/api/agents/growth/')) return growthRoute(request, env);
+    if (pathname.startsWith('/api/agents/strategy/')) {
+      // Production Pages binds the isolated Strategy Worker. Direct local
+      // invocation has no IFUND_STRATEGY_* flags and falsely reports 503.
+      if (typeof env.IFUND_STRATEGY_AGENT?.fetch === 'function')
+        return env.IFUND_STRATEGY_AGENT.fetch(request);
+      return strategyRoute(request, env);
+    }
+    if (pathname.startsWith('/api/agents/growth/')) {
+      // Production Pages binds the isolated Growth Worker. Direct local
+      // invocation has no IFUND_GROWTH_* flags and falsely reports 503.
+      if (typeof env.IFUND_GROWTH_AGENT?.fetch === 'function')
+        return env.IFUND_GROWTH_AGENT.fetch(request);
+      return growthRoute(request, env);
+    }
     if (pathname.startsWith('/api/agents/communications/')) {
       // Production Pages binds the isolated Communications Worker. Direct local
       // invocation has no IFUND_COMMUNICATIONS_* flags and falsely reports 503.
@@ -66,7 +78,14 @@ export default {
         return env.IFUND_COMMUNICATIONS_AGENT.fetch(request);
       return communicationsRoute(request, env);
     }
-    if (pathname.startsWith('/api/agents/connections/')) return handleManagedConnections(request, env);
+    if (pathname.startsWith('/api/agents/connections/')) {
+      // Production Pages binds the isolated Managed Connections Worker.
+      // Direct local invocation has no IFUND_CONNECTIONS_* flags and
+      // falsely reports 503.
+      if (typeof env.IFUND_CONNECTIONS_AGENT?.fetch === 'function')
+        return env.IFUND_CONNECTIONS_AGENT.fetch(request);
+      return handleManagedConnections(request, env);
+    }
     if (pathname.startsWith('/api/oauth/')) {
       const origin = oauthCorsOrigin(request, env);
       if (request.method === 'OPTIONS' && !origin) return response(403, { error: 'Origin not allowed.' });

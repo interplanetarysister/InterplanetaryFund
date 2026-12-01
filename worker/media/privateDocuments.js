@@ -32,8 +32,18 @@ export async function supabase(env,fetcher,path,{method="GET",jwt=null,body,admi
  else if(admin&&!key.startsWith("sb_secret_"))headers.authorization="Bearer "+key;
  if(body!==undefined)headers["content-type"]="application/json";
  if(prefer)headers.prefer=prefer;
- let r;try{r=await fetcher(ORIGIN+path,{method,headers,redirect:"error",signal:AbortSignal.timeout(12000),...(body===undefined?{}:{body:JSON.stringify(body)})});}
- catch{fail(503,"Private media database could not be reached.");}
+ let r;
+ const attempt=()=>fetcher(ORIGIN+path,{method,headers,redirect:"error",signal:AbortSignal.timeout(12000),...(body===undefined?{}:{body:JSON.stringify(body)})});
+ try{r=await attempt();}
+ catch{
+  // A dropped connection is not a refused operation: one bounded retry for
+  // idempotent reads only. Writes are never retried, and an HTTP error
+  // response is never retried either.
+  if(method!=="GET")fail(503,"Private media database could not be reached.");
+  await new Promise(resolve=>setTimeout(resolve,250));
+  try{r=await attempt();}
+  catch{fail(503,"Private media database could not be reached.");}
+ }
  if(!r.ok){
   if(r.status===401||r.status===403)fail(403,"Your account is not authorized for this media.");
   if(r.status===409)fail(409,"This document changed. Refresh the library and retry.");
