@@ -137,7 +137,7 @@ export default function PrivateMediaLibrary({onOpenMedia}){
      <p className="text-xs text-muted-foreground">{item.content_kind} · {(item.file_size/1048576).toFixed(2)} MB · {item.deletion_requested_at?"Deletion pending":"Private R2 file"}</p>
     </div>
     <div className="flex flex-wrap gap-2">
-     {!item.deletion_requested_at&&onOpenMedia&&<button type="button" className={button} disabled={!!busy} onClick={()=>void open(item)}>Open in Editor</button>}
+     {!item.deletion_requested_at&&onOpenMedia&&<button type="button" className={button} disabled={!!busy} onClick={()=>void open(item)}>Edit</button>}
      {!item.deletion_requested_at&&<button type="button" className={button} disabled={!!busy} onClick={()=>void download(item)}>Download</button>}
      <button type="button" className={button} disabled={!!busy} onClick={()=>void remove(item)}>
       {item.deletion_requested_at?"Retry deletion":"Delete permanently"}

@@ -142,6 +142,7 @@ export default function MediaStudio() {
   const [viewing, setViewing] = useState({ brightness: 100, contrast: 100, saturation: 100, warmth: 0, grade: "none" });
   const [videoMeta, setVideoMeta] = useState(null);
   const videoRef = useRef(null);
+  const framingRef = useRef(null);
   const exportAudioRef = useRef(null);
   const filter = useMemo(() => buildVideoFilter(viewing), [viewing]);
   const frame = frameForId(frameId);
@@ -297,6 +298,18 @@ export default function MediaStudio() {
     setSelectedId(item.id);
     setVideoMeta(null);
     setTab("editor");
+  }
+
+  // The Editor tab's Edit button re-asserts the bench: it brings the
+  // Platform Framing controls into view and focuses the first one, so the
+  // loaded item can be framed without scrolling to find the controls.
+  // It never saves and never changes the original file.
+  function focusFraming() {
+    const fieldset = framingRef.current;
+    if (!fieldset) return;
+    fieldset.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    const first = fieldset.querySelector("button, input, select");
+    if (first) first.focus();
   }
 
   // --- Generator wiring: AI Image Studio stays the only image generator. ---
@@ -1030,6 +1043,9 @@ export default function MediaStudio() {
                     they do not change the original file. Saving is optional and never required before
                     downloading or publishing.
                   </p>
+                  <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-slate-600 px-4 py-2 font-semibold text-slate-100" onClick={focusFraming}>
+                    Edit
+                  </button>
                   <div className="mx-auto w-full overflow-hidden rounded-xl border border-slate-700 bg-black"
                     style={{ aspectRatio: frame.aspect, maxWidth: frame.id === "16:9" ? "100%" : "540px" }}>
                     <div className="relative h-full w-full">
@@ -1062,7 +1078,7 @@ export default function MediaStudio() {
                   </p>
                 </div>
 
-                <fieldset className="space-y-3 rounded-xl border border-slate-700 p-4">
+                <fieldset ref={framingRef} className="space-y-3 rounded-xl border border-slate-700 p-4">
                   <legend className="px-2 font-mono text-sm font-semibold text-yellow-300">PLATFORM FRAMING</legend>
                   <div className="flex flex-wrap gap-2">
                     {FRAME_OPTIONS.map((option) => (
@@ -1478,7 +1494,10 @@ export default function MediaStudio() {
                 {selected && selected.kind === "audio" && (
                   <div className="space-y-3">
                     <p className="text-sm text-muted-foreground">IFund Social posts do not take audio attachments yet. Download the finished file and share it from the app or platform that accepts it.</p>
-                    <button type="button" className={button} onClick={() => downloadOriginal(selected)}>Download {selected.kind} file</button>
+                    <div className="flex flex-wrap gap-3">
+                      <button type="button" className={button} onClick={() => sendToEditor(selected)}>Edit</button>
+                      <button type="button" className={button} onClick={() => downloadOriginal(selected)}>Download {selected.kind} file</button>
+                    </div>
                   </div>
                 )}
               </>

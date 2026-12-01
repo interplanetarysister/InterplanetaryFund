@@ -400,11 +400,15 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
       {previewUrl && (
         <div className="space-y-3">
           <video src={previewUrl} controls playsInline className="max-h-[550px] w-full rounded-xl" />
+          <p role="status" className="text-sm text-muted-foreground">Saved to private media library.</p>
           <div className="flex flex-wrap gap-3">
+            <button type="button" className={button} onClick={retrySave} disabled={Boolean(busy)}>
+              {busy === "save" ? "Saving…" : "Save again to private media library"}
+            </button>
             {onSendToEditor && previewFile && (
               <button type="button" className={button}
                 onClick={() => onSendToEditor({ file: previewFile, url: previewUrl, kind: "video" })}>
-                Send to Editor
+                Edit
               </button>
             )}
             <a href={previewUrl} download={previewFile?.name || "ifund-generated-video.mp4"} className={button}>Download video</a>
