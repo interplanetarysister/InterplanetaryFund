@@ -257,13 +257,13 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       <h2 className="text-xl font-semibold">Review {artworkKind === "improved" ? "improved" : "generated"} illustration</h2>
       <img src={imageUrl} alt={"AI illustration for " + title} className="max-h-[550px] w-full rounded-xl object-contain" />
       <div className="flex flex-wrap gap-3">
-        <button type="button" onClick={save} className={button} disabled={Boolean(busy) || Boolean(savedUrl)}>
-          {busy === "upload" ? "Saving image…" : savedUrl ? "Image saved" : "Save to IFund cover storage"}
+        <button type="button" onClick={save} className={button} disabled={Boolean(busy)}>
+          {busy === "upload" ? "Saving image…" : savedUrl ? "Save again to IFund cover storage" : "Save to IFund cover storage"}
         </button>
         {onSendToEditor && (
           <button type="button" className={button}
             onClick={() => onSendToEditor({ file, url: imageUrl, kind: artworkKind })}>
-            Send to Editor
+            Edit
           </button>
         )}
         <a href={imageUrl} download={artworkKind === "improved" ? "ifund-improved-cover.jpg" : "ifund-generated-cover.jpg"} className={button}>Download JPEG</a>

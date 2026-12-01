@@ -755,6 +755,8 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
           <button type="button" className={btn} disabled={disabled||step===0} onClick={()=>next(step-1)}>Back</button>
           {step<2&&<button type="button" className={btn} disabled={disabled} onClick={()=>save("draft")}>Save draft</button>}
           {step<2&&<button type="button" className={primary} disabled={disabled} onClick={()=>next(step+1)}>Continue</button>}
+          {step===2&&<button type="button" className={btn} disabled={disabled} onClick={()=>setWizard(previous=>({...previous,draft_step:0}))}>Edit</button>}
+          {step===2&&<button type="button" className={btn} disabled={disabled} onClick={()=>save("draft")}>Save draft</button>}
           {step===2&&<button type="button" onClick={() => save("active")} className={primary+" flex-1"} disabled={disabled||!readiness.ready} aria-describedby="campaign-publish-readiness">{busy==="active"?"Publishing…":"Publish campaign"}</button>}
         </footer>
       </div>

@@ -1024,6 +1024,12 @@ export default function MediaStudio() {
                     <span>FILE: {selected.name}</span>
                     <span>{selected.kind === "video" && videoMeta ? `DURATION ${videoMeta.duration} · ` : ""}FRAME {frame.label.toUpperCase()}</span>
                   </div>
+                  <p className="text-sm text-slate-300">
+                    <span className="font-semibold text-yellow-300">Edit — {selected.name}.</span>{" "}
+                    Framing and viewing changes apply to this preview and to a downloaded frame still only;
+                    they do not change the original file. Saving is optional and never required before
+                    downloading or publishing.
+                  </p>
                   <div className="mx-auto w-full overflow-hidden rounded-xl border border-slate-700 bg-black"
                     style={{ aspectRatio: frame.aspect, maxWidth: frame.id === "16:9" ? "100%" : "540px" }}>
                     <div className="relative h-full w-full">
@@ -1156,10 +1162,10 @@ export default function MediaStudio() {
                       Download original file
                     </button>
                   )}
-                  {selected.kind === "image" && !selected.savedUrl && (
+                  {selected.kind === "image" && (
                     <button type="button" className={`${button} text-slate-100`} disabled={busy === "save-cover"}
                       onClick={() => saveItemToCoverStorage(selected)}>
-                      {busy === "save-cover" ? "Saving…" : "Save to IFund cover storage"}
+                      {busy === "save-cover" ? "Saving…" : selected.savedUrl ? "Save again to IFund cover storage" : "Save to IFund cover storage"}
                     </button>
                   )}
                 </div>
@@ -1382,14 +1388,14 @@ export default function MediaStudio() {
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {item.kind !== "audio" && (
-                        <button type="button" className={button} onClick={() => sendToEditor(item)}>Open in Editor</button>
+                        <button type="button" className={button} onClick={() => sendToEditor(item)}>Edit</button>
                       )}
                       {item.kind === "audio" && (
                         <button type="button" className={button} onClick={() => loadAudioItem(item)}>Load into Audio mix</button>
                       )}
-                      {item.kind === "image" && !item.savedUrl && (
+                      {item.kind === "image" && (
                         <button type="button" className={button} disabled={busy === "save-cover"} onClick={() => saveItemToCoverStorage(item)}>
-                          Save to cover storage
+                          {busy === "save-cover" ? "Saving…" : item.savedUrl ? "Save again to cover storage" : "Save to cover storage"}
                         </button>
                       )}
                       {item.embed ? (
@@ -1440,6 +1446,10 @@ export default function MediaStudio() {
                       <input type="text" readOnly value={selected.savedUrl} className={field} onFocus={(e) => e.target.select()} />
                     </label>
                     <div className="flex flex-wrap gap-3">
+                      <button type="button" className={button} onClick={() => sendToEditor(selected)}>Edit</button>
+                      <button type="button" className={button} disabled={busy === "save-cover"} onClick={() => saveItemToCoverStorage(selected)}>
+                        {busy === "save-cover" ? "Saving…" : "Save again to IFund cover storage"}
+                      </button>
                       <button type="button" className={button} onClick={copyPostText}>Copy post text with link</button>
                       <Link to="/social" className={`${button} inline-flex items-center`}>Open the social composer</Link>
                     </div>
@@ -1448,14 +1458,26 @@ export default function MediaStudio() {
                 {selected && selected.kind === "image" && !selected.savedUrl && (
                   <div className="space-y-3">
                     <p className="text-sm text-muted-foreground">This image has no shareable link yet. Save it to IFund cover storage first, then copy the post text here.</p>
-                    <button type="button" className={button} disabled={busy === "save-cover"} onClick={() => saveItemToCoverStorage(selected)}>
-                      {busy === "save-cover" ? "Saving…" : "Save to IFund cover storage"}
-                    </button>
+                    <div className="flex flex-wrap gap-3">
+                      <button type="button" className={button} onClick={() => sendToEditor(selected)}>Edit</button>
+                      <button type="button" className={button} disabled={busy === "save-cover"} onClick={() => saveItemToCoverStorage(selected)}>
+                        {busy === "save-cover" ? "Saving…" : "Save to IFund cover storage"}
+                      </button>
+                    </div>
                   </div>
                 )}
-                {selected && selected.kind !== "image" && (
+                {selected && selected.kind === "video" && (
                   <div className="space-y-3">
-                    <p className="text-sm text-muted-foreground">IFund Social posts do not take {selected.kind} attachments yet. Download the finished file and share it from the app or platform that accepts it.</p>
+                    <p className="text-sm text-muted-foreground">IFund Social posts do not take video attachments yet. Download the finished file and share it from the app or platform that accepts it.</p>
+                    <div className="flex flex-wrap gap-3">
+                      <button type="button" className={button} onClick={() => sendToEditor(selected)}>Edit</button>
+                      <button type="button" className={button} onClick={() => downloadOriginal(selected)}>Download {selected.kind} file</button>
+                    </div>
+                  </div>
+                )}
+                {selected && selected.kind === "audio" && (
+                  <div className="space-y-3">
+                    <p className="text-sm text-muted-foreground">IFund Social posts do not take audio attachments yet. Download the finished file and share it from the app or platform that accepts it.</p>
                     <button type="button" className={button} onClick={() => downloadOriginal(selected)}>Download {selected.kind} file</button>
                   </div>
                 )}
