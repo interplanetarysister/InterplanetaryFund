@@ -83,11 +83,17 @@ test("video studio component carries the concierge queue honestly", () => {
   assert.match(component, /listOwnerCampaigns/);
   assert.match(component, /campaign_id: campaignId/);
   assert.match(component, /Campaign this video is for/);
-  // Queued is a first-class state: the site AI is preparing the video —
-  // never an instant fake completion.
+  // Queued is a first-class state: the executive concierge — an
+  // outside agent — prepares the video by hand, never an instant fake
+  // completion. The Studio names the concierge and the member's place
+  // in the queue, read from the status endpoint's concierge_queue.
   assert.match(component, /awaiting_concierge/);
-  assert.match(component, /site AI is preparing/);
-  assert.match(component, /Your video is queued/);
+  assert.match(component, /executive concierge/i);
+  assert.match(component, /Your video is queued with the executive concierge/);
+  assert.match(component, /prepares it by hand/);
+  assert.match(component, /ahead of yours in the queue/);
+  assert.match(component, /concierge_queue/);
+  assert.doesNotMatch(component, /site AI is preparing/);
 });
 
 test("video studio requires a subject: a campaign, or a named goal or plan", () => {

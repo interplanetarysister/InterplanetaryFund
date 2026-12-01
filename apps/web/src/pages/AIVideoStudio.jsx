@@ -52,6 +52,7 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
   const [ratio, setRatio] = useState("9:16");
   const [duration, setDuration] = useState(5);
   const [job, setJob] = useState(null);
+  const [queueDepth, setQueueDepth] = useState(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -134,11 +135,12 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
   async function runJob(token) {
     let current = await call("/api/ai/videos/generate", token, "POST");
     if (mounted.current) setJob(current);
-    // Concierge jobs are queued, not run by Advance: the site AI picks
-    // the job up and prepares the video off-platform. Poll the job
-    // itself for a bounded while so a quick return lands in this
-    // session; after that the member checks Saved media — the job is
-    // durable either way and nothing about it is faked as instant.
+    // Concierge jobs are queued, not run by Advance: the executive
+    // concierge — an outside agent, not an on-site model — picks the job
+    // up and prepares the video off-platform. Poll the job itself for a
+    // bounded while so a quick return lands in this session; after that
+    // the member checks Saved media — the job is durable either way and
+    // nothing about it is faked as instant.
     for (let step = 0; step < 24 && current?.state === "awaiting_concierge"; step += 1) {
       await new Promise((resolve) => setTimeout(resolve, 5000));
       if (!mounted.current) return null;
@@ -190,10 +192,21 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
       if (!mounted.current || !finished) return;
       if (finished.state === "failed")
         setError(finished.error || "The video provider could not finish this generation.");
-      else if (finished.state === "awaiting_concierge")
-        setMessage("Your video is queued — the site AI is preparing it from your campaign or plan. " +
-          "That takes a little while, not seconds; when it is ready it will be saved to your " +
-          "private media library below, exactly like an upload.");
+      else if (finished.state === "awaiting_concierge") {
+        // Ask the status endpoint how many videos are ahead of this one
+        // so the queued state can name the member's place in line. A
+        // failed status read simply leaves the generic queued copy.
+        fetch("/api/ai/videos/status")
+          .then((r) => r.json())
+          .then((data) => {
+            if (mounted.current && typeof data?.concierge_queue?.pending === "number")
+              setQueueDepth(data.concierge_queue.pending);
+          })
+          .catch(() => {});
+        setMessage("Your video is queued with the executive concierge — an outside agent " +
+          "prepares it by hand from your campaign or plan, so it takes a little while, not seconds. " +
+          "When it is ready it will be saved to your private media library below, exactly like an upload.");
+      }
       else if (finished.state === "provider_completed")
         setError(finished.error || "Your video was generated but could not be saved yet. Retry saving — the generation will not be repeated.");
       else if (finished.state === "completed") {
@@ -241,8 +254,8 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
           {availability === "checking"
             ? "Checking whether video generation is enabled on this deployment…"
             : provider === "executive-concierge"
-              ? <>Video generation is wired to the site's AI concierge, which prepares a video
-                from your campaign's own story and your direction — but it is
+              ? <>Video generation is wired to the executive concierge — an outside agent
+                who prepares a video from your campaign's own story and your direction — but it is
                 not enabled on this deployment yet. This Studio does not pretend to generate a video meanwhile. Upload a video you already have in
                 the Editor tab to frame it, adjust how it looks, and download a frame still.</>
               : <>Video generation is wired to the Alibaba Wan video models — the flagship open
@@ -263,7 +276,8 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
         <p className="text-sm text-muted-foreground">
           {provider === "executive-concierge"
             ? <>Generate a short original video for one of your campaigns, or for a goal or plan you are
-              working on. The site AI prepares it
+              working on. The executive concierge — an outside agent, not an instant on-site model —
+              prepares it by hand
               from that campaign's own story — or from your plan's name and category — plus your direction below, and the finished video is saved
               to your private media library — never to a public link — exactly like an upload.
               One generation uses one of your shared AI creations. Preparation is queued, not instant:
@@ -380,8 +394,14 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
       )}
       {job?.state === "awaiting_concierge" && (
         <p role="status" className="text-sm text-muted-foreground">
-          Queued — the site AI is preparing your video{job.campaign_id ? " from your campaign" : ""}.
-          This takes a little while, not seconds. When it is ready, the finished video will be saved
+          Queued with the executive concierge — an outside agent prepares your video by hand
+          from the brief{job.campaign_id ? " for your campaign" : ""}, so this takes a little while, not seconds.
+          {queueDepth === null
+            ? ""
+            : queueDepth <= 1
+              ? " Yours is next in the queue."
+              : ` There ${queueDepth - 1 === 1 ? "is 1 video" : `are ${queueDepth - 1} videos`} ahead of yours in the queue.`}{" "}
+          When it is ready, the finished video will be saved
           to your private media library below, exactly like an upload.
         </p>
       )}
