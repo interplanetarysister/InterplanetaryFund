@@ -30,7 +30,10 @@ test("Cloudflare AI permission verification uses the member JWT and stored owner
  assert.equal(calls.length,1);
  assert.ok(calls[0].url.includes("owner_id=eq."));
  assert.equal(calls[0].init.headers.Authorization,"Bearer verified.jwt");
- assert.equal(calls[0].init.redirect,"manual");
+ // No redirect option: live 2026-11-30 evidence shows redirect:"manual"
+ // on this Supabase call returns the redirect as the response and fails
+ // the check, while identical calls without it succeed from the runtime.
+ assert.equal(calls[0].init.redirect,undefined);
 });
 
 test("AI is denied before inference for disabled, mixed, foreign, missing and unreachable preference",async()=>{
