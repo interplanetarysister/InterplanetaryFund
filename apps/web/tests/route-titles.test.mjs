@@ -51,3 +51,14 @@ test('titles are distinct from the shared fallback and non-empty', () => {
     assert.notEqual(value, 'Interplanetary Fund', 'no title is the shared brand fallback');
   }
 });
+
+/* Repo-audit R-08: PAGE_TITLES carried "/admin/external-accounts" long
+   after that route stopped existing (no <Route> in App.jsx, no row in
+   route-acceptance.json) — a stale entry that also duplicated the live
+   "/connections" title "Connections". The forward check above (route ->
+   title) cannot see it; this reverse check (title -> route) can. */
+test('every title-map entry names a declared route (no stale titles)', () => {
+  const declared = new Set(routes.map(r => r.path));
+  const stale = [...titled.keys()].filter(path => !declared.has(path));
+  assert.deepEqual(stale, [], 'title entries without a declared route');
+});
