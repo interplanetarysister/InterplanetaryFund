@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Link, useParams, useLocation, useNavigate } from "react-router-dom";
+import CampaignTranslation from "@/components/campaigns/CampaignTranslation";
 import CampaignLaunchSuccess from "@/components/campaigns/CampaignLaunchSuccess";
 import { authClient } from "@/api/auth";
 import { getCampaignDetail, listRelatedCampaigns } from "@/api/publicData";
@@ -21,7 +22,7 @@ import { CampaignFundingDonut, CampaignAgentFocus } from "@/components/analytics
 const isVideo = (url = "") => /\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(url);
 
 // Public-site port of the Base44 CampaignDetail page. Owner and admin tools
-// (editing, distribution, outreach agents, AI coach, translations, supporter
+// (editing, distribution, outreach agents, AI coach, supporter
 // list, donation dialog) need a signed-in member and are not part of this
 // slice. Following and sharing are available. Campaign checkout is live when
 // the production payment health gate confirms verified-ledger availability.
@@ -31,6 +32,7 @@ export default function CampaignDetail() {
   const location = useLocation();
   const navigate = useNavigate();
   const [campaign, setCampaign] = useState(null);
+  const [translation, setTranslation] = useState(null);
   const [donationOpen, setDonationOpen] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [related, setRelated] = useState([]);
@@ -43,6 +45,7 @@ export default function CampaignDetail() {
     setError("");
     setNotFound(false);
     setCampaign(null);
+    setTranslation(null);
     setRelated([]);
     setBlogAuthor(null);
     try {
@@ -85,7 +88,7 @@ export default function CampaignDetail() {
   if (notFound) return <div className="text-center py-24 text-stone-500">Campaign not found.</div>;
   if (!campaign) return <div className="flex items-center justify-center h-[60vh]"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
 
-  const displayed = campaign;
+  const displayed = translation?.id === campaign.id ? translation : campaign;
   const campaignCanDonate = !platformOnlyMode && campaign.status === "active" && !campaign.preview_only;
   const textDirection = "auto";
   const scrollToFunding = () => {
@@ -119,10 +122,11 @@ export default function CampaignDetail() {
                 This campaign&rsquo;s area was verified against an authoritative disaster alert, and the owner confirmed they need emergency assistance because of it. The need described here is the owner&rsquo;s own statement — it has not been independently verified.
               </p>
             )}
+            <CampaignTranslation key={campaign.id} campaign={campaign} onTranslation={setTranslation} />
             <div className="flex items-start justify-between gap-3">
-              <h1 dir={textDirection} className="font-display text-3xl sm:text-4xl font-black text-slate-950 leading-tight drop-shadow-[0_1px_0_rgba(255,255,255,.75)]">{displayed.title}</h1>
+              <h1 key={displayed.language || "original"} lang={displayed.language} dir={textDirection} className="font-display text-3xl sm:text-4xl font-black text-slate-950 leading-tight drop-shadow-[0_1px_0_rgba(255,255,255,.75)]">{displayed.title}</h1>
             </div>
-            {displayed.summary && <p dir={textDirection} className="text-slate-800 mt-2 text-lg font-medium leading-relaxed whitespace-pre-wrap">{displayed.summary}</p>}
+            {displayed.summary && <p key={displayed.language || "original"} lang={displayed.language} dir={textDirection} className="text-slate-800 mt-2 text-lg font-medium leading-relaxed whitespace-pre-wrap">{displayed.summary}</p>}
           </div>
           {/* Phones: funding progress sits directly under the title. */}
           <div id="campaign-funding-mobile" tabIndex={-1} className="scroll-mt-24 lg:hidden">
@@ -131,7 +135,7 @@ export default function CampaignDetail() {
           {displayed.story && (
             <div id="campaign-story" tabIndex={-1} className="scroll-mt-24 bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm">
               <h3 className="font-display text-xl text-stone-900 mb-3">The story</h3>
-              <p dir={textDirection} className="text-stone-600 leading-relaxed whitespace-pre-wrap">{displayed.story}</p>
+              <p key={displayed.language || "original"} lang={displayed.language} dir={textDirection} className="text-stone-600 leading-relaxed whitespace-pre-wrap">{displayed.story}</p>
             </div>
           )}
         </div>
