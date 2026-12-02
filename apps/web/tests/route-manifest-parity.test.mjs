@@ -15,12 +15,26 @@ test("every application route is present exactly once in the fail-closed accepta
   assert.equal(new Set(tracked).size, tracked.length, "duplicate tracked route");
   assert.deepEqual([...routes].sort(), [...tracked].sort(), "application routes and acceptance ledger drifted");
   for (const entry of manifest.routes) {
-    assert.ok(["not_verified", "source_ready", "accepted"].includes(entry.source_status),
+    // R-25: this enum must match the release gate exactly
+    // (apps/web/ci/verify-route-readiness.mjs `allowedStatuses` and
+    // apps/web/ci/verify-dev-preflight.mjs `states`). The gate allows only
+    // ["not_implemented", "not_verified", "source_ready"] — a row claiming
+    // "accepted" would pass an older version of this test and fail the gate.
+    assert.ok(["not_implemented", "not_verified", "source_ready"].includes(entry.source_status),
       "invalid status for " + entry.route);
     assert.ok(entry.owner && entry.component && entry.role, "incomplete ownership for " + entry.route);
-    if (entry.source_status === "accepted")
-      assert.ok(entry.source_evidence && entry.behavior_evidence && entry.backend_evidence,
-        "accepted route lacks independent evidence: " + entry.route);
+    // The gate demands source + behavior evidence for every source_ready
+    // row (and backend authorization evidence for non-public roles); a
+    // source_ready claim without that evidence must fail here too, not
+    // only at the gate.
+    if (entry.source_status === "source_ready") {
+      assert.ok(typeof entry.source_evidence === "string" && entry.source_evidence.trim() &&
+        typeof entry.behavior_evidence === "string" && entry.behavior_evidence.trim(),
+        "source_ready route lacks source and test evidence: " + entry.route);
+      if (entry.role !== "public")
+        assert.ok(typeof entry.backend_evidence === "string" && entry.backend_evidence.trim(),
+          "source_ready route lacks backend authorization evidence: " + entry.route);
+    }
   }
 });
 
