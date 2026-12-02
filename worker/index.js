@@ -18,6 +18,7 @@ import { routeAgentOperations } from './agents/opsRoom.js';
 import { growthRoute } from './agents/growth.js';
 import { communicationsRoute } from './agents/communications.js';
 import { handleManagedConnections } from './agents/managedConnections.js';
+import { routePublishRequest } from './publish.js';
 import { routeExecutiveRequest } from './agents/michelle.js';
 import { routeStudioRequest, routePublicStudioPage, routeStudioGenerateRequest, routeStudioStatusRequest, routeStudioVersionRequest, routePublicHelpIndex } from './studioRoutes.js';
 
@@ -87,6 +88,7 @@ export default {
         return env.IFUND_CONNECTIONS_AGENT.fetch(request);
       return handleManagedConnections(request, env);
     }
+    if (pathname.startsWith('/api/publish/') || pathname === '/api/publish') return routePublishRequest(request, env);
     if (pathname.startsWith('/api/oauth/')) {
       const origin = oauthCorsOrigin(request, env);
       if (request.method === 'OPTIONS' && !origin) return response(403, { error: 'Origin not allowed.' });

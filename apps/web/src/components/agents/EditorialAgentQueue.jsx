@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { authClient } from "@/api/auth";
+import { listPublishTargets, publishPost } from "@/lib/publishClient";
 import { AGENT_IDENTITIES, AgentIdentityIcon } from "@/components/agents/AgentIdentityIcon";
 
 const LABELS = {
@@ -24,6 +25,9 @@ export default function EditorialAgentQueue() {
   const [notice,setNotice] = useState("");
   const [drafts,setDrafts] = useState({});
   const [posting,setPosting] = useState("");
+  const [postingDraft,setPostingDraft] = useState("");
+  const [draftTargets,setDraftTargets] = useState({});
+  const [draftTargetIds,setDraftTargetIds] = useState({});
   async function acknowledge(item) {
     if(acknowledging)return;
     setAcknowledging(item.review_id);setNotice("");
@@ -53,6 +57,49 @@ export default function EditorialAgentQueue() {
       setRefresh(v=>v+1);
     }catch(e){setNotice(e.message||"Unable to save discussion comment.");}
     finally{setPosting("");}
+  }
+  function draftNoteFor(item) {
+    return Array.isArray(item.discussion)
+      ? item.discussion.find((note) => note?.kind === "post_draft") || null
+      : null;
+  }
+  async function postDraftNow(item, draftNote, targetId) {
+    await publishPost({
+      provider: draftNote.provider,
+      target_id: targetId,
+      text: draftNote.text,
+      link: draftNote.link || null,
+      campaign_id: item.campaign_id,
+      draft_id: item.review_id,
+    });
+    setNotice("Posted to " + (draftNote.provider === "facebook_pages" ? "Facebook Pages" : draftNote.provider) + ".");
+    setRefresh((v) => v + 1);
+  }
+  // A queued post draft is posted only by the member's explicit press, after
+  // they pick the Page. One target posts straight away; several targets ask
+  // the member to choose first. The publish worker marks the draft
+  // acknowledged only after the provider accepts the post.
+  async function loadDraftTargets(item, draftNote) {
+    if (postingDraft) return;
+    setPostingDraft(item.review_id); setNotice("");
+    try {
+      const list = await listPublishTargets(draftNote.provider);
+      if (list.length === 0) throw new Error("No Pages with posting access were found on this account.");
+      setDraftTargets((previous) => ({ ...previous, [item.review_id]: list }));
+      if (list.length === 1) {
+        setDraftTargetIds((previous) => ({ ...previous, [item.review_id]: list[0].id }));
+        await postDraftNow(item, draftNote, list[0].id);
+      }
+    } catch (e) { setNotice(e.message || "This draft could not be posted."); }
+    finally { setPostingDraft(""); }
+  }
+  async function confirmPostDraft(item, draftNote) {
+    const targetId = draftTargetIds[item.review_id];
+    if (!targetId || postingDraft) return;
+    setPostingDraft(item.review_id); setNotice("");
+    try { await postDraftNow(item, draftNote, targetId); }
+    catch (e) { setNotice(e.message || "This draft could not be posted."); }
+    finally { setPostingDraft(""); }
   }
   useEffect(()=>{
     if(!open)return;
@@ -90,10 +137,37 @@ export default function EditorialAgentQueue() {
           <p className="text-sm">{item.suggested_action}</p>
           {Array.isArray(item.discussion) && item.discussion.length>0 &&
             <ol className="space-y-2">{item.discussion.map((note,i)=><li key={i} className="rounded-lg bg-muted/50 p-3 text-sm">
-              <strong><AgentLabel agent={note.agent}>{LABELS[note.agent]||"Agent"} — {note.kind==="owner_comment"?"Your feedback":note.kind==="rule_based_proposal"?"Rule-based proposal":note.kind==="rule_based_next_step"?"Suggested follow-up":note.kind==="agent_analysis"?"Worker-reported analysis":note.kind==="agent_critique"?"Worker-reported critique":note.kind==="agent_synthesis"?"Worker-reported synthesis":"Rule-based cross-review"}</AgentLabel></strong>
+              <strong><AgentLabel agent={note.agent}>{LABELS[note.agent]||"Agent"} — {note.kind==="owner_comment"?"Your feedback":note.kind==="rule_based_proposal"?"Rule-based proposal":note.kind==="post_draft"?"Post draft":note.kind==="rule_based_next_step"?"Suggested follow-up":note.kind==="agent_analysis"?"Worker-reported analysis":note.kind==="agent_critique"?"Worker-reported critique":note.kind==="agent_synthesis"?"Worker-reported synthesis":"Rule-based cross-review"}</AgentLabel></strong>
               <p className="mt-1">{note.text}</p>
               {note.provenance==="service_worker_report"&&<p className="mt-1 text-xs text-muted-foreground">Reported by a specialist worker; independent AI/provider execution proof is not provided by this record alone.</p>}
             </li>)}</ol>}
+          {String(item.finding_id || "").startsWith("post_draft_") && draftNoteFor(item) && <div className="space-y-2 rounded-lg border border-border p-3">
+            <p className="text-sm font-semibold">Draft post for {draftNoteFor(item).provider === "facebook_pages" ? "Facebook Pages" : draftNoteFor(item).provider}</p>
+            <p className="whitespace-pre-wrap text-sm">{draftNoteFor(item).text}</p>
+            {draftNoteFor(item).link && <p className="break-words text-sm text-muted-foreground">{draftNoteFor(item).link}</p>}
+            {item.review_status === "queued" && <>
+              {Array.isArray(draftTargets[item.review_id]) ? <>
+                <label className="block text-sm font-semibold" htmlFor={"draft-target-" + item.review_id}>Post to
+                  <select id={"draft-target-" + item.review_id} className="mt-1 min-h-11 w-full rounded-lg border border-input bg-background px-3"
+                    value={draftTargetIds[item.review_id] || ""}
+                    onChange={(event) => setDraftTargetIds((previous) => ({ ...previous, [item.review_id]: event.target.value }))}>
+                    <option value="">Choose a Page…</option>
+                    {draftTargets[item.review_id].map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}
+                  </select>
+                </label>
+                <button type="button" disabled={!draftTargetIds[item.review_id] || Boolean(postingDraft)}
+                  onClick={() => confirmPostDraft(item, draftNoteFor(item))}
+                  className="min-h-11 rounded-lg border border-cyan-500 px-4 font-semibold disabled:opacity-50">
+                  {postingDraft === item.review_id ? "Posting…" : "Post this draft now"}
+                </button>
+              </> : <button type="button" disabled={Boolean(postingDraft)}
+                onClick={() => loadDraftTargets(item, draftNoteFor(item))}
+                className="min-h-11 rounded-lg border border-cyan-500 px-4 font-semibold disabled:opacity-50">
+                {postingDraft === item.review_id ? "Loading Pages…" : "Post this draft"}
+              </button>}
+              <p className="text-xs text-muted-foreground">Posting publishes to the Page you choose. Nothing is posted until you press Post.</p>
+            </>}
+          </div>}
           {item.review_status!=="acknowledged" && <div className="space-y-2 rounded-lg border border-border p-3">
             <label className="block text-sm font-semibold" htmlFor={"editorial-response-"+item.review_id}>
               Add feedback for the agent team
