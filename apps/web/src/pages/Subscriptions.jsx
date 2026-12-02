@@ -231,6 +231,13 @@ export default function Subscriptions(){
       <section className="rounded-2xl border border-border bg-card p-5">
         <h2 className="text-lg font-semibold">Premium</h2>
         <p className="mt-2 text-sm text-muted-foreground">Premium is $4.99 for one month with no automatic renewal, or $4.99 every month until you cancel. Every payment is verified before paid access begins.</p>
+        <h3 className="mt-4 text-sm font-semibold">What Premium includes</h3>
+        <ul className="mt-2 space-y-2 text-sm">
+          <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/><span><strong>50 AI creations a month</strong> — AI writing, artwork and image improvements share one allowance, renewed with each verified monthly payment. Unused credits do not roll over.</span></li>
+          <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/><span><strong>Unlimited agent questions</strong> — no daily cap while Premium is active.</span></li>
+          <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/><span><strong>AI image generation and improvement</strong> in the AI Image Studio, charged against your 50 monthly creations.</span></li>
+        </ul>
+        <p className="mt-3 text-sm text-muted-foreground">Manual campaign tools — writing, uploading, editing, saving and publishing — remain free for every member.</p>
         {oneTimeActive&&<p role="status" className="mt-3 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-4 text-sm">
           <strong>Premium · one-month purchase</strong>
           <span className="mt-1 block">Access expires {new Date(oneTimePurchase.valid_until).toLocaleString()}.</span>

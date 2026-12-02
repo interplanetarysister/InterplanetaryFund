@@ -48,15 +48,32 @@ test("server changes protect 24-hour trial/referral extension and subscription e
  assert.match(status,/from public\.ifund_agent_trial_control c/);
  assert.match(status,/left join public\.ifund_referral_trial_accounts t/);
  const weekly=read("../../../supabase/migrations/20261121081500_ifund_paid_image_rolling_week_quota.sql");
- const finalStatusStart=weekly.indexOf("create or replace function public.ifund_ai_image_access_status()");
- assert.ok(finalStatusStart>=0,"missing final paid image access status RPC");
- const finalStatus=weekly.slice(finalStatusStart);
- assert.match(finalStatus,/language plpgsql stable security definer/);
- assert.doesNotMatch(finalStatus,/ifund_agent_referral_status\(\)/);
- assert.match(finalStatus,/from public\.ifund_agent_trial_control c/);
- assert.match(finalStatus,/left join public\.ifund_referral_trial_accounts t/);
- assert.match(finalStatus,/paid_weekly_remaining/);
+ const weeklyStatusStart=weekly.indexOf("create or replace function public.ifund_ai_image_access_status()");
+ assert.ok(weeklyStatusStart>=0,"missing paid image access status RPC");
+ const weeklyStatus=weekly.slice(weeklyStatusStart);
+ assert.match(weeklyStatus,/language plpgsql stable security definer/);
+ assert.doesNotMatch(weeklyStatus,/ifund_agent_referral_status\(\)/);
+ assert.match(weeklyStatus,/from public\.ifund_agent_trial_control c/);
+ assert.match(weeklyStatus,/left join public\.ifund_referral_trial_accounts t/);
+ // Historical: that definition still reported the rolling-week fields that
+ // 20261122151000 removed from enforcement. The current definition is the
+ // 2026-11-27 migration below, which reports the monthly ledger instead.
+ assert.match(weeklyStatus,/paid_weekly_remaining/);
+ const monthly=read("../../../supabase/migrations/20261127170000_ifund_image_access_status_monthly.sql");
+ const monthlyStatusStart=monthly.indexOf("create or replace function public.ifund_ai_image_access_status()");
+ assert.ok(monthlyStatusStart>=0,"missing current image access status RPC");
+ const monthlyStatus=monthly.slice(monthlyStatusStart);
+ assert.match(monthlyStatus,/language plpgsql stable security definer/);
+ assert.doesNotMatch(monthlyStatus,/ifund_agent_referral_status\(\)/);
+ assert.match(monthlyStatus,/from public\.ifund_agent_trial_control c/);
+ assert.match(monthlyStatus,/left join public\.ifund_referral_trial_accounts t/);
+ assert.doesNotMatch(monthlyStatus,/paid_weekly/);
+ assert.doesNotMatch(monthlyStatus,/ai_image_paid_attempts/);
+ assert.match(monthlyStatus,/ifund_premium_ai_paid_payment_id\(\)/);
+ assert.match(monthlyStatus,/ifund_paid_ai_generations/);
+ assert.match(monthlyStatus,/ai_creations_remaining/);
  const studio=read("../src/pages/AIImageStudio.jsx");
  assert.doesNotMatch(studio,/Generation is limited to three attempts/);
  assert.match(studio,/shared provider budget/);
+ assert.match(studio,/ai_creations_remaining/);
 });
