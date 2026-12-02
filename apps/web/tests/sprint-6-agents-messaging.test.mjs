@@ -13,6 +13,7 @@ import {
   messagingHref,
   tabFromParam,
 } from "../src/lib/agentsPage.mjs";
+import { TEAM_CONTEXT_POLICY } from "../src/lib/agentTrainingDirectory.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path) => readFileSync(resolve(root, path), "utf8");
@@ -195,6 +196,18 @@ test("shared team context is not restricted to STORY/ORBIT", () => {
     assert.doesNotMatch(source, /\['story',\s*'orbit'\]/);
     assert.doesNotMatch(source, /shared team (context|history) (is )?(only|restricted to)/i);
   }
+});
+
+test("agents page shared-context copy agrees with the team-context policy", () => {
+  const page = read("src/pages/AgentsTeam.jsx");
+  assert.match(page, /every agent on your team can use the shared context/);
+  // The copy promises shared context, so the policy must say it is available
+  // at runtime. Both were corrected together on 2026-11-27, when live
+  // Supabase showed new Q&A being saved to ifund_agent_team_events
+  // (18 events, 2026-11-26/28) after the 2026-11-26 enablement. If the
+  // runtime is ever disabled again, this test forces the copy to change
+  // with it instead of silently overclaiming.
+  assert.equal(TEAM_CONTEXT_POLICY.availableAtRuntime, true);
 });
 
 test("routes, titles, navigation and acceptance entries wire the Agents page in", () => {

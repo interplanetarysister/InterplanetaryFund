@@ -30,10 +30,10 @@ test("NEXUS coordinates peer LINK/DISCOVER handoffs, not only STORY/ORBIT", () =
   assert.equal(r.transmitted, false);
 });
 
-test("team context remains owner scoped, disabled at runtime and external actions separate", () => {
+test("team context remains owner scoped, available at runtime and external actions separate", () => {
   assert.equal(TEAM_CONTEXT_POLICY.scope, "authenticated_owner_team");
   assert.equal(TEAM_CONTEXT_POLICY.crossOwnerAccess, "denied");
   assert.equal(TEAM_CONTEXT_POLICY.externalSharing, "separate_authorization_required");
-  assert.equal(TEAM_CONTEXT_POLICY.availableAtRuntime, false);
+  assert.equal(TEAM_CONTEXT_POLICY.availableAtRuntime, true);
   assert.equal(new Set(TRAINING_ROLES.nexus.consult).size, 8);
 });

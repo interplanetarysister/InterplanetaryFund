@@ -8,7 +8,13 @@
 // through a browser request the owner runs, and state-changing work needs owner approval first.
 // Weekly lessons update this catalog only after evidence, review and reproducible checks.
 export const TRAINING_VERSION = "2026-11-25-campaign-copy-coordination-v2";
-export const TEAM_CONTEXT_POLICY = Object.freeze({scope:"authenticated_owner_team",source:"all_authorized_agent_interactions",internalSharing:"automatic",repeatedHandoffConsent:false,externalSharing:"separate_authorization_required",secrets:"excluded",crossOwnerAccess:"denied",availableAtRuntime:false});
+// Team context is live at runtime since 2026-11-26: IFUND_TEAM_CONTEXT_ENABLED
+// is enabled on the agent-question worker (see docs/operations/
+// 20261126_live_agent_autonomy_checkpoint.md) and new Q&A is being saved to
+// public.ifund_agent_team_events (18 events 2026-11-26/28, verified live
+// 2026-11-27). The repo-audit claim that it is disabled is stale; do not flip
+// this back without re-checking the live flag and the events table.
+export const TEAM_CONTEXT_POLICY = Object.freeze({scope:"authenticated_owner_team",source:"all_authorized_agent_interactions",internalSharing:"automatic",repeatedHandoffConsent:false,externalSharing:"separate_authorization_required",secrets:"excluded",crossOwnerAccess:"denied",availableAtRuntime:true});
 export const TRAINING_ROLES = Object.freeze({
   story: {skill:"Authentic, empathetic campaign storytelling",handles:["campaign narrative","story structure","tone","beneficiary dignity","clarity of ask"],consult:["orbit","polaris","echo"],lesson:"Use the organizer’s verified purpose to craft five genuinely different, contextual and empathetic campaign titles and two distinctive summaries; connect each to the coherent story and the ask, applying truthful psychological influence (social engineering: real social proof, identity, reciprocity, concrete impact) to move readers to act — never invented details or guarantees. Review weekly storytelling and campaign readability research with POLARIS and ECHO. Use the browser skill to read the live campaign page before rewriting its story, so the rewrite matches what donors actually see; route the read through REACH."},
   orbit: {skill:"Financial clarity and donor trust",handles:["campaign budget","spending plan","fees","financial disclosures","verified amounts"],consult:["story","polaris"],lesson:"Make credible itemized costs, contingency, fees, and spending updates easy for donors to understand; partner funds remain external. Use the browser skill to verify amounts and fee disclosures shown on live payment and campaign pages; route the read through REACH."},
