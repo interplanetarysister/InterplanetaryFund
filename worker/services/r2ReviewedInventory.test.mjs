@@ -19,6 +19,19 @@ const receipt={
   ...row,id:doc,owner_id:owner,allow_agent_use:false,
   object_verified_at:timestamp
 };
+// Live inventory RPC shape (verified 2026-11-27): 8 columns, no owner_id /
+// object_store. The receipt carries both, checked against the authenticated
+// owner and 'r2' before verifyDocumentIdentity runs.
+const liveRow={
+  document_id:doc,campaign_id:campaign,
+  storage_path:`private/campaign-documents/${owner}/${campaign}/${doc}.pdf`,
+  deletion_requested_at:timestamp,object_etag:'"etag"',
+  object_sha256:'a'.repeat(64),file_size:10,media_type:'application/pdf'
+};
+const liveReceipt={
+  ...liveRow,id:doc,owner_id:owner,object_store:'r2',allow_agent_use:false,
+  object_verified_at:timestamp
+};
 const reviewed=[{request_id:requestId,review_ready:true}];
 const requests=[{request_id:requestId,request_status:'reviewing',requested_user_id:owner}];
 const run=({queue=reviewed,deletions=requests,rows=[row],receiptFor=()=>receipt,jwt='session'}={})=>{
@@ -60,6 +73,17 @@ test('reviewed exact owner inventory accepted',async()=>{
   const result=await run();
   assert.equal(result.length,1);
   assert.equal(result[0].object_verified_at,timestamp);
+});
+test('live inventory row without owner_id and object_store verifies',async()=>{
+  const result=await run({rows:[liveRow],receiptFor:()=>liveReceipt});
+  assert.equal(result.length,1);
+  assert.equal(result[0].object_verified_at,timestamp);
+});
+test('live-shape row with wrong-owner receipt denied',async()=>{
+  await assert.rejects(run({rows:[liveRow],receiptFor:()=>({...liveReceipt,owner_id:other})}));
+});
+test('live-shape row with non-r2 receipt denied',async()=>{
+  await assert.rejects(run({rows:[liveRow],receiptFor:()=>({...liveReceipt,object_store:'s3'})}));
 });
 test('empty inventory accepted only after authenticated review',async()=>assert.deepEqual(await run({rows:[]}),[]));
 test('missing review denied',async()=>assert.rejects(run({queue:[]})));

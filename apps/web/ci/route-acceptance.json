@@ -98,7 +98,7 @@
     {
       "route": "/admin/audit",
       "role": "super_admin",
-      "component": "AdminAudit",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
@@ -111,7 +111,7 @@
     {
       "route": "/admin/deletions",
       "role": "super_admin",
-      "component": "AdminDeletionQueue",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
@@ -137,7 +137,7 @@
     {
       "route": "/admin/help",
       "role": "super_admin",
-      "component": "AdminHelpEditor",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
@@ -150,7 +150,7 @@
     {
       "route": "/admin/integrations",
       "role": "admin",
-      "component": "AdminConnections",
+      "component": "Navigate",
       "source_status": "source_ready",
       "source_evidence": "apps/web/src/pages/AdminConnections.jsx; apps/web/src/lib/connectionCatalog.mjs; apps/web/src/App.jsx",
       "behavior_evidence": "apps/web/tests/admin-connections-route.test.js checks AdminAccess, admin-only configuration names and non-secret diagnostics. No provider grants claimed.",
@@ -163,7 +163,7 @@
     {
       "route": "/admin/social-moderation",
       "role": "admin",
-      "component": "SocialModeration",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
@@ -176,7 +176,7 @@
     {
       "route": "/admin/sponsor-inquiries",
       "role": "super_admin",
-      "component": "AdminSponsorInquiries",
+      "component": "Navigate",
       "source_status": "source_ready",
       "source_evidence": "apps/web/src/App.jsx; apps/web/src/pages/AdminSponsorInquiries.jsx; apps/web/src/components/auth/SuperAdminAccess.jsx",
       "behavior_evidence": "apps/web/tests/sponsor-inquiries.test.mjs asserts super-admin guard and sponsor inquiry source contracts. No live acceptance.",
@@ -189,7 +189,7 @@
     {
       "route": "/admin/studio",
       "role": "super_admin",
-      "component": "AdminStudio",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
@@ -202,7 +202,7 @@
     {
       "route": "/admin/sustainability",
       "role": "admin",
-      "component": "AdminSustainability",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
@@ -228,7 +228,7 @@
     {
       "route": "/ai-images",
       "role": "member",
-      "component": "MediaStudio",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "apps/web/src/App.jsx; apps/web/src/pages/MediaStudio.jsx; apps/web/tests/sprint-5-media-studio.test.mjs",
       "behavior_evidence": "local web suite + production build; signed-in browser acceptance pending (no test credentials)",
@@ -254,7 +254,7 @@
     {
       "route": "/analytics",
       "role": "member",
-      "component": "AgentsTeam",
+      "component": "LegacyAgentsRedirect",
       "source_status": "not_verified",
       "source_evidence": "apps/web/src/pages/AgentsTeam.jsx; apps/web/src/App.jsx (Sprint 6: legacy route redirects to /agents?tab=analytics)",
       "behavior_evidence": "",
@@ -319,7 +319,7 @@
     {
       "route": "/blogs",
       "role": "public",
-      "component": "Blogs",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
@@ -397,7 +397,7 @@
     {
       "route": "/communications",
       "role": "member",
-      "component": "AgentsTeam",
+      "component": "LegacyAgentsRedirect",
       "source_status": "not_verified",
       "source_evidence": "apps/web/src/pages/AgentsTeam.jsx; apps/web/src/App.jsx (Sprint 6: legacy route redirects to /agents?tab=communications)",
       "behavior_evidence": "",
@@ -514,7 +514,7 @@
     {
       "route": "/devices",
       "role": "member",
-      "component": "Devices",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
@@ -540,7 +540,7 @@
     {
       "route": "/donors",
       "role": "member",
-      "component": "CampaignEngagement",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
@@ -748,7 +748,7 @@
     {
       "route": "/globe",
       "role": "public",
-      "component": "Atlas",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
@@ -917,7 +917,7 @@
     {
       "route": "/mission",
       "role": "public",
-      "component": "AgentsTeam",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
@@ -982,7 +982,7 @@
     {
       "route": "/news",
       "role": "public",
-      "component": "Blogs",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
@@ -1047,7 +1047,7 @@
     {
       "route": "/ops",
       "role": "super_admin",
-      "component": "OperationsHub",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
@@ -1112,7 +1112,7 @@
     {
       "route": "/platform",
       "role": "super_admin",
-      "component": "OperationsHub",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
@@ -1216,7 +1216,7 @@
     {
       "route": "/shorts",
       "role": "public",
-      "component": "OrbitShorts",
+      "component": "Navigate",
       "source_status": "source_ready",
       "source_evidence": "apps/web/src/pages/OrbitShorts.jsx; apps/web/src/lib/videoLinks.js; apps/web/src/lib/shortsFeed.js",
       "behavior_evidence": "apps/web/tests/orbit-shorts.test.js; apps/web/tests/orbit-shorts-render.test.js; apps/web/tests/video-links.test.js; synthetic desktop/phone interaction evidence in branch review continuation",
@@ -1268,7 +1268,7 @@
     {
       "route": "/strategy",
       "role": "member",
-      "component": "AgentsTeam",
+      "component": "LegacyAgentsRedirect",
       "source_status": "not_verified",
       "source_evidence": "apps/web/src/pages/AgentsTeam.jsx; apps/web/src/App.jsx (Sprint 6: legacy route redirects to /agents?tab=strategy)",
       "behavior_evidence": "",
@@ -1294,7 +1294,7 @@
     {
       "route": "/support",
       "role": "member",
-      "component": "SupportTickets",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",

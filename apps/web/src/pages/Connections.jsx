@@ -69,6 +69,7 @@ export default function Connections() {
   const [helpConsent, setHelpConsent] = useState(null);
   const [campaigns, setCampaigns] = useState([]);
   const [providerReady, setProviderReady] = useState({});
+  const [runtimeReady, setRuntimeReady] = useState(null);
   const [loading, setLoading] = useState(true);
   const [recordError, setRecordError] = useState("");
   const [diagnosticError, setDiagnosticError] = useState("");
@@ -90,7 +91,7 @@ export default function Connections() {
     setRecordError("");
     setDiagnosticError("");
     if (!user?.id) {
-      setRecords([]); setLinks([]); setChoices([]); setCampaigns([]); setProviderReady({}); setHelpConsent(null);
+      setRecords([]); setLinks([]); setChoices([]); setCampaigns([]); setProviderReady({}); setRuntimeReady(null); setHelpConsent(null);
       setLoading(false);
       return () => { active = false; };
     }
@@ -107,7 +108,7 @@ export default function Connections() {
           const result=await fetch("/api/oauth/readiness",{headers:{Authorization:"Bearer "+data.session.access_token}});
           const payload=await result.json().catch(()=>({}));
           if (!result.ok || payload.enabled!==true) return {};
-          return payload.providers || {};
+          return payload;
         })(),
         client.rpc("ifund_my_connection_assistance")
       ]);
@@ -118,7 +119,8 @@ export default function Connections() {
       setLinks(extract(1));
       setChoices(extract(2));
       setCampaigns(jobs[3].status==="fulfilled" && Array.isArray(jobs[3].value) ? jobs[3].value : []);
-      setProviderReady(jobs[4].status==="fulfilled" ? jobs[4].value || {} : {});
+      setProviderReady(jobs[4].status==="fulfilled" ? jobs[4].value?.providers || {} : {});
+      setRuntimeReady(jobs[4].status==="fulfilled" && typeof jobs[4].value?.runtime_ready==="boolean" ? jobs[4].value.runtime_ready : null);
       const help=jobs[5].status==="fulfilled" && !jobs[5].value?.error && Array.isArray(jobs[5].value.data)
         ? jobs[5].value.data[0] || null : null;
       setHelpConsent(help);
@@ -136,7 +138,11 @@ export default function Connections() {
   const connected = useMemo(() => records.filter(row=>row.status==="connected" && Boolean(row.verified_at)),[records]);
   const saved = links.find(row=>row.provider===selected.id);
   const account = selectedOAuth ? records.find(row=>matchesStoredConnection(row,selectedOAuth) && row.status!=="disconnected") : null;
-  const canStart = Boolean(selectedOAuth && providerReady[selectedOAuth]===true && user?.id);
+  // Connect needs BOTH the provider credentials AND the OAuth service
+  // runtime: live 2026-11-28, provider readiness was true while every
+  // start failed 503 on the runtime gate. runtimeReady starts unknown
+  // (null) until the readiness load returns; only a known-false blocks.
+  const canStart = Boolean(selectedOAuth && providerReady[selectedOAuth]===true && runtimeReady!==false && user?.id);
   const consent = selectedOAuth ? oauthConsent(selectedOAuth) : null;
   const consentOpen = Boolean(canStart && consentProvider===selectedOAuth && consent);
   const isLinked = Boolean(account?.status==="connected" && account.verified_at);
@@ -191,7 +197,7 @@ export default function Connections() {
         method:"POST", headers:{Authorization:"Bearer "+data.session.access_token}
       });
       const payload = await response.json().catch(()=>({}));
-      if (!response.ok) throw new Error("Please try connecting again from your iFund account.");
+      if (!response.ok) throw new Error(typeof payload?.error === "string" && payload.error ? payload.error : "Please try connecting again from your iFund account.");
       if (operation==="start") {
         if (!hostIsTrusted(selectedOAuth,payload.authorization_url)) throw new Error("The sign-in page could not be verified. Try connecting again.");
         window.location.assign(payload.authorization_url); redirect=true;
@@ -448,6 +454,7 @@ export default function Connections() {
         <div className="mt-3 space-y-2 break-words">
           <p>Provider ID: {selectedOAuth || selected.id}</p>
           <p>Secure sign-in ready: {selectedOAuth?String(providerReady[selectedOAuth]===true):"not applicable"}</p>
+          <p>Connection service ready: {runtimeReady===null?"unknown":String(runtimeReady)} (Admin &gt; Integrations names the exact runtime item when this is false)</p>
           <p>Provider grant: {account?.status || "no stored record"}</p>
           <p>LINK publishing check: {connectionCapabilityReadiness({record:account,authorizationEnabled:canStart}).reason}</p>
           {diagnosticError && <p>Read errors: {diagnosticError}</p>}

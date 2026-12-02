@@ -42,7 +42,7 @@ const restricted = [
 // deep-linkable. Unknown or missing values fall back to the Overview.
 // There is no finance tab: /admin/finance already redirects to
 // /finances#platform-finance. There is no planetary-impact tab: that page
-// renders AdminSustainability publicly and stays its own destination.
+// renders PlanetaryImpact publicly and stays its own destination.
 // "moderation" and "social-moderation" are the same single destination
 // (/admin/social-moderation -> SocialModeration), so they share one tab.
 const ADMIN_CONSOLE_TABS = Object.freeze([

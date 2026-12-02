@@ -894,7 +894,17 @@ html:not(.dark) .ifund-night-card:hover .group-hover\:text-primary {
 
 @media (max-width: 767px) {
   .ifund-experience {
-    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(9rem + env(safe-area-inset-bottom));
+  }
+
+  /* Standalone public pages (Terms, Privacy, Download, Auth, Home) scroll
+     inside .ifund-global-companion-main, not .ifund-experience, so they need
+     the same clearance: the Account / Ask IFund pills occupy 82-128px above
+     the viewport bottom on mobile, and the old page padding left the footer
+     links under them. 9rem clears the pill band with margin. Desktop is
+     untouched (this block is mobile-only). */
+  .ifund-global-companion-main .ifund-public {
+    padding-bottom: calc(9rem + env(safe-area-inset-bottom));
   }
 
   .ifund-experience :where([class~="bg-white"]) {

@@ -97,6 +97,37 @@ test('OAuth endpoints fail closed until service secrets and callback origin are 
   assert.equal(invalidEncryptionKey.status, 503);
 });
 
+// Regression: production 2026-11-28 — Google/YouTube readiness reported
+// true (provider credentials bound) while every start failed with the
+// runtime-gate 503, because readiness only checks provider credentials and
+// never checks the runtime gate (service secret key + 32-byte encryption
+// key). Readiness-true must never be read as start-works.
+test('readiness reports Google ready while start fails closed on a bad runtime secret', async () => {
+  const memberFetcher = async (url) => {
+    if (String(url).endsWith('/auth/v1/user')) return Response.json({ id: uid });
+    throw Error('unexpected fetch');
+  };
+  for (const broken of [
+    { OAUTH_ENCRYPTION_KEY: '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!' },
+    { SUPABASE_SECRET_KEY: '' },
+  ]) {
+    const brokenEnv = { ...env, ...broken };
+    const readiness = await routeOAuthRequest(
+      new Request(base + '/api/oauth/readiness', {
+        headers: { authorization: 'Bearer verified.test.jwt', origin: base },
+      }),
+      brokenEnv, memberFetcher,
+    );
+    assert.equal(readiness.status, 200);
+    const readyPayload = await readiness.json();
+    assert.equal(readyPayload.enabled, true);
+    assert.equal(readyPayload.providers.google, true);
+    const start = await routeOAuthRequest(signedIn(), brokenEnv, memberFetcher);
+    assert.equal(start.status, 503);
+    assert.equal((await start.json()).error, 'Provider connections are not configured.');
+  }
+});
+
 test('OAuth connection status is available in an OAuth-enabled production environment without preview migration flag', async () => {
   const request = new Request(base + '/api/account/connections', {
     headers: { authorization: 'Bearer verified.test.jwt', origin: base },

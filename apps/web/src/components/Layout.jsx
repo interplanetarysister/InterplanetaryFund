@@ -33,7 +33,7 @@ const PAGE_TITLES = {
   "/admin/studio": "Website Studio", "/platform": "Platform", "/create": "New Campaign", "/profile": "My Profile", "/notifications": "Notifications",
   "/campaigns": "My Campaigns", "/donate": "Donate / Checkout",
   "/our-story": "Our Story", "/terms": "Terms of Service", "/privacy": "Privacy Policy", "/health-privacy": "Health Privacy",
-  "/social": "Social Feed", "/news": "IFund Newscaster", "/blogs": "Stories & Blogs", "/my-blog": "My Blog Studio", "/donors": "Supporters", "/ledger": "Financial Ledger", "/connect": "AI Connections", "/admin/external-accounts": "Connections", "/admin/integrations": "Admin Integrations", "/admin/audit": "Audit Log", "/admin/sustainability": "Planet Impact", "/planetary-impact": "Planetary Impact",
+  "/social": "Social Feed", "/news": "IFund Newscaster", "/blogs": "Stories & Blogs", "/my-blog": "My Blog Studio", "/donors": "Supporters", "/ledger": "Financial Ledger", "/connect": "AI Connections", "/admin/integrations": "Admin Integrations", "/admin/audit": "Audit Log", "/admin/sustainability": "Planet Impact", "/planetary-impact": "Planetary Impact",
   "/templates": "Campaign Templates", "/about": "About", "/contact": "Contact", "/download": "Download IFund",
   "/login": "Sign In", "/register": "Create Account", "/forgot-password": "Forgot Password", "/reset-password": "Reset Password",
   "/auth/callback": "Signing In", "/auth/mobile-callback": "Signing In", "/oauth/consent": "Authorization Notice",
@@ -340,7 +340,7 @@ export default function Layout() {
 
       <MobileBottomNav user={user} onNavigate={() => setOpen(false)} />
 
-      <main data-page-scroll className="ifund-experience ifund-stage flex-1 min-h-0 w-full min-w-0 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-background text-foreground">
+      <main data-page-scroll className="ifund-experience ifund-stage flex-1 min-h-0 w-full min-w-0 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-0 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-background text-foreground">
         <CosmicEventBackground event={eventForPath(pathname)} />
         <div className="ifund-workspace-bar hidden md:flex sticky top-0 z-20 items-center justify-between gap-3 px-4 py-3 sm:px-7">
           <div className="flex items-center gap-3 min-w-0">

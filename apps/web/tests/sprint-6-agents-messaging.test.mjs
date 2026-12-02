@@ -203,8 +203,12 @@ test("routes, titles, navigation and acceptance entries wire the Agents page in"
   const acceptance = JSON.parse(read("ci/route-acceptance.json"));
   const byRoute = new Map(acceptance.routes.map((entry) => [entry.route, entry]));
   for (const route of ["/analytics", "/strategy", "/communications"]) {
-    assert.equal(byRoute.get(route).component, "AgentsTeam", `${route} folds into the Agents page`);
+    // R-04: the route renders LegacyAgentsRedirect, which navigates to the
+    // Agents page tab; the ledger must name the rendered element, not the
+    // pre-fold page component. The fold itself is pinned by redirect_target.
+    assert.equal(byRoute.get(route).component, "LegacyAgentsRedirect", `${route} renders the Agents legacy redirect`);
     assert.equal(byRoute.get(route).role, "member", `${route} stays member-gated`);
+    assert.equal(byRoute.get(route).redirect_target, `/agents?tab=${route.slice(1)}`, `${route} folds into the Agents page`);
     assert.match(byRoute.get(route).source_evidence, /\/agents\?tab=/);
   }
   assert.equal(byRoute.get("/agents").role, "public");

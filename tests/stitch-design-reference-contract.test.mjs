@@ -307,7 +307,7 @@ test("design references describe the current merged UI contracts", () => {
   assert.match(creator, /AI-generated illustration/);
   assert.match(creator, /Image words \(optional, exact spelling\)/);
   assert.match(creator, /never machine-corrected/);
-  assert.match(creator, /50-attempt rolling seven-day allowance/);
+  assert.match(creator, /Trial\/subscription entitlement and shared provider pacing are verified by the server/);
   assert.match(design, /exact-caption-input/);
   assert.match(design, /never let the image model redraw or "improve" spelling/);
   assert.match(design, /cosmic-symmetry\.svg/);
@@ -346,8 +346,10 @@ test("design references describe the current merged UI contracts", () => {
   );
   assert.match(artwork, /onApply\(url,\{cover_image_is_ai:true\}\)/);
   assert.match(artwork, /overlayExactArtworkCaption\(raw,caption\)/);
-  assert.match(artwork, /50 image-generation or improvement attempts per rolling seven days/);
-  assert.match(stickerSheet, /50 image-generation or improvement attempts per rolling seven days/);
+  assert.doesNotMatch(artwork, /rolling seven days/);
+  assert.match(artwork, /Shared provider capacity and fair-use pacing still apply/);
+  assert.doesNotMatch(stickerSheet, /rolling seven days/);
+  assert.match(stickerSheet, /image generation is server-enforced with shared provider pacing/);
   const exactCaption = readFileSync(
     path.join(repoDir, "apps/web/src/lib/exactArtworkCaption.mjs"),
     "utf8",

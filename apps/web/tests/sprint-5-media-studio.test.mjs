@@ -244,7 +244,9 @@ test("routes, titles, navigation and acceptance entries wire the Studio in", () 
   assert.equal(byRoute.get("/media-studio").role, "member");
   assert.equal(byRoute.get("/media-studio").component, "MediaStudio");
   assert.ok(byRoute.has("/ai-images"), "/ai-images must stay in the acceptance matrix as a redirect");
-  assert.equal(byRoute.get("/ai-images").component, "MediaStudio");
+  // R-04: the route renders a Navigate to the Media Studio generator tab,
+  // not MediaStudio itself; the ledger must name the rendered element.
+  assert.equal(byRoute.get("/ai-images").component, "Navigate");
   assert.match(byRoute.get("/ai-images").source_evidence, /MediaStudio\.jsx/);
   // The third-party Stitch tour inventory must list the new route exactly,
   // with /ai-images marked as the redirect it now is.

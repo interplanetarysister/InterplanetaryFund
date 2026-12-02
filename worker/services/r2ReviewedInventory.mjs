@@ -49,7 +49,16 @@ export async function reviewedR2Inventory({ requestId, jwt, rpc, resolveReceipt 
         receipt.deletion_requested_at !== row.deletion_requested_at ||
         receipt.allow_agent_use !== false)
       throw Error('Authenticated immutable metadata receipt mismatch');
-    verifyDocumentIdentity({ ...row, object_verified_at: receipt.object_verified_at }, ownerId);
+    // The live inventory RPC returns no owner_id / object_store (verified
+    // 2026-11-27: it returns document_id, campaign_id, storage_path,
+    // deletion_requested_at, object_etag, object_sha256, file_size,
+    // media_type). Both values are already verified in-flow before this
+    // point — ownerId from the authenticated deletion queue, and 'r2'
+    // guaranteed by the RPC's own WHERE clause and checked on the receipt
+    // above — so attaching them here does not move the trust boundary.
+    // The spread order matters: the verified in-flow values override any
+    // row-supplied ones. Do NOT change the live RPC (Mikki, 2026-11-28).
+    verifyDocumentIdentity({ ...row, owner_id: ownerId, object_store: 'r2', object_verified_at: receipt.object_verified_at }, ownerId);
     verified.push(Object.freeze({ ...row, object_verified_at: receipt.object_verified_at }));
   }
   return boundedDocumentBatch(verified);

@@ -32,7 +32,7 @@ export default function Home() {
   function begin(prompt) {
     navigate("/create?manual=1", { state: { prompt, source: "home-what-if" } });
   }
-  return <div className="ifund-public min-h-dvh bg-[#080c18] text-white pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
+  return <div className="ifund-public min-h-dvh bg-[#080c18] text-white pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-0">
     <CosmicEventBackground event="supernova" />
     <QuickActions user={signedIn ? user : null} />
     <MobileBottomNav user={signedIn ? user : null} />
@@ -103,6 +103,8 @@ export default function Home() {
       ].map(([number,title,description])=><div key={number} className="ifund-night-card rounded-2xl border border-border bg-card p-6"><span className="text-xs font-bold tracking-widest text-primary">{number}</span><h2 className="mt-3 text-lg font-semibold text-foreground">{title}</h2><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{description}</p></div>)}
     </section>
     <div className="mx-auto flex max-w-6xl flex-wrap justify-center gap-5 px-5 pb-12 text-sm"><Link to="/our-story" className="inline-flex min-h-11 items-center gap-2 text-primary underline underline-offset-4">Discover our story <ArrowRight className="h-4 w-4" /></Link><Link to="/fundraising-partners" className="inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-4">Fundraising partners</Link><Link to="/templates" className="inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-4">Browse campaign templates</Link><Link to="/plans" className="inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-4">Premium tools &amp; plans</Link></div>
-    <LegalFooter />
+    {/* Dark tone: this page's root is a hardcoded dark background, so the
+        footer's theme-token colours would be dark-on-dark in light mode. */}
+    <LegalFooter tone="dark" />
   </div>;
 }

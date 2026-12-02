@@ -9,6 +9,7 @@ import { prepareReferenceJpeg, decodeGeneratedArtwork } from "@/lib/imageArtwork
 import { overlayExactArtworkCaption, validateArtworkCaption } from "@/lib/exactArtworkCaption.mjs";
 import { suggestCaption } from "@/api/captionSuggestions";
 import { autoSaveGeneratedImage } from "@/lib/generatedImageLibrary.mjs";
+import { hapticSuccess, hapticWarn } from "@/lib/haptics";
 
 const STYLES = [
   ["interstellar", "Interstellar"],
@@ -176,7 +177,11 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
           ? "The selected image was improved with AI. It could not be saved to your media library automatically — use Save to IFund cover storage to keep it. The original file was not stored by this action."
           : "Artwork generated. It could not be saved to your media library automatically — use Save to IFund cover storage to keep it.");
       }
+      // Generation itself succeeded (auto-save is a separate best-effort
+      // step with its own message above), so the success buzz fires here.
+      hapticSuccess();
     } catch (cause) {
+      hapticWarn();
       setError(cause?.message || "Artwork generation failed.");
     } finally {
       operationLock.current = false;
@@ -194,7 +199,8 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       setSavedUrl(url);
       onArtworkSaved?.(url);
       setMessage("The image was saved to your IFund public cover storage. It is not attached to a campaign until you choose it in the campaign editor and save.");
-    } catch (cause) { setError(cause?.message || "Artwork could not be saved."); }
+      hapticSuccess();
+    } catch (cause) { hapticWarn(); setError(cause?.message || "Artwork could not be saved."); }
     finally { operationLock.current = false; setBusy(""); }
   }
   // Edit renders whenever an image exists, with or without the
@@ -210,7 +216,8 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
     try {
       await navigator.clipboard.writeText(savedUrl);
       setMessage("Cover link copied. Paste it into the campaign cover field and save your campaign draft.");
-    } catch { setError("Copy is unavailable. Select and copy the saved cover link below."); }
+      hapticSuccess();
+    } catch { hapticWarn(); setError("Copy is unavailable. Select and copy the saved cover link below."); }
   }
 
   return <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
@@ -220,9 +227,9 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       <h1 className="text-3xl font-bold">AI Image Studio</h1>
       <p className="text-sm text-muted-foreground">
         Create original illustrated campaign artwork or improve your own image with Cloudflare Workers AI.
-        Eligible verified members can generate artwork during a 24-hour signup trial and earned 24-hour referral extensions. Paid subscribers get up to 50 image-generation or improvement attempts per rolling seven days. All requests remain subject to the shared provider budget, fair-use pacing, and service availability. Nothing is purchased or published automatically.
+        Eligible verified members can generate artwork during a 24-hour signup trial and earned 24-hour referral extensions. All requests remain subject to the shared provider budget, 10-second pacing, and service availability. Nothing is purchased or published automatically.
       </p>
-      {access&&<p role="status" className="text-sm text-muted-foreground">Membership: {access.entitled?"Eligible":"Not currently eligible"}{access.trial_enabled&&access.trial_expires_at?" · Trial through "+new Date(access.trial_expires_at).toLocaleString():""}{access.paid_weekly_limit===50?" · Paid artwork: "+access.paid_weekly_remaining+" of 50 attempts available this rolling week":""}{!access.trial_enabled?" · Signup trial not activated on this deployment":""}. Referral hours remain available only when verified and activated.</p>}
+      {access&&<p role="status" className="text-sm text-muted-foreground">Membership: {access.entitled?"Eligible":"Not currently eligible"}{access.trial_enabled&&access.trial_expires_at?" · Trial through "+new Date(access.trial_expires_at).toLocaleString():""}{access.ai_creations_limit===50?" · Paid AI creations: "+access.ai_creations_remaining+" of 50 left this billing cycle":""}{!access.trial_enabled?" · Signup trial not activated on this deployment":""}. Referral hours remain available only when verified and activated.</p>}
     </header>
     <TrialCreationBalance />
     <PremiumOpportunity context="artwork" />
