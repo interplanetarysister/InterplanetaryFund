@@ -13,14 +13,33 @@ export async function verifyOwnerAIConsent(env, account, fetcher = fetch) {
       select: ["owner_id", ...AI_CONSENT_FIELDS].join(","),
       owner_id: "eq." + account.uid,
     });
-    const result = await fetcher(env.SUPABASE_URL + "/rest/v1/ifund_ai_permission_preferences?" + params, {
-      method: "GET", redirect: "manual", signal: AbortSignal.timeout(10000),
-      headers: {
-        apikey: env.SUPABASE_PUBLISHABLE_KEY,
-        Authorization: "Bearer " + account.jwt,
-        Accept: "application/json",
-      },
-    });
+    // A dropped connection is not a refused consent check: retry this
+    // read once after a short bounded delay. An HTTP error response is
+    // never retried. No redirect option is set here: live 2026-11-30
+    // evidence shows redirect:"manual" on this same Supabase surface
+    // returns the redirect as the response and fails the check, while
+    // identical calls without it succeed from this runtime.
+    let result;
+    try {
+      result = await fetcher(env.SUPABASE_URL + "/rest/v1/ifund_ai_permission_preferences?" + params, {
+        method: "GET", signal: AbortSignal.timeout(10000),
+        headers: {
+          apikey: env.SUPABASE_PUBLISHABLE_KEY,
+          Authorization: "Bearer " + account.jwt,
+          Accept: "application/json",
+        },
+      });
+    } catch {
+      await new Promise(resolve => setTimeout(resolve, 250));
+      result = await fetcher(env.SUPABASE_URL + "/rest/v1/ifund_ai_permission_preferences?" + params, {
+        method: "GET", signal: AbortSignal.timeout(10000),
+        headers: {
+          apikey: env.SUPABASE_PUBLISHABLE_KEY,
+          Authorization: "Bearer " + account.jwt,
+          Accept: "application/json",
+        },
+      });
+    }
     if (!result.ok) return { allowed: false, status: 503 };
     const rows = await result.json();
     if (!Array.isArray(rows) || rows.length > 1) return { allowed: false, status: 503 };

@@ -49,6 +49,9 @@ export default function CampaignWorkspace() {
   const alive = useRef(true);
   const lock = useRef(false);
   const [form, setForm] = useState(emptyCampaignForm);
+  // Last form confirmed saved (or loaded) from the server, for the
+  // tab-switch save: only genuinely changed drafts are written back.
+  const savedFormRef = useRef(null);
   const [status, setStatus] = useState("draft");
   const [phase, setPhase] = useState("loading");
   const [loadError, setLoadError] = useState("");
@@ -73,7 +76,7 @@ export default function CampaignWorkspace() {
     try {
       const campaign = await loadOwnerCampaign(authClient(), id);
       if (!alive.current) return;
-      setForm({
+      const loaded = {
         title: campaign.title || "",
         summary: campaign.summary || "",
         story: campaign.story || "",
@@ -84,7 +87,9 @@ export default function CampaignWorkspace() {
         public_location_label: campaign.public_location_label || "",
         map_latitude: campaign.map_latitude === null ? "" : String(campaign.map_latitude),
         map_longitude: campaign.map_longitude === null ? "" : String(campaign.map_longitude),
-      });
+      };
+      setForm(loaded);
+      savedFormRef.current = loaded;
       setStatus(campaign.status);
       setPhase("ready");
     } catch (cause) {
@@ -202,30 +207,66 @@ export default function CampaignWorkspace() {
   const disabled = busy || handoffBusy || phase !== "ready";
   const readiness = publishReadiness(form);
 
+  // Optional Edit: jump to the first editable field of the current tab and
+  // focus it. It changes nothing and saves nothing — it only moves the
+  // cursor to where editing happens. Offered only on the tabs that have
+  // editable fields (Story, Media, Goals); the other tabs show read-only
+  // records or links, so there is nothing to focus there.
+  const EDITABLE_TABS = ["story", "media", "goals"];
+  function editCurrentTab() {
+    const panel = document.getElementById(`workspace-panel-${tab}`);
+    const field = panel?.querySelector("input:not([disabled]), textarea:not([disabled]), select:not([disabled])");
+    if (field) {
+      field.scrollIntoView({ behavior: "smooth", block: "center" });
+      field.focus({ preventScroll: true });
+    }
+  }
+
   async function save(nextStatus) {
-    if (lock.current || handoffBusy || phase !== "ready") return;
+    if (lock.current || handoffBusy || phase !== "ready") return false;
     const problems = validateCampaignForm(form, { publish: nextStatus === "active" && status !== "active" });
     if (problems.length) {
       setError(problems[0]); setNotice("");
       const targetTab = tabForValidationProblem(problems[0]);
       if (targetTab) setTab(targetTab);
-      return;
+      return false;
     }
     lock.current = true; setBusy(true); setError(""); setNotice("");
     try {
       const saved = await saveOwnerCampaign(authClient(), form, { id, status: nextStatus });
       setStatus(saved.status);
+      savedFormRef.current = form;
       setNotice(nextStatus === "active"
         ? "Your campaign is published and visible on Discover."
         : "Your campaign changes were saved.");
+      return true;
     } catch (cause) {
       setError(cause?.message || "Your campaign changes were not saved.");
       // Another session changed this campaign; reload its stored state rather
       // than leaving a stale form on screen.
       if (isCampaignConflict(cause)) load();
+      return false;
     } finally {
       lock.current = false; setBusy(false);
     }
+  }
+
+  // Switching tabs saves an edited draft before leaving it, so tab
+  // navigation can never lose work — the same guarantee as the creation
+  // wizard's Continue. Only unpublished campaigns auto-save here: writing
+  // half-edited content to a live campaign on a tab click would publish
+  // unfinished work, so active campaigns keep the explicit Save button.
+  // A failed save keeps the user on the current tab with the error shown.
+  // (Kept after save() so the Edit guard — editCurrentTab never saves —
+  // keeps reading cleanly.)
+  async function switchTab(target) {
+    if (target === tab) return;
+    if (status !== "active" && savedFormRef.current &&
+        JSON.stringify(form) !== JSON.stringify(savedFormRef.current)) {
+      const ok = await save(status);
+      if (!ok) return;
+    }
+    setTab(target);
   }
 
   async function toggleStatus() {
@@ -290,7 +331,7 @@ export default function CampaignWorkspace() {
       {CAMPAIGN_WORKSPACE_TABS.map((item) => (
         <button key={item.id} type="button" role="tab" id={`workspace-tab-${item.id}`}
           aria-selected={tab === item.id} aria-controls={`workspace-panel-${item.id}`}
-          onClick={() => setTab(item.id)}
+          onClick={() => void switchTab(item.id)}
           className={`min-h-11 shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${tab === item.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`}>
           {item.label}
         </button>
@@ -496,6 +537,13 @@ export default function CampaignWorkspace() {
       {notice && <p role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-900">{notice}</p>}
 
       <div className="flex flex-wrap gap-3">
+        {EDITABLE_TABS.includes(tab) && (
+          <button type="button" onClick={editCurrentTab} disabled={disabled}
+            aria-label="Edit this section"
+            className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-border px-6 font-semibold disabled:opacity-50">
+            Edit
+          </button>
+        )}
         <button type="submit" disabled={disabled}
           className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-6 font-semibold text-primary-foreground disabled:opacity-50">
           <Save className="h-4 w-4" aria-hidden="true" /> {busy ? "Saving…" : "Save changes"}

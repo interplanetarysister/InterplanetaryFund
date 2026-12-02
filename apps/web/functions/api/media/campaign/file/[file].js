@@ -19,7 +19,7 @@ async function referencedCover(env,url,fetcher=fetch){
    throw Error("Invalid cover reference.");
  const query=new URLSearchParams({select:"id",cover_image_url:"like.*"+path,limit:"1"});
  const r=await fetcher(env.SUPABASE_URL+"/rest/v1/ifund_campaigns?"+query.toString(),{
-  method:"GET",headers,redirect:"error",signal:AbortSignal.timeout(12000)
+  method:"GET",headers,signal:AbortSignal.timeout(12000)
  });
  if(!r.ok)throw Error("Campaign references could not be checked.");
  const rows=await r.json();
@@ -36,7 +36,7 @@ async function coverLedger(env,key){
  const base=env.SUPABASE_URL+"/rest/v1/ifund_public_cover_objects";
  const url=base+"?select=object_key,owner_id,object_sha256,deleted_at&object_key=eq."+
   encodeURIComponent(key)+"&limit=1";
- const response=await fetch(url,{headers,redirect:"error",signal:AbortSignal.timeout(12000)});
+ const response=await fetch(url,{headers,signal:AbortSignal.timeout(12000)});
  if(!response.ok)throw Error("Cover ledger could not be read.");
  const rows=await response.json();
  if(!Array.isArray(rows)||rows.length>1)throw Error("Cover ledger integrity failed.");
@@ -48,7 +48,7 @@ async function markCoverDeleted(ledger,owner,key){
  // Retaining a soft-deleted FK row would permanently block auth-user erasure.
  const response=await fetch(ledger.base+"?object_key=eq."+encodeURIComponent(key)+
   "&owner_id=eq."+owner+"&select=object_key",{
-    method:"DELETE",headers:ledger.headers,redirect:"error",signal:AbortSignal.timeout(12000)
+    method:"DELETE",headers:ledger.headers,signal:AbortSignal.timeout(12000)
   });
  if(!response.ok)throw Error("Cover deletion quota receipt was not stored.");
  const rows=await response.json();

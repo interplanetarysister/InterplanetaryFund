@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CheckCircle2, ChevronRight, Link2, Loader2, RefreshCw, Search, ShieldCheck, Unplug, UsersRound } from "lucide-react";
 import CampaignShareConnections from "@/components/connections/CampaignShareConnections";
+import PublishComposer from "@/components/connections/PublishComposer";
 import { authClient } from "@/api/auth";
 import { listOwnerCampaigns } from "@/api/ownerCampaigns";
 import { useAuthSession } from "@/hooks/useAuthSession";
@@ -381,7 +382,7 @@ export default function Connections() {
           <button type="button" className={BUTTON} onClick={()=>{setConsentProvider(null); setConsentChecked(false);}}>Cancel</button>
         </div>
       </div>}
-      {selectedOAuth && !canStart && <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-900 dark:text-amber-200">
+      {selectedOAuth && !loading && !canStart && <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-900 dark:text-amber-200">
         Secure sign-in for {selected.name} isn&apos;t set up yet. IFund still needs to register its {selected.name} app and connect it here. You can still save a public page link or open the official site.
       </p>}
       {isLinked && <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 text-sm">
@@ -471,6 +472,7 @@ export default function Connections() {
       </div>
     </section>
     <CampaignShareConnections campaigns={campaigns}/>
+    <PublishComposer connected={connected} providerReady={providerReady} campaigns={campaigns} user={user}/>
     <section className="space-y-3 rounded-2xl border border-border bg-card p-5" aria-label="Your connection activity">
       <h2 className="text-xl font-semibold">Recent connection activity</h2>
       {activity.length===0 ? <p className="text-sm text-muted-foreground">Your connected accounts and saved pages will appear here after you add them.</p> :

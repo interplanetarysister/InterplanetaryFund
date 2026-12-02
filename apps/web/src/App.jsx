@@ -7,7 +7,6 @@ import PageNotFound from "./lib/PageNotFound";
 import ScrollToTop from "./components/ScrollToTop";
 import GlobalAgentCompanion from "./components/agents/GlobalAgentCompanion";
 import PlatformSupportHostedButton from "./components/payments/PlatformSupportHostedButton";
-import BrandLogo from "@/components/brand/BrandLogo";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import MemberAccess from "@/components/auth/MemberAccess";
 import AdminAccess from "@/components/auth/AdminAccess";
@@ -54,7 +53,12 @@ const CampaignTemplates = lazy(() => import("./pages/CampaignTemplates"));
 const WhatIfStart = lazy(() => import("./pages/WhatIfStart"));
 const MyMissions = lazy(() => import("./pages/MyMissions"));
 const MissionWorkspace = lazy(() => import("./pages/MissionWorkspace"));
-const WHAT_IF_ENABLED = import.meta.env.VITE_IFUND_WHAT_IF_ENABLED === "enabled";
+// What If? / Missions launched 2026-12-02: the routes render unconditionally.
+// They were previously gated on a build-time What If? flag, which is a
+// build-time inline that no production build sets, so /what-if and /missions
+// redirected away while workspace and voice flows still linked to them.
+// The missions backend is live (/api/missions/*), so the gate is removed
+// rather than set — there is no flag left to drift out of sync with a deploy.
 const MyCampaigns = lazy(() => import("./pages/MyCampaigns"));
 const EditCampaign = lazy(() => import("./pages/EditCampaign"));
 const CampaignWorkspace = lazy(() => import("./pages/CampaignWorkspace"));
@@ -94,7 +98,12 @@ const MediaStudio = lazy(() => import("./pages/MediaStudio"));
 const STANDALONE_COMING_SOON = [];
 const LAYOUT_COMING_SOON = [];
 
-const Loading = () => <div className="fixed inset-0 flex items-center justify-center bg-background"><BrandLogo size="lg" showName={false} className="animate-pulse" /></div>;
+// Loading screen icon — the planet favicon (/favicon-48.png, native 48px),
+// not the old brand photo (/ifund-logo.jpg). A plain <img> on purpose: the
+// shared Image component falls back to /ifund-logo.jpg on error, which would
+// silently bring the old icon back if the favicon ever failed to load.
+const LOADING_ICON = "/favicon-48.png";
+const Loading = () => <div className="fixed inset-0 flex items-center justify-center bg-background"><img src={LOADING_ICON} alt="Interplanetary Fund" className="h-12 w-12 animate-pulse rounded-2xl object-contain" /></div>;
 
 // Sprint 6 (2026-11-25): the legacy /analytics, /strategy and
 // /communications routes fold into the single tabbed Agents page (40-page
@@ -228,11 +237,11 @@ function AppRoutes() {
       <Route path="/admin/social-moderation" element={<MemberAccess><AdminAccess><Navigate to="/admin?tab=social-moderation" replace /></AdminAccess></MemberAccess>} />
       <Route path="/community" element={<SocialFeedPage community />} />
       <Route path="/community/:id" element={<CommunityDetail />} />
-      <Route path="/what-if" element={WHAT_IF_ENABLED ? <WhatIfStart/> : <Navigate to="/create?manual=1" replace/>} />
-      <Route path="/missions" element={WHAT_IF_ENABLED ? <MemberAccess><MyMissions/></MemberAccess> : <Navigate to="/dashboard" replace/>} />
-      <Route path="/missions/:id" element={WHAT_IF_ENABLED ? <MemberAccess><MissionWorkspace/></MemberAccess> : <Navigate to="/dashboard" replace/>} />
-      <Route path="/create" element={<CreateCampaign />} />
-      <Route path="/templates" element={<CampaignTemplates />} />
+      <Route path="/what-if" element={<MemberAccess><WhatIfStart/></MemberAccess>} />
+      <Route path="/missions" element={<MemberAccess><MyMissions/></MemberAccess>} />
+      <Route path="/missions/:id" element={<MemberAccess><MissionWorkspace/></MemberAccess>} />
+      <Route path="/create" element={<MemberAccess><CreateCampaign /></MemberAccess>} />
+      <Route path="/templates" element={<MemberAccess><CampaignTemplates /></MemberAccess>} />
       <Route path="/campaigns" element={<MemberAccess><MyCampaigns /></MemberAccess>} />
       <Route path="/campaigns/:id/edit" element={<MemberAccess><EditCampaign /></MemberAccess>} />
       <Route path="/workspace/campaign/:id" element={<MemberAccess><CampaignWorkspace /></MemberAccess>} />

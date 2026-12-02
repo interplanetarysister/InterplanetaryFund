@@ -7,6 +7,7 @@ import { serviceGateway } from './services/gateway.js';
 import { routeImageStudio } from './imageStudio.js';
 import { routeImageImprove } from './imageImprove.js';
 import { routeVideoGeneration } from './videoGeneration.js';
+import { routeAudioClips } from './audioClips.js';
 import { routeCaptionGeneration } from './captionGeneration.js';
 import { routeGeocodeCity } from './geocodeCity.js';
 import { strategyRoute } from './agents/strategy.js';
@@ -17,6 +18,7 @@ import { routeAgentOperations } from './agents/opsRoom.js';
 import { growthRoute } from './agents/growth.js';
 import { communicationsRoute } from './agents/communications.js';
 import { handleManagedConnections } from './agents/managedConnections.js';
+import { routePublishRequest } from './publish.js';
 import { routeExecutiveRequest } from './agents/michelle.js';
 import { routeStudioRequest, routePublicStudioPage, routeStudioGenerateRequest, routeStudioStatusRequest, routeStudioVersionRequest, routePublicHelpIndex } from './studioRoutes.js';
 
@@ -56,8 +58,20 @@ export default {
       }
       return routeTeamQuestion(request, env);
     }
-    if (pathname.startsWith('/api/agents/strategy/')) return strategyRoute(request, env);
-    if (pathname.startsWith('/api/agents/growth/')) return growthRoute(request, env);
+    if (pathname.startsWith('/api/agents/strategy/')) {
+      // Production Pages binds the isolated Strategy Worker. Direct local
+      // invocation has no IFUND_STRATEGY_* flags and falsely reports 503.
+      if (typeof env.IFUND_STRATEGY_AGENT?.fetch === 'function')
+        return env.IFUND_STRATEGY_AGENT.fetch(request);
+      return strategyRoute(request, env);
+    }
+    if (pathname.startsWith('/api/agents/growth/')) {
+      // Production Pages binds the isolated Growth Worker. Direct local
+      // invocation has no IFUND_GROWTH_* flags and falsely reports 503.
+      if (typeof env.IFUND_GROWTH_AGENT?.fetch === 'function')
+        return env.IFUND_GROWTH_AGENT.fetch(request);
+      return growthRoute(request, env);
+    }
     if (pathname.startsWith('/api/agents/communications/')) {
       // Production Pages binds the isolated Communications Worker. Direct local
       // invocation has no IFUND_COMMUNICATIONS_* flags and falsely reports 503.
@@ -66,7 +80,15 @@ export default {
         return env.IFUND_COMMUNICATIONS_AGENT.fetch(request);
       return communicationsRoute(request, env);
     }
-    if (pathname.startsWith('/api/agents/connections/')) return handleManagedConnections(request, env);
+    if (pathname.startsWith('/api/agents/connections/')) {
+      // Production Pages binds the isolated Managed Connections Worker.
+      // Direct local invocation has no IFUND_CONNECTIONS_* flags and
+      // falsely reports 503.
+      if (typeof env.IFUND_CONNECTIONS_AGENT?.fetch === 'function')
+        return env.IFUND_CONNECTIONS_AGENT.fetch(request);
+      return handleManagedConnections(request, env);
+    }
+    if (pathname.startsWith('/api/publish/') || pathname === '/api/publish') return routePublishRequest(request, env);
     if (pathname.startsWith('/api/oauth/')) {
       const origin = oauthCorsOrigin(request, env);
       if (request.method === 'OPTIONS' && !origin) return response(403, { error: 'Origin not allowed.' });
@@ -85,7 +107,8 @@ export default {
     if (pathname === '/api/ai/images/generate') return env.IFUND_IMAGE_STUDIO?.fetch ? env.IFUND_IMAGE_STUDIO.fetch(request) : routeImageStudio(request, env);
     if (pathname === '/api/ai/images/improve') return env.IFUND_IMAGE_STUDIO?.fetch ? env.IFUND_IMAGE_STUDIO.fetch(request) : routeImageImprove(request, env);
     if (pathname === '/api/ai/videos/status' || pathname === '/api/ai/videos/generate' || pathname.startsWith('/api/ai/videos/jobs/') || pathname.startsWith('/api/ai/videos/concierge/')) return routeVideoGeneration(request, env);
-    if (pathname === '/api/ai/captions/status' || pathname === '/api/ai/captions/generate') return routeCaptionGeneration(request, env);
+    if (pathname === '/api/ai/audio/status' || pathname === '/api/ai/audio/clips' || pathname === '/api/ai/audio/narrate' || pathname.startsWith('/api/ai/audio/clips/') || /^\/api\/ai\/videos\/[0-9a-f-]{36}\/soundtrack$/i.test(pathname)) return routeAudioClips(request, env);
+    if (pathname === '/api/ai/captions/status' || pathname === '/api/ai/captions/generate') return env.IFUND_IMAGE_STUDIO?.fetch ? env.IFUND_IMAGE_STUDIO.fetch(request) : routeCaptionGeneration(request, env);
     if (pathname === '/api/services' || pathname.startsWith('/api/services/')) return serviceGateway(request, env);
     if (pathname === '/api/studio/pages' || /^\/api\/studio\/pages\/[0-9a-f-]+$/i.test(pathname)) return routeStudioRequest(request, env);
     if (pathname === '/api/studio/generate') return env.IFUND_STUDIO_AI_SERVICE?.fetch ? env.IFUND_STUDIO_AI_SERVICE.fetch(request) : routeStudioGenerateRequest(request, env);

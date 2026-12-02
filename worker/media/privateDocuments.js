@@ -32,8 +32,26 @@ export async function supabase(env,fetcher,path,{method="GET",jwt=null,body,admi
  else if(admin&&!key.startsWith("sb_secret_"))headers.authorization="Bearer "+key;
  if(body!==undefined)headers["content-type"]="application/json";
  if(prefer)headers.prefer=prefer;
- let r;try{r=await fetcher(ORIGIN+path,{method,headers,redirect:"error",signal:AbortSignal.timeout(12000),...(body===undefined?{}:{body:JSON.stringify(body)})});}
- catch{fail(503,"Private media database could not be reached.");}
+ let r;
+ // Live 2026-11-30: Supabase fetches must NOT set redirect:"error" here.
+ // Identical calls without it (reads.js authenticatedUser, the public
+ // opportunity-sources function) succeed from this same runtime, while
+ // calls with it throw on every attempt — the deployed runtime treats the
+ // Auth endpoint's response as a redirect — so member(), the Library and
+ // caption generate all failed with a persistent 503 even though Supabase
+ // itself answers the same request in under a second. The bounded timeout
+ // stays; it was proven harmless by the same live controls.
+ const attempt=()=>fetcher(ORIGIN+path,{method,headers,signal:AbortSignal.timeout(12000),...(body===undefined?{}:{body:JSON.stringify(body)})});
+ try{r=await attempt();}
+ catch{
+  // A dropped connection is not a refused operation: one bounded retry for
+  // idempotent reads only. Writes are never retried, and an HTTP error
+  // response is never retried either.
+  if(method!=="GET")fail(503,"Private media database could not be reached.");
+  await new Promise(resolve=>setTimeout(resolve,250));
+  try{r=await attempt();}
+  catch{fail(503,"Private media database could not be reached.");}
+ }
  if(!r.ok){
   if(r.status===401||r.status===403)fail(403,"Your account is not authorized for this media.");
   if(r.status===409)fail(409,"This document changed. Refresh the library and retry.");

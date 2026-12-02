@@ -56,6 +56,15 @@ test("validated image prompt has four approved styles, capped length, no custom 
   ]) assert.throws(() => validateImageRequest(invalid));
 });
 
+test("image prompt never hands the campaign title to the model as renderable text", () => {
+  const { prompt } = validateImageRequest(payload);
+  assert.ok(!prompt.includes(payload.title),
+    "the model renders prompt words as signage, so the title stays out of the prompt");
+  assert.ok(prompt.includes(payload.description), "the description still carries the subject");
+  assert.match(prompt, /never render any of these words as text/i);
+  assert.match(prompt, /Do not include signs/i);
+});
+
 test("enabled image generation verifies owner, consumes quota before AI, and returns JPEG only", async () => {
   const service = fakeServices();
   let aiCalls = 0;
@@ -65,7 +74,9 @@ test("enabled image generation verifies owner, consumes quota before AI, and ret
     aiCalls++;
     assert.equal(model, IMAGE_MODEL);
     assert.equal(options.steps, 4);
-    assert.ok(options.prompt.includes(payload.title));
+    assert.ok(options.prompt.includes(payload.description));
+    assert.ok(!options.prompt.includes(payload.title),
+      "the campaign title must never be handed to the model as renderable text");
     assert.ok(service.calls.some(call => call.url.endsWith("/rpc/ifund_ai_image_consume_free_quota")),
       "inference must happen only after a server-verified quota result");
     return { image: validImage };

@@ -4,6 +4,7 @@ import {decodeGeneratedArtwork} from "@/lib/imageArtwork.mjs";
 import {overlayExactArtworkCaption} from "@/lib/exactArtworkCaption.mjs";
 import {uploadCampaignCover} from "@/api/campaignCovers";
 import {suggestCaption} from "@/api/captionSuggestions";
+import {autoSaveGeneratedImage} from "@/lib/generatedImageLibrary.mjs";
 
 const STYLES=[["interstellar","Interstellar"],["futuristic","Futuristic"],["cyberpunk","Cyberpunk"],["comic","Comic illustration"]];
 export default function CampaignImageChoices({title,description,onApply,disabled=false,initialStyle="interstellar",initialCaption="",onSettingsChange}){
@@ -14,6 +15,12 @@ export default function CampaignImageChoices({title,description,onApply,disabled
  const [message,setMessage]=useState("");
  const [file,setFile]=useState(null);
  const [preview,setPreview]=useState("");
+ // Auto-save guard: the server creates a new library row per upload, so
+ // identical bytes must never be uploaded twice. Keyed by content hash,
+ // never cleared when the preview is discarded.
+ const savedShaRef=useRef(new Set());
+ const [librarySaved,setLibrarySaved]=useState(false);
+ const [libraryError,setLibraryError]=useState("");
  const urlRef=useRef("");
  const alive=useRef(true);
  const busy=useRef(false);
@@ -25,6 +32,7 @@ export default function CampaignImageChoices({title,description,onApply,disabled
  function clear(){
   id.current++;if(urlRef.current)URL.revokeObjectURL(urlRef.current);
   urlRef.current="";setPreview("");setFile(null);setError("");setMessage("");
+  setLibrarySaved(false);setLibraryError("");
  }
  // While a generation or upload is in flight, editor prop churn must not
  // invalidate its request token: the server may already have charged the
@@ -60,7 +68,20 @@ export default function CampaignImageChoices({title,description,onApply,disabled
    if(token!==id.current){setMessage("Your artwork finished, but the image settings changed while it was being created, so that result was discarded. Generate again to use the current text.");return;}
    const url=URL.createObjectURL(candidate);
    urlRef.current=url;setFile(candidate);setPreview(url);
-   setMessage("Original iFund illustration generated. Review it; it is not a documentary photograph or an uploaded campaign cover.");
+   // Auto-save: the illustration is persisted to the owner's private media
+   // library the moment it exists, so discarding this preview or leaving
+   // the wizard can never lose it. A failure here never discards the
+   // preview: the reason is shown and "Use this illustration" still works.
+   try{
+    await autoSaveGeneratedImage(client,candidate,savedShaRef.current);
+    if(!alive.current||token!==id.current)return;
+    setLibrarySaved(true);setLibraryError("");
+    setMessage("Original iFund illustration generated and saved to your media library. Review it; it is not a documentary photograph or an uploaded campaign cover.");
+   }catch(cause){
+    if(!alive.current||token!==id.current)return;
+    setLibraryError(cause?.message||"This illustration could not be saved to your media library automatically.");
+    setMessage("Original iFund illustration generated. It could not be saved to your media library automatically — use this illustration to keep it as your campaign cover. Review it; it is not a documentary photograph or an uploaded campaign cover.");
+   }
   }catch(cause){if(alive.current&&token===id.current)setError(cause?.message||"Could not generate artwork.");}
   finally{busy.current=false;if(alive.current)setStatus("idle");}
  }
@@ -113,6 +134,8 @@ export default function CampaignImageChoices({title,description,onApply,disabled
    {message&&<p role="status" className="mt-2 text-sm text-muted-foreground">{message}</p>}
    {preview&&<div className="mt-3 space-y-3">
      <img src={preview} alt="Preview of AI-generated illustrative campaign artwork" className="max-h-64 w-full rounded-xl object-contain" />
+     {librarySaved&&<p role="status" className="text-sm font-semibold text-emerald-700">Saved to your media library.</p>}
+     {libraryError&&<p role="alert" className="mt-2 text-sm text-destructive">{libraryError}</p>}
      <button type="button" onClick={apply} disabled={disabled||status!=="idle"} className="min-h-11 rounded-xl border border-cyan-400/60 px-4 font-semibold disabled:opacity-50">
        {status==="uploading"?"Saving illustration…":"Use this illustration"}
      </button>

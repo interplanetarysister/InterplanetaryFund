@@ -84,7 +84,7 @@ test("the gallery and editor are linked without publishing anything", () => {
   const app = source("../src/App.jsx");
   const gallery = source("../src/pages/CampaignTemplates.jsx");
   const editor = source("../src/pages/CreateCampaign.jsx");
-  assert.match(app, /path="\/templates" element=\{<CampaignTemplates \/>\}/);
+  assert.match(app, /path="\/templates" element=\{<MemberAccess><CampaignTemplates \/><\/MemberAccess>\}/);
   assert.match(gallery, /\/create\?manual=1&category=\$\{category\}&template=\$\{style\}/);
   assert.match(gallery, /Nothing is published until you decide/);
   assert.match(gallery, /never create donations or testimonials/i);

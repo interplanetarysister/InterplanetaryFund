@@ -4,8 +4,9 @@ import { CAMPAIGN_WRITING_PATHS } from "./campaignWritingPaths.js";
 const KEY = "ifund-guest-campaign-v1";
 const LEGACY_BACKUP = "ifund-unscoped-campaign-v1";
 
-// Each verified owner gets a distinct session draft. The guest slot stays
-// separate so signing out never reveals a previous account's work.
+// Each verified owner gets a distinct session draft. The guest slot is
+// legacy-only (drafts made before sign-in was required, 2026-12-01) and
+// stays separate so signing out never reveals a previous account's work.
 const ownerKey = ownerId => ownerId == null ? KEY + ":guest" : KEY + ":owner:" + encodeURIComponent(ownerId);
 
 function scopedRecord(storage, ownerId) {

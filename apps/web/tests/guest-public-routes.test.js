@@ -26,7 +26,7 @@ test("guest users can browse public campaigns, social posts, blogs, publications
   assert.ok(news?.includes('to="/social?tab=news"'), "/news must redirect to the Social news tab");
 });
 
-test("guest dashboard and editor stay public, while account data remains guarded", () => {
+test("guest dashboard stays public, campaign editor requires an account, while account data remains guarded", () => {
   for (const route of ["/campaigns", "/campaigns/:id/edit", "/profile", "/connections", "/following", "/notifications", "/inbox", "/publication", "/my-blog"]) {
     const entry = app.split("\n").find(line => line.includes('path="' + route + '"'));
     assert.ok(entry?.includes("<MemberAccess>"), route + " must stay private");
@@ -34,5 +34,5 @@ test("guest dashboard and editor stay public, while account data remains guarded
   const dashboard = app.split("\n").find(line => line.includes('path="/dashboard"'));
   assert.ok(dashboard?.includes("<Dashboard />") && !dashboard.includes("<MemberAccess>"), "guest dashboard must be accessible");
   const create = app.split("\n").find(line => line.includes('path="/create"'));
-  assert.ok(create?.includes("<CreateCampaign />") && !create.includes("<MemberAccess>"), "guest campaign composition must remain available before registration");
+  assert.ok(create?.includes("<CreateCampaign />") && create.includes("<MemberAccess>"), "campaign composition now requires an account (2026-12-01 owner decision); guests are sent to login");
 });

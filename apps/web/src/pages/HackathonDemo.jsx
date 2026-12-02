@@ -139,7 +139,7 @@ export default function HackathonDemo() {
       <p className="mt-2 text-sm text-muted-foreground">Open the existing AI writing workspace to draft and review campaign wording before publication. Availability depends on verified account access.</p>
       <div className="mt-3 flex flex-wrap gap-3">
         <Link to="/agents" className="inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-semibold">Open AI writing workspace (sign-in required)</Link>
-        <Link to="/create" className="inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-semibold">Try campaign drafting as a guest</Link>
+        <Link to="/login?returnTo=%2Fcreate" className="inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-semibold">Try campaign drafting — sign in to save your draft</Link>
       </div>
     </section>
     <section id="sandbox-checkout" className="space-y-4 rounded-2xl border border-border bg-card p-5" aria-label="PayPal sandbox checkout">

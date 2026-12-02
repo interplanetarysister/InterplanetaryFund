@@ -26,15 +26,29 @@ async function bodyBytes(request){
   finally{reader.releaseLock();}
   const bytes=new Uint8Array(size);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.length;}return bytes;
 }
+// A dropped Supabase connection is not a refused verification: retry a
+// read once after a short bounded delay. An HTTP error response is never
+// retried, and a second throw still propagates so the caller fails closed.
+async function fetchWithOneRetry(fetcher,url,options){
+ try{return await fetcher(url,options);}
+ catch{
+  await new Promise(resolve=>setTimeout(resolve,250));
+  return await fetcher(url,options);
+ }
+}
 export async function ownerIdentity(request,env,fetcher=fetch){
   const bearer=request.headers.get("authorization")||"",endpoint=env.SUPABASE_URL;
   const key=env.SUPABASE_PUBLISHABLE_KEY||env.VITE_SUPABASE_PUBLISHABLE_KEY;
   if(!/^Bearer [A-Za-z0-9._~-]{20,8192}$/.test(bearer)||endpoint!=="https://ssibsfmtodgximseeqsv.supabase.co"||!key)return null;
   const headers={apikey:key,authorization:bearer,accept:"application/json"};
-  const response=await fetcher(endpoint+"/auth/v1/user",{headers,redirect:"error",signal:AbortSignal.timeout(8000)});
+  // No redirect option on any Supabase fetch in this file: live 2026-11-30
+  // evidence shows redirect:"error" makes the fetch throw inside the
+  // Pages runtime, while identical calls without it succeed. The bounded
+  // timeouts stay; they were proven harmless by the same live controls.
+  const response=await fetchWithOneRetry(fetcher,endpoint+"/auth/v1/user",{headers,signal:AbortSignal.timeout(8000)});
   if(!response.ok)return null;const user=await readJsonBody(response,64000);
   if(!UUID.test(user?.id||"")||user.is_anonymous===true||!user.email_confirmed_at)return null;
-  const profile=await fetcher(endpoint+"/rest/v1/ifund_profiles?select=account_status,account_deletion_pending&id=eq."+encodeURIComponent(user.id),{headers,redirect:"error",signal:AbortSignal.timeout(8000)});
+  const profile=await fetchWithOneRetry(fetcher,endpoint+"/rest/v1/ifund_profiles?select=account_status,account_deletion_pending&id=eq."+encodeURIComponent(user.id),{headers,signal:AbortSignal.timeout(8000)});
   if(!profile.ok)return null;const rows=await readJsonBody(profile,16000);
   return Array.isArray(rows)&&rows.length===1&&rows[0].account_status==="active"&&rows[0].account_deletion_pending===false?user.id:null;
 }
@@ -58,7 +72,7 @@ export async function onRequest({request,env}){
     if(serviceKey.startsWith("eyJ"))headers.authorization="Bearer "+serviceKey;
     for(const [bucketName,maximum,seconds] of [["ifund-cover-owner:"+owner,10,86400],["ifund-cover-global",500,86400]]) {
       const bucketHash=await digest(new TextEncoder().encode(bucketName));
-      const grant=await fetch(env.SUPABASE_URL+"/rest/v1/rpc/ifund_device_rate_limit",{method:"POST",headers,redirect:"error",signal:AbortSignal.timeout(8000),body:JSON.stringify({p_bucket_hash:bucketHash,p_limit:maximum,p_window_seconds:seconds})});
+      const grant=await fetch(env.SUPABASE_URL+"/rest/v1/rpc/ifund_device_rate_limit",{method:"POST",headers,signal:AbortSignal.timeout(8000),body:JSON.stringify({p_bucket_hash:bucketHash,p_limit:maximum,p_window_seconds:seconds})});
       const allowed=grant.ok?await readJsonBody(grant,64):null;
       if(allowed===false)return json(429,{error:"The image upload limit has been reached. Please try later."});
       if(allowed!==true)throw Error("upload_quota_unverified");
@@ -75,7 +89,7 @@ export async function onRequest({request,env}){
   const ledgerUrl=env.SUPABASE_URL+"/rest/v1/ifund_public_cover_objects";
   async function lookup(){
     const response=await fetch(ledgerUrl+"?select=object_key,owner_id,object_sha256,deleted_at&object_key=eq."+
-      encodeURIComponent(key)+"&limit=1",{headers:serviceHeaders,redirect:"error",signal:AbortSignal.timeout(12000)});
+      encodeURIComponent(key)+"&limit=1",{headers:serviceHeaders,signal:AbortSignal.timeout(12000)});
     if(!response.ok)throw Error("cover_ledger_unavailable");
     const rows=await readJsonBody(response,8192);
     if(!Array.isArray(rows)||rows.length>1)throw Error("cover_ledger_invalid");
@@ -90,7 +104,7 @@ export async function onRequest({request,env}){
     if(!saved||saved.size!==bytes.length||typeof saved.arrayBuffer!=="function"||
       await digest(await saved.arrayBuffer())!==sha256)throw Error("image_bytes_unverified");
     const inserted=await fetch(ledgerUrl+"?select=object_key,owner_id,object_sha256",{
-      method:"POST",headers:serviceHeaders,redirect:"error",signal:AbortSignal.timeout(12000),
+      method:"POST",headers:serviceHeaders,signal:AbortSignal.timeout(12000),
       body:JSON.stringify({object_key:key,owner_id:owner,content_type:type,
         byte_count:bytes.length,object_sha256:sha256})
     });

@@ -95,13 +95,12 @@ test("Generator reuses the existing image studio and states video generation hon
   assert.match(page, /onArtworkReady=\{handleArtworkReady\}/);
   assert.match(page, /onArtworkSaved=\{handleArtworkSaved\}/);
   assert.match(page, /onSendToEditor=/);
-  // Video generation is wired through its own component on the same
-  // Workers AI provider; while the owner flag is off it must say so
-  // plainly instead of pretending to generate.
+  // Video generation is wired through its own component; while the owner
+  // flag is off it must say so plainly instead of pretending to generate.
   assert.match(page, /import AIVideoStudio from "\.\/AIVideoStudio"/);
   assert.match(page, /<AIVideoStudio/);
   const video = read("src/pages/AIVideoStudio.jsx");
-  assert.match(video, /not enabled on this deployment yet/);
+  assert.match(video, /Video generation is turned off on this deployment/);
   assert.match(video, /does not pretend to generate a video/);
   assert.match(video, /\/api\/ai\/videos\/status/);
   assert.match(video, /\/api\/ai\/videos\/generate/);
@@ -112,8 +111,15 @@ test("Generator reuses the existing image studio and states video generation hon
   assert.match(studio, /AIImageStudio\(\{ onArtworkReady, onArtworkSaved, onSendToEditor \}/);
   assert.match(studio, /onArtworkReady\?\.\(\{ file: jpeg, url, kind:/);
   assert.match(studio, /onArtworkSaved\?\.\(url\)/);
-  assert.match(studio, /Send to Editor/);
-  assert.match(studio, /onSendToEditor &&/);
+  // Owner decision 2026-11-30: the review button is labelled "Edit" (it
+  // still opens the Editor via onSendToEditor); the old "Send to Editor"
+  // label is gone on purpose. Owner decision 2026-11-30 (light-background
+  // and studio-buttons build): Edit renders whenever an image exists,
+  // with or without the onSendToEditor prop — the old `{onSendToEditor &&`
+  // guard is gone; without a handler it says where to edit instead.
+  assert.match(studio, />\s*Edit\s*<\/button>/);
+  assert.doesNotMatch(studio, /onSendToEditor &&/);
+  assert.match(studio, /function editInEditor\(\)/);
 });
 
 test("Send-to-Editor moves an item into the Editor tab", () => {
@@ -122,7 +128,9 @@ test("Send-to-Editor moves an item into the Editor tab", () => {
   assert.match(page, /setSelectedId\(item\.id\)/);
   assert.match(page, /setTab\("editor"\)/);
   assert.match(page, /entry\.file === file \|\| entry\.url === url/);
-  assert.match(page, /Open in Editor/);
+  // Owner decision 2026-11-30: the Library button is labelled "Edit" (it
+  // still opens the item in the Editor via sendToEditor).
+  assert.match(page, /sendToEditor\(item\)\}>Edit<\/button>/);
   assert.match(page, /selectedId/);
   assert.match(page, /selected\.kind === "video"/);
 });
@@ -153,14 +161,18 @@ test("Audio tab mixes real uploaded layers with the Web Audio API", () => {
   assert.match(page, /Save mix as A/);
   assert.match(page, /Listen to A/);
   assert.match(page, /measured live from your mix/);
-  assert.match(page, /no audio backend/);
+  // The in-browser mix is honest about what it is: the mix plays live only,
+  // and sound clips (uploaded, generated narration, admin-shared) are the
+  // server-side way to put sound on a saved video.
+  assert.match(page, /sound clips/);
+  assert.match(page, /VideoSoundtrackSection/);
   assert.match(page, /never claimed to be\s*\n?\s*split into layers/);
   // Manual-trace repairs: a failed decode must stop already-started layers;
   // A/B listen must keep its indicator while playback starts; unmount must
   // stop the tone's source, not call .stop() on the { source, gain } holder.
   assert.match(page, /A failed decode mid-mix must not leave earlier layers playing/);
   assert.match(page, /stopSources\(\);\r?\n\s*setPlaying\(false\);/);
-  assert.match(page, /playMix\(\{ keepSnapshot = false \} = \{\}\)/);
+  assert.match(page, /playMix\(\{ keepSnapshot = false, mutedOverride, soloedOverride \} = \{\}\)/);
   assert.match(page, /void playMix\(\{ keepSnapshot: true \}\)/);
   assert.match(page, /engine\.tone\.source\.stop\(\)/);
 });

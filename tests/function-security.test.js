@@ -90,6 +90,15 @@ const MUTATING_DEFINER_FUNCTIONS = new Set([
   "public.ifund_store_provider_connection_v2",
   "public.ifund_store_provider_connection_v3",
   "public.ifund_disconnect_provider",
+  // Publish receipts + agent post drafts (migration 20261128180000):
+  // claim/complete are service-role-only and record only the caller's own
+  // publish attempts (owner-scoped by operation_id, no financial authority);
+  // submit_post_draft derives the caller from auth.uid(), requires an active
+  // account and an owned campaign, and enforces the member's share choice
+  // server-side. Posting itself happens only through the worker, never here.
+  "public.ifund_publish_claim",
+  "public.ifund_publish_complete",
+  "public.ifund_submit_post_draft",
   // Atomic, authenticated and rate-capped free image quota from the separately tested pending migration.
   "public.ifund_ai_image_consume_free_quota",
   // Existing privileged mutations discovered by the repository-wide definer scan.
@@ -299,6 +308,22 @@ const MUTATING_DEFINER_FUNCTIONS = new Set([
   "public.ifund_disaster_authorize",
   "public.ifund_disaster_checkin_answer",
   "public.ifund_disaster_revoke_relief",
+  // Live-RPC reconciliation (migration 20261202010000, 2026-12-02): both
+  // functions are live-verified production definitions, not new behaviour.
+  // ifund_device_rate_limit is the atomic fixed-window limiter for the
+  // geocode/media/document workers: it writes only its own rate-limit
+  // bucket row (key/window_start/count), rejects non-SHA-256 bucket hashes
+  // and out-of-range limits/windows, pins search_path, and EXECUTE is
+  // revoked from public/anon/authenticated and granted to service_role
+  // ONLY. tests/live-rpc-reconciliation-db.test.js covers the limit,
+  // rejection and window-reset paths.
+  // ifund_create_auth_profile is the AFTER INSERT trigger function on
+  // auth.users: it inserts only the new user's own profile row
+  // (ON CONFLICT DO NOTHING, lifecycle_provenance 'supabase_auth_signup')
+  // and EXECUTE is granted to supabase_auth_admin only. The trigger wiring
+  // is covered by the same test.
+  "public.ifund_device_rate_limit",
+  "public.ifund_create_auth_profile",
 ]);
 
 /** Every create [or replace] function header, with its body terminator. */

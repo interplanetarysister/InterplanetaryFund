@@ -1,0 +1,187 @@
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { authClient } from "@/api/auth";
+import { fetchPublishReadiness, listPublishTargets, publishPost } from "@/lib/publishClient";
+
+// Manual posting to a connected platform. This is the member's own explicit
+// action: nothing is posted until they press "Post now", and every post is
+// recorded in the publish receipts. Only Facebook Pages is publishable in
+// this version; other providers stay unavailable until their adapter and
+// credentials exist. A saved public page link is never presented as a
+// secure connection here — only verified OAuth rows count.
+const BUTTON = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40";
+const PRIMARY = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40";
+const INPUT = "min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm";
+const PUBLISHABLE = [{ id: "facebook_pages", name: "Facebook Pages" }];
+const MAX_TEXT = 2000;
+
+function postUrlFor(providerPostId) {
+  const match = /^(\d+)_(\d+)$/.exec(providerPostId || "");
+  return match ? "https://www.facebook.com/" + match[1] + "/posts/" + match[2] : null;
+}
+
+export default function PublishComposer({ connected = [], providerReady = {}, campaigns = [], user = null }) {
+  const publishable = PUBLISHABLE.filter((platform) =>
+    connected.some((row) => row.provider === platform.id));
+  const [provider, setProvider] = useState("facebook_pages");
+  const [ready, setReady] = useState(null);
+  const [targets, setTargets] = useState([]);
+  const [targetId, setTargetId] = useState("");
+  const [text, setText] = useState("");
+  const [link, setLink] = useState("");
+  const [campaignId, setCampaignId] = useState("");
+  const [receipts, setReceipts] = useState(null);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [postedUrl, setPostedUrl] = useState("");
+  const busyLock = useRef(false);
+
+  const selectedReady = ready?.providers?.[provider] === true;
+  const selectedConnected = publishable.some((platform) => platform.id === provider);
+
+  useEffect(() => {
+    let active = true;
+    setReady(null); setTargets([]); setTargetId(""); setReceipts(null);
+    if (!user?.id) return () => { active = false; };
+    (async () => {
+      try {
+        const payload = await fetchPublishReadiness();
+        if (!active) return;
+        setReady(payload);
+      } catch {
+        if (active) setReady({ enabled: false, providers: {} });
+      }
+      try {
+        const { data, error: issue } = await authClient().rpc("ifund_my_publish_receipts");
+        if (active && !issue && Array.isArray(data)) setReceipts(data);
+      } catch {
+        if (active) setReceipts(null);
+      }
+    })();
+    return () => { active = false; };
+  }, [user?.id]);
+
+  useEffect(() => {
+    let active = true;
+    setTargets([]); setTargetId(""); setError("");
+    if (!user?.id || !selectedReady || !selectedConnected) return () => { active = false; };
+    (async () => {
+      try {
+        const list = await listPublishTargets(provider);
+        if (!active) return;
+        setTargets(list);
+        if (list.length === 1) setTargetId(list[0].id);
+      } catch (cause) {
+        if (active) setError(cause.message || "Posting targets could not be loaded.");
+      }
+    })();
+    return () => { active = false; };
+  }, [user?.id, provider, selectedReady, selectedConnected]);
+
+  async function postNow(event) {
+    event.preventDefault();
+    if (!user?.id || busyLock.current || !targetId || !text.trim()) return;
+    busyLock.current = true; setBusy("post"); setError(""); setNotice(""); setPostedUrl("");
+    try {
+      const payload = await publishPost({
+        provider,
+        target_id: targetId,
+        text: text.trim(),
+        link: link.trim() || null,
+        campaign_id: campaignId || null,
+      });
+      setPostedUrl(payload.post_url || postUrlFor(payload.provider_post_id) || "");
+      setNotice("Posted to " + (PUBLISHABLE.find((p) => p.id === provider)?.name || provider) + ".");
+      setText(""); setLink(""); setCampaignId("");
+      try {
+        const { data, error: issue } = await authClient().rpc("ifund_my_publish_receipts");
+        if (!issue && Array.isArray(data)) setReceipts(data);
+      } catch { /* history is best-effort; the post itself succeeded */ }
+    } catch (cause) {
+      setError(cause.message || "This post could not be published.");
+    } finally {
+      busyLock.current = false; setBusy("");
+    }
+  }
+
+  return <section className="space-y-4 rounded-2xl border border-border bg-card p-5" aria-label="Post to a connected platform">
+    <h2 className="text-xl font-semibold">Post to a connected platform</h2>
+    <p className="text-sm text-muted-foreground">
+      Write a post and publish it to one of your connected Pages right now. Posting here publishes
+      immediately — nothing is posted until you press Post now. Agent drafts appear in your review
+      queue instead, and only when you asked an agent to prepare them.
+    </p>
+    {!user && <p className="text-sm text-muted-foreground">
+      <Link className="text-primary underline" to="/login?returnTo=%2Fconnections">Sign in to iFund</Link> to post from a connected account.
+    </p>}
+    {user && ready && ready.enabled !== true && <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-900 dark:text-amber-200">
+      Posting from iFund isn&apos;t enabled yet. Connect a platform above; when posting is switched on for your account, this composer becomes available.
+    </p>}
+    {user && ready?.enabled === true && publishable.length === 0 && <p role="status" className="rounded-xl border border-border p-3 text-sm text-muted-foreground">
+      No connected platform can post yet. Connect Facebook Pages above — it is the first platform
+      with posting wired in. Saved public page links do not count as a connection for posting.
+    </p>}
+    {user && ready?.enabled === true && publishable.length > 0 && <>
+      <label className="block space-y-2 text-sm font-medium">Post from
+        <select className={INPUT} value={provider} onChange={(event) => setProvider(event.target.value)}>
+          {publishable.map((platform) => <option key={platform.id} value={platform.id}>{platform.name}</option>)}
+        </select>
+      </label>
+      {!selectedReady && <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-900 dark:text-amber-200">
+        Facebook Pages posting isn&apos;t set up yet. IFund still needs to register its app and connect it here.
+      </p>}
+      {selectedReady && <>
+        <label className="block space-y-2 text-sm font-medium">Choose the Page to post to
+          <select className={INPUT} value={targetId} disabled={targets.length === 0}
+            onChange={(event) => setTargetId(event.target.value)}>
+            <option value="">{targets.length === 0 ? "No Pages available" : "Choose a Page…"}</option>
+            {targets.map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}
+          </select>
+        </label>
+        {targets.length === 0 && !error && <p className="text-sm text-muted-foreground">No Pages with posting access were found on this account.</p>}
+        <form className="space-y-3" onSubmit={postNow}>
+          <label className="block space-y-2 text-sm font-medium">Post text
+            <textarea className="w-full rounded-xl border border-input bg-background p-3 text-sm" rows={4} maxLength={MAX_TEXT}
+              value={text} onChange={(event) => setText(event.target.value)}
+              placeholder="Share your campaign update…" aria-describedby="publish-char-count" />
+          </label>
+          <p id="publish-char-count" className="text-xs text-muted-foreground">{text.length} / {MAX_TEXT} characters</p>
+          <label className="block space-y-2 text-sm font-medium">Link to share (optional)
+            <input type="url" className={INPUT} value={link} maxLength={2000}
+              onChange={(event) => setLink(event.target.value)} placeholder="https://interplanetaryfund.com/campaign/…" />
+          </label>
+          <label className="block space-y-2 text-sm font-medium">Pair with an iFund campaign (optional)
+            <select className={INPUT} value={campaignId} onChange={(event) => setCampaignId(event.target.value)}>
+              <option value="">No campaign</option>
+              {campaigns.map((item) => <option key={item.id} value={item.id}>{item.title || "Untitled campaign"}</option>)}
+            </select>
+          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="submit" disabled={Boolean(busy) || !targetId || !text.trim()} className={PRIMARY}>
+              {busy === "post" ? "Posting…" : "Post now"}
+            </button>
+            <span className="text-xs text-muted-foreground">This publishes to the Page you chose.</span>
+          </div>
+        </form>
+      </>}
+    </>}
+    {notice && <p role="status" className="rounded-xl border border-emerald-500/30 p-3 text-sm text-emerald-700 dark:text-emerald-300">
+      {notice} {postedUrl && <a className="underline" href={postedUrl} target="_blank" rel="noopener noreferrer">View the post</a>}
+    </p>}
+    {error && <p role="alert" className="rounded-xl border border-destructive/30 p-3 text-sm text-destructive">{error}</p>}
+    {Array.isArray(receipts) && receipts.length > 0 && <div className="space-y-2">
+      <h3 className="font-semibold">Recent posts from iFund</h3>
+      <ol className="space-y-2">{receipts.slice(0, 5).map((receipt) => {
+        const url = postUrlFor(receipt.provider_post_id);
+        return <li key={receipt.operation_id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2 text-sm">
+          <span>{receipt.provider === "facebook_pages" ? "Facebook Pages" : receipt.provider} · {receipt.status}</span>
+          <span className="flex items-center gap-3">
+            {url && receipt.status === "posted" && <a className="text-primary underline" href={url} target="_blank" rel="noopener noreferrer">View post</a>}
+            <time className="text-xs text-muted-foreground" dateTime={receipt.created_at}>{new Date(receipt.created_at).toLocaleDateString()}</time>
+          </span>
+        </li>;
+      })}</ol>
+    </div>}
+  </section>;
+}

@@ -163,7 +163,16 @@ is a pilot-scale route, with the shared allowance gating demand).
 4. Run the agent-side runner: poll `GET /api/ai/videos/concierge/pending`
    with the secret header, generate each brief, and return the video
    (or a failure reason) per job. One runner at a time; completion is
-   idempotent, so a re-return after a dropped connection is safe.
+   idempotent, so a re-return after a dropped connection is safe. The
+   runner is `scripts/concierge-pickup.mjs` (`pending` / `complete` /
+   `fail` / `watch`); the full operator loop, including the free way to
+   make the videos (Google Flow, 50 free credits/day) and the
+   troubleshooting table, is `docs/operations/VIDEO_CONCIERGE_RUNBOOK.md`.
+   The queue is capped at 20 pending: a 21st submit is refused with
+   `concierge_queue_full` before any allowance is reserved, and the
+   status endpoint reports `concierge_queue: { pending, limit }` while
+   the concierge is active so the Studio can show the member's place
+   in line.
 5. Deploy through the normal authorized release, then run the frontend
    acceptance pass as a signed-in entitled member (queue a video for a
    real campaign, watch it land in Saved media, attach and play it).

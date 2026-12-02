@@ -56,13 +56,15 @@ export async function authenticatedUser(request, env, fetcher = fetch) {
 export async function authenticatedAdminUser(request, env, fetcher = fetch) {
   const account = await authenticatedUser(request, env, fetcher);
   if (!account) return null;
+  // No redirect option: live 2026-11-30 evidence shows redirect:"manual"
+  // on Supabase calls returns a redirect as the response and fails the
+  // check, while identical calls without it succeed from this runtime.
   const verified = await fetcher(
     env.SUPABASE_URL + '/rest/v1/rpc/ifund_current_user_is_verified_admin',
     {
       method: 'POST',
       headers: { ...providerHeaders(env, account.jwt), 'Content-Type': 'application/json' },
       body: '{}',
-      redirect: 'manual',
       signal: AbortSignal.timeout(10000),
     },
   );

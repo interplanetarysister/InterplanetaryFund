@@ -713,6 +713,13 @@
     radial-gradient(70rem 34rem at 100% -10%, rgb(99 102 241 / .08), transparent 62%),
     radial-gradient(54rem 28rem at -10% 30%, rgb(34 211 238 / .06), transparent 60%);
 }
+/* Light theme: strengthen the page washes slightly so the light background
+   reads as designed, not flat. Dark keeps the .08/.06 washes above. */
+html:not(.dark) .ifund-experience {
+  background-image:
+    radial-gradient(70rem 34rem at 100% -10%, rgb(99 102 241 / .11), transparent 62%),
+    radial-gradient(54rem 28rem at -10% 30%, rgb(34 211 238 / .09), transparent 60%);
+}
 .ifund-experience :where(input, textarea, select, [role="combobox"]) {
   border-radius: 1rem;
   min-height: 2.75rem;
@@ -933,7 +940,7 @@ html:not(.dark) .campaign-quest :where([class~="text-cyan-300"], [class~="text-c
   color: #3658a3 !important;
   -webkit-text-fill-color: #3658a3 !important;
 }
-html:not(.dark) .campaign-quest :where([class~="bg-slate-950/45"], [class~="bg-slate-950/55"], [class~="bg-slate-950/35"], [class~="bg-slate-950/70"]) {
+html:not(.dark) .campaign-quest :where([class~="bg-slate-950"], [class~="bg-slate-950/45"], [class~="bg-slate-950/55"], [class~="bg-slate-950/35"], [class~="bg-slate-950/70"]) {
   background-color: #f1f6ff !important;
   border-color: #c9d9ee !important;
 }

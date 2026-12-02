@@ -699,6 +699,20 @@ const failRequest = (id, reason, headers = {}) =>
     body: JSON.stringify(reason === undefined ? {} : { reason }),
   });
 
+// Distinct queued-job references for the queue-cap tests: valid UUIDs
+// that never collide with the shared REQUEST_ID fixtures above.
+const queueRequestId = (n) =>
+  "77777777-7777-4777-8777-" + String(n).padStart(12, "0");
+
+async function seedConciergeQueue(service, env, count) {
+  for (let n = 1; n <= count; n += 1) {
+    const submitted = await routeVideoGeneration(
+      generateRequest({ prompt: PROMPT, request_id: queueRequestId(n), goal_title: GOAL_TITLE }),
+      env, service.fetcher);
+    assert.equal(submitted.status, 202);
+  }
+}
+
 test("concierge is selected only by the explicit switch and needs its pickup secret, not the AI binding", () => {
   assert.equal(videoProviderId({ IFUND_VIDEO_PROVIDER: "executive-concierge" }), CONCIERGE_PROVIDER_ID);
   // The short value from the owner's direction selects it too — an
@@ -919,6 +933,74 @@ test("pickup lists only queued concierge jobs, with briefs and output constraint
   assert.equal(second.campaign_id, null);
   assert.match(second.brief, /Goal or plan this video promotes/);
   assert.ok(second.brief.includes(PROMPT));
+});
+
+test("concierge queue cap: the 21st submit is refused before reserving allowance", async () => {
+  const service = fakeServices();
+  const env = conciergeEnv(fakeBucket());
+  await seedConciergeQueue(service, env, 20);
+  assert.equal(service.jobs.size, 20);
+  assert.equal(service.state.reserveKinds.length, 20);
+
+  const refused = await routeVideoGeneration(
+    generateRequest({ prompt: PROMPT, request_id: queueRequestId(21), goal_title: GOAL_TITLE }),
+    env, service.fetcher);
+  assert.equal(refused.status, 429);
+  const body = await refused.json();
+  assert.equal(body.code, "concierge_queue_full");
+  assert.match(body.error, /queue is full/);
+  assert.equal(service.jobs.size, 20);
+  // Nothing was reserved for the refused request.
+  assert.equal(service.state.reserveKinds.length, 20);
+});
+
+test("concierge resubmit of a queued job returns it even when the queue is full", async () => {
+  const service = fakeServices();
+  const env = conciergeEnv(fakeBucket());
+  await seedConciergeQueue(service, env, 20);
+  const again = await routeVideoGeneration(
+    generateRequest({ prompt: PROMPT, request_id: queueRequestId(1), goal_title: GOAL_TITLE }),
+    env, service.fetcher);
+  assert.equal(again.status, 200);
+  assert.equal((await again.json()).job.state, "awaiting_concierge");
+  assert.equal(service.jobs.size, 20);
+  assert.equal(service.state.reserveKinds.length, 20);
+});
+
+test("concierge queue drains: completing one job frees a slot for the next submit", async () => {
+  const service = fakeServices();
+  const env = conciergeEnv(fakeBucket());
+  await seedConciergeQueue(service, env, 20);
+  const completed = await routeVideoGeneration(
+    completeRequest(queueRequestId(1), mp4Bytes()), env, service.fetcher);
+  assert.equal((await completed.json()).job.state, "completed");
+  const next = await routeVideoGeneration(
+    generateRequest({ prompt: PROMPT, request_id: queueRequestId(21), goal_title: GOAL_TITLE }),
+    env, service.fetcher);
+  assert.equal(next.status, 202);
+  assert.equal((await next.json()).job.state, "awaiting_concierge");
+});
+
+test("status reports the concierge queue depth while the concierge is active", async () => {
+  const service = fakeServices();
+  const env = conciergeEnv(fakeBucket());
+  await seedConciergeQueue(service, env, 3);
+  const status = await routeVideoGeneration(
+    new Request(API + "/api/ai/videos/status"), env, service.fetcher);
+  const body = await status.json();
+  assert.equal(body.videoGeneration, "enabled");
+  assert.equal(body.provider, "executive-concierge");
+  assert.deepEqual(body.concierge_queue, { pending: 3, limit: 20 });
+});
+
+test("status reports no concierge queue while video is not configured", async () => {
+  const service = fakeServices();
+  const status = await routeVideoGeneration(
+    new Request(API + "/api/ai/videos/status"),
+    { ...conciergeEnv(fakeBucket()), IFUND_VIDEO_AI_ENABLED: "off" }, service.fetcher);
+  const body = await status.json();
+  assert.equal(body.videoGeneration, "not_configured");
+  assert.equal(body.concierge_queue, undefined);
 });
 
 test("concierge lifecycle: pickup, return bytes, verified storage, allowance completed exactly once", async () => {

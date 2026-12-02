@@ -40,7 +40,7 @@ import { linkCampaignToMission, loadMission } from "@/api/missions";
 export default function CreateCampaign() {
   const [params] = useSearchParams();
   const draftId = params.get("draft");
-  if (!draftId && params.get("manual") !== "1" && !params.has("mission") && import.meta.env.VITE_IFUND_WHAT_IF_ENABLED === "enabled")
+  if (!draftId && params.get("manual") !== "1" && !params.has("mission"))
     return <Navigate to="/what-if" replace />;
   return <NewCampaign draftId={draftId} />;
 }
@@ -55,8 +55,10 @@ function NewCampaign({ draftId = null }) {
   // only the explicit guest-to-first-owner handoff in scoped browser storage.
   const composer=<CampaignComposer key={(draftId || "new") + ":" + (ownerId || "guest")} ownerId={ownerId} memberAccess={Boolean(draftId)} />;
   // Confirmed members can accept the current agreement before their first save.
-  // Guest drafting remains available; private saved drafts always require access.
-  return ownerId || draftId ? <MemberAccess><CampaignEntry key={(ownerId||"guest")+":"+(draftId||"new")} ownerId={ownerId} draftId={draftId}>{composer}</CampaignEntry></MemberAccess> : composer;
+  // Creation requires an account (owner decision 2026-12-01): guests are
+  // sent to the login screen by MemberAccess, with returnTo bringing them
+  // back to this composer after sign-in.
+  return <MemberAccess><CampaignEntry key={(ownerId||"guest")+":"+(draftId||"new")} ownerId={ownerId} draftId={draftId}>{composer}</CampaignEntry></MemberAccess>;
 }
 
 function CampaignEntry({ownerId,draftId,children}){
@@ -578,10 +580,25 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
   }
   async function advanceWizard(next){
     if(disabled||saveLock.current||!Number.isInteger(next)||next<0||next>2)return;
-    if(form.title.trim()&&(ownerId||next>step)){
-      wizardSaveStep.current=next;
-      try{if(await save("draft")){if(alive.current)setWizard(previous=>({...previous,draft_step:next}));}}
-      finally{wizardSaveStep.current=null;}
+    // A step transition persists the draft to the account whenever there is
+    // content to keep. A missing title must not silently drop the work into
+    // browser-only storage: the provisional title is the first sentence of
+    // the user's own "what are we making possible" answer — the same
+    // derivation the homepage prompt already uses — and it stays editable
+    // in the title field afterwards. With neither a title nor details there
+    // is nothing to save, so the browser snapshot is enough. Guests keep
+    // the browser-only save, exactly as before. Continue never publishes:
+    // the status saved here is always "draft".
+    const derivedTitle = !form.title.trim() && draftDetails.trim()
+      ? draftDetails.trim().split(/[.!?\n]/u)[0].trim().slice(0, TITLE_MAX) : "";
+    const effectiveForm = derivedTitle ? { ...form, title: derivedTitle } : form;
+    const accountSave = ownerId && (form.title.trim() || derivedTitle);
+    const guestSave = !ownerId && next > step && (form.title.trim() || derivedTitle);
+    if (accountSave || guestSave) {
+      if (derivedTitle) setForm(previous => previous.title.trim() ? previous : { ...previous, title: derivedTitle });
+      wizardSaveStep.current = next;
+      try { if (await save("draft", effectiveForm)) { if (alive.current) setWizard(previous => ({ ...previous, draft_step: next })); } }
+      finally { wizardSaveStep.current = null; }
       return;
     }
     try{
@@ -615,8 +632,12 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
       if (alive.current) setCoverUploading(false);
     }
   }
-  async function save(status) {
+  async function save(status, formOverride) {
     if (saveLock.current || disabled) return;
+    // Step transitions may pass the form with a provisional title derived
+    // from the user's own words (see advanceWizard). Every other caller
+    // passes nothing and the live form is used unchanged.
+    const activeForm = formOverride ?? form;
     saveLock.current = true;
     // Keep the last confirmed server receipt while retrying a save. Clearing it
     // here would briefly re-enable the browser autosave effect and recreate a
@@ -628,7 +649,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
         client = authClient();
         const result = await client.auth.getUser();
         if (!result.error) user = result.data?.user;
-      } catch { /* Guest editor remains available without an account. */ }
+      } catch { /* The composer is account-gated; a failed verification here leaves the user unset and the save below reports it. */ }
       if (!user?.id || user.is_anonymous === true || !user.email_confirmed_at) {
         // A failed auth refresh in a previously verified editor must NOT
         // silently downgrade an account-owned draft into the guest slot.
@@ -637,11 +658,11 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
           return;
         }
         if (status === "active") {
-          setError("Publishing requires a secure account with a verified owner ID. Your draft remains in this browser; you can continue without verifying your identity, but public publishing is not available in browser-only mode.");
+          setError("Publishing requires a secure account with a verified owner ID. Sign in to save this draft to your account — unsaved changes stay in this browser until you sign in.");
           return;
         }
         try {
-          const stored = rememberBrowserCampaign(sessionStorage, null, form, { writingPath, details: draftDetails, beneficiary: draftBeneficiary, need: draftNeed }, { allowBlankOverwrite: userEditedDraft.current });
+          const stored = rememberBrowserCampaign(sessionStorage, null, activeForm, { writingPath, details: draftDetails, beneficiary: draftBeneficiary, need: draftNeed }, { allowBlankOverwrite: userEditedDraft.current });
           const wizardStored=rememberWizard(sessionStorage,null,null,wizardSnapshot(wizardSaveStep.current??step));
           setBrowserSaved(stored&&wizardStored);
           if (!stored||!wizardStored) setError("A draft from another account is stored in this tab. Your changes were not saved. Copy your work before switching accounts or tabs.");
@@ -655,13 +676,13 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
         setError("Your account changed while editing. Copy any unsaved changes, then reload the campaign editor before saving.");
         return;
       }
-      const problems = validateCampaignForm(form, { publish: status === "active" });
+      const problems = validateCampaignForm(activeForm, { publish: status === "active" });
       if (problems.length) { setError(problems[0]); return; }
       const scope=ownerScope.current;
       if(!scope)throw Error("Your account could not be verified. Reload before saving.");
       scope.assertActive();
       const setupToSave=wizardSnapshot(wizardSaveStep.current??step);
-      const data = await saveOwnerCampaign(client, form, { id: campaignId.current, status:"draft", expectedStatus: "draft", scope });
+      const data = await saveOwnerCampaign(client, activeForm, { id: campaignId.current, status:"draft", expectedStatus: "draft", scope });
       // Set the receipt before routing so another click cannot insert a second
       // campaign while React is committing the new URL.
       scope.assertActive();
@@ -675,7 +696,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
         try { await linkCampaignToMission(client,missionSourceId,data.id); }
         catch (cause) { missionLinkIssue = cause?.message || "The Mission link could not be confirmed."; }
       }
-      if(status==="active")await saveOwnerCampaign(client,form,{id:data.id,status:"active",expectedStatus:"draft",scope});
+      if(status==="active")await saveOwnerCampaign(client,activeForm,{id:data.id,status:"active",expectedStatus:"draft",scope});
       if(!alive.current)return false;
       setSavedStatus(status);setProgressNotice(missionLinkIssue
         ? "Campaign saved, but its Mission association needs attention: "+missionLinkIssue
@@ -743,7 +764,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
         {wizardError&&<p role="alert" className="text-sm text-amber-200">{wizardError}</p>}
         {progressNotice&&<p role="status" className="text-xs text-slate-300">{progressNotice}</p>}
         {!storageReadable&&<div role="alert" className="space-y-2 text-sm"><p>Browser storage is unavailable. Saving is paused to protect your work.</p><button type="button" className={btn} onClick={retryStorageRead}>Retry storage</button></div>}
-        {guestDecisionPending&&<div role="region" aria-label="Guest draft transfer" className="space-y-2 text-sm"><p>A guest draft was found on this device. Import only your own work; existing account drafts will not be overwritten.</p><div className="flex gap-2"><button type="button" className={btn} onClick={()=>decideGuestDraft(true)}>Import</button><button type="button" className={btn} onClick={()=>decideGuestDraft(false)}>Keep separate</button></div></div>}
+        {guestDecisionPending&&<div role="region" aria-label="Draft transfer" className="space-y-2 text-sm"><p>A draft made before sign-in was required was found on this device. Import only your own work; existing account drafts will not be overwritten.</p><div className="flex gap-2"><button type="button" className={btn} onClick={()=>decideGuestDraft(true)}>Import</button><button type="button" className={btn} onClick={()=>decideGuestDraft(false)}>Keep separate</button></div></div>}
         {guestImportMessage&&<div aria-live="polite" className="text-sm"><p>{guestImportMessage}</p>{guestCopyRetained && <button type="button" disabled={disabled||!ownerId} className={btn} onClick={retryGuestCopyCleanup}>Retry cleanup</button>}</div>}
         {loadingDraft && <p role="status">Loading draft…</p>}
         {draftLoadError&&<p role="alert" className="text-sm text-amber-200">{draftLoadError} <Link to="/campaigns" className="underline">My campaigns</Link></p>}
@@ -838,6 +859,8 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
           <button type="button" className={btn} disabled={disabled||step===0} onClick={()=>next(step-1)}>Back</button>
           {step<2&&<button type="button" className={btn} disabled={disabled} onClick={()=>save("draft")}>Save draft</button>}
           {step<2&&<button type="button" className={primary} disabled={disabled} onClick={()=>next(step+1)}>Continue</button>}
+          {step===2&&<button type="button" className={btn} disabled={disabled} onClick={()=>setWizard(previous=>({...previous,draft_step:0}))}>Edit</button>}
+          {step===2&&<button type="button" className={btn} disabled={disabled} onClick={()=>save("draft")}>Save draft</button>}
           {step===2&&<button type="button" onClick={() => save("active")} className={primary+" flex-1"} disabled={disabled||!readiness.ready} aria-describedby="campaign-publish-readiness">{busy==="active"?"Publishing…":"Publish campaign"}</button>}
         </footer>
       </div>

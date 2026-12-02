@@ -22,8 +22,11 @@ export async function onRequestGet({request,env}){
   const select="object_key,owner_id,content_type,byte_count,object_sha256,created_at";
   const query="?select="+select+"&owner_id=eq."+owner+"&deleted_at=is.null"+
    "&order=created_at.desc&limit=50&offset="+offset;
+  // No redirect option: live 2026-11-30 evidence shows redirect:"error"
+  // makes this Supabase fetch throw inside the Pages runtime, while
+  // identical calls without it succeed. The bounded timeout stays.
   const response=await fetch(env.SUPABASE_URL+"/rest/v1/ifund_public_cover_objects"+query,{
-    headers,redirect:"error",signal:AbortSignal.timeout(12000)
+    headers,signal:AbortSignal.timeout(12000)
   });
   if(!response.ok)return json(503,{error:"Stored cover inventory is unavailable."});
   const rows=await response.json();

@@ -610,6 +610,23 @@ async function readJob(env, fetcher, actor, requestId) {  const rows = await sup
   return rows.length === 1 ? rows[0] : null;
 }
 
+// Concierge queue depth: how many jobs are parked awaiting pickup.
+// Used by the submit-time cap and by the status endpoint so the Studio
+// can show an honest queue position. The pickup list itself is capped
+// at the same limit, so the depth query reads one row past it.
+export async function conciergeQueueDepth(env, fetcher) {
+  const rows = await supabase(env, fetcher,
+    JOBS + '?select=request_id&provider=eq.' + CONCIERGE_PROVIDER_ID +
+    '&state=eq.awaiting_concierge&limit=' + (CONCIERGE_PENDING_LIMIT + 1),
+    { admin: true });
+  if (!Array.isArray(rows)) fail(503, 'Video generation queue could not be verified.');
+  return rows.length;
+}
+
+export const CONCIERGE_QUEUE_FULL_MESSAGE =
+  'The video queue is full right now — 20 videos are waiting for the concierge. ' +
+  'Try again once the queue clears; this request was not counted against your AI creations.';
+
 async function patchJob(env, fetcher, actor, requestId, fields, filter = '') {
   const rows = await supabase(env, fetcher,
     JOBS + '?owner_id=eq.' + actor.id + '&request_id=eq.' + requestId + filter +
@@ -647,6 +664,17 @@ async function submitJob(request, env, fetcher) {
   }
 
   let receipt;
+  // Concierge queue cap (max 20 pending): the pickup list only ever
+  // shows 20, so a 21st job would wait behind a queue the runner never
+  // sees. Refuse before any allowance is reserved. A resubmit of a job
+  // that is already queued returns that job instead of counting twice.
+  if (providerId === CONCIERGE_PROVIDER_ID) {
+    const queued = await readJob(env, fetcher, actor, input.requestId);
+    if (queued) return response(200, { job: publicJob(queued) });
+    if (await conciergeQueueDepth(env, fetcher) >= CONCIERGE_PENDING_LIMIT)
+      return response(429, { error: CONCIERGE_QUEUE_FULL_MESSAGE, code: 'concierge_queue_full' });
+  }
+
   try {
     receipt = await reserveTrialContent(env, actor.jwt, 'video', input.requestId, fetcher);
   } catch {
@@ -1073,6 +1101,16 @@ export async function routeVideoGeneration(request, env, fetcher = fetch) {
       // Pilot visibility: while the Model Studio pilot runs, the status
       // reports the free-quota burn per active model so the remaining
       // capacity is visible before it runs out.
+      // Concierge queue visibility: while the concierge is the active
+      // provider, the status reports how many videos are waiting for
+      // pickup, so the Studio can show an honest queue position instead
+      // of a silent wait.
+      if (body.videoGeneration === 'enabled' && providerId === CONCIERGE_PROVIDER_ID) {
+        body.concierge_queue = {
+          pending: await conciergeQueueDepth(env, fetcher),
+          limit: CONCIERGE_PENDING_LIMIT,
+        };
+      }
       if (body.videoGeneration === 'enabled' && providerId === MODEL_STUDIO_PROVIDER_ID &&
           env.IFUND_VIDEO_ALLOW_PAID_MODELS !== 'enabled') {
         const models = [...new Set([body.model, body.imageModel])];
