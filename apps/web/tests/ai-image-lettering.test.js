@@ -156,6 +156,7 @@ test("persistent misspelling yields no image and no finalized allowance", async 
   const json = await result.json();
   assert.equal(json.image_base64, undefined, "a misspelled image is never presented as finished");
   assert.match(json.error, /misspelled lettering/i);
+  assert.match(json.error, /RECOVR/, "the refusal names the lettering the model actually painted");
   assert.equal(generations.length, MAX_IMAGE_GENERATIONS, "regeneration is bounded");
   assert.equal(completions(service.calls), 0,
     "a generation the member never received must not be finalized against their allowance");

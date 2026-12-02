@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { authClient } from "@/api/auth";
 import { safeReturnTo } from "@/lib/safeReturnTo";
 import { payoutIdentity } from "@/lib/guestAccess";
@@ -146,8 +146,6 @@ export default function MemberAccess({ children }) {
     }
   }
   const requested = location.pathname + location.search + location.hash;
-  const loginTarget =
-    "/register?returnTo=" + encodeURIComponent(safeReturnTo(requested));
   if (state.phase === "ready")
     return <Fragment key={state.user.id}>{children}</Fragment>;
   if (state.phase === "loading")
@@ -156,16 +154,16 @@ export default function MemberAccess({ children }) {
         Verifying account access…
       </main>
     );
+  // Creation and other account actions send guests to the login screen:
+  // the login page links on to registration, and returnTo brings the
+  // member back to the action they started. (Owner decision 2026-12-01:
+  // account holders only; the old inline "register to create" panel is gone.)
   if (state.phase === "login")
     return (
-      <main className="mx-auto max-w-2xl space-y-4 p-8">
-        <h1 className="text-2xl font-semibold">Register an email account to create content</h1>
-        <p>Anonymous visitors can browse freely. Creating campaigns, posting, or saving private account content requires confirmed email signup. Two-factor authentication is not required here; it is requested before the first withdrawal.</p>
-        <div className="flex flex-wrap gap-4">
-          <Link to={loginTarget} className="underline">Create an email account</Link>
-          <Link to={"/login?returnTo=" + encodeURIComponent(safeReturnTo(requested))} className="underline">Sign in</Link>
-        </div>
-      </main>
+      <Navigate
+        to={"/login?returnTo=" + encodeURIComponent(safeReturnTo(requested))}
+        replace
+      />
     );
   if (state.phase === "error")
     return (

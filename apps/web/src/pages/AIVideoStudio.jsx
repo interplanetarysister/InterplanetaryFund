@@ -4,6 +4,8 @@ import { listMyMedia, downloadMyMedia } from "@/api/memberMedia";
 import { listOwnerCampaigns } from "@/api/ownerCampaigns";
 import PremiumOpportunity from "@/components/subscriptions/PremiumOpportunity";
 import TrialCreationBalance from "@/components/subscriptions/TrialCreationBalance";
+import VideoWithSoundtrack from "@/components/media/VideoWithSoundtrack";
+import SoundtrackPicker from "@/components/media/SoundtrackPicker";
 
 const field = "mt-2 w-full min-h-11 rounded-xl border border-input bg-background px-4 py-2";
 const button = "ifund-interactive min-h-11 rounded-xl border border-border px-4 py-2 font-semibold disabled:opacity-60";
@@ -71,7 +73,7 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
         setProvider(typeof data?.provider === "string" ? data.provider : null);
         if (Array.isArray(data?.pilot)) setPilot({ entries: data.pilot, expiresAt: data.pilot_expires_at || null });
       } })
-      .catch(() => { if (mounted.current) setAvailability("not_configured"); });
+      .catch(() => { if (mounted.current) setAvailability("unreachable"); });
     // Every video is anchored to a subject: offer the member's own
     // campaigns as that subject. A load failure simply leaves the picker
     // empty — the member can still name a goal or plan as the subject,
@@ -253,17 +255,9 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
         <p className="text-sm text-muted-foreground">
           {availability === "checking"
             ? "Checking whether video generation is enabled on this deployment…"
-            : provider === "executive-concierge"
-              ? <>Video generation is wired to the executive concierge — an outside agent
-                who prepares a video from your campaign's own story and your direction — but it is
-                not enabled on this deployment yet. This Studio does not pretend to generate a video meanwhile. Upload a video you already have in
-                the Editor tab to frame it, adjust how it looks, and download a frame still.</>
-              : <>Video generation is wired to the Alibaba Wan video models — the flagship open
-              video family, reachable through the platform's AI provider — but it is
-              not enabled on this deployment yet. Video models are billed per generated
-              second rather than from the free daily allowance, so it stays off until the owner enables it;
-              this Studio does not pretend to generate a video meanwhile. Upload a video you already have in
-              the Editor tab to frame it, adjust how it looks, and download a frame still.</>}
+            : availability === "unreachable"
+              ? <>Video generation status couldn&apos;t be reached. Check your connection and refresh — video generation is normally available on this deployment. Upload a video you already have in the Editor tab to frame it, adjust how it looks, and download a frame still.</>
+              : <>Video generation is turned off on this deployment. This Studio does not pretend to generate a video meanwhile. Upload a video you already have in the Editor tab to frame it, adjust how it looks, and download a frame still.</>}
         </p>
       </section>
     );
@@ -419,7 +413,7 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
       {message && <p role="status" className="ifund-feedback-success">{message}</p>}
       {previewUrl && (
         <div className="space-y-3">
-          <video src={previewUrl} controls playsInline className="max-h-[550px] w-full rounded-xl" />
+          <VideoWithSoundtrack videoSrc={previewUrl} videoMediaId={job?.media_id} label="Generated video preview" />
           <p role="status" className="text-sm text-muted-foreground">Saved to private media library.</p>
           <div className="flex flex-wrap gap-3">
             <button type="button" className={button} onClick={retrySave} disabled={Boolean(busy)}>
@@ -433,6 +427,12 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
             )}
             <a href={previewUrl} download={previewFile?.name || "ifund-generated-video.mp4"} className={button}>Download video</a>
           </div>
+          {job?.state === "completed" && job?.media_id && (
+            <section className="space-y-3 rounded-2xl border border-border bg-card p-5" aria-label="Add sound to this video">
+              <h2 className="text-xl font-semibold">Add sound to this video</h2>
+              <SoundtrackPicker videoMediaId={job.media_id} videoTitle="this video" />
+            </section>
+          )}
         </div>
       )}
     </section>
