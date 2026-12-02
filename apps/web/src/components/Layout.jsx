@@ -22,7 +22,6 @@ import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { useSuperAdminAccess } from "@/hooks/useSuperAdminAccess";
 import { LifeBuoy, ArrowUpRight, Sun, Moon } from "lucide-react";
 
-const WHAT_IF_LAUNCHED = import.meta.env.VITE_IFUND_WHAT_IF_ENABLED === "enabled";
 const PAGE_TITLES = {
   "/what-if": "What If?", "/missions": "My Missions", "/fund-your-mission": "Fund Your Mission", "/sponsor": "Sponsor with IFund", "/admin/sponsor-inquiries": "Sponsor Inquiries",
   "/admin": "Administration",
@@ -73,7 +72,7 @@ const navSections = [
       { to: "/agents", label: "AI Team", icon: Bot },
       { to: "/messaging", label: "Messaging", icon: MessageSquare },
       { to: "/mission", label: "Mission Control", icon: Sparkles },
-      ...(WHAT_IF_LAUNCHED ? [{ to: "/what-if", label: "What If? Engine", icon: Orbit }] : []),
+      { to: "/what-if", label: "What If? Engine", icon: Orbit },
       { to: "/media-studio", label: "Media Studio", icon: Sparkles },
     ],
   },
@@ -83,7 +82,7 @@ const navSections = [
       { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { to: "/analytics", label: "Command Center", icon: BarChart3 },
       { to: "/campaigns", label: "My Campaigns", icon: FolderKanban },
-      ...(WHAT_IF_LAUNCHED ? [{ to: "/missions", label: "My Missions", icon: Orbit }] : []),
+      { to: "/missions", label: "My Missions", icon: Orbit },
       { to: "/discover", label: "Discover", icon: Compass },
       { to: "/fund-your-mission", label: "Fund Your Mission", icon: HeartHandshake },
       { to: "/events", label: "Fundraising Events", icon: CalendarDays },
@@ -95,7 +94,7 @@ const navSections = [
   {
     label: "Campaigns & Giving",
     items: [
-      { to: WHAT_IF_LAUNCHED ? "/what-if" : "/create", label: WHAT_IF_LAUNCHED ? "Start a Mission" : "New Campaign", icon: PlusCircle },
+      { to: "/what-if", label: "Start a Mission", icon: PlusCircle },
       { to: "/donors", label: "Supporters", icon: Users },
       { to: "/finances", label: "Financial Center", icon: Wallet },
       { to: "/following", label: "Following", icon: Heart },

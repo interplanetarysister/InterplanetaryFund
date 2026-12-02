@@ -1,8 +1,10 @@
 -- READ-ONLY, source-scoped web RPC dependency inventory (2026-11-15).
 -- Run against production catalog without modifying schema or protected records.
 -- A present name does NOT certify argument compatibility, role grants, or RLS.
--- Known missing: ifund_super_admin_audit_feed; staged definition exists in
--- supabase/migrations/pending/20261113_ifund_super_admin_audit_feed.sql.
+-- Reconciled 2026-12-02: ifund_super_admin_audit_feed exists live and its
+-- live-verified DDL is now in
+-- supabase/migrations/20261202010000_ifund_live_rpc_reconciliation.sql
+-- (the pending/ draft it was "known missing" against is superseded).
 BEGIN READ ONLY;
 WITH expected(name) AS (
  VALUES
