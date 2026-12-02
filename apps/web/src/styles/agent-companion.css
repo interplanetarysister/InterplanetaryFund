@@ -110,3 +110,19 @@
     max-height:48dvh;
   }
 }
+
+/* At the 320-390px minimum widths the three floating pills jam together:
+   Ask IFund (~140px wide), Account (~110px) and the QuickActions + (48px)
+   leave ~1px gaps at 320px and touch at 360px. Collapse the two right-hand
+   pills to icon-only so each stays a 44px+ touch target with real gaps.
+   Labels are hidden visually only — the buttons keep their aria-labels.
+   This block MUST stay after the 767px account-launcher rule above: both
+   rules have equal specificity, so the later one wins, and only this order
+   lets right:92px (not 151px) take effect at <=390px. */
+@media(max-width:390px) {
+  .ifund-global-agent-launcher span, .ifund-global-account-launcher span { display:none; }
+  .ifund-global-agent-launcher { padding:10px 12px; }
+  .ifund-global-account-launcher { right:92px; padding:10px 12px; }
+  /* Home has no Ask IFund pill, so the account pill keeps the right edge. */
+  .ifund-global-account-launcher.is-home { right:12px; }
+}

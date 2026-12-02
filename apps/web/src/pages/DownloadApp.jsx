@@ -48,7 +48,7 @@ export default function DownloadApp() {
   return (
     <section className="mx-auto max-w-2xl px-5 py-12 sm:py-20 text-foreground">
       <CosmicEventBackground event="meteor-shower" />
-      <div className="flex justify-center mb-6"><BrandLogo size="lg" /></div>
+      <div className="flex justify-center mb-6"><BrandLogo size="lg" nameClassName="text-foreground" /></div>
       <h1 className="font-display text-center text-3xl sm:text-4xl font-bold">Download IFund</h1>
       <p className="mx-auto mt-4 max-w-lg text-center text-muted-foreground">
         Add Interplanetary Fund to your phone or computer to open it like an app. No app-store account is required.
