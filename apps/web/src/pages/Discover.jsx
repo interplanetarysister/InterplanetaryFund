@@ -73,7 +73,7 @@ export default function Discover() {
   // every state (loading, error, loaded) so the Globe tab stays reachable
   // even while Discover's own campaign fetch is pending or has failed.
   const header = (
-    <section className="ifund-cosmic-panel mb-6 rounded-2xl border border-border p-5 sm:p-6" aria-label="Discover campaigns">
+    <section className="ifund-night-card ifund-cosmic-panel mb-6 rounded-2xl border border-border p-5 sm:p-6" aria-label="Discover campaigns">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="ifund-page-heading text-foreground mb-2">Discover campaigns</h1>

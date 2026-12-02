@@ -41,7 +41,7 @@ export default function AuthCallback() {
     };
   }, [navigate, href]);
   return (
-    <main className="ifund-public min-h-dvh p-8 text-white">
+    <main className="ifund-public ifund-light-ink min-h-dvh p-8 text-white">
       <section className="mx-auto max-w-md space-y-5">
         <h1 className="text-2xl">Confirming your account</h1>
         {error ? (

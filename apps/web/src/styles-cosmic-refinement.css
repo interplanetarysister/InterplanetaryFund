@@ -89,6 +89,18 @@ html:not(.dark) .ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-
     url("/cosmic-symmetry.svg") center top / min(70vw,660px) no-repeat !important;
   animation: ifund-lines-glimmer 17s ease-in-out infinite alternate;
 }
+/* Light theme: the dark mandala's bright-on-dark strokes wash out on the
+   light social feed, so light mode uses cosmic-symmetry-light.svg (same
+   geometry, deep indigo/violet/teal strokes) with slightly stronger washes.
+   Auth pages keep the dark mandala: .ifund-auth is a dark island in both
+   themes (dark gradient background, dark auth card), so its bright strokes
+   stay correct there. */
+html:not(.dark) .ifund-global-companion-shell .ifund-sacred-social::before {
+  background:
+    radial-gradient(ellipse at 13% 22%,rgb(52 208 231 / .12),transparent 51%),
+    radial-gradient(ellipse at 85% 80%,rgb(124 84 226 / .12),transparent 55%),
+    url("/cosmic-symmetry-light.svg") center top / min(70vw,660px) no-repeat !important;
+}
 @keyframes ifund-symmetric-drift {
   0% {background-position:center,center,right -160px top -120px;}
   100% {background-position:center,center,right -145px top -107px;}
