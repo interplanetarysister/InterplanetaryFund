@@ -2,6 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const source=readFileSync(new URL("../src/pages/Connections.jsx",import.meta.url),"utf8");
+// The Connections page is a shell over the shared hook and detail panel;
+// the state machine moved to the hook, the panel JSX to the panel, and the
+// host check to connectionLoginHosts.mjs.
+const hook=readFileSync(new URL("../src/hooks/useConnectionWorkspace.js",import.meta.url),"utf8");
+const panel=readFileSync(new URL("../src/components/connections/ConnectionDetailPanel.jsx",import.meta.url),"utf8");
+const loginHosts=readFileSync(new URL("../src/lib/connectionLoginHosts.mjs",import.meta.url),"utf8");
 
 // The redesigned LINK page selects platforms by query parameter, not the
 // deprecated local selectedProvider state. Assert current behavior rather than
@@ -15,24 +21,24 @@ test("LINK shows connection totals and selected-provider instructions",()=>{
   assert.match(source,/aria-pressed=\{active\}/);
   assert.match(source,/onClick=\{\(\)=>choosePlatform\(platform\)\}/);
   assert.match(source,/setParams\(\{connect:platform\.id\}\)/);
-  assert.match(source,/id="connection-details"/);
+  assert.match(panel,/id="connection-details"/);
 });
 test("connection state never implies permission to publish outside iFund",()=>{
-  assert.match(source,/row\.status==="connected" && Boolean\(row\.verified_at\)/);
-  assert.match(source,/connectionCapabilityReadiness\(\{record:account,authorizationEnabled:canStart\}\)/);
+  assert.match(hook,/row\.status==="connected" && Boolean\(row\.verified_at\)/);
+  assert.match(panel,/connectionCapabilityReadiness\(\{record:account,authorizationEnabled:canStart\}\)/);
   assert.match(source,/chooseHelp\(helpConsent\?\.enabled!==true\)/);
-  assert.match(source,/This setting does not post to outside accounts or grant anyone permission to post/);
-  assert.match(source,/Review each share before posting outside iFund/);
-  assert.match(source,/providerReady\[selectedOAuth\]===true/);
-  assert.match(source,/adminStatus==="admin"/);
+  assert.match(panel,/This setting does not post to outside accounts or grant anyone permission to post/);
+  assert.match(panel,/Review each share before posting outside iFund/);
+  assert.match(hook,/providerReady\[selectedOAuth\]===true/);
+  assert.match(panel,/adminStatus==="admin"/);
 });
 test("member-managed account operations remain identity-, provider-, and URL-verified",()=>{
-  assert.match(source,/Confirm disconnect/);
-  assert.match(source,/payload\.provider!==selectedOAuth/);
-  assert.match(source,/if \(!hostIsTrusted\(selectedOAuth,payload\.authorization_url\)\)/);
-  assert.match(source,/u\.protocol==="https:"/);
-  assert.match(source,/client\.from\("ifund_connections"\)/);
-  assert.match(source,/\.eq\("owner_id",user\.id\)/);
-  assert.match(source,/busyLock\.current=true/);
-  assert.match(source,/validatePublicConnectionLink\(selected\.id,/);
+  assert.match(panel,/Confirm disconnect/);
+  assert.match(hook,/payload\.provider!==selectedOAuth/);
+  assert.match(hook,/if \(!hostIsTrusted\(selectedOAuth,payload\.authorization_url\)\)/);
+  assert.match(loginHosts,/u\.protocol==="https:"/);
+  assert.match(hook,/client\.from\("ifund_connections"\)/);
+  assert.match(hook,/\.eq\("owner_id",user\.id\)/);
+  assert.match(hook,/busyLock\.current=true/);
+  assert.match(hook,/validatePublicConnectionLink\(selected\.id,/);
 });

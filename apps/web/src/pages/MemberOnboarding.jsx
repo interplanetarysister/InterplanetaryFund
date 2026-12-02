@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { loadMyProfile, saveMyProfile } from "@/lib/memberProfile";
+import { markOnboardingSeen } from "@/lib/onboardingProgress";
+import { authClient } from "@/api/auth";
+import AIPermissionPreferences from "@/components/permissions/AIPermissionPreferences";
+import OnboardingConnections from "@/components/onboarding/OnboardingConnections";
 
 const fieldClass = "mt-1 min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2";
 const buttonClass = "inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-4 py-2 font-semibold";
@@ -11,6 +15,7 @@ const buttonClass = "inline-flex min-h-11 items-center justify-center rounded-xl
  * are deliberately separate affirmative actions, not implied consent.
  */
 export default function MemberOnboarding() {
+  const navigate = useNavigate();
   const [phase, setPhase] = useState("loading");
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
@@ -40,6 +45,15 @@ export default function MemberOnboarding() {
   function change(field, value) {
     setProfile(current => ({ ...current, [field]: value }));
     setSaved(false);
+  }
+  // Finishing or skipping the connections step records the first-run marker
+  // (best effort — a missing marker column must never block the dashboard)
+  // and returns the member to the dashboard.
+  async function finishOnboarding() {
+    if (profile?.id) {
+      try { await markOnboardingSeen(authClient(), profile.id); } catch { /* Marker is best effort. */ }
+    }
+    navigate("/dashboard", { replace: true });
   }
   async function save(event) {
     event.preventDefault();
@@ -119,10 +133,15 @@ export default function MemberOnboarding() {
       <section className="space-y-3 rounded-2xl border border-border bg-card p-5 sm:p-7">
         <h2 className="text-xl font-semibold">2. AI Assistance</h2>
         <p className="text-sm text-muted-foreground">You can turn iFund AI help on or off anytime from your account. It can help with campaigns and ideas, but posting, outside accounts, messages, and payments still require separate approval.</p>
+        <AIPermissionPreferences />
         <Link className={buttonClass} to="/permissions">Manage iFund Permissions</Link>
       </section>
       <section className="space-y-3 rounded-2xl border border-border bg-card p-5 sm:p-7">
-        <h2 className="text-xl font-semibold">3. Start fundraising</h2>
+        <h2 className="text-xl font-semibold">3. Connect your accounts</h2>
+        <OnboardingConnections onExit={finishOnboarding} />
+      </section>
+      <section className="space-y-3 rounded-2xl border border-border bg-card p-5 sm:p-7">
+        <h2 className="text-xl font-semibold">4. Start fundraising</h2>
         <p className="text-sm text-muted-foreground">Explore campaigns or write a private draft. Saving or publishing requires your explicit action.</p>
         <div className="flex flex-wrap gap-3">
           <Link className={buttonClass} to="/create">Create a campaign</Link>

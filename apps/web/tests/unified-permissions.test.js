@@ -42,3 +42,19 @@ test("signup offers one AI Assistance switch without allowing outside actions", 
   assert.match(sql, /owner_id = \(select auth\.uid\(\)\)/);
   assert.match(sql, /default 'ask'/);
 });
+
+test("onboarding offers connections after the AI Assistance choice, before fundraising", () => {
+  // Step order is the permissions-first contract: the agent-permissions
+  // choice (section 2) comes before the connections step (section 3), and
+  // fundraising (section 4) comes last. The connections step reuses the
+  // shared panel, so connecting there never authorizes posting.
+  const aiIndex = onboarding.indexOf("2. AI Assistance");
+  const connectionsIndex = onboarding.indexOf("3. Connect your accounts");
+  const fundraisingIndex = onboarding.indexOf("4. Start fundraising");
+  assert.ok(aiIndex > -1 && connectionsIndex > aiIndex && fundraisingIndex > connectionsIndex);
+  assert.match(onboarding, /<AIPermissionPreferences \/>/);
+  assert.match(onboarding, /turn iFund AI help on or off anytime/);
+  assert.match(onboarding, /<OnboardingConnections onExit=\{finishOnboarding\} \/>/);
+  assert.match(onboarding, /markOnboardingSeen\(authClient\(\), profile\.id\)/);
+  assert.match(onboarding, /navigate\("\/dashboard", \{ replace: true \}\)/);
+});

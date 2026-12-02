@@ -170,22 +170,25 @@ test("the consent copy holds no credential values", () => {
 });
 
 test("Connections only starts sign-in after the authorization request is ticked", () => {
-  const page = read("src/pages/Connections.jsx");
-  assert.match(page, /oauthConsent/);
-  assert.match(page, /persistentLinkAgreement\(selected\.name\)/);
-  assert.match(page, /Authorization request for /);
-  assert.match(page, /OAUTH_CONSENT_SHARED/);
+  // The connect flow moved out of the page: the state machine is in the
+  // shared hook, the consent panel JSX in the shared detail panel.
+  const hook = read("src/hooks/useConnectionWorkspace.js");
+  const panel = read("src/components/connections/ConnectionDetailPanel.jsx");
+  assert.match(panel, /oauthConsent/);
+  assert.match(panel, /persistentLinkAgreement\(selected\.name\)/);
+  assert.match(panel, /Authorization request for /);
+  assert.match(panel, /OAUTH_CONSENT_SHARED/);
   // The first click opens the request; it never fires manage("start") itself.
-  assert.match(page, /onClick=\{\(\)=>requestConnect\(\)\}/);
+  assert.match(panel, /onClick=\{\(\)=>requestConnect\(\)\}/);
   // manage("start") is reached only twice: inside requestConnect (after the
   // tick) and from the consent panel's continue button (disabled until ticked).
-  assert.equal(page.split('manage("start")').length - 1, 2);
+  assert.equal(hook.split('manage("start")').length - 1 + (panel.split('manage("start")').length - 1), 2);
   // The continue action is disabled until the persistent-link box is ticked.
-  assert.match(page, /disabled=\{!consentChecked \|\| Boolean\(busy\)/);
+  assert.match(panel, /disabled=\{!consentChecked \|\| Boolean\(busy\)/);
   // The request resets when the member picks another platform.
-  assert.match(page, /setConsentProvider\(null\)/);
-  assert.match(page, /setConsentChecked\(false\)/);
+  assert.match(panel, /setConsentProvider\(null\)/);
+  assert.match(panel, /setConsentChecked\(false\)/);
   // An unconfigured provider is named honestly instead of a generic notice.
-  assert.match(page, /isn&apos;t set up yet/);
-  assert.match(page, /still needs to register its \{selected\.name\} app/);
+  assert.match(panel, /isn&apos;t set up yet/);
+  assert.match(panel, /still needs to register its \{selected\.name\} app/);
 });
