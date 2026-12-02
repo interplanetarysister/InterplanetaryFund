@@ -39,12 +39,13 @@ test("Fund Your Mission routes to genuine existing fundraising and research flow
  assert.match(page,/Sponsor submissions, offer enrollment, commissions and payouts are not enabled/);
  assert.doesNotMatch(page,/member.*earnings.*\$[0-9]+/i);
 });
-test("Fund Your Mission entry links respect the What If feature gate",()=>{
+test("Fund Your Mission entry links go straight to the live What If and Missions routes",()=>{
  const page=read("../src/pages/FundYourMission.jsx");
- assert.match(page,/VITE_IFUND_WHAT_IF_ENABLED === "enabled"/);
- assert.match(page,/to=\{whatIfEnabled \? "\/what-if" : "\/create\?manual=1"\}/);
- assert.match(page,/to=\{whatIfEnabled \? "\/missions" : "\/campaigns"\}/);
- assert.match(page,/Private Missions are not available yet\./);
+ assert.doesNotMatch(page,/VITE_IFUND_WHAT_IF_ENABLED/);
+ assert.doesNotMatch(page,/whatIfEnabled/);
+ assert.match(page,/to="\/what-if"/);
+ assert.match(page,/to="\/missions"/);
+ assert.doesNotMatch(page,/Private Missions are not available yet\./);
 });
 
 test("Route registry tracks source and runtime evidence independently",()=>{
