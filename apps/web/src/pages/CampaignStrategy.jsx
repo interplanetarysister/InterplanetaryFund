@@ -4,6 +4,7 @@ import { authClient } from "@/api/auth";
 import { listOwnerCampaigns } from "@/api/ownerCampaigns";
 import { reviewCampaignPublication } from "@/lib/prepublicationReview.mjs";
 import { reviewCampaignWideEditorial } from "@/lib/campaignEditorialImprovements.mjs";
+import { agentWorkspaceHref } from "@/lib/agentFeatureRoutes.mjs";
 import CampaignBudgetPlanner from "@/components/agents/CampaignBudgetPlanner";
 import AgentDocumentReferences from "@/components/agents/AgentDocumentReferences";
 import GoalSuccessAnalysis from "@/components/agents/GoalSuccessAnalysis";
@@ -102,12 +103,21 @@ export default function CampaignStrategy() {
               <Link className="mt-2 inline-flex min-h-11 items-center underline" to={"/campaigns/"+encodeURIComponent(item.campaign_id)+"/edit#"+fieldId(finding)}>
                 Open the relevant campaign field
               </Link>
+              {fieldId(finding) === "campaign-story" && <Link className="ml-4 mt-2 inline-flex min-h-11 items-center underline" to={agentWorkspaceHref("story", item.campaign_id)}>
+                Edit this story with the Story Agent
+              </Link>}
             </li>)}</ul>
           </section>}
-          <Link to={"/campaigns/" + encodeURIComponent(item.campaign_id) + "/edit#campaign-story"}
-            className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 font-semibold">
-            Edit campaign
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            <Link to={"/campaigns/" + encodeURIComponent(item.campaign_id) + "/edit#campaign-story"}
+              className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 font-semibold">
+              Edit campaign
+            </Link>
+            <Link to={agentWorkspaceHref("story", item.campaign_id)}
+              className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 font-semibold">
+              Edit story with the Story Agent
+            </Link>
+          </div>
         </article>
       })}</div>)}
   </main>;
