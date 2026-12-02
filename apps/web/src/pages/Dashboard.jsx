@@ -77,7 +77,7 @@ export default function Dashboard() {
       </div>
       <Sparkles size={170} strokeWidth={0.65} className="pointer-events-none absolute -right-4 -top-12 text-cyan-300/20 sm:right-10" aria-hidden="true"/>
     </header>
-    {whatIfEnabled && <section className="ifund-dashboard-card ifund-dashboard-module space-y-3" aria-label="What If private Missions">
+    {whatIfEnabled && <section className="ifund-night-card ifund-dashboard-card ifund-dashboard-module space-y-3" aria-label="What If private Missions">
       <h2 className="text-xl font-semibold">Your next possibility starts here</h2>
       <p className="text-sm text-muted-foreground">Build a private Mission from an idea or need. A fundraiser is optional, and nothing is published without your review.</p>
       <div className="flex flex-wrap gap-3">
@@ -104,7 +104,7 @@ export default function Dashboard() {
         </div>
       ))}
     </div>
-    <section className="ifund-dashboard-card ifund-dashboard-module" aria-labelledby="dashboard-agent-team-heading">
+    <section className="ifund-night-card ifund-dashboard-card ifund-dashboard-module" aria-labelledby="dashboard-agent-team-heading">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="ifund-dashboard-eyebrow">Your AI team</p>
@@ -127,7 +127,7 @@ export default function Dashboard() {
       <p className="mt-3 text-xs text-muted-foreground">AI assistance is one switch for the whole team. Manage it in <Link to="/permissions?section=ai" className="underline">Permissions</Link>. Turning it off stops suggestions everywhere.</p>
     </section>
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(260px,340px)]">
-      <section className="ifund-dashboard-card ifund-dashboard-module space-y-4">
+      <section className="ifund-night-card ifund-dashboard-card ifund-dashboard-module space-y-4">
         <div><p className="ifund-dashboard-eyebrow">Build and manage</p><h2 className="text-xl font-bold">Your fundraising hub</h2>
           <p className="mt-2 text-sm text-muted-foreground">Keep campaigns, external fundraisers and verified finances organized. Only donation totals confirmed by the payment provider are shown.</p></div>
         <div className="grid gap-2 sm:grid-cols-2">

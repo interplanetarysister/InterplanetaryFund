@@ -11,18 +11,47 @@ const terms = read("../src/pages/Terms.jsx");
 const privacy = read("../src/pages/Privacy.jsx");
 
 test("campaign category cards use the shared cosmic surface and touch target", () => {
-  assert.match(categories, /ifund-tap ifund-cosmic-panel group flex min-h-\[92px\]/);
+  assert.match(categories, /ifund-tap ifund-night-card ifund-cosmic-panel group flex min-h-\[92px\]/);
   assert.match(categories, /aria-pressed=\{active\}/);
 });
 
 test("private Mission and campaign editor surfaces use the shared cosmic panel", () => {
-  assert.match(missions, /ifund-cosmic-panel space-y-4 rounded-2xl/);
-  assert.match(missions, /ifund-cosmic-panel group flex min-h-48/);
+  // Night-sky cards (owner decision 2026-12-01): the night class sits
+  // ALONGSIDE bg-card / border-border and the cosmic panel, never instead.
+  assert.match(missions, /ifund-night-card ifund-cosmic-panel space-y-4 rounded-2xl/);
+  assert.match(missions, /ifund-night-card ifund-cosmic-panel group flex min-h-48/);
   assert.match(editor,/stepNames=\["Your idea","Your story","Ready to share"\]/);
   assert.match(editor,/border border-cyan-300\/25 bg-slate-950 text-white shadow-2xl/);
   assert.equal((editor.match(/<section className=\{/g)||[]).length,1);
   assert.doesNotMatch(editor,/ifund-cosmic-panel space-y-5 rounded-2xl border border-border bg-card/);
-  assert.match(templates, /details className="ifund-cosmic-panel rounded-2xl border/);
+  assert.match(templates, /details className="ifund-night-card ifund-cosmic-panel rounded-2xl border/);
+});
+
+test("night-sky cards: campaign, discovery, dashboard and home cards carry ifund-night-card", () => {
+  const card = read("../src/components/campaigns/CampaignCard.jsx");
+  const discover = read("../src/pages/Discover.jsx");
+  const dashboard = read("../src/pages/Dashboard.jsx");
+  const events = read("../src/components/dashboard/EventsDashboardSection.jsx");
+  const home = read("../src/pages/Home.jsx");
+  // CampaignCard keeps bg-card / border-border alongside the night class,
+  // and the image / progress / TrustBadge areas are untouched.
+  assert.match(card, /ifund-night-card group bg-card rounded-2xl border border-border/);
+  assert.match(card, /<TrustBadge donorCount=/);
+  assert.match(card, /<Progress value=\{pct\}/);
+  assert.match(discover, /ifund-night-card ifund-cosmic-panel mb-6 rounded-2xl border border-border p-5/);
+  assert.match(dashboard, /ifund-night-card ifund-dashboard-card ifund-dashboard-module/);
+  assert.equal((dashboard.match(/ifund-night-card ifund-dashboard-card/g) || []).length, 3);
+  assert.match(events, /ifund-night-card space-y-4 rounded-2xl border border-border bg-card/);
+  // Events module inner tiles lost their light backgrounds so their text
+  // stays readable on the navy night card in light mode.
+  assert.doesNotMatch(events, /bg-background|bg-muted\/40/);
+  assert.match(home, /ifund-night-card rounded-2xl border border-border bg-card p-6/);
+  // CampaignTemplates header and sections are night cards too.
+  assert.match(templates, /ifund-night-card ifund-cosmic-panel relative overflow-hidden rounded-3xl/);
+  // Forms, dialogs and checkout are NOT night cards: no night class on
+  // the campaign editor (verified above) or the finance dashboard.
+  const finance = read("../src/pages/FinanceDashboard.jsx");
+  assert.doesNotMatch(finance, /ifund-night-card/);
 });
 
 test("standalone legal pages use the public cosmic background", () => {

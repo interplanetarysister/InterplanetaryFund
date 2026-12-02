@@ -752,6 +752,52 @@ html:not(.dark) .ifund-experience {
     radial-gradient(90% 120% at 100% 0%, hsl(189 94% 55% / .12), transparent 58%);
   box-shadow: 0 18px 45px hsl(229 60% 2% / .35);
 }
+/* Light theme: the base brand gradient (cyan-300 → violet-400) is pale on
+   white. Light mode uses deeper stops: #335CFF is 5.10:1 on white and
+   #6D28D9 is 6.58:1, both AA for normal text. Dark mode keeps the bright
+   gradient on its dark surfaces. */
+html:not(.dark) .brand-gradient-text {
+  background-image: linear-gradient(to right, #335CFF, #4338CA, #6D28D9);
+}
+/* Night-sky cards (owner decision 2026-12-01): campaign, discovery, social
+   and dashboard cards are night-sky in light mode while the light workspace
+   stays paper. Opt-in only — the global --card token stays white so forms,
+   dialogs and checkout keep their AA contrast guards. Scoped to
+   html:not(.dark) so dark cards keep their current styling; add ALONGSIDE
+   bg-card / border-border, never instead of them. Text inside is forced to
+   the night palette because text-foreground / text-muted-foreground tokens
+   resolve dark-on-light. */
+html:not(.dark) .ifund-night-card {
+  background-color: #0B1230;
+  background-image:
+    radial-gradient(120% 100% at 0% 0%, hsl(189 94% 60% / .18), transparent 58%),
+    radial-gradient(90% 120% at 100% 0%, hsl(262 83% 62% / .25), transparent 58%),
+    radial-gradient(60% 60% at 85% 90%, hsl(319 69% 60% / .12), transparent 60%),
+    radial-gradient(circle 1px, rgba(255, 255, 255, 0.28) 1px, transparent 1.6px),
+    linear-gradient(160deg, #0B1230, #131C30);
+  background-size: auto, auto, auto, 120px 96px, auto;
+  border: 1px solid hsl(189 94% 60% / .25);
+  box-shadow: 0 18px 45px hsl(229 60% 10% / .35);
+  color: #F7F3EC;
+}
+html:not(.dark) .ifund-night-card :is(.text-foreground, .text-card-foreground, .text-white, .text-slate-100) {
+  color: #F7F3EC;
+}
+html:not(.dark) .ifund-night-card :is(.text-muted-foreground, .text-slate-300, .text-slate-400) {
+  color: #A9B8CE;
+}
+html:not(.dark) .ifund-night-card :is(a, .text-primary, .text-cyan-700, .text-cyan-800) {
+  color: #72E8F3;
+}
+html:not(.dark) .ifund-night-card .text-amber-800 {
+  color: #FCD34D;
+}
+html:not(.dark) .ifund-night-card .ifund-dashboard-eyebrow {
+  color: #72E8F3;
+}
+html:not(.dark) .ifund-night-card:hover .group-hover\:text-primary {
+  color: #72E8F3;
+}
 /* One reliable touch target for custom cards, chips and icon links. */
 .ifund-tap {
   min-height: 44px;
@@ -946,6 +992,36 @@ html:not(.dark) .campaign-quest :where([class~="bg-slate-950"], [class~="bg-slat
 }
 html:not(.dark) .campaign-quest input[type="date"]::-webkit-calendar-picker-indicator {
   filter: none;
+}
+
+/* Light theme: standalone account pages that render light text directly on
+   the public background with no dark card (AuthCallback email confirmation,
+   MyPublication) are unreadable in light mode — white on near-white. The
+   .ifund-light-ink scope recolors them to dark ink in light mode only,
+   mirroring the campaign-quest light-text pattern above. Pages inside a
+   dark island (.ifund-auth / .ifund-auth-card, MobileAuthCallbackNotice's
+   bg-slate-950/90 section) are NOT in this scope and keep their white text. */
+html:not(.dark) .ifund-light-ink {
+  color: #1F2937;
+}
+html:not(.dark) .ifund-light-ink :where([class~="text-white"], [class~="text-slate-100"]) {
+  color: #1F2937 !important;
+  -webkit-text-fill-color: #1F2937 !important;
+}
+html:not(.dark) .ifund-light-ink :where([class~="text-slate-300"], [class~="text-slate-400"]) {
+  color: #52647E !important;
+  -webkit-text-fill-color: #52647E !important;
+}
+html:not(.dark) .ifund-light-ink :where([class~="text-cyan-200"]) {
+  color: #0369A1 !important;
+  -webkit-text-fill-color: #0369A1 !important;
+}
+html:not(.dark) .ifund-light-ink :where([class~="text-red-200"]) {
+  color: #B91C1C !important;
+  -webkit-text-fill-color: #B91C1C !important;
+}
+html:not(.dark) .ifund-light-ink :where([class~="border-slate-600"]) {
+  border-color: #C9D9EE !important;
 }
 
 

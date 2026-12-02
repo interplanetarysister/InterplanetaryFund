@@ -49,7 +49,7 @@ export default function CampaignTemplates() {
 
   return (
     <main className="ifund-experience mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-8 sm:py-12">
-      <header className="ifund-cosmic-panel relative overflow-hidden rounded-3xl border border-cyan-400/25 p-6 sm:p-9">
+      <header className="ifund-night-card ifund-cosmic-panel relative overflow-hidden rounded-3xl border border-cyan-400/25 p-6 sm:p-9">
         <div className="relative z-10 max-w-2xl">
           <p className="inline-flex items-center gap-2 rounded-full border border-cyan-300/40 bg-cyan-400/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-200">
             <LayoutTemplate className="h-3.5 w-3.5" aria-hidden="true" /> Campaign templates
@@ -82,7 +82,7 @@ export default function CampaignTemplates() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(260px,340px)_minmax(0,1fr)]">
         <div className="space-y-4">
-          <section aria-labelledby="template-style-heading" className="ifund-cosmic-panel rounded-3xl border border-border p-4">
+          <section aria-labelledby="template-style-heading" className="ifund-night-card ifund-cosmic-panel rounded-3xl border border-border p-4">
             <h2 id="template-style-heading" className="font-display text-xl">Choose a look</h2>
             <p className="mt-1 text-sm text-muted-foreground">A starting point, not a lock-in.</p>
             <ul className="mt-3 space-y-2">
@@ -108,7 +108,7 @@ export default function CampaignTemplates() {
             </ul>
           </section>
 
-          <section className="ifund-cosmic-panel rounded-3xl border border-border p-4" aria-labelledby="template-sections-heading">
+          <section className="ifund-night-card ifund-cosmic-panel rounded-3xl border border-border p-4" aria-labelledby="template-sections-heading">
             <h2 id="template-sections-heading" className="font-display text-xl">What the page can show</h2>
             <ul className="mt-3 grid grid-cols-2 gap-1.5 text-sm text-muted-foreground">
               {TEMPLATE_SECTIONS.map((section) => (
@@ -123,7 +123,7 @@ export default function CampaignTemplates() {
             </p>
           </section>
 
-          <details className="ifund-cosmic-panel rounded-2xl border border-border p-4 text-sm">
+          <details className="ifund-night-card ifund-cosmic-panel rounded-2xl border border-border p-4 text-sm">
             <summary className="cursor-pointer font-semibold">Writing prompts for this category</summary>
             <ul className="mt-3 space-y-2 text-muted-foreground">
               {templateOutline(category).map((item) => (

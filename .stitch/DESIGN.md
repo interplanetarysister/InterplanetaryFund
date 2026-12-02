@@ -45,6 +45,12 @@ colors:
     background: "#F8FAFC"
     foreground: "#1F2937"
     card: "#FFFFFF"
+    # Night-sky cards (owner decision 2026-12-01): the light workspace stays
+    # paper and the global light card token stays #FFFFFF — campaign,
+    # discovery, social and dashboard cards instead use the opt-in
+    # .ifund-night-card class (navy #0B1230 → #131C30 nebula gradient,
+    # Lunar Ivory text) so the night sky stays visible in light mode.
+    # Forms, dialogs and checkout never use it.
     cardForeground: "#1F2937"
     primary: "#335CFF"
     primaryForeground: "#FFFFFF"
