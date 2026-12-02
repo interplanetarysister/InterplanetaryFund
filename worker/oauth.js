@@ -749,8 +749,19 @@ export async function routeOAuthRequest(request, env, fetcher = fetch) {
     // The admin status endpoint below stays admin-only.
     const account = await activeOAuthAccount(request, env, fetcher);
     if (!account) return response(401, { error: 'Sign in before checking provider readiness.' });
+    // providers answers only "are this provider's client credentials
+    // bound" — it deliberately does NOT fold in the runtime gate, so an
+    // administrator can still tell credentials apart from service config
+    // (the admin status endpoint keeps the same separation). The start /
+    // refresh / callback actions additionally require the full OAuth
+    // runtime (service key + encryption key + valid frontend origins),
+    // so this endpoint also reports runtime_ready (boolean only,
+    // value-free). The frontend must check BOTH before offering Connect:
+    // live 2026-11-28, readiness said Google was ready while every start
+    // failed 503 on the runtime gate, because nothing checked it.
+    const runtimeReady = oauthRuntimeReady(env);
     const providers = Object.fromEntries(Object.keys(PROVIDERS).map((name) => [name, !!providerConfig(name, env)]));
-    return response(200, { enabled: env.OAUTH_API_ENABLED === 'true', providers });
+    return response(200, { enabled: env.OAUTH_API_ENABLED === 'true', providers, runtime_ready: runtimeReady });
   }
   if (url.pathname === '/api/oauth/status') {
     if (request.method !== 'GET') return response(405, { error: 'Method not allowed.' });
