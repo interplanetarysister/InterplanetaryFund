@@ -17,7 +17,7 @@ const home = read('../src/pages/Home.jsx');
    scoped here — the hero's own cyan/slate classes are correct on its dark
    gradient and must not be swept up in the ban. */
 
-const sectionStart = home.indexOf('aria-label="How IFund helps"');
+const sectionStart = home.indexOf('aria-label={t("How IFund helps")}');
 const sectionEnd = home.indexOf('<LegalFooter', sectionStart);
 const belowHero = home.slice(sectionStart, sectionEnd);
 
@@ -42,5 +42,5 @@ test('Home hero keeps its dark treatment and copy', () => {
   assert.match(home, /Grow with support/, 'section heading copy is preserved');
   assert.match(home, /Discover our story/, 'story link copy is preserved');
   assert.match(home, /Fundraising partners/, 'partners link copy is preserved');
-  assert.match(home, /Premium tools &amp; plans/, 'plans link copy is preserved');
+  assert.match(home, /Premium tools & plans/, 'plans link copy is preserved');
 });
