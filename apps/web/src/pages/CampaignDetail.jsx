@@ -1,3 +1,4 @@
+import { useInterfaceLanguage } from "@/locales/LocaleProvider";
 import React, { useState, useEffect, useCallback } from "react";
 import { Link, useParams, useLocation, useNavigate } from "react-router-dom";
 import CampaignTranslation from "@/components/campaigns/CampaignTranslation";
@@ -27,6 +28,7 @@ const isVideo = (url = "") => /\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(url);
 // slice. Following and sharing are available. Campaign checkout is live when
 // the production payment health gate confirms verified-ledger availability.
 export default function CampaignDetail() {
+  const { language, t } = useInterfaceLanguage();
   const platformOnlyMode = !usePublicCampaignFundraising();
   const { id } = useParams();
   const location = useLocation();
@@ -134,7 +136,7 @@ export default function CampaignDetail() {
           </div>
           {displayed.story && (
             <div id="campaign-story" tabIndex={-1} className="scroll-mt-24 bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm">
-              <h3 className="font-display text-xl text-stone-900 mb-3">The story</h3>
+              <h3 lang={language} className="font-display text-xl text-stone-900 mb-3">{t("The story")}</h3>
               <p key={displayed.language || "original"} lang={displayed.language} dir={textDirection} className="text-stone-600 leading-relaxed whitespace-pre-wrap">{displayed.story}</p>
             </div>
           )}

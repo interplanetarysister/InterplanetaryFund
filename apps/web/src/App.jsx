@@ -1,3 +1,4 @@
+import { LocaleProvider } from "@/locales/LocaleProvider";
 import { lazy, Suspense, useEffect } from "react";
 import "@/styles-connected-interactions.css";
 import { BrowserRouter as Router, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
@@ -290,6 +291,6 @@ function App() {
     window.addEventListener("ifund-theme-changed", apply);
     return () => { mq.removeEventListener("change", apply); window.removeEventListener("ifund-theme-changed", apply); };
   }, []);
-  return <ErrorBoundary><Router><ScrollToTop /><GlobalAgentCompanion><AppRoutes /></GlobalAgentCompanion></Router></ErrorBoundary>;
+  return <ErrorBoundary><LocaleProvider><Router><ScrollToTop /><GlobalAgentCompanion><AppRoutes /></GlobalAgentCompanion></Router></LocaleProvider></ErrorBoundary>;
 }
 export default App;

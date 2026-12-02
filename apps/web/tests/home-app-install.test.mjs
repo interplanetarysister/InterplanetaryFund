@@ -19,7 +19,7 @@ test("landing page links guests and signed-in visitors to existing installer", a
   assert.match(app, /path="\/download" element=\{<DownloadApp \/>\}/);
   assert.match(download, /beforeinstallprompt/);
   assert.match(download, /Add to Home Screen/);
-  assert.match(footer, /<Link to="\/download"[^>]*>Get the app<\/Link>/);
+  assert.match(footer, /<Link to="\/download"[^>]*>\{t\("Get the app"\)\}<\/Link>/);
   assert.match(html, /rel="manifest" href="\/manifest.json"/);
   const manifest = JSON.parse(manifestText);
   assert.equal(manifest.name, "Interplanetary Fund");

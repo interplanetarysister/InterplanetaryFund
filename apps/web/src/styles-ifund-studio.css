@@ -391,8 +391,9 @@ body {
   align-self: flex-start;
 }
 .ifund-sidebar-nav .ifund-nav-label {
-  white-space: nowrap;
-  flex-shrink: 0;
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .ifund-desktop-sidebar {
   height: 100%;

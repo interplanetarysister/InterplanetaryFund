@@ -1,3 +1,4 @@
+import { InterfaceLanguageSelect, useInterfaceLanguage } from "@/locales/LocaleProvider";
 import React, { useState, useEffect, useRef } from "react";
 import { Outlet, NavLink, Link, useLocation, useNavigate } from "react-router-dom";
 import { LayoutDashboard, Compass, CalendarDays, PlusCircle, HeartHandshake, MessageSquare, Sparkles, Users, Building2, BarChart3, Server, Menu, X, User, CreditCard, Wallet, Link2, MailOpen, Heart, ChevronLeft, Globe2, Bot, Satellite, Plug, Radio, BookOpen, House, CircleHelp, Leaf, FolderKanban, Orbit } from "lucide-react";
@@ -163,6 +164,7 @@ const publicNavItems = [
 
 
 export default function Layout() {
+  const { language, t } = useInterfaceLanguage();
   const prefersReducedMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
   const drawerCloseRef = useRef(null);
@@ -191,7 +193,7 @@ export default function Layout() {
   // described accurately on the destination page.
   const hasAiAgents = true;
   const { pathname } = useLocation();
-  const title = pageTitle(pathname);
+  const title = t(pageTitle(pathname));
   // Per-route document title (Sprint 2, 2026-11-25): the homepage keeps the
   // shared brand title, every other route gets its own distinct title.
   // Previously every route shared "Interplanetary Fund — What If?".
@@ -248,18 +250,18 @@ export default function Layout() {
     <ScrollableNav>
       {!user ? (
         <div>
-          <p className="ifund-nav-section-title px-4 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400/90">Explore</p>
+          <p className="ifund-nav-section-title px-4 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400/90">{t("Explore")}</p>
           <div className="flex flex-col gap-0.5">
             {publicNavItems.map(({ to, label, icon: Icon }) => (
               <NavLink key={to} to={to} end={to === "/"} onClick={() => setOpen(false)} className={({ isActive }) => `ifund-nav-link flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors ${isActive ? "bg-cyan-500/15 text-cyan-300" : "text-slate-400 hover:text-slate-100 hover:bg-white/5"}`}>
-                <span className="ifund-nav-icon"><Icon className="w-5 h-5 shrink-0" strokeWidth={1.85} /></span><span className="ifund-nav-label">{label}</span>
+                <span className="ifund-nav-icon"><Icon className="w-5 h-5 shrink-0" strokeWidth={1.85} /></span><span className="ifund-nav-label">{t(label)}</span>
               </NavLink>
             ))}
           </div>
         </div>
       ) : navSections.filter(section => isAdmin || isSuperAdmin || section.label !== "Administration").map((section) => (
         <div key={section.label} data-ifund-nav-group={section.label}>
-          <p className="ifund-nav-section-title px-4 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400/90">{section.label}</p>
+          <p className="ifund-nav-section-title px-4 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400/90">{t(section.label)}</p>
           <div className="flex flex-col gap-0.5">
             {section.items.filter(({ to }) => {
               if (to === "/agents") return hasAiAgents;
@@ -280,7 +282,7 @@ export default function Layout() {
                 }
               >
                 <span className="ifund-nav-icon"><Icon className="w-5 h-5 shrink-0" strokeWidth={1.85} /></span>
-                <span className="ifund-nav-label">{label}</span>
+                <span className="ifund-nav-label">{t(label)}</span>
               </NavLink>
             ))}
           </div>
@@ -291,49 +293,51 @@ export default function Layout() {
 
   return (
     <div className="ifund-shell h-dvh w-full min-w-0 overflow-hidden bg-background text-foreground flex flex-col md:flex-row">
-      <aside className="ifund-sidebar ifund-desktop-sidebar hidden md:flex relative self-stretch shrink-0 w-max flex-col py-6 z-40">
+      <aside className="ifund-sidebar ifund-desktop-sidebar hidden md:flex relative self-stretch shrink-0 w-max flex-col py-6 z-40" lang={language}>
         <div className="px-3 mb-5">
           <div className="flex items-center justify-between gap-2">
-            <Link to={user ? "/dashboard" : "/"} className="min-h-11 min-w-0 flex items-center gap-2 cursor-pointer" aria-label={user ? "Go to dashboard" : "Go home"}>
+            <Link to={user ? "/dashboard" : "/"} className="min-h-11 min-w-0 flex items-center gap-2 cursor-pointer" aria-label={t(user ? "Go to dashboard" : "Go home")}>
               <BrandLogo size="sm" showName={false} />
               <span className="font-display text-sm font-bold text-foreground">IFund</span>
             </Link>
-            <button type="button" onClick={toggleTheme} className="ifund-sidebar-theme min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl p-2" aria-label={darkTheme ? "Switch to light theme" : "Switch to dark theme"} title={darkTheme ? "Light theme" : "Dark theme"}>{darkTheme ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</button>
+            <button type="button" onClick={toggleTheme} className="ifund-sidebar-theme min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl p-2" aria-label={t(darkTheme ? "Switch to light theme" : "Switch to dark theme")} title={t(darkTheme ? "Light theme" : "Dark theme")}>{darkTheme ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</button>
           </div>
-          <p className="mt-3 font-display text-base brand-gradient-text">{SLOGAN}</p>
+          <p lang="en" className="mt-3 font-display text-base brand-gradient-text">{SLOGAN}</p>
         </div>
+        <InterfaceLanguageSelect />
         {nav}
       </aside>
 
-      <header className="ifund-mobile-header md:hidden sticky top-0 z-40 flex items-center justify-between gap-2 px-3 py-3 pt-safe">
+      <header lang={language} className="ifund-mobile-header md:hidden sticky top-0 z-40 flex items-center justify-between gap-2 px-3 py-3 pt-safe">
         <div className="flex items-center gap-1 min-w-0">
           <button onClick={() => setOpen(true)} aria-expanded={open} aria-controls="mobile-menu"
                   className="ifund-header-action p-2 min-w-[44px] min-h-[44px] flex items-center justify-center"
-                  aria-label="Open navigation"><Menu className="w-5 h-5" /></button>
+                  aria-label={t("Open navigation")}><Menu className="w-5 h-5" /></button>
           {!isRoot && (
-            <button onClick={goBack} aria-label="Back" className="ifund-header-action p-2 -ml-1 min-w-[44px] min-h-[44px] flex items-center justify-center transition-colors">
+            <button onClick={goBack} aria-label={t("Back")} className="ifund-header-action p-2 -ml-1 min-w-[44px] min-h-[44px] flex items-center justify-center transition-colors">
               <ChevronLeft className="w-6 h-6" />
             </button>
           )}
-          <Link to={user ? "/dashboard" : "/"} className="min-h-11 min-w-0 flex items-center cursor-pointer" aria-label={user ? "Go to dashboard" : "Go home"}>
+          <Link to={user ? "/dashboard" : "/"} className="min-h-11 min-w-0 flex items-center cursor-pointer" aria-label={t(user ? "Go to dashboard" : "Go home")}>
             <BrandLogo size="sm" showName={isRoot} nameClassName="ifund-brand-title text-[15px] truncate" />
           </Link>
-          {!isRoot && <span className="font-display ifund-mobile-title text-lg truncate">{pageTitle(pathname)}</span>}
+          {!isRoot && <span className="font-display ifund-mobile-title text-lg truncate">{title}</span>}
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          <button type="button" onClick={toggleTheme} className="ifund-header-action min-w-[44px] min-h-[44px] flex items-center justify-center" aria-label={darkTheme ? "Switch to light theme" : "Switch to dark theme"}>{darkTheme ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</button>
+          <button type="button" onClick={toggleTheme} className="ifund-header-action min-w-[44px] min-h-[44px] flex items-center justify-center" aria-label={t(darkTheme ? "Switch to light theme" : "Switch to dark theme")}>{darkTheme ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</button>
         </div>
       </header>
       <OfflineBanner />
       {open && (
         <>
           <div className="ifund-drawer-backdrop md:hidden fixed inset-0 z-[60] bg-slate-950/25 backdrop-blur-[1px]" onClick={() => setOpen(false)} aria-hidden="true" />
-          <div id="mobile-menu" role="dialog" aria-modal="true" aria-label="IFund navigation"
+          <div id="mobile-menu" role="dialog" aria-modal="true" lang={language} aria-label={t("IFund navigation")}
                className="ifund-sidebar ifund-drawer md:hidden fixed inset-y-0 left-0 z-[70] pt-safe shadow-2xl flex flex-col overflow-hidden">
             <div className="flex items-center justify-between gap-2 px-3 py-3 border-b border-current/10">
-              <span className="font-display text-base font-bold">Explore IFund</span>
-              <button type="button" ref={drawerCloseRef} onClick={() => setOpen(false)} className="ifund-sidebar-theme rounded-xl p-3" aria-label="Close navigation"><X className="w-5 h-5" /></button>
+              <span className="font-display text-base font-bold">{t("Explore IFund")}</span>
+              <button type="button" ref={drawerCloseRef} onClick={() => setOpen(false)} className="ifund-sidebar-theme rounded-xl p-3" aria-label={t("Close navigation")}><X className="w-5 h-5" /></button>
             </div>
+            <InterfaceLanguageSelect />
             {nav}
           </div>
         </>
@@ -343,22 +347,22 @@ export default function Layout() {
 
       <main data-page-scroll className="ifund-experience ifund-stage flex-1 min-h-0 w-full min-w-0 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-background text-foreground">
         <CosmicEventBackground event={eventForPath(pathname)} />
-        <div className="ifund-workspace-bar hidden md:flex sticky top-0 z-20 items-center justify-between gap-3 px-4 py-3 sm:px-7">
+        <div lang={language} className="ifund-workspace-bar hidden md:flex sticky top-0 z-20 items-center justify-between gap-3 px-4 py-3 sm:px-7">
           <div className="flex items-center gap-3 min-w-0">
             <span className="ifund-page-icon" aria-hidden="true"><PageIcon className="w-5 h-5" strokeWidth={1.85} /></span>
             <div className="min-w-0">
-              <p className="ifund-workspace-kicker">{section}</p>
+              <p className="ifund-workspace-kicker">{t(section)}</p>
               <p className="ifund-workspace-title truncate">{title}</p>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Link to={helpPathForLocation(pathname)} className="ifund-workspace-utility inline-flex min-h-11 items-center gap-2 px-3 text-xs font-semibold" aria-label="Visit IFund Help Center">
+            <Link to={helpPathForLocation(pathname)} className="ifund-workspace-utility inline-flex min-h-11 items-center gap-2 px-3 text-xs font-semibold" aria-label={t("Visit IFund Help Center")}>
               <LifeBuoy className="h-4 w-4" />
-              <span className="hidden sm:inline">Help Center</span>
+              <span className="hidden sm:inline">{t("Help Center")}</span>
             </Link>
             {user && (
-              <Link to="/create" className="hidden lg:inline-flex min-h-10 items-center gap-2 rounded-full bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800" aria-label="Create a campaign">
-                New campaign <ArrowUpRight className="h-4 w-4" />
+              <Link to="/create" className="hidden lg:inline-flex min-h-10 items-center gap-2 rounded-full bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800" aria-label={t("Create a campaign")}>
+                {t("New campaign")} <ArrowUpRight className="h-4 w-4" />
               </Link>
             )}
           </div>
