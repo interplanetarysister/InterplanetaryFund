@@ -42,6 +42,7 @@ import {
 } from "@/lib/mediaStudio.mjs";
 import { encodeWavPCM16 } from "@/lib/audioExport.mjs";
 import { publicMediaDirectSources, videoFromUrl } from "@/lib/videoLinks.js";
+import { hapticSelect, hapticSuccess, hapticWarn } from "@/lib/haptics";
 
 const field = "mt-2 w-full min-h-11 rounded-xl border border-input bg-background px-4 py-2";
 const button = "ifund-interactive min-h-11 rounded-xl border border-border px-4 py-2 font-semibold disabled:opacity-60";
@@ -127,7 +128,10 @@ function downloadBlob(blob, filename) {
 export default function MediaStudio() {
   const [params, setParams] = useSearchParams();
   const tab = tabFromParam(params.get("tab"));
-  const setTab = (next) => setParams({ tab: tabFromParam(next) });
+  const setTab = (next) => {
+    hapticSelect();
+    setParams({ tab: tabFromParam(next) });
+  };
 
   const [items, setItems] = useState(() => loadPersistedLibrary());
   const [selectedId, setSelectedId] = useState("");
@@ -357,7 +361,9 @@ export default function MediaStudio() {
       const savedUrl = await uploadCampaignCover(authClient(), file);
       setItems((current) => current.map((entry) => (entry.id === item.id ? { ...entry, savedUrl, sessionOnly: false, persisted: true } : entry)));
       setNotice("Saved to IFund cover storage. The link is ready in the Publish tab.");
+      hapticSuccess();
     } catch (cause) {
+      hapticWarn();
       setError(cause?.message || "The image could not be saved.");
     } finally {
       setBusy("");
@@ -400,7 +406,9 @@ export default function MediaStudio() {
       if (!blob) throw new Error("The frame still could not be rendered.");
       downloadBlob(blob, `ifund-frame-${frameId.replace(":", "x")}.jpg`);
       setNotice(`Frame still downloaded at ${frameId} with the current viewing settings applied. The original file is unchanged.`);
+      hapticSuccess();
     } catch (cause) {
+      hapticWarn();
       setError(cause?.message || "The frame still could not be downloaded.");
     } finally {
       setBusy("");
@@ -697,6 +705,7 @@ export default function MediaStudio() {
   }
 
   function applyPreset(preset) {
+    hapticSelect();
     setPresetId(preset.id);
     setGains({ ...preset.gains });
     setActiveSnapshot("");
@@ -917,9 +926,12 @@ export default function MediaStudio() {
   function copyPostText() {
     if (!selected?.savedUrl) return;
     const text = `New artwork for my fundraiser:\n\n${selected.savedUrl}`;
-    const done = () => setNotice("Post text copied. Paste it into the social composer to share the link.");
-    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done).catch(() => setError("Copy is unavailable. Select the link below and copy it by hand."));
-    else setError("Copy is unavailable in this browser. Select the link below and copy it by hand.");
+    const done = () => {
+      hapticSuccess();
+      setNotice("Post text copied. Paste it into the social composer to share the link.");
+    };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done).catch(() => { hapticWarn(); setError("Copy is unavailable. Select the link below and copy it by hand."); });
+    else { hapticWarn(); setError("Copy is unavailable in this browser. Select the link below and copy it by hand."); }
   }
 
   return (
@@ -1085,7 +1097,7 @@ export default function MediaStudio() {
                   <legend className="px-2 font-mono text-sm font-semibold text-yellow-300">PLATFORM FRAMING</legend>
                   <div className="flex flex-wrap gap-2">
                     {FRAME_OPTIONS.map((option) => (
-                      <button key={option.id} type="button" onClick={() => setFrameId(option.id)}
+                      <button key={option.id} type="button" onClick={() => { hapticSelect(); setFrameId(option.id); }}
                         aria-pressed={frameId === option.id}
                         className={`${button} ${frameId === option.id ? "bg-yellow-400 text-black" : "text-slate-100"}`}>
                         {option.label}
@@ -1145,7 +1157,7 @@ export default function MediaStudio() {
                   ))}
                   <div className="flex flex-wrap gap-2">
                     {VIEW_GRADES.map((grade) => (
-                      <button key={grade.id} type="button" onClick={() => setViewing((current) => ({ ...current, grade: grade.id }))}
+                      <button key={grade.id} type="button" onClick={() => { hapticSelect(); setViewing((current) => ({ ...current, grade: grade.id })); }}
                         aria-pressed={viewing.grade === grade.id}
                         className={`${button} ${viewing.grade === grade.id ? "bg-yellow-400 text-black" : "text-slate-100"}`}>
                         {grade.label}
@@ -1349,7 +1361,7 @@ export default function MediaStudio() {
               <p className="text-sm text-muted-foreground">Test tones for checking headphones and speakers before you share a clip. They are generated here by the Web Audio API — no audio file is downloaded or claimed as mastered.</p>
               <div className="flex flex-wrap gap-2">
                 {TONE_PRESETS.map((tone) => (
-                  <button key={tone.id} type="button" onClick={() => setToneId(tone.id)} aria-pressed={toneId === tone.id}
+                  <button key={tone.id} type="button" onClick={() => { hapticSelect(); setToneId(tone.id); }} aria-pressed={toneId === tone.id}
                     className={`${button} ${toneId === tone.id ? "bg-primary text-primary-foreground" : ""}`}>{tone.label}</button>
                 ))}
               </div>

@@ -9,6 +9,7 @@ import { prepareReferenceJpeg, decodeGeneratedArtwork } from "@/lib/imageArtwork
 import { overlayExactArtworkCaption, validateArtworkCaption } from "@/lib/exactArtworkCaption.mjs";
 import { suggestCaption } from "@/api/captionSuggestions";
 import { autoSaveGeneratedImage } from "@/lib/generatedImageLibrary.mjs";
+import { hapticSuccess, hapticWarn } from "@/lib/haptics";
 
 const STYLES = [
   ["interstellar", "Interstellar"],
@@ -176,7 +177,11 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
           ? "The selected image was improved with AI. It could not be saved to your media library automatically — use Save to IFund cover storage to keep it. The original file was not stored by this action."
           : "Artwork generated. It could not be saved to your media library automatically — use Save to IFund cover storage to keep it.");
       }
+      // Generation itself succeeded (auto-save is a separate best-effort
+      // step with its own message above), so the success buzz fires here.
+      hapticSuccess();
     } catch (cause) {
+      hapticWarn();
       setError(cause?.message || "Artwork generation failed.");
     } finally {
       operationLock.current = false;
@@ -194,7 +199,8 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       setSavedUrl(url);
       onArtworkSaved?.(url);
       setMessage("The image was saved to your IFund public cover storage. It is not attached to a campaign until you choose it in the campaign editor and save.");
-    } catch (cause) { setError(cause?.message || "Artwork could not be saved."); }
+      hapticSuccess();
+    } catch (cause) { hapticWarn(); setError(cause?.message || "Artwork could not be saved."); }
     finally { operationLock.current = false; setBusy(""); }
   }
   // Edit renders whenever an image exists, with or without the
@@ -210,7 +216,8 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
     try {
       await navigator.clipboard.writeText(savedUrl);
       setMessage("Cover link copied. Paste it into the campaign cover field and save your campaign draft.");
-    } catch { setError("Copy is unavailable. Select and copy the saved cover link below."); }
+      hapticSuccess();
+    } catch { hapticWarn(); setError("Copy is unavailable. Select and copy the saved cover link below."); }
   }
 
   return <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
