@@ -90,6 +90,15 @@ const MUTATING_DEFINER_FUNCTIONS = new Set([
   "public.ifund_store_provider_connection_v2",
   "public.ifund_store_provider_connection_v3",
   "public.ifund_disconnect_provider",
+  // Publish receipts + agent post drafts (migration 20261128180000):
+  // claim/complete are service-role-only and record only the caller's own
+  // publish attempts (owner-scoped by operation_id, no financial authority);
+  // submit_post_draft derives the caller from auth.uid(), requires an active
+  // account and an owned campaign, and enforces the member's share choice
+  // server-side. Posting itself happens only through the worker, never here.
+  "public.ifund_publish_claim",
+  "public.ifund_publish_complete",
+  "public.ifund_submit_post_draft",
   // Atomic, authenticated and rate-capped free image quota from the separately tested pending migration.
   "public.ifund_ai_image_consume_free_quota",
   // Existing privileged mutations discovered by the repository-wide definer scan.

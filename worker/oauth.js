@@ -183,7 +183,7 @@ export async function encryptOAuthValue(value, env) {
   const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoder.encode(JSON.stringify(value)));
   return { version: 1, iv: base64url(iv), ciphertext: base64url(new Uint8Array(ciphertext)) };
 }
-async function decryptOAuthValue(envelope, env) {
+export async function decryptOAuthValue(envelope, env) {
   if (!envelope || envelope.version !== 1 || typeof envelope.iv !== 'string' || typeof envelope.ciphertext !== 'string') {
     throw new Error('Invalid encrypted OAuth value.');
   }
@@ -253,7 +253,7 @@ function validFrontendOrigins(value) {
  * Safe, value-free diagnostics for the admin readiness screen. Never return
  * binding values, provider secrets, token material, or database credentials.
  */
-const CANONICAL_SUPABASE_URL = 'https://ssibsfmtodgximseeqsv.supabase.co';
+export const CANONICAL_SUPABASE_URL = 'https://ssibsfmtodgximseeqsv.supabase.co';
 
 export function oauthRuntimeRequirements(env = {}) {
   const secretKey = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
@@ -328,7 +328,7 @@ async function limitedRequestJson(request, maxBytes = 8192) {
   }
   return data;
 }
-function providerConfig(provider, env) {
+export function providerConfig(provider, env) {
   const config = PROVIDERS[provider];
   if (!config) return null;
   const approvalFlags = {
@@ -369,7 +369,7 @@ function providerConfig(provider, env) {
   }
   return { ...config, scopes, clientId, clientSecret };
 }
-async function limitedJson(res) {
+export async function limitedJson(res) {
   if (!res.ok) throw new Error('OAuth provider request failed.');
   const type = res.headers.get('content-type') || '';
   if (!JSON_TYPE.test(type)) throw new Error('OAuth provider returned an invalid response.');
@@ -399,7 +399,7 @@ async function limitedJson(res) {
 }
 // Workers supports manual redirects. The non-2xx checks below reject redirects
 // without forwarding provider secrets or member authorization to a new URL.
-async function supabaseRequest(env, path, options = {}, fetcher = fetch) {
+export async function supabaseRequest(env, path, options = {}, fetcher = fetch) {
   const res = await fetcher(env.SUPABASE_URL + '/rest/v1/' + path, {
     ...options,
     signal: options.signal || AbortSignal.timeout(10000),
@@ -609,7 +609,13 @@ async function refreshProviderToken(provider, config, previous, fetcher) {
   };
 }
 
-async function refreshConnection(provider, account, config, env, fetcher) {
+// Load a usable access token for a connected provider, refreshing it when it
+// has expired (or when forceRefresh asks for a fresh token). Shared by the
+// OAuth refresh endpoint and the publish service so there is exactly one
+// token-loading path and no second vault. Coded failures: 'not_found' (no
+// saved connection) and 'reconnect' (the member must reconnect); anything
+// else is rethrown as an unexpected failure.
+export async function loadUsableProviderToken(provider, account, config, env, fetcher, options = {}) {
   const query = new URLSearchParams({
     select: 'provider_subject,token_ciphertext,granted_scopes,updated_at',
     status: 'eq.active',
@@ -620,12 +626,12 @@ async function refreshConnection(provider, account, config, env, fetcher) {
   const storedResponse = await supabaseRequest(env, 'ifund_provider_tokens?' + query.toString(), {}, fetcher);
   const rows = await storedResponse.json();
   if (!Array.isArray(rows) || rows.length !== 1) {
-    return response(404, { error: 'No saved provider connection was found.' });
+    throw Object.assign(new Error('No saved provider connection was found.'), { code: 'not_found' });
   }
-
+  const storedScopes = Array.isArray(rows[0].granted_scopes) ? rows[0].granted_scopes : [];
   const previous = await decryptOAuthValue(rows[0].token_ciphertext, env);
   if (!previous || typeof previous.access_token !== 'string') {
-    return response(409, { error: 'The provider connection needs to be reconnected.' });
+    throw Object.assign(new Error('The provider connection needs to be reconnected.'), { code: 'reconnect' });
   }
   // Identity-check-only fallback for OAuth grants without refresh tokens.
   if (provider !== 'facebook_pages' && provider !== 'instagram' &&
@@ -633,27 +639,27 @@ async function refreshConnection(provider, account, config, env, fetcher) {
     // Preserve the legacy seven-provider reconnect requirement. Only the
     // new identity-only integrations may reverify a non-refreshable token.
     if (!['discord','github','twitch','slack','patreon','eventbrite','pinterest','reddit'].includes(provider)) {
-      return response(409, { error: 'The provider connection needs to be reconnected.' });
+      throw Object.assign(new Error('The provider connection needs to be reconnected.'), { code: 'reconnect' });
     }
     if (previous.expires_at && Date.parse(previous.expires_at) <= Date.now()) {
-      return response(409, { error: 'The provider connection needs to be reconnected.' });
+      throw Object.assign(new Error('The provider connection needs to be reconnected.'), { code: 'reconnect' });
     }
     const identity = await fetchIdentity(config, previous, fetcher);
     if (identity.subject !== rows[0].provider_subject) {
-      return response(409, { error: 'The provider connection needs to be reconnected.' });
+      throw new Error('The refreshed provider identity did not match the saved account.');
     }
-    return response(200, { provider, status: 'connected', refreshed: false, verified: true });
+    return { accessToken: previous.access_token, grantedScopes: storedScopes, refreshed: false };
   }
-
+  const expired = previous.expires_at && Date.parse(previous.expires_at) <= Date.now() + 60000;
+  if (!expired && !options.forceRefresh) {
+    return { accessToken: previous.access_token, grantedScopes: storedScopes, refreshed: false };
+  }
   const refreshed = await refreshProviderToken(provider, config, previous, fetcher);
   const identity = await fetchIdentity(config, refreshed, fetcher);
   if (identity.subject !== rows[0].provider_subject) {
     throw new Error('The refreshed provider identity did not match the saved account.');
   }
-
-  const scopes = identity.grantedScopes.length
-    ? identity.grantedScopes
-    : Array.isArray(rows[0].granted_scopes) ? rows[0].granted_scopes : [];
+  const scopes = identity.grantedScopes.length ? identity.grantedScopes : storedScopes;
   const expiresIn = Number(refreshed.expires_in);
   const refreshExpiresIn = Number(refreshed.refresh_token_expires_in || refreshed.refresh_expires_in);
   const tokenPayload = {
@@ -678,14 +684,30 @@ async function refreshConnection(provider, account, config, env, fetcher) {
       p_key_version: 1, p_event_type: 'refreshed', p_authorized_at: rows[0].updated_at,
     }),
   }, fetcher);
-  if (await saved.json() !== true) return response(409, { error: 'The connection changed. Reload and try again.' });
-  return response(200, {
-    provider, status: 'connected', refreshed: true,
-    expires_at: tokenPayload.expires_at,
-  });
+  if (await saved.json() !== true) {
+    throw Object.assign(new Error('The connection changed. Reload and try again.'), { code: 'reconnect' });
+  }
+  return {
+    accessToken: refreshed.access_token, grantedScopes: scopes,
+    refreshed: true, expiresAt: tokenPayload.expires_at,
+  };
 }
 
-async function activeOAuthAccount(request, env, fetcher) {
+async function refreshConnection(provider, account, config, env, fetcher) {
+  try {
+    const loaded = await loadUsableProviderToken(provider, account, config, env, fetcher, { forceRefresh: true });
+    return response(200, {
+      provider, status: 'connected', refreshed: loaded.refreshed,
+      ...(loaded.refreshed ? { expires_at: loaded.expiresAt } : { verified: true }),
+    });
+  } catch (e) {
+    if (e?.code === 'not_found') return response(404, { error: 'No saved provider connection was found.' });
+    if (e?.code === 'reconnect') return response(409, { error: e.message });
+    throw e;
+  }
+}
+
+export async function activeOAuthAccount(request, env, fetcher) {
   try {
     const account = await authenticatedUser(request, env, (url, options) =>
       fetcher(url, { ...options, redirect: 'manual', signal: AbortSignal.timeout(10000) }));
