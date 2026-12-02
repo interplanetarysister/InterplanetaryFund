@@ -100,6 +100,23 @@ test('palette pairs meet WCAG 2.2 AA normal-text contrast', () => {
   assert.ok(contrast('FFFFFF', '72E8F3') < 3, 'white on Photon Cyan is 1.44:1 — never use');
 });
 
+test('light card token stays paper: night cards are opt-in, never a token flip', () => {
+  // Owner decision 2026-12-01: campaign/discovery/social/dashboard cards
+  // get night sky through the opt-in .ifund-night-card class. Flipping the
+  // global --card token to navy would break forms, dialogs, checkout and
+  // the AA guards above, so the light token stays white.
+  assert.match(indexCss, /--card: 0 0% 100%;/);
+  assert.match(indexCss, /html:not\(\.dark\) \.ifund-night-card \{[^}]*background-color: #0B1230;/);
+  // Night-card text pairs meet AA on the night gradient.
+  assert.ok(contrast('F7F3EC', '0B1230') >= AA, 'Lunar Ivory on night-card top #0B1230');
+  assert.ok(contrast('F7F3EC', '131C30') >= AA, 'Lunar Ivory on night-card bottom #131C30');
+  assert.ok(contrast('A9B8CE', '0B1230') >= AA, 'Silver Mist on night-card top');
+  assert.ok(contrast('72E8F3', '0B1230') >= AA, 'Photon Cyan links on night-card top');
+  // Light brand-gradient stops stay AA on white.
+  assert.ok(contrast('335CFF', 'FFFFFF') >= AA, 'light gradient start #335CFF on white');
+  assert.ok(contrast('6D28D9', 'FFFFFF') >= AA, 'light gradient end #6D28D9 on white');
+});
+
 test('revised typography tokens: Orbital Display accent, Space Grotesk headings/display, Inter body/UI/financial, Fraunces storytelling', () => {
   // Rebase 2026-11-25: Space Grotesk is delivered as the committed TTF
   // (#378), so stacks use the family name 'Space Grotesk' (no @fontsource

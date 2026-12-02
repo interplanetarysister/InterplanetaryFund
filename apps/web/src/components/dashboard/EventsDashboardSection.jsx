@@ -43,13 +43,13 @@ export default function EventsDashboardSection() {
     return()=>{active=false;};
   },[]);
 
-  return <section aria-labelledby="dashboard-events-title" className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
+  return <section aria-labelledby="dashboard-events-title" className="ifund-night-card space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><p className="text-xs font-semibold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">Fundraising beyond the campaign page</p><h2 id="dashboard-events-title" className="mt-1 text-xl font-semibold">Events & experiences</h2><p className="mt-1 max-w-2xl text-sm text-muted-foreground">Discover benefit dinners, art auctions, galas and community events. Keep event details and your attendance connected to your IFund account.</p></div>
       <Link to="/events" className="inline-flex min-h-10 items-center rounded-xl border border-border px-4 py-2 text-sm font-semibold">Open events</Link>
     </div>
     <div className="grid gap-3 sm:grid-cols-3">
-      {TYPES.map(({title,detail,icon:Icon})=><article key={title} className="rounded-xl border border-border bg-background p-3">
+      {TYPES.map(({title,detail,icon:Icon})=><article key={title} className="rounded-xl border border-border p-3">
         <Icon size={19} className="text-cyan-700 dark:text-cyan-300"/>
         <h3 className="mt-2 text-sm font-semibold">{title}</h3>
         <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
@@ -57,9 +57,9 @@ export default function EventsDashboardSection() {
     </div>
     {data.available?<>
       <div className="grid gap-2 sm:grid-cols-3">
-        <div className="rounded-xl bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Upcoming events shown</p><p className="mt-1 text-xl font-semibold">{data.events.length}</p></div>
-        <div className="rounded-xl bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Your event RSVPs</p><p className="mt-1 text-xl font-semibold">{data.rsvps===null?"Unavailable":data.rsvps}</p></div>
-        <div className="rounded-xl bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Purchases you reported</p><p className="mt-1 text-xl font-semibold">{data.reported===null?"Unavailable":data.reported}</p><p className="text-[11px] text-muted-foreground">Self-reported, not verified payments</p></div>
+        <div className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">Upcoming events shown</p><p className="mt-1 text-xl font-semibold">{data.events.length}</p></div>
+        <div className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">Your event RSVPs</p><p className="mt-1 text-xl font-semibold">{data.rsvps===null?"Unavailable":data.rsvps}</p></div>
+        <div className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">Purchases you reported</p><p className="mt-1 text-xl font-semibold">{data.reported===null?"Unavailable":data.reported}</p><p className="text-[11px] text-muted-foreground">Self-reported, not verified payments</p></div>
       </div>
       {data.events.length>0?<div className="space-y-2"><h3 className="text-sm font-semibold">Coming up</h3>{data.events.map(row=><Link key={row.id} to={"/events/"+row.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3 hover:bg-muted/30">
         <div className="min-w-0"><p className="truncate text-sm font-semibold">{row.title}</p><p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Clock3 size={13}/>{eventDate(row)}</p>{row.location_label&&<p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><MapPin size={13}/>{row.location_label}</p>}</div>
