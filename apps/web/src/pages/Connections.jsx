@@ -191,7 +191,7 @@ export default function Connections() {
         method:"POST", headers:{Authorization:"Bearer "+data.session.access_token}
       });
       const payload = await response.json().catch(()=>({}));
-      if (!response.ok) throw new Error("Please try connecting again from your iFund account.");
+      if (!response.ok) throw new Error(typeof payload?.error === "string" && payload.error ? payload.error : "Please try connecting again from your iFund account.");
       if (operation==="start") {
         if (!hostIsTrusted(selectedOAuth,payload.authorization_url)) throw new Error("The sign-in page could not be verified. Try connecting again.");
         window.location.assign(payload.authorization_url); redirect=true;
