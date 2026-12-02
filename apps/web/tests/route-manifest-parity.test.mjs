@@ -30,3 +30,46 @@ test("all lazily loaded application pages resolve to repository source files", (
   for (const page of paths) assert.ok(existsSync(resolve(root, "src/pages", page + ".jsx")),
     "missing dynamically imported page " + page);
 });
+
+// R-04 (repo audit, 2026-11-25): folded rows used to name the pre-fold page
+// component (OrbitShorts, AgentsTeam, MediaStudio, …) while the route element
+// is a redirect. The component field must name the element the route actually
+// renders — Navigate for a plain redirect, LegacyAgentsRedirect for the Agents
+// legacy routes — with the MemberAccess/AdminAccess/SuperAdminAccess gate
+// wrappers stripped. Utility rows (e.g. /admin/*, whose AdminLegacyRedirect
+// renders PageNotFound for unknown tabs) are out of scope: they name the
+// fallback content, not a redirect target.
+test("folded routes name the redirect element they render, not the pre-fold page", () => {
+  const routeElements = new Map(
+    [...app.matchAll(/<Route\s+path="([^"]+)"\s+element=\{(.+?)\}\s*\/>/gs)]
+      .map(match => [match[1], match[2].replace(/\s+/g, " ").trim()]),
+  );
+  const unwrap = (element) => {
+    let current = element;
+    for (;;) {
+      const wrapped = current.match(/^<(?:MemberAccess|AdminAccess|SuperAdminAccess)>(.*)<\/(?:MemberAccess|AdminAccess|SuperAdminAccess)>$/);
+      if (!wrapped) return current;
+      current = wrapped[1].trim();
+    }
+  };
+  const renderedNames = (element) => {
+    const inner = unwrap(element);
+    if (inner.includes("?") && inner.includes(":")) {
+      // Conditional element (WHAT_IF_ENABLED ternary): either branch is a
+      // legitimate render, so the ledger may name either one.
+      return [...inner.matchAll(/<([A-Z][A-Za-z0-9]*)/g)].map(match => match[1]);
+    }
+    const match = inner.match(/^<([A-Z][A-Za-z0-9]*)/);
+    assert.ok(match, "unparseable route element for " + element);
+    return [match[1]];
+  };
+  const folded = manifest.routes.filter(entry => entry.disposition === "folded");
+  assert.ok(folded.length > 0, "no folded routes in the acceptance ledger");
+  for (const entry of folded) {
+    const element = routeElements.get(entry.route);
+    assert.ok(element, "folded route missing from App.jsx: " + entry.route);
+    const names = renderedNames(element);
+    assert.ok(names.includes(entry.component),
+      `${entry.route} claims component ${entry.component} but renders ${names.join(" or ")}`);
+  }
+});
