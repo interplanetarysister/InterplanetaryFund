@@ -5,6 +5,11 @@ import { CONNECTION_PLATFORMS, OAUTH_PLATFORM_IDS, selectedConnectionPlatform, c
 import { validatePublicConnectionLink } from "../src/lib/connectionLinkValidation.mjs";
 
 const page=readFileSync(new URL("../src/pages/Connections.jsx",import.meta.url),"utf8");
+// The detail panel and the connect state machine moved out of the page:
+// panel JSX to ConnectionDetailPanel.jsx, the hook to
+// useConnectionWorkspace.js.
+const panel=readFileSync(new URL("../src/components/connections/ConnectionDetailPanel.jsx",import.meta.url),"utf8");
+const hook=readFileSync(new URL("../src/hooks/useConnectionWorkspace.js",import.meta.url),"utf8");
 
 test("the Base44 reference destinations appear in the independent, icon-first catalog",()=>{
   assert.equal(CONNECTION_PLATFORMS.length,49);
@@ -14,18 +19,18 @@ test("the Base44 reference destinations appear in the independent, icon-first ca
   assert.deepEqual(Object.keys(OAUTH_PLATFORM_IDS).sort(),["discord","eventbrite","facebook","github","google","instagram","linkedin","patreon","pinterest","reddit","slack","tiktok","twitch","x","youtube"]);
   assert.match(page,/aria-label="Platform icons"/);
   assert.match(page,/aria-pressed={active}/);
-  assert.match(page,/id="connection-details"/);
-  assert.match(page,/connectionSteps\(selected/);
-  assert.match(page,/connectionCapabilityReadiness/);
+  assert.match(panel,/id="connection-details"/);
+  assert.match(hook,/connectionSteps\(selected/);
+  assert.match(panel,/connectionCapabilityReadiness/);
 });
 test("regular users see actionable connection steps, not developer diagnostics",()=>{
-  assert.match(page,/adminStatus==="admin" && <details/);
-  assert.match(page,/Administrator diagnostics/);
-  assert.match(page,/Save a public /);
-  assert.match(page,/Connect securely/);
-  assert.match(page,/Save public link/);
-  assert.match(page,/How to connect/);
-  assert.match(page,/This setting does not post to outside accounts/);
+  assert.match(panel,/adminStatus==="admin" && <details/);
+  assert.match(panel,/Administrator diagnostics/);
+  assert.match(panel,/Save a public /);
+  assert.match(panel,/Connect securely/);
+  assert.match(panel,/Save public link/);
+  assert.match(panel,/How to connect/);
+  assert.match(panel,/This setting does not post to outside accounts/);
   const steps=connectionSteps(selectedConnectionPlatform("gofundme"));
   assert.ok(steps.join(" ").includes("Copy its public page address"));
   assert.ok(!steps.join(" ").includes("API"));
@@ -42,8 +47,8 @@ test("public URL validation rejects credentials, HTTP, private hosts, fake provi
 });
 
 test("revocable iFund help consent is explicit, member-scoped and cannot publish elsewhere",()=>{
- assert.match(page,/ifund_my_connection_assistance/);
- assert.match(page,/ifund_set_connection_assistance/);
+ assert.match(hook,/ifund_my_connection_assistance/);
+ assert.match(hook,/ifund_set_connection_assistance/);
  assert.match(page,/Turn on help/);
  assert.match(page,/Turn off help/);
  assert.match(page,/never signs in to your outside accounts, sends messages, or publishes posts/);

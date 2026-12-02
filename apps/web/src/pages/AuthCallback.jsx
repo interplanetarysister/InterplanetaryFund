@@ -4,6 +4,7 @@ import { authClient } from "@/api/auth";
 import { completeAuthCallback, verifiedAuthUser } from "@/lib/authFlow";
 import { finalizeSignupAgreement } from "@/lib/legalAcceptance";
 import { finalizeSignupAIChoices } from "@/lib/signupAIPreferences";
+import { isFirstRunOnboarding, onboardingDestination } from "@/lib/onboardingProgress";
 
 export default function AuthCallback() {
   const navigate = useNavigate();
@@ -16,6 +17,7 @@ export default function AuthCallback() {
     Promise.resolve()
       .then(() => completeAuthCallback(authClient().auth, href))
       .then(async (result) => {
+        let firstRun = false;
         if (!result.recovery) {
           // Save only a same-browser, explicitly selected signup agreement.
           // Missing or failed consent remains gated by MemberAccess.
@@ -23,10 +25,15 @@ export default function AuthCallback() {
             const user = await verifiedAuthUser(authClient().auth);
             const accepted = await finalizeSignupAgreement(authClient(), user, sessionStorage);
             if (accepted) await finalizeSignupAIChoices(authClient(), user, sessionStorage);
+            // A fresh signup in this browser, or a verified account that has
+            // never seen onboarding, lands on /onboarding instead of the
+            // dashboard default. An explicit returnTo always wins, and a
+            // failed marker read degrades to the requested destination.
+            firstRun = accepted || (await isFirstRunOnboarding(authClient(), user.id));
           } catch { /* Preserve account access to the member consent screen. */ }
         }
         if (active)
-          navigate(result.recovery ? "/reset-password" : result.returnTo, {
+          navigate(result.recovery ? "/reset-password" : onboardingDestination({ isFirstRun: firstRun, returnTo: result.returnTo }), {
             replace: true,
           });
       })

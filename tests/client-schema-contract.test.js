@@ -75,6 +75,10 @@ const PENDING = [
   // Disaster-response Phase 1: disaster_relief columns on ifund_campaigns
   // (selected by the Discover/homepage slices once they land).
   "supabase/migrations/20261126190000_ifund_disaster_response.sql",
+  // Onboarding first-run marker: onboarding_seen_at on ifund_profiles
+  // (selected by the onboarding routing helpers); additive, source-only
+  // until deploy.
+  "supabase/migrations/20261202010000_ifund_onboarding_marker.sql",
 ];
 
 const PGlite = await loadPGlite();
