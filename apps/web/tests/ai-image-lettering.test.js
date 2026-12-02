@@ -4,6 +4,7 @@ import {
   normalizeImageWords,
   findRenderedTextProblems,
   parseRenderedTextTranscription,
+  isNoLetteringReply,
   verifyImageLettering,
   IMAGE_TEXT_MODEL,
   MAX_IMAGE_GENERATIONS,
@@ -79,6 +80,50 @@ test("transcription parsing honors the NONE sentinel and rejects unusable replie
   assert.equal(parseRenderedTextTranscription(null), null);
 });
 
+// The vision model does not reliably emit the bare NONE sentinel: a clean
+// image is often answered with a sentence ("There is no text in this
+// image."). Every word of such a sentence used to be read as transcribed
+// lettering, so a clean render was refused, regenerated twice more, and
+// the member got "no image was accepted" for an image that never had any
+// lettering — burning three renders and one shared daily quota unit.
+test("conversational no-lettering replies are clean, not transcribed lettering", () => {
+  for (const reply of [
+    "There is no text in this image.",
+    "There is no text in the image.",
+    "No visible text.",
+    "The image contains no letters or words.",
+    "No letters, words or numbers are visible.",
+    "There are no letters or words visible.",
+    "I don't see any text.",
+    "NONE — no text in the image.",
+    "No text found.",
+    "No letters or words.",
+    "The image contains no visible lettering.",
+    "**NONE**",
+    "Answer: NONE",
+    "Transcription: NONE",
+    "Without any visible text.",
+  ]) {
+    assert.equal(isNoLetteringReply(reply), true, reply);
+    assert.equal(parseRenderedTextTranscription({ response: reply }), "", reply);
+  }
+});
+
+test("no-lettering recognition stays fail-closed on mixed or descriptive replies", () => {
+  // A sentence that lists lettering next to an absence claim is still a
+  // transcription: the image may really have that lettering.
+  assert.equal(isNoLetteringReply("There is no text on the sign. HELP"), false);
+  assert.equal(parseRenderedTextTranscription({ response: "There is no text on the sign. HELP" }),
+    "There is no text on the sign. HELP");
+  // A description is not an assertion of absence: it must not be silently
+  // treated as clean, or real lettering hiding in a described scene would pass.
+  assert.equal(isNoLetteringReply("The image shows a glowing Earth."), false);
+  assert.equal(isNoLetteringReply("No text. The image shows a glowing Earth."), false);
+  assert.equal(isNoLetteringReply("There is a sign that says HELP."), false);
+  assert.equal(isNoLetteringReply("HEPL A FAMLY"), false);
+  assert.equal(isNoLetteringReply("No."), false);
+});
+
 /* ---------- verification orchestration (mocked vision model) ---------- */
 
 test("verifyImageLettering classifies clean, lettered and unavailable renders", async () => {
@@ -99,6 +144,10 @@ test("verifyImageLettering classifies clean, lettered and unavailable renders", 
   const malformed = { AI: { run: async () => ({}) } };
   assert.equal((await verifyImageLettering(malformed, imageA, "")).state, "unavailable");
   assert.equal((await verifyImageLettering({}, imageA, "")).state, "unavailable");
+
+  const conversational = { AI: { run: async () => ({ response: "There is no text in this image." }) } };
+  assert.equal((await verifyImageLettering(conversational, imageA, "")).state, "clean",
+    "a clean image answered in a sentence must not be refused as lettered");
 });
 
 /* ---------- generate route: correction flow ---------- */
@@ -169,6 +218,18 @@ test("clean first render is delivered with exactly one generation", async () => 
   assert.equal(result.status, 200);
   assert.equal((await result.json()).image_base64, imageA);
   assert.equal(generations.length, 1);
+  assert.equal(completions(service.calls), 1);
+});
+
+test("clean render answered conversationally is delivered, not refused after retries", async () => {
+  const service = fakeServices();
+  const { ai, generations } = scriptedAI([imageA],
+    { [imageA]: "There is no text in this image." });
+  const result = await routeImageStudio(genRequest(), { ...baseEnv, AI: ai }, service.fetcher);
+  assert.equal(result.status, 200);
+  assert.equal((await result.json()).image_base64, imageA);
+  assert.equal(generations.length, 1,
+    "the sentence reply must be read as clean on the first render, not burned as three failed attempts");
   assert.equal(completions(service.calls), 1);
 });
 
@@ -243,4 +304,15 @@ test("improvement that never loses its lettering is refused, not finalized", asy
   assert.match(json.error, /misspelled lettering/i);
   assert.equal(generations.length, MAX_IMAGE_GENERATIONS);
   assert.equal(completions(service.calls), 0);
+});
+
+test("improved render answered conversationally is delivered on the first attempt", async () => {
+  const service = fakeServices();
+  const { ai, generations } = scriptedEditAI([imageA],
+    { [imageA]: "No visible text." });
+  const result = await routeImageImprove(improveRequest(), { ...baseEnv, AI: ai }, service.fetcher);
+  assert.equal(result.status, 200);
+  assert.equal((await result.json()).image_base64, imageA);
+  assert.equal(generations.length, 1);
+  assert.equal(completions(service.calls), 1);
 });

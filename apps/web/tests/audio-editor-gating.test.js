@@ -56,6 +56,19 @@ test("soundtrack picker covers upload, narration, shared library, and admin shar
   assert.match(player, /audio\.loop = clipLoops\(soundtrack\?\.clip\?\.layer\)/);
 });
 
+test("narration refreshes the shared creation balance: it spends the same allowance as images", () => {
+  // Narration reserves from the shared 15/week trial pool (worker/audioClips
+  // narrate() calls reserveTrialContent with kind 'audio'), and the balance
+  // banner refreshes only on ifund-ai-creation-completed. Without the
+  // dispatch here, a member who narrates first sees a stale balance in the
+  // image studio and image generation then fails with a surprise
+  // "allowance used" error — generation apparently broken after using audio.
+  const picker = read("../src/components/media/SoundtrackPicker.jsx");
+  assert.match(picker,
+    /async function generateNarration[\s\S]*?window\.dispatchEvent\(new Event\("ifund-ai-creation-completed"\)\)/,
+    "successful narration must dispatch the creation-completed event inside generateNarration");
+});
+
 test("creation pages send guests to the login screen, not an inline panel", () => {
   const gate = read("../src/components/auth/MemberAccess.jsx");
   assert.match(gate, /<Navigate\s+to=\{"\/login\?returnTo="/);
