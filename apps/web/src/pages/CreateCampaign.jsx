@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { authClient } from "@/api/auth";
 import { uploadCampaignCover, validateCoverFile } from "@/api/campaignMedia";
-import { makeDraftRequest, requestCampaignDraft } from "@/api/campaignDraft";
+import { makeDraftRequest, requestCampaignDraft, requestFieldAdjust } from "@/api/campaignDraft";
+import FieldAiControls from "@/components/campaigns/FieldAiControls";
+import { nonprofitDescriptor } from "@/lib/storyFieldAdjust.mjs";
 import { loadCampaignSetup, saveCampaignSetup, campaignSetupPayload } from "@/api/campaignSetup";
 import { WIZARD_STEPS, emptyWizard, restoreWizard, rememberWizard, forgetWizard, importGuestWizard, withStoryVersion } from "@/lib/campaignWizard";
 import AgentFeatureLauncher from "@/components/agents/AgentFeatureLauncher";
@@ -282,6 +284,14 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
   // "emphasize the deadline"). Per-generation: never saved into the wizard
   // profile and never written into the campaign itself.
   const [draftAdjustment, setDraftAdjustment] = useState("");
+  // Named nonprofit this campaign fundraises for, and whether the
+  // organizer has documentation of association or permission from it.
+  // Per-generation context only (like draftAdjustment): never saved into
+  // the wizard profile or the campaign. When a name is entered without
+  // documentation, AI writing uses a generic descriptor instead of the
+  // name (owner decision 2026-11-28).
+  const [nonprofitName, setNonprofitName] = useState("");
+  const [nonprofitPermission, setNonprofitPermission] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [suggestionError, setSuggestionError] = useState("");
   const [writingQueued, setWritingQueued] = useState(false);
@@ -368,6 +378,62 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
         writingLock.current = false;
         if (alive.current) setRegeneratingSection(-1);
       }
+    }
+  }
+
+  // Per-field generate/adjust for one field (title, short description or
+  // story) through the same campaign-preview gateway as the whole-draft
+  // button — same campaign context, same content rules, same nonprofit
+  // descriptor rule, same trial allowance. Every action is a deliberate
+  // fresh generation (a new request reference, charged as a new creation),
+  // matching the whole-draft re-produce semantics. The result is returned
+  // to FieldAiControls as a proposal; nothing is applied until the owner
+  // chooses "Use this version".
+  async function adjustField(field, action, currentText) {
+    if (privacyDecisionPending || writingLock.current || busy || suggesting || regeneratingSection !== -1)
+      throw new Error("Another writing request is running. Wait for it to finish, then try again.");
+    const request = writingRevision.current.begin();
+    if (!request) throw new Error("Another writing request is running. Wait for it to finish, then try again.");
+    writingLock.current = true;
+    try {
+      const linkedCampaignId = ownerId ? (draftId || saved || campaignId.current || null) : null;
+      const name = nonprofitName.trim();
+      const nonprofit = name
+        ? {
+            name,
+            permissionDocumented: nonprofitPermission,
+            descriptor: nonprofitDescriptor(name, form.category, wizard.location),
+          }
+        : null;
+      const key = JSON.stringify({
+        field, adjust: action, current: currentText || "",
+        details: guidedCampaignDetails(writingPath, draftDetails),
+        nonprofit,
+      });
+      writingRequests.current.delete(key);
+      const id = crypto.randomUUID();
+      writingRequests.current.set(key, id);
+      const result = await requestFieldAdjust(authClient(), {
+        details: guidedCampaignDetails(writingPath, draftDetails),
+        beneficiary: draftBeneficiary,
+        need: draftNeed,
+        cause: form.category,
+        goal: form.goal_amount,
+        field,
+        adjust: action,
+        currentText: currentText || "",
+        writing_preferences: {
+          tone: wizard.ai_profile?.tone || "",
+          never_change: wizard.ai_profile?.never_change || "",
+        },
+        campaign_id: linkedCampaignId,
+        nonprofit,
+      }, { requestId: id });
+      writingRequests.current.delete(key);
+      if (result?.ai_inference === true) window.dispatchEvent(new Event("ifund-ai-creation-completed"));
+      return result;
+    } finally {
+      if (writingRevision.current.finish(request)) writingLock.current = false;
     }
   }
 
@@ -483,6 +549,14 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
       storySectionsRef.current=splitStory(fields.story);setStorySections(storySectionsRef.current);
     }
     userEditedDraft.current=true;setForm(previous=>({...previous,...fields}));setSaved("");setBrowserSaved(false);
+  }
+  // Voice answers for audience/location have no dedicated campaign field:
+  // they are appended as labelled lines to the details text, where they
+  // stay visible and editable and reach generation through the details.
+  function appendDetailLine(current, label, value) {
+    const base = String(current || "").trim();
+    const line = label + ": " + String(value || "").trim();
+    return base ? base + "\n" + line : line;
   }
   function changeWritingBrief(setter, value) {
     invalidateWriting(true);
@@ -698,6 +772,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
           <fieldset disabled={disabled} className="space-y-5">
             {step===0&&<div className="space-y-5">
               <label className="block text-sm font-medium">Campaign name<input id="campaign-title" maxLength={TITLE_MAX} value={form.title} onChange={e=>change("title",e.target.value)} placeholder="Give it a short name" className={fld}/></label>
+              <FieldAiControls field="title" value={form.title} label="Campaign name" disabled={disabled||suggesting||busy||loadingDraft||Boolean(draftLoadError)||draftDetails.trim().length<12} onGenerate={(action)=>adjustField("title",action,form.title)} onApply={(text)=>change("title",text)} />
               <label className="block text-sm font-medium">What are we making possible?<textarea rows={3} maxLength={1500} value={draftDetails} onChange={e=>changeWritingBrief(setDraftDetails,e.target.value)} placeholder="Tell us what you hope to accomplish…" className={fld}/></label>
               <CampaignVoiceInput value={draftDetails} onChange={value=>changeWritingBrief(setDraftDetails,value)} disabled={disabled}/>
               <label className="block text-sm font-medium">How much would help? (USD)<input id="campaign-goal" inputMode="decimal" value={form.goal_amount} onChange={e=>change("goal_amount",e.target.value)} placeholder="100" className={fld}/></label>
@@ -711,13 +786,19 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
                   <p className="text-xs text-slate-300">Not sure where to start? <Link to="/templates" className="underline">Browse the template gallery</Link> to preview layouts for this category.</p>
                   <label className="block text-sm">What feeling should the story and images convey?<input maxLength={200} value={wizard.ai_profile.tone} onChange={e=>changeWritingPreference("tone",e.target.value)} className={fld}/></label>
                   <label className="block text-sm">Important facts to preserve<textarea rows={2} maxLength={2000} value={wizard.ai_profile.never_change} onChange={e=>changeWritingPreference("never_change",e.target.value)} className={fld}/></label>
+                  <label className="block text-sm">Fundraising for a named nonprofit? (optional)<input maxLength={160} value={nonprofitName} onChange={e=>setNonprofitName(e.target.value)} placeholder="e.g. Portland Animal Shelter" className={fld}/></label>
+                  {nonprofitName.trim()&&<label className="flex min-h-11 items-start gap-2 text-sm"><input type="checkbox" checked={nonprofitPermission} onChange={e=>setNonprofitPermission(e.target.checked)} className="mt-1"/><span>I have documentation of association or permission from this nonprofit to use its name.<span className="block text-xs text-slate-300">Without documentation, AI writing refers to it generically — for example, "an animal shelter in northwest Portland" — instead of naming it.</span></span></label>}
                   <label className="flex min-h-11 items-start gap-2 text-sm"><input type="checkbox" checked={wizard.ai_profile.goal_knowledge_refine===true} onChange={e=>changeWritingPreference("goal_knowledge_refine",e.target.checked)} className="mt-1"/><span><span className="font-medium">Refine Knowledge About Your Goal</span> <span className="text-xs text-amber-200">Subscriber advantage</span><span className="block text-xs text-slate-300">Give your agent team a minute or two while this draft saves to research the fastest, easiest way to achieve this kind of goal — and the best practices for it — so their writing and advice are tailored to your goal, not generic. The brief stays private to your account, and your whole team can use it. Included with a subscription (and for admins); free accounts can save this preference and it activates when they subscribe.</span></span></label>
                   <fieldset><legend className="text-sm">Writing style</legend>{CAMPAIGN_WRITING_PATHS.map(v=><label key={v.id} className="flex min-h-10 items-center gap-2 text-sm"><input type="radio" name="writingPath" checked={writingPath===v.id} onChange={()=>changeWritingBrief(setWritingPath,v.id)}/>{v.title}</label>)}</fieldset>
                 </div>
               </details>
               <details className="border-t border-white/10 pt-3"><summary className="cursor-pointer py-2 text-sm text-cyan-100">Talk through it with NEXUS (optional)</summary>
-                <CampaignVoiceGuide supportType={supportType} onDetails={v=>changeWritingBrief(setDraftDetails,v)} onBeneficiary={v=>changeWritingBrief(setDraftBeneficiary,v)}
-                  onNeed={v=>changeWritingBrief(setDraftNeed,v)} onGoal={v=>change("goal_amount",v)} onStory={v=>change("story",v)} onTone={v=>changeWritingPreference("tone",v)} disabled={disabled}/>
+                <CampaignVoiceGuide supportType={supportType} values={{details:draftDetails,beneficiary:draftBeneficiary,need:draftNeed,goalAmount:form.goal_amount,tone:wizard.ai_profile?.tone,story:form.story}} targetField="story" onDetails={v=>changeWritingBrief(setDraftDetails,v)} onBeneficiary={v=>changeWritingBrief(setDraftBeneficiary,v)}
+                  onNeed={v=>changeWritingBrief(setDraftNeed,v)} onGoal={v=>change("goal_amount",v)} onStory={v=>change("story",v)} onTone={v=>changeWritingPreference("tone",v)}
+                  onAudience={v=>changeWritingBrief(setDraftDetails,appendDetailLine(draftDetails,"Audience",v))}
+                  onDeadline={v=>changeWizard("end_date",v)}
+                  onLocation={v=>changeWritingBrief(setDraftDetails,appendDetailLine(draftDetails,"Location",v))}
+                  disabled={disabled}/>
               </details>
               <details className="border-t border-white/10 pt-3"><summary className="cursor-pointer py-2 text-sm text-cyan-100">Already fundraising somewhere else? (optional)</summary><div className="mt-2 text-slate-900 dark:text-white"><ExternalCampaignHandoff form={form} disabled={disabled}/></div></details>
             </div>}
@@ -730,6 +811,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
               {suggestions&&<p className="text-xs text-slate-300">A new version is a fresh AI generation and uses another creation from your allowance. Your story stays exactly as it is until you choose Use suggested story.</p>}
               {suggestionError&&<p role="alert" className="text-sm text-amber-200">{suggestionError} <Link to="/permissions" className="underline">AI permissions</Link></p>}
               {writingQueued&&<Link to="/agents" className="text-sm underline">View queued writing request</Link>}
+              <FieldAiControls field="story" value={form.story} label="Story" disabled={disabled||suggesting||busy||loadingDraft||Boolean(draftLoadError)||draftDetails.trim().length<12} onGenerate={(action)=>adjustField("story",action,form.story)} onApply={(text)=>change("story",text)} />
               {suggestions&&<details open className="border-t border-white/10 pt-3"><summary className="cursor-pointer text-sm text-cyan-100">Review AI suggestions</summary><p className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap text-sm">{suggestions.story}</p><button type="button" className={btn} onClick={()=>change("story",suggestions.story)}>Use suggested story</button>
                 <details className="mt-3"><summary className="cursor-pointer text-sm">Explore 5 campaign headlines and 2 short descriptions</summary><p className="mt-2 text-xs text-cyan-100/80">Choose the message that best fits your real purpose and audience. Each option is a draft, not a promise of funding success.</p>{suggestions.titles.map((v,i)=><div key={i} className="mt-2 flex items-center gap-2 text-sm"><span className="flex-1">{v}</span><button type="button" className={btn} onClick={()=>change("title",v)}>Use</button></div>)}{suggestions.summaries.map((v,i)=><div key={i} className="mt-2 flex items-center gap-2 text-sm"><span className="flex-1">{v}</span><button type="button" className={btn} onClick={()=>change("summary",v)}>Use</button></div>)}</details>
               </details>}
@@ -744,6 +826,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
               </details>
               <details className="border-t border-white/10 pt-3"><summary className="cursor-pointer py-2 text-sm text-cyan-100">More editing tools (optional)</summary>
                 <div className="mt-3 space-y-4"><label className="block text-sm">Short description<textarea id="campaign-summary" aria-label="Short description" rows={2} maxLength={SUMMARY_MAX} value={form.summary} onChange={e=>change("summary",e.target.value)} className={fld}/></label>
+                  <FieldAiControls field="summary" value={form.summary} label="Short description" disabled={disabled||suggesting||busy||loadingDraft||Boolean(draftLoadError)||draftDetails.trim().length<12} onGenerate={(action)=>adjustField("summary",action,form.summary)} onApply={(text)=>change("summary",text)} />
                   <div className="text-slate-900 dark:text-white"><CampaignDocuments key={(ownerId||"guest")+":"+(draftId||saved||campaignId.current||"new")} campaignId={draftId||saved||campaignId.current||null} ownerId={ownerId}/></div>
                   <div className="text-slate-900 dark:text-white"><WritingDraftReview onBusyChange={setHandoffBusy} ownerId={ownerId} campaignId={draftId||null} disabled={disabled} onApply={copy=>{applyCampaignFields(copy);setError("");}}/></div>
                   <div className="text-slate-900 dark:text-white"><AgentAdviceReview ownerId={ownerId} campaignId={draftId||null} currentStory={form.story} disabled={disabled} onBusyChange={setHandoffBusy} onApply={text => change("story",text)}/></div>
