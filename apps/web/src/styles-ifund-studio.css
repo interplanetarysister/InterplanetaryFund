@@ -239,7 +239,7 @@ body {
 @media (max-width: 767px) {
   .ifund-workspace-bar { min-height: 63px; }
   .ifund-experience :where(h1) { line-height: 1.12; }
-  .ifund-shell [data-page-scroll] { padding-bottom: calc(5.4rem + env(safe-area-inset-bottom)); }
+  .ifund-shell [data-page-scroll] { padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
 }
 @media print {
   .ifund-sidebar,.ifund-mobile-header,.ifund-mobile-nav,.ifund-workspace-bar { display: none !important; }

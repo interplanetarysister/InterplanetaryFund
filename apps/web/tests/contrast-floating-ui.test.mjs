@@ -1,0 +1,135 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const download = read('../src/pages/DownloadApp.jsx');
+const footer = read('../src/components/LegalFooter.jsx');
+const bottomNav = read('../src/components/MobileBottomNav.jsx');
+const companionCss = read('../src/styles/agent-companion.css');
+const backToTop = read('../src/components/BackToTop.jsx');
+const campaignDetail = read('../src/pages/CampaignDetail.jsx');
+const layout = read('../src/components/Layout.jsx');
+const home = read('../src/pages/Home.jsx');
+const indexCss = read('../src/index.css');
+const studioCss = read('../src/styles-ifund-studio.css');
+
+/* Contrast + floating-UI fixes (2026-11-26, live-site audit gaps 1-2).
+   Measured ratios (WCAG 2.2 AA normal text needs 4.5:1):
+   - BrandLogo default name colour slate-100 #F1F5F9 on white = 1.10:1
+     (invisible); text-foreground #1F2937 on white = 14.68:1.
+   - Footer links muted-foreground #65738B on white = 4.80:1 (passes, but
+     faint at 11px); text-foreground/80 = 7.66:1 on white, 7.46:1 on #F8FAFC.
+     Review 2026-11-27: the footer also renders on Home, whose root is a
+     hardcoded dark #080c18 — foreground/80 is 1.23:1 there in light mode, so
+     Home uses a dark footer tone instead (slate-300 links 13.14:1, slate-400
+     body 7.61:1 on #080c18). Review 2026-11-27: the 390px pill block must
+     come AFTER the 767px account rule in agent-companion.css — equal
+     specificity, later wins — or right:151px would override right:92px.
+   - Bottom-nav effective colours (were only in the studio stylesheet):
+     inactive #60677B on #F9F9FF = 5.38:1, active #6844C4 = 6.23:1;
+     dark #B5C1D2 on #101B34 = 9.38:1, active #72E0F3 = 11.13:1.
+     The component itself used text-slate-400 (2.56:1) / text-cyan-400.
+   Floating geometry on mobile (<768px): the Account / Ask IFund pills sit
+   at bottom 82px + safe-area, 46px tall, so their top edge is 128px above
+   the viewport bottom. The old content padding (72-96px) left the bottom
+   32-56px of scrollable content — the footer links — under the pills.
+   9rem (144px) clears the pill band with margin. */
+
+test('Download page wordmark uses the foreground token, not slate-100', () => {
+  assert.match(download, /<BrandLogo size="lg" nameClassName="text-foreground" \/>/,
+    '/download wordmark must use text-foreground on its light page');
+  assert.doesNotMatch(download, /text-slate-100/, 'no white-on-light wordmark on /download');
+});
+
+test('Legal footer links are readable: 12px and foreground/80', () => {
+  assert.match(footer, /text-center text-xs \$\{bodyClass\}/,
+    'footer body text is 12px and tone-aware');
+  assert.doesNotMatch(footer, /text-\[11px\]/, 'no 11px footer text');
+  assert.match(footer, /"text-muted-foreground"/,
+    'light tone keeps muted body text');
+  assert.match(footer, /"text-foreground\/80 hover:text-foreground"/,
+    'light-tone footer links use foreground/80 (7.66:1 on white) instead of muted (4.80:1)');
+  assert.match(footer, /`inline-flex min-h-11 items-center \$\{linkClass\}/,
+    'footer links render through the tone-aware linkClass');
+});
+
+test('Legal footer dark tone stays readable on a hardcoded dark background', () => {
+  assert.match(footer, /tone === "dark"/, 'dark tone exists');
+  assert.match(footer, /"text-slate-300 hover:text-white"/,
+    'dark-tone links are light (13.14:1 on #080c18), not foreground/80 (1.23:1)');
+  assert.match(footer, /"text-slate-400"/,
+    'dark-tone body text is light (7.61:1 on #080c18)');
+  assert.match(home, /<LegalFooter tone="dark" \/>/,
+    'Home uses the dark footer tone on its hardcoded dark root');
+  assert.doesNotMatch(home, /<LegalFooter \/>/,
+    'no bare LegalFooter on Home (theme tokens would be dark-on-dark in light mode)');
+});
+
+test('Mobile bottom nav carries its real contrast colours in the component', () => {
+  assert.doesNotMatch(bottomNav, /text-slate-400/, 'inactive tabs must not use slate-400 (2.56:1)');
+  assert.doesNotMatch(bottomNav, /text-cyan-400/, 'active tab must not use cyan-400');
+  assert.match(bottomNav, /text-\[#60677b\] dark:text-\[#b5c1d2\]/, 'inactive tab colour matches the effective stylesheet');
+  assert.match(bottomNav, /text-\[#6844c4\] dark:text-\[#72e0f3\]/, 'active tab colour matches the effective stylesheet');
+});
+
+test('Floating pills collapse to icon-only at 320-390px so they cannot jam', () => {
+  // The narrow pill block is the LAST @media(max-width:390px) in the file
+  // (an unrelated dashboard 390px block precedes it).
+  const narrowAt = companionCss.lastIndexOf('@media(max-width:390px)');
+  assert.notEqual(narrowAt, -1, 'narrow pill rule exists');
+  const narrow = companionCss.slice(narrowAt);
+  assert.match(narrow, /\.ifund-global-agent-launcher span, \.ifund-global-account-launcher span \{ display:none; \}/,
+    'pill labels hide at <=390px (aria-labels stay on the controls)');
+  assert.match(narrow, /\.ifund-global-account-launcher \{ right:92px;/,
+    'account pill moves left of the collapsed Ask pill at <=390px');
+  assert.match(narrow, /\.ifund-global-account-launcher\.is-home \{ right:12px; \}/,
+    'on Home (no Ask pill) the account pill keeps the right edge');
+});
+
+test('Narrow pill rule comes after the mobile account rule so right:92px wins', () => {
+  const accountMobileAt = companionCss.indexOf('right:151px;');
+  const narrowAt = companionCss.lastIndexOf('@media(max-width:390px)');
+  assert.notEqual(accountMobileAt, -1, 'mobile account rule exists');
+  assert.notEqual(narrowAt, -1, 'narrow pill rule exists');
+  assert.ok(narrowAt > accountMobileAt,
+    'the 390px block must follow the 767px account rule: equal specificity, later wins, otherwise right:151px would override right:92px at <=390px');
+});
+
+test('Back to top sits above the pill rail, not under Ask IFund', () => {
+  assert.match(backToTop, /bottom-\[calc\(9\.5rem\+env\(safe-area-inset-bottom\)\)\]/,
+    'mobile Back to top is above the 82-128px pill band');
+  assert.match(backToTop, /md:bottom-\[6\.25rem\]/, 'desktop Back to top clears the 26-74px pill band');
+  assert.doesNotMatch(backToTop, /bottom-\[calc\(5\.5rem/, 'old pill-band position is gone');
+});
+
+test('Campaign Donate button sits above the pill rail on mobile', () => {
+  assert.match(campaignDetail, /bottom-\[calc\(9\.5rem\+env\(safe-area-inset-bottom\)\)\] z-40/,
+    'mobile Donate button clears the Ask IFund pill instead of hiding under it');
+  assert.doesNotMatch(campaignDetail, /bottom-\[calc\(5\.5rem\+env\(safe-area-inset-bottom\)\)\] z-30 h-14/,
+    'old Donate position under the pill is gone');
+});
+
+test('Mobile content reserves 9rem above the viewport bottom, clearing the 128px pill band', () => {
+  assert.match(layout, /pb-\[calc\(9rem\+env\(safe-area-inset-bottom\)\)\] md:pb-0/,
+    'Layout main padding clears the pill band');
+  assert.match(home, /pb-\[calc\(9rem\+env\(safe-area-inset-bottom\)\)\] md:pb-0/,
+    'Home padding clears the pill band');
+  assert.match(indexCss, /\.ifund-experience \{\s*padding-bottom: calc\(9rem \+ env\(safe-area-inset-bottom\)\);/,
+    'index.css mobile .ifund-experience padding matches');
+  assert.match(indexCss, /\.ifund-global-companion-main \.ifund-public \{\s*padding-bottom: calc\(9rem \+ env\(safe-area-inset-bottom\)\);/,
+    'standalone public pages get the same clearance');
+  assert.match(studioCss, /\.ifund-shell \[data-page-scroll\] \{ padding-bottom: calc\(9rem \+ env\(safe-area-inset-bottom\)\); \}/,
+    'studio stylesheet scroll padding matches');
+  assert.ok(9 * 16 > 82 + 46, '9rem (144px) clears the pill band top (82px + 46px = 128px)');
+});
+
+test('Home "How IFund helps" fix from PR #387 is still intact', () => {
+  const sectionStart = home.indexOf('aria-label="How IFund helps"');
+  const sectionEnd = home.indexOf('<LegalFooter', sectionStart);
+  const belowHero = home.slice(sectionStart, sectionEnd);
+  assert.notEqual(sectionStart, -1, 'the section still exists');
+  assert.match(belowHero, /border-border bg-card/, 'cards still use the card/border tokens');
+  assert.match(belowHero, /text-foreground/, 'headings still use the foreground token');
+  assert.doesNotMatch(belowHero, /text-slate-300/, 'no hardcoded dark body text below the hero');
+});
