@@ -16,7 +16,7 @@ const staticSitemap = read('../public/sitemap.xml');
    links were missing. */
 
 test('/templates route exists and is linked from Start-a-Campaign entry points', () => {
-  assert.match(app, /<Route path="\/templates" element={<CampaignTemplates \/>} \/>/, 'the /templates route exists');
+  assert.match(app, /<Route path="\/templates" element={<MemberAccess><CampaignTemplates \/><\/MemberAccess>} \/>/, 'the /templates route exists behind the account gate');
   assert.match(home, /to="\/templates"/, 'Home links to the template gallery');
   assert.match(create, /to="\/templates"/, 'Start a Campaign links to the template gallery');
   assert.match(footer, /to="\/templates"/, 'the site-wide footer links to the template gallery');

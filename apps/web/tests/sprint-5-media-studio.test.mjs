@@ -95,13 +95,12 @@ test("Generator reuses the existing image studio and states video generation hon
   assert.match(page, /onArtworkReady=\{handleArtworkReady\}/);
   assert.match(page, /onArtworkSaved=\{handleArtworkSaved\}/);
   assert.match(page, /onSendToEditor=/);
-  // Video generation is wired through its own component on the same
-  // Workers AI provider; while the owner flag is off it must say so
-  // plainly instead of pretending to generate.
+  // Video generation is wired through its own component; while the owner
+  // flag is off it must say so plainly instead of pretending to generate.
   assert.match(page, /import AIVideoStudio from "\.\/AIVideoStudio"/);
   assert.match(page, /<AIVideoStudio/);
   const video = read("src/pages/AIVideoStudio.jsx");
-  assert.match(video, /not enabled on this deployment yet/);
+  assert.match(video, /Video generation is turned off on this deployment/);
   assert.match(video, /does not pretend to generate a video/);
   assert.match(video, /\/api\/ai\/videos\/status/);
   assert.match(video, /\/api\/ai\/videos\/generate/);
@@ -162,7 +161,11 @@ test("Audio tab mixes real uploaded layers with the Web Audio API", () => {
   assert.match(page, /Save mix as A/);
   assert.match(page, /Listen to A/);
   assert.match(page, /measured live from your mix/);
-  assert.match(page, /no audio backend/);
+  // The in-browser mix is honest about what it is: the mix plays live only,
+  // and sound clips (uploaded, generated narration, admin-shared) are the
+  // server-side way to put sound on a saved video.
+  assert.match(page, /sound clips/);
+  assert.match(page, /VideoSoundtrackSection/);
   assert.match(page, /never claimed to be\s*\n?\s*split into layers/);
   // Manual-trace repairs: a failed decode must stop already-started layers;
   // A/B listen must keep its indicator while playback starts; unmount must

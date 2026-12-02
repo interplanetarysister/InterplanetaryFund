@@ -58,12 +58,19 @@ export function validateImageRequest(input) {
       !Object.hasOwn(IMAGE_STYLES, input.style) ||
       /[\u0000-\u001f\u007f]/.test(title + description))
     throw new BodyError(422, 'Provide a valid campaign title, description and illustration style.');
+  // The campaign title is validated but deliberately NOT handed to the
+  // model: the image model renders prompt words as signage, and the title
+  // is the shortest, most sign-like text in the request — the test
+  // fixtures' "HEPL A FAMLY" is the title "Help a family recover"
+  // rendered back misspelled. The description alone carries the subject,
+  // and it is framed as visual subject matter the model must never render
+  // as text. Text-bearing objects are excluded from the composition
+  // entirely (a "blank sign" still invites garbled pseudo-letters).
   const prompt = [
     'Original non-photorealistic editorial artwork for a personal fundraiser.',
-    'Illustration only: NO TEXT. Do not depict typography, letters, words, writing, signs, labels, numbers, logos, watermarks, or fake captions anywhere in the image. Any sign, label, book, screen or other surface that might naturally hold words must be rendered blank and smooth, with no letter-like marks on it. No invented names, no portraits of real people, no claimed donations. The application applies optional user-approved wording separately after generation.',
+    'Illustration only: NO TEXT. Do not depict typography, letters, words, writing, signs, labels, numbers, logos, watermarks, or fake captions anywhere in the image. Do not include signs, billboards, books, newspapers, screens, posters, labels, name tags, or clothing with writing anywhere in the scene; compose from landscape, sky, objects and shapes that carry no writing, and leave any surface that could hold words blank and smooth, with no letter-like marks on it. No invented names, no portraits of real people, no claimed donations. The application applies optional user-approved wording separately after generation.',
     'Visual style: ' + IMAGE_STYLES[input.style] + '.',
-    'Campaign title for visual context: ' + title + '.',
-    'What the fundraiser is about: ' + description + '.',
+    'What the fundraiser is about — use this only as visual subject matter, never render any of these words as text in the image: ' + description + '.',
   ].join(' ');
   if (prompt.length > 2048) throw new BodyError(422, 'Shorten your image description.');
   return { style: input.style, prompt };
@@ -119,6 +126,7 @@ export async function routeImageStudio(request, env, fetcher = fetch) {
     // render whose lettering cannot be verified is never finalized against
     // the member's creation allowance.
     let letteringFailure = false;
+    let lastRenderedText = '';
     for (let attempt = 0; attempt < MAX_IMAGE_GENERATIONS; attempt++) {
       const attemptPrompt = attempt === 0 ? prompt : prompt + CORRECTIVE_NO_LETTERING;
       const generated = await env.AI.run(IMAGE_MODEL, { prompt: attemptPrompt, steps: 4 });
@@ -128,7 +136,14 @@ export async function routeImageStudio(request, env, fetcher = fetch) {
       const lettering = await verifyImageLettering(env, image, '');
       if (lettering.state === 'unavailable')
         return response(503, { error: 'The generated artwork could not be verified. Please try later.' });
-      if (lettering.state === 'problems') { letteringFailure = true; continue; }
+      if (lettering.state === 'problems') {
+        letteringFailure = true;
+        // Keep the last transcription so the refusal names what the model
+        // actually painted — the member can see it was their own wording
+        // (or garbled fragments of it) and adjust the description.
+        lastRenderedText = typeof lettering.renderedText === 'string' ? lettering.renderedText : '';
+        continue;
+      }
       if (!(await completeTrialContent(env,trialJwt,trialReceipt,fetcher)))
         return response(503,{error:"Your generated artwork could not be finalized. No campaign was changed."});
       trialReceipt = null;
@@ -138,7 +153,8 @@ export async function routeImageStudio(request, env, fetcher = fetch) {
       });
     }
     return response(502, { error: letteringFailure
-      ? 'The artwork generator kept adding misspelled lettering, so no image was accepted and your creation was not finalized. Please try again.'
+      ? 'The artwork generator kept adding misspelled lettering, so no image was accepted and your creation was not finalized. Please try again.' +
+        (lastRenderedText ? ' Detected lettering: "' + lastRenderedText.slice(0, 120) + '".' : '')
       : 'The generated artwork could not be verified.' });
   } catch (cause) {
     if (cause instanceof BodyError)

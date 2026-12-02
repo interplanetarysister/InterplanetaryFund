@@ -220,7 +220,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       <h1 className="text-3xl font-bold">AI Image Studio</h1>
       <p className="text-sm text-muted-foreground">
         Create original illustrated campaign artwork or improve your own image with Cloudflare Workers AI.
-        Eligible verified members can generate artwork during a 24-hour signup trial and earned 24-hour referral extensions. Paid subscribers get up to 50 image-generation or improvement attempts per rolling seven days. All requests remain subject to the shared provider budget, 10-second pacing, and service availability. Nothing is purchased or published automatically.
+        Eligible verified members can generate artwork during a 24-hour signup trial and earned 24-hour referral extensions. Paid subscribers get up to 50 image-generation or improvement attempts per rolling seven days. All requests remain subject to the shared provider budget, fair-use pacing, and service availability. Nothing is purchased or published automatically.
       </p>
       {access&&<p role="status" className="text-sm text-muted-foreground">Membership: {access.entitled?"Eligible":"Not currently eligible"}{access.trial_enabled&&access.trial_expires_at?" · Trial through "+new Date(access.trial_expires_at).toLocaleString():""}{access.paid_weekly_limit===50?" · Paid artwork: "+access.paid_weekly_remaining+" of 50 attempts available this rolling week":""}{!access.trial_enabled?" · Signup trial not activated on this deployment":""}. Referral hours remain available only when verified and activated.</p>}
     </header>
@@ -244,7 +244,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       </label>
       <section className="space-y-3 rounded-xl border border-border p-4" aria-label="Exact caption text">
         <h3 className="font-semibold">Words on the illustration (optional)</h3>
-        <p className="text-sm text-muted-foreground">Images are generated without text. iFund adds the wording afterward so it is spelled exactly as approved: type your own words, use your title, or let AI draft a suggestion. AI suggestions are checked to contain only real words and to follow the same public-facing rules as campaign copy — then you review and approve the exact text before anything is printed.</p>
+        <p className="text-sm text-muted-foreground">Images are generated with no text requested, and every image is checked for stray lettering before you see it — if misspelled words appear, the image is refused and you can try again. iFund adds the wording afterward so it is spelled exactly as approved: type your own words, use your title, or let AI draft a suggestion. AI suggestions are checked to contain only real words and to follow the same public-facing rules as campaign copy — then you review and approve the exact text before anything is printed.</p>
         <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={Boolean(busy)} onClick={()=>{setExactCaption(title.slice(0,100));invalidateArtwork();}}>Use title exactly</button>
           <button type="button" className={button} disabled={Boolean(busy)} onClick={suggestCaptionWording}>{busy === "caption" ? "Asking AI…" : "Suggest wording with AI"}</button>
           <button type="button" className={button} disabled={Boolean(busy)} onClick={()=>{setExactCaption("");invalidateArtwork();}}>No words</button></div>

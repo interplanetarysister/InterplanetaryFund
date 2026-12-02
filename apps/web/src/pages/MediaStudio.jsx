@@ -7,6 +7,7 @@ import PrivateMediaLibrary from "@/components/media/PrivateMediaLibrary";
 import StoredCoverLibrary from "@/components/media/StoredCoverLibrary";
 import AIImageStudio from "./AIImageStudio";
 import AIVideoStudio from "./AIVideoStudio";
+import VideoSoundtrackSection from "@/components/media/VideoSoundtrackSection";
 import {
   AUDIO_LAYERS,
   AUDIO_PRESETS,
@@ -109,12 +110,14 @@ function downloadBlob(blob, filename) {
  * social posts, campaigns and marketing. Generator and Editor are separate
  * tabs; generated or uploaded items move into the Editor. Image generation
  * reuses the existing AI Image Studio — no second generator is built here.
- * Video generation is wired to Cloudflare Workers AI behind the owner's
- * enable flag (the video model is billed per second, unlike the free
- * Neuron allocation), and the Generator reports the real state — enabled,
- * generating, saved, or not enabled — instead of faking it. Generated
- * videos are stored in the member's private media library. Audio is mixed
- * in this browser with the Web Audio API; there is no audio backend.
+ * Video generation is wired to the site's AI concierge behind the owner's
+ * enable flag (provider-selected; the concierge prepares videos off-platform
+ * and returns them through the pickup queue), and the Generator reports the
+ * real state — enabled, generating, saved, or not enabled — instead of
+ * faking it. Generated videos are stored in the member's private media
+ * library. Audio is mixed in this browser with the Web Audio API; sound
+ * clips and video soundtracks are stored server-side (worker/audioClips.js)
+ * and the clip plays in sync with the video wherever it is watched.
  * Viewing controls under the video
  * change the live preview the moment they move. The Editor also exports a
  * graded video (the current look baked into the clip, with its sound) and
@@ -1204,9 +1207,11 @@ export default function MediaStudio() {
             <h2 className="text-xl font-semibold">Audio for social posts</h2>
             <p className="text-sm text-muted-foreground">
               Mix sound for the clips and posts you make here. Add up to three tracks — one voice track, one
-              music track, one effects track — and mix them in this browser with the Web Audio API. There is
-              no audio backend: a mixed file is never claimed to be split into layers, and the levels below
-              are measured from your real mix as it plays. Download the finished mix as a WAV file below.
+              music track, one effects track — and mix them in this browser with the Web Audio API. The mix
+              itself is live in this browser only: a mixed file is never claimed to be split into layers, and
+              the levels below are measured from your real mix as it plays. Download the finished mix as a WAV
+              file below. Separately, sound clips — your uploaded audio, a generated narration, or a clip an
+              administrator shared — can be attached to a saved video as its soundtrack in the section below.
             </p>
 
             <div className="grid gap-4 md:grid-cols-3">
@@ -1359,6 +1364,7 @@ export default function MediaStudio() {
               </div>
             </div>
           </section>
+          <VideoSoundtrackSection />
         </div>
       )}
 

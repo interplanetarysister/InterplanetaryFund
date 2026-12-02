@@ -30,7 +30,7 @@ test("speech transcription remains a draft and requires explicit user send",()=>
   input.abort();
   assert.equal(input.aborted,true);
 });
-test("speech synthesis cancels previous audio and obeys agent profiles",()=>{
+test("speech synthesis cancels previous audio and obeys agent profiles",async()=>{
   const calls=[];
   class SpeechSynthesisUtterance { constructor(text){this.text=text;} }
   const browser={SpeechSynthesisUtterance,speechSynthesis:{
@@ -39,6 +39,7 @@ test("speech synthesis cancels previous audio and obeys agent profiles",()=>{
     getVoices(){return [{name:"Test",lang:"en-GB",localService:true}]}
   }};
   assert.equal(speakAgent("Hello there","story",{browser}),true);
+  await new Promise(resolve=>setTimeout(resolve,200));
   assert.equal(calls[0],"cancel");
   assert.equal(calls[1].text,"Hello there");
   assert.equal(calls[1].rate,AGENT_VOICE_PROFILES.story.rate);
@@ -47,13 +48,48 @@ test("speech synthesis cancels previous audio and obeys agent profiles",()=>{
   assert.equal(calls.at(-1),"cancel");
 });
 
-test("agents select separate installed voices when nine are available",()=>{
+test("speak is deferred past cancel so Chrome/Edge do not drop the utterance",async()=>{
+  const calls=[];
+  class SpeechSynthesisUtterance { constructor(text){this.text=text;} }
+  const browser={SpeechSynthesisUtterance,speechSynthesis:{
+    cancel(){calls.push("cancel");},
+    speak(utterance){calls.push(utterance);},
+    getVoices(){return []}
+  }};
+  assert.equal(speakAgent("Hello there","nexus",{browser}),true);
+  // Regression: the old code called speak() in the same task as cancel(),
+  // which Chrome/Edge silently discard — talk-back stayed silent while the
+  // Voice toggle showed on. Nothing may be spoken synchronously.
+  assert.deepEqual(calls,["cancel"]);
+  await new Promise(resolve=>setTimeout(resolve,200));
+  assert.equal(calls.length,2);
+  assert.equal(calls[1].text,"Hello there");
+});
+
+test("stopping before the deferred speak cancels it instead of speaking late",async()=>{
+  const calls=[];
+  class SpeechSynthesisUtterance { constructor(text){this.text=text;} }
+  const browser={SpeechSynthesisUtterance,speechSynthesis:{
+    cancel(){calls.push("cancel");},
+    speak(utterance){calls.push(utterance);},
+    getVoices(){return []}
+  }};
+  assert.equal(speakAgent("Hello there","nexus",{browser}),true);
+  stopSpeaking(browser);
+  await new Promise(resolve=>setTimeout(resolve,200));
+  assert.deepEqual(calls,["cancel","cancel"]);
+});
+
+test("agents select separate installed voices when nine are available",async()=>{
   class SpeechSynthesisUtterance {constructor(text){this.text=text;}}
   const chosen=[];
   const voices=Array.from({length:9},(_,index)=>({name:"Voice "+index,lang:"en-US",localService:true}));
   const browser={SpeechSynthesisUtterance,speechSynthesis:{
     cancel(){},getVoices(){return voices;},speak(utterance){chosen.push(utterance.voice?.name)}
   }};
-  for(const agent of Object.keys(AGENT_VOICE_PROFILES)) assert.equal(speakAgent("Hello",agent,{browser}),true);
+  for(const agent of Object.keys(AGENT_VOICE_PROFILES)) {
+    assert.equal(speakAgent("Hello",agent,{browser}),true);
+    await new Promise(resolve=>setTimeout(resolve,200));
+  }
   assert.equal(new Set(chosen).size,9);
 });

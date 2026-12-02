@@ -53,8 +53,10 @@ function NewCampaign({ draftId = null }) {
   // only the explicit guest-to-first-owner handoff in scoped browser storage.
   const composer=<CampaignComposer key={(draftId || "new") + ":" + (ownerId || "guest")} ownerId={ownerId} memberAccess={Boolean(draftId)} />;
   // Confirmed members can accept the current agreement before their first save.
-  // Guest drafting remains available; private saved drafts always require access.
-  return ownerId || draftId ? <MemberAccess><CampaignEntry key={(ownerId||"guest")+":"+(draftId||"new")} ownerId={ownerId} draftId={draftId}>{composer}</CampaignEntry></MemberAccess> : composer;
+  // Creation requires an account (owner decision 2026-12-01): guests are
+  // sent to the login screen by MemberAccess, with returnTo bringing them
+  // back to this composer after sign-in.
+  return <MemberAccess><CampaignEntry key={(ownerId||"guest")+":"+(draftId||"new")} ownerId={ownerId} draftId={draftId}>{composer}</CampaignEntry></MemberAccess>;
 }
 
 function CampaignEntry({ownerId,draftId,children}){
@@ -573,7 +575,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
         client = authClient();
         const result = await client.auth.getUser();
         if (!result.error) user = result.data?.user;
-      } catch { /* Guest editor remains available without an account. */ }
+      } catch { /* The composer is account-gated; a failed verification here leaves the user unset and the save below reports it. */ }
       if (!user?.id || user.is_anonymous === true || !user.email_confirmed_at) {
         // A failed auth refresh in a previously verified editor must NOT
         // silently downgrade an account-owned draft into the guest slot.
@@ -582,7 +584,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
           return;
         }
         if (status === "active") {
-          setError("Publishing requires a secure account with a verified owner ID. Your draft remains in this browser; you can continue without verifying your identity, but public publishing is not available in browser-only mode.");
+          setError("Publishing requires a secure account with a verified owner ID. Sign in to save this draft to your account — unsaved changes stay in this browser until you sign in.");
           return;
         }
         try {
@@ -688,7 +690,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
         {wizardError&&<p role="alert" className="text-sm text-amber-200">{wizardError}</p>}
         {progressNotice&&<p role="status" className="text-xs text-slate-300">{progressNotice}</p>}
         {!storageReadable&&<div role="alert" className="space-y-2 text-sm"><p>Browser storage is unavailable. Saving is paused to protect your work.</p><button type="button" className={btn} onClick={retryStorageRead}>Retry storage</button></div>}
-        {guestDecisionPending&&<div role="region" aria-label="Guest draft transfer" className="space-y-2 text-sm"><p>A guest draft was found on this device. Import only your own work; existing account drafts will not be overwritten.</p><div className="flex gap-2"><button type="button" className={btn} onClick={()=>decideGuestDraft(true)}>Import</button><button type="button" className={btn} onClick={()=>decideGuestDraft(false)}>Keep separate</button></div></div>}
+        {guestDecisionPending&&<div role="region" aria-label="Draft transfer" className="space-y-2 text-sm"><p>A draft made before sign-in was required was found on this device. Import only your own work; existing account drafts will not be overwritten.</p><div className="flex gap-2"><button type="button" className={btn} onClick={()=>decideGuestDraft(true)}>Import</button><button type="button" className={btn} onClick={()=>decideGuestDraft(false)}>Keep separate</button></div></div>}
         {guestImportMessage&&<div aria-live="polite" className="text-sm"><p>{guestImportMessage}</p>{guestCopyRetained && <button type="button" disabled={disabled||!ownerId} className={btn} onClick={retryGuestCopyCleanup}>Retry cleanup</button>}</div>}
         {loadingDraft && <p role="status">Loading draft…</p>}
         {draftLoadError&&<p role="alert" className="text-sm text-amber-200">{draftLoadError} <Link to="/campaigns" className="underline">My campaigns</Link></p>}

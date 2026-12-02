@@ -12,6 +12,11 @@ export const AGENT_VOICE_PROFILES = Object.freeze({
   link: {pitch:0.92,rate:0.96,voiceHint:"en-CA"},
   discover: {pitch:1.07,rate:0.98,voiceHint:"en-IE"}
 });
+// Delay between cancelling the previous utterance and queueing the next one
+// (see speakAgent). Long enough for Chrome/Edge to finish clearing the
+// queue, short enough that talk-back still feels immediate.
+const SPEAK_AFTER_CANCEL_MS = 120;
+let pendingSpeak = null;
 export const speechRecognitionConstructor = (browser=typeof window === "undefined" ? null : window) =>
   browser?.SpeechRecognition || browser?.webkitSpeechRecognition || null;
 export const canSpeak = (browser=typeof window === "undefined" ? null : window) =>
@@ -40,6 +45,12 @@ export function speakAgent(text,agent,{browser=typeof window==="undefined"?null:
   if(!canSpeak(browser) || typeof text!=="string" || !text.trim()) return false;
   const profile=AGENT_VOICE_PROFILES[agent] || AGENT_VOICE_PROFILES.nexus;
   const synth=browser.speechSynthesis;
+  // A speak queued in the same task as cancel() is dropped by Chrome/Edge:
+  // the cancel clears the queue after the new utterance lands, so talk-back
+  // stayed silent even though the Voice toggle was on and speakAgent
+  // returned true. Queue the speak on a short delay so the cancel has taken
+  // effect first, and let stopSpeaking() cancel the pending speak too.
+  if (pendingSpeak) { clearTimeout(pendingSpeak); pendingSpeak = null; }
   synth.cancel();
   const utterance=new browser.SpeechSynthesisUtterance(text.slice(0,6000));
   utterance.lang=profile.voiceHint;
@@ -60,9 +71,18 @@ export function speakAgent(text,agent,{browser=typeof window==="undefined"?null:
   if(utterance.voice) utterance.lang=utterance.voice.lang;
   utterance.onend=()=>onEnd?.();
   utterance.onerror=()=>onEnd?.();
-  synth.speak(utterance);
+  pendingSpeak=setTimeout(()=>{
+    pendingSpeak=null;
+    try {
+      // A previous utterance can leave the synth paused; resume so the
+      // queued utterance actually plays instead of sitting in the queue.
+      synth.resume?.();
+      synth.speak(utterance);
+    } catch { onEnd?.(); }
+  },SPEAK_AFTER_CANCEL_MS);
   return true;
 }
 export function stopSpeaking(browser=typeof window==="undefined"?null:window){
+  if (pendingSpeak) { clearTimeout(pendingSpeak); pendingSpeak = null; }
   browser?.speechSynthesis?.cancel();
 }
