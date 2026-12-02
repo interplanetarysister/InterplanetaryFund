@@ -220,7 +220,7 @@ export default function AgentsTeam() {
         </button>
       ))}
     </div>
-    <p className="text-sm text-muted-foreground">Agent conversations live in <Link className="text-primary underline" to="/messaging">Messaging</Link> — your history stays with your account and every agent on your team can use the shared context. Member mail is separate (<Link className="text-primary underline" to="/mail">Open Mail</Link>); external outreach drafts live in the Communications tab.</p>
+    <p className="text-sm text-muted-foreground">Agent conversations live in <Link className="text-primary underline" to="/messaging">Messaging</Link> — your history stays with your account, and shared team context is not enabled yet, so each conversation stays with the agent you asked. Member mail is separate (<Link className="text-primary underline" to="/mail">Open Mail</Link>); external outreach drafts live in the Communications tab.</p>
     {tab === "overview" && (<div role="tabpanel" id="agents-panel-overview" aria-labelledby="agents-tab-overview" className="space-y-6">
     {user && <AgentOperationsRoom key={user.id} user={user}/>}
     <section aria-label="Agent specialties" className="space-y-4">

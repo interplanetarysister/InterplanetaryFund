@@ -53,7 +53,12 @@ const CampaignTemplates = lazy(() => import("./pages/CampaignTemplates"));
 const WhatIfStart = lazy(() => import("./pages/WhatIfStart"));
 const MyMissions = lazy(() => import("./pages/MyMissions"));
 const MissionWorkspace = lazy(() => import("./pages/MissionWorkspace"));
-const WHAT_IF_ENABLED = import.meta.env.VITE_IFUND_WHAT_IF_ENABLED === "enabled";
+// What If? / Missions launched 2026-12-02: the routes render unconditionally.
+// They were previously gated on a build-time What If? flag, which is a
+// build-time inline that no production build sets, so /what-if and /missions
+// redirected away while workspace and voice flows still linked to them.
+// The missions backend is live (/api/missions/*), so the gate is removed
+// rather than set — there is no flag left to drift out of sync with a deploy.
 const MyCampaigns = lazy(() => import("./pages/MyCampaigns"));
 const EditCampaign = lazy(() => import("./pages/EditCampaign"));
 const CampaignWorkspace = lazy(() => import("./pages/CampaignWorkspace"));
@@ -233,9 +238,9 @@ function AppRoutes() {
       <Route path="/admin/social-moderation" element={<MemberAccess><AdminAccess><Navigate to="/admin?tab=social-moderation" replace /></AdminAccess></MemberAccess>} />
       <Route path="/community" element={<SocialFeedPage community />} />
       <Route path="/community/:id" element={<CommunityDetail />} />
-      <Route path="/what-if" element={WHAT_IF_ENABLED ? <MemberAccess><WhatIfStart/></MemberAccess> : <Navigate to="/create?manual=1" replace/>} />
-      <Route path="/missions" element={WHAT_IF_ENABLED ? <MemberAccess><MyMissions/></MemberAccess> : <Navigate to="/dashboard" replace/>} />
-      <Route path="/missions/:id" element={WHAT_IF_ENABLED ? <MemberAccess><MissionWorkspace/></MemberAccess> : <Navigate to="/dashboard" replace/>} />
+      <Route path="/what-if" element={<MemberAccess><WhatIfStart/></MemberAccess>} />
+      <Route path="/missions" element={<MemberAccess><MyMissions/></MemberAccess>} />
+      <Route path="/missions/:id" element={<MemberAccess><MissionWorkspace/></MemberAccess>} />
       <Route path="/create" element={<MemberAccess><CreateCampaign /></MemberAccess>} />
       <Route path="/templates" element={<MemberAccess><CampaignTemplates /></MemberAccess>} />
       <Route path="/campaigns" element={<MemberAccess><MyCampaigns /></MemberAccess>} />
