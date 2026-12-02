@@ -82,12 +82,20 @@ test("planet reporting is restricted to administrators and counts verified publi
   // as the Sustainability tab; the route stays an admin-guarded redirect.
   assert.ok(entry?.includes('<MemberAccess><AdminAccess><Navigate to="/admin?tab=sustainability"'),
     "environment reporting must use verified administrator access");
-  const source = page("AdminSustainability");
+  const source = page("PlanetaryImpact");
   assert.match(source, /row\.category === "environment"/);
   assert.match(source, /moneyCents\(c\.raised_amount\)/);
   assert.match(source, /Number\.isSafeInteger\(totalCents\)/, "aggregate only safe integer cents");
   assert.doesNotMatch(source, /\b(fetch|POST|INSERT|UPDATE|DELETE)\b\s*\(/i, "read-only reporting cannot mutate campaign records");
   assert.match(source, /No estimated carbon savings/, "no unsupported impact outcomes");
+  // Repo audit gap #17 (2026-11-27): the reporting lives in the dedicated
+  // public component; the admin file is only a thin wrapper around it, so
+  // future admin-only content cannot leak through the public route.
+  const adminWrapper = page("AdminSustainability");
+  assert.match(adminWrapper, /import PlanetaryImpact from "\.\/PlanetaryImpact"/);
+  assert.match(adminWrapper, /return <PlanetaryImpact \/>/);
+  assert.doesNotMatch(adminWrapper, /listActiveCampaigns|useEffect|useState/,
+    "the admin wrapper adds no data of its own");
 });
 
 test("guest navigation exposes campaign drafting without bypassing account protections", () => {
@@ -224,7 +232,7 @@ test("admin moderation and platform finance links are visible only through autho
 });
 
 test("sustainability screen does not mislabel public campaign totals as verified payments", () => {
-  const sustainability = page("AdminSustainability");
+  const sustainability = page("PlanetaryImpact");
   assert.match(sustainability, /Publicly reported fundraising/);
   assert.match(sustainability, /does not independently establish provider verification/);
   assert.doesNotMatch(sustainability, /"Provider-verified fundraising"/);
@@ -262,7 +270,9 @@ test("member analytics tabs support roving focus and directional keyboard naviga
 test("planetary impact is guest-accessible while admin sustainability remains protected", () => {
   const publicEntry = route("/planetary-impact");
   const adminEntry = route("/admin/sustainability");
-  assert.ok(publicEntry?.includes("<AdminSustainability />"), "the public page must render environmental reporting");
+  assert.ok(publicEntry?.includes("<PlanetaryImpact />"), "the public page must render the dedicated public component");
+  assert.doesNotMatch(publicEntry || "", /AdminSustainability/,
+    "the public route must not render the admin component (repo audit gap #17)");
   assert.doesNotMatch(publicEntry || "", /MemberAccess|AdminAccess|SuperAdminAccess/,
     "visitors may explore planetary impact without an account");
   assert.ok(adminEntry?.includes("<MemberAccess><AdminAccess>"),
@@ -276,7 +286,7 @@ test("planetary impact is guest-accessible while admin sustainability remains pr
 
   const about = page("About");
   assert.match(about, /to="\/planetary-impact"/);
-  const impact = page("AdminSustainability");
+  const impact = page("PlanetaryImpact");
   const publicData = readFileSync(new URL("../src/api/publicData.js", import.meta.url), "utf8");
   assert.ok(impact.includes('listActiveCampaigns({ limit: 500, category: "environment" })'));
   assert.ok(publicData.includes('if (category === "environment") query = query.eq("category", "environment");'),

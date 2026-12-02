@@ -86,6 +86,7 @@ const ManagePermissions = lazy(() => import("./pages/ManagePermissions"));
 const PublicSubscriptionPlans = lazy(() => import("./pages/PublicSubscriptionPlans"));
 const MemberOnboarding = lazy(() => import("./pages/MemberOnboarding"));
 const AdminSustainability = lazy(() => import("./pages/AdminSustainability"));
+const PlanetaryImpact = lazy(() => import("./pages/PlanetaryImpact"));
 const MediaStudio = lazy(() => import("./pages/MediaStudio"));
 
 // These two legacy routes still need independent, authorized backend parity.
@@ -221,7 +222,7 @@ function AppRoutes() {
       <Route path="/admin/sponsor-inquiries" element={<MemberAccess><SuperAdminAccess><Navigate to="/admin?tab=sponsor-inquiries" replace /></SuperAdminAccess></MemberAccess>} />
       <Route path="/admin/finance" element={<MemberAccess><AdminAccess><Navigate to="/finances#platform-finance" replace /></AdminAccess></MemberAccess>} />
       <Route path="/admin/studio" element={<MemberAccess><SuperAdminAccess><Navigate to="/admin?tab=studio" replace /></SuperAdminAccess></MemberAccess>} />
-      <Route path="/planetary-impact" element={<AdminSustainability />} />
+      <Route path="/planetary-impact" element={<PlanetaryImpact />} />
       <Route path="/admin/sustainability" element={<MemberAccess><AdminAccess><Navigate to="/admin?tab=sustainability" replace /></AdminAccess></MemberAccess>} />
       <Route path="/admin/audit" element={<MemberAccess><SuperAdminAccess><Navigate to="/admin?tab=audit" replace /></SuperAdminAccess></MemberAccess>} />
       <Route path="/admin/deletions" element={<MemberAccess><SuperAdminAccess><Navigate to="/admin?tab=deletions" replace /></SuperAdminAccess></MemberAccess>} />
