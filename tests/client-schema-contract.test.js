@@ -75,6 +75,12 @@ const PENDING = [
   // Disaster-response Phase 1: disaster_relief columns on ifund_campaigns
   // (selected by the Discover/homepage slices once they land).
   "supabase/migrations/20261126190000_ifund_disaster_response.sql",
+  // Campaign template designs and support types (PRs #459–#464): the three
+  // columns the client selects from followedCampaigns and the worker reads,
+  // plus the exclusivity CHECK that keeps "unspecified" alone. Both applied
+  // live 2026-12-02; without them the harness schema predates the client.
+  "supabase/migrations/20261202230000_ifund_campaign_template_and_support.sql",
+  "supabase/migrations/20261203000000_ifund_campaign_support_types_exclusive.sql",
 ];
 
 const PGlite = await loadPGlite();

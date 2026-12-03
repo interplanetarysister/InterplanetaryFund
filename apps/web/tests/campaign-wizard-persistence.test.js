@@ -155,7 +155,7 @@ test("Continue always saves as a draft, never as published",async()=>{
 });
 test("campaign save accepts a step-transition form override",()=>{
   const saveBody=source.slice(source.indexOf("  async function save(status"),source.indexOf("  const stepIcons"));
-  assert.match(saveBody,/async function save\(status, formOverride\)/);
+  assert.match(saveBody,/async function save\(status, formOverride, \{ autosave = false \} = \{\}\)/);
   assert.match(saveBody,/const activeForm = \{\.\.\.\(formOverride \?\? form\), support_types: supportTypes, template_style: previewStyle, template_params: templateParamsValue\};/);
   assert.match(saveBody,/saveOwnerCampaign\(client, activeForm, \{ id: campaignId\.current, status:"draft"/);
 });
@@ -195,4 +195,18 @@ test("campaign draft setup preserves the selected illustration style and exact c
   const bounded=campaignSetupPayload({...emptyWizard(),ai_profile:{image_style:"unknown",image_caption:"x".repeat(140)}});
   assert.equal(bounded.ai_profile.image_style,"interstellar");
   assert.equal(bounded.ai_profile.image_caption.length,100);
+});
+
+test("editor keeps the chosen look, support and parameters across reloads and imports", () => {
+  const editor = readFileSync(new URL("../src/pages/CreateCampaign.jsx", import.meta.url), "utf8");
+  // An unsaved draft's look seeds from the wizard brief first, not just the URL/category.
+  assert.match(editor, /validateTemplateStyle\(wizard\.ai_profile\?\.writing_brief\?\.template_style\)/);
+  // A guest import restores the three choices from the transferred brief,
+  // before the wizard autosave can overwrite them with empty editor state.
+  assert.match(editor, /const transferredBrief=transferredWizard\?\.ai_profile\?\.writing_brief\|\|\{\};/);
+  assert.match(editor, /setSupportTypes\(normalizeSupportTypes\(transferredBrief\.support_types \?\? transferredBrief\.support_type\)\)/);
+  assert.match(editor, /setTemplateParamsValue\(validateTemplateParams\(transferredBrief\.template_params\)\)/);
+  // The browser autosave carries the live choices and re-runs when they change.
+  assert.match(editor, /rememberBrowserCampaign\(sessionStorage, ownerId, \{ \.\.\.form, support_types: supportTypes, template_style: previewStyle, template_params: templateParamsValue \}/);
+  assert.match(editor, /supportTypes, templateParamsValue, previewStyle\]\);/);
 });

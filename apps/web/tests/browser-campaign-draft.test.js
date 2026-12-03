@@ -350,3 +350,27 @@ test("existing owner draft is never overwritten during fallback legacy import", 
   assert.deepEqual(restoreBrowserCampaign(storage, A), owner);
   assert.equal(hasUnclaimedGuestCampaign(storage), true);
 });
+
+test("browser autosave carries the current support, look and parameters", () => {
+  const storage = store();
+  const brief = { writingPath: "write", details: "", beneficiary: "", need: "" };
+  const form = {
+    ...emptyCampaignForm(),
+    title: "Garden",
+    support_types: ["money", "groceries"],
+    template_style: "warm",
+    template_params: { urgency: "Today", grocery_list: "Rice" },
+  };
+  assert.equal(rememberBrowserCampaign(storage, A, form, brief), true);
+  const restored = restoreBrowserCampaign(storage, A);
+  assert.deepEqual(restored.support_types, ["money", "groceries"]);
+  assert.equal(restored.template_style, "warm");
+  assert.deepEqual(restored.template_params, { urgency: "Today", grocery_list: "Rice" });
+  // Unknown or stale values are validated on the way back in, never verbatim.
+  const dirty = { ...emptyCampaignForm(), support_types: ["money", "nope"], template_style: "neon", template_params: { nope: 1 } };
+  assert.equal(rememberBrowserCampaign(storage, A, dirty, brief, { allowBlankOverwrite: true }), true);
+  const cleaned = restoreBrowserCampaign(storage, A);
+  assert.deepEqual(cleaned.support_types, ["money"]);
+  assert.equal(cleaned.template_style, "");
+  assert.deepEqual(cleaned.template_params, {});
+});

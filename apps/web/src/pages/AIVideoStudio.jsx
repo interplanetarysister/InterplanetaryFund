@@ -11,9 +11,9 @@ const field = "mt-2 w-full min-h-11 rounded-xl border border-input bg-background
 const button = "ifund-interactive min-h-11 rounded-xl border border-border px-4 py-2 font-semibold disabled:opacity-60";
 
 const RESOLUTIONS = [
-  ["480P", "480p — fastest, lowest cost"],
+  ["480P", "480p — fastest, lowest provider cost"],
   ["720P", "720p"],
-  ["1080P", "1080p — highest cost"],
+  ["1080P", "1080p — highest provider cost"],
 ];
 const RATIOS = [
   ["adaptive", "Adaptive"],

@@ -29,7 +29,10 @@ export function sortDisasterReliefFirst(campaigns) {
 // Shared by CampaignCard and the image-and-title picker rows on Dashboard.
 export function campaignCardHref(campaign) {
   if (campaign.status === "draft") return `/create?draft=${encodeURIComponent(campaign.id)}`;
-  if (campaign.status === "paused") return "/campaigns";
+  // A paused campaign opens its editor, never the list it already sits on:
+  // the picker rows that use this link show no status, so a self-link
+  // would look like a dead row.
+  if (campaign.status === "paused") return `/campaigns/${encodeURIComponent(campaign.id)}/edit`;
   return `/campaign/${campaign.id}`;
 }
 
@@ -52,7 +55,7 @@ export default function CampaignCard({ campaign }) {
   return (
     <Link to={to} onClick={() => hapticTap()} className="ifund-interactive-card ifund-night-card group bg-card rounded-2xl border border-border overflow-hidden shadow-sm hover:shadow-md transition-all duration-300">
       <div className="h-40 bg-muted overflow-hidden">
-        {isVideo(campaign.cover_image_url) ? <video src={campaign.cover_image_url} muted loop playsInline className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" /> : <Image src={campaign.cover_image_url || FALLBACK_IMAGE} alt={campaign.title} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" />}
+        {isVideo(campaign.cover_image_url) ? <video src={campaign.cover_image_url} muted loop playsInline autoPlay preload="metadata" className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" /> : <Image src={campaign.cover_image_url || FALLBACK_IMAGE} alt={campaign.title} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" />}
       </div>
       <div className="p-5">
         <div className="flex items-center justify-between gap-2 mb-1.5"><p className="text-[11px] font-medium uppercase tracking-wider text-primary">{categoryLabels[campaign.category] || "Other"}</p>{campaign.donor_count !== null && campaign.donor_count !== undefined && Number.isFinite(Number(campaign.donor_count)) ? <TrustBadge donorCount={Number(campaign.donor_count)} /> : null}</div>

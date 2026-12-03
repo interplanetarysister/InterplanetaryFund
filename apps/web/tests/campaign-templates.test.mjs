@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   TEMPLATE_CATEGORIES, TEMPLATE_SECTIONS, TEMPLATE_STYLES, applyTemplateToForm, categoryDesign,
-  isTemplateCategory, isTemplateStyle, outlineToStory, recommendedTemplates,
+  isTemplateCategory, isTemplateStyle, outlineToStory, pruneTemplateParams, recommendedTemplates,
   resolveDesignChoice, resolveTemplateStyle, templateCallout, templateCategory,
   templateOutline, templateParamField, templateParams, templateStyle,
   validateTemplateParams, validateTemplateStyle, visibleTemplateSections,
@@ -33,7 +33,7 @@ test("template styles are distinct and every category has a suggestion", () => {
   assert.equal(new Set(ids).size, ids.length, "duplicate style id");
   for (const style of TEMPLATE_STYLES) {
     assert.ok(style.name && style.short && style.description);
-    assert.ok(style.surface && style.ring && style.accentBg);
+    assert.ok(style.surface && style.surfaceDark && style.ring && style.accentBg);
   }
   for (const category of TEMPLATE_CATEGORIES) {
     assert.equal(recommendedTemplates(category.id)[0].id, category.style);
@@ -220,4 +220,59 @@ test("the homepage and dashboard use the shared prompt and real campaign data", 
   // Financial areas are placeholders for verified data, never invented values.
   assert.match(preview, /Verified donations appear here once the payment provider confirms them/);
   assert.doesNotMatch(preview, /\$\s?\d[\d,]*\s*(raised|donated)/i);
+});
+
+test("pruneTemplateParams drops stale cross-category values and an unpicked grocery list", () => {
+  // Emergency fields survive on an emergency campaign; medical fields do not.
+  assert.deepEqual(
+    pruneTemplateParams(
+      { urgency: "Today", immediate_need: "Rent", care_for: "Mum", grocery_list: "Rice" },
+      "emergency", ["money"],
+    ),
+    { urgency: "Today", immediate_need: "Rent" },
+  );
+  // The grocery list survives only while "groceries" is selected.
+  assert.deepEqual(
+    pruneTemplateParams({ grocery_list: "Rice, beans" }, "community", ["groceries", "money"]),
+    { grocery_list: "Rice, beans" },
+  );
+  assert.deepEqual(
+    pruneTemplateParams({ grocery_list: "Rice, beans" }, "community", ["money"]),
+    {},
+  );
+  // Design choices survive only for the current category's own choice.
+  assert.deepEqual(
+    pruneTemplateParams({ design_choice: { hero_style: "clean", hero_emphasis: "banner" } }, "other", []),
+    { design_choice: { hero_style: "clean" } },
+  );
+  assert.deepEqual(pruneTemplateParams(null, "community", []), {});
+});
+
+test("resolveTemplateStyle falls back to the category signature, never clean", () => {
+  for (const category of TEMPLATE_CATEGORIES) {
+    assert.equal(resolveTemplateStyle(category.id, ""), category.style);
+    assert.equal(resolveTemplateStyle(category.id, "bogus"), category.style);
+    assert.equal(resolveTemplateStyle(category.id, category.style), category.style);
+  }
+});
+
+test("published detail honours the callout layout and the emergency hero banner", () => {
+  const detail = source("../src/pages/CampaignDetail.jsx");
+  // Paragraph layout renders as a paragraph, not a list.
+  assert.match(detail, /detailCallout\.layout === "paragraph"/);
+  // The emergency banner renders when the stored choice is "banner".
+  assert.match(detail, /showUrgentBanner/);
+  assert.match(detail, /Urgent · Emergency assistance/);
+  assert.match(detail, /detailDesign\.choice\.id === "hero_emphasis" && detailChoice === "banner"/);
+  // The preview falls back to the category signature when no look is picked.
+  const preview = source("../src/components/campaigns/CampaignTemplatePreview.jsx");
+  assert.match(preview, /templateStyle\(resolveTemplateStyle\(category, template\)\)/);
+});
+
+test("a hero design choice changes the rendered look, not just a stored parameter", () => {
+  const editor = source("../src/pages/CreateCampaign.jsx");
+  // Choosing the "other" category's hero (cosmic/clean) also sets the preview style.
+  assert.match(editor, /if\(choice\.effect==="hero" && isTemplateStyle\(optionId\)\)setPreviewStyle\(optionId\);/);
+  // A template link that picks a hero style records the matching design choice.
+  assert.match(editor, /if\(heroChoice\.effect==="hero" && heroChoice\.options\.some\(option=>option\.id===templateParam\)\)/);
 });

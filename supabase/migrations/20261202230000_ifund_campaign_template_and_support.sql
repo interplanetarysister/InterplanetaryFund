@@ -43,32 +43,52 @@ alter table public.ifund_campaigns
 -- At most three support ids, all from the known option set (see
 -- apps/web/src/lib/supportNeeds.mjs). The legacy "transport" id was already
 -- mapped to "vehicle" by the client before this column existed.
-alter table public.ifund_campaigns
-  add constraint ifund_campaigns_support_types_valid
-    check (
-      cardinality(support_types) <= 3
-      and support_types <@ array[
-        'money', 'crypto', 'investment', 'financial_help',
-        'encouragement', 'social_outreach', 'networking', 'professional_resources',
-        'people', 'skills', 'vehicle', 'toiletries', 'furniture', 'groceries',
-        'clothing', 'equipment', 'essentials', 'home', 'care', 'learning',
-        'community', 'other', 'unspecified'
-      ]::text[]
-    );
+-- Guarded so the migration is re-runnable: a second apply must not fail on
+-- a duplicate constraint.
+do $migration$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'ifund_campaigns_support_types_valid') then
+    alter table public.ifund_campaigns
+      add constraint ifund_campaigns_support_types_valid
+        check (
+          cardinality(support_types) <= 3
+          and support_types <@ array[
+            'money', 'crypto', 'investment', 'financial_help',
+            'encouragement', 'social_outreach', 'networking', 'professional_resources',
+            'people', 'skills', 'vehicle', 'toiletries', 'furniture', 'groceries',
+            'clothing', 'equipment', 'essentials', 'home', 'care', 'learning',
+            'community', 'other', 'unspecified'
+          ]::text[]
+        );
+  end if;
+end
+$migration$;
 
 -- A stored look is one of the six generic styles, or null (the category
 -- signature renders instead).
-alter table public.ifund_campaigns
-  add constraint ifund_campaigns_template_style_valid
-    check (
-      template_style is null
-      or template_style in ('clean', 'warm', 'cosmic', 'bold', 'editorial', 'community')
-    );
+do $migration$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'ifund_campaigns_template_style_valid') then
+    alter table public.ifund_campaigns
+      add constraint ifund_campaigns_template_style_valid
+        check (
+          template_style is null
+          or template_style in ('clean', 'warm', 'cosmic', 'bold', 'editorial', 'community')
+        );
+  end if;
+end
+$migration$;
 
 -- Parameters are a flat object of owner-entered values only.
-alter table public.ifund_campaigns
-  add constraint ifund_campaigns_template_params_object
-    check (jsonb_typeof(template_params) = 'object');
+do $migration$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'ifund_campaigns_template_params_object') then
+    alter table public.ifund_campaigns
+      add constraint ifund_campaigns_template_params_object
+        check (jsonb_typeof(template_params) = 'object');
+  end if;
+end
+$migration$;
 
 -- Owner-only column-scoped write grants for the three new columns (see the
 -- header note). No DELETE grant, no anonymous write grant.

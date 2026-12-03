@@ -166,8 +166,8 @@ export default function MyCampaigns() {
           const busy = busyId === campaign.id;
           const isSelected = selectedCampaign?.id === campaign.id;
           return <li key={campaign.id} className="rounded-2xl border border-border bg-card p-3 sm:p-4">
-            <CampaignPickerRow campaign={campaign} selected={isSelected} onSelect={row => setSelectedId(row.id)} />
-            {isSelected && <div className="mt-4 space-y-4 px-2 pb-2">
+            <CampaignPickerRow campaign={campaign} selected={isSelected} onSelect={row => setSelectedId(row.id)} controlsId="campaign-detail" />
+            {isSelected && <div id="campaign-detail" className="mt-4 space-y-4 px-2 pb-2">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">

@@ -86,10 +86,10 @@ export default function CampaignStrategy() {
       : <div className="space-y-4">
         <ul className="space-y-2" aria-label="Choose a campaign to work on">
           {state.items.map(entry => <li key={entry.campaign_id}>
-            <CampaignPickerRow campaign={entry.ownerCampaign} selected={item?.campaign_id === entry.campaign_id} onSelect={campaign => setSelectedId(campaign.id)} />
+            <CampaignPickerRow campaign={entry.ownerCampaign} selected={item?.campaign_id === entry.campaign_id} onSelect={campaign => setSelectedId(campaign.id)} controlsId="campaign-detail" />
           </li>)}
         </ul>
-        {item && <article key={item.campaign_id} className="space-y-4 rounded-xl border border-border bg-card p-5">
+        {item && <article key={item.campaign_id} id="campaign-detail" className="space-y-4 rounded-xl border border-border bg-card p-5">
           <div>
             <h2 className="text-lg font-semibold">{item.campaign_title || "Untitled campaign"}</h2>
             <p className="mt-1 text-sm text-muted-foreground capitalize">Current status: {item.campaign_status || "unknown"}</p>

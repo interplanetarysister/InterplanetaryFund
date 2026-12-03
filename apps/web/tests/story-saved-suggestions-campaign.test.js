@@ -27,10 +27,20 @@ test("an unassigned draft defaults its wording campaign to the selected campaign
   assert.match(story, /selectedCampaignId=\{campaignId\}/);
   assert.match(story, /selectedCampaignId = "",/);
   assert.match(story, /useState\(draft\.campaign_id \|\| selectedCampaignId \|\| ""\)/);
-  // It keeps following the selection when the main combobox changes.
-  assert.match(story, /if \(!draft\.campaign_id && selectedCampaignId\) setTarget\(selectedCampaignId\);/);
+  // It keeps following the selection when the main combobox changes — both
+  // ways, so clearing the selection clears the target too.
+  assert.match(story, /if \(!draft\.campaign_id\) setTarget\(selectedCampaignId\);/);
   // A draft that already has its own campaign keeps it: the selector stays
   // locked to it and the save button only needs a target and a revision.
   assert.match(story, /disabled=\{busy \|\| Boolean\(draft\.campaign_id\)\}/);
   assert.match(story, /disabled=\{busy \|\| !target \|\| !draft\.updated_at\}/);
+});
+
+test("clearing the main campaign clears an unassigned draft's target too", () => {
+  // The target follows the selection both ways: with no truthiness guard
+  // on selectedCampaignId, clearing the combobox back to "Start a new
+  // campaign idea" clears the target, so Save cannot keep pointing at a
+  // campaign the agent no longer has selected. Assigned drafts stay locked.
+  assert.match(story, /if \(!draft\.campaign_id\) setTarget\(selectedCampaignId\);/);
+  assert.doesNotMatch(story, /if \(!draft\.campaign_id && selectedCampaignId\) setTarget\(selectedCampaignId\);/);
 });

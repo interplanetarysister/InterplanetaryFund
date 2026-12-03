@@ -155,7 +155,7 @@ export default function PrepublicationGate({ form, campaignId, onApply, onApplyF
         onClick={sendToAgents} className="min-h-11 rounded-xl border border-cyan-500 px-4 font-semibold disabled:opacity-50">
         {sending ? "Recording review…" : "Send improvement proposals to agent team"}
       </button>
-      {!campaignId && <p className="text-xs text-muted-foreground">Save a private draft first to create an agent review thread.</p>}
+      {!campaignId && <p className="text-xs text-muted-foreground">Save a private draft first to create an owner-scoped agent review thread.</p>}
       <p className="text-xs text-muted-foreground">
         The review queue records issue categories and specialist perspectives, not raw story text.
         These are proposed discussions, not proof of autonomous agent work.

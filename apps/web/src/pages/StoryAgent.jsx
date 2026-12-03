@@ -442,7 +442,7 @@ export default function StoryAgent({ initialCampaignId=null }) {
             Campaign (optional)
             <select
               aria-label="Campaign (optional)"
-              disabled={busy || loading}
+              disabled={busy}
               value={campaignId}
               onChange={(e) => setCampaignId(e.target.value)}
               className="mt-2 min-h-12 w-full rounded-xl border bg-background px-3"
@@ -558,8 +558,12 @@ export function StoryDraft({
   // and a campaign are both selected. A draft that already has its own
   // campaign keeps it and its selector stays locked, as before.
   const [target, setTarget] = useState(draft.campaign_id || selectedCampaignId || "");
+  // The target follows the agent's selection both ways: clearing the main
+  // combobox clears an unassigned draft's target too, so the save button
+  // cannot keep pointing at a campaign the agent no longer has selected.
+  // A draft that already has its own campaign keeps it, as before.
   useEffect(() => {
-    if (!draft.campaign_id && selectedCampaignId) setTarget(selectedCampaignId);
+    if (!draft.campaign_id) setTarget(selectedCampaignId);
   }, [selectedCampaignId, draft.campaign_id]);
   const [copyStatus, setCopyStatus] = useState("");
   const generatedText = draft.payload?.section || draft.payload?.story || "";

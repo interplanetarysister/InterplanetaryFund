@@ -32,10 +32,11 @@ test("the draft setup payload stores support types, look and parameters — vali
   assert.equal(styled.ai_profile.writing_brief.template_style, "editorial");
   assert.deepEqual(styled.ai_profile.writing_brief.template_params, { phase: "Recovery" });
 
-  // Empty input stays unanswered, never an invented selection.
+  // Empty input stays unanswered, never an invented selection: the legacy
+  // single value is null, not an upgraded "unspecified".
   const empty = campaignSetupPayload({});
   assert.deepEqual(empty.ai_profile.writing_brief.support_types, []);
-  assert.equal(empty.ai_profile.writing_brief.support_type, "unspecified");
+  assert.equal(empty.ai_profile.writing_brief.support_type, null);
   assert.equal(empty.ai_profile.writing_brief.template_style, null);
   assert.deepEqual(empty.ai_profile.writing_brief.template_params, {});
 });
@@ -119,4 +120,23 @@ test("CampaignCard shows the compact version and the workspace shows the full li
   assert.match(workspace, /Edit support, template details and look in Step 0 of the campaign editor/);
   assert.match(workspace, /\/create\?draft=\$\{encodeURIComponent\(id\)\}/);
   assert.match(workspace, /Template look: \{templateStyle\(form\.template_style/);
+});
+
+test("an empty support answer stays unanswered in the private brief, never upgraded", () => {
+  const empty = campaignSetupPayload({ writing_brief: { details: "Help" } });
+  assert.equal(empty.ai_profile.writing_brief.support_type, null);
+  assert.deepEqual(empty.ai_profile.writing_brief.support_types, []);
+  // An explicit "Not sure yet" still stores as unspecified.
+  const unsure = campaignSetupPayload({
+    writing_brief: { details: "Help", support_types: ["unspecified"] },
+  });
+  assert.equal(unsure.ai_profile.writing_brief.support_type, "unspecified");
+  assert.deepEqual(unsure.ai_profile.writing_brief.support_types, ["unspecified"]);
+});
+
+test("workspace load normalises support, style and parameters like the editor", () => {
+  const workspace = source("../src/pages/CampaignWorkspace.jsx");
+  assert.match(workspace, /support_types: normalizeSupportTypes\(campaign\.support_types\)/);
+  assert.match(workspace, /template_style: validateTemplateStyle\(campaign\.template_style\) \|\| ""/);
+  assert.match(workspace, /template_params: validateTemplateParams\(campaign\.template_params\)/);
 });

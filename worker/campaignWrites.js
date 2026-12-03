@@ -5,14 +5,74 @@ import { authenticatedUser, migrationReady, response } from './reads.js';
 // provider receipts, withdrawal metadata or other privileged fields.
 const ALLOWED = new Set([
   'title', 'summary', 'story', 'category', 'goal_amount', 'cover_image_url', 'status',
+  'support_types', 'template_style', 'template_params',
 ]);
 const CATEGORIES = new Set([
   'community', 'medical', 'emergency', 'education', 'animals',
-  'business', 'creative', 'other',
+  'business', 'creative', 'other', 'environment', 'disaster_relief', 'memorial',
+]);
+// Support ids, template styles, parameter keys and design choices mirror the
+// public contract in apps/web/src/lib/supportNeeds.mjs and
+// apps/web/src/lib/campaignTemplates.js and the ifund_campaigns CHECK
+// constraints — keep all three in sync. An unknown key rejects the whole
+// payload (see validatePayload), so a drift here would block saves.
+const SUPPORT_IDS = new Set([
+  'money', 'crypto', 'investment', 'financial_help',
+  'encouragement', 'social_outreach', 'networking', 'professional_resources',
+  'people', 'skills', 'vehicle', 'toiletries', 'furniture', 'groceries',
+  'clothing', 'equipment', 'essentials', 'home', 'care', 'learning',
+  'community', 'other', 'unspecified',
+]);
+const TEMPLATE_STYLES = new Set(['clean', 'warm', 'cosmic', 'bold', 'editorial', 'community']);
+const TEMPLATE_PARAM_KEYS = new Set([
+  'urgency', 'immediate_need', 'household_size', 'care_for', 'treatment',
+  'recovery_milestone', 'place', 'beneficiary_group', 'volunteers_needed',
+  'program', 'institution', 'term', 'funding_use', 'animal_name', 'species',
+  'shelter_or_rescue', 'care_type', 'business_stage', 'use_of_funds',
+  'product_or_service', 'medium', 'project_timeline', 'rewards_offered',
+  'project_site', 'impact_metric_label', 'impact_metric_value', 'timeline',
+  'disaster_type', 'phase', 'affected_area', 'honoree_name', 'service_or_costs',
+  'family_support_note', 'goal_kind', 'success_looks_like',
+]);
+const TEMPLATE_CHOICE_IDS = new Set([
+  'hero_emphasis', 'timeline', 'volunteer_callout', 'funding_layout',
+  'profile_card', 'milestones', 'rewards', 'impact_strip', 'phase',
+  'tribute_quote', 'hero_style',
 ]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BYTES = 32_768;
-const SELECT = 'id,owner_id,title,summary,story,category,goal_amount,cover_image_url,status,created_at,updated_at';
+const SELECT = 'id,owner_id,title,summary,story,category,goal_amount,cover_image_url,status,support_types,template_style,template_params,created_at,updated_at';
+
+function validTemplateParams(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  if (JSON.stringify(value).length > 8000) return false;
+  for (const [key, item] of Object.entries(value)) {
+    if (key === 'grocery_list') {
+      if (typeof item !== 'string' || item.length > 500) return false;
+      continue;
+    }
+    if (key === 'design_choice') {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+      for (const [choiceId, optionId] of Object.entries(item)) {
+        if (!TEMPLATE_CHOICE_IDS.has(choiceId) ||
+            typeof optionId !== 'string' || !optionId || optionId.length > 40) return false;
+      }
+      continue;
+    }
+    if (!TEMPLATE_PARAM_KEYS.has(key)) return false;
+    if (typeof item === 'string') {
+      if (item.length > 500) return false;
+    } else if (typeof item === 'number') {
+      if (!Number.isSafeInteger(item) || item < 1 || item > 99) return false;
+    } else if (typeof item === 'boolean') {
+      // yes/no parameter.
+    } else if (Array.isArray(item)) {
+      if (item.length > 3 ||
+          item.some((entry) => typeof entry !== 'string' || !entry || entry.length > 60)) return false;
+    } else return false;
+  }
+  return true;
+}
 
 function validatePayload(raw, isCreate) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
@@ -45,6 +105,23 @@ function validatePayload(raw, isCreate) {
     const amount = Number(str);
     if (!Number.isFinite(amount)) return null;
     data.goal_amount = amount;
+  }
+  if (Object.hasOwn(raw, 'support_types')) {
+    const value = raw.support_types;
+    if (!Array.isArray(value) || value.length > 3 ||
+        value.some((id) => typeof id !== 'string' || !SUPPORT_IDS.has(id)) ||
+        (value.includes('unspecified') && value.length > 1) ||
+        new Set(value).size !== value.length) return null;
+    data.support_types = [...value];
+  }
+  if (Object.hasOwn(raw, 'template_style')) {
+    if (raw.template_style !== null &&
+        (typeof raw.template_style !== 'string' || !TEMPLATE_STYLES.has(raw.template_style))) return null;
+    data.template_style = raw.template_style;
+  }
+  if (Object.hasOwn(raw, 'template_params')) {
+    if (!validTemplateParams(raw.template_params)) return null;
+    data.template_params = raw.template_params;
   }
   if (Object.hasOwn(data, 'cover_image_url') && data.cover_image_url) {
     try {

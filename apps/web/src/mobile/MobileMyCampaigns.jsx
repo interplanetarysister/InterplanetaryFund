@@ -29,8 +29,8 @@ export default function MobileMyCampaigns() {
     {state==="error"&&<section role="alert" className="space-y-3 rounded-xl border border-amber-300/40 p-5"><p>{error}</p><button type="button" onClick={()=>setReload(n=>n+1)} className="min-h-11 rounded-lg border px-4">Retry</button></section>}
     {state==="ready"&&<div className="space-y-3">{campaigns.length===0&&<p className="rounded-xl border border-white/15 p-5 text-sm text-slate-300">No owned campaigns found. Your account is connected; campaigns appear here when created on IFund.</p>}
       {campaigns.map(c=><article key={c.id} className="space-y-3 rounded-xl border border-emerald-300/20 bg-white/5 p-3">
-        <CampaignPickerRow campaign={c} selected={selected?.id===c.id} onSelect={row=>setSelectedId(row.id)} />
-        {selected?.id===c.id&&<div className="space-y-3 px-2 pb-2">
+        <CampaignPickerRow campaign={c} selected={selected?.id===c.id} onSelect={row=>setSelectedId(row.id)} controlsId="campaign-detail" />
+        {selected?.id===c.id&&<div id="campaign-detail" className="space-y-3 px-2 pb-2">
         <p className="text-sm text-slate-300">Status: {c.status||"Unknown"}</p>
         {c.summary&&<p className="line-clamp-3 text-sm text-slate-300">{c.summary}</p>}
         {c.status==="active"&&<Link to={"/campaign/"+encodeURIComponent(c.id)} className="inline-flex min-h-11 items-center rounded-lg bg-emerald-200 px-4 text-sm font-bold text-slate-950">View published campaign</Link>}

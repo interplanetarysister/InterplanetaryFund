@@ -99,7 +99,7 @@ function WithdrawalBalancePanel({ authUser }) {
       setAttest(false);
       await refresh();
       assertOwnerCurrent();
-      setNotice("Your verified IFund account email is now the PayPal payout recipient. PayPal handles any provider-side verification before funds can settle.");
+      setNotice("Your verified IFund account email is now the PayPal payout recipient. PayPal will require any provider-side account verification before funds can settle.");
     }catch(cause){if(ownerIsCurrent())setError(cause.message||"Unable to connect the payout destination.");}
     finally{if(ownerIsCurrent())setBusy(false);}
   }

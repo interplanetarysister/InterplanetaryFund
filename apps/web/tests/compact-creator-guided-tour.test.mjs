@@ -39,7 +39,7 @@ test("creator presents only icon navigation, compact user parameters, and option
  assert.match(creator,/What help or resources would make this possible\?/);
  assert.match(creator,/CampaignVoiceInput/);
  assert.match(creator,/save\("active"\)/);
- assert.match(creator,/rememberBrowserCampaign\(sessionStorage, ownerId, form/);
+ assert.match(creator,/rememberBrowserCampaign\(sessionStorage, ownerId, \{ \.\.\.form, support_types: supportTypes, template_style: previewStyle, template_params: templateParamsValue \}/);
  assert.match(voice,/SpeechRecognition \|\| window\.webkitSpeechRecognition/);
  assert.match(voice,/speechSynthesis/);
  assert.match(voice,/onChange\(/);

@@ -29,9 +29,10 @@ test("a draft campaign links back into the editor", () => {
 test("a paused campaign links to owner management, never the public page", () => {
   const html = render({ id: ID, title: "Plaza lights", status: "paused" });
   // The public detail page only serves active campaigns, so this must not be a
-  // dead public link.
+  // dead public link — and the list itself would be a loop. A paused campaign
+  // links to its editor so the owner can resume it.
   assert.ok(!html.includes(`href="/campaign/${ID}"`), "paused card must not link to the public page");
-  assert.ok(html.includes('href="/campaigns"'));
+  assert.ok(html.includes(`href="/campaigns/${ID}/edit"`), "paused card must link to its editor");
   assert.match(html, /Hidden from Discover/);
 });
 
