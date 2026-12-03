@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { CreditCard, Loader2, ShieldCheck, LockKeyhole, CircleCheck, HandHeart } from "lucide-react";
-import { paymentQuoteCents } from "@/lib/paymentQuote";
+import { paymentQuoteCents, parseProcessingFeeSchedule, processingFeeCents, parseCoverCents } from "@/lib/paymentQuote";
 import { parseDonationCents } from "@/lib/donationAmount.mjs";
 import GooglePayDonationButton from "./GooglePayDonationButton";
 import { authClient } from "@/api/auth";
@@ -48,6 +48,14 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
   const [walletNotice,setWalletNotice]=useState("");
   const [sdkFailed,setSdkFailed]=useState(false);
   const [loadAttempt,setLoadAttempt]=useState(0);
+  const [feeSchedule,setFeeSchedule]=useState(null);
+  const [serverFee,setServerFee]=useState(null);
+  const [serverTotal,setServerTotal]=useState(null);
+  // Optional fee cover: pre-selected at the full computed fee (opt-out),
+  // adjustable down to $0 or up to the suggestion. An empty input means
+  // the full suggestion.
+  const [coverOn,setCoverOn]=useState(true);
+  const [coverInput,setCoverInput]=useState("");
   const paypalHost=useRef(null), numberHost=useRef(null),expiryHost=useRef(null),cvvHost=useRef(null);
   const cardSession=useRef(null), tokens=useRef(new Map()), keys=useRef(new Map()), checkoutTokens=useRef(new Map()), latestPaid=useRef(onPaid);
   useEffect(()=>{latestPaid.current=onPaid;});
@@ -61,9 +69,22 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
   const gift=parsedGift ?? 0;
   const valid=parsedGift !== null;
   const tip=valid&&support&&!sandboxMode?Math.round(gift*.10):0;
-  const quote = valid ? paymentQuoteCents(gift, tip) : null;
+  const suggestedFee=valid?processingFeeCents(gift+tip,feeSchedule):null;
+  // The cover is the donor-chosen part of the computed fee. An invalid
+  // typed amount falls back to the suggestion and shows a hint; the server
+  // validates the cover actually sent.
+  const parsedCover=coverInput===""?null:parseCoverCents(coverInput,suggestedFee);
+  const coverCents=!coverOn||sandboxMode?0
+    :coverInput===""?(suggestedFee??null)
+    :(parsedCover??(suggestedFee??null));
+  const coverInvalid=coverOn&&!sandboxMode&&coverInput!==""&&parsedCover===null;
+  const quote = valid ? paymentQuoteCents(gift, tip, "paypal", feeSchedule, coverCents) : null;
+  // The fee shown before approval comes from the server fee schedule; the
+  // create-order response is authoritative and replaces it once known.
+  const displayedFee=serverFee!==null?serverFee:quote?.processingCents;
+  const displayedTotal=serverTotal ?? quote?.totalCents ?? gift+tip;
   const requestKey=channel=>{
-    const key=[campaign?.id,gift,tip,channel].join("|");
+    const key=[campaign?.id,gift,tip,coverCents,channel].join("|");
     if(!keys.current.has(key))keys.current.set(key,crypto.randomUUID().replace(/-/g,""));
     return keys.current.get(key);
   };
@@ -71,7 +92,10 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
     if(!valid||!campaign?.id)throw new Error("Enter a donation of at least $1");
     if(campaign.status!=="active"||campaign.preview_only)throw new Error("This campaign is not accepting donations.");
     if(sandboxMode){
+      // Sandbox test payments carry no processing fee: the fee is a live
+      // PayPal charge and the sandbox credits nothing.
       if(tip!==0)throw new Error("Sandbox checkout cannot include platform support.");
+      if(coverCents!==0)throw new Error("Sandbox checkout cannot include a processing-fee cover.");
       if(gift>10000)throw new Error("Sandbox test amount must be between $1 and $100.");
       const result=await api("/api/paypal/sandbox/orders",{method:"POST",
         body:JSON.stringify({campaign_id:campaign.id,amount_cents:gift})});
@@ -85,6 +109,9 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
       checkoutToken=crypto.randomUUID().replace(/-/g,"")+crypto.randomUUID().replace(/-/g,"");
       checkoutTokens.current.set(key,checkoutToken);
     }
+    // The fee schedule loads before the payment buttons render, so the
+    // cover is always known here; a null cover means checkout is not ready.
+    if(coverCents===null)throw new Error("Checkout is still loading. Please wait a moment and try again.");
     // The financial service verifies this JWT against Supabase Auth. A missing
     // authenticated session remains an anonymous guest donation.
     const {data:sessionData,error:sessionError}=await authClient().auth.getSession();
@@ -95,13 +122,25 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
       headers:accessToken?{"authorization":"Bearer "+accessToken}:{},
       body:JSON.stringify({
       campaign_id:campaign.id,gift_cents:gift,optional_support_cents:tip,
+      cover_tip_cents:coverCents,
       payment_channel:channel,request_key:key,checkout_token:checkoutToken,
     })});
     if(!data.id||data.checkout_token!==checkoutToken||data.environment!=="live")
       throw new Error("This payment needs review. No payment was started or recorded.");
+    // The server is authoritative for the fee and total: validate that the
+    // total is exactly gift + support + the server fee cover, then show the
+    // server values in the summary. A fee that changed since the schedule
+    // was fetched updates the display; the approval sheet always shows the
+    // server total before the donor approves.
     if(!Number.isSafeInteger(data.amount_cents)||
-       data.amount_cents!==paymentQuoteCents(gift,tip,channel)?.totalCents)
+       !Number.isSafeInteger(data.fee_cents)||data.fee_cents<0||
+       data.amount_cents!==gift+tip+data.fee_cents||
+       data.fee_cents!==coverCents||
+       (data.cover_tip_cents!==undefined&&data.cover_tip_cents!==coverCents)||
+       data.gift_cents!==gift||data.optional_support_cents!==tip)
       throw new Error("The payment charge changed. Do not approve checkout. Please retry.");
+    setServerFee(data.fee_cents);
+    setServerTotal(data.amount_cents);
     tokens.current.set(data.id,checkoutToken);
     return data.id;
   };
@@ -138,6 +177,9 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
         if(cancelled)return;
         if(config.environment!==mode||!config.client_id)
           throw new Error((sandboxMode?"Sandbox test":"Live")+" checkout is unavailable. No payment was started.");
+        // The fee schedule is server-configured; the sandbox config has
+        // none, which is correct — sandbox test payments carry no fee.
+        setFeeSchedule(parseProcessingFeeSchedule(config));
         const paypal=await loadPayPal(config.client_id,sandboxMode);
         sdkLoaded=true;
         if(cancelled)return;
@@ -196,7 +238,7 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
         try{node?.replaceChildren();}catch(_){}
       }
     };
-  },[nativeCheckoutUnavailable,open,campaign?.id,campaign?.status,campaign?.preview_only,gift,tip,valid,sandboxMode,mode,loadAttempt]);
+  },[nativeCheckoutUnavailable,open,campaign?.id,campaign?.status,campaign?.preview_only,gift,tip,coverCents,valid,sandboxMode,mode,loadAttempt]);
   // Native payment eligibility remains provider- and store-policy gated.
   // Preserve access to financial history while preventing an unusable PayPal
   // iframe or a misleading payment success state inside the native shell.
@@ -260,6 +302,15 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
           <input type="checkbox" disabled={checkoutLocked||sandboxMode} className="mt-1 h-4 w-4 accent-cyan-600" checked={!sandboxMode&&support} onChange={e=>setSupport(e.target.checked)}/>
           <span className="font-semibold">Add 10% optional support for Interplanetary Fund <span className="mt-1 block text-xs font-normal text-slate-600">Entirely optional, separate from the campaign donation; unchecked by default.</span></span>
         </label>
+        {!sandboxMode&&<label className="flex items-start gap-3 rounded-xl border border-[#dbe6f5] bg-[#f9fbff] px-4 py-4 text-sm text-[#173764]">
+          <input type="checkbox" disabled={checkoutLocked} className="mt-1 h-4 w-4 accent-cyan-600" checked={coverOn} onChange={e=>setCoverOn(e.target.checked)}/>
+          <span className="font-semibold">Cover the PayPal processing fee (optional){suggestedFee!==null&&suggestedFee!==undefined?` — $${(suggestedFee/100).toFixed(2)}`:""} <span className="mt-1 block text-xs font-normal text-slate-600">Checked by default. The campaign receives your full gift when the fee is covered; if you don&apos;t cover it, the fee comes out of your gift.</span></span>
+        </label>}
+        {!sandboxMode&&coverOn&&suggestedFee!==null&&suggestedFee!==undefined&&suggestedFee>0&&<label className="block text-sm font-semibold text-slate-900">Cover amount (USD, up to {"$"+(suggestedFee/100).toFixed(2)})
+          <input type="text" inputMode="decimal" autoComplete="off" className={field} disabled={checkoutLocked} value={coverInput} placeholder={"$"+(suggestedFee/100).toFixed(2)} onChange={e=>setCoverInput(e.target.value)}/>
+          <span className="mt-1 block text-xs font-normal text-slate-600">Leave blank to cover the full fee, or enter a smaller amount down to $0.00.</span>
+        </label>}
+        {coverInvalid&&<p className="text-xs text-red-700">Enter a cover amount from $0 to ${suggestedFee!==null&&suggestedFee!==undefined?"$"+(suggestedFee/100).toFixed(2):"the suggested fee"}.</p>}
         {valid&&<section aria-label="Your PayPal payment summary" aria-live="polite" className="overflow-hidden rounded-2xl border border-[#c9d9f1] bg-[#f6f9ff] text-sm text-[#183153] shadow-sm">
           <div className="flex items-center justify-between border-b border-[#dce6f5] bg-white px-4 py-3">
             <h3 className="font-bold text-[#003087]">Your payment summary</h3>
@@ -268,10 +319,10 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
           <dl className="space-y-2 px-4 py-4">
             <div className="flex justify-between gap-4"><dt>Campaign donation</dt><dd className="font-semibold tabular-nums">{"$"+(gift/100).toFixed(2)}</dd></div>
             <div className="flex justify-between gap-4"><dt>Optional IFund platform support</dt><dd className="font-semibold tabular-nums">{"$"+(tip/100).toFixed(2)}</dd></div>
-            <div className="flex justify-between gap-4"><dt>PayPal processing surcharge</dt><dd className="font-semibold tabular-nums">$0.00</dd></div>
-            <div className="flex justify-between gap-4 border-t border-[#c9d9f1] pt-3 text-base font-extrabold text-[#003087]"><dt>Total you approve</dt><dd className="tabular-nums">{"$"+((quote?.totalCents ?? gift+tip)/100).toFixed(2)} USD</dd></div>
+            <div className="flex justify-between gap-4"><dt>PayPal processing fee</dt><dd className="font-semibold tabular-nums">{displayedFee===null||displayedFee===undefined?"Calculated at checkout":"$"+(displayedFee/100).toFixed(2)}</dd></div>
+            <div className="flex justify-between gap-4 border-t border-[#c9d9f1] pt-3 text-base font-extrabold text-[#003087]"><dt>Total you approve</dt><dd className="tabular-nums">{"$"+(displayedTotal/100).toFixed(2)} USD</dd></div>
           </dl>
-          <p className="border-t border-[#dce6f5] bg-white px-4 py-3 text-xs leading-relaxed text-slate-600">IFund covers payment processing costs. The existing 7% IFund platform fee is deducted from the organizer's eligible withdrawal, not charged again to you. Review the total here before approving your payment.</p>
+          <p className="border-t border-[#dce6f5] bg-white px-4 py-3 text-xs leading-relaxed text-slate-600">PayPal charges a processing fee on every PayPal payment. Covering it is optional — when you cover it, the full gift reaches the campaign; when you don&apos;t, the fee comes out of your gift. Crypto donations will have a lower fee (about 1%) once that launches. The existing 7% IFund platform fee is deducted from the organizer&apos;s eligible withdrawal, not charged again to you. Review the total here before approving your payment.</p>
         </section>}
         {!valid?<p className="text-xs text-red-700">Enter a valid USD amount ($1–$1,000,000) with no more than two decimal places.</p>:
           sandboxMode&&gift>10000?<p role="alert" className="text-xs text-amber-700">Sandbox test payments are limited to $100. Choose a smaller amount.</p>:
@@ -296,7 +347,7 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
             </section>
             {eligible===false&&<p className="text-xs text-slate-500">Direct card fields are unavailable for this account or device. Choose PayPal wallet checkout only if you prefer that separate payment method.</p>}
             <section aria-label="Confirm card payment" className="space-y-3 border-t border-slate-200 bg-white pt-4">
-              <div className="space-y-1 text-center"><h3 className="text-sm font-bold text-[#003087]">Confirm your payment securely</h3><p className="text-xs text-slate-600">You will approve {"$"+((quote?.totalCents ?? gift+tip)/100).toFixed(2)} USD before any capture.</p></div>
+              <div className="space-y-1 text-center"><h3 className="text-sm font-bold text-[#003087]">Confirm your payment securely</h3><p className="text-xs text-slate-600">You will approve {"$"+(displayedTotal/100).toFixed(2)} USD before any capture.</p></div>
               {eligible===true&&<button type="button" className="min-h-12 w-full rounded-xl bg-[#003087] px-4 font-semibold text-white shadow-sm hover:bg-[#002466] disabled:opacity-50"
                 disabled={status!=="ready"||!eligible}
                 onClick={async()=>{setError("");try{await cardSession.current.submit();}catch(_){setError("Card checkout could not be confirmed. If you approved a payment, check your receipt or donation history before retrying.");}}}>

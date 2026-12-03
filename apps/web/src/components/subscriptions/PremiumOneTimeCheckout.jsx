@@ -3,6 +3,7 @@ import {authClient} from "@/api/auth";
 import {CreditCard,ShieldCheck,Loader2} from "lucide-react";
 import {isNativeBundle} from "@/lib/nativeApi";
 import {premiumCardErrorMessage,premiumPurchaseState} from "@/lib/premiumCardCheckoutFeedback.mjs";
+import {parseProcessingFeeSchedule,processingFeeCents,parseCoverCents} from "@/lib/paymentQuote";
 
 const API="/api/payments/premium-one-time";
 // A dedicated SDK namespace prevents the subscription card form from using
@@ -54,6 +55,16 @@ export default function PremiumOneTimeCheckout({method,activeSubscription=false}
   const [readinessRetry,setReadinessRetry]=useState(0);
   const [readinessChecking,setReadinessChecking]=useState(true);
   const [checkoutPhase,setCheckoutPhase]=useState("idle");
+  const [feeSchedule,setFeeSchedule]=useState(null);
+  const [serverFee,setServerFee]=useState(null);
+  const [serverTotal,setServerTotal]=useState(null);
+  // Optional fee cover: pre-selected at the full computed fee (opt-out),
+  // adjustable down to $0 or up to the suggestion. An empty input means
+  // the full suggestion. Kept in a ref so the payment buttons read the
+  // current cover at approval time without re-rendering the card fields.
+  const [coverOn,setCoverOn]=useState(true);
+  const [coverInput,setCoverInput]=useState("");
+  const coverRef=useRef(null);
   const [fieldErrors,setFieldErrors]=useState({number:false,expiry:false,cvv:false});
   const [walletNotice,setWalletNotice]=useState("");
   const [purchaseState,setPurchaseState]=useState("none");
@@ -61,6 +72,17 @@ export default function PremiumOneTimeCheckout({method,activeSubscription=false}
   const paypalHost=useRef(null),cardSession=useRef(null),intent=useRef(null);
   const submitting=useRef(false);
   const native=isNativeBundle();
+  // The cover is the donor-chosen part of the computed fee: pre-selected at
+  // the full suggestion (opt-out), adjustable down to $0 or up to the
+  // suggestion. An empty input means the full suggestion; an invalid input
+  // falls back to the suggestion and shows a hint.
+  const suggestedFee=processingFeeCents(499,feeSchedule);
+  const parsedCover=coverInput===""?null:parseCoverCents(coverInput,suggestedFee);
+  const coverCents=!coverOn?0
+    :coverInput===""?(suggestedFee??null)
+    :(parsedCover??(suggestedFee??null));
+  const coverInvalid=coverOn&&coverInput!==""&&parsedCover===null;
+  useEffect(()=>{coverRef.current=coverCents;});
 
   async function checkPurchaseStatus(){
     setStatusChecking(true);setError("");
@@ -109,26 +131,41 @@ export default function PremiumOneTimeCheckout({method,activeSubscription=false}
       try{
         const cfg=await api("/api/payments/config");
         if(cfg.environment!=="live"||!cfg.client_id)throw Error("Live card checkout unavailable");
+        // The fee schedule is server-configured; the Premium price is fixed
+        // at $4.99, so the fee and total are known before approval.
+        setFeeSchedule(parseProcessingFeeSchedule(cfg));
         const paypal=await loadPayPal(cfg.client_id);
         if(disposed)return;
         async function createOrder(channel){
           if(intent.current?.orderId)return intent.current.orderId;
           const token=crypto.randomUUID().replaceAll("-","")+crypto.randomUUID().replaceAll("-","");
           const requestKey=crypto.randomUUID();
+          // The fee schedule loads before the payment buttons render, so
+          // the cover is always known here; a null cover means checkout is
+          // not ready.
+          const cover=coverRef.current;
+          if(cover===null||cover===undefined)throw Error("Checkout is still loading. Please wait a moment and try again.");
           let response;
           try{
             response=await api(API+"/create-order",{
               method:"POST",headers:{"content-type":"application/json",
                 authorization:"Bearer "+await memberToken()},
               body:JSON.stringify({request_key:requestKey,checkout_token:token,
-                payment_channel:channel,amount_cents:499,currency:"USD"})
+                payment_channel:channel,amount_cents:499,cover_tip_cents:cover,currency:"USD"})
             });
           }catch(cause){
             if(!disposed){setCheckoutPhase("create-error");setError(premiumCardErrorMessage({stage:"create",providerCode:cause?.code,hasOrder:false}));}
             throw cause;
           }
-          if(!response.id||response.amount_cents!==499||response.currency!=="USD")
+          if(!response.id||response.currency!=="USD"
+            ||!Number.isSafeInteger(response.fee_cents)||response.fee_cents<0
+            ||!Number.isSafeInteger(response.amount_cents)
+            ||response.amount_cents!==499+response.fee_cents
+            ||response.fee_cents!==cover
+            ||(response.cover_tip_cents!==undefined&&response.cover_tip_cents!==cover)
+            ||(response.price_cents!==undefined&&response.price_cents!==499))
             throw Error("PayPal order does not match the one-month purchase.");
+          if(!disposed){setServerFee(response.fee_cents);setServerTotal(response.amount_cents);}
           intent.current={orderId:response.id,token};
           if(!disposed){setCheckoutPhase("order-created");setPurchaseState("pending");}
           return response.id;
@@ -251,12 +288,31 @@ export default function PremiumOneTimeCheckout({method,activeSubscription=false}
     <p className="mt-1 text-sm">Access through {new Date(complete).toLocaleDateString()}. No future payments are scheduled.</p>
   </div>;
   const field="min-h-11 w-full rounded-lg border border-border bg-background px-2 py-2";
+  // The Premium price is fixed at $4.99; the fee cover is the member's
+  // choice (default: the full computed fee), and the create-order response
+  // is authoritative once known.
+  const displayedFee=serverFee!==null?serverFee:coverCents;
+  const displayedTotal=serverTotal??(displayedFee===null?null:499+displayedFee);
   // Single-sheet checkout: card first (the default), then Google Pay, then
   // PayPal — no tab switching is required to pay by card. The method picker
   // default remains card via initialBillingChoice("card").
   return <div className="mt-4 space-y-3">
     <p className="text-sm font-semibold">Pay by card · $4.99 USD once</p>
-    <p className="text-xs text-muted-foreground">One month of access, no automatic renewal. You may buy another month manually after it expires.</p>
+    <dl className="space-y-1 rounded-xl border border-border p-3 text-sm">
+      <div className="flex justify-between gap-4"><dt>Premium — one month</dt><dd className="font-semibold tabular-nums">$4.99</dd></div>
+      <div className="flex justify-between gap-4"><dt>PayPal processing fee</dt><dd className="font-semibold tabular-nums">{displayedFee===null?"Calculated at checkout":"$"+(displayedFee/100).toFixed(2)}</dd></div>
+      <div className="flex justify-between gap-4 border-t border-border pt-2 font-bold"><dt>Total you approve</dt><dd className="tabular-nums">{displayedTotal===null?"Calculated at checkout":"$"+(displayedTotal/100).toFixed(2)+" USD"}</dd></div>
+    </dl>
+    <label className="flex items-start gap-3 rounded-xl border border-border p-3 text-sm">
+      <input type="checkbox" disabled={busy} className="mt-1 h-4 w-4 accent-cyan-600" checked={coverOn} onChange={e=>setCoverOn(e.target.checked)}/>
+      <span className="font-semibold">Cover the PayPal processing fee (optional){suggestedFee!==null&&suggestedFee!==undefined?` — $${(suggestedFee/100).toFixed(2)}`:""} <span className="mt-1 block text-xs font-normal text-muted-foreground">Checked by default. The full $4.99 goes to your Premium month when the fee is covered; if you don&apos;t cover it, the fee comes out of the $4.99 — you still get your full month.</span></span>
+    </label>
+    {coverOn&&suggestedFee!==null&&suggestedFee!==undefined&&suggestedFee>0&&<label className="block text-sm font-semibold">Cover amount (USD, up to {"$"+(suggestedFee/100).toFixed(2)})
+      <input type="text" inputMode="decimal" autoComplete="off" className={field} disabled={busy} value={coverInput} placeholder={"$"+(suggestedFee/100).toFixed(2)} onChange={e=>setCoverInput(e.target.value)}/>
+      <span className="mt-1 block text-xs font-normal text-muted-foreground">Leave blank to cover the full fee, or enter a smaller amount down to $0.00.</span>
+    </label>}
+    {coverInvalid&&<p role="alert" className="text-xs text-destructive">Enter a cover amount from $0 to {suggestedFee!==null&&suggestedFee!==undefined?"$"+(suggestedFee/100).toFixed(2):"the suggested fee"}.</p>}
+    <p className="text-xs text-muted-foreground">One month of access, no automatic renewal. You may buy another month manually after it expires. PayPal charges a processing fee on every PayPal payment; covering it is optional — if you cover it, the full $4.99 goes to your Premium month; if you don&apos;t, the fee comes out of the $4.99 and you still get your full month.</p>
     <p className="text-xs text-muted-foreground">Visa, Mastercard, Discover, and American Express may be used when enabled by PayPal for this merchant and card. American Express cards have a four-digit security code. No PayPal account is needed for eligible direct card payments.</p>
     <section aria-label="Secure one-time card fields" className="space-y-2">
       <label className="block text-xs">Card number<div className={field} ref={numberHost}/></label>

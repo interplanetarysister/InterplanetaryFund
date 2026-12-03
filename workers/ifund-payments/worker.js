@@ -120,15 +120,56 @@ function providerItemId(resource) {
   }
   return null;
 }
-// PayPal's U.S. terms prohibit adding a surcharge for accepting PayPal.
-// The supporter pays only the chosen campaign gift and any explicitly opted-in
-// platform contribution. Merchant processing costs are not donor surcharges.
-function quote(gift,tip,channel) {
-  return gift + tip;
+// Donor-covers-fee (owner decision 2026-11-28; shape revised 2026-11-30):
+// covering the PayPal processing fee is OPTIONAL and donor-chosen, never
+// imposed. The dialogs offer a pre-selected "Cover the processing fee"
+// option at the computed fee (2.99% + $0.49, server-configured via
+// IFUND_PAYPAL_FEE_PCT / IFUND_PAYPAL_FEE_FIXED_CENTS, never hardcoded in
+// the frontend); the donor may lower it to $0 or any amount up to the
+// computed fee. Rate basis: PayPal's published U.S. standard commercial
+// rate, the only published schedule consistent with both corroborated live
+// receipts ($1.00 gross / $0.52 fee). The rate must be confirmed from the
+// PayPal dashboard before production enablement; it is env-configured, so
+// correcting it needs no code change. An invalid configuration fails closed:
+// no checkout starts.
+// The optional shape resolves the anti-surcharge conflict: PayPal's U.S.
+// User Agreement prohibits imposing a surcharge for accepting PayPal, and an
+// optional, donor-chosen tip imposes nothing — the donor may pay $0 extra.
+// processing_fee_cents is the donor-chosen COVER, stored on every intent /
+// purchase row. computed_fee_cents is the fee the schedule computes for the
+// amount (the suggestion and the cap); the ledger stores it at begin so
+// finalize can split the actual fee into the part the donor covered and the
+// part that came out of the gift. Uncovered-fee policy (owner default):
+// when the donor covers less than the actual fee PayPal took, the shortfall
+// comes OUT OF THE GIFT — the creator receives gift minus the uncovered
+// part of the estimated fee. IFund absorbs only the estimate-vs-actual
+// excess (actual above the computed fee), recorded as absorbed_fee_cents.
+// This PR is review-only and nothing here enables production by itself.
+function paypalFeeConfig(env) {
+  const percent=Number(env.IFUND_PAYPAL_FEE_PCT??"2.99");
+  const fixedCents=Number(env.IFUND_PAYPAL_FEE_FIXED_CENTS??"49");
+  if(!Number.isFinite(percent)||percent<=0||percent>100
+    ||!Number.isSafeInteger(fixedCents)||fixedCents<0||fixedCents>10000)
+    throw new Error("paypal_fee_config_invalid");
+  return {percent,fixedCents};
+}
+function paypalFeeCents(env,baseCents) {
+  const fee=paypalFeeConfig(env);
+  return Math.round(baseCents*fee.percent/100)+fee.fixedCents;
+}
+// The donor-chosen cover defaults to the full computed fee when absent
+// (what the dialogs send while the pre-selected option is left on). A cover
+// outside 0..computed fee is invalid and fails closed here.
+function quote(env,gift,tip,cover) {
+  const fee=paypalFeeCents(env,gift+tip);
+  const chosen=cover===undefined?fee:cover;
+  if(!Number.isSafeInteger(chosen)||chosen<0||chosen>fee)
+    throw new Error("invalid_processing_fee_cover");
+  return gift+tip+chosen;
 }
 function usd(centsValue) { return (centsValue / 100).toFixed(2); }
-function paypalOrderBreakdown(gift,tip) {
-  const amount = {currency_code:"USD",value:usd(gift+tip)};
+function paypalOrderBreakdown(gift,tip,fee) {
+  const amount = {currency_code:"USD",value:usd(gift+tip+fee)};
   const items = [{
     name:"IFund campaign gift",quantity:"1",category:"DONATION",
     unit_amount:{currency_code:"USD",value:usd(gift)},
@@ -137,7 +178,23 @@ function paypalOrderBreakdown(gift,tip) {
     name:"Optional IFund support",quantity:"1",category:"DONATION",
     unit_amount:{currency_code:"USD",value:usd(tip)},
   });
+  if (fee > 0) items.push({
+    name:"PayPal processing fee",quantity:"1",category:"DONATION",
+    unit_amount:{currency_code:"USD",value:usd(fee)},
+  });
   return {amount:{...amount,breakdown:{item_total:amount}},items};
+}
+// The capture's seller_receivable_breakdown carries the fee PayPal actually
+// took. It is recorded for reconciliation; a missing breakdown is not a
+// failure (PayPal may omit it), but the displayed fee is never restated to
+// the donor. The ledger splits the actual fee: the part the donor chose not
+// to cover comes out of the gift, and only the excess over the computed fee
+// is absorbed by IFund (recorded as absorbed_fee_cents).
+function captureProviderFeeCents(capture) {
+  const fee=capture?.seller_receivable_breakdown?.paypal_fee;
+  if(fee?.currency_code!=="USD"||!/^\d+(?:\.\d{1,2})?$/.test(String(fee?.value||"")))return null;
+  const value=cents(fee.value);
+  return Number.isSafeInteger(value)&&value>=0?value:null;
 }
 
 
@@ -656,7 +713,12 @@ async function verifyCapture(env,orderId,intent) {
   const order=await paypal(env,"/v2/checkout/orders/"+encodeURIComponent(orderId));
   const receipt=captureFromOrder(order);
   if(order.status!=="COMPLETED"||!receipt||receipt.capture.status!=="COMPLETED") throw new Error("paypal_capture_unconfirmed");
-  const expectedCustom=["ifund",intent.campaign_id,intent.gift_cents,intent.optional_support_cents,intent.payment_channel].join("|");
+  // The stored processing fee is part of the order identity: a missing or
+  // non-integer fee means the intent predates the donor-fee build and cannot
+  // be verified against a fee-inclusive order.
+  if(!Number.isSafeInteger(intent.processing_fee_cents)||intent.processing_fee_cents<0)
+    throw new Error("paypal_receipt_mismatch");
+  const expectedCustom=["ifund",intent.campaign_id,intent.gift_cents,intent.optional_support_cents,intent.processing_fee_cents,intent.payment_channel].join("|");
   const amount=receipt.capture.amount;
   if(receipt.unit.custom_id!==expectedCustom
     || receipt.unit.reference_id!==intent.campaign_id
@@ -664,13 +726,15 @@ async function verifyCapture(env,orderId,intent) {
     || !/^\d+(?:\.\d{1,2})?$/.test(String(amount.value||""))
     || cents(amount.value)!==intent.total_cents
     || !ORDER_ID.test(receipt.capture.id)) throw new Error("paypal_receipt_mismatch");
-  return {order_id:orderId,capture_id:receipt.capture.id,cents:intent.total_cents};
+  return {order_id:orderId,capture_id:receipt.capture.id,cents:intent.total_cents,
+    provider_fee_cents:captureProviderFeeCents(receipt.capture)};
 }
 async function finalize(env,reference,intent) {
   const proof=await verifyCapture(env,reference,intent);
   const applied=await signLedger(env,"finalize",{
     paypal_order_id:proof.order_id,paypal_capture_id:proof.capture_id,
     captured_cents:proof.cents,capture_status:"COMPLETED",currency:"USD",
+    provider_fee_cents:proof.provider_fee_cents,
   });
   return {ok:true,status:"captured",donation_id:applied.donation_id,order_id:reference,capture_id:proof.capture_id};
 }
@@ -769,7 +833,15 @@ async function createOrder(req,env) {
    ||!["paypal","card","googlepay","applepay","venmo"].includes(channel)
    ||!Number.isSafeInteger(gift)||gift<100||gift>100000000
    ||!Number.isSafeInteger(tip)||tip<0||tip>Math.round(gift*0.1))return asError("invalid_donation_request");
-  const total=quote(gift,tip,channel);
+  // The donor chooses how much of the computed processing fee to cover
+  // (0..computed fee); an absent cover defaults to the full computed fee,
+  // which is what the dialogs send while the pre-selected option is left
+  // on. An invalid cover is a client error, not a provider failure.
+  const computedFee=paypalFeeCents(env,gift+tip);
+  const cover=input.cover_tip_cents===undefined?computedFee:input.cover_tip_cents;
+  if(!Number.isSafeInteger(cover)||cover<0||cover>computedFee)return asError("invalid_donation_request");
+  const total=quote(env,gift,tip,cover);
+  const fee=cover;
   // Carry a browser session only to the trusted signed-ledger broker. Never
   // trust a donor UUID supplied by checkout and never persist the bearer token.
   const authHeader=req.headers.get("authorization");
@@ -786,7 +858,8 @@ async function createOrder(req,env) {
     (crypto.randomUUID().replace(/-/g,"")+crypto.randomUUID().replace(/-/g,""));
   const tokenHash=await hash(checkoutToken);
   const claim=await signLedger(env,"begin",{campaign_id:input.campaign_id,request_key:input.request_key,
-    gift_cents:gift,optional_support_cents:tip,total_cents:total,
+    gift_cents:gift,optional_support_cents:tip,total_cents:total,processing_fee_cents:fee,
+    computed_fee_cents:computedFee,
     payment_channel:channel,environment:"live",checkout_token_hash:tokenHash,
     donor_access_token:donorToken});
   // A completed bind is authoritative. Never create another PayPal order
@@ -795,19 +868,19 @@ async function createOrder(req,env) {
     if(!ORDER_ID.test(claim.order_id)||!["created","approved","captured"].includes(claim.status))
       return asError("checkout_requires_reconciliation",409);
     return asJson({ok:true,id:claim.order_id,checkout_token:checkoutToken,
-      amount_cents:total,gift_cents:gift,optional_support_cents:tip,currency:"USD",environment:"live"});
+      amount_cents:total,fee_cents:fee,cover_tip_cents:fee,gift_cents:gift,optional_support_cents:tip,currency:"USD",environment:"live"});
   }
-  const customId=["ifund",input.campaign_id,gift,tip,channel].join("|");
+  const customId=["ifund",input.campaign_id,gift,tip,fee,channel].join("|");
   const order=await paypal(env,"/v2/checkout/orders","POST",{
     intent:"CAPTURE",
     purchase_units:[{reference_id:input.campaign_id,custom_id:customId,
       description:"Interplanetary Fund · campaign donation",
-      ...paypalOrderBreakdown(gift,tip)}],
+      ...paypalOrderBreakdown(gift,tip,fee)}],
   },input.request_key);
   if(!ORDER_ID.test(order.id||""))return asError("invalid_provider_order",502);
   await signLedger(env,"bind",{request_key:input.request_key,paypal_order_id:order.id});
   return asJson({ok:true,id:order.id,checkout_token:checkoutToken,
-    amount_cents:total,gift_cents:gift,optional_support_cents:tip,currency:"USD",environment:"live"});
+    amount_cents:total,fee_cents:fee,cover_tip_cents:fee,gift_cents:gift,optional_support_cents:tip,currency:"USD",environment:"live"});
 }
 async function captureOrder(req,env) {
   const p=await readBody(req);
@@ -835,23 +908,29 @@ async function verifyPlatformSupportCapture(env,orderId,intent) {
   const order=await paypal(env,"/v2/checkout/orders/"+encodeURIComponent(orderId));
   const receipt=captureFromOrder(order);
   if(order.status!=="COMPLETED"||!receipt||receipt.capture.status!=="COMPLETED") throw new Error("paypal_capture_unconfirmed");
+  // The captured amount is the fee-inclusive total (support + the
+  // donor-chosen fee cover), not the support amount alone.
+  if(!Number.isSafeInteger(intent.total_cents)||intent.total_cents<100)
+    throw new Error("paypal_receipt_mismatch");
   const amount=receipt.capture.amount;
   if(receipt.unit.custom_id!==intent.custom_id
     || receipt.unit.reference_id!==PLATFORM_SUPPORT_REFERENCE_ID
     || amount?.currency_code!=="USD"
     || !/^\d+(?:\.\d{1,2})?$/.test(String(amount.value||""))
-    || cents(amount.value)!==intent.amount_cents
+    || cents(amount.value)!==intent.total_cents
     || !ORDER_ID.test(receipt.capture.id)) throw new Error("paypal_receipt_mismatch");
   const merchant=receipt.unit.payee?.merchant_id||receipt.capture.payee?.merchant_id||null;
-  return {order_id:orderId,capture_id:receipt.capture.id,cents:intent.amount_cents,
+  return {order_id:orderId,capture_id:receipt.capture.id,cents:intent.total_cents,
     merchant_id:typeof merchant==="string"?merchant:null,
-    captured_at:receipt.capture.create_time||null};
+    captured_at:receipt.capture.create_time||null,
+    provider_fee_cents:captureProviderFeeCents(receipt.capture)};
 }
 async function finalizePlatformSupport(env,reference,intent) {
   const proof=await verifyPlatformSupportCapture(env,reference,intent);
   const applied=await signLedger(env,"platform_support_finalize",{
     support_id:intent.support_id,paypal_order_id:proof.order_id,paypal_capture_id:proof.capture_id,
     merchant_id:proof.merchant_id,captured_at:proof.captured_at,custom_id:intent.custom_id,
+    provider_fee_cents:proof.provider_fee_cents,
   });
   return {ok:true,status:"captured",support_id:applied.support_id||intent.support_id,order_id:reference,capture_id:proof.capture_id};
 }
@@ -894,8 +973,15 @@ async function createPlatformSupportOrder(req,env) {
   const checkoutToken=input.checkout_token||
     (crypto.randomUUID().replace(/-/g,"")+crypto.randomUUID().replace(/-/g,""));
   const tokenHash=await hash(checkoutToken);
+  // The donor chooses how much of the computed processing fee to cover
+  // (0..computed fee); an absent cover defaults to the full computed fee.
+  const computedFee=paypalFeeCents(env,amount);
+  const cover=input.cover_tip_cents===undefined?computedFee:input.cover_tip_cents;
+  if(!Number.isSafeInteger(cover)||cover<0||cover>computedFee)return asError("invalid_platform_support_request");
+  const fee=cover;
+  const total=amount+fee;
   const claim=await signLedger(env,"platform_support_begin",{request_key:input.request_key,
-    amount_cents:amount,total_cents:amount,
+    amount_cents:amount,total_cents:total,processing_fee_cents:fee,computed_fee_cents:computedFee,
     payment_channel:channel,environment:"live",checkout_token_hash:tokenHash,
     donor_access_token:donorToken});
   // A completed bind is authoritative. Never create another PayPal order
@@ -904,20 +990,24 @@ async function createPlatformSupportOrder(req,env) {
     if(!ORDER_ID.test(claim.order_id)||!["created","approved","captured"].includes(claim.status))
       return asError("checkout_requires_reconciliation",409);
     return asJson({ok:true,id:claim.order_id,checkout_token:checkoutToken,
-      support_id:claim.support_id,amount_cents:amount,currency:"USD",environment:"live"});
+      support_id:claim.support_id,amount_cents:total,fee_cents:fee,cover_tip_cents:fee,support_cents:amount,currency:"USD",environment:"live"});
   }
   const order=await paypal(env,"/v2/checkout/orders","POST",{
     intent:"CAPTURE",
     purchase_units:[{reference_id:PLATFORM_SUPPORT_REFERENCE_ID,custom_id:claim.custom_id,
       description:"Interplanetary Fund · platform support",
-      amount:{currency_code:"USD",value:usd(amount)},
+      amount:{currency_code:"USD",value:usd(total),breakdown:{item_total:{currency_code:"USD",value:usd(total)}}},
       items:[{name:"IFund platform support",quantity:"1",category:"DONATION",
-        unit_amount:{currency_code:"USD",value:usd(amount)}}]}],
+        unit_amount:{currency_code:"USD",value:usd(amount)}},
+        // The fee line appears only when the donor covers part of the fee;
+        // a $0 cover is a support-only order.
+        ...(fee>0?[{name:"PayPal processing fee",quantity:"1",category:"DONATION",
+        unit_amount:{currency_code:"USD",value:usd(fee)}}]:[])]}],
   },input.request_key);
   if(!ORDER_ID.test(order.id||""))return asError("invalid_provider_order",502);
   await signLedger(env,"platform_support_bind",{support_id:claim.support_id,paypal_order_id:order.id});
   return asJson({ok:true,id:order.id,checkout_token:checkoutToken,
-    support_id:claim.support_id,amount_cents:amount,currency:"USD",environment:"live"});
+    support_id:claim.support_id,amount_cents:total,fee_cents:fee,cover_tip_cents:fee,support_cents:amount,currency:"USD",environment:"live"});
 }
 async function capturePlatformSupportOrder(req,env) {
   const p=await readBody(req);
@@ -973,6 +1063,13 @@ async function verifyPremiumOneTimeCapture(env,orderId,intent){
   if(!atomic.ready||!atomic.merchant_id)throw Error("premium_merchant_unverified");
   if(intent.paypal_order_id!==orderId||intent.status==="refunded")
     throw Error("premium_purchase_identity_unverified");
+  // The verified receipt is the fee-inclusive total (Premium price + the
+  // donor-chosen fee cover). A purchase without a stored processing fee
+  // predates the donor-fee build and cannot be verified against a
+  // fee-inclusive order.
+  if(!Number.isSafeInteger(intent.processing_fee_cents)||intent.processing_fee_cents<0)
+    throw Error("premium_receipt_unverified");
+  const total=intent.amount_cents+intent.processing_fee_cents;
   const order=await paypal(env,"/v2/checkout/orders/"+encodeURIComponent(orderId));
   const units=Array.isArray(order?.purchase_units)?order.purchase_units:[];
   const unit=units.length===1?units[0]:null;
@@ -982,12 +1079,12 @@ async function verifyPremiumOneTimeCapture(env,orderId,intent){
     ||unit.custom_id!==intent.custom_id||unit.reference_id!=="ifund-premium-one-time"
     ||(unit.payee?.merchant_id||capture?.payee?.merchant_id)!==atomic.merchant_id
     ||(unit.payee?.merchant_id&&capture?.payee?.merchant_id&&unit.payee.merchant_id!==capture.payee.merchant_id)
-    ||unit.amount?.currency_code!=="USD"||cents(unit.amount.value)!==PREMIUM_ONE_TIME_CENTS
+    ||unit.amount?.currency_code!=="USD"||cents(unit.amount.value)!==total
     ||capture?.status!=="COMPLETED"||!ORDER_ID.test(capture.id||"")
-    ||capture.amount?.currency_code!=="USD"||cents(capture.amount.value)!==PREMIUM_ONE_TIME_CENTS
+    ||capture.amount?.currency_code!=="USD"||cents(capture.amount.value)!==total
     ||(capture.seller_receivable_breakdown?.gross_amount &&
       (capture.seller_receivable_breakdown.gross_amount.currency_code!=="USD"||
-       cents(capture.seller_receivable_breakdown.gross_amount.value)!==PREMIUM_ONE_TIME_CENTS))
+       cents(capture.seller_receivable_breakdown.gross_amount.value)!==total))
     ||(capture.payee?.merchant_id&&capture.payee.merchant_id!==atomic.merchant_id))
     throw Error("premium_receipt_unverified");
   const capturedAt=new Date(capture.create_time||"");
@@ -995,7 +1092,8 @@ async function verifyPremiumOneTimeCapture(env,orderId,intent){
     capturedAt.getTime()>Date.now()+300000||capturedAt.getTime()<Date.now()-7*86400000)
     throw Error("premium_capture_timestamp_invalid");
   return {purchase_id:intent.id,paypal_order_id:orderId,paypal_capture_id:capture.id,
-    merchant_id:atomic.merchant_id,captured_at:capturedAt.toISOString(),custom_id:intent.custom_id};
+    merchant_id:atomic.merchant_id,captured_at:capturedAt.toISOString(),custom_id:intent.custom_id,
+    provider_fee_cents:captureProviderFeeCents(capture)};
 }
 function premiumCheckoutFailure(error,phase="start"){
   // Forward only stable reason categories. Do not reflect provider payloads,
@@ -1024,24 +1122,42 @@ async function startPremiumOneTime(req,env){
     ||p.amount_cents!==PREMIUM_ONE_TIME_CENTS||p.currency!=="USD"
     ||typeof p.checkout_token!=="string"||!/^[a-f0-9]{64}$/.test(p.checkout_token))
     return asError("invalid_nonrecurring_purchase");
+  // The donor chooses how much of the computed processing fee to cover
+  // (0..computed fee); an absent cover defaults to the full computed fee.
+  const computedFee=paypalFeeCents(env,PREMIUM_ONE_TIME_CENTS);
+  const cover=p.cover_tip_cents===undefined?computedFee:p.cover_tip_cents;
+  if(!Number.isSafeInteger(cover)||cover<0||cover>computedFee)return asError("invalid_nonrecurring_purchase");
+  const fee=cover;
+  const total=PREMIUM_ONE_TIME_CENTS+fee;
   const claim=await signLedger(env,"premium_one_time_begin",{
     member_access_token:access,request_key:p.request_key,checkout_token_hash:await hash(p.checkout_token),
-    payment_channel:p.payment_channel,amount_cents:PREMIUM_ONE_TIME_CENTS,currency:"USD",environment:"live"
+    payment_channel:p.payment_channel,amount_cents:PREMIUM_ONE_TIME_CENTS,
+    total_cents:total,processing_fee_cents:fee,computed_fee_cents:computedFee,currency:"USD",environment:"live"
   });
   if(claim.order_id){
     if(claim.status!=="created"||!ORDER_ID.test(claim.order_id))return asError("purchase_requires_reconciliation",409);
-    return asJson({ok:true,id:claim.order_id,purchase_id:claim.purchase_id,amount_cents:499,currency:"USD"});
+    return asJson({ok:true,id:claim.order_id,purchase_id:claim.purchase_id,
+      amount_cents:total,fee_cents:fee,cover_tip_cents:fee,price_cents:PREMIUM_ONE_TIME_CENTS,currency:"USD"});
   }
   const created=await paypal(env,"/v2/checkout/orders","POST",{
     intent:"CAPTURE",purchase_units:[{
       reference_id:"ifund-premium-one-time",custom_id:claim.custom_id,
       description:"Interplanetary Fund Premium — one month, no auto-renewal",
-      amount:{currency_code:"USD",value:"4.99"}
+      amount:{currency_code:"USD",value:usd(total),breakdown:{item_total:{currency_code:"USD",value:usd(total)}}},
+      items:[
+        {name:"Interplanetary Fund Premium — one month",quantity:"1",category:"DIGITAL_GOODS",
+         unit_amount:{currency_code:"USD",value:usd(PREMIUM_ONE_TIME_CENTS)}},
+        // The fee line appears only when the member covers part of the fee;
+        // a $0 cover is a price-only order.
+        ...(fee>0?[{name:"PayPal processing fee",quantity:"1",category:"DIGITAL_GOODS",
+         unit_amount:{currency_code:"USD",value:usd(fee)}}]:[])
+      ]
     }]
   },"premium-onetime-"+claim.purchase_id);
   if(!ORDER_ID.test(created?.id||""))return asError("premium_paypal_order_unavailable",502);
   await signLedger(env,"premium_one_time_bind",{purchase_id:claim.purchase_id,paypal_order_id:created.id});
-  return asJson({ok:true,id:created.id,purchase_id:claim.purchase_id,amount_cents:499,currency:"USD"});
+  return asJson({ok:true,id:created.id,purchase_id:claim.purchase_id,amount_cents:total,
+    fee_cents:fee,cover_tip_cents:fee,price_cents:PREMIUM_ONE_TIME_CENTS,currency:"USD"});
 }
 async function capturePremiumOneTime(req,env){
   const access=memberToken(req);
@@ -1086,6 +1202,9 @@ async function premiumOneTimeStatus(req,env){
 async function verifyPremiumCaptureOwnership(env,purchase,captureId){
   if(!ORDER_ID.test(purchase?.paypal_order_id||"")||!ORDER_ID.test(captureId||""))
     throw Error("premium_capture_owner_unresolved");
+  if(!Number.isSafeInteger(purchase.processing_fee_cents)||purchase.processing_fee_cents<0)
+    throw Error("premium_capture_ownership_unverified");
+  const total=purchase.amount_cents+purchase.processing_fee_cents;
   const order=await paypal(env,"/v2/checkout/orders/"+encodeURIComponent(purchase.paypal_order_id));
   const units=Array.isArray(order?.purchase_units)?order.purchase_units:[];
   const unit=units.length===1?units[0]:null;
@@ -1094,7 +1213,7 @@ async function verifyPremiumCaptureOwnership(env,purchase,captureId){
     ||unit.reference_id!=="ifund-premium-one-time"
     ||unit.custom_id!==purchase.custom_id
     ||unit.payee?.merchant_id!==purchase.provider_merchant_id
-    ||unit.amount?.currency_code!=="USD"||cents(unit.amount.value)!==499
+    ||unit.amount?.currency_code!=="USD"||cents(unit.amount.value)!==total
     ||captures.length!==1||captures[0]?.id!==captureId)
     throw Error("premium_capture_ownership_unverified");
   return true;
@@ -1140,9 +1259,13 @@ async function premiumOneTimeWebhook(payload,env){
     let claim;
     try{claim=await signLedger(env,"premium_one_time_lookup_capture",{paypal_capture_id:captureId})}
     catch(_){return null}
-    if(receipt?.id!==refundId||receipt.status!=="COMPLETED"||
+    // A refund returns the full amount the member paid (Premium price +
+    // the donor-chosen fee cover), not the price alone.
+    const purchaseTotal=Number.isSafeInteger(claim.purchase.processing_fee_cents)&&claim.purchase.processing_fee_cents>=0
+      ? claim.purchase.amount_cents+claim.purchase.processing_fee_cents : null;
+    if(purchaseTotal===null||receipt?.id!==refundId||receipt.status!=="COMPLETED"||
       receipt.amount?.currency_code!=="USD"||
-      cents(receipt.amount.value)!==PREMIUM_ONE_TIME_CENTS)
+      cents(receipt.amount.value)!==purchaseTotal)
       return asError("premium_refund_receipt_unverified",409);
     await verifyPremiumCaptureOwnership(env,claim.purchase,captureId);
     const record=await signLedger(env,"premium_one_time_refund",{
@@ -1159,7 +1282,11 @@ async function premiumOneTimeWebhook(payload,env){
     try{claim=await signLedger(env,"premium_one_time_lookup_capture",{paypal_capture_id:captureId})}
     catch(_){return null}
     const amount=payload.resource?.amount;
-    if(amount?.currency_code!=="USD"||cents(amount.value)!==PREMIUM_ONE_TIME_CENTS)
+    // A reversal reverses the full amount the member paid (Premium price +
+    // the donor-chosen fee cover), not the price alone.
+    const purchaseTotal=Number.isSafeInteger(claim.purchase.processing_fee_cents)&&claim.purchase.processing_fee_cents>=0
+      ? claim.purchase.amount_cents+claim.purchase.processing_fee_cents : null;
+    if(purchaseTotal===null||amount?.currency_code!=="USD"||cents(amount.value)!==purchaseTotal)
       return asError("premium_reversal_amount_unverified",409);
     await verifyPremiumCaptureOwnership(env,claim.purchase,captureId);
     const result=await signLedger(env,"premium_one_time_reverse",{
@@ -1339,7 +1466,16 @@ export default {
     if(env.IFUND_PAYMENTS_ENABLED!=="true"||env.IFUND_PAYPAL_MODE!=="live")
       return asJson({ok:false,error:"payments_disabled"},503,cors);
     if(path==="/api/payments/config"&&request.method==="GET"){
-      try{return asJson({ok:true,client_id:await getSecret(env.PAYPAL_CLIENT_ID),environment:"live",currency:"USD"},200,cors)}
+      try{
+        // The processing-fee schedule is server-configured and returned here
+        // so checkout can display the exact fee before the donor approves
+        // (Google Pay shows its total before the order is created). The rate
+        // is never hardcoded in the frontend; the create-order response stays
+        // authoritative and the dialogs validate against it.
+        const fee=paypalFeeConfig(env);
+        return asJson({ok:true,client_id:await getSecret(env.PAYPAL_CLIENT_ID),environment:"live",currency:"USD",
+          processing_fee:{percent:fee.percent,fixed_cents:fee.fixedCents}},200,cors);
+      }
       catch(_){return asJson({ok:false,error:"paypal_config_unavailable"},503,cors)}
     }
     if(path==="/api/payments/create-order"&&request.method==="POST"){
