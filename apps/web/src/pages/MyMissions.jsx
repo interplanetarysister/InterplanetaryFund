@@ -23,7 +23,7 @@ export default function MyMissions(){
   <header className="flex flex-wrap items-center justify-between gap-4">
    <div className="space-y-2"><p className="flex items-center gap-2 text-xs uppercase tracking-[.18em] text-primary"><Orbit size={19}/> My private workspace</p>
     <h1 className="font-display text-3xl font-semibold sm:text-4xl">My Missions</h1>
-    <p className="max-w-2xl text-sm text-muted-foreground">Your goals and planning history are private. A Mission never publishes a fundraiser on its own.</p>
+    <p className="max-w-2xl text-sm text-muted-foreground">Your goals and plans are private. A Mission never publishes a fundraiser on its own.</p>
    </div>
    <Link to="/what-if" className="ifund-interactive inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-5 py-3 font-semibold text-primary-foreground"><PlusCircle size={19}/> New Mission</Link>
   </header>
@@ -33,7 +33,7 @@ export default function MyMissions(){
   </div>}
   {phase==="ready"&&items.length===0&&<section className="ifund-night-card ifund-cosmic-panel space-y-4 rounded-2xl border border-border bg-card p-8 text-center">
    <Orbit className="mx-auto" size={36}/><h2 className="text-xl font-semibold">It starts with a possibility</h2>
-   <p className="text-sm text-muted-foreground">Describe something you want to make happen, then build your private plan.</p>
+   <p className="text-sm text-muted-foreground">Describe what you want to make happen, then build your private plan.</p>
    <Link className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 py-3 font-semibold text-primary-foreground" to="/what-if">Create your first Mission <ArrowRight size={17}/></Link>
   </section>}
   {phase==="ready"&&items.length>0&&<section aria-label="Saved private Missions" className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

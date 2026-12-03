@@ -16,10 +16,10 @@ const button="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl 
 const starterPlan=m=>({
  summary:m.desired_outcome||m.summary||"An initial private plan for: "+(m.title||m.original_prompt.slice(0,120)),
  steps:[
-  {title:"Define what success looks like",detail:"Write down the result you want and the most important constraints.",agent:"polaris"},
-  {title:"Identify existing resources",detail:"List the people, supplies, knowledge, or support already available. Nothing here is a confirmed external offer.",agent:"discover"},
-  {title:"Research realistic options",detail:"Investigate potential assistance or collaborators before deciding whether financial support is needed.",agent:"pulse"},
-  {title:"Choose your first next action",detail:"Pick one achievable task and make progress at your own pace.",agent:"nexus"}
+  {title:"Define what success looks like",detail:"Write down the result you want and your key constraints.",agent:"polaris"},
+  {title:"Identify existing resources",detail:"List the people, supplies, knowledge, or support you already have. Nothing here is a confirmed external offer.",agent:"discover"},
+  {title:"Research realistic options",detail:"Look into possible help or collaborators before deciding if you need financial support.",agent:"pulse"},
+  {title:"Choose your first next action",detail:"Pick one task you can do, and start at your own pace.",agent:"nexus"}
  ],
  funding:{suggested:false,required:false,estimated_goal_minor:null,currency:"USD",verified_amount_minor:null},
  evidence:{status:"suggested_unverified",external_sources_checked:0,provider_offers_confirmed:0},
@@ -47,7 +47,7 @@ export default function MissionWorkspace(){
   if(m.owner_id!==owner)throw Error("That Mission belongs to a different account.");
   setMission(m);setPlans(p);setTasks(t);setLinks(l);setIntegration(integrations);
   setResources(catalog.items||[]);
-  setResourceError(catalog.error?"Potential resource links are temporarily unavailable. Your Mission is unaffected.":"");
+  setResourceError(catalog.error?"Resource links are temporarily unavailable. Your Mission is unaffected.":"");
   setTitleDraft(m.title||"");setPhase("ready");
  },[id,owner]);
  useEffect(()=>{
@@ -79,8 +79,8 @@ export default function MissionWorkspace(){
   try{
     const result=await suggestMissionPlan(authClient(),mission.id,mission.revision);
     proposalRequest.current=crypto.randomUUID();setProposal(result);
-    setNotice("Review and edit the AI suggestion before saving. Sources, grants and resources have not been verified.");
-  }catch(cause){setError(cause.message||"AI planning unavailable; you can use a starter plan instead.");}
+    setNotice("Review and edit the AI suggestion before saving. Sources, grants, and resources have not been verified.");
+  }catch(cause){setError(cause.message||"AI planning is unavailable. You can use a starter plan instead.");}
   finally{setBusy("");}
  }
  async function savePlan(){
@@ -91,7 +91,7 @@ export default function MissionWorkspace(){
     await saveReviewedMissionPlan(authClient(),mission.id,mission.revision,proposal,{requestId:proposalRequest.current});
     setProposal(null);proposalRequest.current=null;
     await refreshData();
-    setNotice("Your reviewed plan was saved privately, and its initial steps are now available as tasks.");
+    setNotice("Your reviewed plan was saved privately. Its first steps are now tasks.");
   }catch(cause){setError(cause.message||"The plan was not confirmed. It remains in this editor.");}
   finally{setBusy("");}
  }
@@ -101,7 +101,7 @@ export default function MissionWorkspace(){
   try{
    await bookmarkMissionResource(authClient(),mission.id,item.id);
    await refreshData();
-   setNotice("Saved as a possible resource. Eligibility, funding and provider permissions are not confirmed.");
+   setNotice("Saved as a possible resource. Eligibility, funding, and provider permissions are not confirmed.");
   }catch(cause){setError(cause.message||"Resource could not be saved.");}
   finally{setBusy("");}
  }
@@ -172,7 +172,7 @@ export default function MissionWorkspace(){
         <div className="flex items-start gap-3"><span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{i+1}</span>
           <div><h3 className="font-semibold">{step.title}</h3><p className="mt-1 text-sm text-muted-foreground">{step.detail||""}</p></div></div>
        </div>)}</div>
-      </>:<p className="text-sm text-muted-foreground">No plan saved yet. Start with a simple worksheet or request an AI suggestion if enabled on this environment.</p>}
+      </>:<p className="text-sm text-muted-foreground">No plan saved yet. Start with a simple worksheet, or ask for an AI suggestion if it is available here.</p>}
      <div className="flex flex-wrap gap-3">
       <button type="button" onClick={createStarter} disabled={!!busy} className={button}><Plus size={17}/> {current?"Create revised worksheet":"Create starter plan"}</button>
       <button type="button" onClick={generate} disabled={!!busy} className={button}><Sparkles size={17}/> {busy==="ai"?"Planning…":"Ask NEXUS to suggest a plan"}</button>
@@ -180,7 +180,7 @@ export default function MissionWorkspace(){
     </article>
     {proposal&&<article className="space-y-4 rounded-2xl border border-cyan-400/40 bg-card p-5 sm:p-7" aria-label="Review proposed plan">
       <h2 className="text-xl font-semibold">Review before saving</h2>
-      <p className="text-xs text-muted-foreground">This worksheet hasn't been saved yet. Editing it does not trigger external actions or make proposed assistance verified.</p>
+      <p className="text-xs text-muted-foreground">This worksheet is not saved yet. Editing it triggers no external actions and does not verify the proposed help.</p>
       <label className="block space-y-2 text-sm font-medium">Plan summary
        <textarea value={proposal.summary} maxLength={4000} rows={3} className={field} onChange={e=>editProposal(d=>({...d,summary:e.target.value}))}/>
       </label>
@@ -197,7 +197,7 @@ export default function MissionWorkspace(){
      </article>}
     <article className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-7" aria-label="Mission tasks">
      <div className="flex items-baseline justify-between gap-3"><h2 className="text-xl font-semibold">Your checklist</h2><span className="text-sm text-muted-foreground">{done} / {tasks.length}</span></div>
-     {tasks.length===0&&<p className="text-sm text-muted-foreground">Save a plan to create your first steps, or add a task yourself.</p>}
+     {tasks.length===0&&<p className="text-sm text-muted-foreground">Save a plan to create your first steps, or add one yourself.</p>}
      <div className="space-y-2">{tasks.map(t=><button type="button" key={t.id} onClick={()=>toggleTask(t)} disabled={!!busy} aria-pressed={t.state==="done"}
         className="flex min-h-12 w-full items-start gap-3 rounded-xl border border-border p-3 text-left transition hover:border-cyan-400/60 disabled:opacity-50">
        {t.state==="done"?<CheckCircle2 size={21} className="mt-0.5 shrink-0 text-emerald-500"/>:<Circle size={21} className="mt-0.5 shrink-0 text-muted-foreground"/>}
@@ -213,19 +213,19 @@ export default function MissionWorkspace(){
     <MissionBudget key={mission.id+":"+owner} missionId={mission.id} ownerId={owner}/>
     <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
      <h2 className="text-lg font-semibold">Fundraising is your choice</h2>
-     <p className="text-sm text-muted-foreground">You don't need to raise money to complete a Mission. If a fundraising gap emerges, you can create a separate campaign without making your private planning notes public.</p>
+     <p className="text-sm text-muted-foreground">You don&rsquo;t need to raise money to complete a Mission. If you need funds later, you can create a separate campaign without sharing your private notes.</p>
      <Link to={"/create?manual=1&mission="+encodeURIComponent(mission.id)} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-center font-semibold text-primary-foreground">Create optional fundraiser <ArrowRight size={18}/></Link>
      {links.length>0&&<div className="space-y-2 border-t border-border pt-4"><h3 className="text-sm font-semibold">Linked campaigns</h3>{links.map(l=><Link key={l.id} className="block rounded-xl border border-border px-3 py-2 text-sm text-primary underline-offset-2 hover:underline" to={"/campaigns/"+encodeURIComponent(l.campaign_id)+"/edit"}>Manage linked campaign</Link>)}</div>}
     </section>
     <section className="space-y-3 rounded-2xl border border-border bg-card p-5">
      <h2 className="text-lg font-semibold">Opportunities and connections</h2>
-     <p className="text-sm text-muted-foreground">Potential programs and partners need real source checks. A website link alone never proves a verified connection or approved support.</p>
+     <p className="text-sm text-muted-foreground">Programs and partners need real source checks. A website link alone never proves a verified connection or approved support.</p>
      <p className="text-xs text-muted-foreground">{integration?.opportunities?.length||0} opportunity matches · {integration?.connections?.length||0} connection requests · {integration?.agents?.length||0} agents</p>
      <div className="space-y-3 border-t border-border pt-4" aria-label="Potential outside resources">
        <h3 className="font-semibold">Programs and resources to investigate</h3>
-       <p className="text-xs text-muted-foreground">These are independently checked official website links, not offers or grants to your Mission. Eligibility, deadlines, availability and benefits have not been confirmed for you. Visiting an external site is your choice.</p>
+       <p className="text-xs text-muted-foreground">These are checked official website links — not offers or grants to your Mission. Eligibility, deadlines, availability, and benefits are not confirmed for you. Visiting an external site is your choice.</p>
        {resourceError&&<p role="status" className="text-xs text-muted-foreground">{resourceError}</p>}
-       {!resourceError&&resources.length===0&&<p className="text-sm text-muted-foreground">No reviewed source links are currently listed. Your Mission can continue without them.</p>}
+       {!resourceError&&resources.length===0&&<p className="text-sm text-muted-foreground">No reviewed source links are listed right now. Your Mission can continue without them.</p>}
        {resources.slice(0,5).map(item=><article key={item.id} className="rounded-xl border border-border p-3">
          <p className="text-xs text-muted-foreground">{item.tags.includes(mission.goal_type)?"Related topic · ":"General resource · "}Source link checked · Eligibility not checked</p>
          <h4 className="mt-1 text-sm font-semibold">{item.title}</h4>

@@ -60,7 +60,7 @@ export default function Home() {
           What if <span className="brand-gradient-text">anything</span> were possible?
         </h1>
         <p className="mt-6 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
-          Tell us what you want to achieve, what you need, or what you want to change. Start with an idea and shape it into something real.
+          Tell us what you want to achieve, need, or change. Start with an idea. Shape it into something real.
         </p>
         <PromptComposer id="home-what-if" variant="hero" label="What would you like to make possible?"
           placeholder="I want to… I need help with… What if we could…"
@@ -81,7 +81,7 @@ export default function Home() {
         <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 sm:p-6">
           <h2 className="text-xl font-semibold text-white">Disaster relief — verified area</h2>
           <p className="mt-1 text-sm leading-relaxed text-slate-300">
-            These campaigns are in areas matched to an authoritative disaster alert, and their owners confirmed they need emergency assistance. The area is verified; the need described is each campaign owner&rsquo;s own statement, not independently verified.
+            These campaigns are in areas with a verified disaster alert. Their owners say they need emergency help. The area is verified. The need is each owner&rsquo;s own statement, not independently verified.
           </p>
           <ul className="mt-3 space-y-1">
             {reliefCampaigns.map((c) => (
@@ -97,9 +97,9 @@ export default function Home() {
     )}
     <section className="mx-auto grid max-w-6xl gap-4 px-5 py-12 sm:grid-cols-3 sm:px-8" aria-label="How IFund helps">
       {[
-        ["01", "Start with an idea", "Tell us what matters to you. No technical setup required."],
-        ["02", "Make it your own", "Adjust your campaign and choose what you want to share."],
-        ["03", "Grow with support", "Explore trusted fundraising connections, outreach and guidance."]
+        ["01", "Start with an idea", "Tell us what matters. No setup needed."],
+        ["02", "Make it your own", "Adjust your campaign. Choose what to share."],
+        ["03", "Grow with support", "Find fundraising connections, outreach, and guidance."]
       ].map(([number,title,description])=><div key={number} className="ifund-night-card rounded-2xl border border-border bg-card p-6"><span className="text-xs font-bold tracking-widest text-primary">{number}</span><h2 className="mt-3 text-lg font-semibold text-foreground">{title}</h2><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{description}</p></div>)}
     </section>
     <div className="mx-auto flex max-w-6xl flex-wrap justify-center gap-5 px-5 pb-12 text-sm"><Link to="/our-story" className="inline-flex min-h-11 items-center gap-2 text-primary underline underline-offset-4">Discover our story <ArrowRight className="h-4 w-4" /></Link><Link to="/fundraising-partners" className="inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-4">Fundraising partners</Link><Link to="/templates" className="inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-4">Browse campaign templates</Link><Link to="/plans" className="inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-4">Premium tools &amp; plans</Link></div>

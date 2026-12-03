@@ -48,9 +48,9 @@ export default function WhatIfStart(){
    const handoff={version:1,at:Date.now(),prompt};
    if(supportType!=="unspecified")handoff.support_type=supportType;
    sessionStorage.setItem(PENDING_KEY,JSON.stringify(handoff));
-   setHandoffWarning("Idea kept temporarily in this browser tab for sign-in. It is not saved to an iFund account yet.");
+   setHandoffWarning("Idea kept in this browser tab for sign-in. Not saved to an iFund account yet.");
   }catch{
-   setHandoffWarning("Browser storage was unavailable. Copy your idea before signing in; it has not been saved.");
+   setHandoffWarning("Browser storage was unavailable. Copy your idea before signing in. It has not been saved.");
   }
  }
  async function explore(){
@@ -87,7 +87,7 @@ export default function WhatIfStart(){
      <div className="relative mx-auto max-w-3xl space-y-6">
        <div className="flex items-center gap-3 text-xs uppercase tracking-[.24em] text-cyan-200"><Orbit size={22} aria-hidden="true"/> Interplanetary Fund</div>
        <h1 className="ifund-marketing-hero font-semibold tracking-tight">What if<span className="text-cyan-300">?</span></h1>
-       <p className="max-w-xl text-lg leading-relaxed text-slate-200 sm:text-xl">Every dream, challenge, and possibility deserves a place to begin. Tell us what you want to make possible.</p>
+       <p className="max-w-xl text-lg leading-relaxed text-slate-200 sm:text-xl">Every dream, challenge, and possibility deserves a start. Tell us what you want to make possible.</p>
        <form onSubmit={e=>{e.preventDefault();void explore();}} className="space-y-4 rounded-3xl border border-white/15 bg-white/[.07] p-4 backdrop-blur-sm sm:p-5">
          <label htmlFor="what-if-prompt" className="block text-sm font-medium text-white">Your idea, in your own words</label>
          <textarea id="what-if-prompt" autoFocus value={prompt} onChange={e=>update(e.target.value)} maxLength={12000} rows={5}
@@ -98,7 +98,7 @@ export default function WhatIfStart(){
            </select>
            <span className="mt-1 block text-xs font-normal text-slate-300">{supportNeed(supportType).examples}</span>
          </label>
-         <p className="text-xs text-slate-300">Money is only one kind of support. New Missions are private and do not need a fundraising goal.</p>
+         <p className="text-xs text-slate-300">Money is only one kind of support. New Missions are private and need no fundraising goal.</p>
          <div className="flex flex-wrap items-center gap-3">
            <button type="submit" disabled={!prompt.trim()||!!busy} className="ifund-interactive inline-flex min-h-12 items-center gap-2 rounded-xl bg-cyan-400 px-5 py-3 font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:opacity-50">
              <Compass size={19} aria-hidden="true"/> {busy==="explore"?"Exploring…":"Explore possibilities"}
@@ -107,7 +107,7 @@ export default function WhatIfStart(){
              <LockKeyhole size={18} aria-hidden="true"/> {busy==="save"?"Saving…":"Save private Mission"}
            </button>
          </div>
-         {!prompt.trim()&&<p className="text-xs text-slate-300">Write your idea above first — both buttons unlock as soon as it has text.</p>}
+         {!prompt.trim()&&<p className="text-xs text-slate-300">Write your idea above first. Both buttons unlock once it has text.</p>}
        </form>
        {accountNeeded&&<div className="space-y-3 rounded-2xl border border-cyan-400/40 bg-slate-900 p-4" role="status">
          <p className="text-sm">A verified iFund account is needed to save your Mission securely. Your idea has not been sent to your account.</p>
@@ -120,7 +120,7 @@ export default function WhatIfStart(){
          <div className="flex items-center gap-2 text-cyan-200"><Sparkles size={19} aria-hidden="true"/><h2 className="font-semibold">A starting point</h2></div>
          <p className="text-sm text-slate-200">{preview.understood}</p>
          <div className="grid gap-3 sm:grid-cols-3">{preview.pathways.map(p=><article key={p.kind} className="rounded-xl border border-white/15 p-3"><h3 className="text-sm font-semibold">{p.title}</h3><p className="mt-2 text-xs leading-relaxed text-slate-300">{p.next_step}</p></article>)}</div>
-         <p className="text-xs text-slate-300">This is an unresearched planning preview. No sponsor, aid program, donation, or external action has been verified.</p>
+         <p className="text-xs text-slate-300">This is an unresearched preview. No sponsor, aid program, donation, or external action has been verified.</p>
          <button type="button" onClick={save} disabled={!!busy} className="ifund-interactive min-h-11 rounded-xl bg-cyan-400 px-5 font-semibold text-slate-950">Save private Mission <ArrowRight className="ml-1 inline" size={17}/></button>
        </section>}
      </div>
