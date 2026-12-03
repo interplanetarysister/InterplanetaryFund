@@ -1,4 +1,3 @@
-import { handleAlternatePayments } from "./alternateCheckout.mjs";
 // iFund Cloudflare payment API — verified PayPal Orders v2; no browser card data.
 // Live activation requires IFUND_PAYMENTS_ENABLED=true after independent checkout
 // and webhook/ledger verification. Existing secrets remain in Cloudflare Secrets Store.
@@ -11,6 +10,11 @@ const SUBSCRIPTION_ID = /^I-[A-Z0-9]{10,30}$/;
 const PAYPAL_PLAN_ID = /^P-[A-Z0-9]{20,32}$/;
 const PAYPAL_EVENT_ID = /^WH-[A-Z0-9-]{8,90}$/;
 const BASIC_MONTHLY_PLAN = Object.freeze({tier:"basic",interval:"monthly",amount_cents:499,plan_id:"P-8RG59105D5286480MNMBOKJA"});
+// Standalone platform support: one PayPal purchase unit, never a campaign
+// gift. Amount bounds match the campaign gift bounds (min $1.00).
+const PLATFORM_SUPPORT_REFERENCE_ID="ifund-platform-support";
+const PLATFORM_SUPPORT_MIN_CENTS=100;
+const PLATFORM_SUPPORT_MAX_CENTS=100000000;
 const PAYOUT_SCOPE = "https://uri.paypal.com/payments/payouts";
 const PAYOUT_EVENTS = new Set([
   "PAYMENT.PAYOUTSBATCH.DENIED","PAYMENT.PAYOUTSBATCH.PROCESSING","PAYMENT.PAYOUTSBATCH.SUCCESS",
@@ -241,22 +245,6 @@ async function payoutBatchWebhook(payload,env) {
   }
   return asJson({...await reconcilePayoutBatch(env,withdrawalId,batchId,payload.id),recorded:true});
 }
-// Independent wallet/crypto endpoints have their own opt-in, ledger and signature gates.
-// Do not couple their readiness to the PayPal enable switch: the alternatives route is
-// dispatched before any PayPal launch flag is consulted anywhere in this file.
-async function dispatchAlternatives(request,env){
-  const url=new URL(request.url),origin=request.headers.get("origin")||"";
-  const permitted=String(env.IFUND_ALLOWED_ORIGINS||"").split(",").map(x=>x.trim()).filter(Boolean);
-  const cors=permitted.includes(origin)?{"access-control-allow-origin":origin,"vary":"Origin",
-    "access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"Content-Type,Authorization"}:{};
-  const path=url.pathname;
-  if(path.startsWith("/api/payments/alternatives/")) {
-    const response=await handleAlternatePayments(request,env);
-    for(const [k,v] of Object.entries(cors))response.headers.set(k,v);
-    return response;
-  }
-  return null;
-}
 async function executePayout(req,env) {
   // Defense in depth: never permit a provider payout from an internal caller
   // unless the independent execution switch is explicitly enabled.
@@ -365,7 +353,6 @@ async function subscriptionReadiness(env) {
   const atomic=await subscriptionAtomicReadiness(env);
   if(!atomic.ready)return {ready:false,plan_ready:false,webhook_ready:false,atomic_ready:false};
   const webhookId=await getSecret(env.PAYPAL_WEBHOOK_ID);
-  if(!webhookId)return {ready:false,plan_ready:false,webhook_ready:false};
   const [plan,hook]=await Promise.all([
     paypal(env,"/v1/billing/plans/"+encodeURIComponent(BASIC_MONTHLY_PLAN.plan_id)).catch(()=>null),
     paypal(env,"/v1/notifications/webhooks/"+encodeURIComponent(webhookId)).catch(()=>null),
@@ -504,29 +491,13 @@ async function verifiedSubscriptionSale(env,saleId,subscriptionId,merchantId,all
 }
 async function subscriptionWebhook(payload,env) {
   const kind=String(payload.event_type||"");
-  // Refund webhooks identify the refund, not the subscription. Resolve the
-  // billing agreement exclusively from the provider-verified parent sale.
-  let id=kind.startsWith("PAYMENT.SALE.")?String(payload.resource?.billing_agreement_id||""):
+  const id=kind.startsWith("PAYMENT.SALE.")?String(payload.resource?.billing_agreement_id||""):
     String(payload.resource?.id||"");
-
-  // Reject invalid delivery IDs and unavailable atomic ledger before any provider lookup.
+  if(!SUBSCRIPTION_ID.test(id))return asError("subscription_reference_unverified",409);
   if(!PAYPAL_EVENT_ID.test(String(payload.id||"")))return asError("invalid_paypal_event",400);
   if(kind==="PAYMENT.SALE.REVERSED")return asError("subscription_reversal_event_unverified",409);
   const atomic=await subscriptionAtomicReadiness(env);
   if(!atomic.ready)return asError("subscription_atomic_ledger_unavailable",503);
-
-  if(kind==="PAYMENT.SALE.REFUNDED"){
-    const refundId=payload.resource?.id, parentSaleId=payload.resource?.sale_id;
-    if(!ORDER_ID.test(refundId||"")||!ORDER_ID.test(parentSaleId||"")||
-       refundId===parentSaleId||refundId===payload.id)
-      return asError("subscription_refund_identity_unverified",409);
-    const parentSale=await paypal(env,"/v1/payments/sale/"+encodeURIComponent(parentSaleId));
-    id=String(parentSale?.billing_agreement_id||"");
-    if(parentSale?.id!==parentSaleId||!SUBSCRIPTION_ID.test(id)||
-       (payload.resource?.billing_agreement_id&&payload.resource.billing_agreement_id!==id))
-      return asError("subscription_refund_parent_unverified",409);
-  }
-  if(!SUBSCRIPTION_ID.test(id))return asError("subscription_reference_unverified",409);
   if(kind==="PAYMENT.SALE.COMPLETED"||kind==="PAYMENT.SALE.REFUNDED"){
     const resource=payload.resource,resourceId=resource?.id;
     if(!ORDER_ID.test(resourceId||"")||resourceId===payload.id)
@@ -609,14 +580,19 @@ async function webhook(req,env) {
     return await payoutBatchWebhook(payload,env);
   }
   if(SUBSCRIPTION_EVENTS.has(kind))return await subscriptionWebhook(payload,env);
+  if(["PAYMENT.CAPTURE.COMPLETED","PAYMENT.CAPTURE.REFUNDED","PAYMENT.CAPTURE.REVERSED"].includes(kind)){
+    const premium=await premiumOneTimeWebhook(payload,env);
+    if(premium)return premium;
+  }
   if(kind==="PAYMENT.CAPTURE.COMPLETED"){
     const orderId=payload.resource?.supplementary_data?.related_ids?.order_id;
     if(!ORDER_ID.test(orderId||""))return asError("webhook_order_unresolved",409);
+    const platform=await platformSupportWebhook(env,orderId,payload);
+    if(platform)return platform;
     const claim=await signLedger(env,"get",{paypal_order_id:orderId});
     if(claim.intent.environment!=="live")return asError("unexpected_payment_environment",409);
     // Reject invalid capture references before any ledger mutation.
-    if(!PAYPAL_EVENT_ID.test(String(payload.id||""))||!ORDER_ID.test(payload.resource?.id||"")
-      ||payload.id===payload.resource.id)
+    if(!ORDER_ID.test(payload.id||"")||!ORDER_ID.test(payload.resource?.id||""))
       return asError("webhook_capture_reference_mismatch",409);
     // Check the signed notification's capture against PayPal's current order
     // BEFORE posting any financial ledger mutation.
@@ -652,7 +628,7 @@ async function webhook(req,env) {
     if(kind==="PAYMENT.CAPTURE.REFUNDED"
       &&(!ORDER_ID.test(refundId||"")||refundId===captureId||refundId===payload.id))
       return asError("capture_refund_identity_unverified",409);
-    if(!ORDER_ID.test(captureId||"")||!PAYPAL_EVENT_ID.test(String(payload.id||""))
+    if(!ORDER_ID.test(captureId||"")||!ORDER_ID.test(payload.id||"")
       ||(linked&&related&&linked!==related)||linkedCaptures.size>1)
       return asError("reversal_reference_missing",409);
     // Supabase requires a verified amount to reject partial or mismatched reversals.
@@ -733,6 +709,349 @@ async function captureOrder(req,env) {
   }
   return asJson(await finalize(env,p.order_id,intent));
 }
+// Standalone platform-support donations. Never a campaign gift: no campaign
+// ID is accepted, stored, or attributed, and no row ever enters campaign
+// donations, campaign totals, or owner withdrawals. The 7% withdrawal fee
+// never applies: there is no withdrawal of platform support.
+async function verifyPlatformSupportCapture(env,orderId,intent) {
+  const order=await paypal(env,"/v2/checkout/orders/"+encodeURIComponent(orderId));
+  const receipt=captureFromOrder(order);
+  if(order.status!=="COMPLETED"||!receipt||receipt.capture.status!=="COMPLETED") throw new Error("paypal_capture_unconfirmed");
+  const amount=receipt.capture.amount;
+  if(receipt.unit.custom_id!==intent.custom_id
+    || receipt.unit.reference_id!==PLATFORM_SUPPORT_REFERENCE_ID
+    || amount?.currency_code!=="USD"
+    || !/^\d+(?:\.\d{1,2})?$/.test(String(amount.value||""))
+    || cents(amount.value)!==intent.amount_cents
+    || !ORDER_ID.test(receipt.capture.id)) throw new Error("paypal_receipt_mismatch");
+  const merchant=receipt.unit.payee?.merchant_id||receipt.capture.payee?.merchant_id||null;
+  return {order_id:orderId,capture_id:receipt.capture.id,cents:intent.amount_cents,
+    merchant_id:typeof merchant==="string"?merchant:null,
+    captured_at:receipt.capture.create_time||null};
+}
+async function finalizePlatformSupport(env,reference,intent) {
+  const proof=await verifyPlatformSupportCapture(env,reference,intent);
+  const applied=await signLedger(env,"platform_support_finalize",{
+    support_id:intent.support_id,paypal_order_id:proof.order_id,paypal_capture_id:proof.capture_id,
+    merchant_id:proof.merchant_id,captured_at:proof.captured_at,custom_id:intent.custom_id,
+  });
+  return {ok:true,status:"captured",support_id:applied.support_id||intent.support_id,order_id:reference,capture_id:proof.capture_id};
+}
+async function platformSupportWebhook(env,orderId,payload) {
+  let claim;
+  try{claim=await signLedger(env,"platform_support_lookup",{paypal_order_id:orderId})}
+  catch(_){return null}
+  const intent=claim.intent;
+  if(!intent||intent.environment!=="live")return null;
+  // Reject invalid capture references before any ledger mutation.
+  if(!ORDER_ID.test(payload.id||"")||!ORDER_ID.test(payload.resource?.id||""))
+    return asError("webhook_capture_reference_mismatch",409);
+  const proof=await verifyPlatformSupportCapture(env,orderId,intent);
+  if(payload.resource.id!==proof.capture_id)
+    return asError("webhook_capture_reference_mismatch",409);
+  const completed=await finalizePlatformSupport(env,orderId,intent);
+  await signLedger(env,"platform_support_event",{paypal_event_id:payload.id,paypal_order_id:orderId,
+    paypal_capture_id:completed.capture_id,event_type:"PAYMENT.CAPTURE.COMPLETED"});
+  return asJson({ok:true,recorded:true,support_id:completed.support_id});
+}
+async function createPlatformSupportOrder(req,env) {
+  const input=await readBody(req);
+  // A campaign ID is never valid here. Reject it outright instead of
+  // ignoring it: silently dropping an attribution field could misroute a gift.
+  if(input.campaign_id!==undefined)return asError("invalid_platform_support_request");
+  const amount=input.amount_cents,channel=input.payment_channel||"paypal";
+  if(!INTENT.test(input.request_key||"")
+   ||!["paypal","card","googlepay","applepay","venmo"].includes(channel)
+   ||!Number.isSafeInteger(amount)||amount<PLATFORM_SUPPORT_MIN_CENTS||amount>PLATFORM_SUPPORT_MAX_CENTS)
+    return asError("invalid_platform_support_request");
+  // Carry a browser session only to the trusted signed-ledger broker. Never
+  // trust a donor UUID supplied by checkout and never persist the bearer token.
+  const authHeader=req.headers.get("authorization");
+  if(authHeader && !/^Bearer [A-Za-z0-9._-]{40,8192}$/.test(authHeader))
+    return asError("invalid_donor_session",401);
+  const donorToken=authHeader?authHeader.slice(7):null;
+  if(input.checkout_token!==undefined &&
+     (typeof input.checkout_token!=="string"||!/^[a-f0-9]{64}$/.test(input.checkout_token)))
+    return asError("invalid_checkout_token");
+  const checkoutToken=input.checkout_token||
+    (crypto.randomUUID().replace(/-/g,"")+crypto.randomUUID().replace(/-/g,""));
+  const tokenHash=await hash(checkoutToken);
+  const claim=await signLedger(env,"platform_support_begin",{request_key:input.request_key,
+    amount_cents:amount,total_cents:amount,
+    payment_channel:channel,environment:"live",checkout_token_hash:tokenHash,
+    donor_access_token:donorToken});
+  // A completed bind is authoritative. Never create another PayPal order
+  // after an HTTP timeout or retry with the same request key.
+  if(claim.order_id){
+    if(!ORDER_ID.test(claim.order_id)||!["created","approved","captured"].includes(claim.status))
+      return asError("checkout_requires_reconciliation",409);
+    return asJson({ok:true,id:claim.order_id,checkout_token:checkoutToken,
+      support_id:claim.support_id,amount_cents:amount,currency:"USD",environment:"live"});
+  }
+  const order=await paypal(env,"/v2/checkout/orders","POST",{
+    intent:"CAPTURE",
+    purchase_units:[{reference_id:PLATFORM_SUPPORT_REFERENCE_ID,custom_id:claim.custom_id,
+      description:"Interplanetary Fund · platform support",
+      amount:{currency_code:"USD",value:usd(amount)},
+      items:[{name:"IFund platform support",quantity:"1",category:"DONATION",
+        unit_amount:{currency_code:"USD",value:usd(amount)}}]}],
+  },input.request_key);
+  if(!ORDER_ID.test(order.id||""))return asError("invalid_provider_order",502);
+  await signLedger(env,"platform_support_bind",{support_id:claim.support_id,paypal_order_id:order.id});
+  return asJson({ok:true,id:order.id,checkout_token:checkoutToken,
+    support_id:claim.support_id,amount_cents:amount,currency:"USD",environment:"live"});
+}
+async function capturePlatformSupportOrder(req,env) {
+  const p=await readBody(req);
+  if(!ORDER_ID.test(p.order_id||"")||typeof p.checkout_token!=="string"
+    ||!/^[a-f0-9]{64}$/.test(p.checkout_token))return asError("invalid_platform_support_capture");
+  const claim=await signLedger(env,"platform_support_get",{paypal_order_id:p.order_id});
+  const intent=claim.intent;
+  if(intent.environment!=="live"||intent.checkout_token_hash!==await hash(p.checkout_token))
+    return asError("checkout_not_authorized",403);
+  if(!["created","approved","captured"].includes(intent.status))return asError("checkout_requires_reconciliation",409);
+  if(intent.status==="captured")return asJson(await finalizePlatformSupport(env,p.order_id,intent));
+  try { await paypal(env,"/v2/checkout/orders/"+encodeURIComponent(p.order_id)+"/capture","POST",{},("capture-"+p.order_id).slice(0,108)); }
+  catch(error) {
+    // An earlier capture may have succeeded despite a timeout; look up provider evidence.
+    try {return asJson(await finalizePlatformSupport(env,p.order_id,intent));}
+    catch(_) {return asError("capture_unverified_check_paypal_before_retry",502);}
+  }
+  return asJson(await finalizePlatformSupport(env,p.order_id,intent));
+}
+// An optional one-time Premium purchase uses Orders v2, like campaign card
+// donations, but never enters donation totals or recurring subscription intents.
+const PREMIUM_ONE_TIME_CENTS=499;
+function premiumOneTimeEnabled(env) {
+  return env.IFUND_PREMIUM_ONE_TIME_ENABLED==="true" &&
+    env.IFUND_PAYMENTS_ENABLED==="true" && env.IFUND_PAYPAL_MODE==="live";
+}
+async function premiumOneTimeReadiness(env,req){
+  if(!premiumOneTimeEnabled(env))return {ready:false};
+  // First live acceptance is restricted to verified super administrators.
+  // A public request never advertises an available one-time checkout.
+  if(env.IFUND_PREMIUM_ONE_TIME_TEST_ONLY==="true"){
+    const token=memberToken(req);
+    if(!token)return {ready:false};
+    const check=await signLedger(env,"premium_one_time_test_eligible",{member_access_token:token}).catch(()=>null);
+    if(check?.eligible!==true)return {ready:false};
+  }
+  const webhookId=await getSecret(env.PAYPAL_WEBHOOK_ID);
+  if(!webhookId)return {ready:false};
+  const [atomic,edge,hook]=await Promise.all([
+    subscriptionAtomicReadiness(env),
+    signLedger(env,"premium_one_time_readiness",{}).catch(()=>null),
+    paypal(env,"/v1/notifications/webhooks/"+encodeURIComponent(webhookId)).catch(()=>null)
+  ]);
+  const events=new Set(Array.isArray(hook?.event_types)?hook.event_types.map(x=>x?.name):[]);
+  const webhookReady=hook?.id===webhookId&&typeof hook?.url==="string"&&
+    ["PAYMENT.CAPTURE.COMPLETED","PAYMENT.CAPTURE.REFUNDED","PAYMENT.CAPTURE.REVERSED"].every(x=>events.has(x)||events.has("*"));
+  return {ready:atomic.ready===true&&Boolean(atomic.merchant_id)&&
+     edge?.enabled===true&&edge?.version===1&&webhookReady,
+     merchant_id:atomic.merchant_id};
+}
+async function verifyPremiumOneTimeCapture(env,orderId,intent){
+  const atomic=await subscriptionAtomicReadiness(env);
+  if(!atomic.ready||!atomic.merchant_id)throw Error("premium_merchant_unverified");
+  if(intent.paypal_order_id!==orderId||intent.status==="refunded")
+    throw Error("premium_purchase_identity_unverified");
+  const order=await paypal(env,"/v2/checkout/orders/"+encodeURIComponent(orderId));
+  const units=Array.isArray(order?.purchase_units)?order.purchase_units:[];
+  const unit=units.length===1?units[0]:null;
+  const captures=Array.isArray(unit?.payments?.captures)?unit.payments.captures:[];
+  const capture=captures.length===1?captures[0]:null;
+  if(order?.id!==orderId||order.status!=="COMPLETED"||!unit
+    ||unit.custom_id!==intent.custom_id||unit.reference_id!=="ifund-premium-one-time"
+    ||(unit.payee?.merchant_id||capture?.payee?.merchant_id)!==atomic.merchant_id
+    ||(unit.payee?.merchant_id&&capture?.payee?.merchant_id&&unit.payee.merchant_id!==capture.payee.merchant_id)
+    ||unit.amount?.currency_code!=="USD"||cents(unit.amount.value)!==PREMIUM_ONE_TIME_CENTS
+    ||capture?.status!=="COMPLETED"||!ORDER_ID.test(capture.id||"")
+    ||capture.amount?.currency_code!=="USD"||cents(capture.amount.value)!==PREMIUM_ONE_TIME_CENTS
+    ||(capture.seller_receivable_breakdown?.gross_amount &&
+      (capture.seller_receivable_breakdown.gross_amount.currency_code!=="USD"||
+       cents(capture.seller_receivable_breakdown.gross_amount.value)!==PREMIUM_ONE_TIME_CENTS))
+    ||(capture.payee?.merchant_id&&capture.payee.merchant_id!==atomic.merchant_id))
+    throw Error("premium_receipt_unverified");
+  const capturedAt=new Date(capture.create_time||"");
+  if(!Number.isFinite(capturedAt.getTime())||
+    capturedAt.getTime()>Date.now()+300000||capturedAt.getTime()<Date.now()-7*86400000)
+    throw Error("premium_capture_timestamp_invalid");
+  return {purchase_id:intent.id,paypal_order_id:orderId,paypal_capture_id:capture.id,
+    merchant_id:atomic.merchant_id,captured_at:capturedAt.toISOString(),custom_id:intent.custom_id};
+}
+function premiumCheckoutFailure(error,phase="start"){
+  // Forward only stable reason categories. Do not reflect provider payloads,
+  // credentials, payment details or member identities in a public error.
+  if(error?.message==="ledger_rejected"){
+    if(error.status===401||error.status===403)
+      return asError("premium_verified_member_required",403);
+    if(error.status===409)return asError("premium_existing_purchase_review_required",409);
+  }
+  if(error?.message==="paypal_request_failed"){
+    if(error.status===422)return asError("premium_provider_payment_unavailable",422);
+    if(error.status===401||error.status===403)
+      return asError("premium_merchant_authorization_unavailable",503);
+  }
+  return phase==="capture"
+    ?asError("premium_capture_requires_receipt_review",503)
+    :asError("premium_purchase_start_unavailable",503);
+}
+async function startPremiumOneTime(req,env){
+  const readiness=await premiumOneTimeReadiness(env,req);
+  if(!readiness.ready)return asError("premium_one_time_merchant_not_ready",503);
+  const access=memberToken(req);
+  if(!access)return asError("sign_in_required",401);
+  const p=await readBody(req);
+  if(!INTENT.test(p.request_key||"")||!["paypal","card","googlepay"].includes(p.payment_channel)
+    ||p.amount_cents!==PREMIUM_ONE_TIME_CENTS||p.currency!=="USD"
+    ||typeof p.checkout_token!=="string"||!/^[a-f0-9]{64}$/.test(p.checkout_token))
+    return asError("invalid_nonrecurring_purchase");
+  const claim=await signLedger(env,"premium_one_time_begin",{
+    member_access_token:access,request_key:p.request_key,checkout_token_hash:await hash(p.checkout_token),
+    payment_channel:p.payment_channel,amount_cents:PREMIUM_ONE_TIME_CENTS,currency:"USD",environment:"live"
+  });
+  if(claim.order_id){
+    if(claim.status!=="created"||!ORDER_ID.test(claim.order_id))return asError("purchase_requires_reconciliation",409);
+    return asJson({ok:true,id:claim.order_id,purchase_id:claim.purchase_id,amount_cents:499,currency:"USD"});
+  }
+  const created=await paypal(env,"/v2/checkout/orders","POST",{
+    intent:"CAPTURE",purchase_units:[{
+      reference_id:"ifund-premium-one-time",custom_id:claim.custom_id,
+      description:"Interplanetary Fund Premium — one month, no auto-renewal",
+      amount:{currency_code:"USD",value:"4.99"}
+    }]
+  },"premium-onetime-"+claim.purchase_id);
+  if(!ORDER_ID.test(created?.id||""))return asError("premium_paypal_order_unavailable",502);
+  await signLedger(env,"premium_one_time_bind",{purchase_id:claim.purchase_id,paypal_order_id:created.id});
+  return asJson({ok:true,id:created.id,purchase_id:claim.purchase_id,amount_cents:499,currency:"USD"});
+}
+async function capturePremiumOneTime(req,env){
+  const access=memberToken(req);
+  if(!access)return asError("sign_in_required",401);
+  const p=await readBody(req);
+  if(!ORDER_ID.test(p.order_id||"")||
+     typeof p.checkout_token!=="string"||!/^[a-f0-9]{64}$/.test(p.checkout_token))
+    return asError("invalid_nonrecurring_capture");
+  const lookup=await signLedger(env,"premium_one_time_get",{
+    member_access_token:access,paypal_order_id:p.order_id,
+    checkout_token_hash:await hash(p.checkout_token)
+  });
+  const intent=lookup.purchase;
+  if(intent.status==="refunded")return asError("premium_purchase_refunded",409);
+  if(intent.status==="captured"){
+    const evidence=await verifyPremiumOneTimeCapture(env,p.order_id,intent);
+    const result=await signLedger(env,"premium_one_time_finalize",evidence);
+    return asJson({...result,order_id:p.order_id,capture_id:evidence.paypal_capture_id});
+  }
+  if(intent.status!=="created")return asError("premium_purchase_not_capturable",409);
+  try{
+    await paypal(env,"/v2/checkout/orders/"+encodeURIComponent(p.order_id)+"/capture",
+      "POST",{},"premium-capture-"+p.order_id);
+  }catch(_){
+    // If PayPal captured before a network timeout, read the provider first.
+    // The browser must check status rather than create a second purchase.
+    try{
+      const evidence=await verifyPremiumOneTimeCapture(env,p.order_id,intent);
+      const result=await signLedger(env,"premium_one_time_finalize",evidence);
+      return asJson({...result,order_id:p.order_id,capture_id:evidence.paypal_capture_id});
+    }catch(_){return asError("premium_capture_requires_receipt_review",502)}
+  }
+  const evidence=await verifyPremiumOneTimeCapture(env,p.order_id,intent);
+  const result=await signLedger(env,"premium_one_time_finalize",evidence);
+  return asJson({...result,order_id:p.order_id,capture_id:evidence.paypal_capture_id});
+}
+async function premiumOneTimeStatus(req,env){
+  const access=memberToken(req);
+  if(!access)return asError("sign_in_required",401);
+  return asJson(await signLedger(env,"premium_one_time_status",{member_access_token:access}));
+}
+async function verifyPremiumCaptureOwnership(env,purchase,captureId){
+  if(!ORDER_ID.test(purchase?.paypal_order_id||"")||!ORDER_ID.test(captureId||""))
+    throw Error("premium_capture_owner_unresolved");
+  const order=await paypal(env,"/v2/checkout/orders/"+encodeURIComponent(purchase.paypal_order_id));
+  const units=Array.isArray(order?.purchase_units)?order.purchase_units:[];
+  const unit=units.length===1?units[0]:null;
+  const captures=Array.isArray(unit?.payments?.captures)?unit.payments.captures:[];
+  if(order?.id!==purchase.paypal_order_id||!unit
+    ||unit.reference_id!=="ifund-premium-one-time"
+    ||unit.custom_id!==purchase.custom_id
+    ||unit.payee?.merchant_id!==purchase.provider_merchant_id
+    ||unit.amount?.currency_code!=="USD"||cents(unit.amount.value)!==499
+    ||captures.length!==1||captures[0]?.id!==captureId)
+    throw Error("premium_capture_ownership_unverified");
+  return true;
+}
+async function premiumOneTimeWebhook(payload,env){
+  // Refunds and already-completed purchases must reconcile after enrollment
+  // is paused. Never abandon financial events when a feature flag is turned off.
+  if(env.IFUND_PAYPAL_MODE!=="live"||
+     (env.IFUND_PREMIUM_ONE_TIME_ENABLED!=="true"&&
+      env.IFUND_PREMIUM_ONE_TIME_RECONCILIATION_ENABLED!=="true"))return null;
+  const kind=String(payload.event_type||"");
+  if(kind==="PAYMENT.CAPTURE.COMPLETED"){
+    const orderId=payload.resource?.supplementary_data?.related_ids?.order_id;
+    if(!ORDER_ID.test(orderId||""))return null;
+    let claim;
+    try{claim=await signLedger(env,"premium_one_time_lookup",{paypal_order_id:orderId})}
+    catch(_){return null}
+    // A delayed capture notification must never revive a refunded/reversed
+    // purchase. Verify it identifies the same immutable capture and acknowledge.
+    if(["refunded","reversed"].includes(claim.purchase.status)){
+      if(payload.resource?.id!==claim.purchase.paypal_capture_id)
+        return asError("premium_stale_capture_identity_mismatch",409);
+      return asJson({ok:true,ignored:true,reason:"purchase_already_reversed"});
+    }
+    const proof=await verifyPremiumOneTimeCapture(env,orderId,claim.purchase);
+    if(payload.resource?.id!==proof.paypal_capture_id)
+      return asError("premium_capture_webhook_mismatch",409);
+    const record=await signLedger(env,"premium_one_time_finalize",proof);
+    return asJson({...record,recorded:true});
+  }
+  if(kind==="PAYMENT.CAPTURE.REFUNDED"){
+    const refundId=payload.resource?.id;
+    if(!ORDER_ID.test(refundId||""))return null;
+    // Read the immutable PayPal refund: webhooks may omit capture_id, and
+    // PayPal can expose it through the refund's supplementary related_ids.
+    const receipt=await paypal(env,"/v2/payments/refunds/"+encodeURIComponent(refundId));
+    const captureId=receipt?.supplementary_data?.related_ids?.capture_id||
+      payload.resource?.supplementary_data?.related_ids?.capture_id;
+    if(!ORDER_ID.test(captureId||""))return null;
+    const eventCapture=payload.resource?.supplementary_data?.related_ids?.capture_id;
+    if(eventCapture&&eventCapture!==captureId)
+      return asError("premium_refund_capture_identity_conflict",409);
+    let claim;
+    try{claim=await signLedger(env,"premium_one_time_lookup_capture",{paypal_capture_id:captureId})}
+    catch(_){return null}
+    if(receipt?.id!==refundId||receipt.status!=="COMPLETED"||
+      receipt.amount?.currency_code!=="USD"||
+      cents(receipt.amount.value)!==PREMIUM_ONE_TIME_CENTS)
+      return asError("premium_refund_receipt_unverified",409);
+    await verifyPremiumCaptureOwnership(env,claim.purchase,captureId);
+    const record=await signLedger(env,"premium_one_time_refund",{
+      paypal_capture_id:captureId,paypal_refund_id:refundId,
+      merchant_id:claim.purchase.provider_merchant_id
+    });
+    return asJson({...record,recorded:true});
+  }
+  if(kind==="PAYMENT.CAPTURE.REVERSED"){
+    const captureId=payload.resource?.id,eventId=payload.id;
+    if(!ORDER_ID.test(captureId||"")||!PAYPAL_EVENT_ID.test(eventId||""))
+      return null;
+    let claim;
+    try{claim=await signLedger(env,"premium_one_time_lookup_capture",{paypal_capture_id:captureId})}
+    catch(_){return null}
+    const amount=payload.resource?.amount;
+    if(amount?.currency_code!=="USD"||cents(amount.value)!==PREMIUM_ONE_TIME_CENTS)
+      return asError("premium_reversal_amount_unverified",409);
+    await verifyPremiumCaptureOwnership(env,claim.purchase,captureId);
+    const result=await signLedger(env,"premium_one_time_reverse",{
+      paypal_capture_id:captureId,paypal_reversal_event_id:eventId,
+      merchant_id:claim.purchase.provider_merchant_id
+    });
+    return asJson({...result,recorded:true});
+  }
+  return null;
+}
 export default {
   async fetch(request,env) {
     const url=new URL(request.url),origin=request.headers.get("origin")||"";
@@ -740,7 +1059,6 @@ export default {
     const cors=permitted.includes(origin)?{"access-control-allow-origin":origin,"vary":"Origin",
       "access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"Content-Type,Authorization"}:{};
     if(request.method==="OPTIONS")return new Response(null,{status:permitted.includes(origin)?204:403,headers:cors});
-    const early=await dispatchAlternatives(request,env);if(early)return early;
     const path=url.pathname;
     if(path==="/api/payments/health")return asJson({ok:true,service:"ifund-payments",enabled:env.IFUND_PAYMENTS_ENABLED==="true",
       mode:env.IFUND_PAYPAL_MODE||"unset",version:"verified-ledger-v1"},200,cors);
@@ -769,6 +1087,68 @@ export default {
       // can CREATE a new real-money payout. Await an independently accepted
       // authenticated reconciliation-only contract before enabling this route.
       return asJson({ok:false,error:"payout_reconcile_only_contract_unavailable"},503,cors);
+    }
+    // Non-mutating provider readiness check. It never grants entitlement or
+    // attempts payment; expose booleans only, never merchant/secret identifiers.
+    // Separate nonrenewing Premium purchase routes. Explicit flag and the same
+    // atomic signed financial broker must both be ready before creating money.
+    if(path==="/api/payments/premium-one-time/readiness"&&request.method==="GET"){
+      try{const r=await premiumOneTimeReadiness(env,request);
+        return asJson({ok:true,ready:r.ready===true,amount_cents:499,currency:"USD",
+          duration:"one_month",auto_renews:false,guest_card_eligible:"provider_decides"},200,cors);
+      }catch(_){return asJson({ok:true,ready:false,auto_renews:false},200,cors)}
+    }
+    if(path==="/api/payments/premium-one-time/status"&&request.method==="GET"){
+      try{const response=await premiumOneTimeStatus(request,env);
+        for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response;
+      }catch(_){return asJson({ok:false,error:"premium_purchase_status_unavailable"},503,cors)}
+    }
+    if(path==="/api/payments/premium-one-time/create-order"&&request.method==="POST"){
+      if(!premiumOneTimeEnabled(env)||!permitted.includes(origin))
+        return asJson({ok:false,error:"premium_one_time_unavailable"},503,cors);
+      try{const response=await startPremiumOneTime(request,env);
+        for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response;
+      }catch(error){const response=premiumCheckoutFailure(error,"start");for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
+    }
+    if(path==="/api/payments/premium-one-time/capture-order"&&request.method==="POST"){
+      if(!premiumOneTimeEnabled(env)||!permitted.includes(origin))
+        return asJson({ok:false,error:"premium_one_time_unavailable"},503,cors);
+      try{const response=await capturePremiumOneTime(request,env);
+        for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response;
+      }catch(error){const response=premiumCheckoutFailure(error,"capture");for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
+    }
+    if(path==="/api/payments/platform-support/create-order"&&request.method==="POST"){
+      if(env.IFUND_PAYMENTS_ENABLED!=="true"||env.IFUND_PAYPAL_MODE!=="live")
+        return asJson({ok:false,error:"payments_disabled"},503,cors);
+      if(!permitted.includes(origin))return asJson({ok:false,error:"origin_not_allowed"},403,cors);
+      try{const response=await createPlatformSupportOrder(request,env);for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
+      catch(_){return asJson({ok:false,error:"platform_support_start_unavailable"},503,cors)}
+    }
+    if(path==="/api/payments/platform-support/capture-order"&&request.method==="POST"){
+      if(env.IFUND_PAYMENTS_ENABLED!=="true"||env.IFUND_PAYPAL_MODE!=="live")
+        return asJson({ok:false,error:"payments_disabled"},503,cors);
+      if(!permitted.includes(origin))return asJson({ok:false,error:"origin_not_allowed"},403,cors);
+      try{const response=await capturePlatformSupportOrder(request,env);for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
+      catch(_){return asJson({ok:false,error:"platform_support_capture_failed_check_receipt_before_retry"},502,cors)}
+    }
+    if(path==="/api/payments/subscriptions/provider-readiness"&&request.method==="GET"){
+      if(env.IFUND_PAYPAL_MODE!=="live")
+        return asJson({ok:true,live:false,plan_ready:false,webhook_ready:false,atomic_ready:false},200,cors);
+      try{
+        const webhookId=await getSecret(env.PAYPAL_WEBHOOK_ID);
+        const [plan,hook,atomic]=await Promise.all([
+          paypal(env,"/v1/billing/plans/"+encodeURIComponent(BASIC_MONTHLY_PLAN.plan_id)).catch(()=>null),
+          webhookId?paypal(env,"/v1/notifications/webhooks/"+encodeURIComponent(webhookId)).catch(()=>null):null,
+          subscriptionAtomicReadiness(env)
+        ]);
+        const names=new Set(Array.isArray(hook?.event_types)?hook.event_types.map(x=>x?.name):[]);
+        const webhookReady=Boolean(webhookId&&hook?.id===webhookId&&
+          typeof hook?.url==="string"&&
+          [...SUBSCRIPTION_EVENTS].every(name=>names.has(name)||names.has("*")));
+        return asJson({ok:true,live:true,plan_ready:exactBasicPlan(plan),
+          webhook_ready:webhookReady,atomic_ready:atomic.ready===true,
+          purchase_ready:exactBasicPlan(plan)&&webhookReady&&atomic.ready===true},200,cors);
+      }catch(_){return asJson({ok:false,error:"subscription_provider_readiness_unavailable"},503,cors)}
     }
     if(path==="/api/payments/subscriptions/plans"&&request.method==="GET"){
       try{const response=asJson(await subscriptionPlans(env),200,cors);return response}
