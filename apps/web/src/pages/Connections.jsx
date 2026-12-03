@@ -7,7 +7,7 @@ import { authClient } from "@/api/auth";
 import { listOwnerCampaigns } from "@/api/ownerCampaigns";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
-import { CONNECTION_PLATFORMS, OAUTH_PLATFORM_IDS, PLATFORM_KIND_NAMES, selectedConnectionPlatform, connectionSteps, matchesStoredConnection } from "@/lib/connectionCatalog.mjs";
+import { CONNECTION_PLATFORMS, OAUTH_PLATFORM_IDS, PLATFORM_KIND_NAMES, selectedConnectionPlatform, connectionSteps, matchesStoredConnection, brandIconColor, connectedGlowStyle, connectionIconState, platformBrandColor } from "@/lib/connectionCatalog.mjs";
 import { validatePublicConnectionLink } from "@/lib/connectionLinkValidation.mjs";
 import { connectionCapabilityReadiness } from "@/lib/connectionCapabilityReadiness.mjs";
 import { OAUTH_CONSENT_SHARED, oauthConsent, persistentLinkAgreement } from "@/lib/oauthConsent.mjs";
@@ -31,14 +31,19 @@ const SHARING_CHOICES = [
   {value:"off",label:"Don't suggest this platform"}
 ];
 
-function BrandMark({ platform, size = "small" }) {
+function BrandMark({ platform, size = "small", tone = "muted", glow = false }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [platform.id]);
   const slug = ICON_OVERRIDES[platform.id] || platform.icon || platform.id;
-  const source = "https://api.iconify.design/simple-icons/" + encodeURIComponent(slug) + ".svg";
+  // Available and connected platforms show their brand color (Iconify's
+  // ?color= replaces the monochrome currentColor glyph); unavailable ones
+  // keep the muted treatment so nothing looks connected that is not.
+  const displayColor = brandIconColor(platformBrandColor(platform));
+  const source = "https://api.iconify.design/simple-icons/" + encodeURIComponent(slug) + ".svg" +
+    (tone === "color" ? "?color=" + encodeURIComponent(displayColor) : "");
   const letters = platform.name.replace(/[^a-zA-Z0-9 ]/g, "").split(/\s+/).filter(Boolean).slice(0,2).map(x => x[0]).join("").toUpperCase() || "?";
-  return <span aria-hidden="true" className={"inline-flex shrink-0 items-center justify-center rounded-2xl border border-border/70 bg-white text-slate-900 shadow-sm " + (size==="large" ? "size-16" : "size-12")} style={{borderBottomColor:platform.accent}}>
-    {failed ? <span className="font-bold">{letters}</span> : <img src={source} alt="" referrerPolicy="no-referrer" loading="lazy" onError={() => setFailed(true)} className={size==="large" ? "size-9 object-contain" : "size-7 object-contain"}/>}
+  return <span aria-hidden="true" className={"inline-flex shrink-0 items-center justify-center rounded-2xl border border-border/70 bg-white text-slate-900 shadow-sm " + (size==="large" ? "size-16" : "size-12")} style={{borderBottomColor:platform.accent, ...(glow ? connectedGlowStyle(platform) : {})}}>
+    {failed ? <span className="font-bold" style={tone==="color" ? {color: displayColor} : undefined}>{letters}</span> : <img src={source} alt="" referrerPolicy="no-referrer" loading="lazy" onError={() => setFailed(true)} className={size==="large" ? "size-9 object-contain" : "size-7 object-contain"}/>}
   </span>;
 }
 function VerifiedLabel({ row, link }) {
@@ -146,6 +151,7 @@ export default function Connections() {
   const consent = selectedOAuth ? oauthConsent(selectedOAuth) : null;
   const consentOpen = Boolean(canStart && consentProvider===selectedOAuth && consent);
   const isLinked = Boolean(account?.status==="connected" && account.verified_at);
+  const selectedState = connectionIconState(selected, { connected: isLinked, providerReady });
   const selectedChoice = choices.find(row=>row.provider===selected.id)?.choice || "manual";
   const savedId = saved?.provider || "";
 
@@ -272,7 +278,10 @@ export default function Connections() {
     ...links.map(row=>({id:"public-"+row.provider,created_at:row.updated_at,text:(selectedConnectionPlatform(row.provider)?.name||"A platform")+" public page was saved or updated."}))
   ].filter(item=>item.created_at).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,8);
 
-  return <main className="mx-auto max-w-6xl space-y-7 px-4 py-8 sm:px-6 sm:py-10">
+  // Bottom padding clears the fixed Account / Ask IFund pills (mobile pill
+  // zone is ~130px tall, desktop ~80px) so content scrolled to the end of
+  // the page is never hidden under them.
+  return <main className="mx-auto max-w-6xl space-y-7 px-4 pb-36 pt-8 sm:px-6 sm:pt-10 md:pb-28">
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div className="space-y-2">
         <p className="text-xs font-semibold uppercase tracking-[0.17em] text-cyan-600 dark:text-cyan-300">Your accounts</p>
@@ -291,18 +300,20 @@ export default function Connections() {
         <Link to="/subscriptions#campaign-email" className={PRIMARY}>Manage email option</Link>
       </div>
     </section>
-    <section className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Connection overview">
-      <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Actively connected</p><p className="mt-1 text-3xl font-bold tabular-nums">{connected.length}</p></div>
-      <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Available to add</p><p className="mt-1 text-3xl font-bold tabular-nums">{readyToAdd}</p></div>
-      <div className="col-span-2 rounded-2xl border border-border bg-card p-4 sm:col-span-1"><p className="text-xs text-muted-foreground">Saved public pages</p><p className="mt-1 text-3xl font-bold tabular-nums">{links.length}</p></div>
+    <section className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3" aria-label="Connection overview">
+      <div className="min-w-0 rounded-2xl border border-border bg-card p-4"><p className="break-words text-xs text-muted-foreground">Actively connected</p><p className="mt-1 text-3xl font-bold tabular-nums">{connected.length}</p></div>
+      <div className="min-w-0 rounded-2xl border border-border bg-card p-4"><p className="break-words text-xs text-muted-foreground">Available to add</p><p className="mt-1 text-3xl font-bold tabular-nums">{readyToAdd}</p></div>
+      <div className="min-w-0 rounded-2xl border border-border bg-card p-4"><p className="break-words text-xs text-muted-foreground">Saved public pages</p><p className="mt-1 text-3xl font-bold tabular-nums">{links.length}</p></div>
     </section>
 
     {knownConnections.length>0 && <section className="space-y-2" aria-label="Active connected platforms">
       <h2 className="text-lg font-semibold">Your connected accounts</h2>
       <div className="flex flex-wrap gap-2">
         {knownConnections.map(({provider,row})=><button key={row.id} type="button" onClick={()=>choosePlatform(provider)}
+          data-connection-state="connected" aria-label={provider.name+" — Securely connected"}
+          style={connectedGlowStyle(provider)}
           className="inline-flex min-h-12 items-center gap-2 rounded-2xl border border-emerald-500/30 bg-card px-3 text-sm font-semibold hover:border-primary">
-          <BrandMark platform={provider}/><span>{provider.name}</span><CheckCircle2 size={16} className="text-emerald-600"/>
+          <BrandMark platform={provider} tone="color"/><span>{provider.name}</span><CheckCircle2 size={16} className="text-emerald-600"/>
         </button>)}
       </div>
     </section>}
@@ -323,17 +334,28 @@ export default function Connections() {
         <input type="search" aria-label="Search platforms" className={INPUT+" pl-10"} value={search}
           onChange={event=>setSearch(event.target.value)} placeholder="Find a platform…"/>
       </label>
-      <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 md:grid-cols-7 lg:grid-cols-8" aria-label="Platform icons">
+      {/* The grid sizes itself to its container, not the viewport: with the
+        agent advisory panel open the main column narrows to ~400px while the
+        viewport is still md/lg, so viewport breakpoints kept 7-8 columns and
+        squeezed tiles to ~55px with labels overflowing into neighbours.
+        auto-fill/minmax(96px,1fr) keeps every tile at least 96px wide at any
+        container width, and overflow-hidden + break-words guarantees a label
+        can never spill into the next tile. */}
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-3" aria-label="Platform icons">
         {tiles.map(platform=>{
           const active=selected.id===platform.id;
           const savedLink=links.some(link=>link.provider===platform.id);
           const verified=records.some(row=>row.status==="connected" && row.verified_at &&
             matchesStoredConnection(row,OAUTH_PLATFORM_IDS[platform.id]));
+          const state=connectionIconState(platform,{connected:verified,providerReady});
+          const stateLabel=state==="connected"?"Securely connected":state==="available"?"Available to connect":"Secure sign-in not set up yet";
           return <button type="button" key={platform.id} aria-pressed={active} aria-controls="connection-details"
-            onClick={()=>choosePlatform(platform)} title={"View "+platform.name+" connection steps"}
-            className={"relative flex min-h-28 flex-col items-center justify-start gap-2 rounded-2xl border bg-card px-2 py-3 text-center text-xs font-semibold leading-tight hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary "+(active?"border-primary ring-2 ring-primary/30":"border-border")}>
-            <BrandMark platform={platform}/>
-            <span className="break-words">{platform.name}</span>
+            aria-label={platform.name+" — "+stateLabel} data-connection-state={state}
+            onClick={()=>choosePlatform(platform)} title={"View "+platform.name+" connection steps"+(state==="unavailable"?" — secure sign-in is not set up yet":"")}
+            style={state==="connected"?connectedGlowStyle(platform):undefined}
+            className={"relative flex min-h-28 min-w-0 flex-col items-center justify-start gap-2 overflow-hidden rounded-2xl border bg-card px-2 py-3 text-center text-xs font-semibold leading-tight hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary "+(active?"border-primary ring-2 ring-primary/30":state==="connected"?"border-emerald-500/50":"border-border")}>
+            <BrandMark platform={platform} tone={state==="unavailable"?"muted":"color"}/>
+            <span className="w-full break-words">{platform.name}</span>
             {(verified||savedLink)&&<span className={"absolute right-1 top-1 size-2.5 rounded-full "+(verified?"bg-emerald-500":"bg-cyan-500")} aria-label={verified?"Securely connected":"Saved page link"}/>}
           </button>;
         })}
@@ -343,7 +365,7 @@ export default function Connections() {
 
     <section id="connection-details" className="space-y-5 rounded-3xl border border-border bg-card p-5 sm:p-7" aria-label={selected.name+" connection instructions"}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-center gap-4"><BrandMark platform={selected} size="large"/><div><h2 className="text-2xl font-bold">{selected.name}</h2><p className="text-sm text-muted-foreground">{selected.kind==="crowdfunding"?"Fundraising page":selected.kind==="social"?"Social profile":"Account connection"}</p></div></div>
+        <div className="flex items-center gap-4"><BrandMark platform={selected} size="large" tone={selectedState==="unavailable"?"muted":"color"} glow={selectedState==="connected"}/><div><h2 className="text-2xl font-bold">{selected.name}</h2><p className="text-sm text-muted-foreground">{selected.kind==="crowdfunding"?"Fundraising page":selected.kind==="social"?"Social profile":"Account connection"}</p></div></div>
         <VerifiedLabel row={account} link={saved}/>
       </div>
       <p className="max-w-3xl text-sm text-muted-foreground">
@@ -389,7 +411,7 @@ export default function Connections() {
         </div>
       </div>}
       {selectedOAuth && !loading && !canStart && <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-900 dark:text-amber-200">
-        Secure sign-in for {selected.name} isn&apos;t set up yet. IFund still needs to register its {selected.name} app and connect it here. You can still save a public page link or open the official site.
+        {!user ? <>Sign in to connect {selected.name} securely. You can still save a public page link or open the official site.</> : <>Secure sign-in for {selected.name} isn&apos;t set up yet. IFund still needs to register its {selected.name} app and connect it here. You can still save a public page link or open the official site.</>}
       </p>}
       {isLinked && <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 text-sm">
         Your {selected.name} account is securely connected. Review each share before posting outside iFund.
