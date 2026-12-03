@@ -29,7 +29,7 @@ test('Discover uses theme tokens, not hardcoded light surfaces', () => {
 test('Discover header has the shared cosmic surface and the page-heading size', () => {
   assert.match(discover, /ifund-cosmic-panel/, 'header uses the shared cosmic panel');
   assert.match(discover, /<h1 className="ifund-page-heading text-foreground/, 'h1 uses the merged page-heading size');
-  assert.match(discover, /Browse published campaigns and learn what each organizer is asking for\./, 'intro copy is preserved');
+  assert.match(discover, /Browse published campaigns\. See what each organizer is asking for\./, 'intro copy is preserved');
   assert.match(discover, /min-h-11 w-full rounded-xl border/, 'compare button keeps its touch-target classes');
 });
 

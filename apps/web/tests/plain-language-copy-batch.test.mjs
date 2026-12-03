@@ -40,14 +40,14 @@ test("Command Center, campaign detail and public browsing copy is clearer", () =
   assert.match(detail, /Donations are unavailable\. Show funding details/);
   assert.match(home, /Start a campaign/);
   assert.match(home, /Get the IFund app/);
-  assert.match(discover, /Browse published campaigns and learn what each organizer is asking for\./);
+  assert.match(discover, /Browse published campaigns\. See what each organizer is asking for\./);
   assert.match(discover, /min-h-11 w-full rounded-xl border/);
 });
 
 test("earnings, help and guide copy stay truthful while using current brand casing", () => {
-  assert.match(fund, /Earning and marketplace ideas are future research, not available income today\./);
+  assert.match(fund, /Earning and marketplace ideas are future research — not income today\./);
   assert.match(fund, /not yet verified IFund partners/);
-  assert.match(fund, /Sponsor submissions, offer enrollment, commissions and payouts are not enabled\./);
+  assert.match(fund, /Sponsor submissions, offer enrollment, commissions, and payouts are not enabled\./);
   assert.match(help, /Search iFund help articles/);
   assert.match(help, /Public iFund agreements and privacy information\. No sign-in required\./);
   assert.match(help, /Email IFund support/);

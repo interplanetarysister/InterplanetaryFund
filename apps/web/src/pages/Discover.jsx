@@ -78,7 +78,7 @@ export default function Discover() {
         <div>
           <h1 className="ifund-page-heading text-foreground mb-2">Discover campaigns</h1>
           <p className="text-muted-foreground">
-            Browse published campaigns and learn what each organizer is asking for.
+            Browse published campaigns. See what each organizer is asking for.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">{shortsLink}<Link to="/globe" className="ifund-interactive inline-flex min-h-11 items-center gap-2 rounded-xl border border-cyan-400/50 px-4 text-sm font-semibold text-cyan-700 dark:text-cyan-300"><Globe2 className="h-4 w-4"/> Campaign Atlas</Link>{helpLink}<PageTips pageId="discover" /></div>
@@ -185,7 +185,7 @@ export default function Discover() {
 
         {compared.length > 0 && (
           <section className="mb-6 rounded-2xl border border-border bg-card p-4 shadow-sm" aria-label="Campaign comparison">
-            <div className="flex items-center justify-between gap-3 mb-3"><div><h2 className="font-display text-xl text-foreground">Compare campaigns</h2><p className="text-xs text-muted-foreground">Choose up to three. Comparison is informational; you decide where to support.</p></div><button type="button" onClick={() => setCompareIds([])} className="text-sm text-primary hover:underline">Clear</button></div>
+            <div className="flex items-center justify-between gap-3 mb-3"><div><h2 className="font-display text-xl text-foreground">Compare campaigns</h2><p className="text-xs text-muted-foreground">Pick up to three. For comparison only — you decide where to support.</p></div><button type="button" onClick={() => setCompareIds([])} className="text-sm text-primary hover:underline">Clear</button></div>
             <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm"><thead><tr className="text-left text-muted-foreground"><th className="py-2 pr-3">Campaign</th><th className="py-2 px-3">Category</th><th className="py-2 px-3">Raised</th><th className="py-2 px-3">Goal</th><th className="py-2 pl-3">Supporters</th></tr></thead><tbody>{compared.map((campaign) => <tr key={campaign.id} className="border-t border-border"><td className="py-3 pr-3 font-medium text-foreground">{campaign.title}</td><td className="py-3 px-3">{categoryLabels[campaign.category] || "Other"}</td><td className="py-3 px-3">{money(campaign.raised_amount)}</td><td className="py-3 px-3">{money(campaign.goal_amount)}</td><td className="py-3 pl-3">{count(campaign.donor_count)}</td></tr>)}</tbody></table></div>
           </section>
         )}
@@ -194,7 +194,7 @@ export default function Discover() {
           <section className="mb-6 rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4 sm:p-5" aria-label="Disaster relief campaigns">
             <h2 className="font-display text-xl text-foreground">Disaster relief — verified area</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              These campaigns are in areas matched to an authoritative disaster alert, and their owners confirmed they need emergency assistance. They appear first in the list below. The area is verified; the need described is each campaign owner&rsquo;s own statement, not independently verified.
+              These campaigns are in areas with a verified disaster alert. Their owners say they need emergency help. They appear first below. The area is verified. The need is each owner&rsquo;s own statement, not independently verified.
             </p>
             <ul className="mt-3 space-y-1">
               {reliefCampaigns.map((c) => (
@@ -209,7 +209,7 @@ export default function Discover() {
 
         {filtered.length === 0 ? (
           <p className="text-muted-foreground text-sm py-16 text-center">
-            No active campaigns in this category yet — what if yours was the first?
+            No active campaigns in this category yet. Yours could be the first.
           </p>
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">

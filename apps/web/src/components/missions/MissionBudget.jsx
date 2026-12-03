@@ -35,7 +35,7 @@ export default function MissionBudget({missionId,ownerId}){
    const row=await addMissionCost(authClient(),missionId,{label,amount});
    if(generation!==live.current)return;
    setItems(prev=>[...prev,row]);setLabel("");setAmount("");
-   setNotice("Private estimate added. This is not an invoice or a fundraising goal.");
+   setNotice("Private estimate added. Not an invoice or a fundraising goal.");
   }catch(e){if(generation===live.current)setError(e.message||"Estimate could not be added.");}
   finally{saving.current=false;if(generation===live.current)setBusy(false);}
  }
@@ -56,12 +56,12 @@ export default function MissionBudget({missionId,ownerId}){
    <h2 className="flex items-center gap-2 text-lg font-semibold"><Wallet size={18}/>Your estimated costs</h2>
    {!loading&&<strong className="text-lg tabular-nums">{format(total)}</strong>}
   </div>
-  <p className="text-sm text-muted-foreground">Plan what your Mission might cost. These amounts are your estimates, not verified expenses, donations, available assistance, or a recommended fundraising goal. You can pursue your Mission without raising money.</p>
+  <p className="text-sm text-muted-foreground">Plan what your Mission might cost. These are your estimates — not verified expenses, donations, available help, or a fundraising goal. You can pursue your Mission without raising money.</p>
   {loading&&<p role="status" className="text-sm text-muted-foreground">Loading private estimates…</p>}
   {error&&<p role="alert" className="rounded-lg border border-red-500/30 p-3 text-sm text-red-600">{error}</p>}
   {notice&&<p role="status" className="text-sm text-muted-foreground">{notice}</p>}
   {!loading&&<>
-   {items.length===0&&<p className="text-sm text-muted-foreground">No estimated costs yet. Add one if your goal has a known expense.</p>}
+   {items.length===0&&<p className="text-sm text-muted-foreground">No estimated costs yet. Add one if your goal has a known cost.</p>}
    <ul className="divide-y divide-border">{items.map(row=><li key={row.id} className="flex items-center gap-3 py-3 text-sm">
     <span className="min-w-0 flex-1 break-words">{row.label}</span>
     <span className="tabular-nums font-semibold">{format(row.estimated_minor)}</span>
@@ -81,7 +81,7 @@ export default function MissionBudget({missionId,ownerId}){
       aria-describedby="whatif-budget-caution" className={classes}/></label>
     <button type="submit" disabled={busy||!label.trim()||!amount.trim()} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"><Plus size={17}/>Add estimate</button>
    </form>
-   <p id="whatif-budget-caution" className="text-xs text-muted-foreground">Planning only. No payment or fundraising action is triggered by this estimate.</p>
+   <p id="whatif-budget-caution" className="text-xs text-muted-foreground">Planning only. This estimate triggers no payment or fundraising action.</p>
   </>}
  </section>;
 }
