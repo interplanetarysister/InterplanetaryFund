@@ -71,7 +71,7 @@ test("real artwork is quota-gated and must be uploaded and applied by the owner"
  assert.match(art,/uploadCampaignCover/);
  assert.match(art,/Sign in to generate a campaign illustration/);
  assert.doesNotMatch(art,/email_confirmed_at/);
- assert.match(art,/not a documentary photograph/);
+ assert.match(art,/not a documentary photo/);
  assert.doesNotMatch(art,/publishCampaign|sendExternal/);
 });
 test("replaced geometry and eclipse milestone preserve dashboard Earth surface",()=>{
@@ -97,7 +97,7 @@ test("NEXUS voice handoff stays in verified gateway and publishing review remain
  assert.match(voice,/onGoal/);
  assert.match(voice,/supportNeed\(supportType\)\.cash===true/);
  assert.match(voice,/onBeneficiary/);
- assert.match(voice,/No microphone is kept constantly active/);
+ assert.match(voice,/The microphone is not kept on/);
  assert.doesNotMatch(voice,/publishCampaign\(/);
 });
 test("Alexa integration is preparation, not a misleading live device connection",()=>{

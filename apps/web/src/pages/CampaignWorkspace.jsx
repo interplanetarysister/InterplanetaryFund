@@ -238,10 +238,10 @@ export default function CampaignWorkspace() {
       savedFormRef.current = form;
       setNotice(nextStatus === "active"
         ? "Your campaign is published and visible on Discover."
-        : "Your campaign changes were saved.");
+        : "Your changes were saved.");
       return true;
     } catch (cause) {
-      setError(cause?.message || "Your campaign changes were not saved.");
+      setError(cause?.message || "Your changes were not saved.");
       // Another session changed this campaign; reload its stored state rather
       // than leaving a stale form on screen.
       if (isCampaignConflict(cause)) load();
@@ -322,7 +322,7 @@ export default function CampaignWorkspace() {
           {campaignStatusLabel(status)}
         </span>
       </div>
-      <p className="text-muted-foreground">Changes are private until you publish. {donationsEnabled ? "Published, active campaigns can accept verified PayPal donations." : "Live donation checkout is temporarily unavailable."}</p>
+      <p className="text-muted-foreground">Changes stay private until you publish. {donationsEnabled ? "Published, active campaigns can accept verified PayPal donations." : "Live donation checkout is temporarily unavailable."}</p>
     </header>
 
     {!donationsEnabled && <PrelaunchNotice compact />}
@@ -350,7 +350,7 @@ export default function CampaignWorkspace() {
             <textarea id="campaign-summary" aria-label="Short description" rows={3} maxLength={SUMMARY_MAX} value={form.summary} disabled={disabled}
               onChange={(e) => change("summary", e.target.value)} className="mt-2 w-full rounded-xl border border-input bg-background p-4" />
           </label>
-          <p className="text-sm text-muted-foreground">Full story format: 2–3 paragraphs separated by a blank line, each containing 3–5 complete sentences.</p>
+          <p className="text-sm text-muted-foreground">Story format: 2–3 paragraphs, separated by a blank line, with 3–5 complete sentences each.</p>
           <label className="block font-semibold">Your story
             <textarea id="campaign-story" aria-label="Your story" rows={8} maxLength={STORY_MAX} value={form.story} disabled={disabled}
               onChange={(e) => change("story", e.target.value)} className="mt-2 w-full rounded-xl border border-input bg-background p-4" />
@@ -383,7 +383,7 @@ export default function CampaignWorkspace() {
           <CampaignLocationFields form={form} change={change} disabled={disabled} />
           <CampaignDocuments key={(user?.id||"guest")+":"+id} campaignId={id} ownerId={user?.id||null} />
           <p className="text-sm text-muted-foreground">
-            Image and video tools live in Media Studio. Generate images in{" "}
+            Image and video tools live in Media Studio. Make images in{" "}
             <Link to="/media-studio?tab=generator" className="font-semibold text-primary underline">Media Studio</Link>{" "}
             and paste the cover link above.
           </p>
@@ -394,7 +394,7 @@ export default function CampaignWorkspace() {
         <div role="tabpanel" id="workspace-panel-updates" aria-labelledby="workspace-tab-updates" className="space-y-4">
           <h2 className="text-xl font-semibold">Campaign updates</h2>
           <p className="text-sm text-muted-foreground">
-            Campaign updates are shared through IFund Social. This workspace does not keep a separate updates list, so there is no update history to show here.
+            Campaign updates are shared through IFund Social. This workspace keeps no separate updates list, so there is no update history here.
           </p>
           <Link to="/social" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-6 font-semibold text-primary-foreground">
             Open the social composer
@@ -408,7 +408,7 @@ export default function CampaignWorkspace() {
             <input id="campaign-goal" inputMode="decimal" value={form.goal_amount} disabled={disabled}
               onChange={(e) => change("goal_amount", e.target.value)} className={fieldClass} />
           </label>
-          <p className="text-sm text-muted-foreground">Set the fundraising goal in USD. The goal is required before publishing.</p>
+          <p className="text-sm text-muted-foreground">Set the goal in USD. It is required before publishing.</p>
         </div>
       )}
 
@@ -425,7 +425,7 @@ export default function CampaignWorkspace() {
             </p>
           )}
           {financePhase === "ready" && !financeTotals && (
-            <p className="text-sm text-muted-foreground">Verified donation totals will appear here once this campaign is published and active.</p>
+            <p className="text-sm text-muted-foreground">Verified donation totals will appear here once this campaign is published.</p>
           )}
           <p>
             <Link to="/finances" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-border px-6 font-semibold">Open Finance</Link>
@@ -437,7 +437,7 @@ export default function CampaignWorkspace() {
         <div role="tabpanel" id="workspace-panel-spending" aria-labelledby="workspace-tab-spending" className="space-y-4">
           <h2 className="text-xl font-semibold">Spending</h2>
           <p className="text-sm text-muted-foreground">Spending is not yet tracked for this campaign.</p>
-          <p className="text-sm text-muted-foreground">No spending entries have been recorded for this campaign, so there is nothing to show here.</p>
+          <p className="text-sm text-muted-foreground">No spending has been recorded for this campaign.</p>
           <p>
             <Link to="/finances" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-border px-6 font-semibold">Open Finance</Link>
           </p>
@@ -448,10 +448,10 @@ export default function CampaignWorkspace() {
         <div role="tabpanel" id="workspace-panel-tasks" aria-labelledby="workspace-tab-tasks" className="space-y-4">
           <h2 className="text-xl font-semibold">Tasks</h2>
           <p className="text-sm text-muted-foreground">Tasks come from private Missions linked to this campaign.</p>
-          {linkedPhase === "loading" && <p role="status" className="text-sm text-muted-foreground">Loading tasks from your linked private Missions…</p>}
+          {linkedPhase === "loading" && <p role="status" className="text-sm text-muted-foreground">Loading tasks from your linked Missions…</p>}
           {linkedPhase === "error" && <div role="alert" className="space-y-3 rounded-xl border border-destructive/30 p-4 text-sm"><p>{linkedError}</p><button type="button" onClick={loadLinkedMissions} className="min-h-11 rounded-xl border px-4 font-semibold">Retry</button></div>}
           {linkedPhase === "ready" && linkedTasks.length === 0 && (
-            <p className="text-sm text-muted-foreground">No tasks from linked private Missions yet. Link a Mission to this campaign from <Link to="/missions" className="font-semibold text-primary underline">My Missions</Link>, or create a Mission first.</p>
+            <p className="text-sm text-muted-foreground">No tasks from linked Missions yet. Link a Mission from <Link to="/missions" className="font-semibold text-primary underline">My Missions</Link>, or create one first.</p>
           )}
           {linkedPhase === "ready" && linkedTasks.length > 0 && (
             <ul className="space-y-2">
@@ -476,7 +476,7 @@ export default function CampaignWorkspace() {
       {tab === "growth" && (
         <div role="tabpanel" id="workspace-panel-growth" aria-labelledby="workspace-tab-growth" className="space-y-5">
           <AgentAdviceReview ownerId={user?.id || null} campaignId={id} currentStory={form.story} disabled={disabled} onBusyChange={setHandoffBusy} onApply={text => { change("story",text); setNotice(""); setError(""); }} />
-          <p className="text-sm text-muted-foreground">Open Campaign Strategy for per-campaign writing guidance, or Analytics for Command Center reporting.</p>
+          <p className="text-sm text-muted-foreground">Open Campaign Strategy for writing guidance, or Analytics for Command Center reporting.</p>
           <div className="flex flex-wrap gap-3">
             <Link to="/strategy" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-border px-6 font-semibold">Open Campaign Strategy</Link>
             <Link to="/analytics" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-border px-6 font-semibold">Open Analytics</Link>
@@ -492,9 +492,9 @@ export default function CampaignWorkspace() {
               <span className="rounded-full border border-cyan-500/50 bg-cyan-500/10 px-3 py-1 text-xs font-semibold">Private</span>
             </div>
             <p className="text-sm text-muted-foreground">
-              Missions are private goals, kept separate from this public campaign. A Mission never publishes a fundraiser on its own.
+              Missions are private goals, separate from this public campaign. A Mission never publishes a fundraiser on its own.
             </p>
-            {linkedPhase === "loading" && <p role="status" className="text-sm text-muted-foreground">Loading your linked private Missions…</p>}
+            {linkedPhase === "loading" && <p role="status" className="text-sm text-muted-foreground">Loading your linked Missions…</p>}
             {linkedPhase === "error" && <div role="alert" className="space-y-3 rounded-xl border border-destructive/30 p-4 text-sm"><p>{linkedError}</p><button type="button" onClick={loadLinkedMissions} className="min-h-11 rounded-xl border px-4 font-semibold">Retry</button></div>}
             {linkedPhase === "ready" && linkedMissions.length === 0 && (
               <p className="text-sm text-muted-foreground">No private Missions are linked to this campaign yet.</p>

@@ -18,7 +18,7 @@ const read = (name) => readFileSync(new URL(name, import.meta.url), "utf8");
 test("wizard copy states publishing has no story-length target", () => {
   const create = read("../src/pages/CreateCampaign.jsx");
   assert.ok(
-    create.includes("Publishing does not require an AI review or a story-length target."),
+    create.includes("Publishing does not need an AI review or a story-length target."),
     "CreateCampaign must tell the organizer publishing has no story-length target",
   );
 });

@@ -58,7 +58,7 @@ export default function CampaignTemplates() {
             Start with a beautiful layout.
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Pick what your campaign is for, choose a look, and preview it with your own words. You can change everything later. Nothing is published until you decide.
+            Pick what your campaign is for, choose a look, and preview it with your own words. Change anything later. Nothing is published until you decide.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             <Link to={`/create?manual=1&category=${category}&template=${style}`} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-5 font-semibold text-white shadow-lg shadow-blue-500/20">
@@ -75,7 +75,7 @@ export default function CampaignTemplates() {
       <section aria-labelledby="template-category-heading" className="space-y-3">
         <div>
           <h2 id="template-category-heading" className="font-display text-2xl">What is your campaign for?</h2>
-          <p className="text-sm text-muted-foreground">Choose the closest fit. It helps us suggest a layout and writing prompts.</p>
+          <p className="text-sm text-muted-foreground">Choose the closest fit. We will suggest a layout and writing prompts.</p>
         </div>
         <CampaignCategoryGrid activeCategory={category} onSelect={chooseCategory} columns="sm:grid-cols-2 lg:grid-cols-3" />
       </section>
@@ -119,7 +119,7 @@ export default function CampaignTemplates() {
               ))}
             </ul>
             <p className="mt-3 text-xs text-muted-foreground">
-              Financial and supporter areas only appear with real, verified activity. Templates never create donations or testimonials.
+              Money and supporter areas only appear with real, verified activity. Templates never create donations or testimonials.
             </p>
           </section>
 
@@ -153,13 +153,13 @@ export default function CampaignTemplates() {
             <Link to={`/create?manual=1&category=${category}&template=${style}`} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-5 font-semibold text-primary-foreground">
               Use this layout <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
-            <p className="self-center text-xs text-muted-foreground">Opens the normal three-step editor with this category selected. Your existing draft is never overwritten.</p>
+            <p className="self-center text-xs text-muted-foreground">Opens the three-step editor with this category selected. Your existing draft is never overwritten.</p>
           </div>
         </section>
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Looking for a fundraiser hosted somewhere else? <Link to="/fundraising-partners" className="inline-flex min-h-11 items-center underline">See how iFund works alongside other platforms</Link>.
+        Fundraising somewhere else? <Link to="/fundraising-partners" className="inline-flex min-h-11 items-center underline">See how iFund works alongside other platforms</Link>.
       </p>
     </main>
   );

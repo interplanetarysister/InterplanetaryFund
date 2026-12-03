@@ -24,7 +24,7 @@ export default function CampaignFundingCard({ campaign, onDonate, className = ""
       <p className="text-sm text-stone-500 mb-3">raised of ${totals.goal.toLocaleString()} goal</p>
       <Progress value={totals.percentage} className="h-2 mb-4" />
       </>) : (
-        <p className="text-sm text-stone-500 mb-4">Verified funding totals appear here as live PayPal donations are recorded.</p>
+        <p className="text-sm text-stone-500 mb-4">Verified funding totals appear here as live PayPal donations come in.</p>
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-stone-500 mb-4">
         {campaign.donor_count !== null && campaign.donor_count !== undefined && campaign.donor_count !== "" && Number.isInteger(Number(campaign.donor_count)) && Number(campaign.donor_count) >= 0 && <span className="flex items-center gap-1.5"><Users className="w-4 h-4" />{campaign.donor_count} donors</span>}
@@ -44,11 +44,11 @@ export default function CampaignFundingCard({ campaign, onDonate, className = ""
       {platformOnlyMode ? (
         <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-center">
           <p className="text-xs font-semibold text-amber-900">Donations unavailable right now</p>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-amber-800">Donations cannot start right now, so no payment will be initiated. Supporting the platform is separate from giving to this campaign.</p>
+          <p className="mt-0.5 text-[11px] leading-relaxed text-amber-800">Donations cannot start right now, so no payment will start. Supporting the platform is separate from giving to this campaign.</p>
         </div>
       ) : (
         <p className="flex items-center justify-center gap-1.5 text-xs text-stone-400 mt-3">
-          <ShieldCheck className="w-3.5 h-3.5 text-cyan-600" /> Checkout options shown in the secure payment dialog
+          <ShieldCheck className="w-3.5 h-3.5 text-cyan-600" /> Checkout options are in the secure payment dialog
         </p>
       )}
     </div>
