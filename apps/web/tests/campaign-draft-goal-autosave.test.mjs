@@ -213,3 +213,80 @@ test("the campaign editor wires the draft autosaver (debounce + unmount flush + 
   assert.match(editor, /saveRef\.current\?\.\("draft", undefined, \{ autosave: true \}\)/);
   assert.match(editor, /async function save\(status, formOverride, \{ autosave = false \}/);
 });
+
+// Follow-up race (2026-12-03): a keystroke typed during an in-flight save,
+// followed by instant navigation, used to be lost. The timer-fired save
+// hit the editor's save lock and returned without writing, and the
+// unmount flush issued during that in-flight save did the same — the
+// edit was dropped with no retry. Runs are now serialised, so the
+// flushed edit waits its turn and lands after the in-flight save.
+test("flush during an in-flight save writes the latest edit instead of dropping it", async () => {
+  const written = [];
+  let live = draftAutosaveSnapshot(editorForm("100"));
+  let inFlight = false;
+  const autosaver = createDraftAutosaver({
+    delayMs: 10,
+    // Models the editor's save lock: a concurrent call is rejected.
+    onSave: async () => {
+      if (inFlight) return false;
+      inFlight = true;
+      const atStart = live;
+      await sleep(40);
+      written.push(atStart);
+      inFlight = false;
+      return true;
+    },
+  });
+  autosaver.schedule(live, true);
+  await sleep(25); // the first save is in flight
+  live = draftAutosaveSnapshot(editorForm("200")); // keystroke mid-save
+  assert.equal(autosaver.flush(live, true), true); // instant navigation
+  await sleep(200);
+  assert.equal(written.length, 2, "both the in-flight save and the flushed edit must land");
+  assert.equal(written[1], live, "the flushed write is the newest edit");
+  assert.equal(autosaver.savedSnapshot, live);
+  autosaver.dispose();
+});
+
+test("a save scheduled during an in-flight save lands after it, never before it", async () => {
+  const written = [];
+  let live = draftAutosaveSnapshot(editorForm("100"));
+  let inFlight = false;
+  const autosaver = createDraftAutosaver({
+    delayMs: 10,
+    onSave: async () => {
+      if (inFlight) return false;
+      inFlight = true;
+      const atStart = live;
+      await sleep(30);
+      written.push(atStart);
+      inFlight = false;
+      return true;
+    },
+  });
+  autosaver.schedule(live, true);
+  await sleep(25); // the first save is in flight
+  live = draftAutosaveSnapshot(editorForm("200"));
+  assert.equal(autosaver.schedule(live, true), true);
+  await sleep(150);
+  assert.deepEqual(written, [
+    draftAutosaveSnapshot(editorForm("100")),
+    draftAutosaveSnapshot(editorForm("200")),
+  ], "the older write must never land after the newer one");
+  assert.equal(autosaver.savedSnapshot, live);
+  autosaver.dispose();
+});
+
+test("flush retries once when the save is lock-rejected", async () => {
+  let attempts = 0;
+  const autosaver = createDraftAutosaver({
+    delayMs: 1000,
+    onSave: async () => { attempts += 1; return attempts > 1; },
+  });
+  const dirty = draftAutosaveSnapshot(editorForm("100"));
+  assert.equal(autosaver.flush(dirty, true), true);
+  await sleep(600); // the first attempt fails fast; the single retry fires at ~400ms
+  assert.equal(attempts, 2, "exactly one retry after a rejected flush");
+  assert.equal(autosaver.savedSnapshot, dirty);
+  autosaver.dispose();
+});

@@ -21,6 +21,8 @@
 // what My Campaigns displays and the publish gate reads.
 import { buildCampaignPayload } from "./campaignLifecycle.js";
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 /** Stable snapshot of what saving `activeForm` as a draft would write. Null when unsaveable. */
 export function draftAutosaveSnapshot(activeForm) {
   try {
@@ -41,16 +43,36 @@ export function createDraftAutosaver({ delayMs = 1500, onSave } = {}) {
   let timer = null;
   let lastSaved = null;
   let disposed = false;
+  // Serialised save chain (2026-12-03 follow-up): a keystroke typed while
+  // a save was in flight used to be dropped. The timer-fired save hit the
+  // editor's save lock and returned without writing, and a flush issued
+  // during that in-flight save did the same — so navigating away right
+  // after typing lost the edit. Runs now execute strictly one after
+  // another, so the last write to land is always the newest edit.
+  let chain = Promise.resolve();
 
   function cancelTimer() {
     if (timer !== null) { clearTimeout(timer); timer = null; }
   }
 
-  async function run(snapshot) {
+  async function runNow(snapshot) {
     let ok = false;
-    try { ok = (await onSave()) === true; } catch { ok = false; }
+    try {
+      // A hung save must not stall the chain forever: after 30s the run
+      // counts as failed and the next edit retries, like any other failure.
+      ok = (await Promise.race([onSave(), sleep(30000).then(() => false)])) === true;
+    } catch { ok = false; }
     if (ok) lastSaved = snapshot;
     return ok;
+  }
+
+  // Queue a run behind the in-flight save instead of firing it into the
+  // editor's save lock, where it would be rejected and the edit dropped.
+  function run(snapshot) {
+    const task = chain.then(() => runNow(snapshot));
+    // runNow never throws, so the chain cannot break on a failed save.
+    chain = task.then(() => undefined, () => undefined);
+    return task;
   }
 
   return {
@@ -71,7 +93,18 @@ export function createDraftAutosaver({ delayMs = 1500, onSave } = {}) {
       if (disposed) return false;
       cancelTimer();
       if (!allowed || typeof snapshot !== "string" || snapshot === lastSaved) return false;
-      void run(snapshot);
+      // A flush issued while another save holds the editor lock returns
+      // without writing (save() rejects a locked call). Retry once after
+      // a short delay — the lock holder finishes quickly, and the timer
+      // survives unmount — so a keystroke typed during an in-flight save
+      // is not dropped when the owner navigates away at once.
+      run(snapshot).then((ok) => {
+        if (!ok && !disposed && lastSaved !== snapshot) {
+          setTimeout(() => {
+            if (!disposed && lastSaved !== snapshot) void run(snapshot);
+          }, 400);
+        }
+      });
       return true;
     },
     cancel() { cancelTimer(); },
