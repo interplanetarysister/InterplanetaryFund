@@ -297,6 +297,17 @@ export default function StoryAgent({ initialCampaignId=null }) {
     }
   }
   const briefAudit = analyzeStoryBrief(details);
+  // The saved-suggestions section follows the agent's selected campaign (the
+  // ?campaign= param, owner-verified against the member's own campaigns):
+  // while a campaign is selected, only that campaign's suggestions and
+  // unassigned ones (which the selector can attach to it) are shown, with
+  // the selected campaign's own suggestions first. With no campaign selected
+  // the section keeps showing every saved suggestion, as before.
+  const visibleDrafts = campaignId
+    ? [...drafts]
+        .filter(d => !d.campaign_id || d.campaign_id === campaignId)
+        .sort((a, b) => Number((b.campaign_id || "") === campaignId) - Number((a.campaign_id || "") === campaignId))
+    : drafts;
   return (
     <div className="mx-auto max-w-3xl space-y-7 p-4 pb-24 sm:p-7">
       <header>
@@ -500,8 +511,8 @@ export default function StoryAgent({ initialCampaignId=null }) {
       {eligible === true && (
         <section className="space-y-5">
           <h2 className="text-2xl font-semibold">Your saved suggestions</h2>
-          {!loading && !error && drafts.length === 0 && (
-            <p>No saved suggestions yet.</p>
+          {!loading && !error && visibleDrafts.length === 0 && (
+            <p>{drafts.length === 0 ? "No saved suggestions yet." : "No saved suggestions for this campaign yet. Clear the campaign above to see suggestions for your other campaigns."}</p>
           )}
           <button
             disabled={busy}
@@ -510,11 +521,12 @@ export default function StoryAgent({ initialCampaignId=null }) {
           >
             Refresh saved drafts
           </button>
-          {drafts.map((d) => (
+          {visibleDrafts.map((d) => (
             <StoryDraft
               key={d.id + ":" + (d.updated_at || "")}
               draft={d}
               campaigns={campaigns}
+              selectedCampaignId={campaignId}
               busy={busy}
               onSelect={saveSelection}
               onRevise={reviseDraft}
@@ -531,6 +543,7 @@ export default function StoryAgent({ initialCampaignId=null }) {
 export function StoryDraft({
   draft,
   campaigns,
+  selectedCampaignId = "",
   busy,
   onSelect,
   onRevise,
@@ -539,7 +552,15 @@ export function StoryDraft({
 }) {
   const [titleIndex, setTitleIndex] = useState(0);
   const [summaryIndex, setSummaryIndex] = useState(0);
-  const [target, setTarget] = useState(draft.campaign_id || "");
+  // Unassigned drafts default to the agent's selected campaign (the
+  // ?campaign= param / main combobox) instead of "Start a new campaign", so
+  // "Save selected wording for review" is enabled as soon as a suggestion
+  // and a campaign are both selected. A draft that already has its own
+  // campaign keeps it and its selector stays locked, as before.
+  const [target, setTarget] = useState(draft.campaign_id || selectedCampaignId || "");
+  useEffect(() => {
+    if (!draft.campaign_id && selectedCampaignId) setTarget(selectedCampaignId);
+  }, [selectedCampaignId, draft.campaign_id]);
   const [copyStatus, setCopyStatus] = useState("");
   const generatedText = draft.payload?.section || draft.payload?.story || "";
   const [wording, setWording] = useState({

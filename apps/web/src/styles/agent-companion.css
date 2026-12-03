@@ -22,7 +22,10 @@
   z-index:45;
 }
 .ifund-agent-panel-header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 16px 10px; }
-.ifund-agent-panel-choices { display:flex; gap:6px; padding:12px 16px; overflow-x:auto; scroll-padding-inline:10px; scrollbar-width:thin; }
+/* Agent buttons wrap instead of scrolling sideways: with ten agents the
+   horizontal-scroll row cut the last buttons (DISCOVER) off at the panel's
+   right edge. Wrapping shows every agent fully at any panel width. */
+.ifund-agent-panel-choices { display:flex; flex-wrap:wrap; gap:6px; padding:12px 16px; }
 .ifund-agent-panel-choices button { display:flex; min-height:58px; min-width:52px; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:5px 3px; flex:0 0 auto; border:1px solid #34445b; border-radius:12px; }
 .ifund-agent-panel-choices button span { max-width:56px; overflow-wrap:anywhere; font-size:9px; font-weight:800; line-height:1.1; letter-spacing:.04em; color:#d8eaf7; }
 .ifund-agent-panel-choices button[aria-pressed="true"] { border-color:#5fe6ed; background:#0c293d; }

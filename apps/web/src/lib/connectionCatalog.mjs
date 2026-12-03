@@ -224,6 +224,7 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "method": "secure",
     "site": "https://www.tiktok.com",
     "accent": "#010101",
+    "brand": "#FE2C55",
     "icon": "tiktok"
   },
   {
@@ -287,6 +288,7 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "method": "guide",
     "site": "https://mail.google.com",
     "accent": "#64748b",
+    "brand": "#EA4335",
     "icon": "gmail"
   },
   {
@@ -296,6 +298,7 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "method": "guide",
     "site": "https://drive.google.com",
     "accent": "#64748b",
+    "brand": "#188038",
     "icon": "googledrive"
   },
   {
@@ -305,6 +308,7 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "method": "guide",
     "site": "https://calendar.google.com",
     "accent": "#64748b",
+    "brand": "#4285F4",
     "icon": "googlecalendar"
   },
   {
@@ -314,6 +318,7 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "method": "guide",
     "site": "https://contacts.google.com",
     "accent": "#64748b",
+    "brand": "#4285F4",
     "icon": "googlecontacts"
   },
   {
@@ -323,6 +328,7 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "method": "guide",
     "site": "https://photos.google.com",
     "accent": "#64748b",
+    "brand": "#F9AB00",
     "icon": "googlephotos"
   },
   {
@@ -332,6 +338,7 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "method": "guide",
     "site": "https://sheets.google.com",
     "accent": "#64748b",
+    "brand": "#34A853",
     "icon": "googlesheets"
   },
   {
@@ -341,6 +348,7 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "method": "guide",
     "site": "https://docs.google.com",
     "accent": "#64748b",
+    "brand": "#4285F4",
     "icon": "googledocs"
   },
   {
@@ -350,6 +358,7 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "method": "guide",
     "site": "https://forms.google.com",
     "accent": "#64748b",
+    "brand": "#7248B9",
     "icon": "googleforms"
   },
   {
@@ -359,6 +368,7 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "method": "guide",
     "site": "https://tasks.google.com",
     "accent": "#64748b",
+    "brand": "#4285F4",
     "icon": "googletasks"
   },
   {
@@ -368,6 +378,7 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "method": "secure",
     "site": "https://slack.com",
     "accent": "#64748b",
+    "brand": "#4A154B",
     "icon": "slack"
   },
   {
@@ -377,6 +388,7 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "method": "guide",
     "site": "https://www.notion.so",
     "accent": "#64748b",
+    "brand": "#000000",
     "icon": "notion"
   },
   {
@@ -386,6 +398,7 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "method": "guide",
     "site": "https://outlook.live.com",
     "accent": "#64748b",
+    "brand": "#0078D4",
     "icon": "microsoftoutlook"
   },
   {
@@ -395,6 +408,7 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "method": "guide",
     "site": "https://teams.microsoft.com",
     "accent": "#64748b",
+    "brand": "#6264A7",
     "icon": "microsoftteams"
   },
   {
@@ -404,6 +418,7 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "method": "guide",
     "site": "https://onedrive.live.com",
     "accent": "#64748b",
+    "brand": "#0078D4",
     "icon": "onedrive"
   },
   {
@@ -413,6 +428,7 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "method": "guide",
     "site": "https://www.dropbox.com",
     "accent": "#64748b",
+    "brand": "#0061FF",
     "icon": "dropbox"
   },
   {
@@ -422,6 +438,7 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "method": "secure",
     "site": "https://github.com",
     "accent": "#64748b",
+    "brand": "#181717",
     "icon": "github"
   },
   {
@@ -431,6 +448,7 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "method": "guide",
     "site": "https://gitlab.com",
     "accent": "#64748b",
+    "brand": "#FC6D26",
     "icon": "gitlab"
   },
   {
@@ -465,4 +483,66 @@ export function connectionSteps(platform,{secure=false,hasSavedLink=false}={}) {
  if (secure) return ["Select Connect securely below.", "Sign in on "+platform.name+" with your own account.", "Review the request on "+platform.name+" and approve only what you wish to share.", "Return to iFund to see your connected account."];
  if (platform.kind==="app") return ["Select Open "+platform.name+" below.", "Sign in on "+platform.name+" using your own account.", "Return to iFund to manage your campaigns. This shortcut does not share account access."];
  return ["Open your existing "+platform.name+" "+(platform.kind==="crowdfunding"?"fundraiser":"profile")+" page.", "Copy its public page address.", hasSavedLink?"Use Update link below to replace the saved address.":"Paste the page address below and choose Save link.", "Your link will be saved privately in iFund. Account access and publishing are separate choices."];
+}
+
+// Brand-colored icons and the glowing connected card (Connections page).
+// Every platform carries its real brand color in `brand` where `accent` was a
+// generic placeholder, falling back to `accent` otherwise. The only platforms
+// whose display color stays near-black are the ones whose brand genuinely is
+// monochrome (X, Threads, GitHub, Notion); "Custom Campaign URL" has no brand
+// and keeps the neutral slate. Never invent a color for those.
+export function platformBrandColor(platform) {
+  return (platform?.brand || platform?.accent || "#64748b").toUpperCase();
+}
+function hexChannels(hex) {
+  const clean = String(hex || "").replace(/^#/, "");
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+  const value = parseInt(clean, 16);
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+export function relativeLuminance(hex) {
+  const channels = hexChannels(hex);
+  if (!channels) return 0;
+  const linear = channels.map(channel => {
+    const c = channel / 255;
+    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+}
+// Brand glyphs sit on a white chip in both themes, so very light brand colors
+// (yellow, light pink, amber) are darkened toward black until they stay
+// visible. Hue is preserved; only the lightness changes. Dark brand colors
+// are returned unchanged.
+export function brandIconColor(hex) {
+  const channels = hexChannels(hex);
+  if (!channels) return "#64748B";
+  if (relativeLuminance(hex) <= 0.35) return ("#" + channels.map(c => c.toString(16).padStart(2, "0")).join("")).toUpperCase();
+  return ("#" + channels.map(c => Math.round(c * 0.55).toString(16).padStart(2, "0")).join("")).toUpperCase();
+}
+export function hexToRgba(hex, alpha) {
+  const channels = hexChannels(hex);
+  if (!channels) return "rgba(100,116,139," + alpha + ")";
+  return "rgba(" + channels[0] + "," + channels[1] + "," + channels[2] + "," + alpha + ")";
+}
+// Honest icon state for one platform on the Connections page:
+// - "connected": a verified stored record exists for this platform.
+// - "available": the member can start connecting now — a public-link or
+//   guide shortcut always can; secure sign-in only when the provider app is
+//   registered (providerReady). Nothing is shown as available that is not.
+// - "unavailable": secure sign-in is not set up yet (or readiness is unknown
+//   because the member is signed out). It keeps the muted icon treatment.
+export function connectionIconState(platform, { connected = false, providerReady = {} } = {}) {
+  if (!platform) return "unavailable";
+  if (connected) return "connected";
+  if (platform.method !== "secure") return "available";
+  const oauthId = OAUTH_PLATFORM_IDS[platform.id];
+  return oauthId && providerReady[oauthId] === true ? "available" : "unavailable";
+}
+// Brand-color glow for a connected icon card. Static (no animation, so no
+// reduced-motion or layout-shift concern): a solid brand ring plus a soft
+// outer glow in the same brand color. It reads differently from the small
+// green/blue status dots and from the cyan selected-platform outline.
+export function connectedGlowStyle(platform) {
+  const brand = platformBrandColor(platform);
+  return { boxShadow: "0 0 0 2px " + brand + ", 0 0 18px 3px " + hexToRgba(brand, 0.45) + ", 0 0 42px 6px " + hexToRgba(brand, 0.22) };
 }
