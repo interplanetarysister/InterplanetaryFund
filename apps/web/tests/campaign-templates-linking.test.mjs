@@ -22,6 +22,26 @@ test('/templates route exists and is linked from Start-a-Campaign entry points',
   assert.match(footer, /to="\/templates"/, 'the site-wide footer links to the template gallery');
 });
 
+test('gallery → editor → detail chain carries the category design and support choices', () => {
+  const gallery = read('../src/pages/CampaignTemplates.jsx');
+  const editor = read('../src/pages/CreateCampaign.jsx');
+  const detail = read('../src/pages/CampaignDetail.jsx');
+  // Gallery: the category signature renders by default, the page says what
+  // the template asks for, and the one design choice travels with the link.
+  assert.match(gallery, /template-design-heading/);
+  assert.match(gallery, /What this template asks for/);
+  assert.match(gallery, /templateParams\(category\)\.map/);
+  assert.match(gallery, /design_choice=/);
+  assert.match(gallery, /CampaignTemplatePreview template=\{style\} category=\{category\} params=\{previewParams\}/);
+  // Editor: the gallery choice arrives in the link and seeds the parameters;
+  // the Step 3 preview uses the category design with those parameters.
+  assert.match(editor, /params\.get\("design_choice"\)/);
+  assert.match(editor, /CampaignTemplatePreview template=\{previewStyle\} category=\{form\.category\} content=\{form\} params=\{templateParamsValue\}/);
+  // Detail: the design and the support choices render from the stored record.
+  assert.match(detail, /WaysToHelp supportTypes=\{campaign\.support_types\}/);
+  assert.match(detail, /templateStyle\(campaign\.template_style/);
+});
+
 test('/templates is listed in both sitemaps', () => {
   assert.match(sitemapFunction, /"\/templates"/, 'the Pages Function sitemap lists /templates');
   assert.match(staticSitemap, /<loc>https:\/\/interplanetaryfund\.com\/templates<\/loc>/, 'the static sitemap lists /templates');

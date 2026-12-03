@@ -1,6 +1,6 @@
 import React from "react";
-import { CheckCircle2, Image as ImageIcon, Megaphone, ReceiptText, Share2, Target, Users } from "lucide-react";
-import { templateCategory, templateStyle } from "@/lib/campaignTemplates";
+import { CheckCircle2, Image as ImageIcon, Megaphone, Milestone, ReceiptText, Share2, Target, User, Users } from "lucide-react";
+import { categoryDesign, resolveDesignChoice, templateCallout, templateCategory, templateStyle, visibleTemplateSections } from "@/lib/campaignTemplates";
 import { CategoryGlyph } from "./CampaignCategoryGrid";
 
 /**
@@ -8,16 +8,26 @@ import { CategoryGlyph } from "./CampaignCategoryGrid";
  * current content when supplied; otherwise it shows clearly-labelled example
  * text. It never shows fabricated donations, supporters or progress: those
  * areas say what will appear once verified activity exists.
+ *
+ * The layout follows the category's signature design: its section order,
+ * its callout block (fed only by the owner's template parameters — empty
+ * until the owner fills them), and its one design choice. A deliberately
+ * picked generic style overrides the signature look.
  */
 export default function CampaignTemplatePreview({
   template = "clean",
   category = "other",
   content = {},
+  params = {},
   viewport = "desktop",
   example = false,
 }) {
   const style = templateStyle(template);
   const cat = templateCategory(category);
+  const design = categoryDesign(category);
+  const callout = templateCallout(category, params);
+  const order = visibleTemplateSections(category, params);
+  const choice = resolveDesignChoice(category, params);
   const dark = style.id === "cosmic";
   const title = String(content.title || "").trim() || "Your campaign title";
   const summary = String(content.summary || "").trim() ||
@@ -26,6 +36,113 @@ export default function CampaignTemplatePreview({
     "Your story appears here, in your own words. Add only details you are comfortable sharing publicly.";
   const goal = String(content.goal_amount || content.goal || "").trim();
   const numericGoal = Number(goal);
+  const cover = String(content.cover_image_url || "").trim();
+  // Emergency hero choice: a hero photo when one is supplied, otherwise a
+  // plain high-contrast urgent banner.
+  const showHeroPhoto = design.choice.effect === "hero" && design.choice.id === "hero_emphasis" && choice === "photo";
+  const showUrgentBanner = design.choice.effect === "hero" && design.choice.id === "hero_emphasis" && choice === "banner";
+
+  const card = `rounded-2xl border p-4 ${dark ? "border-white/10 bg-white/5" : "border-black/5 bg-white/80"}`;
+  const muted = dark ? "text-slate-400" : "text-stone-500";
+  const body = dark ? "text-slate-300" : "text-stone-700";
+
+  const sectionCard = (id) => {
+    switch (id) {
+      case "goal":
+        return (
+          <section key="goal" className={card} aria-label="Funding goal">
+            <p className={`flex items-center gap-2 text-xs font-semibold uppercase tracking-wide ${style.accent}`}>
+              <Target className="h-4 w-4" aria-hidden="true" /> Funding goal
+            </p>
+            <p className="mt-2 font-display text-2xl">{goal && Number.isFinite(numericGoal) && numericGoal > 0 ? `$${numericGoal.toLocaleString()}` : "Set your goal"}</p>
+            <p className={`mt-1 text-xs ${muted}`}>
+              A goal is the amount you are working toward. It is not a guarantee of funds.
+            </p>
+          </section>
+        );
+      case "progress":
+        return (
+          <section key="progress" className={card} aria-label="Progress">
+            <p className={`flex items-center gap-2 text-xs font-semibold uppercase tracking-wide ${style.accent}`}>
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Progress
+            </p>
+            <div className={`mt-3 h-2 overflow-hidden rounded-full ${dark ? "bg-white/10" : "bg-stone-200"}`}>
+              <div className={`h-full w-0 rounded-full ${style.accentBg}`} />
+            </div>
+            <p className={`mt-2 text-xs ${muted}`}>
+              Verified donations appear here once the payment provider confirms them. Nothing is invented.
+            </p>
+          </section>
+        );
+      case "story":
+        return (
+          <section key="story" className={card} aria-label="Campaign story">
+            <p className={`text-xs font-semibold uppercase tracking-wide ${style.accent}`}>Your story</p>
+            <p className={`mt-2 whitespace-pre-wrap text-sm leading-relaxed ${body}`}>{story.slice(0, 900)}</p>
+          </section>
+        );
+      default:
+        return null;
+    }
+  };
+
+  const TILE_SECTIONS = {
+    gallery: { icon: ImageIcon, label: "Gallery" },
+    updates: { icon: Megaphone, label: "Updates" },
+    spending: { icon: ReceiptText, label: "Spending" },
+    milestones: { icon: Milestone, label: "Milestones" },
+    supporters: { icon: Users, label: "Supporters" },
+    sharing: { icon: Share2, label: "Sharing" },
+    creator: { icon: User, label: "Creator" },
+  };
+
+  // Walk the category's section order, grouping consecutive small tiles
+  // into one grid row so the order stays visible without a stack of boxes.
+  const blocks = [];
+  let tiles = [];
+  const flushTiles = () => {
+    if (tiles.length) { blocks.push({ kind: "tiles", ids: tiles }); tiles = []; }
+  };
+  for (const id of order) {
+    if (id === "goal" || id === "progress" || id === "story") { flushTiles(); blocks.push({ kind: id }); }
+    else if (TILE_SECTIONS[id]) tiles.push(id);
+  }
+  flushTiles();
+
+  // Goal and progress sit side by side when they are adjacent in the order.
+  const renderedBlocks = [];
+  for (let i = 0; i < blocks.length; i++) {
+    const block = blocks[i];
+    if (block.kind === "goal" && blocks[i + 1]?.kind === "progress") {
+      renderedBlocks.push(
+        <div key="goal-progress" className={`grid gap-3 ${viewport === "mobile" ? "" : "sm:grid-cols-2"}`}>
+          {sectionCard("goal")}
+          {sectionCard("progress")}
+        </div>,
+      );
+      i++;
+      continue;
+    }
+    if (block.kind === "tiles") {
+      renderedBlocks.push(
+        <div key={"tiles-" + block.ids.join("-")} className={`grid grid-cols-2 gap-3 ${viewport === "mobile" ? "" : "sm:grid-cols-4"}`}>
+          {block.ids.map((id) => {
+            const tile = TILE_SECTIONS[id];
+            const Icon = tile.icon;
+            return (
+              <div key={id} className={card}>
+                <Icon className={`h-4 w-4 ${style.accent}`} aria-hidden="true" />
+                <p className="mt-2 text-sm font-medium">{tile.label}</p>
+                <p className={`mt-1 text-xs ${muted}`}>Ready for your content</p>
+              </div>
+            );
+          })}
+        </div>,
+      );
+      continue;
+    }
+    renderedBlocks.push(sectionCard(block.kind));
+  }
 
   return (
     <article
@@ -47,53 +164,48 @@ export default function CampaignTemplatePreview({
             </span>
           )}
         </div>
+        {showUrgentBanner && (
+          <p className="mt-4 rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white">
+            Urgent · Emergency assistance
+          </p>
+        )}
+        {showHeroPhoto && (
+          cover
+            ? <img src={cover} alt="Campaign hero" className="mt-4 max-h-56 w-full rounded-2xl object-cover" />
+            : <p className={`mt-4 rounded-2xl border border-dashed p-4 text-sm ${dark ? "border-white/20 text-slate-300" : "border-stone-300 text-stone-600"}`}>Add a hero photo — your image appears here.</p>
+        )}
         <h3 className={`mt-4 font-display text-2xl leading-tight sm:text-3xl ${dark ? "text-white" : "text-stone-950"}`}>{title}</h3>
         <p className={`mt-2 max-w-2xl text-sm leading-relaxed sm:text-base ${dark ? "text-slate-300" : "text-stone-600"}`}>{summary}</p>
       </div>
 
       <div className="space-y-4 p-5 sm:p-7">
-        <div className={`grid gap-3 ${viewport === "mobile" ? "" : "sm:grid-cols-[1.1fr_0.9fr]"}`}>
-          <section className={`rounded-2xl border p-4 ${dark ? "border-white/10 bg-white/5" : "border-black/5 bg-white/80"}`} aria-label="Funding goal">
-            <p className={`flex items-center gap-2 text-xs font-semibold uppercase tracking-wide ${style.accent}`}>
-              <Target className="h-4 w-4" aria-hidden="true" /> Funding goal
-            </p>
-            <p className="mt-2 font-display text-2xl">{goal && Number.isFinite(numericGoal) && numericGoal > 0 ? `$${numericGoal.toLocaleString()}` : "Set your goal"}</p>
-            <p className={`mt-1 text-xs ${dark ? "text-slate-400" : "text-stone-500"}`}>
-              A goal is the amount you are working toward. It is not a guarantee of funds.
-            </p>
+        {callout && (
+          <section className={card} aria-label={callout.heading}>
+            <p className={`text-xs font-semibold uppercase tracking-wide ${style.accent}`}>{callout.heading}</p>
+            {callout.empty ? (
+              <p className={`mt-2 text-sm ${muted}`}>Ready for your content</p>
+            ) : callout.layout === "paragraph" ? (
+              <p className={`mt-2 text-sm leading-relaxed ${body}`}>
+                {callout.lines.map((line) => (line.list ? line.value.join(", ") : line.value)).join(" · ")}
+              </p>
+            ) : (
+              <ul className="mt-2 space-y-2">
+                {callout.lines.map((line) => (
+                  <li key={line.key} className={`text-sm leading-relaxed ${body}`}>
+                    <span className="font-semibold">{line.label}: </span>
+                    {line.list ? (
+                      <span>{line.value.join(" · ")}</span>
+                    ) : (
+                      <span>{line.value}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
-          <section className={`rounded-2xl border p-4 ${dark ? "border-white/10 bg-white/5" : "border-black/5 bg-white/80"}`} aria-label="Progress">
-            <p className={`flex items-center gap-2 text-xs font-semibold uppercase tracking-wide ${style.accent}`}>
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Progress
-            </p>
-            <div className={`mt-3 h-2 overflow-hidden rounded-full ${dark ? "bg-white/10" : "bg-stone-200"}`}>
-              <div className={`h-full w-0 rounded-full ${style.accentBg}`} />
-            </div>
-            <p className={`mt-2 text-xs ${dark ? "text-slate-400" : "text-stone-500"}`}>
-              Verified donations appear here once the payment provider confirms them. Nothing is invented.
-            </p>
-          </section>
-        </div>
+        )}
 
-        <section className={`rounded-2xl border p-4 ${dark ? "border-white/10 bg-white/5" : "border-black/5 bg-white/80"}`} aria-label="Campaign story">
-          <p className={`text-xs font-semibold uppercase tracking-wide ${style.accent}`}>Your story</p>
-          <p className={`mt-2 whitespace-pre-wrap text-sm leading-relaxed ${dark ? "text-slate-300" : "text-stone-700"}`}>{story.slice(0, 900)}</p>
-        </section>
-
-        <div className={`grid grid-cols-2 gap-3 ${viewport === "mobile" ? "" : "sm:grid-cols-4"}`}>
-          {[
-            { icon: ImageIcon, label: "Gallery" },
-            { icon: Megaphone, label: "Updates" },
-            { icon: ReceiptText, label: "Spending" },
-            { icon: Users, label: "Supporters" },
-          ].map(({ icon: Icon, label }) => (
-            <div key={label} className={`rounded-2xl border p-3 ${dark ? "border-white/10 bg-white/5" : "border-black/5 bg-white/80"}`}>
-              <Icon className={`h-4 w-4 ${style.accent}`} aria-hidden="true" />
-              <p className="mt-2 text-sm font-medium">{label}</p>
-              <p className={`mt-1 text-xs ${dark ? "text-slate-400" : "text-stone-500"}`}>Ready for your content</p>
-            </div>
-          ))}
-        </div>
+        {renderedBlocks}
 
         <div className={`flex flex-wrap items-center gap-3 rounded-2xl border p-4 ${dark ? "border-white/10 bg-white/5" : "border-black/5 bg-white/80"}`}>
           <span className={`inline-flex min-h-12 flex-1 items-center justify-center rounded-xl px-5 font-semibold ${style.accentBg} ${dark ? "text-slate-950" : "text-white"}`}>

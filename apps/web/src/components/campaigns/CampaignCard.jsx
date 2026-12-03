@@ -4,6 +4,7 @@ import { Image } from "@/components/ui/image";
 import { Progress } from "@/components/ui/progress";
 import { FALLBACK_IMAGE } from "@/components/brand/brand";
 import TrustBadge from "@/components/campaigns/TrustBadge";
+import { WaysToHelp } from "@/components/campaigns/WaysToHelp";
 import { hapticTap } from "@/lib/haptics";
 
 const isVideo = (url = "") => /\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(url);
@@ -69,6 +70,7 @@ export default function CampaignCard({ campaign }) {
             <p className="text-sm text-muted-foreground"><span className="font-semibold text-foreground">${(campaign.raised_amount || 0).toLocaleString()}</span><span className="text-muted-foreground"> of ${campaign.goal_amount?.toLocaleString()} · {campaign.donor_count || 0} donors</span></p>
           </>
         )}
+        {!isDraft && !isPaused && <WaysToHelp variant="compact" supportTypes={campaign.support_types} />}
       </div>
     </Link>
   );

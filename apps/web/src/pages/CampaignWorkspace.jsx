@@ -11,6 +11,8 @@ import {
 } from "@/lib/campaignLifecycle";
 import { CAMPAIGN_WORKSPACE_TABS, tabForWorkspaceField, tabForValidationProblem } from "@/lib/campaignWorkspaceTabs.mjs";
 import { categoryLabels } from "@/components/campaigns/CampaignCard";
+import { WaysToHelp } from "@/components/campaigns/WaysToHelp";
+import { templateCategory, templateStyle } from "@/lib/campaignTemplates";
 import PageError from "@/components/PageError";
 import PrelaunchNotice from "@/components/prelaunch/PrelaunchNotice";
 import { usePublicCampaignFundraising } from "@/lib/useFundraisingMode";
@@ -87,6 +89,12 @@ export default function CampaignWorkspace() {
         public_location_label: campaign.public_location_label || "",
         map_latitude: campaign.map_latitude === null ? "" : String(campaign.map_latitude),
         map_longitude: campaign.map_longitude === null ? "" : String(campaign.map_longitude),
+        // Template look, parameters and support choices round-trip unchanged
+        // through workspace saves; they are edited in Step 0 of the campaign
+        // editor, not here.
+        support_types: Array.isArray(campaign.support_types) ? campaign.support_types : [],
+        template_style: campaign.template_style || "",
+        template_params: campaign.template_params && typeof campaign.template_params === "object" ? campaign.template_params : {},
       };
       setForm(loaded);
       savedFormRef.current = loaded;
@@ -361,6 +369,19 @@ export default function CampaignWorkspace() {
               {CATEGORY_ORDER.map((value) => <option key={value} value={value}>{categoryLabels[value] || value}</option>)}
             </select>
           </label>
+          <section aria-label="Ways to help" className="rounded-2xl border border-border p-5">
+            <WaysToHelp supportTypes={form.support_types} groceryList={form.template_params?.grocery_list || ""} />
+            {(!form.support_types || form.support_types.length === 0) && (
+              <p className="text-sm text-muted-foreground">No kinds of support chosen yet.</p>
+            )}
+            <p className="mt-3 text-sm text-muted-foreground">
+              Template look: {templateStyle(form.template_style || templateCategory(form.category).style).name}
+              {form.template_style ? "" : " (the " + templateCategory(form.category).label + " signature)"}.
+            </p>
+            <p className="mt-2 text-sm">
+              <Link to={`/create?draft=${encodeURIComponent(id)}`} className="font-semibold text-primary underline">Edit support, template details and look in Step 0 of the campaign editor</Link>
+            </p>
+          </section>
           <CampaignReadinessScore form={form} />
           <PrepublicationGate form={form} campaignId={id} canSend={status !== "active"} disabled={disabled} onApply={value=>setForm(previous=>({...previous,story:value}))} onApplyFields={fields=>{setForm(previous=>({...previous,...fields}));setNotice("");}} />
           {!readiness.ready && status === "draft" && (

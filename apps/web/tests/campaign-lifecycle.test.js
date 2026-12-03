@@ -60,7 +60,8 @@ test("payloads are trimmed and never carry owner_id or server-owned columns", ()
   const payload = buildCampaignPayload({ ...complete(), title: "  Spaced  ", goal_amount: " 42.50 " }, "active");
   assert.deepEqual(Object.keys(payload).sort(), [
     "category", "cover_image_url", "goal_amount", "map_latitude", "map_longitude",
-    "map_opt_in", "public_location_label", "status", "story", "summary", "title",
+    "map_opt_in", "public_location_label", "status", "story", "summary",
+    "support_types", "template_params", "template_style", "title",
   ]);
   assert.equal(payload.title, "Spaced");
   assert.equal(payload.goal_amount, 42.5);

@@ -225,6 +225,16 @@ test("first blank autosave cannot erase a newly migrated matching-owner legacy d
   assert.equal(rememberBrowserCampaign(storage, A, form), true, "hydrated editor may save");
 });
 
+test("blank detection compares empty arrays and objects by value, not reference", () => {
+  // The empty form carries [] and {} defaults; a fresh empty form has
+  // different instances but is still blank, and must not erase a draft.
+  const storage = store();
+  const form = { ...emptyCampaignForm(), title: "Keep me", support_types: ["money"] };
+  storage.setItem("ifund-guest-campaign-v1", JSON.stringify({ version: 2, owner_id: A, form }));
+  assert.equal(rememberBrowserCampaign(storage, A, emptyCampaignForm()), false);
+  assert.deepEqual(restoreBrowserCampaign(storage, A), form);
+});
+
 test("owner autosave cannot claim a guest draft without explicit consent", () => {
   const storage = store();
   const form = { ...emptyCampaignForm(), title: "Guest story" };

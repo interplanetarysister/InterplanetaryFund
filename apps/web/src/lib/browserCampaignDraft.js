@@ -1,5 +1,7 @@
 import { emptyCampaignForm } from "./campaignLifecycle.js";
 import { CAMPAIGN_WRITING_PATHS } from "./campaignWritingPaths.js";
+import { normalizeSupportTypes } from "./supportNeeds.mjs";
+import { validateTemplateParams, validateTemplateStyle } from "./campaignTemplates.js";
 
 const KEY = "ifund-guest-campaign-v1";
 const LEGACY_BACKUP = "ifund-unscoped-campaign-v1";
@@ -8,6 +10,22 @@ const LEGACY_BACKUP = "ifund-unscoped-campaign-v1";
 // legacy-only (drafts made before sign-in was required, 2026-12-01) and
 // stays separate so signing out never reveals a previous account's work.
 const ownerKey = ownerId => ownerId == null ? KEY + ":guest" : KEY + ":owner:" + encodeURIComponent(ownerId);
+
+// Empty-form comparison must compare by value: the template and support
+// defaults are arrays and objects, and two empty instances are never ===.
+// A reference comparison would mistake every blank autosave for content
+// and let it erase a migrated draft before hydration.
+function sameEmptyValue(a, b) {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((item, index) => sameEmptyValue(item, b[index]));
+  }
+  if (a && b && typeof a === "object" && typeof b === "object") {
+    const aKeys = Object.keys(a), bKeys = Object.keys(b);
+    return aKeys.length === bKeys.length && aKeys.every((key) => sameEmptyValue(a[key], b[key]));
+  }
+  return false;
+}
 
 function scopedRecord(storage, ownerId) {
   const key = ownerKey(ownerId);
@@ -129,11 +147,16 @@ function campaignForm(value) {
   if (!value || typeof value !== "object" || Array.isArray(value))
     return emptyCampaignForm();
   return Object.fromEntries(
-    Object.entries(emptyCampaignForm()).map(([key, fallback]) => [
-      key,
-      typeof fallback === "boolean" ? value[key] === true :
-        typeof value[key] === "string" ? value[key] : fallback,
-    ]),
+    Object.entries(emptyCampaignForm()).map(([key, fallback]) => {
+      // Template and support choices are reference-typed: keep them only
+      // through the same validators the editor uses, never verbatim.
+      if (key === "support_types") return [key, normalizeSupportTypes(value[key])];
+      if (key === "template_params") return [key, validateTemplateParams(value[key])];
+      if (key === "template_style") return [key, validateTemplateStyle(value[key]) || ""];
+      return [key,
+        typeof fallback === "boolean" ? value[key] === true :
+          typeof value[key] === "string" ? value[key] : fallback];
+    }),
   );
 }
 
@@ -193,8 +216,8 @@ function rememberBrowserCampaignUnsafe(storage, ownerId, form, brief, { allowBla
     const incoming = campaignForm(form);
     const original = campaignForm(restored.form);
     const blank = emptyCampaignForm();
-    const incomingBlank = Object.keys(blank).every(field => incoming[field] === blank[field]);
-    const originalHasContent = Object.keys(blank).some(field => original[field] !== blank[field]);
+    const incomingBlank = Object.keys(blank).every(field => sameEmptyValue(incoming[field], blank[field]));
+    const originalHasContent = Object.keys(blank).some(field => !sameEmptyValue(original[field], blank[field]));
     if (incomingBlank && originalHasContent) return false;
   }
   // A repeated pre-hydration autosave must not erase an already migrated
@@ -207,8 +230,8 @@ function rememberBrowserCampaignUnsafe(storage, ownerId, form, brief, { allowBla
       const blank = emptyCampaignForm();
       const incoming = campaignForm(form);
       const original = campaignForm(saved.form);
-      if (Object.keys(blank).every(field => incoming[field] === blank[field]) &&
-          Object.keys(blank).some(field => original[field] !== blank[field])) return false;
+      if (Object.keys(blank).every(field => sameEmptyValue(incoming[field], blank[field])) &&
+          Object.keys(blank).some(field => !sameEmptyValue(original[field], blank[field]))) return false;
     }
   }
   if (migrated) {

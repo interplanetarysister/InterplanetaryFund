@@ -2,9 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  TEMPLATE_CATEGORIES, TEMPLATE_STYLES, applyTemplateToForm, isTemplateCategory,
-  isTemplateStyle, outlineToStory, recommendedTemplates, templateCategory,
-  templateOutline, templateStyle,
+  TEMPLATE_CATEGORIES, TEMPLATE_SECTIONS, TEMPLATE_STYLES, applyTemplateToForm, categoryDesign,
+  isTemplateCategory, isTemplateStyle, outlineToStory, recommendedTemplates,
+  resolveDesignChoice, resolveTemplateStyle, templateCallout, templateCategory,
+  templateOutline, templateParamField, templateParams, templateStyle,
+  validateTemplateParams, validateTemplateStyle, visibleTemplateSections,
 } from "../src/lib/campaignTemplates.js";
 
 const source = path => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -78,6 +80,108 @@ test("writing outlines ask for facts instead of inventing them", () => {
     }
     assert.equal(outlineToStory(category.id).split("\n\n").length, outline.length);
   }
+});
+
+test("every category has one signature design with a full section order and one choice", () => {
+  for (const category of TEMPLATE_CATEGORIES) {
+    const design = categoryDesign(category.id);
+    assert.ok(design.hero, category.id + " needs a hero treatment");
+    assert.ok(design.heroNote, category.id + " needs a hero note");
+    // The section order is a permutation of the ten template sections.
+    assert.deepEqual([...design.sectionOrder].sort(), [...TEMPLATE_SECTIONS.map((section) => section.id)].sort());
+    assert.ok(design.callout?.id && design.callout?.label, category.id + " needs a callout");
+    assert.ok(Array.isArray(design.callout.paramKeys) && design.callout.paramKeys.length >= 2);
+    for (const key of design.callout.paramKeys) {
+      assert.ok(templateParamField(key), category.id + " callout references unknown param " + key);
+      assert.equal(templateParamField(key).category, category.id);
+    }
+    assert.ok(design.choice?.id && design.choice?.label, category.id + " needs one design choice");
+    assert.equal(design.choice.options.length, 2, category.id + " has exactly two choice options");
+    assert.ok(design.choice.options.every((option) => option.id && option.label));
+    assert.equal(resolveDesignChoice(category.id, {}), design.choice.options[0].id, "first option is the default");
+    assert.equal(resolveDesignChoice(category.id, { design_choice: { [design.choice.id]: "bogus" } }), design.choice.options[0].id);
+  }
+  // Unknown categories fail closed to the "other" signature.
+  assert.equal(categoryDesign("not-a-category").hero, categoryDesign("other").hero);
+  assert.deepEqual(templateParams("not-a-category").map((field) => field.id), templateParams("other").map((field) => field.id));
+});
+
+test("per-category parameters are optional, capped, and unique to their category", () => {
+  const seen = new Set();
+  for (const category of TEMPLATE_CATEGORIES) {
+    const fields = templateParams(category.id);
+    assert.ok(fields.length >= 2 && fields.length <= 4, category.id + " has 2–4 parameters");
+    for (const field of fields) {
+      assert.ok(!seen.has(field.id), "duplicate param id " + field.id);
+      seen.add(field.id);
+      assert.ok(field.label, field.id + " needs a label");
+      assert.ok(["text", "select", "number", "yesno", "list"].includes(field.kind), field.id + " has an unknown kind");
+      if (field.kind === "text") assert.ok(field.maxLength <= 150, field.id + " is capped");
+      if (field.kind === "select") assert.ok(field.options.length >= 2, field.id + " needs options");
+      if (field.kind === "list") assert.ok(field.maxItems <= 3 && field.maxLength <= 60, field.id + " list is capped");
+    }
+  }
+  assert.deepEqual(templateParams("emergency").map((field) => field.id), ["urgency", "immediate_need", "household_size"]);
+  assert.deepEqual(templateParams("environment").map((field) => field.id), ["project_site", "impact_metric_label", "impact_metric_value", "timeline"]);
+  assert.deepEqual(templateParams("disaster_relief").map((field) => field.id), ["disaster_type", "phase", "affected_area"]);
+});
+
+test("validateTemplateParams caps, rejects and drops — never invents a parameter", () => {
+  assert.deepEqual(validateTemplateParams(null), {});
+  assert.deepEqual(validateTemplateParams("nope"), {});
+  assert.deepEqual(validateTemplateParams({
+    immediate_need: "  " + "x".repeat(150),
+    urgency: "Next year",
+    household_size: 250,
+    volunteers_needed: "yes",
+    unknown_key: "injected",
+  }), { immediate_need: "x".repeat(100) });
+  assert.deepEqual(validateTemplateParams({
+    urgency: "Today", household_size: 3, volunteers_needed: true,
+    use_of_funds: ["  Rent  ", "", "x".repeat(80), "Fourth", "Fifth"],
+    funding_use: "Tuition",
+  }), {
+    urgency: "Today", household_size: 3, volunteers_needed: true,
+    use_of_funds: ["Rent", "x".repeat(60), "Fourth"], funding_use: "Tuition",
+  });
+  assert.deepEqual(validateTemplateParams({
+    grocery_list: "  Milk\nBread  ",
+    design_choice: { hero_emphasis: "banner", timeline: "bogus", phase: "Recovery" },
+  }), { grocery_list: "Milk\nBread", design_choice: { hero_emphasis: "banner", phase: "Recovery" } });
+  assert.deepEqual(validateTemplateParams({ grocery_list: "x".repeat(600) }), { grocery_list: "x".repeat(500) });
+});
+
+test("templateCallout renders only owner-entered values, with an honest empty state", () => {
+  const empty = templateCallout("emergency", {});
+  assert.equal(empty.heading, "What help is needed right now");
+  assert.equal(empty.empty, true);
+  assert.deepEqual(empty.lines, []);
+  const filled = templateCallout("emergency", { urgency: "Today", immediate_need: "Rent", household_size: 4 });
+  assert.equal(filled.empty, false);
+  assert.deepEqual(filled.lines.map((line) => line.key), ["urgency", "immediate_need", "household_size"]);
+  assert.deepEqual(filled.lines.map((line) => line.value), ["Today", "Rent", "4"]);
+  // A hidden callout returns null; a hidden line drops just that line.
+  assert.equal(templateCallout("animals", { animal_name: "Biscuit", design_choice: { profile_card: "off" } }), null);
+  const medicalOff = templateCallout("medical", { care_for: "Mum", recovery_milestone: "Walking", design_choice: { timeline: "off" } });
+  assert.deepEqual(medicalOff.lines.map((line) => line.key), ["care_for"]);
+  const medicalOn = templateCallout("medical", { care_for: "Mum", recovery_milestone: "Walking", design_choice: { timeline: "on" } });
+  assert.deepEqual(medicalOn.lines.map((line) => line.key), ["care_for", "recovery_milestone"]);
+  // The disaster phase choice is answered by the phase parameter itself.
+  assert.equal(resolveDesignChoice("disaster_relief", { phase: "Recovery" }), "Recovery");
+  assert.equal(resolveDesignChoice("disaster_relief", {}), "Immediate response");
+  // The business milestone choice hides only that section.
+  assert.ok(visibleTemplateSections("business", {}).includes("milestones"));
+  assert.ok(!visibleTemplateSections("business", { design_choice: { milestones: "off" } }).includes("milestones"));
+  assert.equal(visibleTemplateSections("business", { design_choice: { milestones: "off" } }).length, 9);
+});
+
+test("resolveTemplateStyle keeps the signature default unless a look is deliberately picked", () => {
+  assert.equal(resolveTemplateStyle("emergency", undefined), "bold");
+  assert.equal(resolveTemplateStyle("medical", null), "warm");
+  assert.equal(resolveTemplateStyle("other", "editorial"), "editorial");
+  assert.equal(resolveTemplateStyle("other", "bogus"), "cosmic");
+  assert.equal(validateTemplateStyle("cosmic"), "cosmic");
+  assert.equal(validateTemplateStyle("bogus"), null);
 });
 
 test("the gallery and editor are linked without publishing anything", () => {
