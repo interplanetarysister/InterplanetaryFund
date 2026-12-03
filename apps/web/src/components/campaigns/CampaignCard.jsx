@@ -22,6 +22,16 @@ export function sortDisasterReliefFirst(campaigns) {
   return [...campaigns].sort((a, b) => Number(b.disaster_relief === true) - Number(a.disaster_relief === true));
 }
 
+// Where an owner-campaign row leads: a draft goes back into the editor, a
+// paused campaign goes to owner management (the public detail page only
+// serves active campaigns), and an active campaign goes to its public page.
+// Shared by CampaignCard and the image-and-title picker rows on Dashboard.
+export function campaignCardHref(campaign) {
+  if (campaign.status === "draft") return `/create?draft=${encodeURIComponent(campaign.id)}`;
+  if (campaign.status === "paused") return "/campaigns";
+  return `/campaign/${campaign.id}`;
+}
+
 export default function CampaignCard({ campaign }) {
   const isDraft = campaign.status === "draft";
   // Disaster-relief flag (boolean), not the "disaster_relief" category: the
@@ -33,11 +43,7 @@ export default function CampaignCard({ campaign }) {
   // serves active campaigns, so its card must lead the owner back to management
   // rather than to a dead public link.
   const isPaused = campaign.status === "paused";
-  const to = isDraft
-    ? `/create?draft=${encodeURIComponent(campaign.id)}`
-    : isPaused
-      ? "/campaigns"
-      : `/campaign/${campaign.id}`;
+  const to = campaignCardHref(campaign);
   // Public preview data has no funding totals yet; hide them instead of
   // showing misleading zeros.
   const hasTotals = Number.isFinite(Number(campaign.goal_amount)) && Number(campaign.goal_amount) > 0 && Number.isFinite(Number(campaign.raised_amount)) && campaign.raised_amount !== null && campaign.raised_amount !== undefined && Number.isFinite(Number(campaign.donor_count)) && campaign.donor_count !== null && campaign.donor_count !== undefined;

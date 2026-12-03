@@ -5,6 +5,7 @@ import { listOwnerCampaigns, setCampaignStatus, deleteDraftCampaign, isCampaignC
 import { campaignStatusLabel, campaignStatusTone, publishReadiness } from "@/lib/campaignLifecycle";
 import { categoryLabels } from "@/components/campaigns/CampaignCard";
 import CampaignShareButton from "@/components/campaigns/CampaignShareButton";
+import CampaignPickerRow from "@/components/campaigns/CampaignPickerRow";
 import CampaignDocuments from "@/components/campaigns/CampaignDocuments";
 import PageError from "@/components/PageError";
 import PrelaunchNotice from "@/components/prelaunch/PrelaunchNotice";
@@ -31,6 +32,7 @@ export default function MyCampaigns() {
   const [notice, setNotice] = useState("");
   const [confirmingId, setConfirmingId] = useState("");
   const [documentCampaignId,setDocumentCampaignId]=useState("");
+  const [selectedId, setSelectedId] = useState(null);
 
   const load = useCallback(async () => {
     const request = ++generation.current;
@@ -105,6 +107,11 @@ export default function MyCampaigns() {
   }
 
   const published = rows.filter((row) => row.status === "active").length;
+  // The list is a picker: each row shows just the campaign image and title.
+  // The selected campaign's management detail (status, goal, readiness,
+  // publish/pause/delete, documents, sharing) renders below its row; a stale
+  // or empty selection falls back to the first campaign.
+  const selectedCampaign = rows.find((row) => row.id === selectedId) ?? rows[0];
 
   return <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
     <header className="flex flex-wrap items-start justify-between gap-4">
@@ -157,7 +164,10 @@ export default function MyCampaigns() {
         {rows.map((campaign) => {
           const readiness = publishReadiness(campaign);
           const busy = busyId === campaign.id;
-          return <li key={campaign.id} className="rounded-2xl border border-border bg-card p-5">
+          const isSelected = selectedCampaign?.id === campaign.id;
+          return <li key={campaign.id} className="rounded-2xl border border-border bg-card p-3 sm:p-4">
+            <CampaignPickerRow campaign={campaign} selected={isSelected} onSelect={row => setSelectedId(row.id)} />
+            {isSelected && <div className="mt-4 space-y-4 px-2 pb-2">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -168,7 +178,6 @@ export default function MyCampaigns() {
                     {categoryLabels[campaign.category] || "Other"}
                   </span>
                 </div>
-                <h2 className="mt-2 truncate font-display text-xl text-foreground">{campaign.title || "Untitled campaign"}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Goal {money(campaign.goal_amount)} · Raised totals are not shown until independently reconciled
                 </p>
@@ -250,6 +259,7 @@ export default function MyCampaigns() {
                 Published campaigns cannot be deleted here; pause it to hide it from Discover.
               </p>
             )}
+            </div>}
           </li>;
         })}
       </ul>
