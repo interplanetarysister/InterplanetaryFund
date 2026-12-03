@@ -102,7 +102,7 @@ test("voice clarity is one peaking control on the voice track only", () => {
   assert.match(page, /Voice clarity/);
   assert.match(page, /function setClarity\(value\)/);
   assert.match(page, /createBiquadFilter\(\)/);
-  assert.match(page, /helps the voice cut through the music/);
+  assert.match(page, /to help the voice cut through the music/);
   assert.doesNotMatch(page, /2\.8 ?kHz notch/i);
   assert.doesNotMatch(page, /spectral carve/i);
 });
@@ -119,7 +119,7 @@ test("music softens under voice only while someone is speaking", () => {
   assert.match(page, /function updateDucking\(\)/);
   assert.match(page, /getFloatTimeDomainData\(time\)/);
   assert.match(page, /function setDucking\(enabled\)/);
-  assert.match(page, /music-softening under voice is live playback only/);
+  assert.match(page, /Music-softening under voice is live playback only/);
   assert.doesNotMatch(page, /-18 dB duck/i);
   assert.doesNotMatch(page, /sidechain/i);
 });

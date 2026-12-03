@@ -111,7 +111,7 @@ export default function AuthPage({ mode = "login" }) {
           if (isNativeApp) {
             const code = nativeEmailCode.trim();
             if (!/^[0-9]{6,12}$/.test(code)) {
-              throw new Error("Enter the verification code from your email, if one was provided. Otherwise open the latest confirmation link or sign in after it is verified.");
+              throw new Error("Enter the verification code from your email, if one was provided. Otherwise open the latest confirmation link, or sign in after it is verified.");
             }
             const { error: otpError } = await auth.verifyOtp({
               email: email.trim(), token: code, type: "signup",
@@ -164,7 +164,7 @@ export default function AuthPage({ mode = "login" }) {
           rememberSignupAgreement(sessionStorage, email.trim());
           try { rememberSignupAIChoices(sessionStorage, email, signupAIChoices); } catch { /* safe opt-out */ }
           setConfirmationPending(true);
-          setMessage("Open the confirmation link in your email on the secure IFund website. Then return to the app and sign in. Your guest account will become an email account. Two-factor setup is not required to post.");
+          setMessage("Open the confirmation link in your email on the IFund website. Then return to the app and sign in. Your guest account becomes an email account. Two-factor setup is not required to post.");
           return;
         }
         // Explicit signup selections are stored only after matching legal acceptance and verified identity.
@@ -198,7 +198,7 @@ export default function AuthPage({ mode = "login" }) {
         } else {
           setConfirmationPending(true);
           setMessage(
-            "If your account requires verification, follow the confirmation link sent by the email provider. If no email arrives, try signing in or resetting your password instead. No signup code or two-factor setup is required.",
+            "If your account needs verification, follow the confirmation link in the email. If no email arrives, try signing in or resetting your password. No signup code or two-factor setup is required.",
           );
         }
       } else {
@@ -256,9 +256,9 @@ export default function AuthPage({ mode = "login" }) {
             <p className="text-sm font-medium uppercase tracking-widest text-cyan-300">Step 1 of 2 · Before registration</p>
             <h1 className="mt-3 text-3xl font-semibold">Review our Terms and Privacy Policy</h1>
             <p className="mt-3 text-sm leading-6 text-slate-300">
-              Read the current policies before entering your email or choosing a sign-in provider.
+              Read the policies before you sign up.
               Creating an account is free. IFund is not a tax-deductible charity by default,
-              and campaign payments and payouts are subject to availability and applicable checks.
+              and campaign payments and payouts depend on availability and applicable checks.
             </p>
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <Link className="min-h-20 rounded-2xl border border-cyan-400/50 bg-cyan-500/10 p-4 font-semibold text-cyan-100 hover:bg-cyan-500/20" to="/terms" target="_blank" rel="noopener noreferrer">
@@ -269,11 +269,11 @@ export default function AuthPage({ mode = "login" }) {
               </Link>
             </div>
             <p className="mt-5 text-xs text-slate-300">Terms version {TERMS_VERSION}. Your privacy rights remain yours whether or not you register.</p>
-            <p className="mt-3 text-sm text-slate-300">After sign-up, meet your AI helpers and get a one-time tour of each page. The floating account button helps you sign in or reach your profile; Ask IFund opens agent chat everywhere except the homepage.</p>
+            <p className="mt-3 text-sm text-slate-300">After sign-up, meet your AI helpers and take a one-time tour of each page. The floating account button signs you in or opens your profile. Ask IFund opens agent chat everywhere except the homepage.</p>
             <form className="mt-5 space-y-5" onSubmit={(event) => { event.preventDefault(); if (legalAgreed) setLegalReviewed(true); }}>
               <label className="flex items-start gap-3 rounded-2xl border border-slate-500/60 p-4 text-sm leading-6">
                 <input type="checkbox" required className="mt-1 h-5 w-5 shrink-0 accent-cyan-400" checked={legalAgreed} onChange={(event) => setLegalAgreed(event.target.checked)} />
-                <span>I confirm I am at least 18 years old, agree to the <Link target="_blank" rel="noopener noreferrer" className="underline text-cyan-200" to="/terms">Terms of Service</Link>, and acknowledge the <Link target="_blank" rel="noopener noreferrer" className="underline text-cyan-200" to="/privacy">Privacy Policy</Link>. I understand these terms include the current 7% campaign withdrawal fee.</span>
+                <span>I am at least 18 years old, agree to the <Link target="_blank" rel="noopener noreferrer" className="underline text-cyan-200" to="/terms">Terms of Service</Link>, and acknowledge the <Link target="_blank" rel="noopener noreferrer" className="underline text-cyan-200" to="/privacy">Privacy Policy</Link>. These terms include the current 7% campaign withdrawal fee.</span>
               </label>
               <button disabled={!legalAgreed} type="submit" className="min-h-12 w-full rounded-xl bg-cyan-400 px-4 font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-50">Agree and continue to registration</button>
             </form>
@@ -292,22 +292,22 @@ export default function AuthPage({ mode = "login" }) {
         <section className="ifund-auth-card mt-7 rounded-3xl p-7 sm:p-10">
           <h1 className="text-3xl font-semibold">{heading}</h1>
           <p className="mt-3 text-sm text-slate-300">
-            {isRegister ? "Step 2 of 2 · Email signup is required to create content. Two-factor authentication comes at your first withdrawal." : "Sign in securely to Interplanetary Fund."}
+            {isRegister ? "Step 2 of 2 · Email signup is required to create content. Two-factor authentication is only needed at your first withdrawal." : "Sign in securely to Interplanetary Fund."}
           </p>
           <div className="mt-3 rounded-xl border border-cyan-500/25 bg-cyan-500/10 p-3">
-            <p className="text-sm text-slate-200">iFund helps people achieve goals using donations, grants, work, donated essentials, equipment, volunteers and trusted connections—not fundraising alone.</p>
+            <p className="text-sm text-slate-200">iFund helps people reach goals with donations, grants, work, donated essentials, equipment, volunteers, and trusted connections — not fundraising alone.</p>
             <button type="button" className="mt-2 min-h-11 rounded-lg border border-cyan-400/50 px-4 text-sm font-semibold text-cyan-100"
               onClick={()=>window.dispatchEvent(new CustomEvent("ifund-open-agent",{detail:{agent:"nexus"}}))}>
               Use NEXUS voice navigation
             </button>
-            <p className="mt-2 text-xs text-slate-300">NEXUS can guide you to the correct screen by voice. Complete email verification and passwords securely on screen; never speak passwords or codes.</p>
+            <p className="mt-2 text-xs text-slate-300">NEXUS can guide you by voice. Verify your email and enter passwords on screen. Never speak passwords or codes.</p>
           </div>
           {isRegister && !confirmationPending && (
             <button type="button" onClick={() => { setLegalReviewed(false); setLegalAgreed(false); }} className="mt-3 text-sm text-cyan-200 underline">Review the policies again</button>
           )}
           {isRegister && !confirmationPending && <section className="mt-6 rounded-2xl border border-cyan-400/40 bg-cyan-500/10 p-4">
             <h2 className="text-lg font-semibold">Browse iFund as a guest</h2>
-            <p className="mt-2 text-sm text-slate-300">No email is required to browse campaigns. To write, save, or publish content, create an email account below. A second authentication factor is only requested at your first withdrawal.</p>
+            <p className="mt-2 text-sm text-slate-300">Browse campaigns without an email. To write, save, or publish content, create an email account below. A second factor is only needed at your first withdrawal.</p>
             <button type="button" onClick={continueAsGuest} disabled={guestBusy || busy} className="mt-4 min-h-12 w-full rounded-xl bg-cyan-400 px-4 font-semibold text-slate-950 disabled:opacity-60">{guestBusy ? "Opening iFund…" : "Browse without an account"}</button>
             {guestError && <p role="alert" className="mt-3 text-sm text-red-200">{guestError}</p>}
           </section>}
@@ -385,22 +385,22 @@ export default function AuthPage({ mode = "login" }) {
               </label>
               <details className="rounded-xl border border-white/15 p-3 text-xs text-slate-300">
                 <summary className="cursor-pointer font-medium text-slate-100">What does AI Assistance include?</summary>
-                <p className="mt-2">AI can offer private writing, outreach drafts, suggestions, and planning help. It cannot post externally, contact people, access connected accounts, or move money without separate approval.</p>
-                <p className="mt-2">Your choice is saved for your verified account when signup completes.</p>
+                <p className="mt-2">AI can help with private writing, outreach drafts, suggestions, and planning. It cannot post, contact people, access connected accounts, or move money without separate approval.</p>
+                <p className="mt-2">Your choice is saved once signup completes.</p>
               </details>
             </fieldset>}
             {isRegister && confirmationPending && (
               <section role="status" className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 p-4 text-sm text-slate-100">
                 <h2 className="font-semibold">Confirm your email</h2>
                 {isNativeApp ? (
-                   <p className="mt-2">Open the latest confirmation link for {email}. With verified app links the confirmation returns to this app and uses the original secure session. If it opens in a browser instead, return here and sign in once the email is confirmed. If your email also contains a one-time code, you can enter it below.</p>
+                   <p className="mt-2">Open the latest confirmation link for {email}. With verified app links the confirmation returns to this app. If it opens in a browser instead, come back here and sign in once the email is confirmed. If your email also has a one-time code, enter it below.</p>
                  ) : (
-                   <p className="mt-2">If a confirmation email was issued to {email}, open the latest message and click <strong>Confirm email address</strong>. The link returns you to iFund and completes email verification; no code is required.</p>
+                   <p className="mt-2">Open the latest message sent to {email} and click <strong>Confirm email address</strong>. The link returns you to iFund and completes verification. No code is required.</p>
                  )}
                 {isNativeApp ? (
                    <Link to={"/login?returnTo=" + encodeURIComponent(afterLogin)} className="mt-3 inline-flex min-h-11 items-center text-cyan-200 underline">Sign in after email verification</Link>
                  ) : (
-                   <p className="mt-2">If you already clicked the link in another tab, select the button below to check this browser’s account session.</p>
+                   <p className="mt-2">If you already clicked the link in another tab, use the button below to check this browser's session.</p>
                  )}
               </section>
             )}

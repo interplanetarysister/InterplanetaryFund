@@ -11,9 +11,9 @@ const field = "mt-2 w-full min-h-11 rounded-xl border border-input bg-background
 const button = "ifund-interactive min-h-11 rounded-xl border border-border px-4 py-2 font-semibold disabled:opacity-60";
 
 const RESOLUTIONS = [
-  ["480P", "480p — fastest, lowest provider cost"],
+  ["480P", "480p — fastest, lowest cost"],
   ["720P", "720p"],
-  ["1080P", "1080p — highest provider cost"],
+  ["1080P", "1080p — highest cost"],
 ];
 const RATIOS = [
   ["adaptive", "Adaptive"],
@@ -124,7 +124,7 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
   async function showStoredVideo(finished) {
     const rows = await listMyMedia(authClient());
     const row = rows.find((item) => item.id === finished.media_id);
-    if (!row) throw new Error("The video was saved, but it could not be found in your media library yet. Check Saved media below in a moment.");
+    if (!row) throw new Error("The video was saved, but it is not in your media library yet. Check Saved media below in a moment.");
     const blob = await downloadMyMedia(authClient(), row);
     if (!mounted.current) return;
     if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
@@ -181,8 +181,8 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
     }
     if (!campaignId && !goalTitle.trim()) {
       setError(campaigns.length > 0
-        ? "Choose what this video is for — pick one of your campaigns, or name the goal or plan it promotes below."
-        : "Name the goal or plan this video promotes — videos are prepared from a campaign's story or your plan's context, never from a description alone.");
+        ? "Choose what this video is for — pick a campaign, or name the goal or plan it promotes below."
+        : "Name the goal or plan this video promotes. Videos are prepared from a campaign's story or your plan's context, never from a description alone.");
       return;
     }
     setBusy("generate"); setError(""); setMessage(""); setJob(null);
@@ -207,14 +207,14 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
           .catch(() => {});
         setMessage("Your video is queued with the executive concierge — an outside agent " +
           "prepares it by hand from your campaign or plan, so it takes a little while, not seconds. " +
-          "When it is ready it will be saved to your private media library below, exactly like an upload.");
+          "When ready, it will be saved to your private media library below, like an upload.");
       }
       else if (finished.state === "provider_completed")
         setError(finished.error || "Your video was generated but could not be saved yet. Retry saving — the generation will not be repeated.");
       else if (finished.state === "completed") {
         await showStoredVideo(finished);
         window.dispatchEvent(new Event("ifund-ai-creation-completed"));
-        setMessage("Video generated and saved to your private media library. Attach it to a social post from your library, or send it to the Editor.");
+        setMessage("Video generated and saved to your private media library. Attach it to a social post, or send it to the Editor.");
         requestId.current = "";
       } else
         setMessage("Your video is still generating. Check back in a moment — nothing was lost.");
@@ -238,7 +238,7 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
         window.dispatchEvent(new Event("ifund-ai-creation-completed"));
         setMessage("Video saved to your private media library.");
       } else if (current.state === "provider_completed")
-        setError(current.error || "The video still could not be saved. Your library may be full — free space and retry.");
+        setError(current.error || "The video still could not be saved. Your library may be full — free space and try again.");
       else
         setError(current.error || "The save could not be finished yet. Retry in a moment.");
     } catch (cause) {
@@ -254,10 +254,10 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
         <h2 className="text-xl font-semibold">Video generation</h2>
         <p className="text-sm text-muted-foreground">
           {availability === "checking"
-            ? "Checking whether video generation is enabled on this deployment…"
+            ? "Checking whether video generation is enabled…"
             : availability === "unreachable"
-              ? <>Video generation status couldn&apos;t be reached. Check your connection and refresh — video generation is normally available on this deployment. Upload a video you already have in the Editor tab to frame it, adjust how it looks, and download a frame still.</>
-              : <>Video generation is turned off on this deployment. This Studio does not pretend to generate a video meanwhile. Upload a video you already have in the Editor tab to frame it, adjust how it looks, and download a frame still.</>}
+              ? <>Video generation status couldn&apos;t be reached. Check your connection and refresh. Upload a video you already have in the Editor tab to frame it, adjust how it looks, and download a frame still.</>
+              : <>Video generation is turned off on this deployment. This Studio will not pretend to generate a video. Upload a video you already have in the Editor tab to frame it, adjust how it looks, and download a frame still.</>}
         </p>
       </section>
     );
@@ -273,13 +273,13 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
               working on. The executive concierge — an outside agent, not an instant on-site model —
               prepares it by hand
               from that campaign's own story — or from your plan's name and category — plus your direction below, and the finished video is saved
-              to your private media library — never to a public link — exactly like an upload.
+              to your private media library — never to a public link — like an upload.
               One generation uses one of your shared AI creations. Preparation is queued, not instant:
               it takes a little while, and the finished video appears in your library when it is ready.</>
             : <>Generate a short original video with AI (Alibaba Wan models) for one of your campaigns, or for a
               goal or plan you name below. One generation uses one of your shared
               AI creations. The finished video is saved to your private media library — never to a public link —
-              and can be attached to a social post or opened in the Editor, exactly like an upload.</>}
+              and can be attached to a social post or opened in the Editor, like an upload.</>}
         </p>
       </div>
       <TrialCreationBalance />
@@ -303,7 +303,7 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
               ))}
             </select>
             <span className="mt-1 block text-xs font-normal text-muted-foreground">
-              The video is prepared from this campaign's story, goal and cover image, plus your direction below.
+              The video uses this campaign's story, goal, and cover image, plus your direction below.
             </span>
           </label>
         )}
@@ -315,8 +315,8 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
                 onChange={(e) => setGoalTitle(e.target.value)}
                 placeholder="e.g. A tools library for our neighborhood" />
               <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                No campaign? Name the goal or plan instead — the video is prepared from its name
-                and category, plus your direction below. Every video needs a subject: a description alone is not enough.
+                No campaign? Name the goal or plan instead — the video uses its name
+                and category, plus your direction below. Every video needs a subject. A description alone is not enough.
               </span>
             </label>
             <label className="block text-sm font-medium">Goal category (optional)
@@ -344,12 +344,11 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
             <label className="flex min-h-11 items-start gap-3 text-sm">
               <input type="checkbox" className="mt-1 size-5 shrink-0" checked={rightsConfirmed}
                 disabled={Boolean(busy)} onChange={(e) => setRightsConfirmed(e.target.checked)} />
-              <span>I confirm this image is mine or I have the right to animate it, and I understand the
-                provider receives the image link to generate the video.</span>
+              <span>I confirm this image is mine or I have the right to animate it. The provider receives the image link to generate the video.</span>
             </label>
             <p className="text-xs text-muted-foreground">
               Image-to-video generates at 720p or 1080p. Images from your private media library cannot be
-              used as a starting image: your library is never given a public link, by design.
+              used as a starting image — your library is never given a public link, by design.
             </p>
           </div>
         )}
@@ -372,9 +371,9 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
           </label>
         </div>
         <p className="text-xs text-muted-foreground">
-          Use illustrative scenes only; do not imply that an AI-created person or scene is a real beneficiary,
-          donor or event. Longer and higher-resolution videos cost the provider more per generation.
-          Short clips are made for vertical feeds — 9:16 is the default. One idea per video, with one clear ask.
+          Use illustrative scenes only. Do not imply that an AI-created person or scene is a real beneficiary,
+          donor or event. Longer, higher-resolution videos cost the provider more per generation.
+          Short clips suit vertical feeds — 9:16 is the default. One idea per video, with one clear ask.
         </p>
         <button type="submit" className="ifund-interactive min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-60" disabled={Boolean(busy)}>
           {busy === "generate" ? "Generating video… this can take a few minutes" : "Generate video"}
@@ -382,8 +381,8 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
       </form>
       {job && ACTIVE_STATES.has(job.state) && (
         <p role="status" className="text-sm text-muted-foreground">
-          Generation in progress ({job.state.replace("_", " ")}). Keep this tab open; if the connection drops,
-          the job is saved and generating again with the same description resumes it.
+          Generation in progress ({job.state.replace("_", " ")}). Keep this tab open. If the connection drops,
+          the job is saved and resumes with the same description.
         </p>
       )}
       {job?.state === "awaiting_concierge" && (
@@ -395,8 +394,8 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
             : queueDepth <= 1
               ? " Yours is next in the queue."
               : ` There ${queueDepth - 1 === 1 ? "is 1 video" : `are ${queueDepth - 1} videos`} ahead of yours in the queue.`}{" "}
-          When it is ready, the finished video will be saved
-          to your private media library below, exactly like an upload.
+          When ready, the finished video will be saved
+          to your private media library below, like an upload.
         </p>
       )}
       {job?.state === "provider_completed" && (

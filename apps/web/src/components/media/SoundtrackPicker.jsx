@@ -146,7 +146,7 @@ export default function SoundtrackPicker({ videoMediaId, videoTitle = "this vide
       if (mounted.current) {
         setClips((current) => current.map((entry) => (entry.id === clip.id ? updated : entry)));
         setNotice(updated.shared
-          ? `“${clip.title}” is now in the shared library for every account holder.`
+          ? `“${clip.title}” is now in the shared library for all members.`
           : `“${clip.title}” is no longer shared.`);
       }
     } catch (cause) {
@@ -343,7 +343,7 @@ export default function SoundtrackPicker({ videoMediaId, videoTitle = "this vide
       <form onSubmit={generateNarration} className="space-y-3 rounded-xl border border-border p-4" aria-label="Generate narration">
         <h3 className="font-semibold">Generate a narration</h3>
         <p className="text-sm text-muted-foreground">
-          AI reads your words aloud (up to 500 characters) and the narration is attached to this video.
+          AI reads your words aloud (up to 500 characters) and attaches the narration to this video.
           It uses the same free weekly AI allowance as artwork and video generation.
         </p>
         <label className="block text-sm font-medium">What should the narration say?

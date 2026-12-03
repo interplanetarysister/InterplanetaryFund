@@ -66,14 +66,14 @@ export default function VideoSoundtrackSection() {
       <h2 className="text-xl font-semibold">Sound for your videos</h2>
       <p className="text-sm text-muted-foreground">
         Add a sound clip to a saved video — your own uploaded audio, a generated narration, or a clip
-        an administrator shared with every account holder. The clip plays with the video everywhere
-        it is watched; the video file itself keeps no sound baked in.
+        an administrator shared with all members. The clip plays with the video everywhere
+        it is watched. The video file itself keeps no sound baked in.
       </p>
       {loading ? (
         <p role="status" className="text-sm text-muted-foreground">Loading your saved videos…</p>
       ) : videos.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No saved videos yet. Generate one in the Generator tab or upload one in the Editor tab — it will appear here.
+          No saved videos yet. Generate one in the Generator tab or upload one in the Editor tab. It will appear here.
         </p>
       ) : (
         <>

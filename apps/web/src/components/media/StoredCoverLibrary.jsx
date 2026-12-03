@@ -47,13 +47,13 @@ export default function StoredCoverLibrary(){
  return <section className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-label="Stored public covers">
   <div>
    <h2 className="text-xl font-semibold">Saved public covers</h2>
-   <p className="mt-2 text-sm text-muted-foreground">These are public campaign-cover images you uploaded to iFund and can access from other devices. They are separate from your private media files. A cover still used by a campaign cannot be deleted until you remove or replace it there.</p>
+   <p className="mt-2 text-sm text-muted-foreground">These are public campaign-cover images you uploaded to iFund, accessible from other devices. They are separate from your private media files. A cover still used by a campaign cannot be deleted until you remove or replace it there.</p>
   </div>
   <button type="button" className={button} disabled={loading||busy} onClick={()=>void load(offset)}>Refresh covers</button>
   {loading&&<p role="status">Loading saved covers…</p>}
   {error&&<p role="alert" className="text-sm text-red-500">{error}</p>}
   {notice&&<p role="status" className="text-sm">{notice}</p>}
-  {!loading&&!error&&items.length===0&&<p className="text-sm text-muted-foreground">No registered cover uploads on this page. Older legacy images may not appear until a verified storage migration is completed.</p>}
+  {!loading&&!error&&items.length===0&&<p className="text-sm text-muted-foreground">No registered cover uploads on this page. Older legacy images may not appear until a verified storage migration is complete.</p>}
   <ul className="grid gap-3 sm:grid-cols-2">
    {items.map(row=><li key={row.url} className="space-y-3 rounded-xl border border-border p-3">
     <img src={row.url} alt="Stored campaign cover" loading="lazy" className="aspect-video w-full rounded-lg object-cover"/>

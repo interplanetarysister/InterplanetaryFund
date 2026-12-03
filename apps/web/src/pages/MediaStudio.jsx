@@ -268,7 +268,7 @@ export default function MediaStudio() {
       setLinkUrl("");
       setNotice(found.type === "direct"
         ? "Video link added — it plays here from its public link."
-        : `${found.provider} video added for preview. It plays from ${found.provider}; frame stills and graded export need an uploaded file.`);
+        : `${found.provider} video added for preview. It plays from ${found.provider}. Frame stills and graded export need an uploaded file.`);
     } catch (cause) {
       setError(cause?.message || "That video link could not be added.");
     } finally {
@@ -432,10 +432,10 @@ export default function MediaStudio() {
     try {
       if (!video || !video.videoWidth) throw new Error("Load a video and let it play a frame before exporting it.");
       if (!Number.isFinite(video.duration) || video.duration <= 0) throw new Error("This video has no playable length to export.");
-      if (video.duration > 120) throw new Error("Clips longer than 2 minutes cannot be exported in the browser — download a frame still or the original file instead.");
-      if (typeof MediaRecorder === "undefined") throw new Error("This browser cannot record a graded video — download a frame still instead.");
+      if (video.duration > 120) throw new Error("Clips longer than 2 minutes cannot be exported in the browser. Download a frame still or the original file instead.");
+      if (typeof MediaRecorder === "undefined") throw new Error("This browser cannot record a graded video. Download a frame still instead.");
       const mimeType = pickRecorderMimeType(MediaRecorder.isTypeSupported?.bind(MediaRecorder));
-      if (!mimeType) throw new Error("This browser cannot record a graded video — download a frame still instead.");
+      if (!mimeType) throw new Error("This browser cannot record a graded video. Download a frame still instead.");
       const [widthRatio, heightRatio] = frame.aspect.split("/").map(Number);
       const width = 1080;
       const height = Math.round((width * heightRatio) / widthRatio);
@@ -443,7 +443,7 @@ export default function MediaStudio() {
       canvas.width = width;
       canvas.height = height;
       const context = canvas.getContext("2d");
-      if (!context || !("filter" in context)) throw new Error("This browser cannot bake the viewing settings into a video — download a frame still instead.");
+      if (!context || !("filter" in context)) throw new Error("This browser cannot bake the viewing settings into a video. Download a frame still instead.");
       context.filter = filter;
       const stream = canvas.captureStream(30);
       // Route the clip's sound into the recording. A media element can
@@ -482,7 +482,7 @@ export default function MediaStudio() {
         // A natural end also pauses the element — only a real mid-clip
         // pause is an export failure.
         if (video.ended) return;
-        exportError = new Error("The export stopped because the video was paused — press play and export again from the start.");
+        exportError = new Error("The export stopped because the video was paused. Press play and export again from the start.");
         stopRecording();
       };
       const onEnded = () => stopRecording();
@@ -512,7 +512,7 @@ export default function MediaStudio() {
       }
       if (exportError) throw exportError;
       const blob = new Blob(chunks, { type: "video/webm" });
-      if (!blob.size) throw new Error("The graded video came out empty — download a frame still instead.");
+      if (!blob.size) throw new Error("The graded video came out empty. Download a frame still instead.");
       downloadBlob(blob, gradedExportFilename(frameId));
       setNotice(`Graded video downloaded at ${frameId} with the current viewing settings applied. The original file is unchanged.`);
     } catch (cause) {
@@ -683,7 +683,7 @@ export default function MediaStudio() {
         engine.sources.push(source);
         loaded += 1;
       }
-      if (!loaded) throw new Error("Add at least one audio file — a voice, music, or effects track — before playing the mix.");
+      if (!loaded) throw new Error("Add at least one audio file — voice, music, or effects — before playing the mix.");
       engine.panner.pan.value = balance;
       applyGains(gains, engine, mutedOverride ?? muted, soloedOverride ?? soloed);
       setPlaying(true);
@@ -802,7 +802,7 @@ export default function MediaStudio() {
     setBusy("export-mix"); setError(""); setNotice("");
     try {
       const loaded = AUDIO_LAYERS.filter((layer) => tracks[layer.id]);
-      if (!loaded.length) throw new Error("Add at least one audio file — a voice, music, or effects track — before exporting the mix.");
+      if (!loaded.length) throw new Error("Add at least one audio file — voice, music, or effects — before exporting the mix.");
       const sampleRate = 44100;
       const buffers = {};
       for (const layer of loaded) buffers[layer.id] = await decodeTrack(tracks[layer.id]);
@@ -810,7 +810,7 @@ export default function MediaStudio() {
       if (!duration || !Number.isFinite(duration)) throw new Error("The mix has no playable length to export.");
       if (duration > 600) throw new Error("Mixes longer than 10 minutes cannot be exported in the browser.");
       const OfflineClass = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-      if (!OfflineClass) throw new Error("This browser cannot render a mix file — play the mix here instead.");
+      if (!OfflineClass) throw new Error("This browser cannot render a mix file. Play the mix here instead.");
       const offline = new OfflineClass(2, Math.ceil(sampleRate * duration), sampleRate);
       const master = offline.createGain();
       const panner = offline.createStereoPanner();
@@ -844,7 +844,7 @@ export default function MediaStudio() {
         sampleRate,
       });
       downloadBlob(new Blob([bytes], { type: "audio/wav" }), "ifund-mix.wav");
-      setNotice("Mix downloaded as a WAV file with the current levels, balance and voice clarity applied. The live mix is unchanged.");
+      setNotice("Mix downloaded as a WAV file with the current levels, balance, and voice clarity applied. The live mix is unchanged.");
     } catch (cause) {
       setError(cause?.message || "The mix could not be exported.");
     } finally {
@@ -940,9 +940,9 @@ export default function MediaStudio() {
         <p className="text-xs font-semibold uppercase tracking-widest text-cyan-600">IFund Creative Studio</p>
         <h1 className="text-3xl font-bold">Media Studio</h1>
         <p className="text-sm text-muted-foreground">
-          Make images, video and audio for social posts, campaigns and marketing materials — in one place.
+          Make images, video, and audio for social posts, campaigns, and marketing — in one place.
           Generate artwork, frame it in the Editor, mix audio for your clips, and share the finished item.
-          Nothing here invents an audience result: checks show only your real files and settings.
+          Nothing here invents an audience result. Checks show only your real files and settings.
         </p>
       </header>
 
@@ -992,8 +992,8 @@ export default function MediaStudio() {
             </div>
             <div className={hazardStripe} style={hazardStyle} aria-hidden="true" />
             <p className="text-sm text-slate-300">
-              The crash-test look stays: this is the bench where media gets checked before it goes out.
-              Everything on this bench shows your real file and your real settings — no audience scores,
+              This bench is where media gets checked before it goes out.
+              Everything here shows your real file and your real settings — no audience scores,
               no invented reach, no test characters.
             </p>
 
@@ -1035,15 +1035,15 @@ export default function MediaStudio() {
               </button>
             </div>
             <p className="text-xs text-slate-400">
-              YouTube and Vimeo links play here for preview; IFund public video links play directly.
-              Linked videos stay in this session and cannot be frame-stilled or graded-exported — upload the file for that.
+              YouTube and Vimeo links play here for preview. IFund public video links play directly.
+              Linked videos stay in this session and cannot be frame-stilled or graded-exported. Upload the file for that.
             </p>
 
             {!selected || selected.kind === "audio" ? (
               <p className="rounded-xl border border-dashed border-slate-600 p-5 text-sm text-slate-300">
                 {selected?.kind === "audio"
-                  ? "That item is audio. Open it in the Audio tab to mix it — the Editor works with video and images."
-                  : "No media on the bench yet. Generate artwork in the Generator tab, send it to the Editor, upload a video or image above, or import a video from a link."}
+                  ? "That item is audio. Open it in the Audio tab to mix it. The Editor works with video and images."
+                  : "No media on the bench yet. Generate artwork in the Generator tab, send it to the Editor, upload a video or image, or import a video from a link."}
               </p>
             ) : (
               <>
@@ -1054,8 +1054,8 @@ export default function MediaStudio() {
                   </div>
                   <p className="text-sm text-slate-300">
                     <span className="font-semibold text-yellow-300">Edit — {selected.name}.</span>{" "}
-                    Framing and viewing changes apply to this preview and to a downloaded frame still only;
-                    they do not change the original file. Saving is optional and never required before
+                    Framing and viewing changes apply to this preview and to a downloaded frame still only.
+                    They do not change the original file. Saving is optional — never required before
                     downloading or publishing.
                   </p>
                   <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-slate-600 px-4 py-2 font-semibold text-slate-100" onClick={focusFraming}>
@@ -1117,8 +1117,8 @@ export default function MediaStudio() {
                   <legend className="px-2 font-mono text-sm font-semibold text-yellow-300">SUBJECT IN FRAME</legend>
                   <p className="text-sm text-slate-300">
                     When the frame crops the picture, keep the subject where you put it. Pick the edge the
-                    subject sits on — the preview, the frame still and the graded video all crop to it.
-                    No tracking and no score: this is your choice, not a measurement.
+                    subject sits on. The preview, the frame still, and the graded video all crop to it.
+                    No tracking and no score — this is your choice, not a measurement.
                   </p>
                   <div className="flex flex-wrap gap-2" role="group" aria-label="Subject left, centre or right">
                     {SUBJECT_ANCHOR_X.map((option) => (
@@ -1143,8 +1143,8 @@ export default function MediaStudio() {
                 <fieldset className="space-y-4 rounded-xl border border-slate-700 p-4">
                   <legend className="px-2 font-mono text-sm font-semibold text-yellow-300">VIEWING CONTROLS — UNDER THE VIDEO, LIVE AS CHANGED</legend>
                   <p className="text-sm text-slate-300">
-                    These controls change this preview the moment you move them, and only for this moment:
-                    move a slider and the picture changes now. They do not change the original file.
+                    These controls change this preview the moment you move them.
+                    They do not change the original file.
                     A downloaded frame still keeps the current look and frame.
                   </p>
                   {[["brightness", "Brightness", 0, 200], ["contrast", "Contrast", 0, 200], ["saturation", "Colour", 0, 200], ["warmth", "Warmth (cool to warm)", -50, 50]].map(([key, label, min, max]) => (
@@ -1202,7 +1202,7 @@ export default function MediaStudio() {
                 </div>
                 {selected.kind === "video" && !selected.embed && (
                   <p className="text-xs text-slate-400">
-                    The graded video records the clip in real time with its sound, at the chosen frame and
+                    The graded video records the clip in real time with its sound, at the chosen frame,
                     with the current viewing settings baked in. Clips longer than 2 minutes cannot be
                     exported in the browser.
                   </p>
@@ -1218,9 +1218,9 @@ export default function MediaStudio() {
           <section className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-label="Audio for social posts">
             <h2 className="text-xl font-semibold">Audio for social posts</h2>
             <p className="text-sm text-muted-foreground">
-              Mix sound for the clips and posts you make here. Add up to three tracks — one voice track, one
-              music track, one effects track — and mix them in this browser with the Web Audio API. The mix
-              itself is live in this browser only: a mixed file is never claimed to be split into layers, and
+              Mix sound for the clips and posts you make here. Add up to three tracks — voice, music, and
+              effects — and mix them in this browser with the Web Audio API. The mix
+              lives in this browser only. A mixed file is never claimed to be split into layers, and
               the levels below are measured from your real mix as it plays. Download the finished mix as a WAV
               file below. Separately, sound clips — your uploaded audio, a generated narration, or a clip an
               administrator shared — can be attached to a saved video as its soundtrack in the section below.
@@ -1271,8 +1271,8 @@ export default function MediaStudio() {
             <div className="space-y-2">
               <h3 className="font-semibold">Voice clarity</h3>
               <p className="text-sm text-muted-foreground">
-                One control that helps the voice cut through the music. It lifts the part of the voice
-                people listen for — turn it up when words get lost, down when the voice sounds harsh.
+                One control to help the voice cut through the music.
+                Turn it up when words get lost, down when the voice sounds harsh.
               </p>
               <label className="block text-sm font-medium">Voice clarity: {clarity === 0 ? "Off" : clarity > 0 ? `Clearer +${clarity}` : `Softer ${clarity}`}
                 <input type="range" min={-6} max={6} step={1} value={clarity} aria-label="Voice clarity"
@@ -1281,7 +1281,7 @@ export default function MediaStudio() {
               </label>
               <label className="flex min-h-11 items-center gap-3 text-sm">
                 <input type="checkbox" checked={ducking} onChange={(e) => setDucking(e.target.checked)} />
-                Music softens under voice (the music drops while someone is speaking, and returns when they stop)
+                Music softens under voice (the music drops while someone speaks, and returns when they stop)
               </label>
             </div>
 
@@ -1346,19 +1346,19 @@ export default function MediaStudio() {
               <button type="button" className={button} disabled={!snapshotA} onClick={() => listenSnapshot("A")}>Listen to A{activeSnapshot === "A" ? " (playing)" : ""}</button>
               <button type="button" className={button} disabled={!snapshotB} onClick={() => listenSnapshot("B")}>Listen to B{activeSnapshot === "B" ? " (playing)" : ""}</button>
             </div>
-            <p className="text-xs text-muted-foreground">A/B compare: save two mixes, then switch between them while listening. Only saved mixes can be compared — nothing is guessed. The downloaded WAV uses the current levels, balance and voice clarity; music-softening under voice is live playback only and is not baked into the file.</p>
+            <p className="text-xs text-muted-foreground">A/B compare: save two mixes, then switch between them while listening. Only saved mixes can be compared — nothing is guessed. The downloaded WAV uses the current levels, balance, and voice clarity. Music-softening under voice is live playback only and is not baked into the file.</p>
 
             <div className="space-y-2">
               <h3 className="font-semibold">Sound check — measured live from your mix</h3>
               <canvas ref={spectrumRef} width={640} height={120} className="w-full rounded-xl border border-border" aria-label="Live sound spectrum of the playing mix" />
               <p className="text-sm" role="status">
-                {playing ? `${mixCheck.level}: ${mixCheck.note}` : "Press Play mix to measure the sound. The spectrum and level above come from the audio actually playing — not from a stored score."}
+                {playing ? `${mixCheck.level}: ${mixCheck.note}` : "Press Play mix to measure the sound. The spectrum and level come from the audio actually playing — not from a stored score."}
               </p>
             </div>
 
             <div className="space-y-3 rounded-xl border border-border p-4">
               <h3 className="font-semibold">Tone check (made in your browser)</h3>
-              <p className="text-sm text-muted-foreground">Test tones for checking headphones and speakers before you share a clip. They are generated here by the Web Audio API — no audio file is downloaded or claimed as mastered.</p>
+              <p className="text-sm text-muted-foreground">Test tones for checking headphones and speakers before you share a clip. They are generated here by the Web Audio API. No audio file is downloaded or claimed as mastered.</p>
               <div className="flex flex-wrap gap-2">
                 {TONE_PRESETS.map((tone) => (
                   <button key={tone.id} type="button" onClick={() => { hapticSelect(); setToneId(tone.id); }} aria-pressed={toneId === tone.id}
@@ -1390,9 +1390,8 @@ export default function MediaStudio() {
           <section className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-label="Studio library">
             <h2 className="text-xl font-semibold">Library</h2>
             <p className="text-sm text-muted-foreground">
-              Locally edited items remain on this device. For persistent, private image, audio and video storage,
-              use the saved media section above. Deleting a local item does not delete a previously
-              stored cover image or cloud file; use the separate permanent deletion controls.
+              Locally edited items stay on this device. For persistent, private image, audio, and video storage,
+              use the saved media section above. Deleting a local item does not delete a stored cover image or cloud file. Use the separate permanent deletion controls.
             </p>
             <label className="ifund-interactive inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-border px-4 font-semibold">
               Upload media
@@ -1458,7 +1457,7 @@ export default function MediaStudio() {
             <p className="text-sm text-muted-foreground">
               Share the finished item to IFund Social. The social composer publishes text, so a saved cover
               link travels as a link in your post. Video and audio cannot be attached to an IFund Social post
-              yet — download the file and share it where that platform accepts uploads.
+              yet. Download the file and share it where that platform accepts uploads.
             </p>
             {items.length === 0 ? (
               <p className="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">

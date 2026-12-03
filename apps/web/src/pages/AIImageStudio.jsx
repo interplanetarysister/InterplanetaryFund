@@ -88,8 +88,8 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       setExactCaption(result.caption.slice(0, 100));
       invalidateArtwork();
       setMessage(result.source === "fallback"
-        ? "AI wording was not usable, so your campaign title was filled in instead. Edit it freely — only the exact text in the box is ever printed."
-        : "AI drafted the wording in the box. Every suggestion is checked for real words and public-facing wording. Review it, edit anything, and keep only words you approve.");
+        ? "AI wording was not usable, so your campaign title was filled in instead. Edit it freely. Only the exact text in the box is ever printed."
+        : "AI drafted the wording in the box. Every suggestion is checked for real words and public-facing wording. Review it and keep only words you approve.");
     } catch (cause) {
       if (mounted.current) setError(cause?.message || "Caption suggestions are currently unavailable.");
     } finally {
@@ -168,13 +168,13 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
         setLibrarySaved(true);
         setLibrarySaveError("");
         setMessage(improve
-          ? "The selected image was improved with AI and the improved version was saved to your media library. The original file was not stored by this action."
-          : "Artwork generated and saved to your media library. Review it; use Save to IFund cover storage only if you also want a public cover link.");
+          ? "The selected image was improved with AI and saved to your media library. The original file was not stored."
+          : "Artwork generated and saved to your media library. Use Save to IFund cover storage only if you also want a public cover link.");
       } catch (cause) {
         if (!mounted.current) return;
         setLibrarySaveError(cause?.message || "This image could not be saved to your media library automatically.");
         setMessage(improve
-          ? "The selected image was improved with AI. It could not be saved to your media library automatically — use Save to IFund cover storage to keep it. The original file was not stored by this action."
+          ? "The selected image was improved with AI. It could not be saved to your media library automatically — use Save to IFund cover storage to keep it. The original file was not stored."
           : "Artwork generated. It could not be saved to your media library automatically — use Save to IFund cover storage to keep it.");
       }
       // Generation itself succeeded (auto-save is a separate best-effort
@@ -215,7 +215,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
     if (!savedUrl) return;
     try {
       await navigator.clipboard.writeText(savedUrl);
-      setMessage("Cover link copied. Paste it into the campaign cover field and save your campaign draft.");
+      setMessage("Cover link copied. Paste it into the campaign cover field and save your draft.");
       hapticSuccess();
     } catch { hapticWarn(); setError("Copy is unavailable. Select and copy the saved cover link below."); }
   }
@@ -226,8 +226,8 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       <p className="text-xs font-semibold uppercase tracking-widest text-cyan-600">IFund Campaign Studio</p>
       <h1 className="text-3xl font-bold">AI Image Studio</h1>
       <p className="text-sm text-muted-foreground">
-        Create original illustrated campaign artwork or improve your own image with Cloudflare Workers AI.
-        Eligible verified members can generate artwork during a 24-hour signup trial and earned 24-hour referral extensions. All requests remain subject to the shared provider budget, 10-second pacing, and service availability. Nothing is purchased or published automatically.
+        Create original illustrated campaign artwork, or improve your own image, with Cloudflare Workers AI.
+        Eligible verified members can generate artwork during a 24-hour signup trial, plus earned 24-hour referral extensions. All requests are subject to the shared provider budget, 10-second pacing, and service availability. Nothing is purchased or published automatically.
       </p>
       {access&&<p role="status" className="text-sm text-muted-foreground">Membership: {access.entitled?"Eligible":"Not currently eligible"}{access.trial_enabled&&access.trial_expires_at?" · Trial through "+new Date(access.trial_expires_at).toLocaleString():""}{access.ai_creations_limit===50?" · Paid AI creations: "+access.ai_creations_remaining+" of 50 left this billing cycle":""}{!access.trial_enabled?" · Signup trial not activated on this deployment":""}. Referral hours remain available only when verified and activated.</p>}
     </header>
@@ -251,7 +251,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       </label>
       <section className="space-y-3 rounded-xl border border-border p-4" aria-label="Exact caption text">
         <h3 className="font-semibold">Words on the illustration (optional)</h3>
-        <p className="text-sm text-muted-foreground">Images are generated with no text requested, and every image is checked for stray lettering before you see it — if misspelled words appear, the image is refused and you can try again. iFund adds the wording afterward so it is spelled exactly as approved: type your own words, use your title, or let AI draft a suggestion. AI suggestions are checked to contain only real words and to follow the same public-facing rules as campaign copy — then you review and approve the exact text before anything is printed.</p>
+        <p className="text-sm text-muted-foreground">Images are generated with no text requested. Every image is checked for stray lettering before you see it — if misspelled words appear, the image is refused and you can try again. iFund adds the wording afterward, spelled exactly as approved. Type your own words, use your title, or let AI draft a suggestion. AI suggestions are checked for real words and public-facing wording. You review and approve the exact text before anything is printed.</p>
         <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={Boolean(busy)} onClick={()=>{setExactCaption(title.slice(0,100));invalidateArtwork();}}>Use title exactly</button>
           <button type="button" className={button} disabled={Boolean(busy)} onClick={suggestCaptionWording}>{busy === "caption" ? "Asking AI…" : "Suggest wording with AI"}</button>
           <button type="button" className={button} disabled={Boolean(busy)} onClick={()=>{setExactCaption("");invalidateArtwork();}}>No words</button></div>
@@ -259,11 +259,11 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
           <input className={field} maxLength={100} spellCheck={true} value={exactCaption} disabled={Boolean(busy)}
             onChange={e=>{setExactCaption(e.target.value);invalidateArtwork();}} placeholder="Your wording, spelled exactly as approved" />
         </label>
-        <p className="text-xs text-muted-foreground">The text is rendered locally using a regular font; the printed spelling is always the exact text in the box, whoever drafted it. Any unexpected letters in the background artwork must be reviewed before use.</p>
+        <p className="text-xs text-muted-foreground">The text is rendered locally in a regular font. The printed spelling is always the exact text in the box, whoever drafted it. Review any unexpected letters in the background artwork before use.</p>
       </section>
       <section className="space-y-3 rounded-xl border border-border p-4" aria-label="Optional image improvement">
         <h3 className="font-semibold">Improve an image you already have (optional)</h3>
-        <p className="text-xs text-muted-foreground">Choose a JPG, PNG, WebP or AVIF image up to 5 MB. The file is resized locally to a 480-pixel maximum and stripped of image metadata before submission to Cloudflare's image model. Do not submit confidential documents or images without permission.</p>
+        <p className="text-xs text-muted-foreground">Choose a JPG, PNG, WebP, or AVIF image up to 5 MB. It is resized locally to 480 pixels maximum and stripped of metadata before going to Cloudflare's image model. Do not submit confidential documents or images without permission.</p>
         <label className="block text-sm font-medium">Choose reference image
           <input className="mt-2 w-full rounded-xl border border-input bg-background p-3 text-sm"
             type="file" accept="image/jpeg,image/png,image/webp,image/avif" disabled={Boolean(busy)}
@@ -290,7 +290,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
           {busy === "improve" ? "Improving illustration…" : "Improve selected image with AI"}
         </button>
       </section>
-      <p className="text-xs text-muted-foreground">Use illustrative imagery only; do not imply that an AI-created person or scene is a real beneficiary, donor or event.</p>
+      <p className="text-xs text-muted-foreground">Use illustrative imagery only. Do not imply an AI-created person or scene is a real beneficiary, donor, or event.</p>
       <button type="submit" className="ifund-interactive min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-60" disabled={Boolean(busy)}>
         {busy === "generate" ? "Generating artwork…" : "Generate original artwork"}
       </button>
@@ -320,7 +320,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
           <button type="button" className={button} onClick={copy}>Copy cover link</button>
           <Link to="/create" className={button}>Open campaign editor</Link>
         </div>
-        <p className="text-xs text-muted-foreground">In the campaign editor, paste this link into the cover URL field and save or publish your campaign to attach it.</p>
+        <p className="text-xs text-muted-foreground">In the campaign editor, paste this link into the cover URL field and save or publish to attach it.</p>
       </div>}
     </section>}
   </main>;
