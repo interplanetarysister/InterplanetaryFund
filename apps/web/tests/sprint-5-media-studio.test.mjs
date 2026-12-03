@@ -101,7 +101,7 @@ test("Generator reuses the existing image studio and states video generation hon
   assert.match(page, /<AIVideoStudio/);
   const video = read("src/pages/AIVideoStudio.jsx");
   assert.match(video, /Video generation is turned off on this deployment/);
-  assert.match(video, /does not pretend to generate a video/);
+  assert.match(video, /will not pretend to generate a video/);
   assert.match(video, /\/api\/ai\/videos\/status/);
   assert.match(video, /\/api\/ai\/videos\/generate/);
   // No second image generator may be built inside the Studio.
@@ -183,7 +183,7 @@ test("Library shows real Studio items with an honest empty state; Publish links 
   // The previous session-only warning was replaced by a persistent owner-scoped R2 library.
   assert.match(page, /<PrivateMediaLibrary/);
   assert.match(page, /<StoredCoverLibrary/);
-  assert.match(page, /Deleting a local item does not delete a previously/);
+  assert.match(page, /Deleting a local item does not delete a stored cover image/);
   const cloud=read("src/components/media/PrivateMediaLibrary.jsx");
   assert.match(cloud, /uploadMyMedia/);
   assert.match(cloud, /deleteMyMedia/);

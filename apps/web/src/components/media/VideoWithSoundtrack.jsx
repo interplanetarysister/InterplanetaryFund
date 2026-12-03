@@ -33,7 +33,7 @@ export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className 
         audioUrlRef.current = url;
         setAudioUrl(url);
       } catch {
-        if (alive) setAudioError("The sound clip could not be loaded — the video plays without sound.");
+        if (alive) setAudioError("The sound clip could not be loaded. The video plays without sound.");
       }
     })();
     return () => {
@@ -90,7 +90,7 @@ export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className 
         <p className="mt-2 text-xs text-muted-foreground" role="status">
           Playing with sound: {soundtrack.clip?.title || "sound clip"}
           {soundtrack.clip?.layer ? ` (${soundtrack.clip.layer})` : ""}.
-          The clip plays with the video here; the video file itself has no sound baked in.
+          The clip plays with the video here. The video file itself has no sound baked in.
         </p>
       ) : audioError ? (
         <p className="mt-2 text-xs text-amber-600" role="status">{audioError}</p>

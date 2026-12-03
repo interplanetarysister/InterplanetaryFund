@@ -50,7 +50,7 @@ test("soundtrack picker covers upload, narration, shared library, and admin shar
   assert.match(picker, /Share with all members/);
   assert.match(picker, /isAdmin && \(/);
   const player = read("../src/components/media/VideoWithSoundtrack.jsx");
-  assert.match(player, /The clip plays with the video here; the video file itself has no sound baked in/);
+  assert.match(player, /The clip plays with the video here\. The video file itself has no sound baked in/);
   assert.match(player, /onPlay=\{onPlay\}/);
   assert.match(player, /onSeeking=\{syncAudioToVideo\}/);
   assert.match(player, /audio\.loop = clipLoops\(soundtrack\?\.clip\?\.layer\)/);

@@ -40,7 +40,7 @@ test("Editor tab: an explicit Edit state plus a Save that never hides", () => {
   const page = read("src/pages/MediaStudio.jsx");
   // The edit surface is named as Edit, not just sliders.
   assert.match(page, /Edit — \{selected\.name\}\./);
-  assert.match(page, /they do not change the original file/);
+  assert.match(page, /They do not change the original file/);
   // Save is shown for every loaded image, including one already saved.
   // (Scoped to the Editor panel: the Publish panel still branches on
   // savedUrl to decide which share controls to show, which is fine —

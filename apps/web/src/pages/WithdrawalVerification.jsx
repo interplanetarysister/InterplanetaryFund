@@ -99,7 +99,7 @@ function WithdrawalBalancePanel({ authUser }) {
       setAttest(false);
       await refresh();
       assertOwnerCurrent();
-      setNotice("Your verified IFund account email is now the PayPal payout recipient. PayPal will require any provider-side account verification before funds can settle.");
+      setNotice("Your verified IFund account email is now the PayPal payout recipient. PayPal handles any provider-side verification before funds can settle.");
     }catch(cause){if(ownerIsCurrent())setError(cause.message||"Unable to connect the payout destination.");}
     finally{if(ownerIsCurrent())setBusy(false);}
   }
@@ -157,7 +157,7 @@ function WithdrawalBalancePanel({ authUser }) {
     <h2 className="text-xl font-bold">Step 3: Verified available funds</h2>
     <p className="text-sm text-muted-foreground">
       A completed donation is not automatically cleared for payout. Only provider-cleared,
-      unreversed live funds are eligible. A withdrawal request reserves funds for review;
+      unreversed live funds qualify. A withdrawal request reserves funds for review;
       it does not send a PayPal payout.
     </p>
     {state.phase==="loading"&&<p role="status">Checking provider-cleared balances and existing holds…</p>}
@@ -167,7 +167,7 @@ function WithdrawalBalancePanel({ authUser }) {
         <h3 className="font-bold">PayPal payout destination</h3>
         {state.destination?.payouts_enabled ? <>
           <p className="text-sm">Recipient: <strong>{state.destination.recipient_email}</strong></p>
-          <p className="text-xs text-muted-foreground">This is your confirmed IFund account email. PayPal controls recipient onboarding and provider-side identity verification; IFund marks a withdrawal paid only after PayPal reports SUCCESS.</p>
+          <p className="text-xs text-muted-foreground">This is your confirmed IFund account email. PayPal controls recipient onboarding and identity verification. IFund marks a withdrawal paid only after PayPal reports SUCCESS.</p>
           <button type="button" disabled={busy} onClick={disconnectDestination}
             className="min-h-11 rounded-lg border border-border px-4 font-semibold disabled:opacity-40">
             Disconnect payout destination
@@ -212,7 +212,7 @@ function WithdrawalBalancePanel({ authUser }) {
         ?"border-cyan-500/40 bg-cyan-500/10"
         :"border-amber-500/40 bg-amber-500/10")}>
         Refund-adjusted balances and atomic reserve/release accounting are enabled. New withdrawal
-        execution remains closed until PayPal Payouts authorization and a verified owner payout
+        execution stays closed until PayPal Payouts authorization and a verified owner payout
         destination are both confirmed. {state.readinessReason}
       </p>
       {state.requests.length>0&&<section aria-label="My withdrawal requests" className="space-y-3">
@@ -350,9 +350,9 @@ function WithdrawalMfaGate({ authUser }) {
     <h2 className="text-xl font-semibold">Step 2: Two-factor authentication</h2>
     <p className="text-sm text-muted-foreground">
       An authenticator code is required for withdrawals, not to register or
-      create campaigns. A verified second factor does not by itself authorize
-      a payout; financial identity, ownership and available balance must also
-      be confirmed by the payment service.
+      create campaigns. A verified second factor alone does not authorize
+      a payout. The payment service must also confirm financial identity,
+      ownership, and available balance.
     </p>
     {state === "loading" && <p role="status">Checking authenticator security…</p>}
     {state === "error" && <p role="alert">The authenticator service is unavailable. Withdrawals remain blocked.</p>}
@@ -361,7 +361,7 @@ function WithdrawalMfaGate({ authUser }) {
       {busy ? "Preparing…" : "Set up authenticator for first withdrawal"}
     </button>}
     {state === "confirm-enrollment" && enrollment && <div className="space-y-3">
-      <p className="text-sm">In your authenticator app, scan this QR code or add a time-based (TOTP) account using the setup key below. Enable automatic date and time on your device.</p>
+      <p className="text-sm">In your authenticator app, scan this QR code or add a time-based (TOTP) account with the setup key below. Turn on automatic date and time on your device.</p>
       {enrollment.qr && !qrFailed ?
         <img className="h-64 w-64 max-w-full object-contain bg-white p-4 [image-rendering:pixelated]" src={enrollment.qr} onError={() => setQrFailed(true)} alt="Authenticator enrollment QR code"/> : <p role="status">QR image unavailable. Use the manual setup key below.</p>}
       <p className="text-sm font-semibold">Manual setup key (not the six-digit code)</p>
@@ -369,7 +369,7 @@ function WithdrawalMfaGate({ authUser }) {
       <button type="button" disabled={busy} onClick={copySetupKey} className="min-h-11 rounded-lg border px-4">Copy setup key</button>
       {copyNotice && <p role="status">{copyNotice}</p>}
       <button type="button" disabled={busy} onClick={restartEnrollment} className="min-h-11 rounded-lg border px-4">Restart incomplete setup</button>
-      <p className="text-sm">Keep this key private. Enter the current six-digit code displayed by your authenticator app below.</p>
+      <p className="text-sm">Keep this key private. Enter the six-digit code your authenticator app shows below.</p>
     </div>}
     {(state === "confirm-enrollment" || state === "challenge") && <form onSubmit={verifyCode} className="space-y-3">
       <label className="block text-sm font-medium">Six-digit code from your authenticator
@@ -398,8 +398,8 @@ export default function WithdrawalVerification() {
       <p className="text-sm font-semibold uppercase tracking-widest text-cyan-500">Financial security</p>
       <h1 className="font-display text-3xl font-bold">Verify before your first withdrawal</h1>
       <p className="text-muted-foreground">
-        Registration and content creation require an email account but not
-        two-factor authentication. MFA is only requested when you begin your
+        Registration and content creation need an email account, not
+        two-factor authentication. MFA is only requested at your
         first withdrawal. Provider-cleared funds and payout review are separate.
       </p>
     </header>
@@ -408,8 +408,8 @@ export default function WithdrawalVerification() {
     {state.phase === "ready" && !payoutIdentity(state.user) && <section className="space-y-4 rounded-2xl border border-border bg-card p-6">
       <h2 className="text-xl font-semibold">Step 1: Confirm your email account</h2>
       <p className="text-sm text-muted-foreground">
-        Guests can browse freely. Sign up using an email account before creating
-        content or requesting a withdrawal. If you have already registered,
+        Guests can browse freely. Sign up with an email account before creating
+        content or requesting a withdrawal. If you already registered,
         confirm your email address and sign in.
       </p>
       <Link className="inline-flex min-h-11 items-center rounded-xl bg-cyan-600 px-5 py-3 font-semibold text-white"

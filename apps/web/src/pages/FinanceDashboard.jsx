@@ -52,7 +52,7 @@ export default function FinanceDashboard() {
   return <main className="mx-auto max-w-5xl space-y-7 px-4 py-8 sm:px-8">
     <header>
       <h1 className="text-3xl font-bold">Financial center</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Your verified campaign receipts, owner fundraising and financial records in one place. Sandbox and pending payments are excluded. Withdrawal availability depends on verified account eligibility, cleared funds, and provider confirmation.</p>
+      <p className="mt-2 text-sm text-muted-foreground">Your verified receipts, fundraising, and financial records in one place. Sandbox and pending payments are excluded. Withdrawals depend on verified eligibility, cleared funds, and provider confirmation.</p>
       <nav aria-label="Financial center sections" className="mt-4 flex flex-wrap gap-2 text-sm">
         <a href="#campaign-finances" className="rounded-xl border border-border px-4 py-3 font-semibold">Campaign finances</a>
         <a href="#giving-receipts" className="rounded-xl border border-border px-4 py-3 font-semibold">My giving</a>
@@ -74,12 +74,12 @@ export default function FinanceDashboard() {
       <section id="campaign-finances" className="ifund-chart-card" aria-label="Owner verified campaign funding distribution">
         <p className="ifund-chart-eyebrow">AG Charts Community · verified captured donations only</p>
         <h2>Fundraising by your campaigns</h2>
-        {state.owned.length===0 ? <p className="text-sm text-muted-foreground">No owned campaign funds to chart.</p> : <>
+        {state.owned.length===0 ? <p className="text-sm text-muted-foreground">No campaign funds to chart.</p> : <>
           <DonutChart data={state.owned
             .filter(row=>Number.isSafeInteger(Number(row.raised_cents)) && Number(row.raised_cents)>0)
             .map(row=>({name:row.campaign_title||"Campaign",value:Number(row.raised_cents),label:cents(row.raised_cents)}))}
             title="Verified campaign donations by owned campaign" valueText={cents(totalRaised)+" verified received"} />
-          <p className="text-sm text-muted-foreground">Verified received amounts are in cents from the owner finance RPC; sandbox test payments, unverified pledges and platform support are excluded.</p>
+          <p className="text-sm text-muted-foreground">Amounts are verified received funds. Sandbox payments, unverified pledges, and platform support are excluded.</p>
           <FinanceDataGrid rows={state.owned} label="Owner campaigns sorted by verified captures"
             columns={[{field:"campaign_title",headerName:"Campaign",minWidth:230},
               {field:"campaign_status",headerName:"Status",minWidth:130},
@@ -89,7 +89,7 @@ export default function FinanceDashboard() {
       </section>
       <section className="rounded-2xl border border-border bg-card p-5">
         <h2 className="text-xl font-semibold">Campaign fundraising</h2>
-        {state.owned.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">You have no owned campaigns with financial records to display.</p> :
+        {state.owned.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No owned campaigns with financial records yet.</p> :
           <div className="mt-3 space-y-3">{state.owned.map(c => <div key={c.campaign_id} className="flex flex-wrap justify-between gap-3 border-b border-border py-3">
             <div><Link className="font-medium underline" to={"/campaign/"+c.campaign_id}>{c.campaign_title}</Link>
               <p className="text-xs text-muted-foreground">{c.campaign_status} · {c.captured_payments} verified payments</p></div>
@@ -102,15 +102,15 @@ export default function FinanceDashboard() {
               </button>
             </div>
             {docsForCampaign===c.campaign_id&&<div className="w-full">
-              <p className="mb-2 text-xs text-muted-foreground">Owner-submitted reference documents are not financial transaction receipts and never alter verified balances.</p>
+              <p className="mb-2 text-xs text-muted-foreground">Reference documents are not receipts and never change verified balances.</p>
               <AgentDocumentReferences campaignId={c.campaign_id}/>
             </div>}
           </div>)}</div>}
       </section>
       <section id="giving-receipts" className="rounded-2xl border border-border bg-card p-5">
         <h2 className="text-xl font-semibold">Your donation receipts</h2>
-        <p className="mt-1 text-xs text-muted-foreground">Provider-verified refunds remain visible for your records, but are excluded from active giving and campaign totals.</p>
-        {state.donated.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No verified captured donations recorded for your account.</p> :
+        <p className="mt-1 text-xs text-muted-foreground">Provider-verified refunds stay visible for your records, but are excluded from giving and campaign totals.</p>
+        {state.donated.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No verified donations recorded for your account.</p> :
           <div className="mt-3 space-y-3">{state.donated.map(r => <div key={r.donation_id} className="flex flex-wrap justify-between gap-3 border-b border-border py-3">
             <div><Link to={"/campaign/"+r.campaign_id} className="underline">{r.campaign_title}</Link>
               <p className="text-xs text-muted-foreground">{r.receipt_status==="refunded"?"Refunded / reversed":"Captured"} · {new Date(r.captured_at).toLocaleDateString()}</p></div>
