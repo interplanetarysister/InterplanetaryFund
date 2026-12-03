@@ -8,22 +8,26 @@ const read=path=>readFileSync(new URL(path,import.meta.url),"utf8");
 
 test("request categories cover money and nonfinancial human needs without fake USD values",()=>{
  const ids=SUPPORT_NEEDS.map(item=>item.id);
- assert.deepEqual(ids,["unspecified","money","transport","essentials","home","care","people","skills","equipment","learning","community","other"]);
+ assert.deepEqual(ids,["money","crypto","investment","financial_help",
+   "encouragement","social_outreach","networking","professional_resources","people","skills",
+   "vehicle","toiletries","furniture","groceries","clothing","equipment","essentials","home","care","learning","community","other","unspecified"]);
  assert.ok(SUPPORT_NEEDS.every(item=>item.label&&item.examples));
- assert.equal(supportNeed("transport").cash,undefined);
+ // Legacy "transport" resolves to its replacement "vehicle".
+ assert.equal(supportNeed("transport").id,"vehicle");
+ assert.equal(supportNeed("transport").cash,false);
  assert.equal(supportNeed("money").cash,true);
  assert.equal(missionGoalTypeForSupport("essentials"),"emergency");
  assert.equal(missionGoalTypeForSupport("learning"),"education");
  const setup=campaignSetupPayload({writing_brief:{details:"Help a child",support_type:"transport"}});
- assert.equal(setup.ai_profile.writing_brief.support_type,"transport");
- assert.equal(campaignSetupPayload(setup,0).ai_profile.writing_brief.support_type,"transport");
+ assert.equal(setup.ai_profile.writing_brief.support_type,"vehicle");
+ assert.equal(campaignSetupPayload(setup,0).ai_profile.writing_brief.support_type,"vehicle");
  assert.equal(campaignSetupPayload({cover_image_is_ai:true,writing_brief:{support_type:"transport"}}).cover_image_is_ai,true);
  assert.equal(campaignSetupPayload({cover_image_is_ai:false}).cover_image_is_ai,false);
  assert.equal(campaignSetupPayload({writing_brief:{support_type:"INVALID"}}).ai_profile.writing_brief.support_type,"unspecified");
  assert.equal(missionSupportSummary("unspecified"),"");
  assert.deepEqual(missionSupportFields("unspecified"),{});
  assert.equal(missionSupportPrompt("unspecified"),"");
- assert.match(missionSupportSummary("transport"),/Vehicles and transportation/);
+ assert.match(missionSupportSummary("transport"),/A car \/ vehicle/);
 });
 test("NEXUS spoken commands only navigate to existing user-reviewed endpoints",()=>{
  assert.equal(interpretVoiceSiteCommand("open signup")?.route,"/register");
@@ -48,11 +52,11 @@ test("NEXUS can introduce goals before account creation but never claims to save
  assert.equal(goalPromptFromVoice("publish everything right now"),null);
  assert.equal(goalPromptFromVoice("my password is 1234"),null);
  const mission=read("../src/pages/WhatIfStart.jsx");
- assert.match(mission,/missionGoalTypeForSupport\(supportType\)/);
- assert.match(mission,/missionSupportFields\(supportType\)/);
- assert.match(mission,/missionSupportPrompt\(supportType\)/);
- assert.match(mission,/supportType!=="unspecified"/);
- assert.match(mission,/return "unspecified"/);
+ assert.match(mission,/missionGoalTypeForSupport\(supportTypes\)/);
+ assert.match(mission,/missionSupportFields\(supportTypes\)/);
+ assert.match(mission,/missionSupportPrompt\(supportTypes\)/);
+ assert.match(mission,/missionSupportSummary\(supportTypes\)/);
+ assert.match(mission,/return \[\]/);
  assert.doesNotMatch(mission,/summary:"Support wanted: "/);
  assert.match(mission,/money.*one kind of support/i);
 });

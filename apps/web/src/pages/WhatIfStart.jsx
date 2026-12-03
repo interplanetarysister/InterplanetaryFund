@@ -4,7 +4,7 @@ import { ArrowRight, Compass, LockKeyhole, Orbit, Sparkles, HeartHandshake } fro
 import { authClient } from "@/api/auth";
 import { createMission, exploreMission } from "@/api/missions";
 import { useAuthSession } from "@/hooks/useAuthSession";
-import { SUPPORT_NEEDS, missionGoalTypeForSupport, missionSupportFields, missionSupportPrompt, supportNeed } from "@/lib/supportNeeds.mjs";
+import { SUPPORT_TYPES_MAX, firstSupportType, groupedSupportNeeds, missionGoalTypeForSupport, missionSupportFields, missionSupportPrompt, missionSupportSummary, normalizeSupportTypes } from "@/lib/supportNeeds.mjs";
 
 const PENDING_KEY="ifund-what-if-guest-explicit-handoff-v1";
 const EXAMPLES=[
@@ -23,13 +23,20 @@ function restore(){
  }catch{return "";}
 }
 function restoreSupport(){
- try{const data=JSON.parse(sessionStorage.getItem(PENDING_KEY)||"null");return data?.version===1&&data?.support_type?supportNeed(data.support_type).id:"unspecified";}catch{return "unspecified";}
+ try{
+  const data=JSON.parse(sessionStorage.getItem(PENDING_KEY)||"null");
+  if(data?.version!==1)return [];
+  // New handoffs store the array; older ones stored a single id.
+  if(Array.isArray(data.support_types))return normalizeSupportTypes(data.support_types);
+  if(data?.support_type)return normalizeSupportTypes(data.support_type);
+  return [];
+ }catch{return [];}
 }
 export default function WhatIfStart(){
  const navigate=useNavigate();
  const location=useLocation();
  const session=useAuthSession();
- const [supportType,setSupportType]=useState(restoreSupport);
+ const [supportTypes,setSupportTypes]=useState(restoreSupport);
  const [prompt,setPrompt]=useState(()=>{
    const transferred=location.state?.prompt;
    return typeof transferred==="string"&&transferred.length<=12000&&transferred.trim()
@@ -43,10 +50,20 @@ export default function WhatIfStart(){
  const signedIn=session.status==="signed-in"&&
    session.user?.is_anonymous!==true&&Boolean(session.user?.email_confirmed_at);
  function update(value){setPrompt(value);setPreview(null);setError("");setAccountNeeded(false);}
+ function toggleSupportType(id){
+  setSupportTypes(previous=>{
+   if(id==="unspecified")return previous.includes("unspecified")?[]:["unspecified"];
+   const without=previous.filter(item=>item!=="unspecified"&&item!==id);
+   if(previous.includes(id))return without;
+   if(without.length>=SUPPORT_TYPES_MAX)return previous;
+   return [...without,id];
+  });
+  setPreview(null);setError("");setAccountNeeded(false);
+ }
  function retainExplicitly(){
   try{
    const handoff={version:1,at:Date.now(),prompt};
-   if(supportType!=="unspecified")handoff.support_type=supportType;
+   if(supportTypes.length){handoff.support_types=supportTypes;handoff.support_type=firstSupportType(supportTypes);}
    sessionStorage.setItem(PENDING_KEY,JSON.stringify(handoff));
    setHandoffWarning("Idea kept in this browser tab for sign-in. Not saved to an iFund account yet.");
   }catch{
@@ -57,7 +74,7 @@ export default function WhatIfStart(){
   if(!prompt.trim()||busy)return;
   setBusy("explore");setError("");setPreview(null);
   try{
-    const p=await exploreMission(prompt+missionSupportPrompt(supportType));
+    const p=await exploreMission(prompt+missionSupportPrompt(supportTypes));
     setPreview(p);
   }catch(cause){setError(cause.message||"The preview is unavailable. You can still save a private Mission.");}
   finally{setBusy("");}
@@ -73,7 +90,7 @@ export default function WhatIfStart(){
   try{
     const client=authClient();
     const title=prompt.trim().split(/[.!?\n]/u)[0].trim().slice(0,100);
-    const mission=await createMission(client,{prompt,title:title||"My Mission",goalType:missionGoalTypeForSupport(supportType),...missionSupportFields(supportType)});
+    const mission=await createMission(client,{prompt,title:title||"My Mission",goalType:missionGoalTypeForSupport(supportTypes),...missionSupportFields(supportTypes)});
     try{
       const raw=sessionStorage.getItem(PENDING_KEY);
       if(raw&&JSON.parse(raw)?.prompt===prompt)sessionStorage.removeItem(PENDING_KEY);
@@ -92,12 +109,24 @@ export default function WhatIfStart(){
          <label htmlFor="what-if-prompt" className="block text-sm font-medium text-white">Your idea, in your own words</label>
          <textarea id="what-if-prompt" autoFocus value={prompt} onChange={e=>update(e.target.value)} maxLength={12000} rows={5}
            className="w-full resize-y rounded-2xl border border-white/20 bg-slate-950/60 p-4 text-base leading-relaxed text-white placeholder-slate-400 outline-offset-4 focus-visible:ring-2 focus-visible:ring-cyan-400" placeholder="I want to… I need help with… What if we could…" />
-         <label htmlFor="what-if-support" className="block text-sm font-medium text-white">What kind of help would make it possible? (optional)
-           <select id="what-if-support" value={supportType} onChange={e=>{setSupportType(e.target.value);setPreview(null);}} className="mt-2 min-h-12 w-full rounded-xl border border-white/20 bg-slate-900 px-4 text-white">
-             {SUPPORT_NEEDS.map(option=><option value={option.id} key={option.id}>{option.label}</option>)}
-           </select>
-           <span className="mt-1 block text-xs font-normal text-slate-300">{supportNeed(supportType).examples}</span>
-         </label>
+         <fieldset className="space-y-3">
+           <legend className="block text-sm font-medium text-white">What kind of help would make it possible? (optional) — choose up to 3</legend>
+           {groupedSupportNeeds().map(group=>(
+             <div key={group.id}>
+               <p className="text-xs font-semibold uppercase tracking-wide text-cyan-200">{group.label}</p>
+               {group.items.map(item=>{
+                 const checked=supportTypes.includes(item.id);
+                 const atMax=supportTypes.length>=SUPPORT_TYPES_MAX&&!checked;
+                 const blockedByUnsure=item.id!=="unspecified"&&supportTypes.includes("unspecified");
+                 return <label key={item.id} className="mt-2 flex min-h-11 items-start gap-2 text-sm text-white">
+                   <input type="checkbox" checked={checked} disabled={atMax||blockedByUnsure} onChange={()=>toggleSupportType(item.id)} className="mt-1"/>
+                   <span><span className="font-medium">{item.label}</span><span className="block text-xs text-slate-300">{item.examples}</span></span>
+                 </label>;
+               })}
+             </div>
+           ))}
+           {missionSupportSummary(supportTypes)&&<p className="text-xs text-slate-300">{missionSupportSummary(supportTypes)}</p>}
+         </fieldset>
          <p className="text-xs text-slate-300">Money is only one kind of support. New Missions are private and need no fundraising goal.</p>
          <div className="flex flex-wrap items-center gap-3">
            <button type="submit" disabled={!prompt.trim()||!!busy} className="ifund-interactive inline-flex min-h-12 items-center gap-2 rounded-xl bg-cyan-400 px-5 py-3 font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:opacity-50">

@@ -5,6 +5,13 @@ import {PGlite} from '@electric-sql/pglite';
 import {buildCampaignPayload,publishReadiness} from '../apps/web/src/lib/campaignLifecycle.js';
 
 const migration=readFileSync(new URL('../supabase/migrations/20261116115043_ifund_campaign_atlas_write_grants.sql',import.meta.url),'utf8');
+// Phase 2 template/support migration: the canonical client payload now
+// includes these three columns in every insert/update, so the narrow repair
+// that makes a complete client save succeed is Atlas grants + these grants.
+// The fixture table carries the columns ungranted, matching hosted state
+// after the ADD COLUMN but before the grants.
+const templateSupport=readFileSync(new URL('../supabase/migrations/20261202230000_ifund_campaign_template_and_support.sql',import.meta.url),'utf8');
+async function repair(db){await db.exec(migration);await db.exec(templateSupport);}
 const terms=readFileSync(new URL('../supabase/migrations/20261110_ifund_current_legal_terms_sync.sql',import.meta.url),'utf8');
 const publicationGate=readFileSync(new URL('../supabase/migrations/20261113_ifund_prepublication_quality_and_agent_review.sql',import.meta.url),'utf8');
 const owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
@@ -55,6 +62,8 @@ async function fixture(){
    created_at timestamptz not null default now(),updated_at timestamptz not null default now(),
    map_opt_in boolean not null default false,public_location_label text,
    map_latitude numeric(3,1),map_longitude numeric(4,1),
+   support_types text[] not null default '{}',template_style text,
+   template_params jsonb not null default '{}',
    constraint ifund_campaigns_status_check check(status in('draft','active','paused','completed')),
    constraint ifund_publish_complete check(status<>'active' or(length(btrim(title))>0 and length(btrim(summary))>0 and length(btrim(story))>0 and goal_amount>0)),
    constraint ifund_campaigns_approximate_map_location_check check(
@@ -106,7 +115,7 @@ const denied=promise=>assert.rejects(promise,error=>error.code==='42501');
 test('actual complete client insert and update fail on hosted column grants, then succeed after the narrow repair',async()=>{
  const db=await fixture();try{
   await as(db);await denied(insert(db));await denied(update(db));
-  await db.exec('reset role');await db.exec(migration);await as(db);
+  await db.exec('reset role');await repair(db);await as(db);
   const saved=(await insert(db)).rows[0];assert.equal(saved.status,'draft');assert.equal(saved.map_opt_in,false);assert.equal(saved.map_latitude,null);
   const located=(await insert(db,optedIn)).rows[0];assert.equal(located.map_opt_in,true);assert.equal(Number(located.map_latitude),47.6);
   const placed=(await update(db,saved.id,optedIn)).rows[0];assert.equal(placed.map_opt_in,true);assert.equal(Number(placed.map_latitude),47.6);assert.equal(Number(placed.map_longitude),-122.3);
@@ -116,7 +125,7 @@ test('actual complete client insert and update fail on hosted column grants, the
 test('an explicitly accepted owner can publish a valid campaign and only public fields become anonymously readable',async()=>{
  const db=await fixture();try{
   assert.equal(publishReadiness(form).ready,true);
-  await db.exec(migration);await as(db);const saved=(await insert(db)).rows[0];
+  await repair(db);await as(db);const saved=(await insert(db)).rows[0];
   assert.equal((await update(db,saved.id,optedIn,'active')).rows[0].status,'active');
   await as(db,'','anon');assert.equal((await db.query('select title,map_opt_in from public.ifund_campaigns where id=$1',[saved.id])).rows.length,1);
   await denied(db.query('select owner_id from public.ifund_campaigns'));
@@ -126,9 +135,14 @@ test('column repair preserves owner, server metadata, anonymous and table-level 
  const db=await fixture();try{
   const policies=JSON.stringify((await db.query("select policyname,permissive,qual,with_check from pg_policies where tablename='ifund_campaigns' order by policyname")).rows);
   const constraints=JSON.stringify((await db.query("select conname,pg_get_constraintdef(oid) definition from pg_constraint where conrelid='public.ifund_campaigns'::regclass order by conname")).rows);
-  await db.exec(migration);await db.exec(migration);
+  await db.exec(migration);await db.exec(migration);await db.exec(templateSupport);
   assert.equal(JSON.stringify((await db.query("select policyname,permissive,qual,with_check from pg_policies where tablename='ifund_campaigns' order by policyname")).rows),policies);
-  assert.equal(JSON.stringify((await db.query("select conname,pg_get_constraintdef(oid) definition from pg_constraint where conrelid='public.ifund_campaigns'::regclass order by conname")).rows),constraints);
+  // The template/support repair adds no policy but adds exactly its three
+  // CHECK constraints; every pre-existing constraint must be untouched.
+  const afterConstraints=(await db.query("select conname,pg_get_constraintdef(oid) definition from pg_constraint where conrelid='public.ifund_campaigns'::regclass order by conname")).rows;
+  const addedConstraints=['ifund_campaigns_support_types_valid','ifund_campaigns_template_style_valid','ifund_campaigns_template_params_object'];
+  assert.deepEqual(afterConstraints.filter(row=>!addedConstraints.includes(row.conname)),JSON.parse(constraints));
+  assert.equal(afterConstraints.filter(row=>addedConstraints.includes(row.conname)).length,3);
   for(const column of ['owner_id','id','created_at','updated_at'])assert.equal((await db.query("select has_column_privilege('authenticated','public.ifund_campaigns',$1,'UPDATE') allowed",[column])).rows[0].allowed,false);
   assert.equal((await db.query("select has_table_privilege('authenticated','public.ifund_campaigns','UPDATE') allowed")).rows[0].allowed,false);
   await as(db,'','anon');await denied(insert(db));await denied(update(db));
@@ -144,13 +158,13 @@ for(const [name,sql] of [
  ['anonymous authenticated identity','update auth.users set is_anonymous=true where id=$1'],
 ])test(name+' remains unable to insert or publish after the grant repair',async()=>{
  const db=await fixture();try{
-  await db.exec(migration);await db.query(sql,[owner]);await as(db);
+  await repair(db);await db.query(sql,[owner]);await as(db);
   await denied(insert(db));assert.equal((await update(db,existing,form,'active')).rows.length,0);
  }finally{await db.close();}
 });
 test('approximate-map and full-story constraints remain authoritative after the grant repair',async()=>{
  const db=await fixture();try{
-  await db.exec(migration);await as(db);
+  await repair(db);await as(db);
   await assert.rejects(insert(db,{...optedIn,map_latitude:'91'}),error=>error.code==='23514');
   await assert.rejects(insert(db,{...form,story:'Too short'},owner,'active'),error=>error.code==='23514');
  }finally{await db.close();}

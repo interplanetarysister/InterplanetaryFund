@@ -1,6 +1,6 @@
 import AgentAdviceReview from "@/components/agents/AgentAdviceReview";
 import CampaignTemplatePreview from "@/components/campaigns/CampaignTemplatePreview";
-import { isTemplateCategory, isTemplateStyle, templateCategory, templateStyle } from "@/lib/campaignTemplates";
+import { GROCERY_LIST_MAX, categoryDesign, isTemplateCategory, isTemplateStyle, resolveDesignChoice, templateCategory, templateParams, templateStyle, validateTemplateParams, validateTemplateStyle } from "@/lib/campaignTemplates";
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { authClient } from "@/api/auth";
@@ -25,7 +25,7 @@ import CampaignVoiceGuide from "@/components/campaigns/CampaignVoiceGuide";
 import CampaignImageChoices from "@/components/campaigns/CampaignImageChoices";
 import PremiumOpportunity from "@/components/subscriptions/PremiumOpportunity";
 import TrialCreationBalance from "@/components/subscriptions/TrialCreationBalance";
-import { SUPPORT_NEEDS, supportNeed } from "@/lib/supportNeeds.mjs";
+import { SUPPORT_TYPES_MAX, firstSupportType, groupedSupportNeeds, normalizeSupportTypes } from "@/lib/supportNeeds.mjs";
 import { Target, BookOpen, Rocket } from "lucide-react";
 import { CampaignLaunchProgress } from "@/components/campaigns/CampaignLaunchSuccess";
 
@@ -152,7 +152,12 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
           const brief=restoredSetup.ai_profile.writing_brief;
           setWritingPath(CAMPAIGN_WRITING_PATHS.some(path=>path.id===brief.writingPath)?brief.writingPath:"write");
           setDraftDetails(brief.details);setDraftBeneficiary(brief.beneficiary);setDraftNeed(brief.need);
-          setSupportType(supportNeed(brief.support_type).id);
+          // The private brief owns in-progress choices; the campaign row is
+          // the fallback for drafts whose brief predates them.
+          setSupportTypes(normalizeSupportTypes(brief.support_types ?? brief.support_type ?? data.support_types));
+          setTemplateParamsValue(validateTemplateParams(brief.template_params && Object.keys(brief.template_params).length ? brief.template_params : data.template_params));
+          const restoredStyle=validateTemplateStyle(brief.template_style) || validateTemplateStyle(data.template_style);
+          if(restoredStyle)setPreviewStyle(restoredStyle);
           const sections=splitStory(data.story || "");
           storySectionsRef.current=sections;setStorySections(sections);
           setForm({ title:data.title||"", summary:data.summary||"", story:data.story||"", category:data.category||"community", goal_amount:Number(data.goal_amount)>0 ? String(data.goal_amount) : "", cover_image_url:coverImageUrl(data.cover_image_url||""), cover_image_is_ai:restoredSetup.cover_image_is_ai===true||coverIsAI(data.cover_image_url), map_opt_in:data.map_opt_in===true, public_location_label:data.public_location_label||"", map_latitude:data.map_latitude===null ? "" : String(data.map_latitude), map_longitude:data.map_longitude===null ? "" : String(data.map_longitude) });
@@ -183,7 +188,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
   // is persisted beyond the normal campaign fields.
   const [previewViewport, setPreviewViewport] = useState("desktop");
   const templateParam = params.get("template");
-  const [previewStyle] = useState(() => templateStyle(isTemplateStyle(templateParam) ? templateParam : templateCategory(params.get("category")).style).id);
+  const [previewStyle, setPreviewStyle] = useState(() => templateStyle(isTemplateStyle(templateParam) ? templateParam : templateCategory(params.get("category")).style).id);
   useEffect(() => {
     const requestedCategory = params.get("category");
     if (draftId || !isTemplateCategory(requestedCategory) || userEditedDraft.current) return;
@@ -276,7 +281,57 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
     });
   },[step,draftDetails,loadingDraft,draftLoadError]);
 
-  const [supportType,setSupportType] = useState(()=>supportNeed(wizard.ai_profile?.writing_brief?.support_type).id);
+  // Up to three kinds of support (checkbox group, "Not sure yet" exclusive),
+  // the per-category template parameters, and the chosen template look.
+  // These live in the private writing brief until save, when the validated
+  // copies travel onto the campaign record itself (see wizardSnapshot and
+  // save). The legacy single value is the first selection, for the voice
+  // guide and other single-select consumers.
+  const [supportTypes,setSupportTypes] = useState(()=>normalizeSupportTypes(wizard.ai_profile?.writing_brief?.support_types ?? wizard.ai_profile?.writing_brief?.support_type));
+  const supportType = firstSupportType(supportTypes);
+  const [templateParamsValue,setTemplateParamsValue] = useState(()=>{
+    const seeded=validateTemplateParams(wizard.ai_profile?.writing_brief?.template_params);
+    // A gallery link may carry the category's one design choice.
+    const requested=params.get("design_choice");
+    if(requested && !draftId){
+      const requestedCategory=isTemplateCategory(params.get("category"))?params.get("category"):"community";
+      const choice=categoryDesign(requestedCategory).choice;
+      if(choice.options.some(option=>option.id===requested)){
+        if(choice.paramKey)seeded[choice.paramKey]=requested;
+        else seeded.design_choice={...(seeded.design_choice||{}),[choice.id]:requested};
+      }
+    }
+    return seeded;
+  });
+  function changeTemplateParam(fieldId,value){
+    userEditedDraft.current=true;setSaved("");setBrowserSaved(false);
+    setTemplateParamsValue(previous=>{
+      const next={...previous};
+      if(value===undefined||value==="")delete next[fieldId]; else next[fieldId]=value;
+      return next;
+    });
+  }
+  function changeTemplateListParam(fieldId,index,value){
+    const current=Array.isArray(templateParamsValue[fieldId])?[...templateParamsValue[fieldId]]:[];
+    while(current.length<index)current.push("");
+    current[index]=value;
+    changeTemplateParam(fieldId,current);
+  }
+  function changeDesignChoice(optionId){
+    const choice=categoryDesign(form.category).choice;
+    if(choice.paramKey)changeTemplateParam(choice.paramKey,optionId);
+    else changeTemplateParam("design_choice",{...(templateParamsValue.design_choice||{}),[choice.id]:optionId});
+  }
+  function toggleSupportType(id){
+    userEditedDraft.current=true;setSaved("");setBrowserSaved(false);
+    setSupportTypes(previous=>{
+      if(id==="unspecified")return previous.includes("unspecified")?[]:["unspecified"];
+      const without=previous.filter(item=>item!=="unspecified"&&item!==id);
+      if(previous.includes(id))return without;
+      if(without.length>=SUPPORT_TYPES_MAX)return previous;
+      return [...without,id];
+    });
+  }
   const [suggestions, setSuggestions] = useState(null);
   // Direction for the next AI version only ("shorter", "more urgent",
   // "emphasize the deadline"). Per-generation: never saved into the wizard
@@ -494,7 +549,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
     setter(value);
   }
   function wizardSnapshot(nextStep=step){
-    return campaignSetupPayload({...wizard,cover_image_is_ai:form.cover_image_is_ai===true,writing_brief:{wizard_version:2,writingPath,details:draftDetails,beneficiary:draftBeneficiary,need:draftNeed,support_type:supportType}},nextStep);
+    return campaignSetupPayload({...wizard,cover_image_is_ai:form.cover_image_is_ai===true,writing_brief:{wizard_version:2,writingPath,details:draftDetails,beneficiary:draftBeneficiary,need:draftNeed,support_type:supportType,support_types:supportTypes,template_style:previewStyle,template_params:templateParamsValue}},nextStep);
   }
   function changeWizard(field,value){
     invalidateWriting(true);setSaved("");setProgressNotice("");
@@ -537,7 +592,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
     if(privacyDecisionPending||!storageReadable||draftId||(saved&&campaignId.current===saved))return;
     try{if(!rememberWizard(sessionStorage,ownerId,null,wizardSnapshot()))setWizardError("Setup progress could not be saved on this device. Keep this tab open.");else setWizardError("");}
     catch(cause){setWizardError(cause.message||"Setup progress could not be saved.");}
-  },[wizard,writingPath,draftDetails,draftBeneficiary,draftNeed,ownerId,draftId,privacyDecisionPending,storageReadable,saved]);
+  },[wizard,writingPath,draftDetails,draftBeneficiary,draftNeed,supportTypes,templateParamsValue,previewStyle,ownerId,draftId,privacyDecisionPending,storageReadable,saved]);
   async function handleCoverUpload(file) {
     if (coverUploadLock.current || !file) return;
     const problem = validateCoverFile(file);
@@ -563,7 +618,10 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
     // Step transitions may pass the form with a provisional title derived
     // from the user's own words (see advanceWizard). Every other caller
     // passes nothing and the live form is used unchanged.
-    const activeForm = formOverride ?? form;
+    // The template look, its parameters and the support choices travel with
+    // the form so the campaign record itself carries them at save time —
+    // draft or publish — validated again by buildCampaignPayload.
+    const activeForm = {...(formOverride ?? form), support_types: supportTypes, template_style: previewStyle, template_params: templateParamsValue};
     saveLock.current = true;
     // Keep the last confirmed server receipt while retrying a save. Clearing it
     // here would briefly re-enable the browser autosave effect and recreate a
@@ -705,9 +763,50 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
                 <div className="mt-3 space-y-4">
                   <label className="block text-sm">Who or what is this for?<input maxLength={100} value={draftBeneficiary} onChange={e=>changeWritingBrief(setDraftBeneficiary,e.target.value)} className={fld}/></label>
                   <label className="block text-sm">What help or resources would make this possible?<input maxLength={100} value={draftNeed} onChange={e=>changeWritingBrief(setDraftNeed,e.target.value)} className={fld}/></label>
-                  <label className="block text-sm">Type of support<select id="campaign-support-type" value={supportType} onChange={e=>changeWritingBrief(setSupportType,e.target.value)} className={fld}>{SUPPORT_NEEDS.map(v=><option key={v.id} value={v.id}>{v.label}</option>)}</select></label>
-                  {supportType!=="money"&&<p className="text-xs text-slate-300">For noncash help, <Link to="/what-if" className="underline">create a private Mission</Link> without a cash goal.</p>}
+                  <fieldset>
+                    <legend className="text-sm">What would help most? Choose up to 3.</legend>
+                    {groupedSupportNeeds().map(group=>(
+                      <div key={group.id} className="mt-3">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-cyan-200">{group.label}</p>
+                        {group.items.map(item=>{
+                          const checked=supportTypes.includes(item.id);
+                          const atMax=supportTypes.length>=SUPPORT_TYPES_MAX&&!checked;
+                          const blockedByUnsure=item.id!=="unspecified"&&supportTypes.includes("unspecified");
+                          return <label key={item.id} className="mt-2 flex min-h-11 items-start gap-2 text-sm">
+                            <input type="checkbox" checked={checked} disabled={atMax||blockedByUnsure} onChange={()=>toggleSupportType(item.id)} className="mt-1"/>
+                            <span><span className="font-medium">{item.label}</span><span className="block text-xs text-slate-300">{item.examples}</span></span>
+                          </label>;
+                        })}
+                      </div>
+                    ))}
+                    <p className="mt-2 text-xs text-slate-300">“Not sure yet” clears the other choices. Crypto and investment are labels only — crypto gifts use the existing donation flow, and no investment is promised or arranged by iFund.</p>
+                  </fieldset>
+                  {supportTypes.includes("groceries")&&<label className="block text-sm">Grocery list (optional)<textarea rows={3} maxLength={GROCERY_LIST_MAX} value={templateParamsValue.grocery_list||""} onChange={e=>changeTemplateParam("grocery_list",e.target.value)} placeholder="List the groceries that would help, one per line" className={fld}/><span className="text-xs text-slate-300">Shown exactly as you type it, as “Requested items”. No quantities or prices needed.</span></label>}
+                  {!supportTypes.includes("money")&&<p className="text-xs text-slate-300">For noncash help, <Link to="/what-if" className="underline">create a private Mission</Link> without a cash goal.</p>}
                   <label className="block text-sm">Category<select id="campaign-category" value={form.category} onChange={e=>change("category",e.target.value)} className={fld}>{CAMPAIGN_CATEGORIES.map(v=><option key={v} value={v}>{categoryLabels[v]||v}</option>)}</select></label>
+                  <fieldset>
+                    <legend className="text-sm">About this {categoryLabels[form.category]||form.category} campaign (optional)</legend>
+                    <p className="mt-1 text-xs text-slate-300">Only for this category. What you enter appears on your campaign page once you publish.</p>
+                    {templateParams(form.category).map(field=>{
+                      const value=templateParamsValue[field.id];
+                      if(field.kind==="select")return <label key={field.id} className="mt-3 block text-sm">{field.label}<select value={typeof value==="string"?value:""} onChange={e=>changeTemplateParam(field.id,e.target.value||undefined)} className={fld}><option value="">Choose one (optional)</option>{field.options.map(option=><option key={option} value={option}>{option}</option>)}</select></label>;
+                      if(field.kind==="number")return <label key={field.id} className="mt-3 block text-sm">{field.label}<input inputMode="numeric" value={value??""} onChange={e=>changeTemplateParam(field.id,e.target.value===""?undefined:Number(e.target.value))} placeholder={field.placeholder} className={fld}/></label>;
+                      if(field.kind==="yesno")return <label key={field.id} className="mt-3 block text-sm">{field.label}<select value={value===true?"yes":value===false?"no":""} onChange={e=>changeTemplateParam(field.id,e.target.value===""?undefined:e.target.value==="yes")} className={fld}><option value="">Not answered</option><option value="yes">Yes</option><option value="no">No</option></select></label>;
+                      if(field.kind==="list")return <div key={field.id} className="mt-3"><p className="text-sm">{field.label}</p>{Array.from({length:field.maxItems},(_,index)=><input key={index} maxLength={field.maxLength} value={(Array.isArray(value)?value:[])[index]||""} onChange={e=>changeTemplateListParam(field.id,index,e.target.value)} placeholder={field.placeholder} className={fld+" mt-2"}/>)}</div>;
+                      return <label key={field.id} className="mt-3 block text-sm">{field.label}<input maxLength={field.maxLength} value={typeof value==="string"?value:""} onChange={e=>changeTemplateParam(field.id,e.target.value)} placeholder={field.placeholder} className={fld}/></label>;
+                    })}
+                    {categoryDesign(form.category).choice.paramKey?null:(
+                      <div className="mt-3">
+                        <p className="text-sm">{categoryDesign(form.category).choice.label}</p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {categoryDesign(form.category).choice.options.map(option=>(
+                            <button key={option.id} type="button" aria-pressed={resolveDesignChoice(form.category,templateParamsValue)===option.id} onClick={()=>changeDesignChoice(option.id)} className={btn}>{option.label}</button>
+                          ))}
+                        </div>
+                        <p className="mt-1 text-xs text-slate-300">One small choice for this category&rsquo;s design. The phase for disaster relief is set by the Phase field above.</p>
+                      </div>
+                    )}
+                  </fieldset>
                   <p className="text-xs text-slate-300">Not sure where to start? <Link to="/templates" className="underline">Browse the template gallery</Link> to preview layouts.</p>
                   <label className="block text-sm">What feeling should the story and images have?<input maxLength={200} value={wizard.ai_profile.tone} onChange={e=>changeWritingPreference("tone",e.target.value)} className={fld}/></label>
                   <label className="block text-sm">Important facts to preserve<textarea rows={2} maxLength={2000} value={wizard.ai_profile.never_change} onChange={e=>changeWritingPreference("never_change",e.target.value)} className={fld}/></label>
@@ -759,7 +858,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
           <div id="campaign-publish-readiness" aria-live="polite" className="text-sm"><p className="font-semibold">{readiness.ready?"Ready to publish":"Before you publish"}</p>{!readiness.ready&&<ul className="mt-2 list-disc pl-5 text-amber-200">{readiness.missing.map(v=><li key={v}>{v}</li>)}</ul>}</div>
           <details className="border-t border-white/10 pt-3"><summary className="cursor-pointer py-2 text-sm text-cyan-100">Preview or advanced settings (optional)</summary><div className="mt-3 space-y-4">
             <div className="flex gap-2"><button type="button" className={btn} onClick={()=>setPreviewViewport("mobile")}>Mobile</button><button type="button" className={btn} onClick={()=>setPreviewViewport("desktop")}>Desktop</button></div>
-            <div className="text-slate-900 dark:text-white"><CampaignTemplatePreview template={previewStyle} category={form.category} content={form} viewport={previewViewport}/></div>
+            <div className="text-slate-900 dark:text-white"><CampaignTemplatePreview template={previewStyle} category={form.category} content={form} params={templateParamsValue} viewport={previewViewport}/></div>
             <p className="text-sm"><Link to="/templates" className="underline">Browse the full template gallery</Link> to compare layouts.</p>
             <label className="block text-sm">Optional end date<input type="date" value={wizard.end_date||""} onChange={e=>changeWizard("end_date",e.target.value)} className={fld}/></label>
             <label className="block text-sm">Private location note<input maxLength={160} value={wizard.location} onChange={e=>changeWizard("location",e.target.value)} className={fld}/></label>

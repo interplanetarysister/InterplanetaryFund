@@ -16,9 +16,12 @@ import { TERMS_VERSION } from "../lib/legalPolicy.js";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Only columns already used by other owner reads in this app, so a deployment
-// missing a newer column cannot break the management page.
+// missing a newer column cannot break the management page. The three template
+// and support columns ship with migration
+// 20261202230000_ifund_campaign_template_and_support.sql, which the release
+// path applies before the deploy that reads them.
 export const OWNER_CAMPAIGN_COLUMNS =
-  "id,owner_id,title,summary,story,category,goal_amount,cover_image_url,status,created_at,map_opt_in,public_location_label,map_latitude,map_longitude";
+  "id,owner_id,title,summary,story,category,goal_amount,cover_image_url,status,created_at,map_opt_in,public_location_label,map_latitude,map_longitude,support_types,template_style,template_params";
 
 async function verifiedOwner(client) {
   const { data, error } = await client.auth.getUser();

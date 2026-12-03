@@ -1,5 +1,7 @@
 import { reviewCampaignPublication } from "./prepublicationReview.mjs";
 import { isBroadPublicLocationLabel } from "./atlasLocations.mjs";
+import { normalizeSupportTypes } from "./supportNeeds.mjs";
+import { validateTemplateParams, validateTemplateStyle } from "./campaignTemplates.js";
 
 // Owner campaign lifecycle rules for the independent IFund frontend.
 //
@@ -79,6 +81,9 @@ export function emptyCampaignForm() {
     title: "", summary: "", story: "",
     category: "community", goal_amount: "", cover_image_url: "", cover_image_is_ai: false,
     map_opt_in: false, public_location_label: "", map_latitude: "", map_longitude: "",
+    // Per-category design + support choices. Defaults mean "not chosen":
+    // the category signature renders and no support type is claimed.
+    support_types: [], template_style: "", template_params: {},
   };
 }
 
@@ -175,6 +180,13 @@ export function buildCampaignPayload(form, status) {
     public_location_label: value.map_opt_in === true ? text(value.public_location_label) : null,
     map_latitude: value.map_opt_in === true ? Number(value.map_latitude) : null,
     map_longitude: value.map_opt_in === true ? Number(value.map_longitude) : null,
+    // Template + support choices, validated the same way as the draft
+    // payload: at most three known support ids, a known style or null,
+    // and only known, capped template parameters. These are what make the
+    // chosen design survive publishing onto the public campaign record.
+    support_types: normalizeSupportTypes(value.support_types),
+    template_style: validateTemplateStyle(value.template_style),
+    template_params: validateTemplateParams(value.template_params),
     status,
   };
 }

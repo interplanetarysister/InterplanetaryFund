@@ -4,8 +4,8 @@ import { ArrowRight, LayoutTemplate, Monitor, Smartphone, Sparkles } from "lucid
 import CampaignCategoryGrid from "@/components/campaigns/CampaignCategoryGrid";
 import CampaignTemplatePreview from "@/components/campaigns/CampaignTemplatePreview";
 import {
-  TEMPLATE_SECTIONS, TEMPLATE_STYLES, isTemplateCategory, isTemplateStyle,
-  templateCategory, templateOutline, templateStyle,
+  TEMPLATE_SECTIONS, TEMPLATE_STYLES, categoryDesign, isTemplateCategory, isTemplateStyle,
+  resolveDesignChoice, templateCategory, templateOutline, templateParams, templateStyle,
 } from "@/lib/campaignTemplates";
 
 /**
@@ -21,9 +21,19 @@ export default function CampaignTemplates() {
   const [category, setCategory] = useState(initialCategory);
   const [style, setStyle] = useState(isTemplateStyle(requestedStyle) ? requestedStyle : templateCategory(initialCategory).style);
   const [viewport, setViewport] = useState("desktop");
+  // The category's one small design choice (a hero emphasis or a single
+  // section toggle). It travels to the editor with the template link.
+  const [designChoice, setDesignChoice] = useState(() => resolveDesignChoice(initialCategory, {}));
 
   const categoryInfo = templateCategory(category);
   const styleInfo = templateStyle(style);
+  const design = categoryDesign(category);
+  // Preview params carry only the design choice; the callout stays empty
+  // ("Ready for your content") until the owner fills in their own details.
+  const previewParams = design.choice.paramKey
+    ? { [design.choice.paramKey]: designChoice }
+    : { design_choice: { [design.choice.id]: designChoice } };
+  const editorLink = `/create?manual=1&category=${category}&template=${style}&design_choice=${encodeURIComponent(designChoice)}`;
 
   function chooseCategory(id) {
     const next = templateCategory(id);
@@ -31,11 +41,18 @@ export default function CampaignTemplates() {
     // picked a different look for the previous category.
     if (style === templateCategory(category).style) setStyle(next.style);
     setCategory(id);
+    setDesignChoice(resolveDesignChoice(id, {}));
     setParams((current) => {
       const nextParams = new URLSearchParams(current);
       nextParams.set("category", id);
       return nextParams;
     }, { replace: true });
+  }
+
+  function chooseDesignChoice(optionId) {
+    setDesignChoice(optionId);
+    // For "Something else" the hero choice IS a look: cosmic or clean.
+    if (design.choice.id === "hero_style" && isTemplateStyle(optionId)) setStyle(optionId);
   }
 
   function chooseStyle(id) {
@@ -61,7 +78,7 @@ export default function CampaignTemplates() {
             Pick what your campaign is for, choose a look, and preview it with your own words. Change anything later. Nothing is published until you decide.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <Link to={`/create?manual=1&category=${category}&template=${style}`} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-5 font-semibold text-white shadow-lg shadow-blue-500/20">
+            <Link to={editorLink} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-5 font-semibold text-white shadow-lg shadow-blue-500/20">
               Start with this template <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link to="/discover" className="inline-flex min-h-12 items-center rounded-xl border border-border px-5 font-semibold">
@@ -82,6 +99,52 @@ export default function CampaignTemplates() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(260px,340px)_minmax(0,1fr)]">
         <div className="space-y-4">
+          <section aria-labelledby="template-design-heading" className="ifund-night-card ifund-cosmic-panel rounded-3xl border border-border p-4">
+            <h2 id="template-design-heading" className="font-display text-xl">This category&rsquo;s design</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{design.heroNote}</p>
+            <fieldset className="mt-3">
+              <legend className="text-sm font-semibold">{design.choice.label}</legend>
+              <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={design.choice.label}>
+                {design.choice.options.map((option) => {
+                  const active = option.id === designChoice;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      onClick={() => chooseDesignChoice(option.id)}
+                      aria-pressed={active}
+                      className={`ifund-tap min-h-11 rounded-xl border px-4 text-sm font-semibold ${active ? "border-cyan-400 bg-cyan-400/10" : "border-border hover:border-cyan-400/50"}`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {design.choice.paramKey && (
+                <p className="mt-2 text-xs text-muted-foreground">This is the {design.choice.label.toLowerCase()} you will set in the editor — the page follows it.</p>
+              )}
+            </fieldset>
+          </section>
+
+          <section className="ifund-night-card ifund-cosmic-panel rounded-3xl border border-border p-4" aria-labelledby="template-asks-heading">
+            <h2 id="template-asks-heading" className="font-display text-xl">What this template asks for</h2>
+            <p className="mt-1 text-sm text-muted-foreground">All optional — you fill these in when you create the campaign, in your own words.</p>
+            <ul className="mt-3 space-y-2 text-sm">
+              {templateParams(category).map((field) => (
+                <li key={field.id}>
+                  <span className="font-semibold">{field.label}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {field.kind === "select" ? "Choose one: " + field.options.join(", ")
+                      : field.kind === "yesno" ? "Yes or no"
+                      : field.kind === "number" ? "A number"
+                      : field.kind === "list" ? `Up to ${field.maxItems} short items (max ${field.maxLength} characters each)`
+                      : `Short text (max ${field.maxLength} characters)`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
           <section aria-labelledby="template-style-heading" className="ifund-night-card ifund-cosmic-panel rounded-3xl border border-border p-4">
             <h2 id="template-style-heading" className="font-display text-xl">Choose a look</h2>
             <p className="mt-1 text-sm text-muted-foreground">A starting point, not a lock-in.</p>
@@ -148,9 +211,9 @@ export default function CampaignTemplates() {
               </button>
             </div>
           </div>
-          <CampaignTemplatePreview template={style} category={category} viewport={viewport} example />
+          <CampaignTemplatePreview template={style} category={category} params={previewParams} viewport={viewport} example />
           <div className="flex flex-wrap gap-3">
-            <Link to={`/create?manual=1&category=${category}&template=${style}`} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-5 font-semibold text-primary-foreground">
+            <Link to={editorLink} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-5 font-semibold text-primary-foreground">
               Use this layout <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <p className="self-center text-xs text-muted-foreground">Opens the three-step editor with this category selected. Your existing draft is never overwritten.</p>

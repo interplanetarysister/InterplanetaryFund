@@ -156,7 +156,7 @@ test("Continue always saves as a draft, never as published",async()=>{
 test("campaign save accepts a step-transition form override",()=>{
   const saveBody=source.slice(source.indexOf("  async function save(status"),source.indexOf("  const stepIcons"));
   assert.match(saveBody,/async function save\(status, formOverride\)/);
-  assert.match(saveBody,/const activeForm = formOverride \?\? form;/);
+  assert.match(saveBody,/const activeForm = \{\.\.\.\(formOverride \?\? form\), support_types: supportTypes, template_style: previewStyle, template_params: templateParamsValue\};/);
   assert.match(saveBody,/saveOwnerCampaign\(client, activeForm, \{ id: campaignId\.current, status:"draft"/);
 });
 test("a draft saved on Continue keeps the selected cover image for reload",()=>{
@@ -182,7 +182,7 @@ test("private draft save is available on early creator steps and persists the fu
   assert.match(footer,/\{step<2&&<button type="button" className=\{btn\} disabled=\{disabled\} onClick=\{\(\)=>save\("draft"\)\}>Save draft<\/button>\}/);
   const saveBody=source.slice(source.indexOf("  async function save("),source.indexOf("  const stepIcons"));
   assert.match(saveBody,/saveOwnerCampaign\(client, activeForm, \{ id: campaignId\.current, status:"draft"/);
-  assert.match(saveBody,/const activeForm = formOverride \?\? form;/);
+  assert.match(saveBody,/const activeForm = \{\.\.\.\(formOverride \?\? form\), support_types: supportTypes, template_style: previewStyle, template_params: templateParamsValue\};/);
   assert.match(saveBody,/saveCampaignSetup\(client,data\.id,setupToSave,setupToSave\.draft_step,scope\)/);
   assert.match(saveBody,/const setupToSave=wizardSnapshot\(wizardSaveStep\.current\?\?step\)/);
 });

@@ -313,7 +313,7 @@ test("design references describe the current merged UI contracts", () => {
   assert.match(design, /cosmic-symmetry\.svg/);
   assert.match(design, /cosmic-eclipse\.svg/);
   assert.match(design, /Spoken navigation is advisory and local/);
-  assert.match(design, /Money is one of twelve needs/);
+  assert.match(design, /Money is one of twenty-three kinds of support/);
 
   const stickerSheet = readFileSync(path.join(stitchDir, "components/sticker-sheet.html"), "utf8");
   for (const marker of [
@@ -330,8 +330,8 @@ test("design references describe the current merged UI contracts", () => {
   assert.doesNotMatch(stickerSheet, /Your defining moment · Review before publishing/);
 
   const support = readFileSync(path.join(repoDir, "apps/web/src/lib/supportNeeds.mjs"), "utf8");
-  assert.match(support, /id:"unspecified",label:"Not sure yet"/);
-  assert.match(support, /need\.id==="unspecified"\?""/);
+  assert.match(support, /id: "unspecified", label: "Not sure yet"/);
+  assert.match(support, /labels\.length \? "Support wanted: "/);
   const voice = readFileSync(path.join(repoDir, "apps/web/src/lib/voiceSiteIntents.mjs"), "utf8");
   assert.match(voice, /signInRequired:true/);
   assert.match(voice, /No account action, outside post, or publication has occurred/);
