@@ -91,7 +91,8 @@ test("colored-available and glowing-connected states are wired into the page", (
   // The glow must stay distinct from the cyan selected-platform outline.
   assert.match(page, /ring-2 ring-primary\/30/);
   assert.match(page, /connectionIconState\(platform,\{connected:verified,providerReady\}\)/);
-  // Unavailable platforms keep the muted icon and an honest title.
+  // Unavailable platforms keep the muted (dimmed, still brand-colored)
+  // icon and an honest title.
   assert.match(page, /secure sign-in is not set up yet/);
   // Signed-out members are told to sign in, not that the provider is unset up.
   assert.match(page, /Sign in to connect \{selected\.name\} securely/);
@@ -99,13 +100,15 @@ test("colored-available and glowing-connected states are wired into the page", (
 });
 
 test("the platform grid sizes to its container, not the viewport", () => {
-  assert.match(page, /grid-cols-\[repeat\(auto-fill,minmax\(96px,1fr\)\)\]/);
+  assert.match(page, /grid-cols-\[repeat\(auto-fill,minmax\(112px,1fr\)\)\]/);
   assert.doesNotMatch(page, /md:grid-cols-7/);
   assert.doesNotMatch(page, /lg:grid-cols-8/);
   assert.doesNotMatch(page, /sm:grid-cols-5/);
-  // A label can never spill into the next tile, however narrow the column.
+  // A label can never spill into the next tile, however narrow the column,
+  // and never breaks mid-word: break-normal wraps only between words and
+  // the 112px tile fits the longest single-word name ("WordPress.com").
   assert.match(page, /min-h-28 min-w-0 flex-col items-center justify-start gap-2 overflow-hidden/);
-  assert.match(page, /<span className="w-full break-words">\{platform\.name\}<\/span>/);
+  assert.match(page, /<span title=\{platform\.name\} className="w-full min-w-0 break-normal">\{platform\.name\}<\/span>/);
 });
 
 test("the overview stats cannot wrap mid-word when the column narrows", () => {
@@ -125,4 +128,28 @@ test("the agent-switcher row wraps so DISCOVER is never cut off", () => {
   assert.match(choices[0], /flex-wrap:wrap/);
   assert.doesNotMatch(choices[0], /overflow-x:auto/);
   assert.match(companionCss, /\.ifund-agent-panel-choices button \{[^}]*min-height:58px/);
+});
+
+test("connected glow stays visible for near-black brands in dark mode", () => {
+  // X, Threads, GitHub and Notion are genuinely monochrome; a black ring
+  // on the dark card would disappear, so the glow lifts to a light neutral
+  // while the icon itself keeps the true brand color.
+  for (const id of ["x", "github", "notion", "threads"]) {
+    const platform = CONNECTION_PLATFORMS.find((p) => p.id === id);
+    assert.ok(platform, id + " exists");
+    assert.ok(relativeLuminance(platformBrandColor(platform)) < 0.05, id + " is near-black");
+    const glow = connectedGlowStyle(platform);
+    assert.match(glow.boxShadow, /#E2E8F0/);
+    assert.doesNotMatch(glow.boxShadow, /#000000|#181717|#101010/);
+  }
+  // An ordinary brand keeps its own color in the ring.
+  const youtube = CONNECTION_PLATFORMS.find((p) => p.id === "youtube");
+  assert.match(connectedGlowStyle(youtube).boxShadow, /#FF0000/);
+});
+
+test("the 'Available to add' stat counts exactly the platforms whose tile says available", () => {
+  // The stat must be computed from the same per-tile state, never from a
+  // separate formula that counts secure platforms before they are set up.
+  assert.match(page, /return connectionIconState\(p,\{connected:verified,providerReady\}\)==="available";/);
+  assert.doesNotMatch(page, /p\.kind!=="app" \|\| \(OAUTH_PLATFORM_IDS\[p\.id\] && providerReady\[OAUTH_PLATFORM_IDS\[p\.id\]\]===true\)/);
 });

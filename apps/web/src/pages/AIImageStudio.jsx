@@ -169,7 +169,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
         setLibrarySaveError("");
         setMessage(improve
           ? "The selected image was improved with AI and saved to your media library. The original file was not stored."
-          : "Artwork generated and saved to your media library. Use Save to IFund cover storage only if you also want a public cover link.");
+          : "Artwork generated and saved to your media library. Review it. Use Save to IFund cover storage only if you also want a public cover link.");
       } catch (cause) {
         if (!mounted.current) return;
         setLibrarySaveError(cause?.message || "This image could not be saved to your media library automatically.");

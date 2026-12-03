@@ -289,6 +289,24 @@
   .dark .divide-gray-200 > :not([hidden]) ~ :not([hidden]) {
     border-color: hsl(var(--border)) !important;
   }
+
+  /* BRAND-MARK DISC (Connections page): the platform icon chip is
+     intentionally a WHITE disc in both themes — brand glyphs, including
+     the genuinely near-black ones (X, Threads, GitHub, Notion, TikTok),
+     sit on it and stay readable. It is exempt from the dark-mode surface
+     remap above, which would otherwise turn the chip into the dark card
+     color and leave black glyphs invisible on dark. html.dark outranks
+     the .dark [class~="bg-white"] remap if that class ever returns to
+     the chip. The dark fallback-letter color rides on the same rule so
+     the letters fallback never renders light-on-white. */
+  .brand-mark-disc {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+  }
+  html.dark .brand-mark-disc {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+  }
 }
 
 @layer base {

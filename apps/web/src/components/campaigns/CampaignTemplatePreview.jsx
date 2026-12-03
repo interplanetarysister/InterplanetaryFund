@@ -1,6 +1,6 @@
 import React from "react";
 import { CheckCircle2, Image as ImageIcon, Megaphone, Milestone, ReceiptText, Share2, Target, User, Users } from "lucide-react";
-import { categoryDesign, resolveDesignChoice, templateCallout, templateCategory, templateStyle, visibleTemplateSections } from "@/lib/campaignTemplates";
+import { categoryDesign, resolveDesignChoice, resolveTemplateStyle, templateCallout, templateCategory, templateStyle, visibleTemplateSections } from "@/lib/campaignTemplates";
 import { CategoryGlyph } from "./CampaignCategoryGrid";
 
 /**
@@ -22,7 +22,9 @@ export default function CampaignTemplatePreview({
   viewport = "desktop",
   example = false,
 }) {
-  const style = templateStyle(template);
+  // No look picked yet: the category signature renders, not the generic
+  // "clean" fallback — resolveTemplateStyle exists for exactly this case.
+  const style = templateStyle(resolveTemplateStyle(category, template));
   const cat = templateCategory(category);
   const design = categoryDesign(category);
   const callout = templateCallout(category, params);
@@ -146,7 +148,7 @@ export default function CampaignTemplatePreview({
 
   return (
     <article
-      className={`overflow-hidden rounded-3xl border ${style.ring} bg-gradient-to-br ${style.surface} shadow-xl ${dark ? "text-slate-100" : "text-stone-900"} ${viewport === "mobile" ? "mx-auto w-full max-w-[390px]" : "w-full"}`}
+      className={`overflow-hidden rounded-3xl border ${style.ring} bg-gradient-to-br ${style.surface} ${style.surfaceDark} shadow-xl ${dark ? "text-slate-100" : "text-stone-900"} ${viewport === "mobile" ? "mx-auto w-full max-w-[390px]" : "w-full"}`}
       aria-label={`${style.name} campaign preview`}
     >
       <div className={`relative border-b ${dark ? "border-white/10" : "border-black/5"} p-5 sm:p-7`}>

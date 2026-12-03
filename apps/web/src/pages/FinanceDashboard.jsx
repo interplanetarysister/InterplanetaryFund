@@ -79,7 +79,7 @@ export default function FinanceDashboard() {
             .filter(row=>Number.isSafeInteger(Number(row.raised_cents)) && Number(row.raised_cents)>0)
             .map(row=>({name:row.campaign_title||"Campaign",value:Number(row.raised_cents),label:cents(row.raised_cents)}))}
             title="Verified campaign donations by owned campaign" valueText={cents(totalRaised)+" verified received"} />
-          <p className="text-sm text-muted-foreground">Amounts are verified received funds. Sandbox payments, unverified pledges, and platform support are excluded.</p>
+          <p className="text-sm text-muted-foreground">Amounts are verified received funds from the owner finance RPC. Sandbox payments, unverified pledges, and platform support are excluded.</p>
           <FinanceDataGrid rows={state.owned} label="Owner campaigns sorted by verified captures"
             columns={[{field:"campaign_title",headerName:"Campaign",minWidth:230},
               {field:"campaign_status",headerName:"Status",minWidth:130},

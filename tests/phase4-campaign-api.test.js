@@ -99,6 +99,42 @@ test('writes reject owner override, financial fields, unsafe links and invalid m
     assert.equal(calls.length, 1);
   }
 });
+test('writes accept the template/support columns and the full category set, and reject invalid ones', async () => {
+  const calls = [];
+  const r = await routeCampaignWrite(request({
+    ...valid,
+    category: 'memorial',
+    support_types: ['money', 'groceries'],
+    template_style: 'warm',
+    template_params: { honoree_name: 'Margaret', grocery_list: 'Rice, beans' },
+  }), env, remote(calls));
+  assert.equal(r.status, 201);
+  const body = JSON.parse(calls[1].opts.body);
+  assert.deepEqual(body.support_types, ['money', 'groceries']);
+  assert.equal(body.template_style, 'warm');
+  assert.deepEqual(body.template_params, { honoree_name: 'Margaret', grocery_list: 'Rice, beans' });
+  // The read-back asks for the new columns too.
+  assert.ok(calls[1].url.includes('support_types'));
+  assert.ok(calls[1].url.includes('template_style'));
+  assert.ok(calls[1].url.includes('template_params'));
+  const invalid = [
+    { ...valid, support_types: ['money', 'nope'] },
+    { ...valid, support_types: ['money', 'groceries', 'vehicle', 'home'] },
+    { ...valid, support_types: ['unspecified', 'money'] },
+    { ...valid, support_types: ['money', 'money'] },
+    { ...valid, support_types: 'money' },
+    { ...valid, template_style: 'neon' },
+    { ...valid, template_params: { nope_field: 'x' } },
+    { ...valid, template_params: ['money'] },
+    { ...valid, template_params: { design_choice: { hero_style: 4 } } },
+    { ...valid, category: 'unknown-category' },
+  ];
+  for (const data of invalid) {
+    const badCalls = [];
+    assert.equal((await routeCampaignWrite(request(data), env, remote(badCalls))).status, 422);
+    assert.equal(badCalls.length, 1);
+  }
+});
 test('PATCH must include both exact campaign id and signed-in owner filter', async () => {
   const calls = [];
   const r = await routeCampaignWrite(request({

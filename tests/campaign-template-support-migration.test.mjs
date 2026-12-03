@@ -148,3 +148,60 @@ test("the migration refuses to grant columns if campaign RLS has been disabled",
     "no new column may land without RLS",
   );
 });
+
+test("the migration is re-runnable: a second apply changes nothing and fails nothing", { skip: SKIP }, async () => {
+  const db = await seeded();
+  // The columns and constraints already exist; the guarded migration must
+  // apply cleanly a second time instead of failing on duplicate constraints.
+  await applyMigrations(db, [TEMPLATE_MIGRATION]);
+  const columns = (
+    await db.query(
+      `select count(*) as n from information_schema.columns
+       where table_schema='public' and table_name='ifund_campaigns'
+       and column_name in ('support_types','template_style','template_params')`,
+    )
+  ).rows[0];
+  assert.equal(Number(columns.n), 3);
+  const constraints = (
+    await db.query(
+      `select count(*) as n from pg_constraint
+       where conrelid='public.ifund_campaigns'::regclass
+       and conname in ('ifund_campaigns_support_types_valid','ifund_campaigns_template_style_valid','ifund_campaigns_template_params_object')`,
+    )
+  ).rows[0];
+  assert.equal(Number(constraints.n), 3);
+});
+
+const EXCLUSIVE_MIGRATION =
+  "supabase/migrations/20261203000000_ifund_campaign_support_types_exclusive.sql";
+
+test("the exclusivity CHECK rejects 'unspecified' alongside another support id", { skip: SKIP }, async () => {
+  const db = await freshDb(PGlite);
+  await applyMigrations(db, [...COMMITTED_MIGRATIONS, TEMPLATE_MIGRATION, EXCLUSIVE_MIGRATION]);
+  await db.exec(
+    `insert into auth.users(id,email) values ('${OWNER}','owner@example.com')`,
+  );
+  await db.exec(
+    `insert into public.ifund_campaigns(id,owner_id,title,summary,story,category,goal_amount,status)
+     values ('${CAMPAIGN}','${OWNER}','Help a family','Short','Full story','emergency',100,'active')`,
+  );
+  await actAs(db, "authenticated", OWNER);
+  let rejected = false;
+  try {
+    await db.exec(
+      `update public.ifund_campaigns set support_types=array['unspecified','money'] where id='${CAMPAIGN}'`,
+    );
+  } catch { rejected = true; }
+  assert.equal(rejected, true, "'unspecified' must stay exclusive");
+  // A lone "unspecified" and an ordinary list both still land.
+  await db.exec(
+    `update public.ifund_campaigns set support_types=array['unspecified'] where id='${CAMPAIGN}'`,
+  );
+  await db.exec(
+    `update public.ifund_campaigns set support_types=array['money','groceries'] where id='${CAMPAIGN}'`,
+  );
+  const row = (
+    await db.query(`select support_types from public.ifund_campaigns where id='${CAMPAIGN}'`)
+  ).rows[0];
+  assert.deepEqual(row.support_types, ["money", "groceries"]);
+});

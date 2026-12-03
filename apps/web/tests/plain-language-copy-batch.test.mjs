@@ -53,3 +53,19 @@ test("earnings, help and guide copy stay truthful while using current brand casi
   assert.match(help, /Email IFund support/);
   assert.match(tips, /iFund \/ Fundraising Guide/);
 });
+
+test("payout, media and finance copy keeps its full meaning after simplification", () => {
+  const withdrawal = read("../src/pages/WithdrawalVerification.jsx");
+  // "Will require" is a user obligation; "handles" would read as no action needed.
+  assert.match(withdrawal, /PayPal will require any provider-side account verification before funds can settle\./);
+  assert.doesNotMatch(withdrawal, /PayPal handles any provider-side verification/);
+  const imageStudio = read("../src/pages/AIImageStudio.jsx");
+  assert.match(imageStudio, /Artwork generated and saved to your media library\. Review it\./);
+  const gate = read("../src/components/campaigns/PrepublicationGate.jsx");
+  assert.match(gate, /create an owner-scoped agent review thread\./);
+  const videoStudio = read("../src/pages/AIVideoStudio.jsx");
+  assert.match(videoStudio, /480p — fastest, lowest provider cost/);
+  assert.match(videoStudio, /1080p — highest provider cost/);
+  const finance = read("../src/pages/FinanceDashboard.jsx");
+  assert.match(finance, /verified received funds from the owner finance RPC\./);
+});

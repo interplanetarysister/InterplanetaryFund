@@ -102,3 +102,26 @@ test("the campaign-picker lists use the image-and-title row", () => {
   assert.match(dashboard, /Discover active campaigns/);
   assert.match(dashboard, /<CampaignCard key=\{c\.id\} campaign=\{c\} \/>/);
 });
+
+test("picker row video cover autoplays with metadata preloaded, never a blank thumb", () => {
+  const videoCampaign = { ...campaign, cover_image_url: "https://example.com/cover.mp4" };
+  const html = render({ campaign: videoCampaign });
+  assert.match(html, /<video[^>]*autoplay/i);
+  assert.match(html, /<video[^>]*preload="metadata"/);
+});
+
+test("picker row disclosure button names its detail panel, and only when one is given", () => {
+  const withPanel = render({ campaign, controlsId: "campaign-detail" });
+  assert.match(withPanel, /aria-controls="campaign-detail"/);
+  assert.match(withPanel, /aria-expanded="false"/);
+  const withoutPanel = render({ campaign });
+  assert.doesNotMatch(withoutPanel, /aria-controls/);
+});
+
+test("paused campaigns link to their editor, never back to the list itself", async () => {
+  const cardModule = await loadComponent("src/components/campaigns/CampaignCard.jsx");
+  const { campaignCardHref } = cardModule;
+  assert.equal(campaignCardHref({ id: ID, status: "draft" }), `/create?draft=${ID}`);
+  assert.equal(campaignCardHref({ id: ID, status: "paused" }), `/campaigns/${ID}/edit`);
+  assert.equal(campaignCardHref({ id: ID, status: "active" }), `/campaign/${ID}`);
+});

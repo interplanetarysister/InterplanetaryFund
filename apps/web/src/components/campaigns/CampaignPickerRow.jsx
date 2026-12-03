@@ -11,11 +11,11 @@ const isVideo = (url = "") => /\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(url);
 // tappable: as a button it selects the campaign (onSelect), as a link it
 // navigates to the campaign (to). The image is decorative — the adjacent title
 // text names the campaign — so it carries an empty alt.
-export default function CampaignPickerRow({ campaign, selected = false, onSelect, to, className = "" }) {
+export default function CampaignPickerRow({ campaign, selected = false, onSelect, to, controlsId = "", className = "" }) {
   const title = campaign?.title || "Untitled campaign";
   const coverUrl = campaign?.cover_image_url || "";
   const media = isVideo(coverUrl)
-    ? <video src={coverUrl} muted loop playsInline aria-hidden="true" className="h-full w-full object-cover" />
+    ? <video src={coverUrl} muted loop playsInline autoPlay preload="metadata" aria-hidden="true" className="h-full w-full object-cover" />
     : <Image src={coverUrl || FALLBACK_IMAGE} alt="" className="h-full w-full object-cover" />;
   const inner = <>
     <span className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-muted" aria-hidden="true">{media}</span>
@@ -26,7 +26,8 @@ export default function CampaignPickerRow({ campaign, selected = false, onSelect
     return <Link to={to} onClick={() => hapticTap()} aria-current={selected ? "true" : undefined} className={sharedClass}>{inner}</Link>;
   }
   // Selecting a row discloses that campaign's detail panel below the list,
-  // so the row is a disclosure button: aria-expanded is the selection state.
+  // so the row is a disclosure button: aria-expanded is the selection state
+  // and aria-controls names the panel (passed as controlsId by the list).
   return <button type="button" onClick={() => { hapticTap(); onSelect?.(campaign); }}
-    aria-expanded={selected} className={sharedClass}>{inner}</button>;
+    aria-expanded={selected} aria-controls={controlsId || undefined} className={sharedClass}>{inner}</button>;
 }

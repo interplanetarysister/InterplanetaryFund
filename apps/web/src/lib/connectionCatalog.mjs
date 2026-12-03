@@ -542,7 +542,11 @@ export function connectionIconState(platform, { connected = false, providerReady
 // reduced-motion or layout-shift concern): a solid brand ring plus a soft
 // outer glow in the same brand color. It reads differently from the small
 // green/blue status dots and from the cyan selected-platform outline.
+// Near-black brands (X, Threads, GitHub, Notion) would vanish on the dark
+// card, so their glow is lifted to a light neutral — the icon itself keeps
+// the true brand color.
 export function connectedGlowStyle(platform) {
   const brand = platformBrandColor(platform);
-  return { boxShadow: "0 0 0 2px " + brand + ", 0 0 18px 3px " + hexToRgba(brand, 0.45) + ", 0 0 42px 6px " + hexToRgba(brand, 0.22) };
+  const glow = relativeLuminance(brand) < 0.05 ? "#E2E8F0" : brand;
+  return { boxShadow: "0 0 0 2px " + glow + ", 0 0 18px 3px " + hexToRgba(glow, 0.45) + ", 0 0 42px 6px " + hexToRgba(glow, 0.22) };
 }

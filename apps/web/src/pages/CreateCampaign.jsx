@@ -1,7 +1,7 @@
 import AgentAdviceReview from "@/components/agents/AgentAdviceReview";
 import CampaignTemplatePreview from "@/components/campaigns/CampaignTemplatePreview";
-import { GROCERY_LIST_MAX, categoryDesign, isTemplateCategory, isTemplateStyle, resolveDesignChoice, templateCategory, templateParams, templateStyle, validateTemplateParams, validateTemplateStyle } from "@/lib/campaignTemplates";
-import { useEffect, useRef, useState } from "react";
+import { GROCERY_LIST_MAX, categoryDesign, isTemplateCategory, isTemplateStyle, pruneTemplateParams, resolveDesignChoice, templateCategory, templateParams, templateStyle, validateTemplateParams, validateTemplateStyle } from "@/lib/campaignTemplates";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { authClient } from "@/api/auth";
 import { uploadCampaignCover, validateCoverFile } from "@/api/campaignMedia";
@@ -14,6 +14,7 @@ import { createOwnerSessionGuard } from "@/lib/ownerSessionGuard";
 import { createCampaignWritingRequests } from "@/lib/campaignWritingRequests";
 import { CAMPAIGN_WRITING_PATHS, guidedCampaignDetails } from "@/lib/campaignWritingPaths";
 import { loadOwnerCampaign, saveOwnerCampaign, isCampaignConflict } from "@/api/ownerCampaigns";
+import { createDraftAutosaver, draftAutosaveSnapshot } from "@/lib/campaignDraftAutosave";
 import { CAMPAIGN_CATEGORIES, TITLE_MAX, SUMMARY_MAX, STORY_MAX, COVER_URL_MAX, coverImageUrl, coverIsAI, validateCampaignForm, publishReadiness } from "@/lib/campaignLifecycle";
 import { categoryLabels } from "@/components/campaigns/CampaignCard";
 import MemberAccess from "@/components/auth/MemberAccess";
@@ -117,7 +118,31 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
   const writingRevision = useRef(createCampaignWritingRequests());
   const storySectionsRef = useRef([]);
   const alive = useRef(true);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; writingRevision.current.invalidate(); writingLock.current = false; }; }, []);
+  // Server autosave for an existing draft (see lib/campaignDraftAutosave):
+  // once the draft lives on the account, a typed edit such as the goal
+  // must reach the server without waiting for another explicit Save —
+  // leaving the page used to drop it silently and My Campaigns kept
+  // showing the stale value. saveRef always points at the latest save()
+  // so the timer never writes a stale form.
+  const saveRef = useRef(null);
+  const draftAutosaver = useRef(null);
+  if (draftAutosaver.current === null) {
+    draftAutosaver.current = createDraftAutosaver({
+      delayMs: 1500,
+      onSave: () => saveRef.current?.("draft", undefined, { autosave: true }),
+    });
+  }
+  // Latest autosave snapshot + guards, refreshed after every render so the
+  // unmount flush below reads current values instead of mount-time ones.
+  const flushStateRef = useRef(null);
+  useEffect(() => { alive.current = true; return () => {
+    // Flush a dirty server draft before the editor goes away: navigating
+    // to My Campaigns right after typing a goal used to discard the edit.
+    // The save starts synchronously here (no timer), and its writes
+    // complete before save() reports, so the row is current on arrival.
+    const flushState = flushStateRef.current;
+    if (flushState) draftAutosaver.current?.flush(flushState.snapshot, flushState.canSave);
+    alive.current = false; writingRevision.current.invalidate(); writingLock.current = false; }; }, []);
   const ownerScope=useRef(null);
   useEffect(()=>{
     if(!ownerId)return;
@@ -154,13 +179,21 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
           setDraftDetails(brief.details);setDraftBeneficiary(brief.beneficiary);setDraftNeed(brief.need);
           // The private brief owns in-progress choices; the campaign row is
           // the fallback for drafts whose brief predates them.
-          setSupportTypes(normalizeSupportTypes(brief.support_types ?? brief.support_type ?? data.support_types));
-          setTemplateParamsValue(validateTemplateParams(brief.template_params && Object.keys(brief.template_params).length ? brief.template_params : data.template_params));
+          const loadedSupport=normalizeSupportTypes(brief.support_types ?? brief.support_type ?? data.support_types);
+          const loadedParams=validateTemplateParams(brief.template_params && Object.keys(brief.template_params).length ? brief.template_params : data.template_params);
           const restoredStyle=validateTemplateStyle(brief.template_style) || validateTemplateStyle(data.template_style);
+          setSupportTypes(loadedSupport);
+          setTemplateParamsValue(loadedParams);
           if(restoredStyle)setPreviewStyle(restoredStyle);
           const sections=splitStory(data.story || "");
           storySectionsRef.current=sections;setStorySections(sections);
-          setForm({ title:data.title||"", summary:data.summary||"", story:data.story||"", category:data.category||"community", goal_amount:Number(data.goal_amount)>0 ? String(data.goal_amount) : "", cover_image_url:coverImageUrl(data.cover_image_url||""), cover_image_is_ai:restoredSetup.cover_image_is_ai===true||coverIsAI(data.cover_image_url), map_opt_in:data.map_opt_in===true, public_location_label:data.public_location_label||"", map_latitude:data.map_latitude===null ? "" : String(data.map_latitude), map_longitude:data.map_longitude===null ? "" : String(data.map_longitude) });
+          const loadedForm={ title:data.title||"", summary:data.summary||"", story:data.story||"", category:data.category||"community", goal_amount:Number(data.goal_amount)>0 ? String(data.goal_amount) : "", cover_image_url:coverImageUrl(data.cover_image_url||""), cover_image_is_ai:restoredSetup.cover_image_is_ai===true||coverIsAI(data.cover_image_url), map_opt_in:data.map_opt_in===true, public_location_label:data.public_location_label||"", map_latitude:data.map_latitude===null ? "" : String(data.map_latitude), map_longitude:data.map_longitude===null ? "" : String(data.map_longitude) };
+          setForm(loadedForm);
+          // The loaded row is the confirmed server state: the autosaver
+          // must not rewrite it back as if the owner had just edited it.
+          // When the brief carries no look, the preview keeps the style
+          // this editor opened with (the mount-time previewStyle).
+          draftAutosaver.current?.setSaved(draftAutosaveSnapshot({ ...loadedForm, support_types: loadedSupport, template_style: restoredStyle || previewStyle, template_params: loadedParams }));
           setLoadedDraftId(draftId);
           setSaved(data.id);
           setSavedStatus("draft");
@@ -188,7 +221,13 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
   // is persisted beyond the normal campaign fields.
   const [previewViewport, setPreviewViewport] = useState("desktop");
   const templateParam = params.get("template");
-  const [previewStyle, setPreviewStyle] = useState(() => templateStyle(isTemplateStyle(templateParam) ? templateParam : templateCategory(params.get("category")).style).id);
+  const [previewStyle, setPreviewStyle] = useState(() => {
+    // An unsaved draft's chosen look lives in the wizard brief; prefer it
+    // over the URL/category default so a reload keeps the owner's pick.
+    const briefStyle = validateTemplateStyle(wizard.ai_profile?.writing_brief?.template_style);
+    if (briefStyle) return briefStyle;
+    return templateStyle(isTemplateStyle(templateParam) ? templateParam : templateCategory(params.get("category")).style).id;
+  });
   useEffect(() => {
     const requestedCategory = params.get("category");
     if (draftId || !isTemplateCategory(requestedCategory) || userEditedDraft.current) return;
@@ -301,6 +340,17 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
         else seeded.design_choice={...(seeded.design_choice||{}),[choice.id]:requested};
       }
     }
+    // A template link that picks a hero style for a category whose hero
+    // choice is a style (the "other" category: cosmic/clean) also records
+    // the matching design choice, so the choice control agrees with the
+    // preview instead of defaulting to the first option.
+    if(!draftId && isTemplateStyle(templateParam)){
+      const linkCategory=isTemplateCategory(params.get("category"))?params.get("category"):"community";
+      const heroChoice=categoryDesign(linkCategory).choice;
+      if(heroChoice.effect==="hero" && heroChoice.options.some(option=>option.id===templateParam)){
+        seeded.design_choice={...(seeded.design_choice||{}),[heroChoice.id]:templateParam};
+      }
+    }
     return seeded;
   });
   function changeTemplateParam(fieldId,value){
@@ -321,6 +371,12 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
     const choice=categoryDesign(form.category).choice;
     if(choice.paramKey)changeTemplateParam(choice.paramKey,optionId);
     else changeTemplateParam("design_choice",{...(templateParamsValue.design_choice||{}),[choice.id]:optionId});
+    // A hero choice IS a template style (the "other" category offers cosmic
+    // vs clean): choosing it changes the rendered look, not just a stored
+    // parameter, so the preview and the saved style follow it too. Other
+    // hero options (photo/banner) are not styles and are honoured by the
+    // preview's hero rendering instead.
+    if(choice.effect==="hero" && isTemplateStyle(optionId))setPreviewStyle(optionId);
   }
   function toggleSupportType(id){
     userEditedDraft.current=true;setSaved("");setBrowserSaved(false);
@@ -463,12 +519,46 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
     // after cleanup, or erase the retained-copy privacy warning on failure.
     if (!storageReadable || privacyDecisionPending || draftId || (saved && campaignId.current === saved)) return;
     try {
-      const stored = rememberBrowserCampaign(sessionStorage, ownerId, form, { writingPath, details: draftDetails, beneficiary: draftBeneficiary, need: draftNeed }, { allowBlankOverwrite: userEditedDraft.current });
+      // The browser draft carries the same support/template/style choices
+      // as the server save — the raw form alone has none of them, so a
+      // support-only or look-only session would otherwise leave no trace.
+      const stored = rememberBrowserCampaign(sessionStorage, ownerId, { ...form, support_types: supportTypes, template_style: previewStyle, template_params: templateParamsValue }, { writingPath, details: draftDetails, beneficiary: draftBeneficiary, need: draftNeed }, { allowBlankOverwrite: userEditedDraft.current });
       setAutosaveError(stored ? "" : "Automatic draft saving failed. Copy your changes before leaving.");
     } catch { setAutosaveError("Browser storage is unavailable. Copy your changes before leaving."); }
-  }, [form, draftId, saved, ownerId, writingPath, draftDetails, draftBeneficiary, draftNeed, privacyDecisionPending, storageReadable]);
+  }, [form, draftId, saved, ownerId, writingPath, draftDetails, draftBeneficiary, draftNeed, privacyDecisionPending, storageReadable, supportTypes, templateParamsValue, previewStyle]);
+  // Snapshot of what saving this form as a draft would write, for the
+  // server autosaver's dirty check (see lib/campaignDraftAutosave).
+  // NOTE: keep this memo HERE, between the browser-autosave effect
+  // above and `disabled` below. The campaign-content-reproduce and
+  // campaign-writing-staleness tests extract editSection /
+  // writingSuggestion / regenerateSection / suggestDraft by source
+  // slice and evaluate them without component scope, so any hook call
+  // between editSection and the useEffect after suggestDraft breaks
+  // those harnesses with a ReferenceError. This spot is outside every
+  // sliced span and still precedes the autosave effects that use it.
+  const draftSnapshot = useMemo(
+    () => draftAutosaveSnapshot({ ...form, support_types: supportTypes, template_style: previewStyle, template_params: templateParamsValue }),
+    [form, supportTypes, previewStyle, templateParamsValue],
+  );
   const disabled = Boolean((!storageReadable&&!draftId) || privacyDecisionPending || busy || coverUploading || handoffBusy || loadingDraft || draftLoadError || (draftId && loadedDraftId !== draftId));
   const readiness = publishReadiness(form);
+  // Keep the latest save() reachable from the autosaver timer, and the
+  // latest snapshot + guards reachable from the unmount flush.
+  useEffect(() => { saveRef.current = save; });
+  const autosaveCanSave = Boolean(draftId && ownerId && loadedDraftId === draftId && !disabled && !busy && !privacyDecisionPending && !loadingDraft && !draftLoadError);
+  useEffect(() => { flushStateRef.current = { snapshot: draftSnapshot, canSave: autosaveCanSave }; });
+  // Server autosave for an existing draft: a changed goal (or any other
+  // campaign field) reaches the account after a short quiet period, so
+  // leaving the page can no longer silently drop it. Guests and new
+  // drafts keep the browser-only autosave above; only a loaded server
+  // draft is written back, and only while it differs from the last
+  // confirmed save.
+  useEffect(() => {
+    const autosaver = draftAutosaver.current;
+    if (!autosaver) return;
+    autosaver.schedule(draftSnapshot, autosaveCanSave);
+    return () => autosaver.cancel();
+  }, [draftSnapshot, autosaveCanSave]);
   function decideGuestDraft(importIt) {
     if (ownerTransitionPending) return; // No consent can bridge two account identities without a remount.
     if (!importIt) {
@@ -490,7 +580,18 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
       storySectionsRef.current=splitStory(restored.story);setStorySections(storySectionsRef.current);
       setForm(restored);
       const wizardTransferred=importGuestWizard(sessionStorage,ownerId);
-      if(wizardTransferred)setWizard(restoreWizard(sessionStorage,ownerId,null));
+      if(wizardTransferred){
+        const transferredWizard=restoreWizard(sessionStorage,ownerId,null);
+        setWizard(transferredWizard);
+        // Restore the imported setup's support/template choices too — the
+        // wizard autosave would otherwise re-save the stale (empty) editor
+        // state over the just-imported brief.
+        const transferredBrief=transferredWizard?.ai_profile?.writing_brief||{};
+        setSupportTypes(normalizeSupportTypes(transferredBrief.support_types ?? transferredBrief.support_type));
+        setTemplateParamsValue(validateTemplateParams(transferredBrief.template_params));
+        const transferredStyle=validateTemplateStyle(transferredBrief.template_style);
+        if(transferredStyle)setPreviewStyle(transferredStyle);
+      }
       else setWizardError("The campaign draft was imported, but its separate setup progress could not be moved. The original guest setup was kept.");
       const brief = restoreWritingBrief(sessionStorage, ownerId);
       setWritingPath(brief.writingPath); setDraftDetails(brief.details);
@@ -549,7 +650,11 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
     setter(value);
   }
   function wizardSnapshot(nextStep=step){
-    return campaignSetupPayload({...wizard,cover_image_is_ai:form.cover_image_is_ai===true,writing_brief:{wizard_version:2,writingPath,details:draftDetails,beneficiary:draftBeneficiary,need:draftNeed,support_type:supportType,support_types:supportTypes,template_style:previewStyle,template_params:templateParamsValue}},nextStep);
+    // Stale parameters are pruned here too, so the private brief never
+    // carries a previous category's fields or a grocery list for support
+    // that is no longer selected (see buildCampaignPayload, which prunes
+    // the same way for the public record).
+    return campaignSetupPayload({...wizard,cover_image_is_ai:form.cover_image_is_ai===true,writing_brief:{wizard_version:2,writingPath,details:draftDetails,beneficiary:draftBeneficiary,need:draftNeed,support_type:supportType,support_types:supportTypes,template_style:previewStyle,template_params:pruneTemplateParams(templateParamsValue,form.category,supportTypes)}},nextStep);
   }
   function changeWizard(field,value){
     invalidateWriting(true);setSaved("");setProgressNotice("");
@@ -613,7 +718,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
       if (alive.current) setCoverUploading(false);
     }
   }
-  async function save(status, formOverride) {
+  async function save(status, formOverride, { autosave = false } = {}) {
     if (saveLock.current || disabled) return;
     // Step transitions may pass the form with a provisional title derived
     // from the user's own words (see advanceWizard). Every other caller
@@ -626,7 +731,10 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
     // Keep the last confirmed server receipt while retrying a save. Clearing it
     // here would briefly re-enable the browser autosave effect and recreate a
     // local copy even when no campaign field was edited.
-    setBusy(status); setError("");
+    // A background autosave must not freeze the form (busy disables every
+    // input) or clear an explicit-save error the owner still needs to see.
+    if (!autosave) setBusy(status);
+    if (!autosave) setError("");
     try {
       let client; let user;
       try {
@@ -661,7 +769,9 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
         return;
       }
       const problems = validateCampaignForm(activeForm, { publish: status === "active" });
-      if (problems.length) { setError(problems[0]); return; }
+      // An autosave skips invalid forms quietly: the owner fixes the field
+      // and the next edit retries, while an explicit save reports the error.
+      if (problems.length) { if (!autosave) setError(problems[0]); return; }
       const scope=ownerScope.current;
       if(!scope)throw Error("Your account could not be verified. Reload before saving.");
       scope.assertActive();
@@ -672,6 +782,8 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
       scope.assertActive();
       campaignId.current = data.id;
       setSaved(data.id);
+      // The row now matches this form: the autosaver must not rewrite it.
+      draftAutosaver.current?.setSaved(draftAutosaveSnapshot(activeForm));
       let recoveryStored=false;try{recoveryStored=rememberPendingCampaignSetup(sessionStorage,ownerId,data.id,setupToSave);}catch{/* Preserve the confirmed account receipt below. */}
       if(!recoveryStored)setAutosaveError("Campaign saved, but setup recovery could not be kept in this browser. Keep this page open until setup saving succeeds.");
       await saveCampaignSetup(client,data.id,setupToSave,setupToSave.draft_step,scope);
@@ -682,9 +794,11 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
       }
       if(status==="active")await saveOwnerCampaign(client,activeForm,{id:data.id,status:"active",expectedStatus:"draft",scope});
       if(!alive.current)return false;
-      setSavedStatus(status);setProgressNotice(missionLinkIssue
+      // An autosave stays quiet: the "Private draft saved." receipt line
+      // already shows, and a notice on every keystroke pause would be noise.
+      if (!autosave) { setSavedStatus(status); setProgressNotice(missionLinkIssue
         ? "Campaign saved, but its Mission association needs attention: "+missionLinkIssue
-        : "Campaign and setup saved to your account.");
+        : "Campaign and setup saved to your account."); }
       storyEditStarted.current=false;
       // A server save succeeded, but local cleanup can fail (disabled storage,
       // malformed legacy data, or a blocked removeItem). Do not report that
@@ -713,10 +827,18 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
       return true;
     } catch (err) {
       if(!alive.current)return false;
-      setError(err?.message || "Your campaign could not be saved.");
-      if (isCampaignConflict(err)) setDraftLoadError("This campaign changed in another session. Open My campaigns before making further changes.");
+      if (autosave) {
+        // A background save must not flash an explicit-save error for
+        // routine typing; a genuine cross-session conflict still locks
+        // the editor, exactly as an explicit save would.
+        if (isCampaignConflict(err)) setDraftLoadError("This campaign changed in another session. Open My campaigns before making further changes.");
+        else setAutosaveError("Automatic draft saving failed. Copy your changes before leaving.");
+      } else {
+        setError(err?.message || "Your campaign could not be saved.");
+        if (isCampaignConflict(err)) setDraftLoadError("This campaign changed in another session. Open My campaigns before making further changes.");
+      }
     }
-    finally { saveLock.current = false; if(alive.current)setBusy(false); }
+    finally { saveLock.current = false; if(alive.current && !autosave)setBusy(false); }
   }
   const stepIcons = [Target, BookOpen, Rocket];
   const stepNames=["Your idea","Your story","Ready to share"];

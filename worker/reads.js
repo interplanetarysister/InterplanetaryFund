@@ -135,7 +135,7 @@ export async function routeReadRequest(request, env, fetcher = fetch) {
     }
     if (path === '/api/campaigns/public') {
       return await readOnly(
-        env, 'ifund_campaigns?select=id,title,summary,category,goal_amount,cover_image_url,created_at&status=eq.active&order=created_at.desc&limit=30',
+        env, 'ifund_campaigns?select=id,title,summary,category,goal_amount,cover_image_url,support_types,template_style,template_params,created_at&status=eq.active&order=created_at.desc&limit=30',
         null, fetcher,
       );
     }
@@ -144,7 +144,7 @@ export async function routeReadRequest(request, env, fetcher = fetch) {
       const member = await authenticatedUser(request, env, fetcher);
       if (!member) return response(401, { error: 'Sign in to view your campaigns.' });
       const params = new URLSearchParams({
-        select: 'id,title,summary,category,goal_amount,cover_image_url,status,created_at,updated_at',
+        select: 'id,title,summary,category,goal_amount,cover_image_url,support_types,template_style,template_params,status,created_at,updated_at',
         owner_id: 'eq.' + member.uid,
         order: 'created_at.desc',
         limit: '50',
@@ -155,7 +155,7 @@ export async function routeReadRequest(request, env, fetcher = fetch) {
     if (publicMatch) {
       if (!uuid.test(publicMatch[1])) return response(400, { error: 'Invalid campaign ID.' });
       const params = new URLSearchParams({
-        select: 'id,title,summary,story,category,goal_amount,cover_image_url,created_at,updated_at',
+        select: 'id,title,summary,story,category,goal_amount,cover_image_url,support_types,template_style,template_params,created_at,updated_at',
         id: 'eq.' + publicMatch[1], status: 'eq.active', limit: '1',
       });
       return await readOnly(env, 'ifund_campaigns?' + params.toString(), null, fetcher);
@@ -166,7 +166,7 @@ export async function routeReadRequest(request, env, fetcher = fetch) {
       const member = await authenticatedUser(request, env, fetcher);
       if (!member) return response(401, { error: 'Sign in to view this draft.' });
       const params = new URLSearchParams({
-        select: 'id,title,summary,story,category,goal_amount,cover_image_url,status',
+        select: 'id,title,summary,story,category,goal_amount,cover_image_url,support_types,template_style,template_params,status',
         id: 'eq.' + match[1],
         owner_id: 'eq.' + member.uid,
         limit: '1',

@@ -30,6 +30,12 @@ export const TEMPLATE_STYLES = Object.freeze([
     description:
       "A restrained layout with clear sections and generous spacing. Good when the cause should speak for itself.",
     surface: "from-slate-50 via-white to-cyan-50",
+    // Dark-mode hero surface: the same hue family on dark stops. The
+    // global dark-mode remap in src/index.css lightens the hero ink to
+    // Lunar Ivory but cannot touch gradient stops (it only maps bg-*
+    // background-color classes), so without this the light gradient stays
+    // cream under cream ink. Renderers apply it alongside `surface`.
+    surfaceDark: "dark:from-slate-900 dark:via-slate-950 dark:to-cyan-950",
     accent: "text-cyan-700",
     accentBg: "bg-cyan-600",
     ring: "border-cyan-200",
@@ -42,6 +48,7 @@ export const TEMPLATE_STYLES = Object.freeze([
     description:
       "Softer surfaces and an intimate reading rhythm. Good for family, memorial and personal needs.",
     surface: "from-rose-50 via-white to-amber-50",
+    surfaceDark: "dark:from-rose-950 dark:via-slate-950 dark:to-amber-950",
     accent: "text-rose-700",
     accentBg: "bg-rose-600",
     ring: "border-rose-200",
@@ -54,6 +61,7 @@ export const TEMPLATE_STYLES = Object.freeze([
     description:
       "Deep space surfaces, thin fluorescent linework and a sense of possibility. Good for bold ideas and new projects.",
     surface: "from-slate-900 via-slate-950 to-indigo-950",
+    surfaceDark: "dark:from-slate-900 dark:via-slate-950 dark:to-indigo-950",
     accent: "text-cyan-300",
     accentBg: "bg-cyan-400",
     ring: "border-cyan-400/40",
@@ -66,6 +74,7 @@ export const TEMPLATE_STYLES = Object.freeze([
     description:
       "Strong headings and a confident first screen. Good for urgent needs and ambitious goals.",
     surface: "from-orange-50 via-white to-rose-50",
+    surfaceDark: "dark:from-orange-950 dark:via-slate-950 dark:to-rose-950",
     accent: "text-orange-700",
     accentBg: "bg-orange-600",
     ring: "border-orange-200",
@@ -78,6 +87,7 @@ export const TEMPLATE_STYLES = Object.freeze([
     description:
       "Serif display type and a story-first flow. Good when the journey matters as much as the goal.",
     surface: "from-stone-50 via-white to-emerald-50",
+    surfaceDark: "dark:from-stone-900 dark:via-slate-950 dark:to-emerald-950",
     accent: "text-emerald-800",
     accentBg: "bg-emerald-700",
     ring: "border-emerald-200",
@@ -90,6 +100,7 @@ export const TEMPLATE_STYLES = Object.freeze([
     description:
       "A shared-progress layout that emphasizes the people and places involved. Good for neighbourhood and group causes.",
     surface: "from-teal-50 via-white to-blue-50",
+    surfaceDark: "dark:from-teal-950 dark:via-slate-950 dark:to-blue-950",
     accent: "text-teal-800",
     accentBg: "bg-teal-700",
     ring: "border-teal-200",
@@ -546,6 +557,37 @@ export function validateTemplateParams(params) {
       if (choice && choice.options.some((option) => option.id === optionId)) choices[choiceId] = optionId;
     }
     if (Object.keys(choices).length) clean.design_choice = choices;
+  }
+  return clean;
+}
+
+/**
+ * Drop template parameters that no longer belong to the campaign: fields of
+ * a previous category, a grocery list kept after "groceries" was unpicked,
+ * and design choices of another category. Stale values are invisible (the
+ * callout and WaysToHelp only read the current category / selected support)
+ * but they persist and resurface if the owner re-selects — so prune them
+ * where the record is built, not just where it renders.
+ */
+export function pruneTemplateParams(params, categoryId, supportTypes = []) {
+  const clean = validateTemplateParams(params);
+  const category = templateCategory(categoryId);
+  const keep = new Set(templateParams(category.id).map((field) => field.id));
+  const selected = Array.isArray(supportTypes) ? supportTypes : [];
+  for (const key of Object.keys(clean)) {
+    if (key === "grocery_list") {
+      if (!selected.includes("groceries")) delete clean[key];
+      continue;
+    }
+    if (key === "design_choice") {
+      const choice = categoryDesign(category.id).choice;
+      const kept = {};
+      if (clean.design_choice[choice.id] !== undefined) kept[choice.id] = clean.design_choice[choice.id];
+      if (Object.keys(kept).length) clean.design_choice = kept;
+      else delete clean.design_choice;
+      continue;
+    }
+    if (!keep.has(key)) delete clean[key];
   }
   return clean;
 }

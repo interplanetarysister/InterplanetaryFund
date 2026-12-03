@@ -12,7 +12,8 @@ import {
 import { CAMPAIGN_WORKSPACE_TABS, tabForWorkspaceField, tabForValidationProblem } from "@/lib/campaignWorkspaceTabs.mjs";
 import { categoryLabels } from "@/components/campaigns/CampaignCard";
 import { WaysToHelp } from "@/components/campaigns/WaysToHelp";
-import { templateCategory, templateStyle } from "@/lib/campaignTemplates";
+import { normalizeSupportTypes } from "@/lib/supportNeeds.mjs";
+import { templateCategory, templateStyle, validateTemplateParams, validateTemplateStyle } from "@/lib/campaignTemplates";
 import PageError from "@/components/PageError";
 import PrelaunchNotice from "@/components/prelaunch/PrelaunchNotice";
 import { usePublicCampaignFundraising } from "@/lib/useFundraisingMode";
@@ -91,10 +92,12 @@ export default function CampaignWorkspace() {
         map_longitude: campaign.map_longitude === null ? "" : String(campaign.map_longitude),
         // Template look, parameters and support choices round-trip unchanged
         // through workspace saves; they are edited in Step 0 of the campaign
-        // editor, not here.
-        support_types: Array.isArray(campaign.support_types) ? campaign.support_types : [],
-        template_style: campaign.template_style || "",
-        template_params: campaign.template_params && typeof campaign.template_params === "object" ? campaign.template_params : {},
+        // editor, not here. Loaded values are normalised the same way the
+        // editor loads them, so a legacy or hand-written row never leaves
+        // the form holding an unknown id or an over-long list.
+        support_types: normalizeSupportTypes(campaign.support_types),
+        template_style: validateTemplateStyle(campaign.template_style) || "",
+        template_params: validateTemplateParams(campaign.template_params),
       };
       setForm(loaded);
       savedFormRef.current = loaded;

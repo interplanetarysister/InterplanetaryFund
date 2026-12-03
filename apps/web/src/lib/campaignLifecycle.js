@@ -1,7 +1,7 @@
 import { reviewCampaignPublication } from "./prepublicationReview.mjs";
 import { isBroadPublicLocationLabel } from "./atlasLocations.mjs";
-import { normalizeSupportTypes } from "./supportNeeds.mjs";
-import { validateTemplateParams, validateTemplateStyle } from "./campaignTemplates.js";
+import { SUPPORT_TYPES_MAX, normalizeSupportTypes, supportNeed } from "./supportNeeds.mjs";
+import { isTemplateStyle, pruneTemplateParams, validateTemplateParams, validateTemplateStyle } from "./campaignTemplates.js";
 
 // Owner campaign lifecycle rules for the independent IFund frontend.
 //
@@ -134,6 +134,14 @@ export function validateCampaignForm(form, { publish = false } = {}) {
     errors.push("Enter a fundraising goal greater than zero.");
   }
   if (cover && coverUrlError(cover)) errors.push("Enter a valid http or https cover image link.");
+  // Support and template choices are optional, but a value that reaches
+  // this form must be usable: the payload builder would otherwise silently
+  // truncate extra picks or drop unknown ones.
+  const rawSupport = Array.isArray(value.support_types) ? value.support_types : [];
+  if (rawSupport.length > SUPPORT_TYPES_MAX) errors.push("Choose up to three kinds of support.");
+  if (rawSupport.some((id) => typeof id !== "string" || supportNeed(id).id !== id)) errors.push("Choose support from the offered list.");
+  if (value.template_style && !isTemplateStyle(value.template_style)) errors.push("Choose a valid template look.");
+  if (value.template_params !== undefined && (typeof value.template_params !== "object" || value.template_params === null || Array.isArray(value.template_params))) errors.push("Template details must be a list of choices.");
 
   if (value.map_opt_in === true) {
     const label = text(value.public_location_label);
@@ -184,9 +192,12 @@ export function buildCampaignPayload(form, status) {
     // payload: at most three known support ids, a known style or null,
     // and only known, capped template parameters. These are what make the
     // chosen design survive publishing onto the public campaign record.
+    // Parameters are pruned to the current category and selected support,
+    // so a changed category or an unpicked "groceries" never leaves stale
+    // values that resurface later.
     support_types: normalizeSupportTypes(value.support_types),
     template_style: validateTemplateStyle(value.template_style),
-    template_params: validateTemplateParams(value.template_params),
+    template_params: pruneTemplateParams(value.template_params, value.category, normalizeSupportTypes(value.support_types)),
     status,
   };
 }

@@ -10,7 +10,7 @@ const HELP = Object.freeze({
   "/agents": ["Meet your AI team", "NEXUS coordinates specialists; STORY writes, ORBIT explains finances, POLARIS plans, PULSE finds appropriate opportunities, and the other agents help with growth, messages and connections. Recommendations never automatically spend or publish."],
   "/connections": ["Connect when you choose", "Review available services and authorize a connection only when you decide to connect it. You can disconnect later."],
   "/finances": ["Your financial center", "See verified receipts separately from pending amounts. Withdrawals and payments require their own security checks."],
-  "/discover": ["Discover campaigns", "Browse published campaigns and learn about the people and causes behind them."],
+  "/discover": ["Discover campaigns", "Browse published campaigns. See what each organizer is asking for."],
   "/profile": ["Your profile", "Set your public information, privacy and account choices. Use the floating account shortcut anywhere."],
   "/permissions": ["Your permissions", "Choose what the agents may read or suggest. Posting, payments and outside services have separate controls."],
   "/social": ["Your community feed", "Follow updates and share what you choose. Nothing is posted by visiting this page."],
