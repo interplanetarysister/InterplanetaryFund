@@ -64,6 +64,6 @@ test("standalone legal pages use the public cosmic background", () => {
 
 test("template handoff remains visible and does not change creator safeguards", () => {
   assert.match(editor, /Starting layout: \{templateStyle\(previewStyle\)\.name\}/);
-  assert.match(editor, /Publishing does not require an AI review or a story-length target\. You may improve your campaign afterward in Command Center\./);
-  assert.match(editor, /Your existing draft is never overwritten|existing account drafts will not be overwritten/i);
+  assert.match(editor, /Publishing does not need an AI review or a story-length target\. You can improve your campaign later in Command Center\./);
+  assert.match(editor, /Your existing draft is never overwritten|Your account drafts will not be overwritten/i);
 });

@@ -70,17 +70,17 @@ export default function PrepublicationGate({ form, campaignId, onApply, onApplyF
   return <section className="space-y-4 rounded-2xl border border-border bg-card p-5" aria-label="Prepublication quality gate">
     <div>
       <h2 className="text-xl font-semibold">Prepublication quality review</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Story length and paragraph structure are your choice. Optional suggestions never automatically change campaign claims.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Story length and paragraph structure are your choice. Suggestions never change campaign claims on their own.</p>
     </div>
     <div className="rounded-xl bg-muted/30 p-4" role="status" aria-live="polite">
       <p className="font-semibold">Story length: {audit.storyCharacters.toLocaleString()} characters (no minimum)</p>
-      <p className="mt-1 text-sm">"Review punctuation, clarity and factual accuracy if helpful. These are recommendations, not publishing requirements."</p>
+      <p className="mt-1 text-sm">"Check punctuation, clarity, and factual accuracy if helpful. These are recommendations, not publishing requirements."</p>
     </div>
     {audit.blockers.length > 0 && <ul className="list-disc space-y-1 pl-6 text-sm text-amber-700">{audit.blockers.map(v=><li key={v}>{v}</li>)}</ul>}
     <div className="space-y-2">
       <h3 className="font-semibold">Editorial improvements ({combinedFindings.length})</h3>
       {combinedFindings.length===0
-        ? <p className="text-sm text-muted-foreground">No heuristic punctuation or redundancy issues detected. Verify all claims yourself.</p>
+        ? <p className="text-sm text-muted-foreground">No punctuation or redundancy issues found. Verify all claims yourself.</p>
         : <ul className="space-y-2">{combinedFindings.map(item=><li key={item.id} className="rounded-xl border border-border p-3 text-sm">
           <strong>{item.title}</strong> <span className="text-xs text-muted-foreground">· {item.agent.toUpperCase()}</span>
           <p className="mt-1 text-muted-foreground">{item.advice}</p>
@@ -93,10 +93,10 @@ export default function PrepublicationGate({ form, campaignId, onApply, onApplyF
         {preview ? "Hide" : "Preview"} punctuation and spacing proposal
       </button>
       {preview && <div className="space-y-2">
-        <p className="text-sm text-muted-foreground">Review the proposed full story before accepting. Redundant factual passages are never deleted automatically.</p>
+        <p className="text-sm text-muted-foreground">Review the proposed story before accepting. Redundant passages are never deleted automatically.</p>
         <textarea aria-label="Proposed corrected story" readOnly value={punctuation.proposal}
           className="min-h-44 w-full rounded-xl border border-border bg-background p-3 text-sm" />
-        <button type="button" disabled={disabled || !onApply} onClick={() => { onApply?.(punctuation.proposal); setPreview(false); setMessage("Punctuation proposal applied locally. Save your draft to preserve it."); }}
+        <button type="button" disabled={disabled || !onApply} onClick={() => { onApply?.(punctuation.proposal); setPreview(false); setMessage("Punctuation proposal applied. Save your draft to keep it."); }}
           className="min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
           Apply reviewed punctuation changes
         </button>
@@ -108,10 +108,10 @@ export default function PrepublicationGate({ form, campaignId, onApply, onApplyF
         {previewDuplication ? "Hide" : "Preview"} {duplication.removed} exact repeated sentence{duplication.removed===1?"":"s"}
       </button>
       {previewDuplication && <div className="space-y-2">
-        <p className="text-sm text-muted-foreground">Only exact duplicated long sentences are proposed for removal. Review carefully before accepting; first occurrences remain.</p>
+        <p className="text-sm text-muted-foreground">Only exact duplicated long sentences are proposed for removal. Review before accepting. First occurrences remain.</p>
         <textarea aria-label="Proposed de-duplicated story" readOnly value={duplication.proposal}
           className="min-h-44 w-full rounded-xl border border-border bg-background p-3 text-sm" />
-        <button type="button" disabled={disabled || !onApply} onClick={() => { onApply?.(duplication.proposal); setPreviewDuplication(false); setMessage("Repetition proposal applied locally. Save your draft to preserve it."); }}
+        <button type="button" disabled={disabled || !onApply} onClick={() => { onApply?.(duplication.proposal); setPreviewDuplication(false); setMessage("Repetition proposal applied. Save your draft to keep it."); }}
           className="min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
           Apply reviewed duplicate removal
         </button>
@@ -119,7 +119,7 @@ export default function PrepublicationGate({ form, campaignId, onApply, onApplyF
     </div>}
     <div className="space-y-3 rounded-xl border border-border p-4" aria-label="Campaign-wide editorial improvement proposals">
       <h3 className="font-semibold">Improve the entire campaign</h3>
-      <p className="text-xs text-muted-foreground">Check title, short description and full story together. Suggestions are local and reversible; no changes are saved or published without your approval.</p>
+      <p className="text-xs text-muted-foreground">Check title, short description, and full story together. Suggestions are local and reversible. Nothing is saved or published without your approval.</p>
       {campaignPunctuation.hasChanges && <div>
         <button type="button" disabled={disabled} className="min-h-11 rounded-lg border px-3 text-sm" onClick={()=>setPreviewCampaign(v=>!v)}>
           {previewCampaign?"Hide":"Preview"} punctuation and spacing across {campaignPunctuation.changed.join(", ")}
@@ -128,7 +128,7 @@ export default function PrepublicationGate({ form, campaignId, onApply, onApplyF
           {campaignPunctuation.changed.map(field=><label key={field} className="block text-sm font-semibold capitalize">{field}
             <textarea readOnly value={campaignPunctuation.after[field]} aria-label={"Proposed "+field+" punctuation"} className="mt-1 min-h-20 w-full rounded-lg border bg-background p-3 text-sm" />
           </label>)}
-          <button type="button" disabled={disabled || !onApplyFields} onClick={()=>{onApplyFields?.(campaignPunctuation.after);setPreviewCampaign(false);setMessage("Campaign-wide punctuation proposal applied locally. Save the draft to keep it.");}} className="min-h-11 rounded-lg bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
+          <button type="button" disabled={disabled || !onApplyFields} onClick={()=>{onApplyFields?.(campaignPunctuation.after);setPreviewCampaign(false);setMessage("Campaign-wide punctuation proposal applied. Save the draft to keep it.");}} className="min-h-11 rounded-lg bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
             Apply reviewed campaign-wide punctuation
           </button>
         </div>}
@@ -138,27 +138,27 @@ export default function PrepublicationGate({ form, campaignId, onApply, onApplyF
           {previewCampaignRedundancy?"Hide":"Preview"} repeated-sentence removal across {campaignRepetition.changed.join(", ")}
         </button>
         {previewCampaignRedundancy && <div className="mt-3 space-y-3">
-          <p className="text-xs text-muted-foreground">Only exact repeated long sentences inside a field are proposed for removal. Repetition between fields is flagged for human review, never removed automatically. Review the remaining story for accuracy and clarity afterwards.</p>
+          <p className="text-xs text-muted-foreground">Only exact repeated long sentences in a field are proposed for removal. Repetition between fields is flagged for review, never removed automatically. Check the remaining story for accuracy and clarity.</p>
           {campaignRepetition.changed.map(field=><label key={field} className="block text-sm font-semibold capitalize">{field}
             <textarea readOnly value={campaignRepetition.after[field]} aria-label={"Proposed "+field+" redundancy removal"} className="mt-1 min-h-20 w-full rounded-lg border bg-background p-3 text-sm" />
           </label>)}
-          <button type="button" disabled={disabled || !onApplyFields} onClick={()=>{onApplyFields?.(campaignRepetition.after);setPreviewCampaignRedundancy(false);setMessage("Campaign-wide repetition proposal applied locally. Recheck story length and save your draft.");}} className="min-h-11 rounded-lg bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
+          <button type="button" disabled={disabled || !onApplyFields} onClick={()=>{onApplyFields?.(campaignRepetition.after);setPreviewCampaignRedundancy(false);setMessage("Campaign-wide repetition proposal applied. Recheck story length and save your draft.");}} className="min-h-11 rounded-lg bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
             Apply reviewed campaign-wide redundancy removal
           </button>
         </div>}
       </div>}
       {!campaignPunctuation.hasChanges && !campaignRepetition.hasChanges &&
-        <p className="text-sm text-muted-foreground">No automatically reversible formatting or exact-sentence duplication changes found. The editorial findings above may still need manual work.</p>}
+        <p className="text-sm text-muted-foreground">No reversible formatting or exact-sentence duplication changes found. The findings above may still need manual work.</p>}
     </div>
     <div className="space-y-2">
       <button type="button" disabled={disabled || sending || !canSend || combinedFindings.length===0}
         onClick={sendToAgents} className="min-h-11 rounded-xl border border-cyan-500 px-4 font-semibold disabled:opacity-50">
         {sending ? "Recording review…" : "Send improvement proposals to agent team"}
       </button>
-      {!campaignId && <p className="text-xs text-muted-foreground">Save a private draft first to create an owner-scoped agent review thread.</p>}
+      {!campaignId && <p className="text-xs text-muted-foreground">Save a private draft first to create an agent review thread.</p>}
       <p className="text-xs text-muted-foreground">
-        The review queue records issue categories and rule-based specialist perspectives, not raw story text.
-        These are proposed discussions, not evidence of autonomous agent execution.
+        The review queue records issue categories and specialist perspectives, not raw story text.
+        These are proposed discussions, not proof of autonomous agent work.
         <Link className="ml-1 underline" to="/agents">Review agent discussion</Link>.
       </p>
       {message && <p role="status" className="text-sm text-cyan-700">{message}</p>}

@@ -114,6 +114,6 @@ test("the homepage and dashboard use the shared prompt and real campaign data", 
   assert.match(dashboard, /AgentIdentityIcon/);
   assert.match(dashboard, /agentToolHref\(role\.identity\)/);
   // Financial areas are placeholders for verified data, never invented values.
-  assert.match(preview, /Verified donations appear here after the payment provider confirms them/);
+  assert.match(preview, /Verified donations appear here once the payment provider confirms them/);
   assert.doesNotMatch(preview, /\$\s?\d[\d,]*\s*(raised|donated)/i);
 });

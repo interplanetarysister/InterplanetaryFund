@@ -30,12 +30,12 @@ export default function ExternalCampaignHandoff({ form, disabled = false }) {
     anchor.href = url;
     anchor.download = "ifund-campaign-handoff.txt";
     document.body.appendChild(anchor);
-    try { anchor.click(); setMessage("Campaign kit exported to your device. No information was sent to a fundraising platform."); }
+    try { anchor.click(); setMessage("Campaign kit exported to your device. Nothing was sent to a fundraising platform."); }
     finally { anchor.remove(); URL.revokeObjectURL(url); }
   }
   return <section className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-8" aria-labelledby="external-handoff-title">
     <h2 id="external-handoff-title" className="text-xl font-bold">Take your campaign to another fundraising platform</h2>
-    <p className="text-sm text-muted-foreground">Keep the campaign you wrote here, choose an independent fundraising host and publish it there. This export is a text kit, not automatic publishing, a host account connection or proof of partnership.</p>
+    <p className="text-sm text-muted-foreground">Keep the campaign you wrote here, choose an independent fundraising host, and publish it there. This export is a text kit, not automatic publishing, a host account connection, or proof of partnership.</p>
     <div className="flex flex-wrap gap-2">
       <button type="button" onClick={copyKit} disabled={disabled || !hasCopy} className="min-h-11 rounded-xl border border-border px-4 font-semibold disabled:opacity-50">Copy campaign kit</button>
       <button type="button" onClick={downloadKit} disabled={disabled || !hasCopy} className="min-h-11 rounded-xl border border-border px-4 font-semibold disabled:opacity-50">Download text kit</button>
@@ -47,6 +47,6 @@ export default function ExternalCampaignHandoff({ form, disabled = false }) {
     <div className="flex flex-wrap gap-3">
       {destinations.map(item => <a key={item.name} href={item.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 font-semibold">Visit {item.name} (new tab)</a>)}
     </div>
-    <p className="text-sm text-muted-foreground">These are independent destinations, not confirmed iFund partners. Paste your content and upload images manually. Donations, receipts and fees remain entirely with your chosen host; iFund does not collect the host's gifts or apply its first-party withdrawal fee.</p>
+    <p className="text-sm text-muted-foreground">These are independent destinations, not confirmed iFund partners. Paste your content and upload images manually. Donations, receipts, and fees stay entirely with your host. iFund does not collect the host's gifts or apply its first-party withdrawal fee.</p>
   </section>;
 }

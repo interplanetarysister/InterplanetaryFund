@@ -35,8 +35,8 @@ test("creator presents only icon navigation, compact user parameters, and option
  assert.match(creator,/aria-label=\{"Step "\+\(index\+1\)/);
  assert.match(creator,/What are we making possible\?/);
  assert.match(creator,/Who or what is this for\?/);
- assert.match(creator,/What feeling should the story and images convey/);
- assert.match(creator,/What resources or help would make this possible\?/);
+ assert.match(creator,/What feeling should the story and images have/);
+ assert.match(creator,/What help or resources would make this possible\?/);
  assert.match(creator,/CampaignVoiceInput/);
  assert.match(creator,/save\("active"\)/);
  assert.match(creator,/rememberBrowserCampaign\(sessionStorage, ownerId, form/);

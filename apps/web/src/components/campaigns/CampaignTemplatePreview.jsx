@@ -21,9 +21,9 @@ export default function CampaignTemplatePreview({
   const dark = style.id === "cosmic";
   const title = String(content.title || "").trim() || "Your campaign title";
   const summary = String(content.summary || "").trim() ||
-    "One or two clear sentences about what you are raising for and why it matters.";
+    "One or two sentences about what you are raising for and why it matters.";
   const story = String(content.story || "").trim() ||
-    "Your story appears here, written in your own words. Add only details you are comfortable sharing publicly.";
+    "Your story appears here, in your own words. Add only details you are comfortable sharing publicly.";
   const goal = String(content.goal_amount || content.goal || "").trim();
   const numericGoal = Number(goal);
 
@@ -59,7 +59,7 @@ export default function CampaignTemplatePreview({
             </p>
             <p className="mt-2 font-display text-2xl">{goal && Number.isFinite(numericGoal) && numericGoal > 0 ? `$${numericGoal.toLocaleString()}` : "Set your goal"}</p>
             <p className={`mt-1 text-xs ${dark ? "text-slate-400" : "text-stone-500"}`}>
-              A goal is the amount you are working toward, not a guarantee of funds.
+              A goal is the amount you are working toward. It is not a guarantee of funds.
             </p>
           </section>
           <section className={`rounded-2xl border p-4 ${dark ? "border-white/10 bg-white/5" : "border-black/5 bg-white/80"}`} aria-label="Progress">
@@ -70,7 +70,7 @@ export default function CampaignTemplatePreview({
               <div className={`h-full w-0 rounded-full ${style.accentBg}`} />
             </div>
             <p className={`mt-2 text-xs ${dark ? "text-slate-400" : "text-stone-500"}`}>
-              Verified donations appear here after the payment provider confirms them. Nothing is invented.
+              Verified donations appear here once the payment provider confirms them. Nothing is invented.
             </p>
           </section>
         </div>
