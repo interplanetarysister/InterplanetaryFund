@@ -20,16 +20,23 @@ const loadPublicFeed = () => loadShortsFeed({
 export function ShortsVideo({ item }) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [ready, setReady] = useState(false);
+  const direct = item.video.type === "direct";
   return <div className="relative aspect-[9/16] max-h-[65dvh] w-full bg-slate-950">
     {!loaded ? <div className="flex h-full min-h-72 flex-col items-center justify-center gap-4 px-6 text-center text-slate-100">
-      <p className="text-sm">Loading this clip connects your browser to {item.video.provider}. Nothing plays until you choose to load it.</p>
+      <p className="text-sm">{direct ? "Load this video to show playback controls." : <>Loading this clip connects your browser to {item.video.provider}. Nothing plays until you choose to load it.</>}</p>
       {failed && <p role="alert" className="text-sm text-amber-200">The video could not be loaded. Try again or open its original page.</p>}
       <button type="button" onClick={() => { setFailed(false); setLoaded(true); }}
         className="min-h-12 rounded-xl bg-cyan-400 px-5 py-3 font-semibold text-slate-950">
-        {failed ? "Retry" : "Load"} {item.video.provider} video
+        {failed ? "Retry video" : direct ? "Load video" : `Load ${item.video.provider} video`}
       </button>
-    </div> : item.video.type === "direct" ? <video src={item.video.src} controls playsInline muted preload="none"
-      aria-label={item.title} onError={() => { setFailed(true); setLoaded(false); }} className="h-full w-full object-contain" /> :
+    </div> : direct ? <>
+      {!ready && <p role="status" className="pointer-events-none absolute inset-x-0 top-4 z-10 text-center text-sm text-slate-100">Loading video…</p>}
+      <video src={item.video.src} controls playsInline muted preload="metadata"
+        aria-label={item.title} onLoadedMetadata={() => setReady(true)}
+        onError={() => { setReady(false); setFailed(true); setLoaded(false); }}
+        className="h-full w-full object-contain" />
+    </> :
       <iframe src={item.video.src} title={item.title + " — " + item.video.provider}
         allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen
         sandbox="allow-scripts allow-same-origin allow-presentation"
@@ -67,7 +74,7 @@ export function ShortsCard({ item, index, count, onMove }) {
           className="min-h-11 rounded-xl border border-slate-500 px-4 disabled:opacity-40">Next</button>
         <Link to={item.href} className="inline-flex min-h-11 items-center rounded-xl bg-cyan-400 px-4 font-semibold text-slate-950">{item.kind === "Campaign" ? "Full campaign story" : "View community post"}</Link>
         <a href={item.video.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
-          className="inline-flex min-h-11 items-center px-2 text-cyan-200 underline">Open on {item.video.provider}</a>
+          className="inline-flex min-h-11 items-center px-2 text-cyan-200 underline">{item.video.type === "direct" ? "Open video directly" : `Open on ${item.video.provider}`}</a>
       </div>
     </div>
   </section>;

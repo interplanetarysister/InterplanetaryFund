@@ -40,3 +40,12 @@ test("initial page has an honest loading state and no autoplaying third-party pl
  assert.doesNotMatch(html,/No supported public clips|<iframe|<video/i);
  assert.match(html,/A video link is not evidence of a donation/);
 });
+
+test("hosted short uses a concise load label and keeps a direct fallback", () => {
+ const url = "https://interplanetaryfund.com/api/media/public/file/example.mp4";
+ const hosted = {...item, video:{type:"direct", src:url, url, provider:"IFund public video"}};
+ const html = render(createElement(components.ShortsCard, {item:hosted, index:0, count:1, onMove(){}}));
+ assert.match(html, />Load video<\/button>/);
+ assert.match(html, />Open video directly<\/a>/);
+ assert.doesNotMatch(html, /<video|<iframe|autoplay=/i);
+});
