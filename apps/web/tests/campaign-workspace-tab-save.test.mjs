@@ -26,7 +26,7 @@ test("tab switch saves only unpublished campaigns with unsaved changes", () => {
 });
 
 test("workspace save reports success so a failed tab switch stays put", () => {
-  const start = page.indexOf("  async function save(nextStatus)");
+  const start = page.indexOf("  async function save(nextStatus,");
   const body = page.slice(start, page.indexOf("  async function toggleStatus()", start));
   assert.match(body, /if \(lock\.current \|\| handoffBusy \|\| phase !== "ready"\) return false;/);
   assert.match(body, /return false;/);

@@ -1,5 +1,5 @@
 import AgentAdviceReview from "@/components/agents/AgentAdviceReview";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { authClient } from "@/api/auth";
 import { loadOwnerCampaign, saveOwnerCampaign, setCampaignStatus, isCampaignConflict } from "@/api/ownerCampaigns";
@@ -10,6 +10,7 @@ import {
   campaignStatusLabel, campaignStatusTone, TITLE_MAX, SUMMARY_MAX, STORY_MAX, COVER_URL_MAX,
 } from "@/lib/campaignLifecycle";
 import { CAMPAIGN_WORKSPACE_TABS, tabForWorkspaceField, tabForValidationProblem } from "@/lib/campaignWorkspaceTabs.mjs";
+import { createDraftAutosaver, draftAutosaveSnapshot } from "@/lib/campaignDraftAutosave";
 import { categoryLabels } from "@/components/campaigns/CampaignCard";
 import { WaysToHelp } from "@/components/campaigns/WaysToHelp";
 import { normalizeSupportTypes } from "@/lib/supportNeeds.mjs";
@@ -56,6 +57,24 @@ export default function CampaignWorkspace() {
   // tab-switch save: only genuinely changed drafts are written back.
   const savedFormRef = useRef(null);
   const [status, setStatus] = useState("draft");
+  // Server autosave for an edited draft (see lib/campaignDraftAutosave):
+  // once the campaign lives on the account, a typed edit must reach the
+  // server without waiting for another explicit Save — clicking "Back to
+  // my campaigns" used to discard it silently. Mirrors the campaign
+  // editor: a changed draft is written back after a short quiet period,
+  // and leaving the workspace flushes a dirty draft immediately.
+  const saveRef = useRef(null);
+  const statusRef = useRef(status);
+  const workspaceAutosaver = useRef(null);
+  if (workspaceAutosaver.current === null) {
+    workspaceAutosaver.current = createDraftAutosaver({
+      delayMs: 1500,
+      onSave: () => saveRef.current?.(statusRef.current, { autosave: true }),
+    });
+  }
+  // Latest autosave snapshot + guards, refreshed after every render so the
+  // unmount flush below reads current values instead of mount-time ones.
+  const flushStateRef = useRef(null);
   const [phase, setPhase] = useState("loading");
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
@@ -101,6 +120,9 @@ export default function CampaignWorkspace() {
       };
       setForm(loaded);
       savedFormRef.current = loaded;
+      // The loaded row is the confirmed server state: the autosaver must
+      // not rewrite it back as if the owner had just edited it.
+      workspaceAutosaver.current?.setSaved(draftAutosaveSnapshot(loaded));
       setStatus(campaign.status);
       setPhase("ready");
     } catch (cause) {
@@ -113,7 +135,13 @@ export default function CampaignWorkspace() {
   useEffect(() => {
     alive.current = true;
     load();
-    return () => { alive.current = false; };
+    return () => {
+      // Flush a dirty draft before the workspace goes away: clicking
+      // "Back to my campaigns" right after typing used to discard the edit.
+      const flushState = flushStateRef.current;
+      if (flushState) workspaceAutosaver.current?.flush(flushState.snapshot, flushState.canSave);
+      alive.current = false;
+    };
   }, [load]);
 
   // Agent advice handoffs land on the Growth tab, where AgentAdviceReview
@@ -218,6 +246,29 @@ export default function CampaignWorkspace() {
   const disabled = busy || handoffBusy || phase !== "ready";
   const readiness = publishReadiness(form);
 
+  // Autosave snapshot: the canonical payload the next save would write,
+  // so only changes that would change the server write count as dirty.
+  const workspaceSnapshot = useMemo(() => draftAutosaveSnapshot(form), [form]);
+  // Only unpublished campaigns auto-save here: writing half-edited content
+  // to a live campaign on a keystroke pause would publish unfinished work,
+  // so active campaigns keep the explicit Save button — the same rule as
+  // the tab-switch save.
+  const autosaveCanSave = Boolean(phase === "ready" && status !== "active" && !disabled && user?.id);
+  useEffect(() => { flushStateRef.current = { snapshot: workspaceSnapshot, canSave: autosaveCanSave }; });
+  // Keep the latest save() reachable from the autosaver timer, and the
+  // current status so the autosave writes back the same status it read.
+  useEffect(() => { saveRef.current = save; statusRef.current = status; });
+  // Server autosave for an edited draft: a changed goal (or any other
+  // field) reaches the server after a short quiet period, without another
+  // explicit Save. Only a loaded server campaign auto-saves; the
+  // loading/error states keep the explicit Save button.
+  useEffect(() => {
+    const autosaver = workspaceAutosaver.current;
+    if (!autosaver) return;
+    autosaver.schedule(workspaceSnapshot, autosaveCanSave);
+    return () => autosaver.cancel();
+  }, [workspaceSnapshot, autosaveCanSave]);
+
   // Optional Edit: jump to the first editable field of the current tab and
   // focus it. It changes nothing and saves nothing — it only moves the
   // cursor to where editing happens. Offered only on the tabs that have
@@ -233,29 +284,46 @@ export default function CampaignWorkspace() {
     }
   }
 
-  async function save(nextStatus) {
+  async function save(nextStatus, { autosave = false } = {}) {
     if (lock.current || handoffBusy || phase !== "ready") return false;
     const problems = validateCampaignForm(form, { publish: nextStatus === "active" && status !== "active" });
     if (problems.length) {
-      setError(problems[0]); setNotice("");
-      const targetTab = tabForValidationProblem(problems[0]);
-      if (targetTab) setTab(targetTab);
+      // An autosave skips invalid forms quietly: the owner fixes the field
+      // and the next edit retries, while an explicit save reports the error.
+      if (!autosave) {
+        setError(problems[0]); setNotice("");
+        const targetTab = tabForValidationProblem(problems[0]);
+        if (targetTab) setTab(targetTab);
+      }
       return false;
     }
-    lock.current = true; setBusy(true); setError(""); setNotice("");
+    lock.current = true;
+    // A background autosave must not freeze the form (busy disables every
+    // input) or clear an explicit-save error the owner still needs to see.
+    if (!autosave) { setBusy(true); setError(""); setNotice(""); }
     try {
       const saved = await saveOwnerCampaign(authClient(), form, { id, status: nextStatus });
       setStatus(saved.status);
       savedFormRef.current = form;
-      setNotice(nextStatus === "active"
+      // The row now matches this form: the autosaver must not rewrite it.
+      workspaceAutosaver.current?.setSaved(draftAutosaveSnapshot(form));
+      // An autosave stays quiet: a notice on every keystroke pause would
+      // be noise.
+      if (!autosave) setNotice(nextStatus === "active"
         ? "Your campaign is published and visible on Discover."
         : "Your changes were saved.");
       return true;
     } catch (cause) {
-      setError(cause?.message || "Your changes were not saved.");
       // Another session changed this campaign; reload its stored state rather
       // than leaving a stale form on screen.
-      if (isCampaignConflict(cause)) load();
+      if (isCampaignConflict(cause)) {
+        load();
+        setError(autosave
+          ? "This campaign changed in another session. Your latest edits were not saved."
+          : (cause?.message || "Your changes were not saved."));
+      } else if (!autosave) {
+        setError(cause?.message || "Your changes were not saved.");
+      }
       return false;
     } finally {
       lock.current = false; setBusy(false);
