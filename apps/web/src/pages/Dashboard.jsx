@@ -8,7 +8,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { authClient } from "@/api/auth";
 import { listActiveCampaigns } from "@/api/publicData";
 import { listMyCampaigns } from "@/api/ownerCampaigns";
-import CampaignCard from "@/components/campaigns/CampaignCard";
+import CampaignCard, { campaignCardHref } from "@/components/campaigns/CampaignCard";
+import CampaignPickerRow from "@/components/campaigns/CampaignPickerRow";
 import EventsDashboardSection from "@/components/dashboard/EventsDashboardSection";
 import PromptComposer from "@/components/prompt/PromptComposer";
 import { AgentIdentityIcon, AGENT_IDENTITIES } from "@/components/agents/AgentIdentityIcon";
@@ -143,7 +144,7 @@ export default function Dashboard() {
     <TrialCreationBalance />
     <EventsDashboardSection />
     {myCampaignError && <p role="alert">{myCampaignError}</p>}
-    {myCampaigns.length > 0 && <section aria-label="Your saved campaigns"><h2 className="mb-4 text-xl font-semibold">Your saved campaigns</h2><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{myCampaigns.map(c => <CampaignCard key={c.id} campaign={c} />)}</div></section>}
+    {myCampaigns.length > 0 && <section aria-label="Your saved campaigns"><h2 className="mb-4 text-xl font-semibold">Your saved campaigns</h2><p className="mb-3 text-sm text-muted-foreground">Select a campaign to continue working on it.</p><ul className="space-y-2">{myCampaigns.map(c => <li key={c.id}><CampaignPickerRow campaign={c} to={campaignCardHref(c)} /></li>)}</ul></section>}
     {campaignError && <p role="alert">{campaignError}</p>}
     {campaigns.length > 0 && <section><h2 className="mb-4 text-xl font-semibold">Discover active campaigns</h2><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{campaigns.map(c => <CampaignCard key={c.id} campaign={c} />)}</div></section>}
     <div className="flex justify-end"><button onClick={signOut} className="min-h-11 rounded-xl border border-border px-5 py-2 text-sm">Sign out</button></div>

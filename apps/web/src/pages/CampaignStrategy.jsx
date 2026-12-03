@@ -6,6 +6,7 @@ import { reviewCampaignPublication } from "@/lib/prepublicationReview.mjs";
 import { reviewCampaignWideEditorial } from "@/lib/campaignEditorialImprovements.mjs";
 import { agentWorkspaceHref } from "@/lib/agentFeatureRoutes.mjs";
 import CampaignBudgetPlanner from "@/components/agents/CampaignBudgetPlanner";
+import CampaignPickerRow from "@/components/campaigns/CampaignPickerRow";
 import AgentDocumentReferences from "@/components/agents/AgentDocumentReferences";
 import GoalSuccessAnalysis from "@/components/agents/GoalSuccessAnalysis";
 
@@ -23,6 +24,7 @@ const CHECKS = [
 export default function CampaignStrategy() {
   const [state, setState] = useState({ status: "loading", items: [], error: "" });
   const [retry, setRetry] = useState(0);
+  const [selectedId, setSelectedId] = useState(null);
   useEffect(() => {
     let active = true;
     setState({ status: "loading", items: [], error: "" });
@@ -53,6 +55,15 @@ export default function CampaignStrategy() {
     return () => { active = false };
   }, [retry]);
 
+  // The picker shows just the campaign image and title. The selected
+  // campaign's readiness detail (status, checks, story length, writing
+  // guidance, edit links) renders below the list; a stale or empty selection
+  // falls back to the first campaign so the detail is never blank.
+  const item = state.status === "ready"
+    ? state.items.find(entry => entry.campaign_id === selectedId) ?? state.items[0] ?? null
+    : null;
+  const passed = item ? CHECKS.filter(([key]) => item[key] === true).length : 0;
+
   return <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
     <header className="space-y-2">
       <h1 className="text-3xl font-bold">Strategy workspace</h1>
@@ -72,9 +83,13 @@ export default function CampaignStrategy() {
         <p>You do not have an owned campaign to review yet.</p>
         <Link to="/create" className="ifund-interactive inline-flex min-h-11 items-center rounded-lg bg-cyan-600 px-4 font-semibold text-white">Start a campaign</Link>
       </section>
-      : <div className="grid gap-4 sm:grid-cols-2">{state.items.map(item => {
-        const passed = CHECKS.filter(([key]) => item[key] === true).length;
-        return <article key={item.campaign_id} className="space-y-4 rounded-xl border border-border bg-card p-5">
+      : <div className="space-y-4">
+        <ul className="space-y-2" aria-label="Choose a campaign to work on">
+          {state.items.map(entry => <li key={entry.campaign_id}>
+            <CampaignPickerRow campaign={entry.ownerCampaign} selected={item?.campaign_id === entry.campaign_id} onSelect={campaign => setSelectedId(campaign.id)} />
+          </li>)}
+        </ul>
+        {item && <article key={item.campaign_id} className="space-y-4 rounded-xl border border-border bg-card p-5">
           <div>
             <h2 className="text-lg font-semibold">{item.campaign_title || "Untitled campaign"}</h2>
             <p className="mt-1 text-sm text-muted-foreground capitalize">Current status: {item.campaign_status || "unknown"}</p>
@@ -118,7 +133,7 @@ export default function CampaignStrategy() {
               Edit story with the Story Agent
             </Link>
           </div>
-        </article>
-      })}</div>)}
+        </article>}
+      </div>)}
   </main>;
 }
