@@ -191,6 +191,11 @@ export default function SoundtrackPicker({ videoMediaId, videoTitle = "this vide
     setNotice("");
     try {
       const clip = await narrateSoundClip({ text: narrationText.trim(), lang: narrationLang });
+      // Narration spends the same shared AI creation allowance as images
+      // and video, so the balance every studio surface shows must refresh
+      // now — otherwise the member sees creations they no longer have and
+      // image generation then fails with a surprise "allowance used" error.
+      window.dispatchEvent(new Event("ifund-ai-creation-completed"));
       if (!mounted.current) return;
       setClips((current) => [clip, ...current]);
       setNarrationText("");
