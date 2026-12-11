@@ -1,4 +1,5 @@
 export async function onRequestPost({ request, env }) {
+  return new Response(JSON.stringify({ error: "Agent chat backend is not implemented" }), { status: 501, headers: { "Content-Type": "application/json" } });
   try {
     const authHeader = request.headers.get('Authorization');
     if (!authHeader) return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
