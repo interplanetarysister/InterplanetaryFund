@@ -20,7 +20,7 @@ async function approveAllOwnedDrafts(instruction) {
   for (let batch = 0; batch < 45; batch += 1) {
     let receipt;
     try {
-      const response = await base44.functions.invoke("ownerAgentChatActions", {
+      const response = await ownerAgentChatActions({
         mode: "approve_all", owner_instruction: instruction,
         owner_chat_authorized: true, excluded_draft_ids: [...excludedDraftIds],
         excluded_post_ids: [...excludedPostIds],
@@ -122,12 +122,12 @@ export default function AgentChat({ agentName, agentLabel, greeting, overlayMode
     responseStartedAtRef.current = 0;
     (async () => {
       try {
-        const conv = await base44.agents.createConversation({ agent_name: agentName, metadata: { name: agentLabel } });
+        const conv = await createConversation({ agent_name: agentName, metadata: { name: agentLabel } });
         if (cancelled) return;
         convRef.current = conv;
         setMessages(conv.messages || []);
 
-        unsub = base44.agents.subscribeToConversation(conv.id, (data) => {
+        unsub = subscribeToConversation(conv.id, (data) => {
           if (cancelled) return;
           const next = data.messages || [];
           setMessages(next);
@@ -144,7 +144,7 @@ export default function AgentChat({ agentName, agentLabel, greeting, overlayMode
             const runId = currentRunRef.current;
             if (runId && Date.now() - lastSyncRef.current >= 2500) {
               lastSyncRef.current = Date.now();
-              void base44.functions.invoke("trackAgentConversation", { mode: "sync", run_id: runId })
+              void trackAgentConversation({ mode: "sync", run_id: runId })
                 .catch(() => setTrackingError(true));
             }
           }
@@ -170,7 +170,7 @@ export default function AgentChat({ agentName, agentLabel, greeting, overlayMode
       if (responseStartedAtRef.current && Date.now() - responseStartedAtRef.current > 90000) {
         setSlowResponse(true);
       }
-      const snapshot = await base44.agents.getConversation(conversationId).catch(() => null);
+      const snapshot = await getConversation(conversationId).catch(() => null);
       if (!alive || !snapshot || convRef.current?.id !== conversationId) return;
       const latest = Array.isArray(snapshot.messages) ? snapshot.messages : [];
       setMessages(latest);
@@ -187,7 +187,7 @@ export default function AgentChat({ agentName, agentLabel, greeting, overlayMode
         }
       }
       if (currentRunRef.current) {
-        void base44.functions.invoke("trackAgentConversation", {
+        void trackAgentConversation({
           mode: "sync", run_id: currentRunRef.current,
         }).catch(() => setTrackingError(true));
       }
@@ -214,7 +214,7 @@ export default function AgentChat({ agentName, agentLabel, greeting, overlayMode
         agentContent = content + "\n\n" + summarizeApproval(receipt);
       } else if (DRAFT_LOOKUP.test(content)) {
         const match = content.match(/\b(?:draft|post)\s+#?([a-f0-9-]{12,})\b/i);
-        const response = await base44.functions.invoke("ownerAgentChatActions", {
+        const response = await ownerAgentChatActions({
           mode: match ? "show" : "list", ...(match ? { draft_id: match[1] } : {}),
         });
         if (response?.data?.ok === true) {
@@ -233,7 +233,7 @@ export default function AgentChat({ agentName, agentLabel, greeting, overlayMode
       // This preserves the baseline for distinguishing this reply from older
       // assistant messages. Never store message bodies in the progress log.
       try {
-        const tracked = await base44.functions.invoke("trackAgentConversation", {
+        const tracked = await trackAgentConversation({
           mode: "start", agent_name: agentName, conversation_id: convRef.current.id,
         });
         currentRunRef.current = tracked?.data?.ok ? tracked.data.run.id : null;
@@ -242,16 +242,16 @@ export default function AgentChat({ agentName, agentLabel, greeting, overlayMode
         currentRunRef.current = null;
         setTrackingError(true);
       }
-      await base44.agents.addMessage(convRef.current, { role: "user", content: agentContent });
+      await addMessage(convRef.current.id, { role: "user", content: agentContent });
       if (currentRunRef.current) {
-        void base44.functions.invoke("trackAgentConversation", {
+        void trackAgentConversation({
           mode: "sync", run_id: currentRunRef.current,
         }).catch(() => setTrackingError(true));
       }
     } catch (e) {
       console.error("Agent message send failed", e);
       if (currentRunRef.current) {
-        void base44.functions.invoke("trackAgentConversation", {
+        void trackAgentConversation({
           mode: "failed", run_id: currentRunRef.current,
         }).catch(() => {});
       }
