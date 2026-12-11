@@ -18,3 +18,7 @@ The following routes need to be implemented in `apps/web/functions/api/agents/`:
 ## 2. Supabase Database & Realtime
 - **Table `ifund_agent_messages`**: Must be created and have **Supabase Realtime publication enabled** for the `subscribeToConversation` Postgres changes listener to work.
 - **Table `ifund_agent_activity`**: Must be created with appropriate RLS policies for `AgentMonitor` filtering.
+
+## 3. Analytics Backend Gaps
+- **RPC `ifund_get_campaign_donations`**: Needs to be implemented to replace `base44.functions.invoke("getCampaignDonations")`.
+- **Tables**: `ifund_campaign`, `ifund_community`, `ifund_institution`, `ifund_volunteer_opportunity`, `ifund_grant_application`, `ifund_institution_opportunity`, `ifund_volunteer_signup` must be created with appropriate RLS policies for owner-scoped and public reads.
