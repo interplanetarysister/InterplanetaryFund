@@ -1,4 +1,4 @@
-import { SUBSCRIPTION_PRICING } from "../../../base44/shared/subscriptionCatalog.js";
+import { SUBSCRIPTION_PRICING } from "@/lib/subscriptionCatalog.js";
 
 // Subscription plan catalog for Interplanetary Fund AI tiers.
 // Designed so new tiers can be appended here without touching checkout or UI
