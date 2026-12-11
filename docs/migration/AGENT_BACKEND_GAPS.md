@@ -24,3 +24,13 @@ The following routes need to be implemented in `apps/web/functions/api/agents/`:
 - **Endpoint `/api/apps/public/login-info/by-id/:appId`**: Must be implemented to serve MFA policies and enabled providers (retained `loadSignInOptions` fetch).
 - **MFA Enrollment UI**: The `MfaMethodSetup` and `MfaManage` React components need minor refactoring to perfectly map the Supabase `enroll` and `challenge` response schema.
 - **MFA Unenrollment**: `removeMethod` now securely verifies the TOTP code via Supabase `challenge` and `verify` before calling `unenroll`, enforcing the server-side policy.
+
+## 14. Platform & PublicProfile Backend Gaps
+- **RPC `ifund_manage_public_profile`**: Replaces `managePublicProfile` for reading and updating public profiles.
+- **Platform Panels**: Various admin data entities need to be mapped to Supabase tables with RLS.
+
+## 15. Social, Sustainability & Withdrawals Backend Gaps
+- **RPC `ifund_get_platform_sustainability`**: Replaces `getPlatformSustainability`.
+- **RPC `ifund_get_owner_withdrawals`**: Replaces `getOwnerWithdrawals`.
+- **RPC `ifund_request_withdrawal`**: Replaces `requestWithdrawal`.
+- **RPC `ifund_get_social_posts` & `ifund_list_connections`**: Reused in `Social.jsx` with `scope: "mine"`.
