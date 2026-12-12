@@ -90,9 +90,14 @@ test("bare campaign creation still enters through the What If prompt flow", () =
   assert.doesNotMatch(creator, /VITE_IFUND_WHAT_IF_ENABLED/);
 });
 
-test("Agents page no longer promises shared team context while it is disabled", () => {
+test("Agents page shared-context copy matches the live team-context runtime", () => {
+  // Team context is live at runtime since 2026-11-26 (see
+  // TEAM_CONTEXT_POLICY.availableAtRuntime and
+  // docs/operations/20261126_live_agent_autonomy_checkpoint.md), so the
+  // page promises shared context again instead of the stale
+  // "not enabled yet" copy.
   const page = read("../src/pages/AgentsTeam.jsx");
-  assert.doesNotMatch(page, /every agent on your team can use the shared context/);
-  assert.match(page, /Shared team context not enabled yet/);
-  assert.match(page, /each conversation stays with the agent you asked/);
+  assert.match(page, /every agent on your team can use the shared context/);
+  assert.doesNotMatch(page, /Shared team context not enabled yet/);
+  assert.doesNotMatch(page, /each conversation stays with the agent you asked/);
 });

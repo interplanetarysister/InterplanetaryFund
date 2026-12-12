@@ -74,7 +74,7 @@ test("all agent conversations use one owner-scoped internal team context policy"
   assert.equal(TEAM_CONTEXT_POLICY.crossOwnerAccess, "denied");
   assert.equal(TEAM_CONTEXT_POLICY.externalSharing, "separate_authorization_required");
   assert.equal(TEAM_CONTEXT_POLICY.secrets, "excluded");
-  assert.equal(TEAM_CONTEXT_POLICY.availableAtRuntime, false);
+  assert.equal(TEAM_CONTEXT_POLICY.availableAtRuntime, true);
   for (const source of Object.keys(TRAINING_ROLES)) {
     for (const target of Object.keys(TRAINING_ROLES)) {
       const handoff = proposedSpecialistHandoff("Campaign narrative",source);
