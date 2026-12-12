@@ -13,6 +13,7 @@ import { CAMPAIGN_WORKSPACE_TABS, tabForWorkspaceField, tabForValidationProblem 
 import { createDraftAutosaver, draftAutosaveSnapshot } from "@/lib/campaignDraftAutosave";
 import { categoryLabels } from "@/components/campaigns/CampaignCard";
 import { WaysToHelp } from "@/components/campaigns/WaysToHelp";
+import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import { normalizeSupportTypes } from "@/lib/supportNeeds.mjs";
 import { templateCategory, templateStyle, validateTemplateParams, validateTemplateStyle } from "@/lib/campaignTemplates";
 import PageError from "@/components/PageError";
@@ -25,6 +26,8 @@ import PrepublicationGate from "@/components/campaigns/PrepublicationGate";
 import CampaignReadinessScore from "@/components/campaigns/CampaignReadinessScore";
 import CampaignLocationFields from "@/components/atlas/CampaignLocationFields";
 import CampaignDocuments from "@/components/campaigns/CampaignDocuments";
+import { useEnumParam } from "@/hooks/useUrlState";
+import { plural } from "@/lib/plural.mjs";
 
 const CATEGORY_ORDER = ["medical", "emergency", "education", "community", "animals",
   "business", "creative", "memorial", "disaster_relief", "environment", "other"];
@@ -81,7 +84,12 @@ export default function CampaignWorkspace() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [handoffBusy, setHandoffBusy] = useState(false);
-  const [tab, setTab] = useState("story");
+  // B4: workspace tab state lives in the URL (?tab=goals) with history
+  // push on switch (after the save-on-switch guard in switchTab), so
+  // tabs are deep-linkable and Back returns to the previous tab.
+  // Invalid ?tab= values are normalized away with a replace. Field-hash
+  // and agentAdvice deep links below still win on arrival (replace).
+  const [tab, setTab] = useEnumParam({ param: "tab", allowed: CAMPAIGN_WORKSPACE_TABS, fallback: "story" });
   // Lazily loaded real data for tabs with no editor form: verified public
   // donation totals, and tasks/missions linked to this campaign.
   const [financePhase, setFinancePhase] = useState("idle");
@@ -146,9 +154,16 @@ export default function CampaignWorkspace() {
 
   // Agent advice handoffs land on the Growth tab, where AgentAdviceReview
   // lives. It consumes and clears the ?agentAdvice= parameter itself.
+  const agentAdviceHandled = useRef("");
   useEffect(() => {
     if (phase !== "ready") return;
-    if (searchParams.get("agentAdvice")) setTab("growth");
+    const adviceId = searchParams.get("agentAdvice");
+    // Once per handoff: tab switches also change searchParams, and
+    // re-running would bounce the member back to Growth.
+    if (!adviceId || agentAdviceHandled.current === adviceId) return;
+    agentAdviceHandled.current = adviceId;
+    if (tab !== "growth") setTab("growth", { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, searchParams]);
 
   // Strategy and review cards deep-link to the exact editor field: switch to
@@ -157,8 +172,12 @@ export default function CampaignWorkspace() {
     if (phase !== "ready") return;
     const targetId = location.hash.slice(1);
     const targetTab = tabForWorkspaceField(targetId);
-    if (!targetTab) return;
-    setTab(targetTab);
+    if (!targetTab || targetTab === tab) return;
+    setTab(targetTab, { replace: true });
+    // tab is read for the arrival check only; re-running on every tab
+    // switch would fight the member's own tab clicks while a field
+    // hash is still in the URL.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, location.hash]);
 
   useEffect(() => {
@@ -293,7 +312,7 @@ export default function CampaignWorkspace() {
       if (!autosave) {
         setError(problems[0]); setNotice("");
         const targetTab = tabForValidationProblem(problems[0]);
-        if (targetTab) setTab(targetTab);
+        if (targetTab && targetTab !== tab) setTab(targetTab, { replace: true });
       }
       return false;
     }
@@ -354,7 +373,7 @@ export default function CampaignWorkspace() {
     if (next === "active" && !readiness.ready) {
       setError(readiness.missing[0]); setNotice("");
       const targetTab = tabForValidationProblem(readiness.missing[0]);
-      if (targetTab) setTab(targetTab);
+      if (targetTab && targetTab !== tab) setTab(targetTab, { replace: true });
       return;
     }
     lock.current = true; setBusy(true); setError(""); setNotice("");
@@ -440,7 +459,7 @@ export default function CampaignWorkspace() {
               {CATEGORY_ORDER.map((value) => <option key={value} value={value}>{categoryLabels[value] || value}</option>)}
             </select>
           </label>
-          <section aria-label="Ways to help" className="rounded-2xl border border-border p-5">
+          <CollapsibleSection title="Ways to help" accent="emerald" ariaLabel="Ways to help" description="Support kinds you chose and the template look for this campaign.">
             <WaysToHelp supportTypes={form.support_types} groceryList={form.template_params?.grocery_list || ""} />
             {(!form.support_types || form.support_types.length === 0) && (
               <p className="text-sm text-muted-foreground">No kinds of support chosen yet.</p>
@@ -452,7 +471,7 @@ export default function CampaignWorkspace() {
             <p className="mt-2 text-sm">
               <Link to={`/create?draft=${encodeURIComponent(id)}`} className="font-semibold text-primary underline">Edit support, template details and look in Step 0 of the campaign editor</Link>
             </p>
-          </section>
+          </CollapsibleSection>
           <CampaignReadinessScore form={form} />
           <PrepublicationGate form={form} campaignId={id} canSend={status !== "active"} disabled={disabled} onApply={value=>setForm(previous=>({...previous,story:value}))} onApplyFields={fields=>{setForm(previous=>({...previous,...fields}));setNotice("");}} />
           {!readiness.ready && status === "draft" && (
@@ -512,7 +531,7 @@ export default function CampaignWorkspace() {
           {financePhase === "error" && <div role="alert" className="space-y-3 rounded-xl border border-destructive/30 p-4 text-sm"><p>{financeError}</p><button type="button" onClick={loadFinanceTotals} className="min-h-11 rounded-xl border px-4 font-semibold">Retry</button></div>}
           {financePhase === "ready" && financeTotals && (
             <p className="rounded-xl border border-border p-4 text-sm">
-              Verified totals: <span className="font-semibold">{money(financeTotals.raised_amount)} raised</span> of {money(financeTotals.goal_amount)} goal · {financeTotals.donor_count} {financeTotals.donor_count === 1 ? "donor" : "donors"}.
+              Verified totals: <span className="font-semibold">{money(financeTotals.raised_amount)} raised</span> of {money(financeTotals.goal_amount)} goal · {plural(financeTotals.donor_count, "donor")}.
               <span className="mt-1 block text-muted-foreground">Totals count provider-verified gifts only.</span>
             </p>
           )}

@@ -49,9 +49,8 @@ test("agents tabs are exactly the five approved tabs, in order, deep-linked by ?
   assert.match(page, /role="tablist"/);
   assert.match(page, /aria-label="Agent sections"/);
   assert.match(page, /aria-selected=\{tab === item\.id\}/);
-  assert.match(page, /useSearchParams\(\)/);
-  assert.match(page, /params\.get\("tab"\)/);
-  assert.match(page, /nextParams\.set\("tab",tabFromParam\(next\)\)/);
+  // B4: shared useEnumParam tab pattern (push + normalization).
+  assert.match(page, /useEnumParam\(\{param:"tab",allowed:AGENTS_PAGE_TABS,fallback:"overview"\}\)/);
 });
 
 test("tab panels reuse the existing pages — reorganisation, not rebuilds", () => {
@@ -200,8 +199,7 @@ test("shared team context is not restricted to STORY/ORBIT", () => {
 });
 
 test("routes, titles, navigation and acceptance entries wire the Agents page in", () => {
-  const layout = read("src/components/Layout.jsx");
-  assert.match(layout, /"\/agents": "Agents — Analysis & Recommendations"/);
+  assert.match(read("src/lib/pageMeta.mjs"), /"\/agents": "Agents — Analysis & Recommendations"/); // B2 titles in pageMeta
   const acceptance = JSON.parse(read("ci/route-acceptance.json"));
   const byRoute = new Map(acceptance.routes.map((entry) => [entry.route, entry]));
   for (const route of ["/analytics", "/strategy", "/communications"]) {

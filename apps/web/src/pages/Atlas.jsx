@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { useEnumParam } from "@/hooks/useUrlState";
+import { campaignMatchesSearch } from "@/lib/urlState.mjs";
+import { categoryLabels } from "@/components/campaigns/CampaignCard";
 import { ArrowLeft, Compass, Globe2, MapPin, Search, ShieldCheck } from "lucide-react";
 import { listPublicAtlasCampaigns } from "@/api/publicData";
 import { listOwnerAtlasCampaigns } from "@/api/ownerCampaigns";
@@ -14,13 +17,34 @@ import "./Atlas.css";
 
 export default function Atlas() {
   const { user, status: sessionStatus } = useAuthSession();
-  const [selectedScope, setSelectedScope] = useState(null);
-  // Authenticated members land on their campaigns; visitors see the public Atlas.
-  const scope = selectedScope || (sessionStatus === "signed-in" && user?.is_anonymous !== true ? "mine" : "public");
+  // B4: Atlas legend/filter state lives in the URL with history push.
+  // Params are namespaced (atlasScope/atlasView/atlasQ) because Atlas
+  // embeds in Discover, whose own ?tab=/?category=/?q= must not collide.
+  // Invalid values are normalized away with a replace (useEnumParam).
+  // Authenticated members land on their campaigns; visitors see the
+  // public Atlas — that stays the default when no scope is in the URL.
+  const defaultScope = sessionStatus === "signed-in" && user?.is_anonymous !== true ? "mine" : "public";
+  const [scope] = useEnumParam({ param: "atlasScope", allowed: ["public", "mine"], fallback: defaultScope });
   const [publicCampaigns, setPublicCampaigns] = useState([]);
   const [ownerCampaigns, setOwnerCampaigns] = useState({ ownerId: null, rows: [] });
-  const [query, setQuery] = useState("");
-  const [mapView, setMapView] = useState("usa");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const query = searchParams.get("atlasQ") || "";
+  const setQuery = (value) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (value) nextParams.set("atlasQ", value);
+    else nextParams.delete("atlasQ");
+    // Typing replaces the current entry instead of stacking per keystroke.
+    setSearchParams(nextParams, { replace: true });
+  };
+  const [mapView, setMapView] = useEnumParam({ param: "atlasView", allowed: ["usa", "earth"], fallback: "usa" });
+  // Switching scope clears the filter in the same history entry (two
+  // sequential navigations would race and drop one change).
+  const switchScope = (next) => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("atlasScope", next);
+    nextParams.delete("atlasQ");
+    setSearchParams(nextParams);
+  };
   const mapScopeKey = scope+":"+(scope==="mine" ? user?.id || "signed-out" : "public");
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
@@ -74,8 +98,10 @@ export default function Atlas() {
   const campaigns = scope === "mine" ? (user?.id && ownerCampaigns.ownerId === user.id ? ownerCampaigns.rows : []) : publicCampaigns;
   const published = useMemo(() => campaigns.filter(c => c.status === "active"), [campaigns]);
   const mapped = useMemo(() => published.filter(isApprovedAtlasLocation), [published]);
+  // B6 search matching: category label, punctuation/diacritic-insensitive,
+  // multi-token (shared with Discover via urlState.mjs).
   const matchingCampaigns = useMemo(() => campaigns.filter(c =>
-    !query.trim() || [c.title, c.category, c.location].join(" ").toLowerCase().includes(query.trim().toLowerCase())
+    campaignMatchesSearch(c, query, categoryLabels)
   ), [campaigns, query]);
   const markers = useMemo(() => matchingCampaigns.filter(c =>
     c.status === "active" && isApprovedAtlasLocation(c)
@@ -124,8 +150,8 @@ export default function Atlas() {
       <p className="flex items-start gap-2"><ShieldCheck className="h-5 w-5 shrink-0 text-emerald-500"/> Public pins use only organizer-approved approximate locations. Private drafts and paused campaigns remain invisible on the public globe. No precise home addresses, inferred locations or invented cities.</p>
     </section>
     <div role="group" aria-label="Campaign Atlas scope" className="flex flex-wrap gap-2">
-      <button type="button" aria-pressed={scope==="public"} onClick={()=>{setSelectedScope("public");setQuery("");}} className={`min-h-11 rounded-xl border px-4 text-sm font-semibold ${scope==="public"?"border-emerald-400 bg-emerald-500/10":"border-border"}`}>All public campaigns</button>
-      <button type="button" aria-pressed={scope==="mine"} onClick={()=>{setSelectedScope("mine");setQuery("");}} className={`min-h-11 rounded-xl border px-4 text-sm font-semibold ${scope==="mine"?"border-emerald-400 bg-emerald-500/10":"border-border"}`}>My campaigns</button>
+      <button type="button" aria-pressed={scope==="public"} onClick={()=>switchScope("public")} className={`min-h-11 rounded-xl border px-4 text-sm font-semibold ${scope==="public"?"border-emerald-400 bg-emerald-500/10":"border-border"}`}>All public campaigns</button>
+      <button type="button" aria-pressed={scope==="mine"} onClick={()=>switchScope("mine")} className={`min-h-11 rounded-xl border px-4 text-sm font-semibold ${scope==="mine"?"border-emerald-400 bg-emerald-500/10":"border-border"}`}>My campaigns</button>
     </div>
     {status==="loading" && <p role="status">Loading verified campaign locations…</p>}
     {status==="signed-out" && <p role="status" className="rounded-xl border p-5">Sign in with your verified campaign-owner account to view your own campaigns. <Link to="/login" className="underline font-semibold">Sign in</Link></p>}

@@ -10,6 +10,8 @@ import { helpArticles } from "@/lib/helpArticles";
 import { parsePublicHelpIndex } from "@/lib/studioHelpContent.mjs";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import SupportTickets from "./SupportTickets";
+import CollapsibleSection from "@/components/ui/CollapsibleSection";
+import { useEnumParam } from "@/hooks/useUrlState";
 
 const CATEGORY_ICONS = { Rocket, Megaphone, HeartHandshake, Link2, Wallet, ShieldCheck, CreditCard, Bot, Users };
 
@@ -31,7 +33,9 @@ export function tabFromParam(value) {
 
 export default function Help() {
   const [params, setParams] = useSearchParams();
-  const tab = tabFromParam(params.get("tab"));
+  // B4: shared tab pattern — push history, preserve ?q=/?category=/
+  // ?request= and the hash, normalize invalid ?tab= away with replace.
+  const [tab, setTab] = useEnumParam({ param: "tab", allowed: HELP_TABS, fallback: "help" });
   const { user, status: authStatus } = useAuthSession();
   const query = params.get("q") || "";
   const category = params.get("category") || "";
@@ -62,15 +66,6 @@ export default function Help() {
     if (value) next.set(key, value);
     else next.delete(key);
     setParams(next, { replace: true });
-  }
-
-  // Switching tabs keeps the other query parameters (?q=, ?category=,
-  // ?request=delete-account) so a search or a deletion request survives
-  // the switch and is restored when returning to the Help tab.
-  function setTab(next) {
-    const nextParams = new URLSearchParams(params);
-    nextParams.set("tab", tabFromParam(next));
-    setParams(nextParams, { replace: true });
   }
 
   // The tickets panel used to sit behind the Member gate on /support, and
@@ -143,11 +138,8 @@ export default function Help() {
         </div>
       </section>
 
-      <section aria-labelledby="help-legal-heading" className="rounded-2xl border border-border bg-card p-5 sm:p-7">
-        <h2 id="help-legal-heading" className="text-xl font-semibold text-foreground">Legal documents &amp; rights</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Public iFund agreements and privacy information. No sign-in required.
-        </p>
+      <CollapsibleSection title="Legal documents &amp; rights" accent="cyan" headingId="help-legal-heading" defaultOpen={false} storageKey="help-legal"
+        description="Public iFund agreements and privacy information. No sign-in required.">
         <ul className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
           {[["/terms", "Terms of Service"], ["/privacy", "Privacy Policy"]].map(([path, label]) =>
             <li key={path}><Link to={path}
@@ -155,11 +147,10 @@ export default function Help() {
               {label}<ArrowRight className="h-4 w-4 shrink-0 text-cyan-600" aria-hidden="true" />
             </Link></li>)}
         </ul>
-      </section>
+      </CollapsibleSection>
 
-      <section aria-labelledby="help-connections-heading" className="rounded-2xl border border-border bg-card p-5 space-y-3">
-        <h2 id="help-connections-heading" className="font-semibold text-xl">Using connections and AI</h2>
-        <p className="text-sm text-muted-foreground">Find the original connection and AI-permissions guidance, with current migration availability clearly identified.</p>
+      <CollapsibleSection title="Using connections and AI" accent="violet" headingId="help-connections-heading"
+        description="Find the original connection and AI-permissions guidance, with current migration availability clearly identified.">
         <div className="space-y-2">
           {helpArticles.filter(a => ["Connections & Publishing", "AI Assistance"].includes(a.category)).map((article) =>
             <Link key={article.slug} to={helpArticlePath(article.slug)}
@@ -167,7 +158,7 @@ export default function Help() {
               {article.question} <ArrowRight className="inline w-4 h-4 text-cyan-600 ml-1" aria-hidden="true" />
             </Link>)}
         </div>
-      </section>
+      </CollapsibleSection>
 
       <section aria-labelledby="help-articles-heading">
         <h2 id="help-articles-heading" className="font-display text-xl sm:text-2xl text-foreground mb-4">
@@ -229,7 +220,7 @@ function HelpTicketsSignIn() {
   return <section className="mx-auto max-w-5xl px-4 sm:px-8 py-8" aria-label="Sign in to view support tickets">
     <div className="space-y-3 rounded-2xl border border-border bg-card p-5 sm:p-7">
       <h2 className="text-xl font-semibold">Sign in to view support tickets</h2>
-      <p className="text-sm text-muted-foreground">Support tickets are private to your account. Sign in to open a ticket and track its status — nothing here is shared with other accounts.</p>
+      <p className="text-sm text-muted-foreground">Tickets are private to your account.</p>
       <Link className="inline-flex min-h-11 items-center rounded-xl bg-cyan-600 px-4 py-2 font-semibold text-white hover:bg-cyan-700" to={`/login?returnTo=${encodeURIComponent("/help?tab=tickets")}`}>Sign in</Link>
     </div>
   </section>;

@@ -3,6 +3,7 @@ import { Bot, Compass, LogIn, UserRound } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import SiteTour from "@/components/onboarding/SiteTour";
+import SkipLink from "@/components/SkipLink";
 import AgentSidePanel from "@/components/agents/AgentSidePanel";
 import "@/styles/agent-companion.css";
 import ReferralTrialBootstrap from "@/components/referrals/ReferralTrialBootstrap";
@@ -29,6 +30,7 @@ export default function GlobalAgentCompanion({ children }) {
   }, []);
   useEffect(() => { if (isHome) setActiveAgent(null); }, [isHome]);
   return <div className={"ifund-global-companion-shell"+(pathname==="/dashboard"?" ifund-preserve-earth":"")}>
+    <SkipLink />
     <ReferralTrialBootstrap />
     <div className="ifund-global-companion-main">{children}</div>
     <SiteTour />

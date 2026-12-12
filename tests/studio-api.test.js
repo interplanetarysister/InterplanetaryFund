@@ -146,9 +146,9 @@ test('Studio AI is disabled unless explicitly enabled with a Workers AI binding'
   );
   assert.equal(disabled.status, 503);
 });
-test('Studio AI enforces admin role and the shared daily quota before inference', async () => {
+test('Studio AI enforces admin role; verified super_admin is unlimited (no daily quota)', async () => {
   const aiEnv = { ...env, IFUND_STUDIO_AI_ENABLED: 'enabled', AI: { run: async () => {
-    throw new Error('AI must not run when quota is exhausted');
+    return { response: JSON.stringify({ blocks: [{ type: 'hero', heading: 'Hi', body: 'There' }] }) };
   } } };
   const memberFetcher = async (url) => Response.json({ id: uid, app_metadata: { role: 'member' } });
   const denied = await routeStudioGenerateRequest(
@@ -158,8 +158,8 @@ test('Studio AI enforces admin role and the shared daily quota before inference'
   );
   assert.equal(denied.status, 403);
 
-  // The studio generate route checks the unified owner-scoped AI consent
-  // (worker/aiConsent.js) before quota; return the saved consent row.
+  // Verified super_admin accounts are unlimited: even a quota RPC that
+  // would return false is never consulted, so generation proceeds.
   const exhaustedFetcher = async (url) => {
     if (String(url).endsWith('/auth/v1/user')) return Response.json({ id: uid, app_metadata: { role: 'super_admin' } });
     if (String(url).endsWith('/rpc/ifund_current_user_is_verified_super_admin')) return Response.json(true);
@@ -172,7 +172,7 @@ test('Studio AI enforces admin role and the shared daily quota before inference'
     aiEnv,
     exhaustedFetcher,
   );
-  assert.equal(limited.status, 429);
+  assert.equal(limited.status, 200);
 });
 test('Studio AI returns a validated visual draft and never saves it automatically', async () => {
   let calls = 0;
@@ -198,8 +198,7 @@ test('Studio AI returns a validated visual draft and never saves it automaticall
     if (String(url).endsWith('/rpc/ifund_current_user_is_verified_super_admin')) return Response.json(true);
     if (String(url).includes('/rest/v1/ifund_ai_permission_preferences?'))
       return Response.json([{ owner_id: uid, allow_ai_campaign_drafts: true, allow_ai_outreach_drafts: true, allow_future_internal_ai_assistance: true }]);
-    assert.match(String(url), /rpc\/ifund_studio_consume_ai_quota/);
-    return Response.json(true);
+    throw new Error('Unexpected upstream call (quota must not be consumed): ' + url);
   };
   const r = await routeStudioGenerateRequest(
     request('/api/studio/generate', 'POST', { prompt: 'Create a campaign landing page with a clear action' }),
@@ -212,8 +211,8 @@ test('Studio AI returns a validated visual draft and never saves it automaticall
   assert.equal(result.content.blocks[0].id, 'ai-1');
   assert.equal(result.content.blocks[1].url, '/');
   assert.equal(aiCalls, 1);
-  // user + super-admin check + unified consent + quota consume
-  assert.equal(calls, 4);
+  // user + super-admin check + unified consent; no quota consume
+  assert.equal(calls, 3);
 });
 test('Studio AI rejects short or oversized prompts before consuming quota', async () => {
   let calls = 0;
@@ -243,7 +242,7 @@ test('Studio status is admin-only and reports AI disabled until explicitly enabl
   assert.deepEqual(await r.json(), {
     pageBuilderEnabled: true,
     aiEnabled: false,
-    aiDailyLimit: 2,
+    aiDailyLimit: null,
   });
   const member = await routeStudioStatusRequest(
     request('/api/studio/status'),

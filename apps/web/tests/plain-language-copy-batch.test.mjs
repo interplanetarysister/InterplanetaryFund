@@ -15,10 +15,10 @@ const help = read("../src/pages/Help.jsx");
 const tips = read("../src/pages/FundraisingTips.jsx");
 
 test("dashboard uses consistent iFund branding and plain AI/finance wording", () => {
-  assert.match(dashboard, /Your iFund workspace/);
+  assert.match(dashboard, /Your workspace/);
   assert.match(dashboard, /Private by default\. Turn on AI assistance in Permissions if you want suggestions\./);
   assert.match(dashboard, /Open What If/);
-  assert.match(dashboard, /Only donation totals confirmed by the payment provider are shown\./);
+  assert.match(dashboard, /Only provider-confirmed totals shown\./);
   assert.doesNotMatch(dashboard, /Your IFund workspace|Explore What If\?|No estimated donation totals\./);
 });
 
@@ -40,7 +40,7 @@ test("Command Center, campaign detail and public browsing copy is clearer", () =
   assert.match(detail, /Donations are unavailable\. Show funding details/);
   assert.match(home, /Start a campaign/);
   assert.match(home, /Get the IFund app/);
-  assert.match(discover, /Browse published campaigns\. See what each organizer is asking for\./);
+  assert.match(discover, /Published campaigns\. Tap one to help\./);
   assert.match(discover, /min-h-11 w-full rounded-xl border/);
 });
 
@@ -67,5 +67,5 @@ test("payout, media and finance copy keeps its full meaning after simplification
   assert.match(videoStudio, /480p — fastest, lowest provider cost/);
   assert.match(videoStudio, /1080p — highest provider cost/);
   const finance = read("../src/pages/FinanceDashboard.jsx");
-  assert.match(finance, /verified received funds from the owner finance RPC\./);
+  assert.match(finance, /Verified received funds only\. Sandbox, pledges, platform support excluded\./);
 });

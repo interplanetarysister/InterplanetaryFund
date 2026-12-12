@@ -1,4 +1,5 @@
 import { response } from './reads.js';
+import { isVerifiedAdmin } from './adminAccess.js';
 import { readJsonBody, BodyError } from './bodyLimit.js';
 import { normalizeCityQuery, verifiedCityLocation } from '../apps/web/src/lib/cityGeocodeContract.mjs';
 
@@ -77,7 +78,11 @@ export async function routeGeocodeCity(request, env = {}, fetcher = fetch, cache
 
     // Reuse the existing atomic, service-role-only rate bucket RPC. The caller
     // never controls keys/limits. No application records or new schema are added.
-    if (!await consumeQuota(env, serverKey, 'ifund-geocode-owner:' + user.id, 10, 60, boundedFetch))
+    // Verified admin/super_admin accounts skip the per-owner limit. The
+    // global Nominatim pacing below is a provider-policy limit and
+    // applies to every account, admins included.
+    const admin = await isVerifiedAdmin(env, bearer.slice(7), boundedFetch);
+    if (!admin && !await consumeQuota(env, serverKey, 'ifund-geocode-owner:' + user.id, 10, 60, boundedFetch))
       return response(429, { error: 'City search limit reached. Try again in a minute.' });
     const cacheKey = new Request('https://interplanetaryfund.com/__city-cache/' + await hash(city.toLocaleLowerCase('en-US')));
     if (cache) {

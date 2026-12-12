@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { authClient } from "@/api/auth";
 import { uploadCampaignCover } from "@/api/campaignCovers";
 import {deleteCampaignCover} from "@/api/campaignMedia.js";
@@ -36,12 +36,12 @@ import {
   platformNotesForFrame,
   presetForId,
   saveCustomPreset,
-  tabFromParam,
   toneForId,
   validateCustomPreset,
   TONE_PRESETS,
 } from "@/lib/mediaStudio.mjs";
 import { encodeWavPCM16 } from "@/lib/audioExport.mjs";
+import { useEnumParam } from "@/hooks/useUrlState";
 import { publicMediaDirectSources, videoFromUrl } from "@/lib/videoLinks.js";
 import { hapticSelect, hapticSuccess, hapticWarn } from "@/lib/haptics";
 
@@ -129,11 +129,12 @@ function downloadBlob(blob, filename) {
  * and cannot be frame-stilled or graded-exported.
  */
 export default function MediaStudio() {
-  const [params, setParams] = useSearchParams();
-  const tab = tabFromParam(params.get("tab"));
+  // B4: shared tab pattern — push history, preserve other params/hash,
+  // normalize invalid ?tab= values away with a replace.
+  const [tab, setTabParam] = useEnumParam({ param: "tab", allowed: MEDIA_STUDIO_TABS, fallback: "generator" });
   const setTab = (next) => {
     hapticSelect();
-    setParams({ tab: tabFromParam(next) });
+    setTabParam(next);
   };
 
   const [items, setItems] = useState(() => loadPersistedLibrary());
@@ -943,23 +944,26 @@ export default function MediaStudio() {
         <p className="text-xs font-semibold uppercase tracking-widest text-cyan-300">IFund Creative Studio</p>
         <h1 className="text-3xl font-bold">Media Studio</h1>
         <p className="text-sm text-muted-foreground">
-          Make images, video, and audio for social posts, campaigns, and marketing — in one place.
-          Generate artwork, frame it in the Editor, mix audio for your clips, and share the finished item.
-          Nothing here invents an audience result. Checks show only your real files and settings.
+          Images, video, audio — one studio. Real files, real settings, no invented results.
         </p>
       </header>
 
       <div className={hazardStripe} style={hazardStyle} aria-hidden="true" />
 
-      <div role="tablist" aria-label="Media Studio sections" className="flex flex-wrap gap-2">
+      <div role="tablist" aria-label="Media Studio sections" className="ifund-tabbar">
         {MEDIA_STUDIO_TABS.map((item) => (
           <button key={item.id} type="button" role="tab" id={`studio-tab-${item.id}`}
             aria-selected={tab === item.id} aria-controls={`studio-panel-${item.id}`}
-            className={`${tabButton} ifund-studio-tab ifund-accent-${TAB_ACCENTS[item.id] || "cyan"} ${tab === item.id ? "" : "bg-card"}`}
+            className={`${tabButton} ifund-hub-tab ifund-studio-tab ifund-accent-${TAB_ACCENTS[item.id] || "cyan"} ${tab === item.id ? "" : "bg-card"}`}
             onClick={() => setTab(item.id)}>
             {item.label}
           </button>
         ))}
+      </div>
+
+      <div className="flex gap-2">
+        <button type="button" className="ifund-tap min-h-11 rounded-xl border border-border px-3 text-sm font-semibold" onClick={() => window.dispatchEvent(new CustomEvent("ifund-collapsible-all", { detail: { open: true } }))}>Expand all</button>
+        <button type="button" className="ifund-tap min-h-11 rounded-xl border border-border px-3 text-sm font-semibold" onClick={() => window.dispatchEvent(new CustomEvent("ifund-collapsible-all", { detail: { open: false } }))}>Collapse all</button>
       </div>
 
       {error && <p role="alert" className="ifund-feedback-error">{error}</p>}
@@ -1218,7 +1222,7 @@ export default function MediaStudio() {
 
       {tab === "audio" && (
         <div role="tabpanel" id="studio-panel-audio" aria-labelledby="studio-tab-audio" className="space-y-5">
-          <CollapsibleSection title="Audio for social posts" accent="fuchsia" ariaLabel="Audio for social posts"
+          <CollapsibleSection title="Audio for social posts" accent="fuchsia" ariaLabel="Audio for social posts" storageKey="studio-audio"
             description="Mix voice, music, and effects with live level meters.">
             <p className="text-sm text-muted-foreground">
               Mix sound for the clips and posts you make here. Add up to three tracks — voice, music, and
@@ -1390,7 +1394,7 @@ export default function MediaStudio() {
             const item=await addUpload(file,"cloud-library");
             if(item){setSelectedId(item.id);setVideoMeta(null);setTab("editor");}
           }}/>
-          <CollapsibleSection title="Library" accent="cyan" ariaLabel="Studio library"
+          <CollapsibleSection title="Library" accent="cyan" ariaLabel="Studio library" defaultOpen={false} storageKey="studio-library"
             description="Media kept on this device.">
             <p className="text-sm text-muted-foreground">
               Locally edited items stay on this device. For persistent, private image, audio, and video storage,
@@ -1455,7 +1459,7 @@ export default function MediaStudio() {
 
       {tab === "publish" && (
         <div role="tabpanel" id="studio-panel-publish" aria-labelledby="studio-tab-publish" className="space-y-5">
-          <CollapsibleSection title="Publish" accent="emerald" ariaLabel="Publish finished media"
+          <CollapsibleSection title="Publish" accent="emerald" ariaLabel="Publish finished media" storageKey="studio-publish"
             description="Share the finished item.">
             <p className="text-sm text-muted-foreground">
               Share the finished item to IFund Social. The social composer publishes text, so a saved cover
@@ -1504,7 +1508,7 @@ export default function MediaStudio() {
                 )}
                 {selected && selected.kind === "video" && (
                   <div className="space-y-3">
-                    <p className="text-sm text-muted-foreground">IFund Social posts do not take video attachments yet. Download the finished file and share it from the app or platform that accepts it.</p>
+                    <p className="text-sm text-muted-foreground">Attach this video to an IFund Social post from your media library in the Social composer, or download the finished file to share it elsewhere.</p>
                     <div className="flex flex-wrap gap-3">
                       <button type="button" className={button} onClick={() => sendToEditor(selected)}>Edit</button>
                       <button type="button" className={button} onClick={() => downloadOriginal(selected)}>Download {selected.kind} file</button>
@@ -1513,7 +1517,7 @@ export default function MediaStudio() {
                 )}
                 {selected && selected.kind === "audio" && (
                   <div className="space-y-3">
-                    <p className="text-sm text-muted-foreground">IFund Social posts do not take audio attachments yet. Download the finished file and share it from the app or platform that accepts it.</p>
+                    <p className="text-sm text-muted-foreground">IFund Social posts take video and image attachments, not audio-only files. Attach this clip to a video in the Audio tab, or download it to share elsewhere.</p>
                     <div className="flex flex-wrap gap-3">
                       <button type="button" className={button} onClick={() => sendToEditor(selected)}>Edit</button>
                       <button type="button" className={button} onClick={() => downloadOriginal(selected)}>Download {selected.kind} file</button>

@@ -19,6 +19,8 @@ import PrelaunchNotice from "@/components/prelaunch/PrelaunchNotice";
 import { usePublicCampaignFundraising } from "@/lib/useFundraisingMode";
 import PageError from "@/components/PageError";
 import { CampaignFundingDonut, CampaignAgentFocus } from "@/components/analytics/CampaignMetrics";
+import usePageMeta from "@/hooks/usePageMeta";
+import { campaignMeta } from "@/lib/pageMeta.mjs";
 
 const isVideo = (url = "") => /\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(url);
 
@@ -65,6 +67,9 @@ export default function CampaignDetail() {
   }, [id]);
 
   useEffect(() => { load(); return () => { requestVersion.current += 1; }; }, [load]);
+  // B2: campaign name as document title + OG/Twitter/canonical/JSON-LD
+  // once loaded (generic route title while loading/not found).
+  usePageMeta(campaign ? campaignMeta(campaign) : null);
 
   useEffect(() => {
     if (!campaign || !location.hash) return;
@@ -93,6 +98,11 @@ export default function CampaignDetail() {
   // stored template parameters — never from an empty or invented value.
   const detailStyle = templateStyle(campaign.template_style || templateCategory(campaign.category).style);
   const detailDark = detailStyle.id === "cosmic";
+  // Story/callout cards are white in light mode (dark card token in dark
+  // mode): the cosmic accent text-cyan-300 is 1.45:1 on white, so those
+  // headings deepen to cyan-700 in light mode (5.36:1) and keep cyan-300
+  // on the dark card (11.72:1). Other accents already pass on white.
+  const cardAccent = detailDark ? "text-cyan-700 dark:text-cyan-300" : detailStyle.accent;
   const detailCallout = templateCallout(campaign.category, campaign.template_params || {});
   // The published page honours the stored design choice where it has a
   // rendering: the callout layout (list vs paragraph) and the emergency
@@ -154,13 +164,13 @@ export default function CampaignDetail() {
           </div>
           {displayed.story && (
             <div id="campaign-story" tabIndex={-1} className="scroll-mt-24 bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm">
-              <h3 className={`font-display text-xl mb-3 ${detailStyle.accent}`}>The story</h3>
+              <h3 className={`font-display text-xl mb-3 ${cardAccent}`}>The story</h3>
               <p dir={textDirection} className="text-stone-600 leading-relaxed whitespace-pre-wrap">{displayed.story}</p>
             </div>
           )}
           {detailCallout && !detailCallout.empty && (
             <div className="bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm">
-              <h3 className={`font-display text-xl mb-3 ${detailStyle.accent}`}>{detailCallout.heading}</h3>
+              <h3 className={`font-display text-xl mb-3 ${cardAccent}`}>{detailCallout.heading}</h3>
               {detailCallout.layout === "paragraph" ? (
                 <p className="text-sm leading-relaxed text-stone-600">
                   {detailCallout.lines.map((line) => (line.list ? line.value.join(", ") : line.value)).join(" · ")}
@@ -217,7 +227,7 @@ export default function CampaignDetail() {
           it opens funding details rather than suggesting a platform donation. */}
       <button
         onClick={campaignCanDonate ? () => setDonationOpen(true) : scrollToFunding}
-        className="lg:hidden fixed right-4 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-40 h-14 px-6 rounded-full bg-gradient-to-r from-cyan-400 to-blue-600 text-white font-semibold shadow-lg shadow-blue-500/30 flex items-center gap-2 active:scale-95 transition-transform"
+        className="lg:hidden fixed right-4 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-40 h-14 px-6 rounded-full bg-gradient-to-r from-cyan-700 to-blue-700 text-white font-semibold shadow-lg shadow-blue-500/30 flex items-center gap-2 active:scale-95 transition-transform"
         aria-label={campaignCanDonate ? "Donate to this campaign" : "Donations are unavailable. Show funding details"}
       >
         <span className="flex items-center gap-2"><Heart className="w-5 h-5" /> {campaignCanDonate ? "Donate Now" : "Funding details"}</span>

@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { helpArticleBySlug } from "@/lib/helpArticles";
 import { helpStudioAnswer, helpStudioSlug } from "@/lib/studioHelpContent.mjs";
+import usePageMeta from "@/hooks/usePageMeta";
+import { articleMeta } from "@/lib/pageMeta.mjs";
+import CollapsibleSection from "@/components/ui/CollapsibleSection";
 
 export default function HelpArticle() {
   const { slug } = useParams();
@@ -32,6 +35,7 @@ export default function HelpArticle() {
     return () => { active = false; };
   }, [article?.slug]);
 
+  usePageMeta(article ? articleMeta({ title: article.question, summary: article.description, path: `/help/${article.slug}` }) : null);
   return <main className="max-w-3xl mx-auto px-4 sm:px-8 py-10 min-w-0 text-foreground">
     <Link to="/help" className="font-semibold text-cyan-700 underline">Back to Help Center</Link>
     {article ? <article className="mt-8">
@@ -42,13 +46,12 @@ export default function HelpArticle() {
       {state.phase === "loading" && <p role="status" className="text-sm text-muted-foreground">Checking the latest published answer…</p>}
       {state.phase === "unavailable" && <p role="status" className="mb-4 rounded-lg border border-amber-500/30 p-3 text-sm">The current online Help Center revision could not be checked. Showing the bundled guidance.</p>}
       <div className="whitespace-pre-wrap leading-8 break-words">{state.answer || article.answer}</div>
-      <div className="mt-8 rounded-xl border border-border p-5">
-        <h2 className="font-semibold">Still need help?</h2>
+      <CollapsibleSection title="Still need help?" accent="amber" className="mt-8">
         <Link to="/support" className="inline-block mt-3 font-semibold text-cyan-700 underline">
           Open a support request
         </Link>
         <p className="mt-2 text-xs text-muted-foreground">Support requests require you to sign in. Never include passwords, payment cards, or verification codes.</p>
-      </div>
+      </CollapsibleSection>
     </article> : <section className="mt-8" role="status">
       <h1 className="font-display text-3xl">Help article unavailable</h1>
       <p className="mt-4">This article is not in the current Help Center.</p>

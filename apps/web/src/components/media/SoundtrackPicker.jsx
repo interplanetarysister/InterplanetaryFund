@@ -104,7 +104,7 @@ export default function SoundtrackPicker({ videoMediaId, videoTitle = "this vide
       await setVideoSoundtrack(videoMediaId, { clipId: null });
       if (mounted.current) {
         setCurrent(null);
-        setNotice("Sound removed — the video plays silent again.");
+        setNotice("Attached sound removed. Only sound already in the video file (if any) will play.");
         onAttached?.({ clip_id: null });
       }
     } catch (cause) {
@@ -242,7 +242,7 @@ export default function SoundtrackPicker({ videoMediaId, videoTitle = "this vide
             </div>
           </>
         ) : (
-          <p className="text-sm text-muted-foreground">No sound yet — this video plays silent. Pick a clip below to add sound.</p>
+          <p className="text-sm text-muted-foreground">No attached sound clip yet. Pick a clip below to add one; any sound already in the video file still plays.</p>
         )}
       </section>
 

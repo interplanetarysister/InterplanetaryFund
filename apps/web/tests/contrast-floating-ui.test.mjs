@@ -60,10 +60,15 @@ test('Legal footer dark tone stays readable on a hardcoded dark background', () 
     'dark-tone links are light (13.14:1 on #080c18), not foreground/80 (1.23:1)');
   assert.match(footer, /"text-slate-400"/,
     'dark-tone body text is light (7.61:1 on #080c18)');
-  assert.match(home, /<LegalFooter tone="dark" \/>/,
-    'Home uses the dark footer tone on its hardcoded dark root');
-  assert.doesNotMatch(home, /<LegalFooter \/>/,
-    'no bare LegalFooter on Home (theme tokens would be dark-on-dark in light mode)');
+  // B3 (2026-12-12): Home's effective root background is the theme-aware
+  // .ifund-public surface (light pastel in light mode), which overrides
+  // bg-[#080c18]; only the hero keeps its own dark gradient. The dark
+  // tone's slate-300 links measured 1.37:1 on that light surface, so Home
+  // uses the default theme-token tone (7.31:1 light, ivory-on-dark in dark).
+  assert.match(home, /<LegalFooter \/>/,
+    'Home uses the default theme-token footer tone on its theme-aware root');
+  assert.doesNotMatch(home, /<LegalFooter tone="dark" \/>/,
+    'no dark-tone footer on Home (slate-300 was 1.37:1 on the light surface)');
 });
 
 test('Mobile bottom nav carries its real contrast colours in the component', () => {

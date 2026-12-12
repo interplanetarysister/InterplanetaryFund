@@ -3,10 +3,15 @@
 // Only the canonical production Supabase project and publishable key are used.
 const ORIGIN = "https://interplanetaryfund.com";
 const PROJECT = "https://ssibsfmtodgximseeqsv.supabase.co";
+// Canonical public paths only: redirecting aliases (/globe, /blogs, /news)
+// are not listed, so the sitemap never advertises a URL that immediately
+// redirects. Keep in sync with public/sitemap.xml.
 const STATIC_PATHS = [
-  "/", "/discover", "/globe", "/about", "/our-story", "/help", "/contact", "/templates",
-  "/blogs", "/news", "/terms", "/privacy", "/events", "/download",
-  "/fundraising-partners", "/plans",
+  "/", "/discover", "/about", "/our-story", "/help", "/contact",
+  "/social", "/community", "/planetary-impact",
+  "/terms", "/privacy", "/health-privacy", "/templates", "/events",
+  "/download", "/fundraising-partners", "/plans",
+  "/legal", "/faq", "/volunteer",
 ];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const xmlEscape = (v) => String(v).replace(/[&<>"']/g, (c) => ({

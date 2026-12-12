@@ -321,7 +321,7 @@ export default function Connections() {
       <div className="space-y-2">
         <p className="text-xs font-semibold uppercase tracking-[0.17em] text-cyan-600 dark:text-cyan-300">Your accounts</p>
         <h1 className="font-display text-3xl font-bold">Connections</h1>
-        <p className="max-w-2xl text-sm text-muted-foreground">Keep the fundraising pages, social profiles, and accounts you use together. Select a platform to see the steps for that account.</p>
+        <p className="max-w-2xl text-sm text-muted-foreground">Your fundraising pages and accounts, together. Pick a platform for its steps.</p>
       </div>
       <Link to="/profile" className={BUTTON}>Back to profile</Link>
     </header>
@@ -549,7 +549,7 @@ export default function Connections() {
     {recordError && <div role="alert" className="rounded-xl border border-amber-500/30 p-4 text-sm">{recordError}</div>}
     {loading && <div role="status" className="flex items-center gap-2 text-sm"><Loader2 size={16} className="animate-spin"/>Updating your connections…</div>}
     {sessionStatus==="signed-out" && <div className="rounded-2xl border border-border p-4 text-sm">
-      <p>Explore the platforms above. Sign in when you're ready to save your account links and sharing preferences.</p>
+      <p>Sign in to save links + sharing preferences.</p>
       <Link className="mt-2 inline-flex min-h-11 items-center text-primary underline" to="/login?returnTo=%2Fconnections">Sign in to iFund</Link>
     </div>}
     <section className="flex flex-wrap gap-3 border-t border-border pt-5 text-sm">

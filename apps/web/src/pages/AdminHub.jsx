@@ -1,4 +1,6 @@
-import { Link, useSearchParams } from "react-router-dom";
+import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
+import { useEnumParam } from "@/hooks/useUrlState";
+import { Link } from "react-router-dom";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { useSuperAdminAccess } from "@/hooks/useSuperAdminAccess";
 import { Plug, Leaf, ShieldCheck, Wallet, BookOpen, Server, Sparkles, LayoutDashboard, ArrowRight } from "lucide-react";
@@ -11,6 +13,7 @@ import AdminDeletionQueue from "./AdminDeletionQueue";
 import AdminStudio from "./AdminStudio";
 import AdminHelpEditor from "./AdminHelpEditor";
 import AdminSponsorInquiries from "./AdminSponsorInquiries";
+import CollapsibleSection from "@/components/ui/CollapsibleSection";
 
 // /admin is a functional navigation hub, not an elevated data endpoint.
 // Actual route guards and backend RLS remain authoritative for every tool.
@@ -86,9 +89,9 @@ export default function AdminHub() {
   const elevated = useSuperAdminAccess(user);
   const showRestricted = elevated === "super-admin";
   const items = showRestricted ? [...common, ...restricted] : common;
-  const [params, setParams] = useSearchParams();
-  const tab = tabFromParam(params.get("tab"));
-  const setTab = (next) => setParams({ tab: tabFromParam(next) });
+  // B4: shared tab pattern — push history, preserve other params/hash,
+  // normalize invalid ?tab= values away with a replace.
+  const [tab, setTab] = useEnumParam({ param: "tab", allowed: ADMIN_CONSOLE_TABS, fallback: "overview" });
 
   // Panels that used to sit behind SuperAdminAccess on their own routes
   // keep their route-level gate. While the super-admin check is resolving,
@@ -113,9 +116,9 @@ export default function AdminHub() {
           actions remain restricted by verified identity and server permissions.
         </p>
       </header>
-      <div role="tablist" aria-label="Administration sections" className="flex flex-wrap gap-2">
+      <div role="tablist" aria-label="Administration sections" className="flex flex-wrap gap-2" onKeyDown={(e)=>handleTablistKeyDown(e,setTab)}>
         {ADMIN_CONSOLE_TABS.map((item) => (
-          <button key={item.id} type="button" role="tab" id={`admin-tab-${item.id}`}
+          <button key={item.id} type="button" role="tab" id={`admin-tab-${item.id}`} data-tab-id={item.id} tabIndex={tab === item.id ? 0 : -1}
             aria-selected={tab === item.id} aria-controls={`admin-panel-${item.id}`}
             className={`ifund-interactive min-h-11 rounded-xl border px-4 py-2 font-semibold ${tab === item.id ? "bg-primary text-primary-foreground" : "bg-card"}`}
             onClick={() => setTab(item.id)}>
@@ -126,7 +129,8 @@ export default function AdminHub() {
 
       {tab === "overview" && (
         <div role="tabpanel" id="admin-panel-overview" aria-labelledby="admin-tab-overview" className="space-y-7">
-          <section aria-label="Administrative destinations" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <CollapsibleSection title="Administrative destinations" accent="emerald" ariaLabel="Administrative destinations" description="Every administration tool you are authorized to open.">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {items.map(({ to, title, detail, icon: Icon }) => (
               <Link key={to} to={to}
                 className="group flex min-h-36 flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-sm transition hover:border-emerald-500/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500">
@@ -135,7 +139,8 @@ export default function AdminHub() {
                 <span className="mt-3 flex items-center gap-2 text-xs font-semibold text-primary">Open <ArrowRight aria-hidden="true" className="h-4 w-4" /></span>
               </Link>
             ))}
-          </section>
+          </div>
+          </CollapsibleSection>
           {elevated === "loading" && <p role="status" className="text-sm text-muted-foreground">Checking additional administrator tools…</p>}
           {elevated === "unavailable" && <p role="status" className="text-sm text-muted-foreground">Additional administrator privileges could not be verified. Restricted tools are hidden.</p>}
         </div>

@@ -78,7 +78,7 @@ export default function CampaignTemplates() {
             Pick what your campaign is for, choose a look, and preview it with your own words. Change anything later. Nothing is published until you decide.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <Link to={editorLink} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-5 font-semibold text-white shadow-lg shadow-blue-500/20">
+            <Link to={editorLink} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-700 to-blue-700 px-5 font-semibold text-white shadow-lg shadow-blue-500/20">
               Start with this template <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link to="/discover" className="inline-flex min-h-12 items-center rounded-xl border border-border px-5 font-semibold">

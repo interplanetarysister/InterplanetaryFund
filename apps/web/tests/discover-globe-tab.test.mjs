@@ -23,7 +23,7 @@ test('Discover tabs are URL-driven with an allow-list and a discover fallback', 
   assert.match(discover, /export function tabFromParam\(value\) \{/, 'allow-list tabFromParam exists');
   assert.match(discover, /String\(value \|\| ""\)\.toLowerCase\(\)/, 'tab param matching is case-insensitive');
   assert.match(discover, /return found \? found\.id : "discover"/, 'unknown or missing ?tab= falls back to discover');
-  assert.match(discover, /const tab = tabFromParam\(searchParams\.get\("tab"\)\)/, 'tab is read from ?tab=');
+  assert.match(discover, /useEnumParam\(\{ param: "tab", allowed: DISCOVER_TABS, fallback: "discover" \}\)/, 'B4: tab is URL state via the shared pattern');
 });
 
 test('Default (no ?tab=) and ?tab=discover show the Discover grid', () => {
@@ -73,14 +73,13 @@ test('Unknown ?tab= falls back to the discover tab', () => {
 });
 
 test('?category= filtering still works on the discover tab', () => {
-  assert.match(discover, /const requestedCategory = searchParams\.get\("category"\)/, 'category is still read from ?category=');
-  assert.match(discover, /const category = categoryLabels\[requestedCategory\] \? requestedCategory : "all"/, 'unknown category still falls back to all');
+  assert.match(discover, /normalizeCategoryParam\(searchParams\.get\("category"\), categoryLabels\)/, 'B4: category read from ?category=, case-insensitive, unknown falls back to all');
   assert.match(discover, /campaigns\.filter\(\(c\) => c\.category === category\)/, 'grid is still filtered by category');
   assert.match(discover, /onClick=\{\(\) => setCategory\(c\)\}/, 'category pills use the tab-preserving setter');
   // Category switches keep the current tab (and tab switches keep the
   // category), so ?tab=discover&category=<id> survives both interactions.
   assert.match(discover, /const nextParams = new URLSearchParams\(searchParams\);\s*if \(c === "all"\) nextParams\.delete\("category"\);\s*else nextParams\.set\("category", c\);/, 'setCategory preserves the tab param');
-  assert.match(discover, /const nextParams = new URLSearchParams\(searchParams\);\s*nextParams\.set\("tab", tabFromParam\(next\)\);/, 'setTab preserves the other query params');
+  assert.match(discover, /useEnumParam/, 'B4: setTab preserves the other query params via the shared hook');
 });
 
 test('Tab UI follows the MediaStudio/AgentsTeam pattern and the quality contract', () => {
@@ -89,7 +88,7 @@ test('Tab UI follows the MediaStudio/AgentsTeam pattern and the quality contract
   assert.match(discover, /aria-selected=\{tab === item\.id\}/, 'active tab is marked with aria-selected');
   assert.match(discover, /aria-controls=\{`discover-panel-\$\{item\.id\}`\}/, 'each tab controls its panel');
   assert.match(discover, /min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold/, 'tab buttons meet the 44px touch target');
-  assert.match(discover, /className="mb-6 flex flex-wrap gap-2"/, 'tab bar wraps on narrow screens instead of overflowing');
+  assert.match(discover, /className="ifund-tabbar mb-6"/, 'tab bar swipe-scrolls on narrow screens instead of overflowing the page');
   assert.match(discover, /border-transparent bg-primary text-primary-foreground shadow-md/, 'active tab uses the theme primary pair');
   assert.match(discover, /border-border bg-card text-foreground hover:border-primary\/40 hover:text-primary/, 'inactive tab uses theme tokens');
   for (const banned of ['bg-white', 'bg-stone-100', 'bg-blue-700', 'text-stone-']) {

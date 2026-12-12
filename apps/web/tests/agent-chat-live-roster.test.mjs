@@ -60,8 +60,8 @@ test("agent answers require verified live inference, never a silent fallback", (
 
 test("agents tab and agent selection push history so Back works", () => {
   const board = read("../src/pages/AgentsTeam.jsx");
-  assert.match(board, /setParams\(nextParams\);/);
-  assert.doesNotMatch(board, /setParams\(nextParams,\{replace:true\}\)/);
+  assert.match(board, /useEnumParam\(\{param:"tab"/); // B4 shared URL-state pattern pushes history
+  assert.match(board, /setParams\(next,\{replace\}\);/);
   // Only the programmatic post-reply selection replaces.
   assert.match(board, /setSelected\(result\.agent,\{replace:true\}\)/);
 });

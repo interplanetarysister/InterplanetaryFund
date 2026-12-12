@@ -41,7 +41,7 @@ test("deep-link hashes switch to the tab holding the target field", () => {
   assert.equal(tabForWorkspaceField(""), null);
   const page = read("src/pages/CampaignWorkspace.jsx");
   assert.match(page, /tabForWorkspaceField\(targetId\)/);
-  assert.match(page, /setTab\(targetTab\)/);
+  assert.match(page, /setTab\(targetTab, \{ replace: true \}\)/); // B4 deep-link replace
   assert.match(page, /field\.focus\(\{ preventScroll: true \}\)/);
   assert.match(page, /useLocation\(\)/);
 });
@@ -59,7 +59,7 @@ test("validation failure switches to the tab containing the problem field", () =
   assert.equal(tabForValidationProblem("For public Atlas placement, use a broad city or region name (2–80 characters), never an address, unit, or ZIP code."), "media");
   assert.equal(tabForValidationProblem("Use approximate public latitude and longitude with at most one decimal place. Never use an exact home address."), "media");
   const page = read("src/pages/CampaignWorkspace.jsx");
-  assert.match(page, /setTab\(targetTab\)/);
+  assert.match(page, /setTab\(targetTab, \{ replace: true \}\)/); // B4 deep-link replace
   assert.match(page, /tabForValidationProblem\(problems\[0\]\)/);
   assert.match(page, /tabForValidationProblem\(readiness\.missing\[0\]\)/);
 });
@@ -98,8 +98,8 @@ test("the workspace keeps the editor's save/publish/pause/conflict behavior", ()
   // every tab.
   assert.ok(page.indexOf('type="submit"') > page.indexOf('workspace-panel-missions'),
     "action bar must render after every tab panel");
-  const layout = read("src/components/Layout.jsx");
-  assert.match(layout, /pathname\.startsWith\("\/workspace\/campaign\/"\)\) return "Campaign Workspace"/);
+  const meta = read("src/lib/pageMeta.mjs"); // B2: titles live in pageMeta
+  assert.match(meta, /\["\/workspace\/campaign\/", "Campaign Workspace"\]/);
 });
 
 test("Missions tab is labeled private and visibly separated from the public campaign", () => {

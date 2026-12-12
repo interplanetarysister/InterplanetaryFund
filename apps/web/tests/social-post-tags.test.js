@@ -54,5 +54,8 @@ test("the feed page wires the ?tag= filter and the list linkifies hashtags", () 
   assert.match(list, /splitHashtags\(post\.body\)/);
   assert.match(list, /\/social\?tag=\$\{encodeURIComponent\(segment\.tag\)\}/);
   const feed = pageSource("src/lib/publicSocialFeed.js");
-  assert.match(feed, /p_tag: tag \|\| null/);
+  // B0 interim: p_tag must never be sent until the tag migration is
+  // applied live; filtering happens client-side instead.
+  assert.doesNotMatch(feed, /p_tag:/);
+  assert.match(feed, /filterPostsByTag/);
 });

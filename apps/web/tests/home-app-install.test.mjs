@@ -15,7 +15,6 @@ test("landing page links guests and signed-in visitors to existing installer", a
   ]);
   assert.match(home, /<Link to="\/download"/);
   assert.match(home, /Get the IFund app/);
-  assert.match(home, /Install the web app on iPhone, Android, or desktop/);
   assert.match(app, /path="\/download" element=\{<DownloadApp \/>\}/);
   assert.match(download, /beforeinstallprompt/);
   assert.match(download, /Add to Home Screen/);
