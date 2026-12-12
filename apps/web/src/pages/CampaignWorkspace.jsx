@@ -1,5 +1,5 @@
 import AgentAdviceReview from "@/components/agents/AgentAdviceReview";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { authClient } from "@/api/auth";
 import { loadOwnerCampaign, saveOwnerCampaign, setCampaignStatus, isCampaignConflict } from "@/api/ownerCampaigns";
@@ -10,7 +10,12 @@ import {
   campaignStatusLabel, campaignStatusTone, TITLE_MAX, SUMMARY_MAX, STORY_MAX, COVER_URL_MAX,
 } from "@/lib/campaignLifecycle";
 import { CAMPAIGN_WORKSPACE_TABS, tabForWorkspaceField, tabForValidationProblem } from "@/lib/campaignWorkspaceTabs.mjs";
+import { createDraftAutosaver, draftAutosaveSnapshot } from "@/lib/campaignDraftAutosave";
 import { categoryLabels } from "@/components/campaigns/CampaignCard";
+import { WaysToHelp } from "@/components/campaigns/WaysToHelp";
+import CollapsibleSection from "@/components/ui/CollapsibleSection";
+import { normalizeSupportTypes } from "@/lib/supportNeeds.mjs";
+import { templateCategory, templateStyle, validateTemplateParams, validateTemplateStyle } from "@/lib/campaignTemplates";
 import PageError from "@/components/PageError";
 import PrelaunchNotice from "@/components/prelaunch/PrelaunchNotice";
 import { usePublicCampaignFundraising } from "@/lib/useFundraisingMode";
@@ -21,6 +26,8 @@ import PrepublicationGate from "@/components/campaigns/PrepublicationGate";
 import CampaignReadinessScore from "@/components/campaigns/CampaignReadinessScore";
 import CampaignLocationFields from "@/components/atlas/CampaignLocationFields";
 import CampaignDocuments from "@/components/campaigns/CampaignDocuments";
+import { useEnumParam } from "@/hooks/useUrlState";
+import { plural } from "@/lib/plural.mjs";
 
 const CATEGORY_ORDER = ["medical", "emergency", "education", "community", "animals",
   "business", "creative", "memorial", "disaster_relief", "environment", "other"];
@@ -53,13 +60,36 @@ export default function CampaignWorkspace() {
   // tab-switch save: only genuinely changed drafts are written back.
   const savedFormRef = useRef(null);
   const [status, setStatus] = useState("draft");
+  // Server autosave for an edited draft (see lib/campaignDraftAutosave):
+  // once the campaign lives on the account, a typed edit must reach the
+  // server without waiting for another explicit Save — clicking "Back to
+  // my campaigns" used to discard it silently. Mirrors the campaign
+  // editor: a changed draft is written back after a short quiet period,
+  // and leaving the workspace flushes a dirty draft immediately.
+  const saveRef = useRef(null);
+  const statusRef = useRef(status);
+  const workspaceAutosaver = useRef(null);
+  if (workspaceAutosaver.current === null) {
+    workspaceAutosaver.current = createDraftAutosaver({
+      delayMs: 1500,
+      onSave: () => saveRef.current?.(statusRef.current, { autosave: true }),
+    });
+  }
+  // Latest autosave snapshot + guards, refreshed after every render so the
+  // unmount flush below reads current values instead of mount-time ones.
+  const flushStateRef = useRef(null);
   const [phase, setPhase] = useState("loading");
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [handoffBusy, setHandoffBusy] = useState(false);
-  const [tab, setTab] = useState("story");
+  // B4: workspace tab state lives in the URL (?tab=goals) with history
+  // push on switch (after the save-on-switch guard in switchTab), so
+  // tabs are deep-linkable and Back returns to the previous tab.
+  // Invalid ?tab= values are normalized away with a replace. Field-hash
+  // and agentAdvice deep links below still win on arrival (replace).
+  const [tab, setTab] = useEnumParam({ param: "tab", allowed: CAMPAIGN_WORKSPACE_TABS, fallback: "story" });
   // Lazily loaded real data for tabs with no editor form: verified public
   // donation totals, and tasks/missions linked to this campaign.
   const [financePhase, setFinancePhase] = useState("idle");
@@ -87,9 +117,20 @@ export default function CampaignWorkspace() {
         public_location_label: campaign.public_location_label || "",
         map_latitude: campaign.map_latitude === null ? "" : String(campaign.map_latitude),
         map_longitude: campaign.map_longitude === null ? "" : String(campaign.map_longitude),
+        // Template look, parameters and support choices round-trip unchanged
+        // through workspace saves; they are edited in Step 0 of the campaign
+        // editor, not here. Loaded values are normalised the same way the
+        // editor loads them, so a legacy or hand-written row never leaves
+        // the form holding an unknown id or an over-long list.
+        support_types: normalizeSupportTypes(campaign.support_types),
+        template_style: validateTemplateStyle(campaign.template_style) || "",
+        template_params: validateTemplateParams(campaign.template_params),
       };
       setForm(loaded);
       savedFormRef.current = loaded;
+      // The loaded row is the confirmed server state: the autosaver must
+      // not rewrite it back as if the owner had just edited it.
+      workspaceAutosaver.current?.setSaved(draftAutosaveSnapshot(loaded));
       setStatus(campaign.status);
       setPhase("ready");
     } catch (cause) {
@@ -102,14 +143,27 @@ export default function CampaignWorkspace() {
   useEffect(() => {
     alive.current = true;
     load();
-    return () => { alive.current = false; };
+    return () => {
+      // Flush a dirty draft before the workspace goes away: clicking
+      // "Back to my campaigns" right after typing used to discard the edit.
+      const flushState = flushStateRef.current;
+      if (flushState) workspaceAutosaver.current?.flush(flushState.snapshot, flushState.canSave);
+      alive.current = false;
+    };
   }, [load]);
 
   // Agent advice handoffs land on the Growth tab, where AgentAdviceReview
   // lives. It consumes and clears the ?agentAdvice= parameter itself.
+  const agentAdviceHandled = useRef("");
   useEffect(() => {
     if (phase !== "ready") return;
-    if (searchParams.get("agentAdvice")) setTab("growth");
+    const adviceId = searchParams.get("agentAdvice");
+    // Once per handoff: tab switches also change searchParams, and
+    // re-running would bounce the member back to Growth.
+    if (!adviceId || agentAdviceHandled.current === adviceId) return;
+    agentAdviceHandled.current = adviceId;
+    if (tab !== "growth") setTab("growth", { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, searchParams]);
 
   // Strategy and review cards deep-link to the exact editor field: switch to
@@ -118,8 +172,12 @@ export default function CampaignWorkspace() {
     if (phase !== "ready") return;
     const targetId = location.hash.slice(1);
     const targetTab = tabForWorkspaceField(targetId);
-    if (!targetTab) return;
-    setTab(targetTab);
+    if (!targetTab || targetTab === tab) return;
+    setTab(targetTab, { replace: true });
+    // tab is read for the arrival check only; re-running on every tab
+    // switch would fight the member's own tab clicks while a field
+    // hash is still in the URL.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, location.hash]);
 
   useEffect(() => {
@@ -207,6 +265,29 @@ export default function CampaignWorkspace() {
   const disabled = busy || handoffBusy || phase !== "ready";
   const readiness = publishReadiness(form);
 
+  // Autosave snapshot: the canonical payload the next save would write,
+  // so only changes that would change the server write count as dirty.
+  const workspaceSnapshot = useMemo(() => draftAutosaveSnapshot(form), [form]);
+  // Only unpublished campaigns auto-save here: writing half-edited content
+  // to a live campaign on a keystroke pause would publish unfinished work,
+  // so active campaigns keep the explicit Save button — the same rule as
+  // the tab-switch save.
+  const autosaveCanSave = Boolean(phase === "ready" && status !== "active" && !disabled && user?.id);
+  useEffect(() => { flushStateRef.current = { snapshot: workspaceSnapshot, canSave: autosaveCanSave }; });
+  // Keep the latest save() reachable from the autosaver timer, and the
+  // current status so the autosave writes back the same status it read.
+  useEffect(() => { saveRef.current = save; statusRef.current = status; });
+  // Server autosave for an edited draft: a changed goal (or any other
+  // field) reaches the server after a short quiet period, without another
+  // explicit Save. Only a loaded server campaign auto-saves; the
+  // loading/error states keep the explicit Save button.
+  useEffect(() => {
+    const autosaver = workspaceAutosaver.current;
+    if (!autosaver) return;
+    autosaver.schedule(workspaceSnapshot, autosaveCanSave);
+    return () => autosaver.cancel();
+  }, [workspaceSnapshot, autosaveCanSave]);
+
   // Optional Edit: jump to the first editable field of the current tab and
   // focus it. It changes nothing and saves nothing — it only moves the
   // cursor to where editing happens. Offered only on the tabs that have
@@ -222,29 +303,46 @@ export default function CampaignWorkspace() {
     }
   }
 
-  async function save(nextStatus) {
+  async function save(nextStatus, { autosave = false } = {}) {
     if (lock.current || handoffBusy || phase !== "ready") return false;
     const problems = validateCampaignForm(form, { publish: nextStatus === "active" && status !== "active" });
     if (problems.length) {
-      setError(problems[0]); setNotice("");
-      const targetTab = tabForValidationProblem(problems[0]);
-      if (targetTab) setTab(targetTab);
+      // An autosave skips invalid forms quietly: the owner fixes the field
+      // and the next edit retries, while an explicit save reports the error.
+      if (!autosave) {
+        setError(problems[0]); setNotice("");
+        const targetTab = tabForValidationProblem(problems[0]);
+        if (targetTab && targetTab !== tab) setTab(targetTab, { replace: true });
+      }
       return false;
     }
-    lock.current = true; setBusy(true); setError(""); setNotice("");
+    lock.current = true;
+    // A background autosave must not freeze the form (busy disables every
+    // input) or clear an explicit-save error the owner still needs to see.
+    if (!autosave) { setBusy(true); setError(""); setNotice(""); }
     try {
       const saved = await saveOwnerCampaign(authClient(), form, { id, status: nextStatus });
       setStatus(saved.status);
       savedFormRef.current = form;
-      setNotice(nextStatus === "active"
+      // The row now matches this form: the autosaver must not rewrite it.
+      workspaceAutosaver.current?.setSaved(draftAutosaveSnapshot(form));
+      // An autosave stays quiet: a notice on every keystroke pause would
+      // be noise.
+      if (!autosave) setNotice(nextStatus === "active"
         ? "Your campaign is published and visible on Discover."
-        : "Your campaign changes were saved.");
+        : "Your changes were saved.");
       return true;
     } catch (cause) {
-      setError(cause?.message || "Your campaign changes were not saved.");
       // Another session changed this campaign; reload its stored state rather
       // than leaving a stale form on screen.
-      if (isCampaignConflict(cause)) load();
+      if (isCampaignConflict(cause)) {
+        load();
+        setError(autosave
+          ? "This campaign changed in another session. Your latest edits were not saved."
+          : (cause?.message || "Your changes were not saved."));
+      } else if (!autosave) {
+        setError(cause?.message || "Your changes were not saved.");
+      }
       return false;
     } finally {
       lock.current = false; setBusy(false);
@@ -275,7 +373,7 @@ export default function CampaignWorkspace() {
     if (next === "active" && !readiness.ready) {
       setError(readiness.missing[0]); setNotice("");
       const targetTab = tabForValidationProblem(readiness.missing[0]);
-      if (targetTab) setTab(targetTab);
+      if (targetTab && targetTab !== tab) setTab(targetTab, { replace: true });
       return;
     }
     lock.current = true; setBusy(true); setError(""); setNotice("");
@@ -322,7 +420,7 @@ export default function CampaignWorkspace() {
           {campaignStatusLabel(status)}
         </span>
       </div>
-      <p className="text-muted-foreground">Changes are private until you publish. {donationsEnabled ? "Published, active campaigns can accept verified PayPal donations." : "Live donation checkout is temporarily unavailable."}</p>
+      <p className="text-muted-foreground">Changes stay private until you publish. {donationsEnabled ? "Published, active campaigns can accept verified PayPal donations." : "Live donation checkout is temporarily unavailable."}</p>
     </header>
 
     {!donationsEnabled && <PrelaunchNotice compact />}
@@ -350,7 +448,7 @@ export default function CampaignWorkspace() {
             <textarea id="campaign-summary" aria-label="Short description" rows={3} maxLength={SUMMARY_MAX} value={form.summary} disabled={disabled}
               onChange={(e) => change("summary", e.target.value)} className="mt-2 w-full rounded-xl border border-input bg-background p-4" />
           </label>
-          <p className="text-sm text-muted-foreground">Full story format: 2–3 paragraphs separated by a blank line, each containing 3–5 complete sentences.</p>
+          <p className="text-sm text-muted-foreground">Story format: 2–3 paragraphs, separated by a blank line, with 3–5 complete sentences each.</p>
           <label className="block font-semibold">Your story
             <textarea id="campaign-story" aria-label="Your story" rows={8} maxLength={STORY_MAX} value={form.story} disabled={disabled}
               onChange={(e) => change("story", e.target.value)} className="mt-2 w-full rounded-xl border border-input bg-background p-4" />
@@ -361,6 +459,19 @@ export default function CampaignWorkspace() {
               {CATEGORY_ORDER.map((value) => <option key={value} value={value}>{categoryLabels[value] || value}</option>)}
             </select>
           </label>
+          <CollapsibleSection title="Ways to help" accent="emerald" ariaLabel="Ways to help" description="Support kinds you chose and the template look for this campaign.">
+            <WaysToHelp supportTypes={form.support_types} groceryList={form.template_params?.grocery_list || ""} />
+            {(!form.support_types || form.support_types.length === 0) && (
+              <p className="text-sm text-muted-foreground">No kinds of support chosen yet.</p>
+            )}
+            <p className="mt-3 text-sm text-muted-foreground">
+              Template look: {templateStyle(form.template_style || templateCategory(form.category).style).name}
+              {form.template_style ? "" : " (the " + templateCategory(form.category).label + " signature)"}.
+            </p>
+            <p className="mt-2 text-sm">
+              <Link to={`/create?draft=${encodeURIComponent(id)}`} className="font-semibold text-primary underline">Edit support, template details and look in Step 0 of the campaign editor</Link>
+            </p>
+          </CollapsibleSection>
           <CampaignReadinessScore form={form} />
           <PrepublicationGate form={form} campaignId={id} canSend={status !== "active"} disabled={disabled} onApply={value=>setForm(previous=>({...previous,story:value}))} onApplyFields={fields=>{setForm(previous=>({...previous,...fields}));setNotice("");}} />
           {!readiness.ready && status === "draft" && (
@@ -383,7 +494,7 @@ export default function CampaignWorkspace() {
           <CampaignLocationFields form={form} change={change} disabled={disabled} />
           <CampaignDocuments key={(user?.id||"guest")+":"+id} campaignId={id} ownerId={user?.id||null} />
           <p className="text-sm text-muted-foreground">
-            Image and video tools live in Media Studio. Generate images in{" "}
+            Image and video tools live in Media Studio. Make images in{" "}
             <Link to="/media-studio?tab=generator" className="font-semibold text-primary underline">Media Studio</Link>{" "}
             and paste the cover link above.
           </p>
@@ -394,7 +505,7 @@ export default function CampaignWorkspace() {
         <div role="tabpanel" id="workspace-panel-updates" aria-labelledby="workspace-tab-updates" className="space-y-4">
           <h2 className="text-xl font-semibold">Campaign updates</h2>
           <p className="text-sm text-muted-foreground">
-            Campaign updates are shared through IFund Social. This workspace does not keep a separate updates list, so there is no update history to show here.
+            Campaign updates are shared through IFund Social. This workspace keeps no separate updates list, so there is no update history here.
           </p>
           <Link to="/social" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-6 font-semibold text-primary-foreground">
             Open the social composer
@@ -408,7 +519,7 @@ export default function CampaignWorkspace() {
             <input id="campaign-goal" inputMode="decimal" value={form.goal_amount} disabled={disabled}
               onChange={(e) => change("goal_amount", e.target.value)} className={fieldClass} />
           </label>
-          <p className="text-sm text-muted-foreground">Set the fundraising goal in USD. The goal is required before publishing.</p>
+          <p className="text-sm text-muted-foreground">Set the goal in USD. It is required before publishing.</p>
         </div>
       )}
 
@@ -420,12 +531,12 @@ export default function CampaignWorkspace() {
           {financePhase === "error" && <div role="alert" className="space-y-3 rounded-xl border border-destructive/30 p-4 text-sm"><p>{financeError}</p><button type="button" onClick={loadFinanceTotals} className="min-h-11 rounded-xl border px-4 font-semibold">Retry</button></div>}
           {financePhase === "ready" && financeTotals && (
             <p className="rounded-xl border border-border p-4 text-sm">
-              Verified totals: <span className="font-semibold">{money(financeTotals.raised_amount)} raised</span> of {money(financeTotals.goal_amount)} goal · {financeTotals.donor_count} {financeTotals.donor_count === 1 ? "donor" : "donors"}.
+              Verified totals: <span className="font-semibold">{money(financeTotals.raised_amount)} raised</span> of {money(financeTotals.goal_amount)} goal · {plural(financeTotals.donor_count, "donor")}.
               <span className="mt-1 block text-muted-foreground">Totals count provider-verified gifts only.</span>
             </p>
           )}
           {financePhase === "ready" && !financeTotals && (
-            <p className="text-sm text-muted-foreground">Verified donation totals will appear here once this campaign is published and active.</p>
+            <p className="text-sm text-muted-foreground">Verified donation totals will appear here once this campaign is published.</p>
           )}
           <p>
             <Link to="/finances" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-border px-6 font-semibold">Open Finance</Link>
@@ -437,7 +548,7 @@ export default function CampaignWorkspace() {
         <div role="tabpanel" id="workspace-panel-spending" aria-labelledby="workspace-tab-spending" className="space-y-4">
           <h2 className="text-xl font-semibold">Spending</h2>
           <p className="text-sm text-muted-foreground">Spending is not yet tracked for this campaign.</p>
-          <p className="text-sm text-muted-foreground">No spending entries have been recorded for this campaign, so there is nothing to show here.</p>
+          <p className="text-sm text-muted-foreground">No spending has been recorded for this campaign.</p>
           <p>
             <Link to="/finances" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-border px-6 font-semibold">Open Finance</Link>
           </p>
@@ -448,10 +559,10 @@ export default function CampaignWorkspace() {
         <div role="tabpanel" id="workspace-panel-tasks" aria-labelledby="workspace-tab-tasks" className="space-y-4">
           <h2 className="text-xl font-semibold">Tasks</h2>
           <p className="text-sm text-muted-foreground">Tasks come from private Missions linked to this campaign.</p>
-          {linkedPhase === "loading" && <p role="status" className="text-sm text-muted-foreground">Loading tasks from your linked private Missions…</p>}
+          {linkedPhase === "loading" && <p role="status" className="text-sm text-muted-foreground">Loading tasks from your linked Missions…</p>}
           {linkedPhase === "error" && <div role="alert" className="space-y-3 rounded-xl border border-destructive/30 p-4 text-sm"><p>{linkedError}</p><button type="button" onClick={loadLinkedMissions} className="min-h-11 rounded-xl border px-4 font-semibold">Retry</button></div>}
           {linkedPhase === "ready" && linkedTasks.length === 0 && (
-            <p className="text-sm text-muted-foreground">No tasks from linked private Missions yet. Link a Mission to this campaign from <Link to="/missions" className="font-semibold text-primary underline">My Missions</Link>, or create a Mission first.</p>
+            <p className="text-sm text-muted-foreground">No tasks from linked Missions yet. Link a Mission from <Link to="/missions" className="font-semibold text-primary underline">My Missions</Link>, or create one first.</p>
           )}
           {linkedPhase === "ready" && linkedTasks.length > 0 && (
             <ul className="space-y-2">
@@ -476,7 +587,7 @@ export default function CampaignWorkspace() {
       {tab === "growth" && (
         <div role="tabpanel" id="workspace-panel-growth" aria-labelledby="workspace-tab-growth" className="space-y-5">
           <AgentAdviceReview ownerId={user?.id || null} campaignId={id} currentStory={form.story} disabled={disabled} onBusyChange={setHandoffBusy} onApply={text => { change("story",text); setNotice(""); setError(""); }} />
-          <p className="text-sm text-muted-foreground">Open Campaign Strategy for per-campaign writing guidance, or Analytics for Command Center reporting.</p>
+          <p className="text-sm text-muted-foreground">Open Campaign Strategy for writing guidance, or Analytics for Command Center reporting.</p>
           <div className="flex flex-wrap gap-3">
             <Link to="/strategy" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-border px-6 font-semibold">Open Campaign Strategy</Link>
             <Link to="/analytics" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-border px-6 font-semibold">Open Analytics</Link>
@@ -492,9 +603,9 @@ export default function CampaignWorkspace() {
               <span className="rounded-full border border-cyan-500/50 bg-cyan-500/10 px-3 py-1 text-xs font-semibold">Private</span>
             </div>
             <p className="text-sm text-muted-foreground">
-              Missions are private goals, kept separate from this public campaign. A Mission never publishes a fundraiser on its own.
+              Missions are private goals, separate from this public campaign. A Mission never publishes a fundraiser on its own.
             </p>
-            {linkedPhase === "loading" && <p role="status" className="text-sm text-muted-foreground">Loading your linked private Missions…</p>}
+            {linkedPhase === "loading" && <p role="status" className="text-sm text-muted-foreground">Loading your linked Missions…</p>}
             {linkedPhase === "error" && <div role="alert" className="space-y-3 rounded-xl border border-destructive/30 p-4 text-sm"><p>{linkedError}</p><button type="button" onClick={loadLinkedMissions} className="min-h-11 rounded-xl border px-4 font-semibold">Retry</button></div>}
             {linkedPhase === "ready" && linkedMissions.length === 0 && (
               <p className="text-sm text-muted-foreground">No private Missions are linked to this campaign yet.</p>

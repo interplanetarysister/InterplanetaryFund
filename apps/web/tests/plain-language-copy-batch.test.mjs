@@ -15,10 +15,10 @@ const help = read("../src/pages/Help.jsx");
 const tips = read("../src/pages/FundraisingTips.jsx");
 
 test("dashboard uses consistent iFund branding and plain AI/finance wording", () => {
-  assert.match(dashboard, /Your iFund workspace/);
+  assert.match(dashboard, /Your workspace/);
   assert.match(dashboard, /Private by default\. Turn on AI assistance in Permissions if you want suggestions\./);
   assert.match(dashboard, /Open What If/);
-  assert.match(dashboard, /Only donation totals confirmed by the payment provider are shown\./);
+  assert.match(dashboard, /Only provider-confirmed totals shown\./);
   assert.doesNotMatch(dashboard, /Your IFund workspace|Explore What If\?|No estimated donation totals\./);
 });
 
@@ -40,16 +40,32 @@ test("Command Center, campaign detail and public browsing copy is clearer", () =
   assert.match(detail, /Donations are unavailable\. Show funding details/);
   assert.match(home, /Start a campaign/);
   assert.match(home, /Get the IFund app/);
-  assert.match(discover, /Browse published campaigns and learn what each organizer is asking for\./);
+  assert.match(discover, /Published campaigns\. Tap one to help\./);
   assert.match(discover, /min-h-11 w-full rounded-xl border/);
 });
 
 test("earnings, help and guide copy stay truthful while using current brand casing", () => {
-  assert.match(fund, /Earning and marketplace ideas are future research, not available income today\./);
+  assert.match(fund, /Earning and marketplace ideas are future research — not income today\./);
   assert.match(fund, /not yet verified IFund partners/);
-  assert.match(fund, /Sponsor submissions, offer enrollment, commissions and payouts are not enabled\./);
+  assert.match(fund, /Sponsor submissions, offer enrollment, commissions, and payouts are not enabled\./);
   assert.match(help, /Search iFund help articles/);
   assert.match(help, /Public iFund agreements and privacy information\. No sign-in required\./);
   assert.match(help, /Email IFund support/);
   assert.match(tips, /iFund \/ Fundraising Guide/);
+});
+
+test("payout, media and finance copy keeps its full meaning after simplification", () => {
+  const withdrawal = read("../src/pages/WithdrawalVerification.jsx");
+  // "Will require" is a user obligation; "handles" would read as no action needed.
+  assert.match(withdrawal, /PayPal will require any provider-side account verification before funds can settle\./);
+  assert.doesNotMatch(withdrawal, /PayPal handles any provider-side verification/);
+  const imageStudio = read("../src/pages/AIImageStudio.jsx");
+  assert.match(imageStudio, /Artwork generated and saved to your media library\. Review it\./);
+  const gate = read("../src/components/campaigns/PrepublicationGate.jsx");
+  assert.match(gate, /create an owner-scoped agent review thread\./);
+  const videoStudio = read("../src/pages/AIVideoStudio.jsx");
+  assert.match(videoStudio, /480p — fastest, lowest provider cost/);
+  assert.match(videoStudio, /1080p — highest provider cost/);
+  const finance = read("../src/pages/FinanceDashboard.jsx");
+  assert.match(finance, /Verified received funds only\. Sandbox, pledges, platform support excluded\./);
 });

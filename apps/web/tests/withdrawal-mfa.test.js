@@ -43,7 +43,7 @@ test("withdrawal screen is MFA-protected and fail-closed until payout readiness"
  assert.match(s,/item\.factor_type === "totp" && item\.status === "unverified"/);
  assert.match(s,/item\.factor_type === "totp" && item\.status === "verified"/);
  assert.match(s,/confirmWithdrawalFactor/);
- assert.match(s,/only requested when you begin your/);
+ assert.match(s,/only requested at your/);
  assert.match(s,/ifund_owner_payout_readiness/);
  assert.match(s,/ifund_connect_paypal_payout_to_verified_email/);
  assert.match(s,/state\.payoutReady/);

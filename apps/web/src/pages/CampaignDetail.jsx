@@ -11,12 +11,16 @@ import CampaignFollowButton from "@/components/campaigns/CampaignFollowButton";
 import CampaignShareButton from "@/components/campaigns/CampaignShareButton";
 import { FALLBACK_IMAGE } from "@/components/brand/brand";
 import CampaignCard, { categoryLabels } from "@/components/campaigns/CampaignCard";
+import { WaysToHelp } from "@/components/campaigns/WaysToHelp";
+import { categoryDesign, resolveDesignChoice, templateCallout, templateCategory, templateStyle } from "@/lib/campaignTemplates";
 import { Loader2, Heart, MapPin } from "lucide-react";
 import PullToRefresh from "@/components/mobile/PullToRefresh";
 import PrelaunchNotice from "@/components/prelaunch/PrelaunchNotice";
 import { usePublicCampaignFundraising } from "@/lib/useFundraisingMode";
 import PageError from "@/components/PageError";
 import { CampaignFundingDonut, CampaignAgentFocus } from "@/components/analytics/CampaignMetrics";
+import usePageMeta from "@/hooks/usePageMeta";
+import { campaignMeta } from "@/lib/pageMeta.mjs";
 
 const isVideo = (url = "") => /\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(url);
 
@@ -63,6 +67,9 @@ export default function CampaignDetail() {
   }, [id]);
 
   useEffect(() => { load(); return () => { requestVersion.current += 1; }; }, [load]);
+  // B2: campaign name as document title + OG/Twitter/canonical/JSON-LD
+  // once loaded (generic route title while loading/not found).
+  usePageMeta(campaign ? campaignMeta(campaign) : null);
 
   useEffect(() => {
     if (!campaign || !location.hash) return;
@@ -86,6 +93,26 @@ export default function CampaignDetail() {
   if (!campaign) return <div className="flex items-center justify-center h-[60vh]"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
 
   const displayed = campaign;
+  // The published page keeps the owner's chosen look: a deliberately picked
+  // style, otherwise the category signature. The callout renders only from
+  // stored template parameters — never from an empty or invented value.
+  const detailStyle = templateStyle(campaign.template_style || templateCategory(campaign.category).style);
+  const detailDark = detailStyle.id === "cosmic";
+  // Story/callout cards are white in light mode (dark card token in dark
+  // mode): the cosmic accent text-cyan-300 is 1.45:1 on white, so those
+  // headings deepen to cyan-700 in light mode (5.36:1) and keep cyan-300
+  // on the dark card (11.72:1). Other accents already pass on white.
+  const cardAccent = detailDark ? "text-cyan-700 dark:text-cyan-300" : detailStyle.accent;
+  const detailCallout = templateCallout(campaign.category, campaign.template_params || {});
+  // The published page honours the stored design choice where it has a
+  // rendering: the callout layout (list vs paragraph) and the emergency
+  // hero banner. Section order is a preview/gallery property — this page
+  // keeps its fixed accessible layout (title, funding, story, help,
+  // sharing). The callout itself already honours toggle-callout and
+  // toggle-line through templateCallout.
+  const detailChoice = resolveDesignChoice(campaign.category, campaign.template_params || {});
+  const detailDesign = categoryDesign(campaign.category);
+  const showUrgentBanner = detailDesign.choice.effect === "hero" && detailDesign.choice.id === "hero_emphasis" && detailChoice === "banner";
   const campaignCanDonate = !platformOnlyMode && campaign.status === "active" && !campaign.preview_only;
   const textDirection = "auto";
   const scrollToFunding = () => {
@@ -101,12 +128,19 @@ export default function CampaignDetail() {
       <div className="grid lg:grid-cols-3 gap-6">
         {/* Main column */}
         <div className="lg:col-span-2 space-y-6">
+          {showUrgentBanner && (
+            <p className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white">Urgent · Emergency assistance</p>
+          )}
           {isVideo(campaign.cover_image_url) ? (
             <video src={campaign.cover_image_url} controls className="w-full max-h-[36rem] rounded-2xl object-contain bg-slate-950" />
           ) : (
             <><Image src={campaign.cover_image_url || FALLBACK_IMAGE} alt={displayed.title} className="w-full max-h-[36rem] rounded-2xl object-contain bg-slate-950" /> {campaign.cover_image_is_ai && <p className="text-xs text-muted-foreground mt-2">AI-generated illustration · People shown may represent the campaign subjects.</p>}</>
           )}
-          <div>
+          {/* Hero: the template surface carries a dark-mode gradient
+              (detailStyle.surfaceDark) — without it the global dark-mode
+              text remap turns the title/subtitle Lunar Ivory while the
+              light gradient stays cream, i.e. cream-on-cream. */}
+          <div className={`rounded-2xl border ${detailStyle.ring} bg-gradient-to-br ${detailStyle.surface} ${detailStyle.surfaceDark} p-5 sm:p-6`}>
             <div className="flex flex-wrap items-center gap-2 mb-2">
               <Badge variant="outline" className="border-primary/20 bg-primary/10 text-primary">{categoryLabels[campaign.category] || "Other"}</Badge>
               {campaign.location && <Badge variant="outline" className="border-stone-200 text-stone-600"><MapPin className="w-3 h-3 mr-1" />{campaign.location}</Badge>}
@@ -120,9 +154,9 @@ export default function CampaignDetail() {
               </p>
             )}
             <div className="flex items-start justify-between gap-3">
-              <h1 dir={textDirection} className="font-display text-3xl sm:text-4xl font-black text-slate-950 leading-tight drop-shadow-[0_1px_0_rgba(255,255,255,.75)]">{displayed.title}</h1>
+              <h1 dir={textDirection} className={`font-display text-3xl sm:text-4xl font-black leading-tight ${detailDark ? "text-white drop-shadow-[0_1px_0_rgba(0,0,0,.4)]" : "text-slate-950 dark:text-white drop-shadow-[0_1px_0_rgba(255,255,255,.75)]"}`}>{displayed.title}</h1>
             </div>
-            {displayed.summary && <p dir={textDirection} className="text-slate-800 mt-2 text-lg font-medium leading-relaxed whitespace-pre-wrap">{displayed.summary}</p>}
+            {displayed.summary && <p dir={textDirection} className={`mt-2 text-lg font-medium leading-relaxed whitespace-pre-wrap ${detailDark ? "text-slate-200" : "text-slate-800 dark:text-slate-200"}`}>{displayed.summary}</p>}
           </div>
           {/* Phones: funding progress sits directly under the title. */}
           <div id="campaign-funding-mobile" tabIndex={-1} className="scroll-mt-24 lg:hidden">
@@ -130,9 +164,33 @@ export default function CampaignDetail() {
           </div>
           {displayed.story && (
             <div id="campaign-story" tabIndex={-1} className="scroll-mt-24 bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm">
-              <h3 className="font-display text-xl text-stone-900 mb-3">The story</h3>
+              <h3 className={`font-display text-xl mb-3 ${cardAccent}`}>The story</h3>
               <p dir={textDirection} className="text-stone-600 leading-relaxed whitespace-pre-wrap">{displayed.story}</p>
             </div>
+          )}
+          {detailCallout && !detailCallout.empty && (
+            <div className="bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm">
+              <h3 className={`font-display text-xl mb-3 ${cardAccent}`}>{detailCallout.heading}</h3>
+              {detailCallout.layout === "paragraph" ? (
+                <p className="text-sm leading-relaxed text-stone-600">
+                  {detailCallout.lines.map((line) => (line.list ? line.value.join(", ") : line.value)).join(" · ")}
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {detailCallout.lines.map((line) => (
+                    <li key={line.key} className="text-sm leading-relaxed text-stone-600">
+                      <span className="font-semibold text-stone-900">{line.label}: </span>
+                      {line.list ? line.value.join(" · ") : line.value}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {Array.isArray(campaign.support_types) && campaign.support_types.length > 0 && (
+            <section className="bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm" aria-label="Ways to help">
+              <WaysToHelp supportTypes={campaign.support_types} groceryList={campaign.template_params?.grocery_list || ""} />
+            </section>
           )}
         </div>
 
@@ -169,7 +227,7 @@ export default function CampaignDetail() {
           it opens funding details rather than suggesting a platform donation. */}
       <button
         onClick={campaignCanDonate ? () => setDonationOpen(true) : scrollToFunding}
-        className="lg:hidden fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 h-14 px-6 rounded-full bg-gradient-to-r from-cyan-400 to-blue-600 text-white font-semibold shadow-lg shadow-blue-500/30 flex items-center gap-2 active:scale-95 transition-transform"
+        className="lg:hidden fixed right-4 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-40 h-14 px-6 rounded-full bg-gradient-to-r from-cyan-700 to-blue-700 text-white font-semibold shadow-lg shadow-blue-500/30 flex items-center gap-2 active:scale-95 transition-transform"
         aria-label={campaignCanDonate ? "Donate to this campaign" : "Donations are unavailable. Show funding details"}
       >
         <span className="flex items-center gap-2"><Heart className="w-5 h-5" /> {campaignCanDonate ? "Donate Now" : "Funding details"}</span>

@@ -1,4 +1,5 @@
 import { authenticatedUser, response } from './reads.js';
+import { isVerifiedAdmin } from './adminAccess.js';
 import { verifyOwnerAIConsent } from './aiConsent.js';
 import { reserveTrialContent, completeTrialContent, releaseTrialContent } from './trialAiContent.js';
 import { readJsonBody, BodyError } from './bodyLimit.js';
@@ -30,6 +31,12 @@ export function imageAIReady(env) {
 }
 
 export async function consumeImageQuota(env, account, fetcher = fetch) {
+  // Verified admin/super_admin accounts are unlimited: they skip the
+  // shared daily image budget and the 10-second pacing in
+  // ifund_ai_image_consume_free_quota entirely (no usage row is written).
+  // Trial-pool exemption is handled separately by reserveTrialContent.
+  // Everyone else keeps the exact metered path below.
+  if (await isVerifiedAdmin(env, account?.jwt, fetcher)) return null;
   const quota = await fetcher(env.SUPABASE_URL + '/rest/v1/rpc/ifund_ai_image_consume_free_quota', {
     method: 'POST',
     headers: {

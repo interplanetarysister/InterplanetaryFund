@@ -292,7 +292,7 @@ export default function AdminStudio() {
                 </label>
                 <div>
                   <button type="button" className="studio-secondary" onClick={generateLayout} disabled={!aiEnabled || !aiPrompt.trim() || busy}>Generate with AI</button>
-                  <span>{aiEnabled ? "Free-tier AI assistance · daily quota protected" : "AI assistance will appear when the free Cloudflare AI binding is enabled."}</span>
+                  <span>{aiEnabled ? "Free-tier AI assistance · unlimited for verified administrators" : "AI assistance will appear when the free Cloudflare AI binding is enabled."}</span>
                 </div>
               </div>
 

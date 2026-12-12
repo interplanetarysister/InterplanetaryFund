@@ -18,8 +18,8 @@ test("Mission budget never writes payment ledger or invents donor funds",()=>{
  assert.match(api,/await verifiedOwner\(client,true\)/);
  assert.match(api,/await sessionStillOwner\(client,owner\)/);
  assert.doesNotMatch(pane,/donations\.insert|ifund_donations|capturePayment|payment.*create/i);
- assert.match(pane,/not verified expenses, donations, available assistance/);
- assert.match(pane,/No payment or fundraising action is triggered/);
+ assert.match(pane,/not verified expenses, donations, available help/);
+ assert.match(pane,/triggers no payment or fundraising action/);
 });
 test("Mission budget is a private owner-bound workspace component",()=>{
  const view=read("../src/pages/MissionWorkspace.jsx");

@@ -71,6 +71,17 @@ export async function member(request,env,fetcher){
    fail(403,"Your iFund account must be active.");
  return {id:user.id,jwt};
 }
+/** Verified admin/super_admin accounts are unlimited: storage caps and
+ * daily upload rate limits do not apply. Authority is the database
+ * verified-admin function; any failure falls back to the metered path.
+ * Per-file size/type, ownership, terms and consent checks still apply,
+ * and this never satisfies paid-subscription eligibility. */
+export async function verifiedAdmin(env,fetcher,actor){
+ try{
+  return await supabase(env,fetcher,"/rest/v1/rpc/ifund_current_user_is_verified_admin",
+   {method:"POST",jwt:actor.jwt,body:{}})===true;
+ }catch{return false;}
+}
 async function ownCampaign(env,fetcher,actor,campaign,{upload=false}={}){
  const rows=await supabase(env,fetcher,"/rest/v1/ifund_campaigns?select=id,owner_id&id=eq."+campaign+"&owner_id=eq."+actor.id+"&limit=1",{jwt:actor.jwt});
  if(!Array.isArray(rows)||rows.length!==1||rows[0].id!==campaign||rows[0].owner_id!==actor.id)
@@ -132,18 +143,21 @@ async function upload(request,env,fetcher,bucket,actor,campaign){
  if(!Object.hasOwn(DOCUMENT_TYPES,type))fail(415,"Choose a PDF, DOCX, XLSX, TXT, Markdown, or CSV file.");
  const meta=metadata(request,type);
  await ownCampaign(env,fetcher,actor,campaign,{upload:true});
+ const admin=await verifiedAdmin(env,fetcher,actor);
  const rows=await supabase(env,fetcher,"/rest/v1/ifund_campaign_documents?select=campaign_id,file_size&owner_id=eq."+actor.id+"&limit=500",{jwt:actor.jwt});
  if(!Array.isArray(rows)||rows.length>500)fail(503,"Private document storage limits cannot be verified.");
- if(rows.filter(x=>x.campaign_id===campaign).length>=CAMPAIGN_MAX)fail(409,"This campaign already has 15 documents.");
- if(rows.reduce((n,x)=>n+Number(x.file_size||0),0)>=ACCOUNT_BYTES)fail(409,"Your private document storage is full.");
- const quota=await supabase(env,fetcher,"/rest/v1/rpc/ifund_device_rate_limit",{
-  method:"POST",admin:true,body:{p_bucket_hash:await hex(new TextEncoder().encode("ifund-private-doc-owner:"+actor.id)),p_limit:20,p_window_seconds:86400}
- });
- if(quota===false)fail(429,"Your daily private document upload limit is reached.");
- if(quota!==true)fail(503,"Private document upload allowance could not be verified.");
+ if(!admin&&rows.filter(x=>x.campaign_id===campaign).length>=CAMPAIGN_MAX)fail(409,"This campaign already has 15 documents.");
+ if(!admin&&rows.reduce((n,x)=>n+Number(x.file_size||0),0)>=ACCOUNT_BYTES)fail(409,"Your private document storage is full.");
+ if(!admin){
+  const quota=await supabase(env,fetcher,"/rest/v1/rpc/ifund_device_rate_limit",{
+   method:"POST",admin:true,body:{p_bucket_hash:await hex(new TextEncoder().encode("ifund-private-doc-owner:"+actor.id)),p_limit:20,p_window_seconds:86400}
+  });
+  if(quota===false)fail(429,"Your daily private document upload limit is reached.");
+  if(quota!==true)fail(503,"Private document upload allowance could not be verified.");
+ }
  const bytes=await boundedBytes(request);
  if(!documentSignature(bytes,type))fail(415,"Document bytes do not match their file type.");
- if(rows.reduce((n,x)=>n+Number(x.file_size||0),0)+bytes.length>ACCOUNT_BYTES)fail(409,"Your private document storage is full.");
+ if(!admin&&rows.reduce((n,x)=>n+Number(x.file_size||0),0)+bytes.length>ACCOUNT_BYTES)fail(409,"Your private document storage is full.");
  const id=crypto.randomUUID(),objectKey=keyFor(actor.id,campaign,id+"."+DOCUMENT_TYPES[type]);
  const sha=await hex(bytes);
  let created=false;

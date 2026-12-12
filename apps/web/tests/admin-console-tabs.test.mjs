@@ -183,8 +183,8 @@ test("super-admin tabs show a loading state while verification resolves instead 
 
 test("admin console wiring keeps URL-driven tabs, gating and exclusions in source", () => {
   const page = read("src/pages/AdminHub.jsx");
-  assert.match(page, /useSearchParams\(\)/);
-  assert.match(page, /tabFromParam\(params\.get\("tab"\)\)/);
+  // B4: shared useEnumParam pattern (push + invalid-value normalization).
+  assert.match(page, /useEnumParam\(\{ param: "tab", allowed: ADMIN_CONSOLE_TABS, fallback: "overview" \}\)/);
   assert.match(page, /role="tablist"/);
   assert.match(page, /role="tab"/);
   assert.match(page, /aria-selected=\{tab === item\.id\}/);

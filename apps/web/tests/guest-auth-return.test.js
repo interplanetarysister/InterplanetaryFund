@@ -10,7 +10,7 @@ test("content creation is gated by an email account while public browsing stays 
   const app = read("../src/App.jsx");
   assert.match(app, /path="\/create" element=\{<MemberAccess><CreateCampaign \/>/);
   assert.match(app, /path="\/templates" element=\{<MemberAccess><CampaignTemplates \/>/);
-  assert.match(app, /path="\/what-if" element=\{WHAT_IF_ENABLED \? <MemberAccess><WhatIfStart\/>/);
+  assert.match(app, /path="\/what-if" element=\{<MemberAccess><WhatIfStart\/>/);
   assert.doesNotMatch(app, /path="\/discover" element=\{<MemberAccess>/);
 });
 
@@ -21,7 +21,7 @@ test("guests are sent to the login screen for creation; member drafts stay local
   const creator = read("../src/pages/CreateCampaign.jsx");
   assert.doesNotMatch(creator, /ownerId \|\| draftId \? <MemberAccess>/);
   assert.match(creator, /return <MemberAccess><CampaignEntry/);
-  assert.match(creator, /rememberBrowserCampaign\(sessionStorage, ownerId, form,/);
+  assert.match(creator, /rememberBrowserCampaign\(sessionStorage, ownerId, \{ \.\.\.form, support_types: supportTypes, template_style: previewStyle, template_params: templateParamsValue \},/);
   assert.match(creator, /forgetBrowserCampaign\(sessionStorage, ownerId\)/);
   assert.match(creator, /<CampaignComposer key=\{\(draftId \|\| "new"\) \+ ":" \+ \(ownerId \|\| "guest"\)/);
   assert.match(creator, /rememberBrowserCampaign\(sessionStorage, null, activeForm,/);

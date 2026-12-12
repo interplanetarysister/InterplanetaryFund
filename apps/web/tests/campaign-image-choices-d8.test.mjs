@@ -18,5 +18,5 @@ test("a discarded generation explains itself instead of vanishing silently", () 
 });
 
 test("a discarded apply also explains itself", () => {
-  assert.match(component, /if\(token!==id\.current\)\{setMessage\("The illustration uploaded, but the campaign changed while it was saving, so it was not applied\."\);return;\}/);
+  assert.match(component, /if\(token!==id\.current\)\{setMessage\("The illustration uploaded, but the campaign changed while it was saving. It was not applied\."\);return;\}/);
 });

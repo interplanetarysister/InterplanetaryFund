@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Megaphone, Heart, LayoutDashboard, Sparkles, LogIn, LogOut, X } from "lucide-react";
 
 export default function QuickActions({user}) {
   const [open,setOpen]=useState(false),[signingOut,setSigningOut]=useState(false);
+  const rootRef=useRef(null), triggerRef=useRef(null), menuRef=useRef(null);
   const loggedIn=!!user?.id;
   const gate=path=>path === "/dashboard" ? path : loggedIn ? path : `/register?returnTo=${encodeURIComponent(path)}`;
   const actions=[
@@ -14,8 +15,33 @@ export default function QuickActions({user}) {
   ];
   // Public browsing is open. Campaign creation is email-registered member-only.
   const logout=()=>{if(signingOut)return;setSigningOut(true);setOpen(false);window.location.assign("/login");};
-  return <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 left-3 md:left-6 right-auto z-30 flex flex-col items-start gap-2">
-    {open&&<div className="flex flex-col items-start gap-2 mb-1" role="menu" aria-label="Quick campaign and account actions">
+  const closeAndReturnFocus=()=>{setOpen(false);triggerRef.current?.focus();};
+  // Menu dismissal/focus pattern: opening moves focus to the first item,
+  // Escape closes and returns focus to the trigger, Tab closes (focus then
+  // continues naturally), and a pointer press outside closes without
+  // stealing focus from wherever the person pressed.
+  useEffect(()=>{
+    if(!open)return;
+    menuRef.current?.querySelector('[role="menuitem"]:not([disabled])')?.focus();
+    const onKey=(event)=>{
+      if(event.key==="Escape"){event.preventDefault();closeAndReturnFocus();}
+      else if(event.key==="Tab"){setOpen(false);}
+      else if(event.key==="ArrowDown"||event.key==="ArrowUp"){
+        const items=Array.from(menuRef.current?.querySelectorAll('[role="menuitem"]:not([disabled])')||[]);
+        const current=items.indexOf(document.activeElement);
+        if(current===-1)return;
+        event.preventDefault();
+        const next=event.key==="ArrowDown"?(current+1)%items.length:(current-1+items.length)%items.length;
+        items[next]?.focus();
+      }
+    };
+    const onPointerDown=(event)=>{if(!rootRef.current?.contains(event.target))setOpen(false);};
+    document.addEventListener("keydown",onKey);
+    document.addEventListener("pointerdown",onPointerDown);
+    return()=>{document.removeEventListener("keydown",onKey);document.removeEventListener("pointerdown",onPointerDown);};
+  },[open]);
+  return <div ref={rootRef} className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 left-3 md:left-6 right-auto z-30 flex flex-col items-start gap-2">
+    {open&&<div ref={menuRef} id="ifund-quick-actions-menu" className="flex flex-col items-start gap-2 mb-1" role="menu" aria-label="Quick campaign and account actions">
       {actions.map(({to,label,icon:Icon})=><Link role="menuitem" key={label} to={to}
         onClick={()=>setOpen(false)} className="flex items-center gap-2 min-h-11">
         <span className="text-xs font-semibold text-white bg-slate-900 border border-cyan-300/30 rounded-lg px-3 py-2 shadow-xl whitespace-nowrap">{label}</span>
@@ -30,9 +56,9 @@ export default function QuickActions({user}) {
         <span className="w-10 h-10 rounded-full bg-slate-900 border border-white/30 flex items-center justify-center text-white"><LogIn className="w-4 h-4"/></span>
       </Link>}
     </div>}
-    <button type="button" onClick={()=>setOpen(v=>!v)}
+    <button type="button" ref={triggerRef} onClick={()=>open?closeAndReturnFocus():setOpen(true)}
       className="w-12 h-12 rounded-full bg-cyan-400 text-slate-950 shadow-xl border-2 border-slate-950 flex items-center justify-center hover:bg-cyan-300"
       aria-label={open?"Close quick actions":"Open quick actions"} aria-expanded={open}
-      aria-haspopup="menu">{open?<X className="w-5 h-5"/>:<Plus className="w-5 h-5"/>}</button>
+      aria-haspopup="menu" aria-controls="ifund-quick-actions-menu">{open?<X className="w-5 h-5"/>:<Plus className="w-5 h-5"/>}</button>
   </div>;
 }

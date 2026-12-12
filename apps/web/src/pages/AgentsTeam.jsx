@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import "./../styles/agent-team.css";
+import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
 import PublishingWorkflowNav from "@/components/communications/PublishingWorkflowNav";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { rememberAgentAdvice } from "@/lib/agentAdviceHandoff.mjs";
@@ -24,14 +25,17 @@ import { TRAINING_ROLES, TRAINING_VERSION, proposedSpecialistHandoff } from "@/l
 import AnalyticsCenter from "./AnalyticsCenter";
 import CampaignStrategy from "./CampaignStrategy";
 import CommunicationsWorkspace from "./CommunicationsWorkspace";
-import { AGENTS_PAGE_TABS, MEMBER_TABS, messagingHref, tabFromParam } from "@/lib/agentsPage.mjs";
+import { AGENTS_PAGE_TABS, MEMBER_TABS, messagingHref } from "@/lib/agentsPage.mjs";
+import { CHAT_AGENT_IDS, agentLiveState, AGENT_LIVE_LABELS } from "@/lib/agentRoster.mjs";
+import CollapsibleSection from "@/components/ui/CollapsibleSection";
+import { useEnumParam, useHashScroll, useScrollRestoration } from "@/hooks/useUrlState";
 
 const TEAM = AGENT_WORKSPACES.filter(agent => !agent.consolidatedInto).map(agent => agent.identity);
 /**
- * The independent application has an authorized Story service, but does not
- * yet have verified direct advisory chat for the registered specialist
- * identities. Never send messages to Base44 or present a placeholder as an
- * active AI conversation.
+ * Every registered specialist identity answers directly through the live
+ * team-question gateway (owner directive 2026-12-12); the gateway status
+ * check below labels the chat live or unavailable honestly. Never send
+ * messages to Base44 or present a placeholder as an active AI conversation.
  *
  * Sprint 6 (2026-11-25): this is the single tabbed Agents — Analysis &
  * Recommendations page (40-page list, page 28). The existing team directory
@@ -51,7 +55,7 @@ function AgentsMemberSignIn({ tab }) {
   return <section className="space-y-3 rounded-2xl border border-border bg-card p-5" aria-label="Sign in to view this section">
     <h2 className="text-xl font-semibold">Sign in to view this section</h2>
     <p className="text-sm text-muted-foreground">Analysis, strategy, recommendations and outreach are private to your account. Sign in to see your own campaigns — nothing here is shared with other accounts.</p>
-    <Link className="ifund-agents-action inline-flex min-h-11 items-center" to={`/login?returnTo=${encodeURIComponent(`/agents?tab=${tab}`)}`}>Sign in</Link>
+    <Link className="inline-flex min-h-11 items-center rounded-xl bg-primary px-5 font-semibold text-primary-foreground underline-offset-4 hover:underline" to={`/login?returnTo=${encodeURIComponent(`/agents?tab=${tab}`)}`}>Sign in</Link>
   </section>;
 }
 
@@ -60,15 +64,15 @@ export default function AgentsTeam() {
   const [params,setParams]=useSearchParams();
   const selection=parseAgentFeatureSelection(params.toString());
   const selected=selection.identity;
-  // Tab state lives in the URL (?tab=strategy) so tabs are deep-linkable.
-  // Unknown or missing values fall back to the Overview.
-  const tab=tabFromParam(params.get("tab"));
-  function setTab(next){
-    const nextParams=new URLSearchParams(params);
-    nextParams.set("tab",tabFromParam(next));
-    setParams(nextParams,{replace:true});
-  }
-  function setSelected(identity){const next=new URLSearchParams();if(identity)next.set("agent",identity);if(selection.campaignId)next.set("campaign",selection.campaignId);if(tab!=="overview")next.set("tab",tab);setParams(next,{replace:true});}
+  // B4: shared tab pattern — push history, preserve other params/hash,
+  // normalize invalid ?tab= values away with a replace (no bogus value
+  // retained). Unknown/missing values fall back to the Overview.
+  const [tab,setTab]=useEnumParam({param:"tab",allowed:AGENTS_PAGE_TABS,fallback:"overview"});
+  // B4: #ask-mission-control direct-load scroll + scroll restoration on
+  // Back/reload to this tab URL.
+  useHashScroll([tab]);
+  useScrollRestoration();
+  function setSelected(identity,{replace=false}={}){const next=new URLSearchParams();if(identity)next.set("agent",identity);if(selection.campaignId)next.set("campaign",selection.campaignId);if(tab!=="overview")next.set("tab",tab);setParams(next,{replace});}
   const [showWriting, setShowWriting] = useState(selection.identity === "story");
   const [showService, setShowService] = useState(false);
   const [agentQuestion, setAgentQuestion] = useState("");
@@ -101,8 +105,9 @@ export default function AgentsTeam() {
         if(!controller.signal.aborted) setGateway({
           status:response.ok&&data?.configured===true?"ready":"unavailable",
           configured:response.ok&&data?.configured===true,
+          agents:Array.isArray(data?.agents)?data.agents:null,
         });
-      }).catch(()=>{if(!controller.signal.aborted)setGateway({status:"unavailable",configured:false});});
+      }).catch(()=>{if(!controller.signal.aborted)setGateway({status:"unknown",configured:false,agents:null});});
     return()=>controller.abort();
   },[]);
   useEffect(()=>{
@@ -169,7 +174,7 @@ export default function AgentsTeam() {
         question:submittedQuestion,agent:submittedAgent,ownerId:owner,signal:controller.signal,
       });
       if(generation!==requestRef.current.generation || controller.signal.aborted) return;
-      setSelected(result.agent);setAgentReply({question:submittedQuestion,...result});
+      setSelected(result.agent,{replace:true});setAgentReply({question:submittedQuestion,...result});
       setShowWriting(false);setShowService(false);
     }catch(cause){
       if(generation!==requestRef.current.generation || controller.signal.aborted) return;
@@ -202,29 +207,29 @@ export default function AgentsTeam() {
     <header className="ifund-agents-hero">
       <p className="ifund-agents-kicker">Interplanetary Fund · Mission Control</p>
       <h1 className="ifund-agents-headline">Your mission. <span>Your AI Team.</span></h1>
-      <p className="ifund-agents-lede">One place for campaign ideas, strategy, writing, finances, outreach and connections. Select a specialist to ask an advisory question in a panel that stays open as you explore the site.</p>
+      <p className="ifund-agents-lede">Ideas, strategy, writing, finances, outreach. Pick a specialist; ask anywhere.</p>
       <a href="#ask-mission-control" onClick={() => setTab("overview")} className="ifund-agents-hero-link">Ask Mission Control <span aria-hidden="true">↗</span></a>
       <div className="ifund-agents-hero-foot" aria-label="Agent Team capabilities">
-        <span className="ifund-agents-chip">Specialist matching included</span>
-        <span className="ifund-agents-chip">Account-scoped assistance</span>
-        <span className="ifund-agents-chip">You approve external actions</span>
+        <span className="ifund-agents-chip">Specialist matching</span>
+        <span className="ifund-agents-chip">Account-scoped</span>
+        <span className="ifund-agents-chip">You approve actions</span>
       </div>
     </header>
-    <div role="tablist" aria-label="Agent sections" className="flex flex-wrap gap-2">
+    <div role="tablist" aria-label="Agent sections" className="ifund-tabbar" onKeyDown={(e)=>handleTablistKeyDown(e,setTab)}>
       {AGENTS_PAGE_TABS.map((item) => (
-        <button key={item.id} type="button" role="tab" id={`agents-tab-${item.id}`}
+        <button key={item.id} type="button" role="tab" id={`agents-tab-${item.id}`} data-tab-id={item.id} tabIndex={tab === item.id ? 0 : -1}
           aria-selected={tab === item.id} aria-controls={`agents-panel-${item.id}`}
-          className={`ifund-interactive min-h-11 rounded-xl border px-4 py-2 font-semibold ${tab === item.id ? "bg-primary text-primary-foreground" : "bg-card"}`}
+          className={`ifund-interactive ifund-hub-tab min-h-11 rounded-xl border px-4 py-2 font-semibold ${tab === item.id ? "bg-primary text-primary-foreground" : "bg-card"}`}
           onClick={() => setTab(item.id)}>
           {item.label}
         </button>
       ))}
     </div>
-    <p className="text-sm text-muted-foreground">Agent conversations live in <Link className="text-primary underline" to="/messaging">Messaging</Link> — your history stays with your account and every agent on your team can use the shared context. Member mail is separate (<Link className="text-primary underline" to="/mail">Open Mail</Link>); external outreach drafts live in the Communications tab.</p>
+    <p className="text-sm text-muted-foreground">History: <Link className="text-primary underline" to="/messaging">Messaging</Link> · <Link className="text-primary underline" to="/mail">Mail</Link> · Outreach drafts: Communications tab. Your history stays with your account, and every agent on your team can use the shared context.</p>
     {tab === "overview" && (<div role="tabpanel" id="agents-panel-overview" aria-labelledby="agents-tab-overview" className="space-y-6">
     {user && <AgentOperationsRoom key={user.id} user={user}/>}
     <section aria-label="Agent specialties" className="space-y-4">
-      <div className="ifund-agents-section-heading"><h2>Meet your specialists</h2><p>Choose an agent to ask an advisory question in a side panel while you browse</p></div>
+      <div className="ifund-agents-section-heading"><h2>Meet your specialists</h2><p>Tap a specialist to ask</p></div>
       <div aria-label="IFund agents" className="ifund-agents-grid">
       {TEAM.map(id => { const agent = AGENT_IDENTITIES[id]; return <button key={id} type="button" aria-label={agent.name + ", " + agent.role} aria-pressed={selected === id}
         onClick={() => { setSelected(id); setShowWriting(false); setShowService(false); window.dispatchEvent(new CustomEvent("ifund-open-agent", { detail: { agent: id } })); }}
@@ -248,7 +253,7 @@ export default function AgentsTeam() {
         <select id="ifund-agent-choice" value={agentMode} onChange={e=>setAgentMode(e.target.value)}
           className="min-h-12 w-full px-4 text-sm">
           <option value="auto">Automatically choose the right agent</option>
-          {TEAM.map(id=><option key={id} value={id}>{AGENT_IDENTITIES[id].name} — {AGENT_IDENTITIES[id].role}</option>)}
+          {CHAT_AGENT_IDS.map(id=><option key={id} value={id}>{AGENT_IDENTITIES[id].name} — {AGENT_IDENTITIES[id].role}</option>)}
         </select>
         {recommendation && <div className="rounded-xl border border-border p-3" aria-live="polite">
           <p className="flex flex-wrap items-center gap-2 text-sm"><span>Recommended:</span>
@@ -269,7 +274,9 @@ export default function AgentsTeam() {
         </div>}
         {authStatus!=="loading" && !user && <p className="text-sm"><Link className="text-primary underline" to="/login?returnTo=%2Fagents">Sign in</Link> to ask an agent.</p>}
         {gateway.status==="loading"&&<p role="status" className="text-sm text-muted-foreground">Checking agent service availability…</p>}
-        {gateway.status==="unavailable"&&<p role="status" className="text-sm text-muted-foreground">Agent status could not be checked. You can still submit; the service will report any delivery error.</p>}
+        {gateway.status==="ready"&&<p role="status" className="text-sm text-muted-foreground">{AGENT_LIVE_LABELS[agentLiveState({configured:true,agents:gateway.agents},agentMode==="auto"?null:agentMode)]}. Every listed agent answers directly.</p>}
+        {gateway.status==="unknown"&&<p role="status" className="text-sm text-muted-foreground">{AGENT_LIVE_LABELS.unknown}. You can still submit; the service will report any delivery error.</p>}
+        {gateway.status==="unavailable"&&<p role="status" className="text-sm text-muted-foreground">{AGENT_LIVE_LABELS.unavailable}. Your question has not been sent; please try again shortly.</p>}
         {aiPermission.status==="loading"&&<p role="status" className="text-sm text-muted-foreground">Checking your AI permissions…</p>}
         {aiPermission.status==="unavailable"&&<p role="status" className="text-sm text-muted-foreground">AI permission check unavailable; retry once your session is verified.</p>}
         {aiPermission.status==="ready"&&!aiPermissionGranted&&<div className="space-y-3">
@@ -281,7 +288,7 @@ export default function AgentsTeam() {
             explains itself. Keeping it out of the disabled condition means
             clicking Ask with help switched off surfaces that explanation
             instead of a silently dead button. */}
-        <button type="submit" disabled={questionBusy || !user || agentQuestion.trim().length<1}
+        <button type="submit" disabled={questionBusy || !user || gateway.status==="unavailable" || agentQuestion.trim().length<1}
           className="ifund-agents-submit">
           {questionBusy ? "Asking your agent…" : "Ask iFund"}
         </button>
@@ -290,7 +297,7 @@ export default function AgentsTeam() {
         <div className="flex items-center gap-3">
           <AgentIdentityIcon identity={agentReply.agent} size={48}/>
           <div><h3 className="font-semibold">{AGENT_IDENTITIES[agentReply.agent]?.name} answered</h3>
-            <p className="text-xs text-muted-foreground">{AGENT_IDENTITIES[agentReply.agent]?.role} · Advisory response</p></div>
+            <p className="text-xs text-muted-foreground">{AGENT_IDENTITIES[agentReply.agent]?.role} · Live advisory response</p></div>
         </div>
         <p className="text-xs text-muted-foreground">Your question: {agentReply.question}</p>
         <AgentConsultationTrail consultations={agentReply.consultations}/>
@@ -330,13 +337,12 @@ export default function AgentsTeam() {
     </section>}
     {user && <EditorialAgentQueue />}
     {user && <TeamConversationHistory />}
-    <section className="ifund-agents-writing">
-      <h2 className="text-lg font-semibold">Campaign writing studio</h2>
+    <CollapsibleSection title="Campaign writing studio" accent="fuchsia" ariaLabel="Campaign writing studio">
       <p className="mt-2 text-sm text-muted-foreground">The Story Agent can prepare private campaign writing suggestions. Direct specialist answers require sign-in and saved AI permission; a paid plan is not required.</p>
       <button type="button" disabled={!user} className="mt-3 min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50" aria-expanded={showWriting} onClick={() => setShowWriting(v => !v)}>{showWriting ? "Close writing workspace" : "Open writing workspace"}</button>
       {!user && <p className="mt-2 text-sm"><Link className="text-primary underline" to="/login?returnTo=%2Fagents">Sign in</Link> to use private writing tools.</p>}
       {user && showWriting && <div className="mt-4"><StoryAgent key={selection.campaignId||"account"} initialCampaignId={selection.campaignId}/></div>}
-    </section>
+    </CollapsibleSection>
     </div>)}
     {tab === "analytics" && (
       <div role="tabpanel" id="agents-panel-analytics" aria-labelledby="agents-tab-analytics">
@@ -350,16 +356,15 @@ export default function AgentsTeam() {
     )}
     {tab === "recommendations" && (
       <div role="tabpanel" id="agents-panel-recommendations" aria-labelledby="agents-tab-recommendations" className="space-y-5">
-        <section className="space-y-3 rounded-2xl border border-border bg-card p-5" aria-label="Agent recommendations">
-          <h2 className="text-xl font-semibold">Recommendations</h2>
+        <CollapsibleSection title="Recommendations" accent="violet" ariaLabel="Agent recommendations">
           <p className="text-sm text-muted-foreground">Agent analysis and recommendations, built only from your own saved campaigns and verified records. Nothing here is invented: where a capability is not yet verified, this page says so instead of showing a fabricated result.</p>
-          <p className="text-sm text-muted-foreground">Direct specialist advisory chat is not yet verified for the registered specialist identities. The NEXUS brief below is a read-only checklist from your verified campaign records; the detailed checks live in the Strategy and Analytics tabs.</p>
+          <p className="text-sm text-muted-foreground">Direct specialist advisory chat is live on the Overview tab and in Messaging for every listed agent. The NEXUS brief below is a read-only checklist from your verified campaign records; the detailed checks live in the Strategy and Analytics tabs.</p>
           <div className="flex flex-wrap gap-3">
             <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-border px-4 py-2 font-semibold" onClick={() => setTab("strategy")}>See campaign readiness in Strategy</button>
             <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-border px-4 py-2 font-semibold" onClick={() => setTab("analytics")}>See AI analysis in Analytics</button>
             <Link className="ifund-agents-action inline-flex min-h-11 items-center" to="/messaging">Continue in Messaging</Link>
           </div>
-        </section>
+        </CollapsibleSection>
         {memberTabPanel("recommendations", <NexusBrief />)}
       </div>
     )}

@@ -92,6 +92,8 @@ environment has no database credentials.
 
 ## B24 — RESOLVED IN CODE, NOT YET APPLIED: the public Stories RPC does not exist in production
 
+**Reconciliation (2026-12-02): the "does not exist" finding above is stale.** Re-verified live against `ssibsfmtodgximseeqsv`: `ifund_public_blog_entries_read` EXISTS and returns rows. The pending draft was written when it did not. Its live-verified definition is now in `supabase/migrations/20261202010000_ifund_live_rpc_reconciliation.sql` (11 returned columns, `search_path ''`, author matched on the *blog's* owner columns) — the pending draft diverges from live (12 columns incl. `updated_at`, `search_path public, pg_temp`, author matched on entry owner columns, plus anon column grants) and must not be applied on top of this migration. No production SQL was changed by the reconciliation.
+
 `apps/web/src/lib/editorial.js` calls `rpc("ifund_public_blog_entries_read", ...)`
 for every public story, from `listPublishedStories()` and `getPublishedStory()`.
 Measured against production ssibsfmtodgximseeqsv:
@@ -280,6 +282,16 @@ this repository can see:
   PUBLIC before granting to specific roles, and both are read-only.
   `tests/function-security.test.js` asserts all of this and fails if a future
   function is added as a definer without a pinned path.
+
+  **Correction (2026-12-02): the `ifund_current_account_is_active()` claim above
+  describes the pending draft, not live.** Verified live against
+  `ssibsfmtodgximseeqsv`, the function is `LANGUAGE plpgsql`, NOT `SECURITY
+  DEFINER`, with `search_path ''` — and its live-verified definition is now in
+  `supabase/migrations/20261202010000_ifund_live_rpc_reconciliation.sql`. The
+  pending draft's definer version is superseded; applying the pending file on
+  top of the reconciliation would silently replace the live function with the
+  draft. (`ifund_public_campaign_detail(text)` was not re-verified here and is
+  out of scope for this reconciliation.)
 
 * The unresolved part. `public.ifund_public_campaign_detail(text)` is SECURITY
   DEFINER and calls
@@ -514,6 +526,8 @@ That is a schema change to a table the AGENTS.md rules require to be independent
 
 **Fix written and verified against real Postgres (2026-11-02):** `supabase/migrations/pending/20261102_ifund_member_schema_completion.sql` section 8 replaces both the post and campaign insert policies with a check that calls `public.ifund_current_account_is_active()`. Verified by executing the migration on PostgreSQL 16 (PGlite) with three accounts — a suspended account's insert is now rejected and an active account's succeeds (`tests/member-schema-migration.test.js`, 11 tests). **Status: fixed in SQL, not yet applied to the live project.** Until the migration is applied, a suspended account can still post by bypassing the UI.
 
+**Note (2026-12-02):** `ifund_current_account_is_active()` itself now exists live, and its live-verified definition is in `supabase/migrations/20261202010000_ifund_live_rpc_reconciliation.sql` (plpgsql, NOT security definer — the pending draft's definer version is superseded). The rest of this pending migration (write policies, columns) remains unapplied, so the statement above still holds for those parts.
+
 **Follow-up (2026-11-02): the first fix was incomplete.** It guarded `INSERT`
 only. A suspended owner could still reach `status = 'active'` by *updating* a
 draft created while the account was active, and could still edit campaign
@@ -558,7 +572,7 @@ boolean, and the fail-closed case of an account with no profile row.
 | `ifund_follows` | `apps/web/src/lib/followedCampaigns.js` | **no** |
 | `ifund_official_publications` | `apps/web/src/lib/editorial.js` | **no** |
 
-Also missing: `public.ifund_current_account_is_active()` (called by the pending follows migration and now by the corrected write policies), and the `ifund_profiles.account_status` / `account_deletion_pending` columns that `apps/web/src/lib/accountLifecycle.js` and `MemberAccess.jsx` select.
+Also missing: `public.ifund_current_account_is_active()` (called by the pending follows migration and now by the corrected write policies), and the `ifund_profiles.account_status` / `account_deletion_pending` columns that `apps/web/src/lib/accountLifecycle.js` and `MemberAccess.jsx` select. **Note (2026-12-02):** the function itself is reconciled — it exists live and its live-verified definition is in `supabase/migrations/20261202010000_ifund_live_rpc_reconciliation.sql`; the columns and the pending follows migration remain as stated.
 
 **Impact:** the member agreement gate, the Universal Inbox, notifications, campaign follows and the account-status check all read a table or column that did not exist, so each failed closed. Two of the missing objects were also assumed to exist by `supabase/migrations/pending/20261101_ifund_legal_acceptance_and_follows.sql`, which therefore could not have applied as written.
 
@@ -641,13 +655,14 @@ confirmed email, and unique destination mapping. Its dependencies include the
 existing `ifund_transfer.owner_identity_map`, `ifund_stage."user"`, and
 `public.ifund_profiles` objects.
 
-**Migration parity is still outstanding:** this function is present in the
-production database but is not defined in the current preview branch's committed
-migration set. The test suite records it as a documented production dependency
-rather than pretending the preview branch is independently bootstrappable. Before
-a fresh-project cutover, include the verified function and its prerequisite
-schemas/tables in the ordered migration chain and validate it against production.
-No production SQL was changed during this verification.
+**Reconciled 2026-12-02:** the live-verified definition is now in
+`supabase/migrations/20261202010000_ifund_live_rpc_reconciliation.sql` (with
+its live EXECUTE grants and the pinned empty `search_path`), proven by
+`tests/live-rpc-reconciliation-db.test.js`, which compares the applied
+definition against the live capture. The prerequisite
+`ifund_transfer.owner_identity_map` / `ifund_stage."user"` tables remain
+live-only external dependencies (see that migration's header). No production
+SQL was changed during this verification.
 
 
 ## Open production dependency: public.ifund_creator_mandate_ai_authorized
@@ -686,9 +701,16 @@ Verified on the canonical Supabase project on 2026-11-10 Pacific. The existing
 public campaign funding totals. Its database definition predates the checked-in
 atomic rollup migration. Preserve that dependency when provisioning another environment.
 
+**Reconciled 2026-12-02:** the live-verified definition (with live EXECUTE
+grants and `row_security off`) is now in
+`supabase/migrations/20261202010000_ifund_live_rpc_reconciliation.sql`, proven
+by `tests/live-rpc-reconciliation-db.test.js`. No production SQL was changed.
+
 
 ### Verified production dependency: Admin workflow registry
 
 VERIFIED PRODUCTION DEPENDENCY: public.ifund_admin_workflow_registry
 
 Verified directly against Supabase project `ssibsfmtodgximseeqsv` on 2026-11-13. This is a `STABLE SECURITY DEFINER` zero-argument read-only RPC with pinned empty `search_path`. It refuses `auth.uid() IS NULL` or callers failing `public.ifund_current_user_is_verified_admin()` (SQLSTATE `42501`). Anonymous users lack EXECUTE; authenticated users receive EXECUTE but only verified administrators can access its restricted `ifund_control.workflow_registry` records. It does not execute or schedule workflows. Existing migration history on the branch has no defining DDL; retain the verified production definition as an external schema dependency until reconciled into versioned migrations and independently tested for cross-account authorization.
+
+**Reconciled 2026-12-02:** the live-verified definition (with live EXECUTE grants and the pinned empty `search_path`) is now in `supabase/migrations/20261202010000_ifund_live_rpc_reconciliation.sql`, proven by `tests/live-rpc-reconciliation-db.test.js`. The `ifund_control.workflow_registry` table it reads remains a live-only external dependency. No production SQL was changed.

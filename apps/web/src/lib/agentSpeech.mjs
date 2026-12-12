@@ -17,6 +17,26 @@ export const AGENT_VOICE_PROFILES = Object.freeze({
 // queue, short enough that talk-back still feels immediate.
 const SPEAK_AFTER_CANCEL_MS = 120;
 let pendingSpeak = null;
+
+// Prefer the warm, clear female narration style used for the public iFund
+// companion when the visitor's browser provides a named voice for it. Voice
+// inventories are device-specific, so this remains a browser-local choice
+// rather than uploading audio or claiming an exact voice clone.
+const NARRATION_VOICE_HINT = /\b(?:aria|ava|allison|emma|hazel|jenny|karen|libby|moira|serena|samantha|sonia|susan|victoria|zira)\b/i;
+const NATURAL_VOICE_HINT = /\b(?:natural|neural|online|enhanced|premium)\b/i;
+export function selectNarrationVoice(voices=[]){
+  const english=voices.filter(voice=>String(voice?.lang||"").toLowerCase().startsWith("en"));
+  const candidates=english.length ? english : voices;
+  if(!candidates.length) return null;
+  return [...candidates].sort((a,b)=>{
+    const score=voice=>
+      (NARRATION_VOICE_HINT.test(String(voice?.name||"")) ? 16 : 0) +
+      (NATURAL_VOICE_HINT.test(String(voice?.name||"")) ? 8 : 0) +
+      (voice?.default ? 2 : 0) +
+      (voice?.localService ? 1 : 0);
+    return score(b)-score(a) || String(a.name).localeCompare(String(b.name));
+  })[0];
+}
 export const speechRecognitionConstructor = (browser=typeof window === "undefined" ? null : window) =>
   browser?.SpeechRecognition || browser?.webkitSpeechRecognition || null;
 export const canSpeak = (browser=typeof window === "undefined" ? null : window) =>
@@ -57,17 +77,9 @@ export function speakAgent(text,agent,{browser=typeof window==="undefined"?null:
   utterance.rate=profile.rate;
   utterance.pitch=profile.pitch;
   const voices=synth.getVoices?.() || [];
-  // Prefer natural voices where the browser provides them, with agent-specific locale.
-  const candidates=voices.filter(voice=>voice.lang?.toLowerCase().startsWith("en"));
-  // Give agents different installed voices whenever the device has enough.
-  // A stable index avoids multiple agents collapsing to the same default voice.
-  // With fewer voices, rate/pitch remain agent-specific.
-  const agentIndex=Object.keys(AGENT_VOICE_PROFILES).indexOf(agent);
-  const position=Math.max(0,agentIndex);
-  const ordered=[...candidates].sort((a,b)=>
-    Number(Boolean(b.localService))-Number(Boolean(a.localService)) ||
-    String(a.name).localeCompare(String(b.name)));
-  utterance.voice=ordered.length ? ordered[position % ordered.length] : null;
+  // Use one recognizably consistent narration voice across the public site
+  // wherever the browser offers it. Agent cadence remains distinct below.
+  utterance.voice=selectNarrationVoice(voices);
   if(utterance.voice) utterance.lang=utterance.voice.lang;
   utterance.onend=()=>onEnd?.();
   utterance.onerror=()=>onEnd?.();

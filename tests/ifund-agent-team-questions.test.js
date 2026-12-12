@@ -249,7 +249,7 @@ test("client accepts REACH answers and passes prepared-work cards through saniti
     },
   };
   const payload = {
-    agent: "reach", answer: "Here is how to fix the connection.", actions_performed: false,
+    agent: "reach", answer: "Here is how to fix the connection.", actions_performed: false, inference_completed: true,
     consultations: [{ agent: "link", status: "completed", kind: "advisory_analysis", summary: "OAuth grant expired." }],
     dispatch: { kind: "chief_of_staff_dispatch", status: "prepared", specialist: "story",
       tool: "Private AI campaign writing", workspace_path: "/agents?tab=writing",

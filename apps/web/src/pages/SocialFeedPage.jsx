@@ -7,8 +7,10 @@ import { publicShareOrigin } from "@/lib/campaignShare";
 import { getPublishedStory, getFinalPublication } from "@/lib/editorial";
 import { authClient } from "@/api/auth";
 import { useAuthSession } from "@/hooks/useAuthSession";
-import { canMemberPost, publishPost, MAX_POST_LENGTH } from "@/lib/socialPosts.js";
+import { canMemberPost, publishPost, MAX_POST_LENGTH, extractHashtags, normalizeTag } from "@/lib/socialPosts.js";
 import { FEED_PAGE_SIZE, listPublicPosts } from "@/lib/publicSocialFeed";
+import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
+import { useEnumParam } from "@/hooks/useUrlState";
 import SocialPostList from "@/components/SocialPostList";
 import CommunityDirectory from "@/components/community/CommunityDirectory";
 import OrbitShorts from "@/pages/OrbitShorts";
@@ -30,26 +32,31 @@ const SOCIAL_FEED_TABS = Object.freeze([
   { id: "news", label: "News" },
 ]);
 
-// Unknown or missing values fall back to the Posts feed.
-function tabFromParam(value) {
-  const found = SOCIAL_FEED_TABS.find((tab) => tab.id === String(value || "").toLowerCase());
-  return found ? found.id : "posts";
-}
+// Unknown or missing ?tab= values fall back to the Posts feed and are
+// normalized away by useEnumParam (B4).
 
 export default function SocialFeedPage({ community = false }) {
   const [posts, setPosts] = useState([]);
   const [campaignVideos, setCampaignVideos] = useState([]);
   const [campaignFeedError, setCampaignFeedError] = useState(false);
-  const timeline = useMemo(() => unifiedSocialEntries(posts, community ? [] : campaignVideos), [posts, campaignVideos, community]);
   const [params, setParams] = useSearchParams();
-  const tab = tabFromParam(params.get("tab"));
-  // Keep the compose params (?shareCampaign=, ?kind=, ?shareStory=,
-  // ?sharePublication=) when switching tabs, as AgentsTeam does.
-  function setTab(next) {
+  // B4: shared tab pattern — switching pushes history (Back returns to
+  // the previous tab), compose params/hash are preserved, and invalid
+  // ?tab= values are normalized away with a replace.
+  const [tab, setTab] = useEnumParam({ param: "tab", allowed: SOCIAL_FEED_TABS, fallback: "posts" });
+  // ?tag= filters the Posts feed to one hashtag, validated to the stored
+  // tag form; anything else is ignored. Campaign videos carry no tags and
+  // are left out while a tag filter is active, so "Showing #x" stays true.
+  const tag = normalizeTag(params.get("tag"));
+  // Tag filter state also lives in the URL with history push, so Back
+  // returns to the unfiltered feed; compose params are preserved.
+  function setTag(next) {
     const nextParams = new URLSearchParams(params);
-    nextParams.set("tab", tabFromParam(next));
-    setParams(nextParams, { replace: true });
+    if (next) nextParams.set("tag", next);
+    else nextParams.delete("tag");
+    setParams(nextParams);
   }
+  const timeline = useMemo(() => unifiedSocialEntries(posts, community || tag ? [] : campaignVideos), [posts, campaignVideos, community, tag]);
   // The Posts feed is the default view. The community variant has no
   // tablist (as before), so its feed is never wrapped as a tab panel.
   const showFeed = community || tab === "posts";
@@ -61,11 +68,11 @@ export default function SocialFeedPage({ community = false }) {
   // 320px, and the active/inactive pairing matches AgentsTeam
   // (bg-primary/text-primary-foreground vs bg-card) for contrast.
   const socialTabList = (
-    <div role="tablist" aria-label="Social feed views" className="flex flex-wrap gap-2">
+    <div role="tablist" aria-label="Social feed views" className="ifund-tabbar" onKeyDown={(e)=>handleTablistKeyDown(e,setTab)}>
       {SOCIAL_FEED_TABS.map((item) => (
-        <button key={item.id} type="button" role="tab" id={`social-tab-${item.id}`}
+        <button key={item.id} type="button" role="tab" id={`social-tab-${item.id}`} data-tab-id={item.id} tabIndex={tab === item.id ? 0 : -1}
           aria-selected={tab === item.id} aria-controls={`social-panel-${item.id}`}
-          className={`ifund-interactive min-h-11 rounded-xl border px-4 py-2 font-semibold ${tab === item.id ? "bg-primary text-primary-foreground" : "bg-card"}`}
+          className={`ifund-interactive ifund-hub-tab min-h-11 rounded-xl border px-4 py-2 font-semibold ${tab === item.id ? "bg-primary text-primary-foreground" : "bg-card"}`}
           onClick={() => setTab(item.id)}>
           {item.label}
         </button>
@@ -80,7 +87,11 @@ export default function SocialFeedPage({ community = false }) {
   const { user, status } = useAuthSession();
   const [canPost, setCanPost] = useState(false);
   const [body, setBody] = useState("");
+  const detectedTags = useMemo(() => extractHashtags(body), [body]);
   const [shareSuggestion, setShareSuggestion] = useState("");
+  // Title of the story/publication the visitor came to discuss, so the
+  // signed-out gate can name it instead of dead-ending generically.
+  const [discussContext, setDiscussContext] = useState(null);
   const draftKey = user?.id ? `ifund-social-draft:${user.id}` : null;
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -97,7 +108,7 @@ export default function SocialFeedPage({ community = false }) {
     setLoading(true);
     setFeedError("");
     try {
-      const data = await listPublicPosts({ before });
+      const data = await listPublicPosts({ before, tag });
       setPosts(previous => before ? [...previous, ...data] : data);
       setHasMore(data.length === FEED_PAGE_SIZE);
     } catch {
@@ -105,7 +116,7 @@ export default function SocialFeedPage({ community = false }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [tag]);
 
   useEffect(() => {
     let active = true;
@@ -178,6 +189,7 @@ export default function SocialFeedPage({ community = false }) {
     let active = true;
     getPublishedStory(id).then(story => {
       if (!active || !story) return;
+      setDiscussContext({ title: story.title, href: `/blogs/${encodeURIComponent(story.id)}` });
       const url = `${publicShareOrigin(window.location.origin)}/blogs/${encodeURIComponent(story.id)}`;
       setBody(previous => previous || `Let's discuss: ${story.title}\n${url}`.slice(0,MAX_POST_LENGTH));
     }).catch(() => {});
@@ -190,6 +202,7 @@ export default function SocialFeedPage({ community = false }) {
     let active = true;
     getFinalPublication(id).then(item => {
       if (!active || !item) return;
+      setDiscussContext({ title: item.title, href: `/publications/${encodeURIComponent(item.id)}` });
       const url = `${publicShareOrigin(window.location.origin)}/publications/${encodeURIComponent(item.id)}`;
       setBody(previous => previous || `Discuss this IFund update: ${item.title}\n${url}`.slice(0,MAX_POST_LENGTH));
     }).catch(() => {});
@@ -307,7 +320,7 @@ export default function SocialFeedPage({ community = false }) {
     {community && <section className="rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-card to-cyan-500/5 p-5" aria-label="Fund your Mission community opportunities">
       <p className="text-xs font-semibold uppercase tracking-widest text-primary">Make progress on your goals</p>
       <h2 className="mt-2 text-xl font-bold">Fund your Mission</h2>
-      <p className="mt-2 text-sm leading-6 text-muted-foreground">Browse checked grants and resources, organize existing fundraisers, and see how sponsored earning opportunities are being developed. No paid sponsor tasks are available until their terms and funding are verified.</p>
+      <p className="mt-2 text-sm leading-6 text-muted-foreground">Grants, resources, your fundraisers. No paid sponsor tasks until terms + funding are verified.</p>
       <Link to="/fund-your-mission" className="mt-3 inline-flex min-h-11 items-center rounded-xl border border-border px-4 py-2 font-semibold text-primary">Explore funding opportunities</Link>
     </section>}
     {community && <CommunityDirectory />}
@@ -327,6 +340,8 @@ export default function SocialFeedPage({ community = false }) {
       <p className="text-xs text-muted-foreground">Attach your own uploaded video or image and it plays right here and in Shorts after publishing. You can also paste a public YouTube or Vimeo video link into your post. Media from connected external accounts is not imported without permission.</p>
       <textarea id="ifund-post" required maxLength={MAX_POST_LENGTH} rows={4} value={body}
         onChange={e => setBody(e.target.value)} className="w-full rounded-xl border border-input bg-background p-3" />
+      <p className="text-xs text-muted-foreground">Add #ifund to your post so it shows in the IFund tag feed.</p>
+      {detectedTags.length > 0 && <p className="text-xs text-muted-foreground">Tags in this post: {detectedTags.map(tagName => `#${tagName}`).join(" ")}</p>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="text-xs text-muted-foreground">{body.length}/{MAX_POST_LENGTH}</span>
         <div className="flex flex-wrap gap-2">
@@ -371,19 +386,26 @@ export default function SocialFeedPage({ community = false }) {
       </div>
       <p className="text-xs text-muted-foreground">External compose links open a review screen in your own network account. Nothing is submitted until you publish there.</p>
       <p className="text-xs text-muted-foreground">Drafts sync privately to your IFund account when available; otherwise they stay on this device. Manage external accounts under <Link className="underline" to="/connections">Connections</Link>; publishing here does not automatically post elsewhere.</p>
-    </form> : status !== "loading" && <p className="rounded-xl border border-border p-4">
-      {user ? "Posting requires a verified, active account." : <><Link className="text-primary underline" to="/login?returnTo=%2Fsocial">Sign in</Link> to share a post.</>}
-    </p>}
+    </form> : status !== "loading" && <div className="rounded-xl border border-border p-4">
+      {discussContext && <p className="mb-2">You came here to discuss <Link className="font-semibold text-primary underline" to={discussContext.href}>{discussContext.title}</Link>. Discussion happens in a public post that links back to it — there is no separate comment thread on the article.</p>}
+      <p>{user ? "Posting requires a verified, active account." : <><Link className="text-primary underline" to={`/login?returnTo=${encodeURIComponent(`/social?${params.toString()}`)}`}>Sign in</Link> {discussContext ? "to start the discussion — you will return here with the story link ready to post." : "to share a post."}</>}</p>
+    </div>}
     {publishError && <p role="alert" className="ifund-feedback-error">{publishError}</p>}
     {notice && <p role="status" className="ifund-feedback-success">{notice}</p>}
     <section aria-labelledby="recent-posts" className="space-y-4">
       <h2 id="recent-posts" className="text-xl font-semibold">{community ? "Recent updates" : "Public timeline"}</h2>
-      {!community && <p className="text-sm text-muted-foreground">Public IFund and member posts, images, campaign updates, and supported videos together. External network content appears only when publicly available through an approved IFund source.</p>}
+      {!community && <p className="text-sm text-muted-foreground">Posts, images, updates, video. External content only via approved sources.</p>}
+      {tag
+        ? <p role="status" className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="rounded-full bg-primary px-3 py-1 font-semibold text-primary-foreground">Showing #{tag}</span>
+            <button type="button" onClick={() => setTag(null)} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 font-medium">Clear filter</button>
+          </p>
+        : !community && <p><button type="button" onClick={() => setTag("ifund")} className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-medium text-primary">#ifund</button></p>}
       {!community && campaignFeedError && <p role="status" className="text-sm text-muted-foreground">Campaign videos could not be loaded. Community posts are still available.</p>}
       <SocialPostList posts={timeline} onHidden={postId => setPosts(current => current.filter(post => post.id !== postId))} />
       {loading && <p role="status" className="ifund-feedback-loading">Loading updates…</p>}
-      {feedError && <p role="alert" className="ifund-feedback-error">{feedError} <button type="button" onClick={() => load(posts.at(-1))} className="min-h-11 text-primary underline">Retry</button></p>}
-      {!loading && !feedError && timeline.length === 0 && <p className="rounded-xl border border-border p-5 text-muted-foreground">No public updates yet.</p>}
+      {feedError && <p role="alert" className="ifund-feedback-error">{feedError}{!user ? " Public posts do not require an account, so this is a loading problem, not a sign-in problem." : ""} <button type="button" onClick={() => load(posts.length ? posts.at(-1) : undefined)} className="min-h-11 text-primary underline">Retry loading posts</button></p>}
+      {!loading && !feedError && timeline.length === 0 && <p className="rounded-xl border border-border p-5 text-muted-foreground">{tag ? `No posts tagged #${tag} yet.` : "No public updates yet."}</p>}
       {!loading && !feedError && hasMore && <button type="button" className="min-h-11 rounded-xl border border-border px-4" onClick={() => load(posts.at(-1))}>Load older posts</button>}
     </section>
     </div>}

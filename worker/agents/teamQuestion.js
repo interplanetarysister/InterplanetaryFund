@@ -151,8 +151,11 @@ export async function routeTeamQuestion(request, env, fetcher=fetch) {
     return routeAgentPracticeTask(request,env,fetcher);
   if (path === "/api/agents/team/status") {
     if (request.method !== "GET") return noStore(405,{error:"Method not allowed."});
-    return noStore(200,{configured:env.IFUND_TEAM_QUESTIONS_ENABLED === "enabled" &&
-      typeof env.AI?.run === "function",requires_membership:false,
+    const configured=env.IFUND_TEAM_QUESTIONS_ENABLED === "enabled" &&
+      typeof env.AI?.run === "function";
+    return noStore(200,{configured,chat:configured?"live":"unavailable",
+      agents:configured?Object.keys(SPECIALISTS):[],
+      requires_membership:false,
       external_publishing:false,provider_actions:false});
   }
   if (path !== "/api/agents/team/question") return noStore(404,{error:"Not found."});

@@ -11,6 +11,7 @@ import AgentConsultationTrail from "@/components/agents/AgentConsultationTrail";
 import AgentDispatchCard from "@/components/agents/AgentDispatchCard";
 import GoalKnowledgeCard from "@/components/agents/GoalKnowledgeCard";
 import { AGENT_IDENTITIES, AgentIdentityIcon } from "@/components/agents/AgentIdentityIcon";
+import { agentLiveState, fetchAgentServiceStatus, AGENT_LIVE_LABELS } from "@/lib/agentRoster.mjs";
 
 const MAX_MESSAGE_LENGTH = 2000;
 const ANALYSIS_PREFIX = "Please analyze my situation and suggest specific, realistic next steps, potential risks, and ways to measure progress. My request: ";
@@ -31,6 +32,11 @@ export default function MemberAgentChat({ user, agent }) {
   ownerGuard.current = ownerId;
 
   const selected = Object.hasOwn(AGENT_IDENTITIES, agent) ? agent : "nexus";
+  const [serviceStatus,setServiceStatus]=useState(undefined);
+  useEffect(()=>{const c=new AbortController();
+    fetchAgentServiceStatus(fetch,c.signal).then(s=>{if(!c.signal.aborted)setServiceStatus(s);});
+    return()=>c.abort();},[]);
+  const liveState=serviceStatus===undefined?"unknown":agentLiveState(serviceStatus,selected);
   const draft = drafts[selected] || "";
   const messages = threads[selected] || [];
 
@@ -117,7 +123,7 @@ export default function MemberAgentChat({ user, agent }) {
 
   async function submit(event, analyze = false) {
     event?.preventDefault?.();
-    if (inFlight.current || busy || !ownerId || !permission.allowed) return;
+    if (inFlight.current || busy || !ownerId || !permission.allowed || liveState==="unavailable") return;
     const input = draft.trim();
     if (!input || input.length > MAX_MESSAGE_LENGTH) return;
     const question = analyze ? ANALYSIS_PREFIX + input : input;
@@ -173,6 +179,7 @@ export default function MemberAgentChat({ user, agent }) {
       <div className="min-w-0">
         <h2 className="text-xl font-semibold">Chat with {AGENT_IDENTITIES[selected].name}</h2>
         <p className="text-sm text-muted-foreground">Personal AI guidance and analysis · available to free and subscribed members</p>
+        <p role="status" className="text-xs text-muted-foreground">{serviceStatus===undefined?"Checking agent connection…":AGENT_LIVE_LABELS[liveState]}</p>
       </div>
     </header>
 
@@ -241,11 +248,11 @@ export default function MemberAgentChat({ user, agent }) {
         Enter to send · Shift+Enter for a new line · Private advisory answers, not automatic actions.
       </p>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={!permission.allowed || busy || !draft.trim()}
+        <button type="submit" disabled={!permission.allowed || busy || liveState==="unavailable" || !draft.trim()}
           className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-cyan-700 px-5 font-semibold text-white disabled:opacity-40">
           <Send size={17}/>{busy?"Responding…":"Send message"}
         </button>
-        <button type="button" disabled={!permission.allowed || busy || !draft.trim()}
+        <button type="button" disabled={!permission.allowed || busy || liveState==="unavailable" || !draft.trim()}
           onClick={()=>submit(null,true)}
           className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-cyan-500/50 px-5 font-semibold disabled:opacity-40">
           <Sparkles size={17}/>Analyze my situation

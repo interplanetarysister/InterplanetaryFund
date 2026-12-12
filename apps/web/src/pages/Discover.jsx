@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useRef, useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import CampaignCard, { categoryLabels, sortDisasterReliefFirst } from "@/components/campaigns/CampaignCard";
 import { listActiveCampaigns } from "@/api/publicData";
@@ -9,6 +9,9 @@ import PullToRefresh from "@/components/mobile/PullToRefresh";
 import { CampaignGridSkeleton } from "@/components/mobile/Skeletons";
 import PageError from "@/components/PageError";
 import PageTips from "@/components/coach/PageTips";
+import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
+import { campaignMatchesSearch, normalizeCategoryParam } from "@/lib/urlState.mjs";
+import { useEnumParam, useScrollRestoration } from "@/hooks/useUrlState";
 import Atlas from "./Atlas";
 
 // Funding totals are not in the public preview data yet; show a neutral
@@ -41,16 +44,22 @@ export function tabFromParam(value) {
 export default function Discover() {
   const [campaigns, setCampaigns] = useState(null);
   const [searchParams, setSearchParams] = useSearchParams();
-  const requestedCategory = searchParams.get("category");
-  const category = categoryLabels[requestedCategory] ? requestedCategory : "all";
-  const tab = tabFromParam(searchParams.get("tab"));
-  // Tab switches keep every other query parameter (for example ?category=),
-  // and use replace so tab clicks do not fill the browser history.
-  const setTab = (next) => {
+  // B4: category is case-insensitive (?category=MEDICAL works) and a
+  // bogus/non-canonical value is cleaned from the URL with a replace.
+  const { category, clean: categoryNeedsClean } = normalizeCategoryParam(searchParams.get("category"), categoryLabels);
+  useEffect(() => {
+    if (!categoryNeedsClean) return;
     const nextParams = new URLSearchParams(searchParams);
-    nextParams.set("tab", tabFromParam(next));
+    if (category === "all") nextParams.delete("category");
+    else nextParams.set("category", category);
     setSearchParams(nextParams, { replace: true });
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [categoryNeedsClean, category]);
+  // B4: shared tab pattern — push history, preserve other params/hash,
+  // normalize invalid ?tab= values away (see hooks/useUrlState).
+  const [tab, setTab] = useEnumParam({ param: "tab", allowed: DISCOVER_TABS, fallback: "discover" });
+  // B4: restore scroll on Back/reload to this filtered URL once loaded.
+  useScrollRestoration({ ready: Boolean(campaigns) && tab === "discover" });
   // Category switches keep the current tab instead of wiping the query.
   const setCategory = (c) => {
     const nextParams = new URLSearchParams(searchParams);
@@ -58,10 +67,28 @@ export default function Discover() {
     else nextParams.set("category", c);
     setSearchParams(nextParams);
   };
-  const [search, setSearch] = useState("");
+  // Search lives in the URL (?q=) so it survives reload/share and Back;
+  // typing replaces the current entry instead of stacking one per keystroke.
+  const search = searchParams.get("q") || "";
+  const setSearch = (value) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (value) nextParams.set("q", value);
+    else nextParams.delete("q");
+    setSearchParams(nextParams, { replace: true });
+  };
   const [refreshKey, setRefreshKey] = useState(0);
   const [error, setError] = useState(null);
   const [compareIds, setCompareIds] = useState([]);
+  const [compareNotice, setCompareNotice] = useState("");
+  const compareStatusRef = useRef(null);
+  // Clearing unmounts the panel (and the Clear button with it): announce the
+  // change and move focus to the persistent status line instead of dropping
+  // keyboard focus to <body>.
+  const clearCompare = () => {
+    setCompareIds([]);
+    setCompareNotice("Comparison cleared.");
+    requestAnimationFrame(() => compareStatusRef.current?.focus());
+  };
   const shortsLink = <Link to="/social?tab=shorts" className="ifund-interactive inline-flex min-h-11 items-center gap-2 rounded-xl border border-cyan-400/40 px-4 text-sm font-semibold text-cyan-700 dark:text-cyan-300"><Clapperboard className="h-4 w-4" aria-hidden="true" /> Orbit Shorts</Link>;
   const helpLink = (
     <Link to="/help" className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-cyan-400/30 bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500" aria-label="Open Help Center">
@@ -73,12 +100,12 @@ export default function Discover() {
   // every state (loading, error, loaded) so the Globe tab stays reachable
   // even while Discover's own campaign fetch is pending or has failed.
   const header = (
-    <section className="ifund-cosmic-panel mb-6 rounded-2xl border border-border p-5 sm:p-6" aria-label="Discover campaigns">
+    <section className="ifund-night-card ifund-cosmic-panel mb-6 rounded-2xl border border-border p-5 sm:p-6" aria-label="Discover campaigns">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="ifund-page-heading text-foreground mb-2">Discover campaigns</h1>
           <p className="text-muted-foreground">
-            Browse published campaigns and learn what each organizer is asking for.
+            Published campaigns. Tap one to help.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">{shortsLink}<Link to="/globe" className="ifund-interactive inline-flex min-h-11 items-center gap-2 rounded-xl border border-cyan-400/50 px-4 text-sm font-semibold text-cyan-700 dark:text-cyan-300"><Globe2 className="h-4 w-4"/> Campaign Atlas</Link>{helpLink}<PageTips pageId="discover" /></div>
@@ -87,12 +114,12 @@ export default function Discover() {
   );
 
   const tabList = (
-    <div role="tablist" aria-label="Discover sections" className="mb-6 flex flex-wrap gap-2">
+    <div role="tablist" aria-label="Discover sections" className="ifund-tabbar mb-6" onKeyDown={(e)=>handleTablistKeyDown(e,setTab)}>
       {DISCOVER_TABS.map((item) => (
-        <button key={item.id} type="button" role="tab" id={`discover-tab-${item.id}`}
+        <button key={item.id} type="button" role="tab" id={`discover-tab-${item.id}`} data-tab-id={item.id} tabIndex={tab === item.id ? 0 : -1}
           aria-selected={tab === item.id} aria-controls={`discover-panel-${item.id}`}
           onClick={() => setTab(item.id)}
-          className={`ifund-interactive min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold ${
+          className={`ifund-interactive ifund-hub-tab min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold ${
             tab === item.id
               ? "border-transparent bg-primary text-primary-foreground shadow-md"
               : "border-border bg-card text-foreground hover:border-primary/40 hover:text-primary"
@@ -141,16 +168,41 @@ export default function Discover() {
     return <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">{header}{tabList}<CampaignGridSkeleton count={6} /></div>;
   }
 
+  // B6: search matches title/summary/story, the category label (e.g.
+  // "Planet & Environment"), organizer name when present, and location —
+  // punctuation/diacritic-insensitive, multi-token (see urlState.mjs).
   const filtered = sortDisasterReliefFirst(
     (category === "all" ? campaigns : campaigns.filter((c) => c.category === category))
-      .filter((c) => !search || `${c.title} ${c.summary || ""}`.toLowerCase().includes(search.toLowerCase())));
+      .filter((c) => campaignMatchesSearch(c, search, categoryLabels)));
   // Flagged campaigns are already first in `filtered` (see
   // sortDisasterReliefFirst); the section below names them so a visitor can
   // reach them directly, and the grid keeps them in the same order.
   const reliefCampaigns = filtered.filter((c) => c.disaster_relief === true);
   const categories = ["all", ...Object.keys(categoryLabels)];
   const compared = compareIds.map((id) => campaigns.find((campaign) => campaign.id === id)).filter(Boolean);
-  const toggleCompare = (id) => setCompareIds((current) => current.includes(id) ? current.filter((value) => value !== id) : current.length < 3 ? [...current, id] : current);
+  // B6/B5: every compare change announces the campaign and the N-of-3
+  // count/limit; the status line below is the live region.
+  const toggleCompare = (campaign) => {
+    if (compareIds.includes(campaign.id)) {
+      const next = compareIds.filter((value) => value !== campaign.id);
+      setCompareIds(next);
+      setCompareNotice(`${campaign.title} removed from comparison. ${next.length} of 3 selected.`);
+    } else if (compareIds.length < 3) {
+      const next = [...compareIds, campaign.id];
+      setCompareIds(next);
+      setCompareNotice(next.length >= 3
+        ? `${campaign.title} added to comparison. 3 of 3 selected — comparison limit reached.`
+        : `${campaign.title} added to comparison. ${next.length} of 3 selected.`);
+    } else {
+      setCompareNotice(`Comparison limit reached: 3 of 3 selected. Remove one to compare ${campaign.title}.`);
+    }
+  };
+  const clearSearchAndFilters = () => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("q");
+    nextParams.delete("category");
+    setSearchParams(nextParams);
+  };
 
   return (
     <PullToRefresh onRefresh={() => setRefreshKey((k) => k + 1)} className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
@@ -164,16 +216,16 @@ export default function Discover() {
       {tabList}
 
       <div role="tabpanel" id="discover-panel-discover" aria-labelledby="discover-tab-discover">
-        <RecommendedCampaigns allCampaigns={campaigns} />
+        {!search && category === "all" && <RecommendedCampaigns allCampaigns={campaigns} />}
 
         <div className="relative mb-6">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search campaigns by name or cause…" className="pl-9 max-w-md" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search campaigns by name, cause, or organizer" placeholder="Search campaigns by name or cause…" className="pl-9 max-w-md" />
         </div>
         <div className="flex gap-2 overflow-x-auto pb-2 mb-6 -mx-1 px-1">
           {categories.map((c) => (
-            <button key={c} onClick={() => setCategory(c)}
-              className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+            <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)}
+              className={`ifund-interactive min-h-11 shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
                 category === c
                   ? "bg-primary text-primary-foreground shadow-md"
                   : "bg-card border border-border text-muted-foreground hover:border-primary/40 hover:text-primary"
@@ -183,9 +235,10 @@ export default function Discover() {
           ))}
         </div>
 
+        <p ref={compareStatusRef} tabIndex={-1} role="status" aria-live="polite" className={compareNotice || compareIds.length ? "mb-4 text-sm text-muted-foreground" : "sr-only"}>{compareNotice || (compareIds.length ? `${compareIds.length} of 3 selected for comparison${compareIds.length >= 3 ? " — comparison limit reached" : ""}.` : "")}</p>
         {compared.length > 0 && (
           <section className="mb-6 rounded-2xl border border-border bg-card p-4 shadow-sm" aria-label="Campaign comparison">
-            <div className="flex items-center justify-between gap-3 mb-3"><div><h2 className="font-display text-xl text-foreground">Compare campaigns</h2><p className="text-xs text-muted-foreground">Choose up to three. Comparison is informational; you decide where to support.</p></div><button type="button" onClick={() => setCompareIds([])} className="text-sm text-primary hover:underline">Clear</button></div>
+            <div className="flex items-center justify-between gap-3 mb-3"><div><h2 className="font-display text-xl text-foreground">Compare campaigns</h2><p className="text-xs text-muted-foreground">Pick up to three to compare.</p></div><button type="button" onClick={clearCompare} className="ifund-interactive min-h-11 px-2 text-sm font-semibold text-primary underline underline-offset-4">Clear comparison</button></div>
             <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm"><thead><tr className="text-left text-muted-foreground"><th className="py-2 pr-3">Campaign</th><th className="py-2 px-3">Category</th><th className="py-2 px-3">Raised</th><th className="py-2 px-3">Goal</th><th className="py-2 pl-3">Supporters</th></tr></thead><tbody>{compared.map((campaign) => <tr key={campaign.id} className="border-t border-border"><td className="py-3 pr-3 font-medium text-foreground">{campaign.title}</td><td className="py-3 px-3">{categoryLabels[campaign.category] || "Other"}</td><td className="py-3 px-3">{money(campaign.raised_amount)}</td><td className="py-3 px-3">{money(campaign.goal_amount)}</td><td className="py-3 pl-3">{count(campaign.donor_count)}</td></tr>)}</tbody></table></div>
           </section>
         )}
@@ -194,7 +247,7 @@ export default function Discover() {
           <section className="mb-6 rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4 sm:p-5" aria-label="Disaster relief campaigns">
             <h2 className="font-display text-xl text-foreground">Disaster relief — verified area</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              These campaigns are in areas matched to an authoritative disaster alert, and their owners confirmed they need emergency assistance. They appear first in the list below. The area is verified; the need described is each campaign owner&rsquo;s own statement, not independently verified.
+              These campaigns are in areas with a verified disaster alert. Their owners say they need emergency help. They appear first below. The area is verified. The need is each owner&rsquo;s own statement, not independently verified.
             </p>
             <ul className="mt-3 space-y-1">
               {reliefCampaigns.map((c) => (
@@ -208,12 +261,26 @@ export default function Discover() {
         )}
 
         {filtered.length === 0 ? (
-          <p className="text-muted-foreground text-sm py-16 text-center">
-            No active campaigns in this category yet — what if yours was the first?
-          </p>
+          <div role="status" aria-live="polite" className="py-16 text-center">
+            <p className="text-muted-foreground text-sm">
+              {search || category !== "all"
+                ? "No campaigns match your search and filters. Try different words, or clear them to see every campaign."
+                : "No active campaigns in this category yet. Yours could be the first."}
+            </p>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              {(search || category !== "all") && (
+                <button type="button" onClick={clearSearchAndFilters} className="ifund-interactive inline-flex min-h-11 items-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground">
+                  Clear search and filters
+                </button>
+              )}
+              <Link to="/create" className="ifund-interactive inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">
+                Start a campaign
+              </Link>
+            </div>
+          </div>
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filtered.map((c) => <div key={c.id} className="min-w-0"><CampaignCard campaign={c} /><button type="button" onClick={() => toggleCompare(c.id)} disabled={!compareIds.includes(c.id) && compareIds.length >= 3} aria-pressed={compareIds.includes(c.id)} className="ifund-interactive mt-2 min-h-11 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm font-medium text-foreground disabled:cursor-not-allowed disabled:opacity-70 disabled:bg-muted">{compareIds.includes(c.id) ? "Remove from comparison" : "Compare campaign"}</button></div>)}
+            {filtered.map((c) => <div key={c.id} className="min-w-0"><CampaignCard campaign={c} /><button type="button" onClick={() => toggleCompare(c)} disabled={!compareIds.includes(c.id) && compareIds.length >= 3} aria-pressed={compareIds.includes(c.id)} aria-label={compareIds.includes(c.id) ? `Remove ${c.title} from comparison` : `Compare ${c.title}`} className="ifund-interactive mt-2 min-h-11 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm font-medium text-foreground disabled:cursor-not-allowed disabled:opacity-70 disabled:bg-muted">{compareIds.includes(c.id) ? "Remove from comparison" : "Compare campaign"}</button></div>)}
           </div>
         )}
       </div>

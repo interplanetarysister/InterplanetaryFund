@@ -6,7 +6,8 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const discover = read('../src/pages/Discover.jsx');
 const card = read('../src/components/campaigns/CampaignCard.jsx');
 const recommended = read('../src/components/discover/RecommendedCampaigns.jsx');
-const layout = read('../src/components/Layout.jsx');
+const layout = read('../src/lib/pageMeta.mjs');
+const app = read('../src/App.jsx');
 
 /* Sprint 2 (2026-11-25): Discover dark treatment + per-route document.title.
    Discover previously relied on the global .dark !important override layers
@@ -29,7 +30,7 @@ test('Discover uses theme tokens, not hardcoded light surfaces', () => {
 test('Discover header has the shared cosmic surface and the page-heading size', () => {
   assert.match(discover, /ifund-cosmic-panel/, 'header uses the shared cosmic panel');
   assert.match(discover, /<h1 className="ifund-page-heading text-foreground/, 'h1 uses the merged page-heading size');
-  assert.match(discover, /Browse published campaigns and learn what each organizer is asking for\./, 'intro copy is preserved');
+  assert.match(discover, /Published campaigns\. Tap one to help\./, 'intro copy is preserved');
   assert.match(discover, /min-h-11 w-full rounded-xl border/, 'compare button keeps its touch-target classes');
 });
 
@@ -44,11 +45,12 @@ test('CampaignCard and RecommendedCampaigns use theme tokens', () => {
   assert.match(recommended, /text-foreground mb-1/, 'trending heading uses the foreground token');
 });
 
-test('Layout sets a distinct document.title per route', () => {
-  assert.match(layout, /document\.title = title === "Interplanetary Fund"/, 'title effect exists');
+test('App sets a distinct document.title per route', () => {
+  // B2 (2026-12-12): titles moved to lib/pageMeta.mjs and are applied
+  // centrally in App.jsx on every location change (Layout-only titles
+  // went stale on Home/Forward and never covered standalone pages).
+  assert.match(app, /document\.title = documentTitleFor\(pathname, search\)/, 'central title effect exists');
+  assert.match(app, /useLayoutEffect/, 'title is set in a layout effect before page meta effects');
   assert.match(layout, /"Interplanetary Fund — What If\?"/, 'homepage keeps the shared brand title');
-  assert.match(layout, /`\$\{title\} — Interplanetary Fund`/, 'other routes get their own distinct title');
-  assert.match(layout, /useEffect\(\(\) => \{\s*document\.title/, 'title is set in an effect');
-  assert.match(layout, /\}, \[title\]\)/, 'title effect re-runs when the route title changes');
   assert.match(layout, /"\/discover": "Discover"/, 'Discover title comes from the PAGE_TITLES map');
 });

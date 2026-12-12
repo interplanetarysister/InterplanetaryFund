@@ -8,7 +8,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { authClient } from "@/api/auth";
 import { listActiveCampaigns } from "@/api/publicData";
 import { listMyCampaigns } from "@/api/ownerCampaigns";
-import CampaignCard from "@/components/campaigns/CampaignCard";
+import CampaignCard, { campaignCardHref } from "@/components/campaigns/CampaignCard";
+import CampaignPickerRow from "@/components/campaigns/CampaignPickerRow";
 import EventsDashboardSection from "@/components/dashboard/EventsDashboardSection";
 import PromptComposer from "@/components/prompt/PromptComposer";
 import { AgentIdentityIcon, AGENT_IDENTITIES } from "@/components/agents/AgentIdentityIcon";
@@ -20,7 +21,6 @@ import { hasGuestNotice } from "@/lib/guestAccess";
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const whatIfEnabled = import.meta.env.VITE_IFUND_WHAT_IF_ENABLED === "enabled";
   const [account, setAccount] = useState({ phase: "loading", user: null, campaigns: [], error: "" });
   const { user, phase: state, campaigns: myCampaigns, error: myCampaignError } = account;
   const [campaigns, setCampaigns] = useState([]);
@@ -47,21 +47,21 @@ export default function Dashboard() {
   }
   if (state === "loading") return <main role="status" className="mx-auto max-w-5xl p-8">Verifying your session…</main>;
   if (state === "guest") return <main className="ifund-dashboard mx-auto max-w-5xl space-y-6 px-5 py-10 sm:px-8">
-    <h1 className="font-display text-3xl font-bold">Welcome to your iFund workspace</h1>
-    <p className="max-w-2xl text-muted-foreground">Explore campaigns as a visitor. To create, save, or publish your own content, sign up with an email address. Two-factor authentication is only required when you request your first withdrawal.</p>
-    {typeof sessionStorage !== "undefined" && hasGuestNotice(sessionStorage, TERMS_VERSION) && <p className="rounded-xl border border-cyan-500/30 p-4 text-sm">Guest browsing is active on this device. Create a verified email account before writing or publishing campaign content.</p>}
-    <div className="flex flex-wrap gap-4"><Link className="min-h-12 rounded-xl bg-cyan-600 px-5 py-3 font-semibold text-white" to={whatIfEnabled ? "/register?returnTo=%2Fwhat-if" : "/register?returnTo=%2Fcreate"}>{whatIfEnabled ? "Start a Mission with email" : "Create a campaign with email"}</Link><Link to="/discover" className="min-h-12 rounded-xl border px-5 py-3 font-semibold">Explore campaigns</Link><Link to="/register" className="min-h-12 rounded-xl border px-5 py-3 font-semibold">Sign up with email</Link></div>
+    <h1 className="font-display text-3xl font-bold">Welcome to IFund</h1>
+    <p className="max-w-2xl text-muted-foreground">Browse freely. Sign up with email to create or publish. 2FA only at first withdrawal.</p>
+    {typeof sessionStorage !== "undefined" && hasGuestNotice(sessionStorage, TERMS_VERSION) && <p className="rounded-xl border border-cyan-500/30 p-4 text-sm">Guest mode. Verified email needed to write or publish.</p>}
+    <div className="flex flex-wrap gap-4"><Link className="min-h-12 rounded-xl bg-cyan-600 px-5 py-3 font-semibold text-white" to="/register?returnTo=%2Fwhat-if">Start a Mission with email</Link><Link to="/discover" className="min-h-12 rounded-xl border px-5 py-3 font-semibold">Explore campaigns</Link><Link to="/register" className="min-h-12 rounded-xl border px-5 py-3 font-semibold">Sign up with email</Link></div>
     <p className="text-sm"><Link to="/withdrawals" className="inline-flex min-h-11 items-center underline">Withdrawal identity verification</Link> is only needed before a payout can be requested.</p>
   </main>;
   if (state === "error") return <main role="alert" className="mx-auto max-w-5xl p-8">Account services are unavailable. <Link className="inline-flex min-h-11 items-center underline" to="/login">Return to sign in</Link>.</main>;
   return <main className="ifund-dashboard mx-auto max-w-7xl space-y-7 px-4 py-6 sm:px-8 sm:py-9">
     <header className="ifund-dashboard-hero">
       <div className="relative z-10 max-w-2xl">
-        <p className="ifund-dashboard-eyebrow !text-cyan-200">Your iFund workspace</p>
+        <p className="ifund-dashboard-eyebrow !text-cyan-200">Your workspace</p>
         <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">Make your what if happen.</h1>
-        <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-200">Your campaigns, people you follow, and AI specialists in one place. Pick up wherever you left off.</p>
+        <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-200">Campaigns, people, AI specialists — pick up where you left off.</p>
         <div className="mt-5 flex flex-wrap gap-3">
-          <Link to={whatIfEnabled ? "/what-if" : "/create"} className="ifund-interactive ifund-dashboard-primary"><PlusCircle size={18}/> {whatIfEnabled ? "Start a Mission" : "Start a campaign"}</Link>
+          <Link to="/what-if" className="ifund-interactive ifund-dashboard-primary"><PlusCircle size={18}/> Start a Mission</Link>
           <button type="button" className="ifund-interactive ifund-dashboard-secondary" onClick={() => window.dispatchEvent(new CustomEvent("ifund-open-agent", { detail: { agent: "nexus" } }))}><Bot size={18}/> Ask your AI Team</button>
         </div>
         <PromptComposer
@@ -77,16 +77,16 @@ export default function Dashboard() {
       </div>
       <Sparkles size={170} strokeWidth={0.65} className="pointer-events-none absolute -right-4 -top-12 text-cyan-300/20 sm:right-10" aria-hidden="true"/>
     </header>
-    {whatIfEnabled && <section className="ifund-dashboard-card ifund-dashboard-module space-y-3" aria-label="What If private Missions">
-      <h2 className="text-xl font-semibold">Your next possibility starts here</h2>
-      <p className="text-sm text-muted-foreground">Build a private Mission from an idea or need. A fundraiser is optional, and nothing is published without your review.</p>
+    <section className="ifund-night-card ifund-dashboard-card ifund-dashboard-module space-y-3" aria-label="What If private Missions">
+      <h2 className="text-xl font-semibold">Start here</h2>
+      <p className="text-sm text-muted-foreground">Private Mission from an idea. Fundraiser optional; nothing publishes without your review.</p>
       <div className="flex flex-wrap gap-3">
         <Link to="/what-if" className="ifund-interactive ifund-dashboard-primary">Open What If</Link>
         <Link to="/missions" className="ifund-interactive ifund-dashboard-secondary">My Missions</Link>
       </div>
-    </section>}
+    </section>
     <div className="ifund-dashboard-shortcuts">
-      <Link to={whatIfEnabled?"/missions":"/campaigns"} className="ifund-interactive-card ifund-dashboard-shortcut"><FolderKanban size={21}/><span>{whatIfEnabled?"My Missions":"My campaigns"}</span><ArrowUpRight size={15} className="ml-auto"/></Link>
+      <Link to="/missions" className="ifund-interactive-card ifund-dashboard-shortcut"><FolderKanban size={21}/><span>My Missions</span><ArrowUpRight size={15} className="ml-auto"/></Link>
       <Link to="/discover" className="ifund-interactive-card ifund-dashboard-shortcut"><Compass size={21}/><span>Discover</span><ArrowUpRight size={15} className="ml-auto"/></Link>
       <Link to="/fund-your-mission" className="ifund-interactive-card ifund-dashboard-shortcut"><Compass size={21}/><span>Fund your Mission</span><ArrowUpRight size={15} className="ml-auto"/></Link>
       <Link to="/messaging" className="ifund-interactive-card ifund-dashboard-shortcut"><Bot size={21}/><span>Messaging</span><ArrowUpRight size={15} className="ml-auto"/></Link>
@@ -104,12 +104,12 @@ export default function Dashboard() {
         </div>
       ))}
     </div>
-    <section className="ifund-dashboard-card ifund-dashboard-module" aria-labelledby="dashboard-agent-team-heading">
+    <section className="ifund-night-card ifund-dashboard-card ifund-dashboard-module" aria-labelledby="dashboard-agent-team-heading">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="ifund-dashboard-eyebrow">Your AI team</p>
-          <h2 id="dashboard-agent-team-heading" className="mt-1 text-xl font-bold">Nine specialists, one workspace</h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Each agent has its own role. Open a card to use that specialist's real tools; nothing is posted, sent, paid or published without your approval.</p>
+          <h2 id="dashboard-agent-team-heading" className="mt-1 text-xl font-bold">Ten agents, one workspace</h2>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Open a specialist. Nothing posts, sends, pays, or publishes without your approval.</p>
         </div>
         <Link to="/agents" className="ifund-interactive ifund-dashboard-secondary">Meet the team <ArrowUpRight size={15}/></Link>
       </div>
@@ -127,9 +127,9 @@ export default function Dashboard() {
       <p className="mt-3 text-xs text-muted-foreground">AI assistance is one switch for the whole team. Manage it in <Link to="/permissions?section=ai" className="underline">Permissions</Link>. Turning it off stops suggestions everywhere.</p>
     </section>
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(260px,340px)]">
-      <section className="ifund-dashboard-card ifund-dashboard-module space-y-4">
+      <section className="ifund-night-card ifund-dashboard-card ifund-dashboard-module space-y-4">
         <div><p className="ifund-dashboard-eyebrow">Build and manage</p><h2 className="text-xl font-bold">Your fundraising hub</h2>
-          <p className="mt-2 text-sm text-muted-foreground">Keep campaigns, external fundraisers and verified finances organized. Only donation totals confirmed by the payment provider are shown.</p></div>
+          <p className="mt-2 text-sm text-muted-foreground">Campaigns, external fundraisers, verified finances. Only provider-confirmed totals shown.</p></div>
         <div className="grid gap-2 sm:grid-cols-2">
           <Link to="/campaigns" className="ifund-dashboard-mini-link">Manage campaigns <ArrowUpRight size={15}/></Link>
           <Link to="/fundraising-hub" className="ifund-dashboard-mini-link">Connected fundraisers <ArrowUpRight size={15}/></Link>
@@ -144,7 +144,7 @@ export default function Dashboard() {
     <TrialCreationBalance />
     <EventsDashboardSection />
     {myCampaignError && <p role="alert">{myCampaignError}</p>}
-    {myCampaigns.length > 0 && <section aria-label="Your saved campaigns"><h2 className="mb-4 text-xl font-semibold">Your saved campaigns</h2><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{myCampaigns.map(c => <CampaignCard key={c.id} campaign={c} />)}</div></section>}
+    {myCampaigns.length > 0 && <section aria-label="Your saved campaigns"><h2 className="mb-4 text-xl font-semibold">Your saved campaigns</h2><p className="mb-3 text-sm text-muted-foreground">Tap to continue.</p><ul className="space-y-2">{myCampaigns.map(c => <li key={c.id}><CampaignPickerRow campaign={c} to={campaignCardHref(c)} /></li>)}</ul></section>}
     {campaignError && <p role="alert">{campaignError}</p>}
     {campaigns.length > 0 && <section><h2 className="mb-4 text-xl font-semibold">Discover active campaigns</h2><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{campaigns.map(c => <CampaignCard key={c.id} campaign={c} />)}</div></section>}
     <div className="flex justify-end"><button onClick={signOut} className="min-h-11 rounded-xl border border-border px-5 py-2 text-sm">Sign out</button></div>

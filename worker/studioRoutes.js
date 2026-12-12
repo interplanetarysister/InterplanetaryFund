@@ -259,15 +259,10 @@ export async function routeStudioGenerateRequest(request, env, fetcher = fetch) 
       return response(422, { error: 'Describe the page you want in 8–1,200 characters.' });
     }
 
-    const quota = await fetcher(env.SUPABASE_URL + '/rest/v1/rpc/ifund_studio_consume_ai_quota', {
-      method: 'POST',
-      headers: apiHeaders(env, account.jwt, true),
-      body: '{}',
-    });
-    if (!quota.ok) return response(503, { error: 'Studio AI quota service is unavailable.' });
-    if (await quota.json() !== true) {
-      return response(429, { error: 'The shared Studio AI limit of two generations per day has been reached.' });
-    }
+    // Verified super_admin is the only role admitted above, and verified
+    // admin/super_admin accounts are unlimited: no Studio AI daily quota
+    // is consumed (ifund_studio_consume_ai_quota is not called, so no
+    // usage row is written). Access control is unchanged.
 
     const result = await env.AI.run('@cf/zai-org/glm-4.7-flash', {
       messages: [
@@ -305,7 +300,7 @@ export async function routeStudioGenerateRequest(request, env, fetcher = fetch) 
       status: 'draft',
     });
     if (!validated) return response(502, { error: 'Studio AI returned an unsupported layout. Try a more specific instruction.' });
-    return response(200, { content: validated.content, dailyLimit: 2 });
+    return response(200, { content: validated.content, dailyLimit: null });
   } catch (error) {
     if (error instanceof BodyError) return response(error.status, { error: error.message });
     return response(502, { error: 'Studio AI could not generate a safe layout. Try again later.' });
@@ -325,7 +320,7 @@ export async function routeStudioStatusRequest(request, env, fetcher = fetch) {
     return response(200, {
       pageBuilderEnabled: true,
       aiEnabled: env.IFUND_STUDIO_AI_ENABLED === 'enabled' && typeof env.AI?.run === 'function',
-      aiDailyLimit: 2,
+      aiDailyLimit: null,
     });
   } catch {
     return response(503, { error: 'Studio status is unavailable.' });

@@ -41,7 +41,7 @@ export default function CampaignLaunchSuccess({ onClose }) {
       <p className="ifund-launch-eyebrow">Launch confirmed</p>
       <h2 id="ifund-launch-heading" className="font-display text-3xl font-bold text-white">Your campaign is live.</h2>
       <p id="ifund-launch-description" className="mx-auto max-w-sm text-sm leading-6 text-slate-200">
-        Your campaign was published successfully. Share your story whenever you're ready.
+        Your campaign was published. Share your story whenever you're ready.
       </p>
       <div className="mt-5 flex flex-wrap justify-center gap-3">
         <button type="button" className="ifund-interactive min-h-12 rounded-xl bg-cyan-300 px-5 font-semibold text-slate-950" onClick={onClose}>
@@ -64,7 +64,7 @@ export function CampaignLaunchProgress() {
       </div>
       <p className="ifund-launch-eyebrow">Launch in progress</p>
       <h2 className="font-display text-2xl font-bold">Publishing your campaign…</h2>
-      <p className="mt-3 text-sm leading-6 text-slate-200">Confirming your campaign with iFund. Keep this page open until the result appears.</p>
+      <p className="mt-3 text-sm leading-6 text-slate-200">Confirming your campaign with iFund. Keep this page open for the result.</p>
     </div>
   </div>;
 }

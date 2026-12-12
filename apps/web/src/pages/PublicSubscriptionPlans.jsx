@@ -54,7 +54,7 @@ export default function PublicSubscriptionPlans() {
     <CosmicEventBackground event="pulsar" />
     <header className="space-y-2">
       <h1 className="text-3xl font-bold">iFund plans</h1>
-      <p className="text-muted-foreground">Browse plans without signing in. Paid access is activated only after a verified PayPal subscription payment.</p>
+      <p className="text-muted-foreground">No sign-in needed. Paid access starts after verified PayPal payment.</p>
     </header>
     {native && <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm">
       Plans can be reviewed here; new paid subscriptions are unavailable inside the mobile app until store billing requirements are verified.
@@ -74,6 +74,10 @@ export default function PublicSubscriptionPlans() {
             <p className="text-sm capitalize text-muted-foreground">{plan.interval === "annual" ? "Annual" : plan.interval === "monthly" ? "Monthly" : "Billing interval unavailable"}</p>
             <p className="text-2xl font-bold">{price(plan)}</p>
             <p className="text-sm">{available ? "PayPal billing verified for enrollment" : "Enrollment unavailable — provider verification pending"}</p>
+            {plan.tier==="basic"&&<ul className="space-y-1 text-sm">
+              <li><strong>50 AI creations a month</strong> — AI writing, artwork and image improvements share one allowance, renewed with each verified monthly payment. Unused credits do not roll over.</li>
+              <li><strong>Unlimited agent questions</strong> — no daily cap while Premium is active.</li>
+            </ul>}
             {plan.tier==="basic"&&<p className="rounded-lg border border-cyan-500/20 bg-cyan-500/5 p-3 text-sm">Optional campaign email: <strong>+$1/month</strong>. Requires a verified paid Basic subscription and a separate email add-on payment. Addresses are inactive until the provider and routing are verified.</p>}
             {available && !native ? (signedIn
               ? <Link className="inline-flex min-h-11 items-center rounded-lg bg-cyan-600 px-4 py-2 font-semibold text-white" to="/subscriptions">Subscribe</Link>

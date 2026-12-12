@@ -7,6 +7,7 @@ import { Image } from "@/components/ui/image";
 import { ShortsVideo } from "@/pages/OrbitShorts";
 import { publicMediaDirectSources, resolvePublicMediaUrl, videoFromText, videoFromUrl } from "@/lib/videoLinks.js";
 import { getPostLikes, likePost, nativePostId, reportPost, readReplies, replyToPost } from "@/lib/socialCommunity";
+import { splitHashtags } from "@/lib/socialPosts.js";
 import { useAuthSession } from "@/hooks/useAuthSession";
 
 const SOURCE_LABELS = Object.freeze({ bluesky: "Bluesky", facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok", twitter: "X", x: "X", youtube: "YouTube", reddit: "Reddit", linkedin: "LinkedIn" });
@@ -97,7 +98,9 @@ function SocialItem({ post, likes, onHidden, user }) {
       </p>
       {post.posted_at && <time className="text-xs text-muted-foreground" dateTime={post.posted_at}>{new Date(post.posted_at).toLocaleDateString()}</time>}
     </div>
-    <p className="whitespace-pre-wrap break-words">{post.body}</p>
+    <p className="whitespace-pre-wrap break-words">{splitHashtags(post.body).map((segment, index) => segment.tag
+      ? <Link key={index} className="text-primary underline" to={`/social?tag=${encodeURIComponent(segment.tag)}`}>{segment.text}</Link>
+      : <span key={index}>{segment.text}</span>)}</p>
     {video && <div className="mx-auto max-w-sm overflow-hidden rounded-xl" aria-label="Video shared with this post">
       <ShortsVideo item={{ id: post.id, title: post.body?.slice(0, 160) || "Public video", video }} />
     </div>}

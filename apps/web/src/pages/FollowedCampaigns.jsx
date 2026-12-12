@@ -5,6 +5,7 @@ import { listMyFollows, setCampaignFollow, changeFollow, DEFAULT_FOLLOW_PREFS } 
 import { categoryLabels } from "@/components/campaigns/CampaignCard";
 import { Image } from "@/components/ui/image";
 import { Heart, Pin, Archive, Search } from "lucide-react";
+import EmptyState, { emptyStatePrimaryCta, emptyStateSecondaryCta } from "@/components/ui/EmptyState";
 
 const SORTS=[
   ["newest","Newest followed"],["recently_updated","Recently updated"],
@@ -126,10 +127,13 @@ export default function FollowedCampaigns(){
         <button type="button" aria-pressed={showArchived} onClick={()=>setShowArchived(v=>!v)}
           className="rounded-lg border border-border px-4 py-2">{showArchived?"Show active":"Show archived"}</button>
       </section>
-      {filtered.length===0?<section className="rounded-2xl border border-border bg-card p-6">
-        <p>{entries.length===0?"No followed campaigns yet.":"No followed campaigns match these filters."}</p>
-        <Link to="/discover" className="mt-4 inline-block rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground">Discover campaigns</Link>
-      </section>:<ul className="space-y-4">
+      {filtered.length===0?<EmptyState
+        title={entries.length===0?"No followed campaigns yet":"No followed campaigns match these filters"}
+        description={entries.length===0?"Follow a campaign and it will appear here with its updates and milestones.":"Try a different search or category, or clear the filters to see every campaign you follow."}>
+        {entries.length>0&&<button type="button" className={emptyStateSecondaryCta}
+          onClick={()=>{setSearch("");setCategory("all");setShowArchived(false);}}>Clear filters</button>}
+        <Link to="/discover" className={emptyStatePrimaryCta}>Discover campaigns</Link>
+      </EmptyState>:<ul className="space-y-4">
         {filtered.map(({follow,campaign})=><li key={follow.id}>
           <article className="space-y-4 rounded-2xl border border-border bg-card p-5">
             <header className="flex flex-wrap items-start justify-between gap-3">

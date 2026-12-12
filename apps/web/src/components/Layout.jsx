@@ -7,6 +7,7 @@ import useSwipeBack from "@/hooks/useSwipeBack";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import OfflineBanner from "@/components/mobile/OfflineBanner";
 import LegalFooter from "@/components/LegalFooter";
+import ThemeToggle from "@/components/ThemeToggle";
 import PlatformSupportHostedButton from "@/components/payments/PlatformSupportHostedButton";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import BackToTop from "@/components/BackToTop";
@@ -17,52 +18,11 @@ import ScrollableNav from "@/components/ScrollableNav";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import { navigationBackFallback, canReturnWithinApp } from "@/lib/navigation";
 import { helpPathForLocation } from "@/lib/helpCenter";
+import { pageTitle } from "@/lib/pageMeta.mjs";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { useSuperAdminAccess } from "@/hooks/useSuperAdminAccess";
-import { LifeBuoy, ArrowUpRight, Sun, Moon } from "lucide-react";
-
-const WHAT_IF_LAUNCHED = import.meta.env.VITE_IFUND_WHAT_IF_ENABLED === "enabled";
-const PAGE_TITLES = {
-  "/what-if": "What If?", "/missions": "My Missions", "/fund-your-mission": "Fund Your Mission", "/sponsor": "Sponsor with IFund", "/admin/sponsor-inquiries": "Sponsor Inquiries",
-  "/admin": "Administration",
-  "/dashboard": "Overview", "/help": "Help Center", "/fundraising-tips": "Fundraising Guide", "/admin/help": "Help Center Editor", "/devices": "Connected Devices",
-  "/discover": "Discover", "/events": "Fundraising Events", "/shorts": "Orbit Shorts", "/globe": "Global Globe", "/finances": "Financial Center", "/giving": "My Giving", "/communications": "ECHO Outreach", "/agents": "Agents — Analysis & Recommendations", "/messaging": "Messaging", "/mail": "Mail",
-  "/inbox": "Mail", "/following": "Following", "/mission": "Mission Control", "/media-studio": "Media Studio", "/ai-images": "AI Image Studio", "/ops": "Ops Center",
-  "/connections": "Connections", "/community": "Community", "/institutions": "Grants & Opportunities",
-  "/analytics": "Command Center", "/plans": "Plans", "/subscriptions": "Manage subscriptions", "/withdrawals": "Withdrawals",
-  "/admin/studio": "Website Studio", "/platform": "Platform", "/create": "New Campaign", "/profile": "My Profile", "/notifications": "Notifications",
-  "/campaigns": "My Campaigns", "/donate": "Donate / Checkout",
-  "/our-story": "Our Story", "/terms": "Terms of Service", "/privacy": "Privacy Policy", "/health-privacy": "Health Privacy",
-  "/social": "Social Feed", "/news": "IFund Newscaster", "/blogs": "Stories & Blogs", "/my-blog": "My Blog Studio", "/donors": "Supporters", "/ledger": "Financial Ledger", "/connect": "AI Connections", "/admin/external-accounts": "Connections", "/admin/integrations": "Admin Integrations", "/admin/audit": "Audit Log", "/admin/sustainability": "Planet Impact", "/planetary-impact": "Planetary Impact",
-  "/templates": "Campaign Templates", "/about": "About", "/contact": "Contact", "/download": "Download IFund",
-  "/login": "Sign In", "/register": "Create Account", "/forgot-password": "Forgot Password", "/reset-password": "Reset Password",
-  "/auth/callback": "Signing In", "/auth/mobile-callback": "Signing In", "/oauth/consent": "Authorization Notice",
-  "/onboarding": "Set Up Your Workspace", "/founding-members": "Founding Members", "/delete-account": "Delete Account",
-  "/hackathon": "Hackathon Demo", "/hackathon/tracker": "Hackathon Tracker",
-  "/support": "Support Requests", "/engagement": "Campaign Engagement", "/permissions": "Permissions",
-  "/admin/deletions": "Deletion Queue", "/admin/social-moderation": "Community Moderation",
-  "/fundraising-partners": "Fundraising Partners", "/fundraising-hub": "Fundraising Hub", "/publication": "My Publication",
-};
-function pageTitle(pathname) {
-  if (PAGE_TITLES[pathname]) return PAGE_TITLES[pathname];
-  if (pathname.startsWith("/missions/")) return "Private Mission";
-  if (pathname.startsWith("/workspace/campaign/")) return "Campaign Workspace";
-  if (pathname.startsWith("/campaign/")) return "Campaign";
-  if (pathname.startsWith("/campaigns/")) return "Edit Campaign";
-  if (pathname.startsWith("/u/")) return "Member Profile";
-  if (pathname.startsWith("/blogs/")) return "IFund Story";
-  if (pathname.startsWith("/help/")) return "Help Article";
-  if (pathname.startsWith("/community/")) return "Community";
-  if (pathname.startsWith("/institutions/")) return "Institution";
-  if (pathname.startsWith("/oauth/callback/")) return "Signing In";
-  if (pathname.startsWith("/events/")) return "Fundraising Events";
-  if (pathname.startsWith("/social/post/")) return "Social Post";
-  if (pathname.startsWith("/publications/")) return "Publication";
-  if (pathname.startsWith("/p/")) return "Published Page";
-  if (pathname.startsWith("/embed/campaign/")) return "Campaign";
-  return "Interplanetary Fund";
-}
+import { LifeBuoy, ArrowUpRight } from "lucide-react";
 
 // Order follows the tasks people do: explore, create, connect, then manage.
 // Keep a single destination per section and preserve existing authorization gates.
@@ -73,7 +33,7 @@ const navSections = [
       { to: "/agents", label: "AI Team", icon: Bot },
       { to: "/messaging", label: "Messaging", icon: MessageSquare },
       { to: "/mission", label: "Mission Control", icon: Sparkles },
-      ...(WHAT_IF_LAUNCHED ? [{ to: "/what-if", label: "What If? Engine", icon: Orbit }] : []),
+      { to: "/what-if", label: "What If? Engine", icon: Orbit },
       { to: "/media-studio", label: "Media Studio", icon: Sparkles },
     ],
   },
@@ -83,7 +43,7 @@ const navSections = [
       { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { to: "/analytics", label: "Command Center", icon: BarChart3 },
       { to: "/campaigns", label: "My Campaigns", icon: FolderKanban },
-      ...(WHAT_IF_LAUNCHED ? [{ to: "/missions", label: "My Missions", icon: Orbit }] : []),
+      { to: "/missions", label: "My Missions", icon: Orbit },
       { to: "/discover", label: "Discover", icon: Compass },
       { to: "/fund-your-mission", label: "Fund Your Mission", icon: HeartHandshake },
       { to: "/events", label: "Fundraising Events", icon: CalendarDays },
@@ -95,7 +55,7 @@ const navSections = [
   {
     label: "Campaigns & Giving",
     items: [
-      { to: WHAT_IF_LAUNCHED ? "/what-if" : "/create", label: WHAT_IF_LAUNCHED ? "Start a Mission" : "New Campaign", icon: PlusCircle },
+      { to: "/what-if", label: "Start a Mission", icon: PlusCircle },
       { to: "/donors", label: "Supporters", icon: Users },
       { to: "/finances", label: "Financial Center", icon: Wallet },
       { to: "/following", label: "Following", icon: Heart },
@@ -165,22 +125,9 @@ const publicNavItems = [
 export default function Layout() {
   const prefersReducedMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
+  const [rail, setRail] = useState(() => { try { return window.localStorage.getItem("ifund-sidebar-rail") === "1"; } catch { return false; } });
+  const toggleRail = () => setRail((v) => { try { window.localStorage.setItem("ifund-sidebar-rail", v ? "0" : "1"); } catch { /* ignore */ } return !v; });
   const drawerCloseRef = useRef(null);
-  const [darkTheme, setDarkTheme] = useState(() => typeof document !== "undefined" && document.documentElement.classList.contains("dark"));
-  const toggleTheme = () => {
-    const next = !document.documentElement.classList.contains("dark");
-    try { localStorage.setItem("ifund-theme", next ? "dark" : "light"); } catch {}
-    document.documentElement.classList.toggle("dark", next);
-    document.documentElement.style.colorScheme = next ? "dark" : "light";
-    setDarkTheme(next);
-    window.dispatchEvent(new Event("ifund-theme-changed"));
-  };
-  useEffect(() => {
-    const sync = () => setDarkTheme(document.documentElement.classList.contains("dark"));
-    sync();
-    window.addEventListener("ifund-theme-changed", sync);
-    return () => window.removeEventListener("ifund-theme-changed", sync);
-  }, []);
   // Session-aware navigation. The status is a client hint only; every
   // protected read and write is still enforced by Supabase row level security.
   const { status: sessionStatus, user } = useAuthSession();
@@ -190,16 +137,11 @@ export default function Layout() {
   // unverified direct agent advisory chat. Individual agent capabilities remain
   // described accurately on the destination page.
   const hasAiAgents = true;
-  const { pathname } = useLocation();
-  const title = pageTitle(pathname);
-  // Per-route document title (Sprint 2, 2026-11-25): the homepage keeps the
-  // shared brand title, every other route gets its own distinct title.
-  // Previously every route shared "Interplanetary Fund — What If?".
-  useEffect(() => {
-    document.title = title === "Interplanetary Fund"
-      ? "Interplanetary Fund — What If?"
-      : `${title} — Interplanetary Fund`;
-  }, [title]);
+  const { pathname, search } = useLocation();
+  // Document title is set centrally in App.jsx (RouteTitle) for every
+  // route — including standalone pages outside this Layout — on every
+  // location change, so Back/Forward and tab switches never leave a
+  // stale title. pageTitle here only labels the mobile header.
   // Keep each area recognizable beyond the sidebar, including nested pages.
   const PageIcon = navItems.find((item) => item.to === pathname)?.icon
     || publicNavItems.find((item) => item.to === pathname)?.icon
@@ -251,7 +193,7 @@ export default function Layout() {
           <p className="ifund-nav-section-title px-4 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400/90">Explore</p>
           <div className="flex flex-col gap-0.5">
             {publicNavItems.map(({ to, label, icon: Icon }) => (
-              <NavLink key={to} to={to} end={to === "/"} onClick={() => setOpen(false)} className={({ isActive }) => `ifund-nav-link flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors ${isActive ? "bg-cyan-500/15 text-cyan-300" : "text-slate-400 hover:text-slate-100 hover:bg-white/5"}`}>
+              <NavLink key={to} to={to} aria-label={label} title={label} end={to === "/"} onClick={() => setOpen(false)} className={({ isActive }) => `ifund-nav-link flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors ${isActive ? "bg-cyan-500/15 text-cyan-300" : "text-slate-400 hover:text-slate-100 hover:bg-white/5"}`}>
                 <span className="ifund-nav-icon"><Icon className="w-5 h-5 shrink-0" strokeWidth={1.85} /></span><span className="ifund-nav-label">{label}</span>
               </NavLink>
             ))}
@@ -271,6 +213,8 @@ export default function Layout() {
               <NavLink
                 key={to}
                 to={to}
+                aria-label={label}
+                title={label}
                 end={to === "/"}
                 onClick={() => setOpen(false)}
                 className={({ isActive }) =>
@@ -291,16 +235,17 @@ export default function Layout() {
 
   return (
     <div className="ifund-shell h-dvh w-full min-w-0 overflow-hidden bg-background text-foreground flex flex-col md:flex-row">
-      <aside className="ifund-sidebar ifund-desktop-sidebar hidden md:flex relative self-stretch shrink-0 w-max flex-col py-6 z-40">
+      <aside data-rail={rail ? "true" : "false"} className={`ifund-sidebar ifund-glass-sidebar ifund-desktop-sidebar hidden md:flex relative self-stretch shrink-0 w-max flex-col py-6 z-40 ${rail ? "ifund-rail" : ""}`}>
         <div className="px-3 mb-5">
           <div className="flex items-center justify-between gap-2">
             <Link to={user ? "/dashboard" : "/"} className="min-h-11 min-w-0 flex items-center gap-2 cursor-pointer" aria-label={user ? "Go to dashboard" : "Go home"}>
               <BrandLogo size="sm" showName={false} />
               <span className="font-display text-sm font-bold text-foreground">IFund</span>
             </Link>
-            <button type="button" onClick={toggleTheme} className="ifund-sidebar-theme min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl p-2" aria-label={darkTheme ? "Switch to light theme" : "Switch to dark theme"} title={darkTheme ? "Light theme" : "Dark theme"}>{darkTheme ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</button>
+            <ThemeToggle className="ifund-sidebar-theme min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl p-2" />
           </div>
-          <p className="mt-3 font-display text-base brand-gradient-text">{SLOGAN}</p>
+          <p className="ifund-nav-label mt-3 font-display text-base brand-gradient-text">{SLOGAN}</p>
+          <button type="button" onClick={toggleRail} aria-expanded={!rail} aria-label={rail ? "Expand sidebar" : "Collapse sidebar to icons"} className="ifund-tap mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-current/15 px-3 text-sm font-semibold"><ChevronLeft className={`h-4 w-4 transition-transform duration-200 ${rail ? "rotate-180" : ""}`} aria-hidden="true" /><span className="ifund-nav-label">Collapse</span></button>
         </div>
         {nav}
       </aside>
@@ -318,10 +263,11 @@ export default function Layout() {
           <Link to={user ? "/dashboard" : "/"} className="min-h-11 min-w-0 flex items-center cursor-pointer" aria-label={user ? "Go to dashboard" : "Go home"}>
             <BrandLogo size="sm" showName={isRoot} nameClassName="ifund-brand-title text-[15px] truncate" />
           </Link>
-          {!isRoot && <span className="font-display ifund-mobile-title text-lg truncate">{pageTitle(pathname)}</span>}
+          {!isRoot && <span className="font-display ifund-mobile-title text-lg truncate">{pageTitle(pathname, search)}</span>}
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          <button type="button" onClick={toggleTheme} className="ifund-header-action min-w-[44px] min-h-[44px] flex items-center justify-center" aria-label={darkTheme ? "Switch to light theme" : "Switch to dark theme"}>{darkTheme ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</button>
+          <Link to={helpPathForLocation(pathname)} className="ifund-header-action min-w-[44px] min-h-[44px] flex items-center justify-center" aria-label="Visit IFund Help Center"><LifeBuoy className="h-5 w-5" aria-hidden="true" /></Link>
+          <ThemeToggle className="ifund-header-action min-w-[44px] min-h-[44px] flex items-center justify-center" />
         </div>
       </header>
       <OfflineBanner />
@@ -329,7 +275,7 @@ export default function Layout() {
         <>
           <div className="ifund-drawer-backdrop md:hidden fixed inset-0 z-[60] bg-slate-950/25 backdrop-blur-[1px]" onClick={() => setOpen(false)} aria-hidden="true" />
           <div id="mobile-menu" role="dialog" aria-modal="true" aria-label="IFund navigation"
-               className="ifund-sidebar ifund-drawer md:hidden fixed inset-y-0 left-0 z-[70] pt-safe shadow-2xl flex flex-col overflow-hidden">
+               className="ifund-sidebar ifund-glass-sidebar ifund-drawer md:hidden fixed inset-y-0 left-0 z-[70] pt-safe shadow-2xl flex flex-col overflow-hidden">
             <div className="flex items-center justify-between gap-2 px-3 py-3 border-b border-current/10">
               <span className="font-display text-base font-bold">Explore IFund</span>
               <button type="button" ref={drawerCloseRef} onClick={() => setOpen(false)} className="ifund-sidebar-theme rounded-xl p-3" aria-label="Close navigation"><X className="w-5 h-5" /></button>
@@ -341,7 +287,7 @@ export default function Layout() {
 
       <MobileBottomNav user={user} onNavigate={() => setOpen(false)} />
 
-      <main data-page-scroll className="ifund-experience ifund-stage flex-1 min-h-0 w-full min-w-0 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-background text-foreground">
+      <main id="main-content" tabIndex={-1} data-page-scroll className="ifund-experience ifund-stage flex-1 min-h-0 w-full min-w-0 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-0 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-background text-foreground">
         <CosmicEventBackground event={eventForPath(pathname)} />
         <div className="ifund-workspace-bar hidden md:flex sticky top-0 z-20 items-center justify-between gap-3 px-4 py-3 sm:px-7">
           <div className="flex items-center gap-3 min-w-0">
@@ -373,7 +319,7 @@ export default function Layout() {
             className="relative z-10 w-full min-w-0 max-w-full overflow-x-hidden"
           >
             <ErrorBoundary key={pathname}>
-              <Outlet />
+              <div key={pathname} className="ifund-page-settle"><Outlet /></div>
             </ErrorBoundary>
           </motion.div>
         </AnimatePresence>

@@ -95,7 +95,7 @@ export default function MyPublication() {
 
   if (checking) {
     return (
-      <main className="ifund-public min-h-dvh px-5 py-12 text-white">
+      <main className="ifund-public ifund-light-ink min-h-dvh px-5 py-12 text-white">
         <p className="mx-auto max-w-3xl text-slate-300">
           Checking your account…
         </p>
@@ -105,7 +105,7 @@ export default function MyPublication() {
 
   if (!user) {
     return (
-      <main className="ifund-public min-h-dvh px-5 py-12 text-white">
+      <main className="ifund-public ifund-light-ink min-h-dvh px-5 py-12 text-white">
         <div className="mx-auto max-w-3xl">
           <BrandLogo size="sm" nameClassName="text-slate-100" />
           <h1 className="mt-6 text-3xl font-semibold">
@@ -149,7 +149,7 @@ export default function MyPublication() {
   }
 
   return (
-    <main className="ifund-public min-h-dvh px-5 py-12 text-white">
+    <main className="ifund-public ifund-light-ink min-h-dvh px-5 py-12 text-white">
       <div className="mx-auto max-w-3xl">
         <BrandLogo size="sm" nameClassName="text-slate-100" />
         <h1 className="mt-6 text-3xl font-semibold">

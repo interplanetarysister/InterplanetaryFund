@@ -308,6 +308,22 @@ const MUTATING_DEFINER_FUNCTIONS = new Set([
   "public.ifund_disaster_authorize",
   "public.ifund_disaster_checkin_answer",
   "public.ifund_disaster_revoke_relief",
+  // Live-RPC reconciliation (migration 20261202010000, 2026-12-02): both
+  // functions are live-verified production definitions, not new behaviour.
+  // ifund_device_rate_limit is the atomic fixed-window limiter for the
+  // geocode/media/document workers: it writes only its own rate-limit
+  // bucket row (key/window_start/count), rejects non-SHA-256 bucket hashes
+  // and out-of-range limits/windows, pins search_path, and EXECUTE is
+  // revoked from public/anon/authenticated and granted to service_role
+  // ONLY. tests/live-rpc-reconciliation-db.test.js covers the limit,
+  // rejection and window-reset paths.
+  // ifund_create_auth_profile is the AFTER INSERT trigger function on
+  // auth.users: it inserts only the new user's own profile row
+  // (ON CONFLICT DO NOTHING, lifecycle_provenance 'supabase_auth_signup')
+  // and EXECUTE is granted to supabase_auth_admin only. The trigger wiring
+  // is covered by the same test.
+  "public.ifund_device_rate_limit",
+  "public.ifund_create_auth_profile",
 ]);
 
 /** Every create [or replace] function header, with its body terminator. */

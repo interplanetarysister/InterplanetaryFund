@@ -28,7 +28,7 @@ export default function About() {
         <div>
           <h2 className="font-display text-2xl sm:text-3xl text-foreground mb-4">What we do</h2>
           <p className="text-muted-foreground leading-relaxed">
-            Interplanetary Fund brings fundraising into one simple place. Create your fundraiser, accept support, share updates, connect the other places you use, talk with supporters, and see how things are going. Built-in helpers can suggest ideas and help with writing or outreach. You stay in control of what they are allowed to do.
+            One place to fundraise: create, accept support, share updates, connect your other accounts, talk with supporters, and see how things are going. Built-in helpers can suggest ideas and help with writing or outreach. You stay in control of what they are allowed to do.
           </p>
         </div>
 

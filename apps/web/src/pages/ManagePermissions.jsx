@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { useEnumParam } from "@/hooks/useUrlState";
 import AIPermissionPreferences from "@/components/permissions/AIPermissionPreferences";
 import MarketingPreferences from "./MarketingPreferences";
 import CommunicationPreferences from "@/components/CommunicationPreferences";
@@ -7,11 +7,20 @@ import Connections from "./Connections";
 import PublishingWorkflowNav from "@/components/communications/PublishingWorkflowNav";
 import CampaignDocumentPermissions from "@/components/permissions/CampaignDocumentPermissions";
 import Devices from "./Devices";
+import useDocumentTitle from "@/hooks/useDocumentTitle";
+import { SETTINGS_SECTION_TITLES } from "@/lib/pageMeta.mjs";
+
+const SETTINGS_SECTIONS = ["ai","platforms","marketing","supporter-updates","documents","devices"];
 
 export default function ManagePermissions() {
   const location = useLocation();
-  const requestedSection=new URLSearchParams(location.search).get("section");
-  const [open,setOpen] = useState(location.pathname === "/connections" ? "platforms" : ["ai","platforms","marketing","supporter-updates","documents","devices"].includes(requestedSection)?requestedSection:"ai");
+  // B4: section state lives in the URL (?section=devices) with history
+  // push, so sections are deep-linkable and Back returns to the previous
+  // section; invalid values are normalized away with a replace. The
+  // /connections alias still opens Connected platforms by default.
+  const [open,setOpen] = useEnumParam({ param: "section", allowed: SETTINGS_SECTIONS, fallback: location.pathname === "/connections" ? "platforms" : "ai" });
+  // B2: per-section Settings title follows the open section (now the URL).
+  useDocumentTitle(SETTINGS_SECTION_TITLES[open] || "Settings — Permissions");
   return <div className="mx-auto max-w-5xl space-y-6 px-4 py-8">
     <PublishingWorkflowNav current="connections"/>
     <header className="space-y-2">

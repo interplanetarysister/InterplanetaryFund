@@ -50,9 +50,8 @@ test("agents tabs are exactly the five approved tabs, in order, deep-linked by ?
   assert.match(page, /role="tablist"/);
   assert.match(page, /aria-label="Agent sections"/);
   assert.match(page, /aria-selected=\{tab === item\.id\}/);
-  assert.match(page, /useSearchParams\(\)/);
-  assert.match(page, /params\.get\("tab"\)/);
-  assert.match(page, /nextParams\.set\("tab",tabFromParam\(next\)\)/);
+  // B4: shared useEnumParam tab pattern (push + normalization).
+  assert.match(page, /useEnumParam\(\{param:"tab",allowed:AGENTS_PAGE_TABS,fallback:"overview"\}\)/);
 });
 
 test("tab panels reuse the existing pages — reorganisation, not rebuilds", () => {
@@ -88,7 +87,7 @@ test("Recommendations surfaces real analysis and honest unverified states", () =
   assert.match(page, /tab === "recommendations"[\s\S]*?<NexusBrief \/>/);
   assert.match(page, /built only from your own saved campaigns and verified records/);
   assert.match(page, /Nothing here is invented/);
-  assert.match(page, /Direct specialist advisory chat is not yet verified/);
+  assert.match(page, /Direct specialist advisory chat is live/);
   assert.match(page, /See campaign readiness in Strategy/);
   assert.match(page, /See AI analysis in Analytics/);
   assert.match(page, /onClick=\{\(\) => setTab\("strategy"\)\}/);
@@ -137,7 +136,9 @@ test("/messaging stays a standalone route, not a redirect into the tabbed page",
 
 test("per-agent conversation links preserve agent and campaign context", () => {
   assert.deepEqual([...AGENT_MESSAGING_IDS],
-    ["nexus", "story", "orbit", "polaris", "forge", "echo", "pulse", "link", "discover"]);
+    ["nexus", "reach", "story", "polaris", "orbit", "echo", "pulse", "forge", "link", "discover"]);
+  assert.equal(agentFromParam("reach"), "reach");
+  assert.equal(messagingHref("reach"), "/messaging?agent=reach");
   assert.equal(agentFromParam("echo"), "echo");
   assert.equal(agentFromParam("discover"), "discover");
   assert.equal(agentFromParam("unknown"), null);
@@ -167,16 +168,16 @@ test("per-agent conversation links preserve agent and campaign context", () => {
   assert.match(panel, /to=\{"\/agents\?agent=" \+ encodeURIComponent\(identity\)\}/);
 });
 
-test("unverified-capability warnings still present; no verified chat is claimed", () => {
+test("chat is labeled live only from the gateway status check", () => {
   const page = read("src/pages/AgentsTeam.jsx");
-  assert.match(page, /yet have verified direct advisory chat for the registered specialist/);
-  assert.match(page, /Agent status could not be checked/);
+  assert.match(page, /Every registered specialist identity answers directly/);
+  assert.match(page, /AGENT_LIVE_LABELS\.unavailable/);
   assert.match(page, /a paid plan is not required/);
   assert.doesNotMatch(page,/membershipActive/);
   const lib = read("src/lib/agentsPage.mjs");
   assert.match(lib, /Messaging is NOT a tab here/);
   assert.doesNotMatch(lib, /verified (direct |specialist )?chat is (available|live|enabled)/i);
-  assert.doesNotMatch(page, /direct specialist advisory chat is (available|live|enabled|verified)/i);
+  assert.match(page, /Direct specialist advisory chat is live/);
 });
 
 test("shared team context is not restricted to STORY/ORBIT", () => {
@@ -211,13 +212,16 @@ test("agents page shared-context copy agrees with the team-context policy", () =
 });
 
 test("routes, titles, navigation and acceptance entries wire the Agents page in", () => {
-  const layout = read("src/components/Layout.jsx");
-  assert.match(layout, /"\/agents": "Agents — Analysis & Recommendations"/);
+  assert.match(read("src/lib/pageMeta.mjs"), /"\/agents": "Agents — Analysis & Recommendations"/); // B2 titles in pageMeta
   const acceptance = JSON.parse(read("ci/route-acceptance.json"));
   const byRoute = new Map(acceptance.routes.map((entry) => [entry.route, entry]));
   for (const route of ["/analytics", "/strategy", "/communications"]) {
-    assert.equal(byRoute.get(route).component, "AgentsTeam", `${route} folds into the Agents page`);
+    // R-04: the route renders LegacyAgentsRedirect, which navigates to the
+    // Agents page tab; the ledger must name the rendered element, not the
+    // pre-fold page component. The fold itself is pinned by redirect_target.
+    assert.equal(byRoute.get(route).component, "LegacyAgentsRedirect", `${route} renders the Agents legacy redirect`);
     assert.equal(byRoute.get(route).role, "member", `${route} stays member-gated`);
+    assert.equal(byRoute.get(route).redirect_target, `/agents?tab=${route.slice(1)}`, `${route} folds into the Agents page`);
     assert.match(byRoute.get(route).source_evidence, /\/agents\?tab=/);
   }
   assert.equal(byRoute.get("/agents").role, "public");

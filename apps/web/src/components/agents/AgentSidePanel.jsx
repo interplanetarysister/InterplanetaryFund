@@ -12,13 +12,12 @@ import AgentConsultationTrail from "@/components/agents/AgentConsultationTrail";
 import AgentDispatchCard from "@/components/agents/AgentDispatchCard";
 import GoalKnowledgeCard from "@/components/agents/GoalKnowledgeCard";
 
-import { frontAgentForSpecialist } from "@/lib/agentTrainingDirectory.mjs";
+import { CHAT_AGENT_IDS, agentLiveState, fetchAgentServiceStatus, AGENT_LIVE_LABELS } from "@/lib/agentRoster.mjs";
 
-// Members pick from front doors only: backend specialists behind a front
-// desk (ECHO, PULSE, LINK, FORGE) are reached through REACH, so the picker
-// shows each front agent once. Existing deep links to a backend specialist
-// still resolve to its front door here.
-const choices = [...new Set(Object.keys(AGENT_IDENTITIES).map(frontAgentForSpecialist))];
+// Every registered agent is listed and answers as itself (owner directive
+// 2026-12-12). Backend specialists behind REACH (ECHO, PULSE, LINK, FORGE)
+// and DISCOVER are directly selectable here, never silently remapped.
+const choices = CHAT_AGENT_IDS;
 /** A non-modal workspace companion: route changes must never reset a conversation. */
 export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggestion }) {
   const { user } = useAuthSession();
@@ -45,8 +44,12 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
   const previousOwner = useRef(user?.id || null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-  const identity = choices.includes(agent) ? agent
-    : choices.includes(frontAgentForSpecialist(agent)) ? frontAgentForSpecialist(agent) : "nexus";
+  const identity = choices.includes(agent) ? agent : "nexus";
+  const [serviceStatus,setServiceStatus]=useState(undefined);
+  useEffect(()=>{const c=new AbortController();
+    fetchAgentServiceStatus(fetch,c.signal).then(s=>{if(!c.signal.aborted)setServiceStatus(s);});
+    return()=>c.abort();},[]);
+  const liveState=serviceStatus===undefined?"unknown":agentLiveState(serviceStatus,identity);
   useEffect(() => {
     if(!voiceSuggestion?.text || !agent || consumedSuggestion.current===voiceSuggestion.id)return;
     consumedSuggestion.current=voiceSuggestion.id;
@@ -223,7 +226,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
       setVoiceError("For your security, do not speak passwords or account codes. Use the secure sign-in form.");
       setQuestion("");return;
     }
-    if (!availability.enabled || busy || text.length < 1 || text.length > 2000 || !user?.id) return;
+    if (!availability.enabled || liveState==="unavailable" || busy || text.length < 1 || text.length > 2000 || !user?.id) return;
     stopListening();
     stopAudio();
     setQuestion("");
@@ -260,6 +263,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
       <button type="button" onClick={() => { stopListening(); stopAudio(); onClose(); }} className="ifund-agent-panel-close inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-white/10" aria-label="Close agent panel"><X size={22}/></button>
     </header>
     <p className="px-4 pb-2 text-sm text-slate-300">Keep browsing iFund while this advisory panel stays open.</p>
+    <p role="status" className="px-4 pb-2 text-xs text-slate-400">{serviceStatus===undefined?"Checking agent connection…":AGENT_LIVE_LABELS[liveState]}</p>
     <div className="ifund-agent-panel-choices" aria-label="Switch agent">
       {choices.map(id => <button type="button" key={id} title={AGENT_IDENTITIES[id].name}
         aria-label={"Ask " + AGENT_IDENTITIES[id].name} aria-pressed={identity === id}
@@ -323,7 +327,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
         <textarea id="ifund-side-agent-question" rows={2} maxLength={2000}
           value={question} onChange={event => setQuestion(event.target.value)} placeholder="Ask your agent…"
           className="min-w-0 flex-1 resize-none rounded-xl border border-slate-600 bg-slate-950 p-3 text-sm text-white placeholder:text-slate-400"/>
-        <button type="submit" aria-label="Send agent question" disabled={!availability.enabled || busy || question.trim().length < 1}
+        <button type="submit" aria-label="Send agent question" disabled={!availability.enabled || busy || liveState==="unavailable" || question.trim().length < 1}
           className="ifund-agent-panel-send inline-flex min-h-11 min-w-11 items-center justify-center self-end rounded-xl bg-cyan-600 p-3 text-white disabled:opacity-40"><Send size={18}/></button>
       </form>
       <Link to={"/agents?agent=" + encodeURIComponent(identity)} className="ifund-agent-panel-tool mt-2 inline-flex min-h-11 items-center gap-1 text-sm text-cyan-300">Open full workspace <ExternalLink size={12}/></Link>

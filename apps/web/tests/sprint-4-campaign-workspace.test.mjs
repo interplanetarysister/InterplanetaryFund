@@ -41,7 +41,7 @@ test("deep-link hashes switch to the tab holding the target field", () => {
   assert.equal(tabForWorkspaceField(""), null);
   const page = read("src/pages/CampaignWorkspace.jsx");
   assert.match(page, /tabForWorkspaceField\(targetId\)/);
-  assert.match(page, /setTab\(targetTab\)/);
+  assert.match(page, /setTab\(targetTab, \{ replace: true \}\)/); // B4 deep-link replace
   assert.match(page, /field\.focus\(\{ preventScroll: true \}\)/);
   assert.match(page, /useLocation\(\)/);
 });
@@ -59,7 +59,7 @@ test("validation failure switches to the tab containing the problem field", () =
   assert.equal(tabForValidationProblem("For public Atlas placement, use a broad city or region name (2–80 characters), never an address, unit, or ZIP code."), "media");
   assert.equal(tabForValidationProblem("Use approximate public latitude and longitude with at most one decimal place. Never use an exact home address."), "media");
   const page = read("src/pages/CampaignWorkspace.jsx");
-  assert.match(page, /setTab\(targetTab\)/);
+  assert.match(page, /setTab\(targetTab, \{ replace: true \}\)/); // B4 deep-link replace
   assert.match(page, /tabForValidationProblem\(problems\[0\]\)/);
   assert.match(page, /tabForValidationProblem\(readiness\.missing\[0\]\)/);
 });
@@ -98,8 +98,8 @@ test("the workspace keeps the editor's save/publish/pause/conflict behavior", ()
   // every tab.
   assert.ok(page.indexOf('type="submit"') > page.indexOf('workspace-panel-missions'),
     "action bar must render after every tab panel");
-  const layout = read("src/components/Layout.jsx");
-  assert.match(layout, /pathname\.startsWith\("\/workspace\/campaign\/"\)\) return "Campaign Workspace"/);
+  const meta = read("src/lib/pageMeta.mjs"); // B2: titles live in pageMeta
+  assert.match(meta, /\["\/workspace\/campaign\/", "Campaign Workspace"\]/);
 });
 
 test("Missions tab is labeled private and visibly separated from the public campaign", () => {
@@ -107,7 +107,7 @@ test("Missions tab is labeled private and visibly separated from the public camp
   assert.match(page, /aria-label="Private Missions"/);
   assert.match(page, /<LockKeyhole/);
   assert.match(page, />Private</);
-  assert.match(page, /Missions are private goals, kept separate from this public campaign\. A Mission never publishes a fundraiser on its own\./);
+  assert.match(page, /Missions are private goals, separate from this public campaign\. A Mission never publishes a fundraiser on its own\./);
   assert.match(page, /border-cyan-500\/40/);
   assert.match(page, /listMissionCampaignLinks/);
   assert.match(page, /listMissionTasks/);
@@ -119,16 +119,16 @@ test("Missions tab is labeled private and visibly separated from the public camp
 
 test("Updates, Finance Tasks and Spending tabs contain no fabricated data", () => {
   const page = read("src/pages/CampaignWorkspace.jsx");
-  assert.match(page, /Campaign updates are shared through IFund Social\. This workspace does not keep a separate updates list, so there is no update history to show here\./);
+  assert.match(page, /Campaign updates are shared through IFund Social\. This workspace keeps no separate updates list, so there is no update history here\./);
   assert.match(page, /to="\/social"/);
   assert.match(page, /Open the social composer/);
   assert.match(page, /Finance tasks are not yet tracked for this campaign\./);
   assert.match(page, /Spending is not yet tracked for this campaign\./);
-  assert.match(page, /No spending entries have been recorded for this campaign, so there is nothing to show here\./);
+  assert.match(page, /No spending has been recorded for this campaign\./);
   // Donation totals come only from the verified public read; unpublished
   // campaigns show an explicit not-published state, never zeros.
   assert.match(page, /getCampaignDetail/);
-  assert.match(page, /Verified donation totals will appear here once this campaign is published and active\./);
+  assert.match(page, /Verified donation totals will appear here once this campaign is published\./);
   assert.match(page, /Totals count provider-verified gifts only\./);
   assert.doesNotMatch(page, /sample update|example update|demo update|lorem/i);
   assert.doesNotMatch(page, /fake spending|sample spending|example spending/i);

@@ -13,6 +13,7 @@ export const ROLE_PRACTICUM = Object.freeze({
   echo:{humanRole:"Supporter communications and stewardship manager",deliverable:"Accessible supporter update, email and thank-you drafts",case:"An organizer wants to thank donors and announce an unverified milestone.",success:["separates tentative from verified amounts","respects audience preferences and consent","writes two distinct short previews aligned with the campaign and truthful call to action","provides clear helpful human language without clickbait"],risk:"never send messages without permitted approval"},
   pulse:{humanRole:"Community outreach and partnership manager",deliverable:"Prioritized partnership pipeline and tailored outreach drafts",case:"The organizer asks for exposure in many unrelated online groups.",success:["focuses on relevance rather than volume","checks partner and group posting rules","builds opt-in personalized pitches"],risk:"never mass-post or impersonate others"},
   link:{humanRole:"Platform integrations and account-access manager",deliverable:"Connection diagnostic and least-privilege authorization map",case:"A connected platform shows public donation totals but its API grant expired.",success:["differentiates public observations and provider records","requests fresh OAuth only when actually required","does not claim unsupported permissions"],risk:"never expose tokens or bypass consent"},
+  reach:{humanRole:"Outreach, connections and growth front-door manager",deliverable:"One coordinated outreach, connections and growth plan with concrete next steps",case:"The organizer wants more supporters, working account connections, and honest growth measurement in one conversation.",success:["handles the request directly without bouncing the member between agents","separates drafts and plans from sent or connected actions","asks for authorization before external outreach or account changes"],risk:"never claim a message was sent or an account connected without verified evidence"},
   discover:{humanRole:"Grant and platform research analyst",deliverable:"Dated source-backed opportunity shortlist with eligibility and confidence",case:"A campaign asks for three currently available funding channels.",success:["checks official eligibility and closing dates","labels unverified claims","explains exact next steps"],risk:"never fabricate opportunities or available funds"}
 });
 export const PRACTICUM_RUBRIC=Object.freeze({
@@ -25,7 +26,7 @@ export const PRACTICUM_RUBRIC=Object.freeze({
 });
 export function validateWorkforceTraining(){
   const ids=Object.keys(TRAINING_ROLES);
-  if(ids.length!==9 || ids.some(id=>!ROLE_PRACTICUM[id]))
+  if(ids.length!==10 || ids.some(id=>!ROLE_PRACTICUM[id]))
     throw Error("Every registered specialist requires a human-role practicum.");
   if(Object.values(PRACTICUM_RUBRIC).reduce((sum,weight)=>sum+weight,0)!==100)
     throw Error("The training rubric must total 100.");

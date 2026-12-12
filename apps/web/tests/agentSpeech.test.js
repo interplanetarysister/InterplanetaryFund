@@ -1,11 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { AGENT_VOICE_PROFILES, speechRecognitionConstructor, makeRecognition, speakAgent, stopSpeaking, canSpeak } from "../src/lib/agentSpeech.mjs";
+import { AGENT_VOICE_PROFILES, speechRecognitionConstructor, makeRecognition, speakAgent, stopSpeaking, canSpeak, selectNarrationVoice } from "../src/lib/agentSpeech.mjs";
 
 test("nine named agents have distinct speech styles",()=>{
   assert.equal(Object.keys(AGENT_VOICE_PROFILES).length,9);
   const signatures=Object.values(AGENT_VOICE_PROFILES).map(({pitch,rate,voiceHint})=>[pitch,rate,voiceHint].join(":"));
   assert.equal(new Set(signatures).size,9);
+});
+
+test("speech uses a consistent warm narration voice when the browser offers one",()=>{
+  const voices=[
+    {name:"Microsoft David Online (Natural) - English (United States)",lang:"en-US",localService:false},
+    {name:"Microsoft Jenny Online (Natural) - English (United States)",lang:"en-US",localService:false},
+    {name:"Google UK English Male",lang:"en-GB",localService:true}
+  ];
+  assert.equal(selectNarrationVoice(voices),voices[1]);
+  assert.equal(selectNarrationVoice([{name:"Deutsch",lang:"de-DE"}]).name,"Deutsch");
 });
 test("unsupported browsers fail closed without recording or speech",()=>{
   assert.equal(speechRecognitionConstructor({}),null);
@@ -80,7 +90,7 @@ test("stopping before the deferred speak cancels it instead of speaking late",as
   assert.deepEqual(calls,["cancel","cancel"]);
 });
 
-test("agents select separate installed voices when nine are available",async()=>{
+test("agents select one consistent narration voice when several are available",async()=>{
   class SpeechSynthesisUtterance {constructor(text){this.text=text;}}
   const chosen=[];
   const voices=Array.from({length:9},(_,index)=>({name:"Voice "+index,lang:"en-US",localService:true}));
@@ -91,5 +101,6 @@ test("agents select separate installed voices when nine are available",async()=>
     assert.equal(speakAgent("Hello",agent,{browser}),true);
     await new Promise(resolve=>setTimeout(resolve,200));
   }
-  assert.equal(new Set(chosen).size,9);
+  assert.equal(new Set(chosen).size,1);
+  assert.equal(chosen[0],"Voice 0");
 });

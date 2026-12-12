@@ -75,7 +75,7 @@ export default function WritingDraftReview({
       });
       if (!current)
         throw new WritingHandoffError(
-          "This writing link has expired. Open your saved writing and continue again.",
+          "This writing link has expired. Open your saved writing and continue.",
         );
       if (JSON.stringify(current.copy) !== JSON.stringify(record?.copy))
         throw new WritingHandoffError(
@@ -94,7 +94,7 @@ export default function WritingDraftReview({
       setNotice({
         ownerId,
         text: apply
-          ? "Your writing is in the editor. Review the campaign details below, then save or publish."
+          ? "Your writing is in the editor. Review the details below, then save or publish."
           : "Your current campaign text is kept.",
       });
     } catch (cause) {
@@ -142,8 +142,7 @@ export default function WritingDraftReview({
     >
       <h2 className="text-xl font-semibold">Review your saved writing</h2>
       <p className="text-sm">
-        Use this writing to replace the title, short description and story in
-        the editor below.
+        Use this writing to replace the title, short description, and story below.
       </p>
       <dl className="space-y-3 break-words">
         {[

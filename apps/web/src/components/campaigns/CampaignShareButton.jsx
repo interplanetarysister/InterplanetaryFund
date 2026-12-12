@@ -87,8 +87,8 @@ export default function CampaignShareButton({ campaign, ownerView = false }) {
         <div id="campaign-share-panel" className="mt-3 space-y-3">
           <p className="text-xs text-stone-500">
             {ownerView
-              ? "Share this published campaign now, or manage your connected accounts to prepare updates. Opening a share option does not automatically publish a post."
-              : "Help this fundraiser reach more people. Choose where to share its public link. Nothing is posted on your behalf, and no account connection is needed."}
+              ? "Share this published campaign now, or manage your connected accounts to prepare updates. Opening a share option does not publish a post."
+              : "Help this fundraiser reach more people. Choose where to share its public link. Nothing is posted for you, and no account connection is needed."}
           </p>
           {ownerView && <Link to="/connections" className="inline-flex min-h-11 items-center rounded-xl border border-primary/30 px-4 py-2 text-sm font-semibold text-primary">Manage connected platforms</Link>}
           <ul className="space-y-2">
@@ -131,7 +131,7 @@ export default function CampaignShareButton({ campaign, ownerView = false }) {
           <section aria-labelledby="campaign-embed-heading" className="space-y-2 border-t border-stone-200 pt-3">
             <h3 id="campaign-embed-heading" className="text-sm font-semibold text-stone-800">Embed this campaign</h3>
             <p className="text-xs text-stone-500">
-              Paste this code into your own website to show a live campaign card. It is a plain iframe with no script, and it always links back to the public campaign page.
+              Paste this code into your own website to show a live campaign card. It is a plain iframe with no script. It always links back to the public campaign page.
             </p>
             <label htmlFor="campaign-embed-code" className="sr-only">Embed code</label>
             <textarea id="campaign-embed-code" readOnly rows={3} value={embedSnippet} onFocus={(event) => event.target.select()} className="w-full resize-none rounded-xl border border-stone-200 bg-stone-50 p-3 font-mono text-xs text-stone-700" />

@@ -44,9 +44,8 @@ test("studio tabs are exactly the five approved tabs, in order, deep-linked by ?
   }
   assert.match(page, /role="tablist"/);
   assert.match(page, /aria-selected=\{tab === item\.id\}/);
-  assert.match(page, /useSearchParams\(\)/);
-  assert.match(page, /params\.get\("tab"\)/);
-  assert.match(page, /setParams\(\{ tab:/);
+  // B4: shared useEnumParam tab pattern (push + normalization).
+  assert.match(page, /useEnumParam\(\{ param: "tab", allowed: MEDIA_STUDIO_TABS, fallback: "generator" \}\)/);
 });
 
 test("viewing controls build the exact live filter string for the preview", () => {
@@ -101,7 +100,7 @@ test("Generator reuses the existing image studio and states video generation hon
   assert.match(page, /<AIVideoStudio/);
   const video = read("src/pages/AIVideoStudio.jsx");
   assert.match(video, /Video generation is turned off on this deployment/);
-  assert.match(video, /does not pretend to generate a video/);
+  assert.match(video, /will not pretend to generate a video/);
   assert.match(video, /\/api\/ai\/videos\/status/);
   assert.match(video, /\/api\/ai\/videos\/generate/);
   // No second image generator may be built inside the Studio.
@@ -183,7 +182,7 @@ test("Library shows real Studio items with an honest empty state; Publish links 
   // The previous session-only warning was replaced by a persistent owner-scoped R2 library.
   assert.match(page, /<PrivateMediaLibrary/);
   assert.match(page, /<StoredCoverLibrary/);
-  assert.match(page, /Deleting a local item does not delete a previously/);
+  assert.match(page, /Deleting a local item does not delete a stored cover image/);
   const cloud=read("src/components/media/PrivateMediaLibrary.jsx");
   assert.match(cloud, /uploadMyMedia/);
   assert.match(cloud, /deleteMyMedia/);
@@ -231,7 +230,7 @@ test("routes, titles, navigation and acceptance entries wire the Studio in", () 
   assert.match(app, /path="\/ai-images" element=\{<MemberAccess><Navigate to="\/media-studio\?tab=generator" replace/);
   assert.doesNotMatch(app, /AIImageStudio/);
   const layout = read("src/components/Layout.jsx");
-  assert.match(layout, /"\/media-studio": "Media Studio"/);
+  assert.match(read("src/lib/pageMeta.mjs"), /"\/media-studio": "Media Studio"/); // B2 titles in pageMeta
   assert.match(layout, /\{ to: "\/media-studio", label: "Media Studio"/);
   const nav = read("src/components/communications/PublishingWorkflowNav.jsx");
   assert.match(nav, /href: "\/media-studio\?tab=generator"/);
@@ -244,7 +243,9 @@ test("routes, titles, navigation and acceptance entries wire the Studio in", () 
   assert.equal(byRoute.get("/media-studio").role, "member");
   assert.equal(byRoute.get("/media-studio").component, "MediaStudio");
   assert.ok(byRoute.has("/ai-images"), "/ai-images must stay in the acceptance matrix as a redirect");
-  assert.equal(byRoute.get("/ai-images").component, "MediaStudio");
+  // R-04: the route renders a Navigate to the Media Studio generator tab,
+  // not MediaStudio itself; the ledger must name the rendered element.
+  assert.equal(byRoute.get("/ai-images").component, "Navigate");
   assert.match(byRoute.get("/ai-images").source_evidence, /MediaStudio\.jsx/);
   // The third-party Stitch tour inventory must list the new route exactly,
   // with /ai-images marked as the redirect it now is.

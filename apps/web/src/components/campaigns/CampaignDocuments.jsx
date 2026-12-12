@@ -158,7 +158,7 @@ function EnabledCampaignDocuments({campaignId,ownerId}) {
   }
   async function removeOrphan(candidate){
     if(busy||accountBlocked.current||accountLocked)return;
-    if(!window.confirm("Delete this incomplete upload? This only removes a private file older than 24 hours with no saved campaign document record."))return;
+    if(!window.confirm("Delete this incomplete upload? This only removes a private file older than 24 hours with no saved campaign document."))return;
     const generation=accountGeneration.current;
     setBusy(true);setError("");setNotice("");
     try{
@@ -193,8 +193,8 @@ function EnabledCampaignDocuments({campaignId,ownerId}) {
     <div>
       <h2 className="text-xl font-semibold">Campaign documents</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Keep budgets, planning notes, reports, supporting evidence and outreach references together.
-        Uploaded files stay private to your account. Choose which documents the iFund agent team may reference.
+        Keep budgets, planning notes, reports, evidence, and outreach references together.
+        Files stay private to your account. Choose which documents the iFund agent team may reference.
       </p>
     </div>
     {!campaignId||!ownerId ?
@@ -203,8 +203,8 @@ function EnabledCampaignDocuments({campaignId,ownerId}) {
       </p> :
       <>
         <p className="text-xs text-muted-foreground">
-          PDF, Word (DOCX), Excel (XLSX), TXT, Markdown or CSV · Maximum {Math.floor(DOCUMENT_MAX_BYTES/1048576)} MB each · Up to 15 per campaign. Private storage is limited to 200 MB per account.
-          For PDF, Word and Excel, agents use your written description and excerpts you provide; automatic document extraction is not yet verified.
+          PDF, Word (DOCX), Excel (XLSX), TXT, Markdown or CSV · Max {Math.floor(DOCUMENT_MAX_BYTES/1048576)} MB each · Up to 15 per campaign. Private storage is limited to 200 MB per account.
+          For PDF, Word, and Excel, agents use your written description and excerpts; automatic extraction is not yet verified.
           Plain-text extracts are available only when you enable agent use.
         </p>
         <form onSubmit={saveFile} className="space-y-3 rounded-xl border border-border p-4">
@@ -224,19 +224,19 @@ function EnabledCampaignDocuments({campaignId,ownerId}) {
           <label className="block text-sm font-semibold">What should your agents know about this document?
             <textarea value={summary} onChange={e=>setSummary(e.target.value)}
               rows={3} maxLength={3000} disabled={busy||accountLocked}
-              placeholder="Summarize the facts agents may reference. Include relevant figures, dates, audience or requirements."
+              placeholder="Summarize the facts agents may reference: figures, dates, audience, or requirements."
               className="mt-2 w-full rounded-lg border border-border bg-background p-3 text-sm" />
           </label>
           <label className="block text-sm font-semibold">Important document excerpts (optional)
             <textarea value={ownerExcerpt} onChange={e=>setOwnerExcerpt(e.target.value)}
               rows={3} maxLength={4000} disabled={busy||accountLocked}
-              placeholder="Paste only the sections you want your agents to consider. Avoid passwords, payment details or private third-party contact information."
+              placeholder="Paste only the sections you want your agents to consider. Avoid passwords, payment details, or private third-party contact info."
               className="mt-2 w-full rounded-lg border border-border bg-background p-3 text-sm" />
           </label>
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" checked={teamAccess} onChange={e=>setTeamAccess(e.target.checked)} disabled={busy||accountLocked}
               className="mt-1" />
-            <span>Allow my iFund agent team to use this document's description and supported text excerpts when preparing campaign materials. This does not publish the file or approve outreach.</span>
+            <span>Allow my iFund agent team to use this document's description and text excerpts when preparing campaign materials. This does not publish the file or approve outreach.</span>
           </label>
           <button type="submit" disabled={!file||busy||loading||accountLocked||visibleRecords.length>=15||(teamAccess&&summary.trim().length<20)}
             className="min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
@@ -246,8 +246,8 @@ function EnabledCampaignDocuments({campaignId,ownerId}) {
         <div className="rounded-xl border border-border p-4 space-y-3">
           <p className="text-sm font-semibold">Recover storage from interrupted uploads</p>
           <p className="text-xs text-muted-foreground">
-            Check for files uploaded more than 24 hours ago that never received a campaign document record.
-            Registered documents are protected and are never deleted by this cleanup.
+            Check for files uploaded over 24 hours ago that never got a campaign document record.
+            Registered documents are protected and never deleted by this cleanup.
           </p>
           <button type="button" onClick={()=>void scanOrphans()} disabled={busy||loading||accountLocked}
             className="min-h-11 rounded-lg border border-border px-3 text-sm">Find incomplete uploads</button>

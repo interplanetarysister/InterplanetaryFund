@@ -40,7 +40,7 @@ test('Home hero keeps its dark treatment and copy', () => {
   assert.match(home, /Start with an idea/, 'section heading copy is preserved');
   assert.match(home, /Make it your own/, 'section heading copy is preserved');
   assert.match(home, /Grow with support/, 'section heading copy is preserved');
-  assert.match(home, /Discover our story/, 'story link copy is preserved');
+  assert.match(home, />Our story </, 'story link copy is preserved');
   assert.match(home, /Fundraising partners/, 'partners link copy is preserved');
-  assert.match(home, /Premium tools &amp; plans/, 'plans link copy is preserved');
+  assert.match(home, />Plans<\/Link>/, 'plans link copy is preserved');
 });

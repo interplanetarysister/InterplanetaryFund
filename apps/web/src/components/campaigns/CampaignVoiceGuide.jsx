@@ -4,14 +4,14 @@ import {supportNeed} from "@/lib/supportNeeds.mjs";
 import {Mic,Volume2} from "lucide-react";
 
 const QUESTIONS={
- mode:"Welcome. I am NEXUS, your iFund Chief of Staff. Would you like a quick campaign setup, or to go through each detail together?",
+ mode:"Welcome. I am NEXUS, your iFund Chief of Staff. Would you like a quick setup, or to go through each detail together?",
  details:"Tell me what you would like to make possible.",
  beneficiary:"Who or what will benefit from this goal? You can say skip.",
- need:"What funding, supplies, connections, or help would make the biggest difference? You can say skip.",
- goal:"What dollar amount would you like to raise if you choose to publish a donation campaign? Say a number, or skip if you are still exploring.",
+ need:"What funding, supplies, connections, or help would help most? You can say skip.",
+ goal:"What dollar amount would you like to raise if you publish a donation campaign? Say a number, or skip if you are still exploring.",
  story:"What happened or inspired this goal? Tell me in your own words. You can say skip.",
- tone:"How would you like the story and artwork to feel: hopeful, practical, warm, bold, or something else? You can say skip.",
- image:"Finally, would you rather upload your own photograph, or generate an original iFund illustration?"
+ tone:"How should the story and artwork feel: hopeful, practical, warm, bold, or something else? You can say skip.",
+ image:"Finally, upload your own photo, or generate an original iFund illustration?"
 };
 export default function CampaignVoiceGuide({supportType,onDetails,onBeneficiary,onNeed,onGoal,onStory,onTone,disabled=false}){
  const [step,setStep]=useState("mode");
@@ -56,15 +56,15 @@ export default function CampaignVoiceGuide({supportType,onDetails,onBeneficiary,
    const imageAction=/\b(upload|my photo|my picture|camera)\b/i.test(text)?"upload":
      /\b(generate|create|illustration|art|ai image)\b/i.test(text)?"generate":"review";
    setStep("done");
-   const nextMessage=imageAction==="upload"?"Choose Upload your cover below to select a photograph you own.":
-     imageAction==="generate"?"Open the original iFund illustration option under the cover image to choose an art style and generate it.":
+   const nextMessage=imageAction==="upload"?"Choose Upload your cover below to select a photo you own.":
+     imageAction==="generate"?"Open the iFund illustration option under the cover image to choose a style and generate it.":
      "Choose a cover option when you are ready. Your answers remain editable.";
    say(nextMessage+" Nothing is published until you review and confirm it.");
    document.getElementById("campaign-cover")?.scrollIntoView({behavior:"smooth",block:"center"});
    return;
   }
   const next=nextStep(step,mode);setStep(next);
-  say(QUESTIONS[next]||"Your details have been entered. Review your information and save a private draft, then choose when to publish.");
+  say(QUESTIONS[next]||"Your details are entered. Review them and save a private draft, then choose when to publish.");
  }
  function startListen(){
   if(disabled||listening)return;
@@ -79,18 +79,18 @@ export default function CampaignVoiceGuide({supportType,onDetails,onBeneficiary,
     onError:message=>{if(current===token.current){setStatus(message);setListening(false);}},
     onEnd:()=>{if(current===token.current){recognition.current=null;setListening(false);}}
   });
-  if(!item){setStatus("Your browser does not support speech recognition. You can still use the existing form.");return;}
+  if(!item){setStatus("Your browser does not support speech recognition. You can still use the form.");return;}
   recognition.current=item;
   try{item.start();setListening(true);setStatus("Listening for your answer…");}
   catch{setStatus("Microphone access is unavailable. You can type in the form instead.");}
  }
  if(step==="done")return <div role="status" className="space-y-2 text-sm text-muted-foreground">
-   <p>Your answers have been placed in the campaign editor. Review your draft and choose an illustration or photo when you are ready.</p>
+   <p>Your answers are in the campaign editor. Review your draft and choose an illustration or photo when you are ready.</p>
    <button type="button" onClick={()=>{setStep("mode");setMode("");}} className="min-h-11 rounded-lg border border-border px-3">Start voice guide again</button>
  </div>;
  return <details className="rounded-xl border border-cyan-400/35 p-3" aria-label="NEXUS spoken campaign walkthrough">
    <summary className="cursor-pointer text-sm font-semibold">Have NEXUS guide me by voice (optional)</summary>
-   <p className="mt-3 text-xs text-muted-foreground">Answer each question aloud. You stay in control; spoken answers only fill draft fields. No microphone is kept constantly active, and voice answers do not authorize publication.</p>
+   <p className="mt-3 text-xs text-muted-foreground">Answer each question aloud. You stay in control. Spoken answers only fill draft fields. The microphone is not kept on, and voice answers do not authorize publication.</p>
    <p className="mt-3 font-medium">{QUESTIONS[step]}</p>
    {step==="mode"&&<div className="mt-2 flex flex-wrap gap-2">
      <button type="button" disabled={disabled} onClick={()=>{setMode("quick");setStep("details");say(QUESTIONS.details);}} className="min-h-11 rounded-lg border border-border px-3">Quick setup</button>

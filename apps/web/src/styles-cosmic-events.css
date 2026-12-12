@@ -34,6 +34,28 @@
   animation: ce-twinkle 7s ease-in-out infinite alternate;
 }
 
+/* Light theme: the white dots are invisible on the near-white page, so light
+   mode uses deep navy/indigo/teal dots at the same sizes and positions.
+   Dark mode is untouched: these rules only match html:not(.dark). */
+html:not(.dark) .ce-stars {
+  background-image:
+    radial-gradient(circle 1px, rgba(30, 58, 138, 0.55) 1px, transparent 1.6px),
+    radial-gradient(circle 1px, rgba(76, 63, 214, 0.45) 1px, transparent 1.6px),
+    radial-gradient(circle 1.4px, rgba(15, 118, 110, 0.5) 1px, transparent 2px);
+}
+
+/* Light theme: the pale gold burst washes out on white. Deeper amber/orange
+   stops at the same geometry so the burst reads on a light page. */
+html:not(.dark) .ce-burst-core {
+  background: radial-gradient(circle, #fef3c7 0%, #fbbf24 26%, rgba(249, 115, 22, 0.5) 52%, transparent 70%);
+}
+html:not(.dark) .ce-burst-ring {
+  border-color: rgba(217, 119, 6, 0.55);
+}
+html:not(.dark) .ce-burst-rays {
+  background: conic-gradient(from 0deg, transparent 0deg, rgba(217, 119, 6, 0.3) 8deg, transparent 20deg, transparent 60deg, rgba(180, 83, 9, 0.26) 70deg, transparent 84deg, transparent 140deg, rgba(217, 119, 6, 0.28) 150deg, transparent 164deg, transparent 220deg, rgba(180, 83, 9, 0.24) 230deg, transparent 244deg, transparent 300deg, rgba(217, 119, 6, 0.26) 310deg, transparent 324deg);
+}
+
 @keyframes ce-twinkle {
   from { opacity: 0.55; }
   to { opacity: 1; }
@@ -120,7 +142,15 @@
   100% { transform: translate(115vw, 42vh); opacity: 0; }
 }
 
-/* Solar eclipse — Campaign Detail, Donate, My Campaigns, Impact. */
+/* Light theme: the comet is a white head with a pale tail — invisible on a
+   light page. Deep sky-blue head, tail and glow at the same geometry. */
+html:not(.dark) .ce-comet-head {
+  background: radial-gradient(circle, #f0f9ff 0%, #7dd3fc 45%, rgba(2, 132, 199, 0) 75%);
+  box-shadow: 0 0 18px 6px rgba(2, 132, 199, 0.5);
+}
+html:not(.dark) .ce-comet-tail {
+  background: linear-gradient(to left, rgba(2, 132, 199, 0.85), rgba(2, 132, 199, 0));
+}
 .ce-eclipse-corona {
   top: -10vmin;
   right: -8vmin;
@@ -234,6 +264,18 @@
   to { transform: translate(4vmin, -3vmin); }
 }
 
+/* Light theme: deeper saturated nebula washes (violet/teal/rose) so the
+   clouds read on a light page instead of washing out. */
+html:not(.dark) .ce-nebula-1 {
+  background: radial-gradient(circle, rgba(109, 40, 217, 0.55), transparent 68%);
+}
+html:not(.dark) .ce-nebula-2 {
+  background: radial-gradient(circle, rgba(13, 148, 136, 0.5), transparent 68%);
+}
+html:not(.dark) .ce-nebula-3 {
+  background: radial-gradient(circle, rgba(190, 24, 93, 0.4), transparent 68%);
+}
+
 /* Galaxy — About, Dashboard, Grants, Profile. A slow spiral, upper left. */
 .ce-galaxy-core {
   top: 8vh;
@@ -253,6 +295,15 @@
   background: conic-gradient(from 0deg, transparent 0deg, rgba(150, 180, 255, 0.4) 40deg, transparent 90deg, rgba(200, 150, 255, 0.35) 150deg, transparent 210deg, rgba(140, 210, 255, 0.3) 270deg, transparent 330deg);
   mask-image: radial-gradient(circle, black 0%, transparent 66%);
   animation: ce-spin-slow 90s linear infinite;
+}
+
+/* Light theme: deeper blue/violet spiral arms and a warm core that reads
+   on a light page. */
+html:not(.dark) .ce-galaxy-core {
+  background: radial-gradient(circle, #fef3c7 0%, rgba(251, 191, 36, 0.55) 34%, transparent 68%);
+}
+html:not(.dark) .ce-galaxy-spiral {
+  background: conic-gradient(from 0deg, transparent 0deg, rgba(59, 130, 246, 0.45) 40deg, transparent 90deg, rgba(124, 58, 237, 0.4) 150deg, transparent 210deg, rgba(8, 145, 178, 0.35) 270deg, transparent 330deg);
 }
 
 /* Planetary alignment — Fundraising Partners, Connections, External Platforms. */
@@ -281,6 +332,12 @@
 .ce-orbit-2::after { background: radial-gradient(circle at 35% 30%, #ffffff, #ffc98a 55%, #c97b2e); box-shadow: 0 0 12px rgba(255, 200, 130, 0.7); }
 .ce-orbit-3 { width: 70vmin; height: 70vmin; margin: -35vmin 0 0 -35vmin; }
 .ce-orbit-3::after { background: radial-gradient(circle at 35% 30%, #ffffff, #b8f0d8 55%, #2e9d7a); box-shadow: 0 0 12px rgba(150, 240, 210, 0.7); }
+
+/* Light theme: the white orbit rings are invisible on a light page.
+   Deep indigo rings; the planet dots are already saturated and stay. */
+html:not(.dark) .ce-orbit {
+  border-color: rgba(30, 58, 138, 0.35);
+}
 
 /* Pulsar — Pricing & Plans, Finance, Withdrawals, Subscriptions. */
 .ce-pulsar-core {
@@ -314,6 +371,15 @@
   to { transform: rotate(360deg); }
 }
 
+/* Light theme: deep sky-blue pulsar core, beam and glow. */
+html:not(.dark) .ce-pulsar-core {
+  background: #0369a1;
+  box-shadow: 0 0 22px 8px rgba(2, 132, 199, 0.55);
+}
+html:not(.dark) .ce-pulsar-beam {
+  background: conic-gradient(from 0deg, rgba(2, 132, 199, 0.5) 0deg, transparent 16deg, transparent 180deg, rgba(2, 132, 199, 0.5) 196deg, transparent 212deg);
+}
+
 /* Meteor shower — Download, Notifications, IFund Social. */
 .ce-meteor {
   top: 0;
@@ -335,6 +401,12 @@
   12% { opacity: 1; }
   70% { opacity: 1; }
   100% { transform: translate(-38vw, 42vh); opacity: 0; }
+}
+
+/* Light theme: the white meteor streaks are invisible on a light page.
+   Deep indigo streaks at the same geometry. */
+html:not(.dark) .ce-meteor {
+  background: linear-gradient(to left, rgba(30, 64, 175, 0.9), rgba(30, 64, 175, 0));
 }
 
 /* Aurora — Contact, Saved & Following, Forums, Mail, My Giving. */
@@ -363,6 +435,15 @@
 @keyframes ce-aurora-sway {
   from { transform: translateX(-3vw) skewX(-4deg); }
   to { transform: translateX(3vw) skewX(4deg); }
+}
+
+/* Light theme: deeper emerald/teal/violet aurora bands so the glow reads
+   on a light page. */
+html:not(.dark) .ce-aurora-1 {
+  background: linear-gradient(100deg, transparent 8%, rgba(5, 150, 105, 0.5) 34%, rgba(8, 145, 178, 0.5) 62%, transparent 92%);
+}
+html:not(.dark) .ce-aurora-2 {
+  background: linear-gradient(80deg, transparent 20%, rgba(124, 58, 237, 0.45) 50%, rgba(5, 150, 105, 0.4) 78%, transparent 96%);
 }
 
 /* Black hole — Admin Console. A dark disc with a slow accretion ring. */

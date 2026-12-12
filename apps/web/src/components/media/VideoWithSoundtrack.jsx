@@ -6,6 +6,7 @@
 // simply plays without sound and says so — nothing is faked as embedded.
 import { useEffect, useRef, useState } from "react";
 import { getVideoSoundtrack, clipAudioBlobUrl, clipLoops, clampGain } from "@/api/audioClips";
+import AudioVisualizer from "./AudioVisualizer";
 
 export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className = "", label = "Video" }) {
   const videoRef = useRef(null);
@@ -14,6 +15,7 @@ export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className 
   const [soundtrack, setSoundtrack] = useState(null);
   const [audioUrl, setAudioUrl] = useState("");
   const [audioError, setAudioError] = useState("");
+  const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -33,7 +35,7 @@ export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className 
         audioUrlRef.current = url;
         setAudioUrl(url);
       } catch {
-        if (alive) setAudioError("The sound clip could not be loaded — the video plays without sound.");
+        if (alive) setAudioError("The attached sound clip could not be loaded, so only sound already in the video file (if any) will play.");
       }
     })();
     return () => {
@@ -57,20 +59,24 @@ export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className 
   }
 
   function onPlay() {
+    setPlaying(true);
     const audio = audioRef.current;
     if (audio && audioUrl) { syncAudioToVideo(); audio.play().catch(() => {}); }
   }
   function onPause() {
+    setPlaying(false);
     const audio = audioRef.current;
     if (audio) audio.pause();
   }
   function onEnded() {
+    setPlaying(false);
     const audio = audioRef.current;
     if (audio) { audio.pause(); audio.currentTime = 0; }
   }
 
   return (
     <div className={className}>
+      <div className={soundtrack?.clip_id ? "ifund-video-sound-frame" : ""}>
       <video
         ref={videoRef}
         src={videoSrc}
@@ -85,12 +91,25 @@ export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className 
         onTimeUpdate={syncAudioToVideo}
         onEnded={onEnded}
       />
+      </div>
       {audioUrl && <audio ref={audioRef} src={audioUrl} preload="auto" className="hidden" />}
-      {soundtrack?.clip_id ? (
+      {soundtrack?.clip_id && audioUrl ? (
+        <>
+          <p className="mt-3">
+            <span className="ifund-sound-pill">
+              Sound attached: {soundtrack.clip?.title || "sound clip"}
+              {soundtrack.clip?.layer ? ` (${soundtrack.clip.layer})` : ""}
+            </span>
+          </p>
+          <AudioVisualizer audioRef={audioRef} playing={playing} label={soundtrack.clip?.title || "Sound clip"} />
+          <p className="mt-2 text-xs text-muted-foreground">
+            The attached clip plays in sync with the video here.
+            It is not baked into the video file, so a downloaded copy will not include this clip.
+          </p>
+        </>
+      ) : soundtrack?.clip_id ? (
         <p className="mt-2 text-xs text-muted-foreground" role="status">
-          Playing with sound: {soundtrack.clip?.title || "sound clip"}
-          {soundtrack.clip?.layer ? ` (${soundtrack.clip.layer})` : ""}.
-          The clip plays with the video here; the video file itself has no sound baked in.
+          Loading the attached sound clip…
         </p>
       ) : audioError ? (
         <p className="mt-2 text-xs text-amber-600" role="status">{audioError}</p>

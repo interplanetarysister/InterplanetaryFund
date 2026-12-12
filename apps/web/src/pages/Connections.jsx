@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CheckCircle2, ChevronRight, Link2, Loader2, RefreshCw, Search, ShieldCheck, Unplug, UsersRound } from "lucide-react";
 import CampaignShareConnections from "@/components/connections/CampaignShareConnections";
@@ -7,7 +7,7 @@ import { authClient } from "@/api/auth";
 import { listOwnerCampaigns } from "@/api/ownerCampaigns";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
-import { CONNECTION_PLATFORMS, OAUTH_PLATFORM_IDS, PLATFORM_KIND_NAMES, selectedConnectionPlatform, connectionSteps, matchesStoredConnection } from "@/lib/connectionCatalog.mjs";
+import { CONNECTION_PLATFORMS, OAUTH_PLATFORM_IDS, PLATFORM_KIND_NAMES, selectedConnectionPlatform, connectionSteps, matchesStoredConnection, brandIconColor, connectedGlowStyle, connectionIconState, platformBrandColor } from "@/lib/connectionCatalog.mjs";
 import { validatePublicConnectionLink } from "@/lib/connectionLinkValidation.mjs";
 import { connectionCapabilityReadiness } from "@/lib/connectionCapabilityReadiness.mjs";
 import { OAUTH_CONSENT_SHARED, oauthConsent, persistentLinkAgreement } from "@/lib/oauthConsent.mjs";
@@ -16,6 +16,12 @@ const BUTTON = "inline-flex min-h-11 items-center justify-center gap-2 rounded-x
 const PRIMARY = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40";
 const INPUT = "min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm";
 const ICON_OVERRIDES = { wordpress_com: "wordpress", google_contacts: "googlecontacts", google_photos: "googlephotos", one_drive: "onedrive", microsoft_teams: "microsoftteams", outlook: "microsoftoutlook" };
+// Instagram's brand is a gradient, not a flat color, so no single ?color=
+// value can render it: the glyph is drawn inline from the simple-icons
+// Instagram path (single path, CC0) filled with the official brand
+// gradient (#FEDA75 -> #FA7E1E -> #D62976 -> #962FBF -> #4F5BD5).
+const INSTAGRAM_ICON_PATH = "M7.03.084c-1.277.06-2.149.264-2.91.563a5.9 5.9 0 0 0-2.124 1.388a5.9 5.9 0 0 0-1.38 2.127C.321 4.926.12 5.8.064 7.076s-.069 1.688-.063 4.947s.021 3.667.083 4.947c.061 1.277.264 2.149.563 2.911c.308.789.72 1.457 1.388 2.123a5.9 5.9 0 0 0 2.129 1.38c.763.295 1.636.496 2.913.552c1.278.056 1.689.069 4.947.063s3.668-.021 4.947-.082c1.28-.06 2.147-.265 2.91-.563a5.9 5.9 0 0 0 2.123-1.388a5.9 5.9 0 0 0 1.38-2.129c.295-.763.496-1.636.551-2.912c.056-1.28.07-1.69.063-4.948c-.006-3.258-.02-3.667-.081-4.947c-.06-1.28-.264-2.148-.564-2.911a5.9 5.9 0 0 0-1.387-2.123a5.9 5.9 0 0 0-2.128-1.38c-.764-.294-1.636-.496-2.914-.55C15.647.009 15.236-.006 11.977 0S8.31.021 7.03.084m.14 21.693c-1.17-.05-1.805-.245-2.228-.408a3.7 3.7 0 0 1-1.382-.895a3.7 3.7 0 0 1-.9-1.378c-.165-.423-.363-1.058-.417-2.228c-.06-1.264-.072-1.644-.08-4.848c-.006-3.204.006-3.583.061-4.848c.05-1.169.246-1.805.408-2.228c.216-.561.477-.96.895-1.382a3.7 3.7 0 0 1 1.379-.9c.423-.165 1.057-.361 2.227-.417c1.265-.06 1.644-.072 4.848-.08c3.203-.006 3.583.006 4.85.062c1.168.05 1.804.244 2.227.408c.56.216.96.475 1.382.895s.681.817.9 1.378c.165.422.362 1.056.417 2.227c.06 1.265.074 1.645.08 4.848c.005 3.203-.006 3.583-.061 4.848c-.051 1.17-.245 1.805-.408 2.23c-.216.56-.477.96-.896 1.38a3.7 3.7 0 0 1-1.378.9c-.422.165-1.058.362-2.226.418c-1.266.06-1.645.072-4.85.079s-3.582-.006-4.848-.06m9.783-16.192a1.44 1.44 0 1 0 1.437-1.442a1.44 1.44 0 0 0-1.437 1.442M5.839 12.012a6.161 6.161 0 1 0 12.323-.024a6.162 6.162 0 0 0-12.323.024M8 12.008A4 4 0 1 1 12.008 16A4 4 0 0 1 8 12.008";
+const INSTAGRAM_GRADIENT_STOPS = Object.freeze(["#FEDA75", "#FA7E1E", "#D62976", "#962FBF", "#4F5BD5"]);
 const TRUSTED_LOGIN_HOSTS = {
   facebook_pages: ["facebook.com"], instagram: ["instagram.com"],
   youtube: ["accounts.google.com"], google: ["accounts.google.com"],
@@ -31,14 +37,43 @@ const SHARING_CHOICES = [
   {value:"off",label:"Don't suggest this platform"}
 ];
 
-function BrandMark({ platform, size = "small" }) {
+function BrandMark({ platform, size = "small", tone = "muted", glow = false }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [platform.id]);
+  // useId contains colons; strip them so the gradient id is a plain fragment.
+  const gradientId = "ig-" + useId().replace(/:/g, "");
   const slug = ICON_OVERRIDES[platform.id] || platform.icon || platform.id;
-  const source = "https://api.iconify.design/simple-icons/" + encodeURIComponent(slug) + ".svg";
+  // Brand color is ALWAYS requested: gating ?color= on tone === "color"
+  // rendered every not-yet-set-up secure platform (Facebook, Instagram,
+  // Pinterest, Twitch) black, because the glyph then fell back to
+  // currentColor. "Unavailable" is conveyed by dimming the chip, never by
+  // removing the brand color.
+  const displayColor = brandIconColor(platformBrandColor(platform));
+  const source = "https://api.iconify.design/simple-icons/" + encodeURIComponent(slug) + ".svg" +
+    "?color=" + encodeURIComponent(displayColor);
   const letters = platform.name.replace(/[^a-zA-Z0-9 ]/g, "").split(/\s+/).filter(Boolean).slice(0,2).map(x => x[0]).join("").toUpperCase() || "?";
-  return <span aria-hidden="true" className={"inline-flex shrink-0 items-center justify-center rounded-2xl border border-border/70 bg-white text-slate-900 shadow-sm " + (size==="large" ? "size-16" : "size-12")} style={{borderBottomColor:platform.accent}}>
-    {failed ? <span className="font-bold">{letters}</span> : <img src={source} alt="" referrerPolicy="no-referrer" loading="lazy" onError={() => setFailed(true)} className={size==="large" ? "size-9 object-contain" : "size-7 object-contain"}/>}
+  const iconSize = size === "large" ? "size-9" : "size-7";
+  // Instagram is the one gradient brand: an inline SVG filled with its
+  // official gradient. Every other platform uses the colored Iconify SVG;
+  // the letters fallback keeps the brand color too.
+  const icon = platform.id === "instagram" && !failed
+    ? <svg viewBox="0 0 24 24" aria-hidden="true" className={iconSize + " shrink-0"}>
+        <defs><linearGradient id={gradientId} x1="0" y1="1" x2="1" y2="0">
+          {INSTAGRAM_GRADIENT_STOPS.map((stop, i) => <stop key={stop} offset={(i / (INSTAGRAM_GRADIENT_STOPS.length - 1)) * 100 + "%"} stopColor={stop}/>)}
+        </linearGradient></defs>
+        <path fill={"url(#" + gradientId + ")"} d={INSTAGRAM_ICON_PATH}/>
+      </svg>
+    : failed
+      ? <span className="font-bold" style={{color: displayColor}}>{letters}</span>
+      : <img src={source} alt="" referrerPolicy="no-referrer" loading="lazy" onError={() => setFailed(true)} className={iconSize + " object-contain"}/>;
+  // .brand-mark-disc (index.css) is a white chip in BOTH themes: the global
+  // dark-mode remap turns plain bg-white surfaces dark, which left
+  // near-black glyphs (X, Threads, GitHub, Notion, TikTok, …) as black
+  // marks on a dark disc. The disc keeps the true brand glyph readable in
+  // dark mode without lightening any brand. Same size in both themes, so
+  // no layout shift; 48px/64px chips keep the 44px touch target.
+  return <span aria-hidden="true" className={"brand-mark-disc inline-flex shrink-0 items-center justify-center rounded-2xl border border-border/70 shadow-sm " + (size==="large" ? "size-16" : "size-12") + (tone === "muted" ? " opacity-60" : "")} style={{borderBottomColor:platform.accent, ...(glow ? connectedGlowStyle(platform) : {})}}>
+    {icon}
   </span>;
 }
 function VerifiedLabel({ row, link }) {
@@ -69,6 +104,7 @@ export default function Connections() {
   const [helpConsent, setHelpConsent] = useState(null);
   const [campaigns, setCampaigns] = useState([]);
   const [providerReady, setProviderReady] = useState({});
+  const [runtimeReady, setRuntimeReady] = useState(null);
   const [loading, setLoading] = useState(true);
   const [recordError, setRecordError] = useState("");
   const [diagnosticError, setDiagnosticError] = useState("");
@@ -90,7 +126,7 @@ export default function Connections() {
     setRecordError("");
     setDiagnosticError("");
     if (!user?.id) {
-      setRecords([]); setLinks([]); setChoices([]); setCampaigns([]); setProviderReady({}); setHelpConsent(null);
+      setRecords([]); setLinks([]); setChoices([]); setCampaigns([]); setProviderReady({}); setRuntimeReady(null); setHelpConsent(null);
       setLoading(false);
       return () => { active = false; };
     }
@@ -107,7 +143,7 @@ export default function Connections() {
           const result=await fetch("/api/oauth/readiness",{headers:{Authorization:"Bearer "+data.session.access_token}});
           const payload=await result.json().catch(()=>({}));
           if (!result.ok || payload.enabled!==true) return {};
-          return payload.providers || {};
+          return payload;
         })(),
         client.rpc("ifund_my_connection_assistance")
       ]);
@@ -118,7 +154,8 @@ export default function Connections() {
       setLinks(extract(1));
       setChoices(extract(2));
       setCampaigns(jobs[3].status==="fulfilled" && Array.isArray(jobs[3].value) ? jobs[3].value : []);
-      setProviderReady(jobs[4].status==="fulfilled" ? jobs[4].value || {} : {});
+      setProviderReady(jobs[4].status==="fulfilled" ? jobs[4].value?.providers || {} : {});
+      setRuntimeReady(jobs[4].status==="fulfilled" && typeof jobs[4].value?.runtime_ready==="boolean" ? jobs[4].value.runtime_ready : null);
       const help=jobs[5].status==="fulfilled" && !jobs[5].value?.error && Array.isArray(jobs[5].value.data)
         ? jobs[5].value.data[0] || null : null;
       setHelpConsent(help);
@@ -136,10 +173,15 @@ export default function Connections() {
   const connected = useMemo(() => records.filter(row=>row.status==="connected" && Boolean(row.verified_at)),[records]);
   const saved = links.find(row=>row.provider===selected.id);
   const account = selectedOAuth ? records.find(row=>matchesStoredConnection(row,selectedOAuth) && row.status!=="disconnected") : null;
-  const canStart = Boolean(selectedOAuth && providerReady[selectedOAuth]===true && user?.id);
+  // Connect needs BOTH the provider credentials AND the OAuth service
+  // runtime: live 2026-11-28, provider readiness was true while every
+  // start failed 503 on the runtime gate. runtimeReady starts unknown
+  // (null) until the readiness load returns; only a known-false blocks.
+  const canStart = Boolean(selectedOAuth && providerReady[selectedOAuth]===true && runtimeReady!==false && user?.id);
   const consent = selectedOAuth ? oauthConsent(selectedOAuth) : null;
   const consentOpen = Boolean(canStart && consentProvider===selectedOAuth && consent);
   const isLinked = Boolean(account?.status==="connected" && account.verified_at);
+  const selectedState = connectionIconState(selected, { connected: isLinked, providerReady });
   const selectedChoice = choices.find(row=>row.provider===selected.id)?.choice || "manual";
   const savedId = saved?.provider || "";
 
@@ -158,9 +200,14 @@ export default function Connections() {
     (category==="all" || p.kind===category) &&
     (!search || (p.name+" "+p.kind).toLowerCase().includes(search.trim().toLowerCase()))
   ),[category,search]);
-  const readyToAdd=CONNECTION_PLATFORMS.filter(p=>
-    p.kind!=="app" || (OAUTH_PLATFORM_IDS[p.id] && providerReady[OAUTH_PLATFORM_IDS[p.id]]===true)
-  ).length;
+  // "Available to add" counts exactly the platforms whose tile says
+  // available — the same state the grid computes per tile — so the stat
+  // can never disagree with the tile underneath it.
+  const readyToAdd=CONNECTION_PLATFORMS.filter(p=>{
+    const verified=records.some(row=>row.status==="connected" && row.verified_at &&
+      matchesStoredConnection(row,OAUTH_PLATFORM_IDS[p.id]));
+    return connectionIconState(p,{connected:verified,providerReady})==="available";
+  }).length;
 
   function choosePlatform(platform) {
     setParams({connect:platform.id});
@@ -191,7 +238,7 @@ export default function Connections() {
         method:"POST", headers:{Authorization:"Bearer "+data.session.access_token}
       });
       const payload = await response.json().catch(()=>({}));
-      if (!response.ok) throw new Error("Please try connecting again from your iFund account.");
+      if (!response.ok) throw new Error(typeof payload?.error === "string" && payload.error ? payload.error : "Please try connecting again from your iFund account.");
       if (operation==="start") {
         if (!hostIsTrusted(selectedOAuth,payload.authorization_url)) throw new Error("The sign-in page could not be verified. Try connecting again.");
         window.location.assign(payload.authorization_url); redirect=true;
@@ -266,12 +313,15 @@ export default function Connections() {
     ...links.map(row=>({id:"public-"+row.provider,created_at:row.updated_at,text:(selectedConnectionPlatform(row.provider)?.name||"A platform")+" public page was saved or updated."}))
   ].filter(item=>item.created_at).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,8);
 
-  return <main className="mx-auto max-w-6xl space-y-7 px-4 py-8 sm:px-6 sm:py-10">
+  // Bottom padding clears the fixed Account / Ask IFund pills (mobile pill
+  // zone is ~130px tall, desktop ~80px) so content scrolled to the end of
+  // the page is never hidden under them.
+  return <main className="mx-auto max-w-6xl space-y-7 px-4 pb-36 pt-8 sm:px-6 sm:pt-10 md:pb-28">
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div className="space-y-2">
         <p className="text-xs font-semibold uppercase tracking-[0.17em] text-cyan-600 dark:text-cyan-300">Your accounts</p>
         <h1 className="font-display text-3xl font-bold">Connections</h1>
-        <p className="max-w-2xl text-sm text-muted-foreground">Keep the fundraising pages, social profiles, and accounts you use together. Select a platform to see the steps for that account.</p>
+        <p className="max-w-2xl text-sm text-muted-foreground">Your fundraising pages and accounts, together. Pick a platform for its steps.</p>
       </div>
       <Link to="/profile" className={BUTTON}>Back to profile</Link>
     </header>
@@ -285,18 +335,20 @@ export default function Connections() {
         <Link to="/subscriptions#campaign-email" className={PRIMARY}>Manage email option</Link>
       </div>
     </section>
-    <section className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Connection overview">
-      <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Actively connected</p><p className="mt-1 text-3xl font-bold tabular-nums">{connected.length}</p></div>
-      <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Available to add</p><p className="mt-1 text-3xl font-bold tabular-nums">{readyToAdd}</p></div>
-      <div className="col-span-2 rounded-2xl border border-border bg-card p-4 sm:col-span-1"><p className="text-xs text-muted-foreground">Saved public pages</p><p className="mt-1 text-3xl font-bold tabular-nums">{links.length}</p></div>
+    <section className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3" aria-label="Connection overview">
+      <div className="min-w-0 rounded-2xl border border-border bg-card p-4"><p className="break-words text-xs text-muted-foreground">Actively connected</p><p className="mt-1 text-3xl font-bold tabular-nums">{connected.length}</p></div>
+      <div className="min-w-0 rounded-2xl border border-border bg-card p-4"><p className="break-words text-xs text-muted-foreground">Available to add</p><p className="mt-1 text-3xl font-bold tabular-nums">{readyToAdd}</p></div>
+      <div className="min-w-0 rounded-2xl border border-border bg-card p-4"><p className="break-words text-xs text-muted-foreground">Saved public pages</p><p className="mt-1 text-3xl font-bold tabular-nums">{links.length}</p></div>
     </section>
 
     {knownConnections.length>0 && <section className="space-y-2" aria-label="Active connected platforms">
       <h2 className="text-lg font-semibold">Your connected accounts</h2>
       <div className="flex flex-wrap gap-2">
         {knownConnections.map(({provider,row})=><button key={row.id} type="button" onClick={()=>choosePlatform(provider)}
+          data-connection-state="connected" aria-label={provider.name+" — Securely connected"}
+          style={connectedGlowStyle(provider)}
           className="inline-flex min-h-12 items-center gap-2 rounded-2xl border border-emerald-500/30 bg-card px-3 text-sm font-semibold hover:border-primary">
-          <BrandMark platform={provider}/><span>{provider.name}</span><CheckCircle2 size={16} className="text-emerald-600"/>
+          <BrandMark platform={provider} tone="color"/><span>{provider.name}</span><CheckCircle2 size={16} className="text-emerald-600"/>
         </button>)}
       </div>
     </section>}
@@ -317,17 +369,30 @@ export default function Connections() {
         <input type="search" aria-label="Search platforms" className={INPUT+" pl-10"} value={search}
           onChange={event=>setSearch(event.target.value)} placeholder="Find a platform…"/>
       </label>
-      <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 md:grid-cols-7 lg:grid-cols-8" aria-label="Platform icons">
+      {/* The grid sizes itself to its container, not the viewport: with the
+        agent advisory panel open the main column narrows to ~400px while the
+        viewport is still md/lg, so viewport breakpoints kept 7-8 columns and
+        squeezed tiles to ~55px with labels overflowing into neighbours.
+        auto-fill/minmax(112px,1fr) keeps every tile at least 112px wide at any
+        container width — wide enough for the longest single-word platform
+        name ("WordPress.com", 13 chars at text-xs) to fit on one line — and
+        overflow-hidden + break-normal guarantees a label can never spill
+        into the next tile or break mid-word. */}
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-3" aria-label="Platform icons">
         {tiles.map(platform=>{
           const active=selected.id===platform.id;
           const savedLink=links.some(link=>link.provider===platform.id);
           const verified=records.some(row=>row.status==="connected" && row.verified_at &&
             matchesStoredConnection(row,OAUTH_PLATFORM_IDS[platform.id]));
+          const state=connectionIconState(platform,{connected:verified,providerReady});
+          const stateLabel=state==="connected"?"Securely connected":state==="available"?"Available to connect":"Secure sign-in not set up yet";
           return <button type="button" key={platform.id} aria-pressed={active} aria-controls="connection-details"
-            onClick={()=>choosePlatform(platform)} title={"View "+platform.name+" connection steps"}
-            className={"relative flex min-h-28 flex-col items-center justify-start gap-2 rounded-2xl border bg-card px-2 py-3 text-center text-xs font-semibold leading-tight hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary "+(active?"border-primary ring-2 ring-primary/30":"border-border")}>
-            <BrandMark platform={platform}/>
-            <span className="break-words">{platform.name}</span>
+            aria-label={platform.name+" — "+stateLabel} data-connection-state={state}
+            onClick={()=>choosePlatform(platform)} title={"View "+platform.name+" connection steps"+(state==="unavailable"?" — secure sign-in is not set up yet":"")}
+            style={state==="connected"?connectedGlowStyle(platform):undefined}
+            className={"relative flex min-h-28 min-w-0 flex-col items-center justify-start gap-2 overflow-hidden rounded-2xl border bg-card px-2 py-3 text-center text-xs font-semibold leading-tight hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary "+(active?"border-primary ring-2 ring-primary/30":state==="connected"?"border-emerald-500/50":"border-border")}>
+            <BrandMark platform={platform} tone={state==="unavailable"?"muted":"color"}/>
+            <span title={platform.name} className="w-full min-w-0 break-normal">{platform.name}</span>
             {(verified||savedLink)&&<span className={"absolute right-1 top-1 size-2.5 rounded-full "+(verified?"bg-emerald-500":"bg-cyan-500")} aria-label={verified?"Securely connected":"Saved page link"}/>}
           </button>;
         })}
@@ -337,7 +402,7 @@ export default function Connections() {
 
     <section id="connection-details" className="space-y-5 rounded-3xl border border-border bg-card p-5 sm:p-7" aria-label={selected.name+" connection instructions"}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-center gap-4"><BrandMark platform={selected} size="large"/><div><h2 className="text-2xl font-bold">{selected.name}</h2><p className="text-sm text-muted-foreground">{selected.kind==="crowdfunding"?"Fundraising page":selected.kind==="social"?"Social profile":"Account connection"}</p></div></div>
+        <div className="flex items-center gap-4"><BrandMark platform={selected} size="large" tone={selectedState==="unavailable"?"muted":"color"} glow={selectedState==="connected"}/><div><h2 className="text-2xl font-bold">{selected.name}</h2><p className="text-sm text-muted-foreground">{selected.kind==="crowdfunding"?"Fundraising page":selected.kind==="social"?"Social profile":"Account connection"}</p></div></div>
         <VerifiedLabel row={account} link={saved}/>
       </div>
       <p className="max-w-3xl text-sm text-muted-foreground">
@@ -383,7 +448,7 @@ export default function Connections() {
         </div>
       </div>}
       {selectedOAuth && !loading && !canStart && <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-900 dark:text-amber-200">
-        Secure sign-in for {selected.name} isn&apos;t set up yet. IFund still needs to register its {selected.name} app and connect it here. You can still save a public page link or open the official site.
+        {!user ? <>Sign in to connect {selected.name} securely. You can still save a public page link or open the official site.</> : <>Secure sign-in for {selected.name} isn&apos;t set up yet. IFund still needs to register its {selected.name} app and connect it here. You can still save a public page link or open the official site.</>}
       </p>}
       {isLinked && <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 text-sm">
         Your {selected.name} account is securely connected. Review each share before posting outside iFund.
@@ -448,6 +513,7 @@ export default function Connections() {
         <div className="mt-3 space-y-2 break-words">
           <p>Provider ID: {selectedOAuth || selected.id}</p>
           <p>Secure sign-in ready: {selectedOAuth?String(providerReady[selectedOAuth]===true):"not applicable"}</p>
+          <p>Connection service ready: {runtimeReady===null?"unknown":String(runtimeReady)} (Admin &gt; Integrations names the exact runtime item when this is false)</p>
           <p>Provider grant: {account?.status || "no stored record"}</p>
           <p>LINK publishing check: {connectionCapabilityReadiness({record:account,authorizationEnabled:canStart}).reason}</p>
           {diagnosticError && <p>Read errors: {diagnosticError}</p>}
@@ -483,7 +549,7 @@ export default function Connections() {
     {recordError && <div role="alert" className="rounded-xl border border-amber-500/30 p-4 text-sm">{recordError}</div>}
     {loading && <div role="status" className="flex items-center gap-2 text-sm"><Loader2 size={16} className="animate-spin"/>Updating your connections…</div>}
     {sessionStatus==="signed-out" && <div className="rounded-2xl border border-border p-4 text-sm">
-      <p>Explore the platforms above. Sign in when you're ready to save your account links and sharing preferences.</p>
+      <p>Sign in to save links + sharing preferences.</p>
       <Link className="mt-2 inline-flex min-h-11 items-center text-primary underline" to="/login?returnTo=%2Fconnections">Sign in to iFund</Link>
     </div>}
     <section className="flex flex-wrap gap-3 border-t border-border pt-5 text-sm">
