@@ -50,7 +50,7 @@ export default function PromptComposer({
           if ((event.metaKey || event.ctrlKey) && event.key === "Enter") submit(event);
         }}
         placeholder={placeholder}
-        className={`mt-2 w-full resize-y rounded-xl border px-4 py-3 text-base ${dark ? "border-white/20 bg-slate-900 text-white placeholder-slate-300" : "border-input bg-background text-foreground placeholder:text-muted-foreground"} min-h-[104px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400`}
+        className={`mt-2 w-full resize-y rounded-xl border px-4 py-3 text-base ${dark ? "border-white/20 bg-slate-900 text-white placeholder:text-slate-200 [-webkit-text-fill-color:#ffffff]" : "border-input bg-background text-foreground placeholder:text-muted-foreground"} min-h-[104px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400`}
       />
       {examples.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-2" aria-label="Example prompts">

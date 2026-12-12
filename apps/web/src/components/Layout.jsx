@@ -138,6 +138,7 @@ export default function Layout() {
   // described accurately on the destination page.
   const hasAiAgents = true;
   const { pathname, search } = useLocation();
+  const title = pageTitle(pathname, search);
   // Document title is set centrally in App.jsx (RouteTitle) for every
   // route — including standalone pages outside this Layout — on every
   // location change, so Back/Forward and tab switches never leave a

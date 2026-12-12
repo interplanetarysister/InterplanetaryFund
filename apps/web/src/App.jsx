@@ -356,6 +356,13 @@ function App() {
     window.addEventListener("ifund-theme-changed", apply);
     return () => { mq.removeEventListener("change", apply); window.removeEventListener("ifund-theme-changed", apply); };
   }, []);
-  return <ErrorBoundary><Router><RouteTitle /><ScrollToTop /><GlobalAgentCompanion><AppRoutes /></GlobalAgentCompanion></Router></ErrorBoundary>;
+  return <Router><RoutedApp /></Router>;
+}
+
+// Outer shell boundary, reset on every route change so a crash on one page
+// never sticks after Back/navigation (2026-12-12 Layout title crash).
+function RoutedApp() {
+  const location = useLocation();
+  return <ErrorBoundary resetKey={location.pathname}><RouteTitle /><ScrollToTop /><GlobalAgentCompanion><AppRoutes /></GlobalAgentCompanion></ErrorBoundary>;
 }
 export default App;

@@ -16,6 +16,16 @@ export default class ErrorBoundary extends React.Component {
     console.error("Route render error:", error, info);
   }
 
+  componentDidUpdate(prevProps) {
+    // A crash on one route must not stick after Back/navigation to another:
+    // when the reset key (pathname) changes, clear the error and render the
+    // new route. Without this the outer shell boundary kept showing the
+    // error card even after returning Home (2026-12-12).
+    if (this.state.error && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ error: null });
+    }
+  }
+
   reset = () => {
     if (isAssetLoadFailure(this.state.error)) {
       // Failed lazy imports are cached by React.lazy. A boundary state reset
