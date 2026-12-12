@@ -21,7 +21,7 @@ test("guests are sent to the login screen for creation; member drafts stay local
   const creator = read("../src/pages/CreateCampaign.jsx");
   assert.doesNotMatch(creator, /ownerId \|\| draftId \? <MemberAccess>/);
   assert.match(creator, /return <MemberAccess><CampaignEntry/);
-  assert.match(creator, /rememberBrowserCampaign\(sessionStorage, ownerId, form,/);
+  assert.match(creator, /rememberBrowserCampaign\(sessionStorage, ownerId, \{ \.\.\.form, support_types: supportTypes, template_style: previewStyle, template_params: templateParamsValue \},/);
   assert.match(creator, /forgetBrowserCampaign\(sessionStorage, ownerId\)/);
   assert.match(creator, /<CampaignComposer key=\{\(draftId \|\| "new"\) \+ ":" \+ \(ownerId \|\| "guest"\)/);
   assert.match(creator, /rememberBrowserCampaign\(sessionStorage, null, activeForm,/);

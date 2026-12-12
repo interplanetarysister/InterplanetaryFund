@@ -184,7 +184,7 @@ export default function MemberAccess({ children }) {
     <main className="mx-auto max-w-2xl space-y-5 px-5 py-10">
       <h1 className="text-3xl font-semibold">Review the member agreement</h1>
       <p>
-        Before accessing private fundraising tools, please review the current
+        Before using private fundraising tools, review the current
         legal documents. Agreement is voluntary and never automatic.
       </p>
       <div className="flex flex-wrap gap-4">

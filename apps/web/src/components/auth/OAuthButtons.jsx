@@ -26,7 +26,7 @@ export default function OAuthButtons({ returnTo, onError, onBeforeStart, disable
   if (native && !nativeOAuthAllowed) return (
     <p className="mt-5 text-sm text-slate-300" role="status">
       Social sign-in is available on the IFund website. In this app, use your email
-      and password to access the same account and live campaigns.
+      and password to access the same account and campaigns.
     </p>
   );
   if (providers.length === 0) return null;

@@ -22,6 +22,8 @@ function fixture(options = {}) {
         { id: uid, email_confirmed_at: '2026-11-16', is_anonymous: false }, { status: options.authStatus || 200 });
       if (url.pathname === '/rest/v1/ifund_profiles') return Response.json(options.profiles ||
         [{ id: uid, account_status: 'active', account_deletion_pending: false }]);
+      if (url.pathname === '/rest/v1/rpc/ifund_current_user_is_verified_admin')
+        return Response.json(options.admin === true);
       if (url.pathname === '/rest/v1/rpc/ifund_device_rate_limit') {
         const input = JSON.parse(init.body);
         if (options.quotaThrows) throw new Error('secret database diagnostic');
@@ -45,7 +47,7 @@ test('authenticated city lookup rounds a verified city centre without writing ca
   assert.deepEqual(await result.json(), { lat: 51.5, lng: -0.1, display: 'London', approximate: true,
     provider: 'openstreetmap_nominatim', attribution: '© OpenStreetMap contributors' });
   assert.equal(result.headers.get('cache-control'), 'no-store');
-  assert.equal(f.calls.length, 5);
+  assert.equal(f.calls.length, 6);
   assert.ok(f.calls.every(c => c.init.redirect === 'error' && c.init.signal));
   assert.equal(f.calls[1].url.searchParams.get('id'), 'eq.' + uid);
   assert.equal(f.calls[1].url.searchParams.get('select'), 'id,account_status,account_deletion_pending');
@@ -61,7 +63,7 @@ test('provider receives a fixed city-only query, identifying user agent and no m
   assert.equal(init.headers.Authorization, undefined);
   assert.equal(init.headers.apikey, undefined);
   assert.match(init.headers['User-Agent'], /InterplanetaryFund.*https:\/\/interplanetaryfund.com\/contact/);
-  for (const call of f.calls.slice(2, 4)) {
+  for (const call of f.calls.slice(3, 5)) {
     assert.equal(call.init.headers.apikey, env.SUPABASE_SECRET_KEY);
     assert.equal(call.init.headers.Authorization, undefined, 'opaque secret API keys are not bearer JWTs');
     assert.match(JSON.parse(call.init.body).p_bucket_hash, /^[0-9a-f]{64}$/);

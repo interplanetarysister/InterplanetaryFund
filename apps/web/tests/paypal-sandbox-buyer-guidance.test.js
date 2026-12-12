@@ -8,7 +8,7 @@ const gateway=readFileSync(new URL("../functions/api/paypal/sandbox/[[path]].js"
 test("sandbox demo clearly distinguishes buyer from receiving merchant",()=>{
   assert.match(demo,/Personal sandbox buyer/);
   assert.match(demo,/Business sandbox merchant/);
-  assert.match(demo,/account is associated with the merchant/);
+  assert.match(demo,/account is linked to the merchant/);
   assert.match(demo,/developer\.paypal\.com\/sandbox-testing\/accounts/);
   assert.match(demo,/same browser session/);
   assert.match(demo,/https:\/\/www\.sandbox\.paypal\.com/);
@@ -28,7 +28,7 @@ test("judge entrypoints keep PayPal sandbox and live checkout separate",()=>{
   assert.match(demo,/feature-paypal-sandbox-secur\.interplanetaryfund-migration\.pages\.dev\/hackathon/);
   assert.match(demo,/https:\/\/interplanetaryfund\.com\/discover/);
   assert.match(demo,/Sandbox payments use test buyer credentials and never create real donations/);
-  assert.match(demo,/Live campaign checkout uses real money and is available only when/);
+  assert.match(demo,/Live checkout uses real money, and only when/);
   assert.match(demo,/sandboxHost &&/);
   assert.doesNotMatch(demo,/sandbox\.paypal\.com\/sdk\/js/);
 });

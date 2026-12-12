@@ -8,7 +8,9 @@ import MemberAgentChat from "@/components/agents/MemberAgentChat";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { agentFromParam } from "@/lib/agentsPage.mjs";
 
-const AGENT_ORDER = ["nexus","story","polaris","orbit","echo","pulse","forge","link","discover"];
+import { CHAT_AGENT_IDS } from "@/lib/agentRoster.mjs";
+
+const AGENT_ORDER = CHAT_AGENT_IDS;
 
 /**
  * Agent messaging, not user mail, CRM outreach, email, or social DMs.

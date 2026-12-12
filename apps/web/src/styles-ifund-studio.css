@@ -200,7 +200,11 @@ body {
     radial-gradient(40rem 25rem at 100% 0%, rgb(85 102 211 / .07), transparent),
     hsl(var(--background));
 }
-.ifund-auth {
+/* Two-class selector: .ifund-public (styles/ifund-next-cosmic.css, imported
+   after index.css) otherwise wins at equal specificity and paints this dark
+   island light pastel in light mode — white wordmark/help text was 1.01:1 /
+   1.37:1 there (404, login, reset). The auth island stays dark both themes. */
+.ifund-public.ifund-auth, .ifund-auth {
   background:
     radial-gradient(54rem 33rem at 50% -12%, rgb(61 129 202 / .20), transparent 65%),
     radial-gradient(42rem 27rem at -10% 80%, rgb(142 108 210 / .13), transparent 68%),
@@ -239,7 +243,7 @@ body {
 @media (max-width: 767px) {
   .ifund-workspace-bar { min-height: 63px; }
   .ifund-experience :where(h1) { line-height: 1.12; }
-  .ifund-shell [data-page-scroll] { padding-bottom: calc(5.4rem + env(safe-area-inset-bottom)); }
+  .ifund-shell [data-page-scroll] { padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
 }
 @media print {
   .ifund-sidebar,.ifund-mobile-header,.ifund-mobile-nav,.ifund-workspace-bar { display: none !important; }
@@ -291,8 +295,9 @@ body {
   background: linear-gradient(100deg, rgb(91 185 236 / .17), rgb(117 106 241 / .1));
   border-color: rgb(126 202 254 / .18);
 }
+/* #52647E on the light sidebar (#EDF3F8) = 5.39:1; #64748B was 4.25:1 at 10px. */
 .ifund-sidebar .ifund-nav-section-title, .ifund-sidebar .text-slate-400,
-.ifund-sidebar .text-slate-500 { color: #64748b !important; }
+.ifund-sidebar .text-slate-500 { color: #52647e !important; }
 .dark .ifund-sidebar .ifund-nav-section-title, .dark .ifund-sidebar .text-slate-400,
 .dark .ifund-sidebar .text-slate-500 { color: #a9b8cd !important; }
 .ifund-sidebar .text-slate-100, .ifund-sidebar .ifund-brand-title { color: #172035 !important; }
@@ -591,4 +596,83 @@ body {
 }
 @media print {
   .ifund-shell [data-page-scroll], .ifund-public:not(.ifund-auth) { background-image: none !important; }
+}
+
+/* --- Collapsible-everything + colorful media maker (2026-12-12) --- */
+.ifund-collapsible { position: relative; overflow: hidden; transition: box-shadow .25s ease, border-color .25s ease; }
+.ifund-collapsible::before {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 5px;
+  background: linear-gradient(180deg, var(--ifund-accent-a, #06b6d4), var(--ifund-accent-b, #8b5cf6));
+}
+.ifund-collapsible:hover { box-shadow: 0 14px 36px rgb(15 23 42 / .12); }
+.ifund-accent-cyan { --ifund-accent-a: #06b6d4; --ifund-accent-b: #3b82f6; }
+.ifund-accent-violet { --ifund-accent-a: #8b5cf6; --ifund-accent-b: #d946ef; }
+.ifund-accent-fuchsia { --ifund-accent-a: #d946ef; --ifund-accent-b: #f43f5e; }
+.ifund-accent-amber { --ifund-accent-a: #f59e0b; --ifund-accent-b: #f43f5e; }
+.ifund-accent-emerald { --ifund-accent-a: #10b981; --ifund-accent-b: #06b6d4; }
+.ifund-accent-rose { --ifund-accent-a: #f43f5e; --ifund-accent-b: #f59e0b; }
+.ifund-collapsible-dot {
+  width: 14px; height: 14px; border-radius: 999px; flex: none;
+  background: radial-gradient(circle at 35% 35%, #fff 0 18%, transparent 19%),
+    linear-gradient(135deg, var(--ifund-accent-a, #06b6d4), var(--ifund-accent-b, #8b5cf6));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ifund-accent-a, #06b6d4) 18%, transparent);
+}
+.ifund-collapsible-toggle { background: transparent; border: 0; cursor: pointer; color: inherit; }
+.ifund-collapsible-toggle:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--ifund-accent-a, #06b6d4) 9%, transparent), transparent 65%); }
+.ifund-collapsible-toggle:focus-visible { outline: 3px solid var(--ifund-accent-a, #06b6d4); outline-offset: -3px; }
+.ifund-collapsible-chevron { transition: transform .25s ease; color: var(--ifund-accent-a, #06b6d4); }
+.ifund-collapsible-panel { animation: ifund-collapse-in .28s ease; }
+@keyframes ifund-collapse-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+/* Colorful studio header + per-tab accents */
+.ifund-studio-hero {
+  border-radius: 1.25rem; padding: 1.25rem 1.5rem; color: #f8fafc;
+  background:
+    radial-gradient(38rem 14rem at 8% -20%, rgb(217 70 239 / .45), transparent 60%),
+    radial-gradient(34rem 16rem at 95% 0%, rgb(6 182 212 / .5), transparent 60%),
+    radial-gradient(26rem 12rem at 55% 130%, rgb(245 158 11 / .35), transparent 60%),
+    linear-gradient(135deg, #0b1230, #1e1b4b 55%, #0f172a);
+  box-shadow: 0 20px 45px rgb(15 23 42 / .28);
+}
+.ifund-studio-hero .text-muted-foreground { color: #cbd5e1; }
+.ifund-studio-tab { position: relative; overflow: hidden; }
+.ifund-studio-tab::after {
+  content: ""; position: absolute; inset: auto 0 0 0; height: 4px;
+  background: linear-gradient(90deg, var(--ifund-accent-a, #06b6d4), var(--ifund-accent-b, #8b5cf6));
+  opacity: .35; transition: opacity .2s ease;
+}
+.ifund-studio-tab:hover::after, .ifund-studio-tab[aria-selected="true"]::after { opacity: 1; }
+.ifund-studio-tab[aria-selected="true"] {
+  background: linear-gradient(120deg, var(--ifund-accent-a, #06b6d4), var(--ifund-accent-b, #8b5cf6));
+  color: #fff; border-color: transparent;
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--ifund-accent-a, #06b6d4) 40%, transparent);
+}
+
+/* Generated-video sound: gradient frame + visualizer well */
+.ifund-video-sound-frame {
+  border-radius: 1rem; padding: 3px;
+  background: linear-gradient(120deg, #06b6d4, #8b5cf6, #d946ef, #f59e0b);
+}
+.ifund-audio-visualizer {
+  margin-top: .75rem; border-radius: .9rem; padding: .75rem .9rem .6rem;
+  background:
+    radial-gradient(24rem 8rem at 10% 0%, rgb(139 92 246 / .28), transparent 60%),
+    radial-gradient(24rem 8rem at 90% 100%, rgb(6 182 212 / .25), transparent 60%),
+    #0b1230;
+}
+.ifund-audio-visualizer .text-muted-foreground { color: #cbd5e1; }
+.ifund-sound-pill {
+  display: inline-flex; align-items: center; gap: .45rem; border-radius: 999px;
+  padding: .3rem .8rem; font-size: .75rem; font-weight: 700; color: #fff;
+  background: linear-gradient(120deg, #0891b2, #7c3aed, #c026d3);
+}
+.ifund-sound-pill::before { content: ""; width: 8px; height: 8px; border-radius: 999px; background: #fde68a; }
+
+/* Campaign card titles: never pale-on-white in light theme, never dark-on-night */
+.ifund-card-title { color: hsl(var(--foreground)); }
+html:not(.dark) .ifund-night-card .ifund-card-title { color: #f7f3ec; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ifund-collapsible, .ifund-collapsible-chevron, .ifund-studio-tab::after { transition: none !important; }
+  .ifund-collapsible-panel { animation: none !important; }
 }

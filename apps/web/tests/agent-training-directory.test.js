@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { TRAINING_ROLES, TRAINING_ROUTE_RULES, recommendAgent, proposedSpecialistHandoff, TEAM_CONTEXT_POLICY } from "../src/lib/agentTrainingDirectory.mjs";
 
-test("all nine specialists have distinct lessons and explicit consultation contacts", () => {
-  assert.equal(Object.keys(TRAINING_ROLES).length, 9);
+test("all ten chat agents have distinct lessons and explicit consultation contacts", () => {
+  assert.equal(Object.keys(TRAINING_ROLES).length, 10);
   for (const [id, role] of Object.entries(TRAINING_ROLES)) {
     assert.ok(role.skill.length > 12, id);
     assert.ok(role.lesson.length > 25, id);

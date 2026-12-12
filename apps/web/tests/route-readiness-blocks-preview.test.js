@@ -9,7 +9,7 @@ const webPath = name => new URL("../" + name, import.meta.url);
 const acceptance = JSON.parse(readFileSync(webPath("ci/route-acceptance.json"), "utf8"));
 
 test("all declared routes have a single source acceptance entry with explicit evidence", () => {
-  assert.equal(acceptance.schema_version, 1);
+  assert.equal(acceptance.schema_version, 2);
   const seen = new Set();
   for (const record of acceptance.routes) {
     assert.equal(typeof record.route, "string");

@@ -93,7 +93,7 @@ export default function PrivateMediaLibrary({onOpenMedia}){
  }
  async function deleteAll(){
   if(!rows.length||!verified||busy||loading)return;
-  if(!window.confirm("Delete ALL "+rows.length+" saved iFund cloud media files from this account? This permanently removes stored image, audio, and video objects, and cannot be undone."))return;
+  if(!window.confirm("Delete ALL "+rows.length+" saved iFund cloud media files from this account? This permanently removes stored image, audio, and video objects. It cannot be undone."))return;
   await run("delete-all",()=>deleteAllMyMedia(authClient()));
  }
  async function scan(){
@@ -110,8 +110,8 @@ export default function PrivateMediaLibrary({onOpenMedia}){
   <div className="space-y-2">
    <h2 className="text-xl font-semibold">Saved media</h2>
    <p className="text-sm text-muted-foreground">
-    Upload images, audio and video into your own private iFund library. Files are accessible from your account on other devices,
-    but are not public posts or campaign images until you choose to publish separately.
+    Upload images, audio, and video to your own private iFund library. Files are accessible from your account on other devices,
+    but are not public posts or campaign images until you choose to publish them.
     Images: 5 MB; audio: 16 MB; video: 40 MB. Maximum 50 files or 256 MB total per account.
    </p>
   </div>
@@ -129,7 +129,7 @@ export default function PrivateMediaLibrary({onOpenMedia}){
   {message&&<p role="status" className="text-sm">{message}</p>}
   {verified&&<p className="text-sm text-muted-foreground">{rows.length}/50 files · {(rows.reduce((sum,row)=>sum+row.file_size,0)/1048576).toFixed(1)}/256 MB used</p>}
   {verified&&rows.length>0&&<button type="button" disabled={!!busy||loading} className={button} onClick={()=>void deleteAll()}>Delete all saved cloud media</button>}
-  {verified&&!rows.length&&!loading&&<p className="rounded-xl border border-dashed border-border p-4 text-sm">No saved cloud media yet. Upload an image, audio recording, or video to get started.</p>}
+  {verified&&!rows.length&&!loading&&<p className="rounded-xl border border-dashed border-border p-4 text-sm">No saved cloud media yet. Upload an image, audio recording, or video to start.</p>}
   {verified&&rows.length>0&&<ul className="space-y-2">
    {rows.map(item=><li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3" key={item.id}>
     <div className="min-w-0">
@@ -147,7 +147,7 @@ export default function PrivateMediaLibrary({onOpenMedia}){
   </ul>}
   {verified&&<details className="rounded-xl border border-border p-3">
    <summary className="cursor-pointer font-medium">Recover storage from incomplete uploads</summary>
-   <p className="my-2 text-xs text-muted-foreground">Scan your own private files for uploads older than 24 hours with no saved media record. Registered files are never removed by this cleanup.</p>
+   <p className="my-2 text-xs text-muted-foreground">Scan your private files for uploads older than 24 hours with no saved media record. Registered files are never removed by this cleanup.</p>
    <button type="button" className={button} disabled={!!busy||loading} onClick={()=>void scan()}>Find abandoned uploads</button>
    {orphans.length>0&&<ul className="mt-3 space-y-2">{orphans.map(item=><li key={item.path} className="flex flex-wrap items-center justify-between gap-2">
     <span className="break-all text-sm">{item.name}</span>

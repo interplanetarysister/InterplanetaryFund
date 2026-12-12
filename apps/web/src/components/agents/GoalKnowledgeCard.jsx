@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { AgentIdentityIcon } from "@/components/agents/AgentIdentityIcon";
+import { plural } from "@/lib/plural.mjs";
 
 const AREA_LABELS = {
   fastest_path: "Fastest path",
@@ -52,7 +53,7 @@ export default function GoalKnowledgeCard({ goalKnowledge }) {
       </div>
       <p className="mt-1 text-sm text-muted-foreground">
         Research plan prepared for your kind of goal. The team gets about{" "}
-        {goalKnowledge.estimated_minutes || 2} minutes to research the fastest and easiest paths and the
+        {plural(goalKnowledge.estimated_minutes || 2, "minute")} to research the fastest and easiest paths and the
         best practices for this category, then every agent you talk to works from what it finds
         {goalKnowledge.context_saved ? " — it's saved to your team context" : ""}. Nothing has been
         published or sent.

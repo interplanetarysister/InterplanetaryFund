@@ -40,9 +40,7 @@ test("donate tabs are exactly Donate / Invest, deep-linked by ?tab=", () => {
   }
   assert.match(page, /role="tablist"/);
   assert.match(page, /aria-label="Donate and invest sections"/);
-  assert.match(page, /useSearchParams\(\)/);
-  assert.match(page, /params\.get\("tab"\)/);
-  assert.match(page, /nextParams\.set\("tab", ?tabFromParam\(next\)\)/);
+  assert.match(page, /useEnumParam\(\{ param: "tab", allowed: DONATE_TABS, fallback: "donate" \}\)/); // B4 shared URL-state
 });
 
 test("campaign vs platform-support routing never fabricates a campaign id", () => {
@@ -136,7 +134,7 @@ test("Notifications Mail tab links to /mail and never renders Mail inline", () =
   assert.match(page, /params\.get\("tab"\)==="mail"\?"mail":"notifications"/);
   assert.ok(page.includes('id="notifications-panel-mail"'), "missing Mail panel");
   assert.ok(page.includes('id="notifications-panel-notifications"'), "missing Notifications panel");
-  assert.match(page, /Notifications summarize activity\. Mail handles correspondence/);
+  assert.match(page, /Notifications summarize activity\. Mail is where you read messages/); // B7 honest reply copy
   assert.match(page, /to="\/mail"/);
   assert.match(page, /Open Mail/);
   assert.doesNotMatch(page, /import Inbox|from "\.\/Inbox"|<Inbox/);
@@ -201,8 +199,7 @@ test("routes, titles, navigation and acceptance entries wire /donate in", () => 
   assert.match(app, /const Donate = lazy\(\(\) => import\("\.\/pages\/Donate"\)\);/);
   assert.match(app, /<Route path="\/donate" element=\{<Donate \/>} \/>/);
   assert.doesNotMatch(app, /<Route path="\/checkout"/);
-  const layout = read("src/components/Layout.jsx");
-  assert.match(layout, /"\/donate": "Donate \/ Checkout"/);
+  assert.match(read("src/lib/pageMeta.mjs"), /"\/donate": "Donate \/ Checkout"/); // B2 titles in pageMeta
   const acceptance = JSON.parse(read("ci/route-acceptance.json"));
   const byRoute = new Map(acceptance.routes.map((entry) => [entry.route, entry]));
   assert.equal(byRoute.get("/donate").role, "public");

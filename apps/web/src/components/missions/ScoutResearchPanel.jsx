@@ -25,7 +25,7 @@ export default function ScoutResearchPanel(){
  return <section className="space-y-4 rounded-3xl border border-border bg-card p-5 sm:p-7" aria-label="SCOUT official opportunity feed search">
   <div className="flex items-start gap-3"><Radar className="mt-1 shrink-0 text-cyan-600" size={24}/><div>
     <h3 className="text-xl font-bold">Search official opportunity notices</h3>
-    <p className="mt-1 text-sm text-muted-foreground">SCOUT checks public grants feeds from Grants.gov by agency and category. Results are unreviewed announcements, not approved sponsor tasks, confirmed awards, or personal eligibility.</p>
+    <p className="mt-1 text-sm text-muted-foreground">SCOUT checks public Grants.gov feeds by agency and category. Results are unreviewed announcements — not approved sponsor tasks, confirmed awards, or personal eligibility.</p>
   </div></div>
   <form onSubmit={search} className="flex flex-col gap-2 sm:flex-row">
    <label className="sr-only" htmlFor="scout-keywords">Search words</label>
@@ -37,7 +37,7 @@ export default function ScoutResearchPanel(){
   </form>
   {state.error&&<p role="alert" className="text-sm text-muted-foreground">{state.error} <span>Official sources can also be browsed directly from the opportunity directory.</span></p>}
   {state.phase==="ready"&&<>
-    <p role="status" className="text-sm text-muted-foreground">{state.leads.length} unreviewed source notices matched. Verify deadlines, access and eligibility with the originating agency.</p>
+    <p role="status" className="text-sm text-muted-foreground">{state.leads.length} unreviewed notices matched. Verify deadlines, access, and eligibility with the agency.</p>
     <div className="grid gap-3 sm:grid-cols-2">
       {state.leads.map((lead,i)=><article key={lead.source_id+lead.url+i} className="rounded-2xl border border-border p-4">
        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{lead.source_name} · Unreviewed</p>
@@ -47,7 +47,7 @@ export default function ScoutResearchPanel(){
        <a href={lead.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary">Review agency notice <ArrowUpRight size={15}/></a>
       </article>)}
     </div>
-    {!state.leads.length&&<p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">No matching notices in the currently available feeds. Try broader terms.</p>}
+    {!state.leads.length&&<p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">No matching notices in the current feeds. Try broader terms.</p>}
   </>}
  </section>;
 }

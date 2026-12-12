@@ -8,7 +8,7 @@ export const DEFAULT_FOLLOW_PREFS=Object.freeze({
   emergencies:true,completed:true
 });
 const OWN_FIELDS="id,owner_id,campaign_id,pinned,archived,notification_prefs,last_viewed,created_at";
-const CAMPAIGN_FIELDS="id,title,summary,category,goal_amount,cover_image_url,status,created_at,updated_at";
+const CAMPAIGN_FIELDS="id,title,summary,category,goal_amount,cover_image_url,support_types,template_style,template_params,status,created_at,updated_at";
 
 export function validateFollowPrefs(input) {
   if(!input || typeof input!=="object" || Array.isArray(input) ||

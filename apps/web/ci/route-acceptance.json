@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "source": "apps/web/src/App.jsx",
   "source_ref": "feature/route-completion-20261113",
   "policy": "No preview build while any route is unimplemented or unverified. Do not mark source_ready without code and local/negative tests. Runtime acceptance requires separate evidence after preview.",
@@ -13,7 +13,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": null,
+      "page": null,
       "disposition": "utility",
       "redirect_target": null
     },
@@ -26,7 +26,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 1,
+      "page": 1,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -39,7 +39,7 @@
       "behavior_evidence": "apps/web/tests/home-story-experience.test.mjs checks story preservation, guest route and homepage entry; deployed browser acceptance pending",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 5,
+      "page": 5,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -52,7 +52,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 6,
+      "page": 6,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -65,7 +65,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 15,
+      "page": 15,
       "disposition": "folded",
       "redirect_target": "/login"
     },
@@ -78,7 +78,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend+qa",
-      "page_40": 40,
+      "page": 40,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -91,33 +91,33 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": null,
+      "page": null,
       "disposition": "utility",
       "redirect_target": null
     },
     {
       "route": "/admin/audit",
       "role": "super_admin",
-      "component": "AdminAudit",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend+database",
-      "page_40": 40,
+      "page": 40,
       "disposition": "folded",
       "redirect_target": "/admin?tab=audit"
     },
     {
       "route": "/admin/deletions",
       "role": "super_admin",
-      "component": "AdminDeletionQueue",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "admin+privacy+qa",
-      "page_40": 40,
+      "page": 40,
       "disposition": "folded",
       "redirect_target": "/admin?tab=deletions"
     },
@@ -130,85 +130,85 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 27,
+      "page": 27,
       "disposition": "folded",
       "redirect_target": "/finances#platform-finance"
     },
     {
       "route": "/admin/help",
       "role": "super_admin",
-      "component": "AdminHelpEditor",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend+database",
-      "page_40": 40,
+      "page": 40,
       "disposition": "folded",
       "redirect_target": "/admin?tab=help"
     },
     {
       "route": "/admin/integrations",
       "role": "admin",
-      "component": "AdminConnections",
+      "component": "Navigate",
       "source_status": "source_ready",
       "source_evidence": "apps/web/src/pages/AdminConnections.jsx; apps/web/src/lib/connectionCatalog.mjs; apps/web/src/App.jsx",
       "behavior_evidence": "apps/web/tests/admin-connections-route.test.js checks AdminAccess, admin-only configuration names and non-secret diagnostics. No provider grants claimed.",
       "backend_evidence": "apps/web/src/hooks/useAdminAccess.js; apps/web/src/components/auth/AdminAccess.jsx; worker/oauth.js; supabase/migrations/20261103120000_ifund_studio_super_admin.sql gate the status surface. No OAuth provider success or secret exposure certified.",
       "owner": "connections",
-      "page_40": 40,
+      "page": 40,
       "disposition": "folded",
       "redirect_target": "/admin?tab=integrations"
     },
     {
       "route": "/admin/social-moderation",
       "role": "admin",
-      "component": "SocialModeration",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 40,
+      "page": 40,
       "disposition": "folded",
       "redirect_target": "/admin?tab=social-moderation"
     },
     {
       "route": "/admin/sponsor-inquiries",
       "role": "super_admin",
-      "component": "AdminSponsorInquiries",
+      "component": "Navigate",
       "source_status": "source_ready",
       "source_evidence": "apps/web/src/App.jsx; apps/web/src/pages/AdminSponsorInquiries.jsx; apps/web/src/components/auth/SuperAdminAccess.jsx",
       "behavior_evidence": "apps/web/tests/sponsor-inquiries.test.mjs asserts super-admin guard and sponsor inquiry source contracts. No live acceptance.",
       "backend_evidence": "supabase/migrations/20261103120000_ifund_studio_super_admin.sql verifies super-admin claims; supabase/migrations/20261103090000_ifund_studio.sql defines the protected admin surface.",
       "owner": "admin+backend",
-      "page_40": 40,
+      "page": 40,
       "disposition": "folded",
       "redirect_target": "/admin?tab=sponsor-inquiries"
     },
     {
       "route": "/admin/studio",
       "role": "super_admin",
-      "component": "AdminStudio",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 40,
+      "page": 40,
       "disposition": "folded",
       "redirect_target": "/admin?tab=studio"
     },
     {
       "route": "/admin/sustainability",
       "role": "admin",
-      "component": "AdminSustainability",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend+data",
-      "page_40": 40,
+      "page": 40,
       "disposition": "folded",
       "redirect_target": "/admin?tab=sustainability"
     },
@@ -221,20 +221,20 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 28,
+      "page": 28,
       "disposition": "kept",
       "redirect_target": null
     },
     {
       "route": "/ai-images",
       "role": "member",
-      "component": "MediaStudio",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "apps/web/src/App.jsx; apps/web/src/pages/MediaStudio.jsx; apps/web/tests/sprint-5-media-studio.test.mjs",
       "behavior_evidence": "local web suite + production build; signed-in browser acceptance pending (no test credentials)",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 23,
+      "page": 23,
       "disposition": "folded",
       "redirect_target": "/media-studio?tab=generator"
     },
@@ -247,20 +247,20 @@
       "behavior_evidence": "local web suite + production build; signed-in browser acceptance pending (no test credentials)",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 23,
+      "page": 23,
       "disposition": "kept",
       "redirect_target": null
     },
     {
       "route": "/analytics",
       "role": "member",
-      "component": "AgentsTeam",
+      "component": "LegacyAgentsRedirect",
       "source_status": "not_verified",
       "source_evidence": "apps/web/src/pages/AgentsTeam.jsx; apps/web/src/App.jsx (Sprint 6: legacy route redirects to /agents?tab=analytics)",
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 28,
+      "page": 28,
       "disposition": "folded",
       "redirect_target": "/agents?tab=analytics"
     },
@@ -273,7 +273,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 2,
+      "page": 2,
       "disposition": "folded",
       "redirect_target": "/discover?tab=globe"
     },
@@ -286,7 +286,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": null,
+      "page": null,
       "disposition": "utility",
       "redirect_target": null
     },
@@ -299,7 +299,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": null,
+      "page": null,
       "disposition": "utility",
       "redirect_target": null
     },
@@ -312,20 +312,20 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 24,
+      "page": 24,
       "disposition": "folded",
       "redirect_target": "/social"
     },
     {
       "route": "/blogs",
       "role": "public",
-      "component": "Blogs",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 24,
+      "page": 24,
       "disposition": "folded",
       "redirect_target": "/social?tab=stories"
     },
@@ -338,7 +338,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 24,
+      "page": 24,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -351,7 +351,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 3,
+      "page": 3,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -364,7 +364,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 20,
+      "page": 20,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -377,7 +377,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 19,
+      "page": 19,
       "disposition": "folded",
       "redirect_target": "/workspace/campaign/:id"
     },
@@ -390,20 +390,20 @@
       "behavior_evidence": "local web suite + production build; signed-in browser acceptance pending (no test credentials)",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 19,
+      "page": 19,
       "disposition": "kept",
       "redirect_target": null
     },
     {
       "route": "/communications",
       "role": "member",
-      "component": "AgentsTeam",
+      "component": "LegacyAgentsRedirect",
       "source_status": "not_verified",
       "source_evidence": "apps/web/src/pages/AgentsTeam.jsx; apps/web/src/App.jsx (Sprint 6: legacy route redirects to /agents?tab=communications)",
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 28,
+      "page": 28,
       "disposition": "folded",
       "redirect_target": "/agents?tab=communications"
     },
@@ -416,7 +416,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 25,
+      "page": 25,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -429,7 +429,7 @@
       "behavior_evidence": "apps/web/tests/community-groups-contract.test.js: four passing source/negative-boundary tests on 2026-11-13; no claim of authenticated browser acceptance",
       "backend_evidence": "Applied Supabase migrations ifund_member_communities_verified_membership and ifund_community_verified_email_gate to project ssibsfmtodgximseeqsv; verified RLS enabled, anon SELECT-only groups, no anon membership access or INSERT grants. Authenticated creation/join requires verified email, active profile and v4 legal acceptance.",
       "owner": "frontend",
-      "page_40": 25,
+      "page": 25,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -442,7 +442,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 30,
+      "page": 30,
       "disposition": "folded",
       "redirect_target": "/connections"
     },
@@ -455,7 +455,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 30,
+      "page": 30,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -468,7 +468,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 10,
+      "page": 10,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -481,7 +481,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 4,
+      "page": 4,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -494,7 +494,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 18,
+      "page": 18,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -507,20 +507,20 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend+privacy",
-      "page_40": null,
+      "page": null,
       "disposition": "utility",
       "redirect_target": null
     },
     {
       "route": "/devices",
       "role": "member",
-      "component": "Devices",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 34,
+      "page": 34,
       "disposition": "folded",
       "redirect_target": "/permissions?section=devices"
     },
@@ -533,20 +533,20 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 2,
+      "page": 2,
       "disposition": "kept",
       "redirect_target": null
     },
     {
       "route": "/donors",
       "role": "member",
-      "component": "CampaignEngagement",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 19,
+      "page": 19,
       "disposition": "folded",
       "redirect_target": "/engagement"
     },
@@ -559,7 +559,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 31,
+      "page": 31,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -572,7 +572,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 9,
+      "page": 9,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -585,7 +585,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": null,
+      "page": null,
       "disposition": "utility",
       "redirect_target": null
     },
@@ -598,7 +598,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 19,
+      "page": 19,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -611,7 +611,7 @@
       "behavior_evidence": "apps/web/tests/events.test.js; production Cloudflare Pages deployment 303f9036-ab76-4c03-9176-40f7ee07d0f1 for commit c6d0118886139a3d1ec4d90172f300e125c93001 completed successfully on 2026-11-18: 167 web test files, 866 tests passed, 0 failed; Vite production build and Pages Functions bundle succeeded. Browser/device sign-in and live member actions were not independently exercised in this run.",
       "backend_evidence": "Production Supabase migration version 20261118194006 (ifund_fundraising_events_and_external_activity_20261118) is recorded as applied. Verified ifund_events, ifund_event_items and ifund_event_registrations exist with RLS enabled and 11 owner/public/member-scoped policies. Anonymous reads are limited to public event/item columns; attendee registrations remain member-private. Organizer checkout is outbound only and reported purchases are not IFund donations, receipts or ledger entries.",
       "owner": "frontend",
-      "page_40": 26,
+      "page": 26,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -624,7 +624,7 @@
       "behavior_evidence": "apps/web/tests/events.test.js; production Cloudflare Pages deployment 303f9036-ab76-4c03-9176-40f7ee07d0f1 for commit c6d0118886139a3d1ec4d90172f300e125c93001 completed successfully on 2026-11-18: 167 web test files, 866 tests passed, 0 failed; Vite production build and Pages Functions bundle succeeded. Browser/device sign-in and live member actions were not independently exercised in this run.",
       "backend_evidence": "Production Supabase migration version 20261118194006 (ifund_fundraising_events_and_external_activity_20261118) is recorded as applied. Verified ifund_events, ifund_event_items and ifund_event_registrations exist with RLS enabled and 11 owner/public/member-scoped policies. Anonymous reads are limited to public event/item columns; attendee registrations remain member-private. Organizer checkout is outbound only and reported purchases are not IFund donations, receipts or ledger entries.",
       "owner": "frontend",
-      "page_40": 26,
+      "page": 26,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -637,7 +637,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 27,
+      "page": 27,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -650,7 +650,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 21,
+      "page": 21,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -663,7 +663,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 17,
+      "page": 17,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -676,7 +676,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 16,
+      "page": 16,
       "disposition": "folded",
       "redirect_target": "/register"
     },
@@ -689,7 +689,7 @@
       "behavior_evidence": "apps/web/tests/fund-your-mission.test.mjs validates route, separate earning states and non-partner research",
       "backend_evidence": "Existing read-only /api/public/opportunity-sources; independent hosted member and provider acceptance still pending. No sponsor payments or reward enrollment enabled.",
       "owner": "frontend+opportunity",
-      "page_40": 29,
+      "page": 29,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -702,7 +702,7 @@
       "behavior_evidence": "apps/web/tests/external-funding-hub.test.mjs; apps/web/tests/external-funding-atomic-link.test.mjs; apps/web/tests/fund-your-mission.test.mjs verify member guard, canonical external campaign URLs, source attribution and source ledger isolation. No provider/OAuth/real-user acceptance established.",
       "backend_evidence": "supabase/migrations/20261119223500_ifund_external_fundraising_hub.sql (requires applied RLS and live verification)",
       "owner": "frontend+backend+qa",
-      "page_40": 38,
+      "page": 38,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -715,7 +715,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 7,
+      "page": 7,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -728,7 +728,7 @@
       "behavior_evidence": "apps/web/tests/fundraising-tips-route.test.mjs; apps/web/tests/plain-language-copy-batch.test.mjs assert the public route, guide content and no unfinished Live link. Historical Cloudflare preview 000bc1e1-34f0-4a5d-9f89-69ae7ff49263 and production 1cdd3f35-ca01-4c1d-9d85-9aee1bf5eb51 are prior evidence, not this release; re-verify against the current artifact.",
       "backend_evidence": "No backend access; public static guidance route only",
       "owner": "frontend+qa",
-      "page_40": 11,
+      "page": 11,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -741,20 +741,20 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 32,
+      "page": 32,
       "disposition": "folded",
       "redirect_target": "/finances#giving-receipts"
     },
     {
       "route": "/globe",
       "role": "public",
-      "component": "Atlas",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 2,
+      "page": 2,
       "disposition": "folded",
       "redirect_target": "/discover?tab=globe"
     },
@@ -767,7 +767,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 29,
+      "page": 29,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -780,7 +780,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 29,
+      "page": 29,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -793,7 +793,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 14,
+      "page": 14,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -806,7 +806,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 11,
+      "page": 11,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -819,7 +819,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 11,
+      "page": 11,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -832,7 +832,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 22,
+      "page": 22,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -845,8 +845,21 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 29,
+      "page": 29,
       "disposition": "kept",
+      "redirect_target": null
+    },
+    {
+      "route": "/volunteer",
+      "role": "public",
+      "component": "Volunteer",
+      "source_status": "source_ready",
+      "source_evidence": "apps/web/src/pages/StandaloneInfoPages.jsx; apps/web/src/pages/Institutions.jsx; apps/web/src/App.jsx",
+      "behavior_evidence": "apps/web/tests/no40-standalone-pages.test.mjs checks the standalone route, title/meta, sitemap and inventory entry",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 37,
+      "disposition": "standalone",
       "redirect_target": null
     },
     {
@@ -858,7 +871,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 29,
+      "page": 29,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -871,7 +884,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 27,
+      "page": 27,
       "disposition": "folded",
       "redirect_target": "/finances#campaign-finances"
     },
@@ -884,7 +897,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 15,
+      "page": 15,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -897,7 +910,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 22,
+      "page": 22,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -910,20 +923,20 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 28,
+      "page": 28,
       "disposition": "kept",
       "redirect_target": null
     },
     {
       "route": "/mission",
       "role": "public",
-      "component": "AgentsTeam",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 28,
+      "page": 28,
       "disposition": "folded",
       "redirect_target": "/agents"
     },
@@ -936,7 +949,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend+database+qa",
-      "page_40": 19,
+      "page": 19,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -949,7 +962,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend+backend+qa",
-      "page_40": 19,
+      "page": 19,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -962,7 +975,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 24,
+      "page": 24,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -975,20 +988,20 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 33,
+      "page": 33,
       "disposition": "folded",
       "redirect_target": "/profile"
     },
     {
       "route": "/news",
       "role": "public",
-      "component": "Blogs",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 24,
+      "page": 24,
       "disposition": "folded",
       "redirect_target": "/social?tab=news"
     },
@@ -1001,7 +1014,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 22,
+      "page": 22,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -1014,7 +1027,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": null,
+      "page": null,
       "disposition": "utility",
       "redirect_target": null
     },
@@ -1027,7 +1040,7 @@
       "behavior_evidence": "apps/web/tests/legacy-oauth-consent-retirement.test.js verifies no opaque redirect, token or query approval in source; intentionally retired route",
       "backend_evidence": "No server OAuth token issued, approval dispatched or provider scope granted by this route. New provider consents use independently validated /api/oauth provider gateway and must be approved separately.",
       "owner": "frontend",
-      "page_40": null,
+      "page": null,
       "disposition": "utility",
       "redirect_target": null
     },
@@ -1040,20 +1053,20 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": null,
+      "page": null,
       "disposition": "utility",
       "redirect_target": null
     },
     {
       "route": "/ops",
       "role": "super_admin",
-      "component": "OperationsHub",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 40,
+      "page": 40,
       "disposition": "folded",
       "redirect_target": "/admin?tab=ops"
     },
@@ -1066,7 +1079,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": null,
+      "page": null,
       "disposition": "utility",
       "redirect_target": null
     },
@@ -1079,7 +1092,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 34,
+      "page": 34,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -1092,7 +1105,7 @@
       "behavior_evidence": "2026-11-17 connector-assisted executed source contract: five positive assertions and four mutation-negative checks passed (public route, admin guard, guest navigation, server-side environmental filter, sustainability disclaimer); apps/web/tests/route-completion-increments.test.js includes committed regression assertions. Full Node/browser acceptance not yet run.",
       "backend_evidence": "Public path uses listActiveCampaigns with canonical public Supabase anon client and provider-verified funding RPC; category filter is applied before 500-row limit. No administrator functions are imported or invoked. Supabase live anon/RLS runtime verification remains pending.",
       "owner": "frontend",
-      "page_40": 39,
+      "page": 39,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -1105,20 +1118,20 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 8,
+      "page": 8,
       "disposition": "kept",
       "redirect_target": null
     },
     {
       "route": "/platform",
       "role": "super_admin",
-      "component": "OperationsHub",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 40,
+      "page": 40,
       "disposition": "folded",
       "redirect_target": "/admin?tab=platform"
     },
@@ -1131,7 +1144,7 @@
       "behavior_evidence": "apps/web/tests/marketing-consent.test.js verifies the exact redirect and explicit opt-in controls; apps/web/tests/unified-permissions.test.js verifies consolidated permissions; no consent is changed by redirect",
       "backend_evidence": "The alias issues no API call or write. Its /permissions destination retains MemberAccess verified email/lifecycle/legal gates; marketing consent RPCs retain server-side auth.uid() scope. Hosted/browser acceptance is not asserted.",
       "owner": "frontend",
-      "page_40": 34,
+      "page": 34,
       "disposition": "folded",
       "redirect_target": "/permissions?section=marketing"
     },
@@ -1144,7 +1157,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 13,
+      "page": 13,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -1157,7 +1170,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 33,
+      "page": 33,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -1170,7 +1183,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 24,
+      "page": 24,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -1183,7 +1196,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 24,
+      "page": 24,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -1196,7 +1209,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 16,
+      "page": 16,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -1209,20 +1222,20 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 17,
+      "page": 17,
       "disposition": "kept",
       "redirect_target": null
     },
     {
       "route": "/shorts",
       "role": "public",
-      "component": "OrbitShorts",
+      "component": "Navigate",
       "source_status": "source_ready",
       "source_evidence": "apps/web/src/pages/OrbitShorts.jsx; apps/web/src/lib/videoLinks.js; apps/web/src/lib/shortsFeed.js",
       "behavior_evidence": "apps/web/tests/orbit-shorts.test.js; apps/web/tests/orbit-shorts-render.test.js; apps/web/tests/video-links.test.js; synthetic desktop/phone interaction evidence in branch review continuation",
       "backend_evidence": "Uses only existing public campaign projections and moderated public social RPC; private records are never queried.",
       "owner": "frontend",
-      "page_40": 24,
+      "page": 24,
       "disposition": "folded",
       "redirect_target": "/social?tab=shorts"
     },
@@ -1235,7 +1248,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 24,
+      "page": 24,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -1248,7 +1261,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 24,
+      "page": 24,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -1261,20 +1274,20 @@
       "behavior_evidence": "apps/web/tests/sponsor-inquiries.test.mjs; authenticated E2E pending",
       "backend_evidence": "public.ifund_sponsor_inquiries RLS owner insert/read, review status; no sponsor activation",
       "owner": "frontend+finance",
-      "page_40": 7,
+      "page": 7,
       "disposition": "kept",
       "redirect_target": null
     },
     {
       "route": "/strategy",
       "role": "member",
-      "component": "AgentsTeam",
+      "component": "LegacyAgentsRedirect",
       "source_status": "not_verified",
       "source_evidence": "apps/web/src/pages/AgentsTeam.jsx; apps/web/src/App.jsx (Sprint 6: legacy route redirects to /agents?tab=strategy)",
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 28,
+      "page": 28,
       "disposition": "folded",
       "redirect_target": "/agents?tab=strategy"
     },
@@ -1287,20 +1300,20 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 36,
+      "page": 36,
       "disposition": "kept",
       "redirect_target": null
     },
     {
       "route": "/support",
       "role": "member",
-      "component": "SupportTickets",
+      "component": "Navigate",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 11,
+      "page": 11,
       "disposition": "folded",
       "redirect_target": "/help?tab=tickets"
     },
@@ -1313,7 +1326,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 4,
+      "page": 4,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -1326,7 +1339,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 12,
+      "page": 12,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -1339,7 +1352,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 33,
+      "page": 33,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -1352,7 +1365,7 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend+qa",
-      "page_40": 4,
+      "page": 4,
       "disposition": "kept",
       "redirect_target": null
     },
@@ -1365,9 +1378,165 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend",
-      "page_40": 27,
+      "page": 27,
       "disposition": "kept",
       "redirect_target": null
+    },
+    {
+      "route": "/signup",
+      "role": "public",
+      "component": "LegacyRedirect",
+      "source_status": "not_verified",
+      "source_evidence": "",
+      "behavior_evidence": "",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 16,
+      "disposition": "folded",
+      "redirect_target": "/register"
+    },
+    {
+      "route": "/messages",
+      "role": "public",
+      "component": "LegacyRedirect",
+      "source_status": "not_verified",
+      "source_evidence": "",
+      "behavior_evidence": "",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 22,
+      "disposition": "folded",
+      "redirect_target": "/messaging"
+    },
+    {
+      "route": "/impact",
+      "role": "public",
+      "component": "LegacyRedirect",
+      "source_status": "not_verified",
+      "source_evidence": "",
+      "behavior_evidence": "",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 39,
+      "disposition": "folded",
+      "redirect_target": "/planetary-impact"
+    },
+    {
+      "route": "/pricing",
+      "role": "public",
+      "component": "LegacyRedirect",
+      "source_status": "not_verified",
+      "source_evidence": "",
+      "behavior_evidence": "",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 8,
+      "disposition": "folded",
+      "redirect_target": "/plans"
+    },
+    {
+      "route": "/partners",
+      "role": "public",
+      "component": "LegacyRedirect",
+      "source_status": "not_verified",
+      "source_evidence": "",
+      "behavior_evidence": "",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 7,
+      "disposition": "folded",
+      "redirect_target": "/fundraising-partners"
+    },
+    {
+      "route": "/faq",
+      "role": "public",
+      "component": "Faq",
+      "source_status": "source_ready",
+      "source_evidence": "apps/web/src/pages/StandaloneInfoPages.jsx; apps/web/src/App.jsx",
+      "behavior_evidence": "apps/web/tests/no40-standalone-pages.test.mjs checks the standalone route, title/meta, sitemap and inventory entry",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 42,
+      "disposition": "standalone",
+      "redirect_target": null
+    },
+    {
+      "route": "/donations",
+      "role": "public",
+      "component": "LegacyRedirect",
+      "source_status": "not_verified",
+      "source_evidence": "",
+      "behavior_evidence": "",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 32,
+      "disposition": "folded",
+      "redirect_target": "/finances#giving-receipts"
+    },
+    {
+      "route": "/billing",
+      "role": "public",
+      "component": "LegacyRedirect",
+      "source_status": "not_verified",
+      "source_evidence": "",
+      "behavior_evidence": "",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 36,
+      "disposition": "folded",
+      "redirect_target": "/subscriptions"
+    },
+    {
+      "route": "/stories",
+      "role": "public",
+      "component": "LegacyRedirect",
+      "source_status": "not_verified",
+      "source_evidence": "",
+      "behavior_evidence": "",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 24,
+      "disposition": "folded",
+      "redirect_target": "/social?tab=stories"
+    },
+    {
+      "route": "/support/new",
+      "role": "member",
+      "component": "SupportTickets",
+      "source_status": "source_ready",
+      "source_evidence": "apps/web/src/pages/SupportTickets.jsx; apps/web/src/App.jsx",
+      "behavior_evidence": "apps/web/tests/no40-standalone-pages.test.mjs checks the standalone route, title/meta, sitemap and inventory entry",
+      "backend_evidence": "MemberAccess wrapper on /support/new in App.jsx; owner-scoped RPCs in supabase/migrations/20261113_ifund_member_support_ticket_workflow.sql",
+      "owner": "frontend",
+      "page": 43,
+      "disposition": "standalone",
+      "redirect_target": null
+    },
+    {
+      "route": "/legal",
+      "role": "public",
+      "component": "LegalHub",
+      "source_status": "source_ready",
+      "source_evidence": "apps/web/src/pages/StandaloneInfoPages.jsx; apps/web/src/App.jsx",
+      "behavior_evidence": "apps/web/tests/no40-standalone-pages.test.mjs checks the standalone route, title/meta, sitemap and inventory entry",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 41,
+      "disposition": "standalone",
+      "redirect_target": null
+    },
+    {
+      "route": "/community-guidelines",
+      "role": "public",
+      "component": "LegacyRedirect",
+      "source_status": "not_verified",
+      "source_evidence": "",
+      "behavior_evidence": "",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 25,
+      "disposition": "folded",
+      "redirect_target": "/community"
     }
   ],
   "target_pages": [
@@ -2147,15 +2316,15 @@
     {
       "page": 37,
       "name": "Volunteer & In-Kind",
-      "canonical_route": null,
+      "canonical_route": "/volunteer",
       "canonical_tab": null,
       "tab_param": "none",
       "role": "public",
       "source_files": [
+        "src/pages/StandaloneInfoPages.jsx",
         "src/pages/Institutions.jsx"
       ],
-      "tabs": [],
-      "note": "No URL-addressable home: volunteer research lives as a KINDS filter value in Institutions.jsx (Grants, 29). A Volunteer tab is a future build per live-repo-comparison \u00a72."
+      "tabs": []
     },
     {
       "page": 38,
@@ -2270,6 +2439,43 @@
           "backend_evidence": "AdminAccess wrapper on /admin in App.jsx; per-tab super-admin gating in AdminHub.jsx (superAdminTabPanel)"
         }
       ]
+    },
+    {
+      "page": 41,
+      "name": "Legal",
+      "canonical_route": "/legal",
+      "canonical_tab": null,
+      "tab_param": "none",
+      "role": "public",
+      "source_files": [
+        "src/pages/StandaloneInfoPages.jsx"
+      ],
+      "tabs": []
+    },
+    {
+      "page": 42,
+      "name": "Frequently Asked Questions",
+      "canonical_route": "/faq",
+      "canonical_tab": null,
+      "tab_param": "none",
+      "role": "public",
+      "source_files": [
+        "src/pages/StandaloneInfoPages.jsx",
+        "src/lib/helpArticles.js"
+      ],
+      "tabs": []
+    },
+    {
+      "page": 43,
+      "name": "New Support Request",
+      "canonical_route": "/support/new",
+      "canonical_tab": null,
+      "tab_param": "none",
+      "role": "member",
+      "source_files": [
+        "src/pages/SupportTickets.jsx"
+      ],
+      "tabs": []
     }
   ]
 }

@@ -4,6 +4,9 @@ import { Image } from "@/components/ui/image";
 import { Progress } from "@/components/ui/progress";
 import { FALLBACK_IMAGE } from "@/components/brand/brand";
 import TrustBadge from "@/components/campaigns/TrustBadge";
+import { WaysToHelp } from "@/components/campaigns/WaysToHelp";
+import { hapticTap } from "@/lib/haptics";
+import { plural } from "@/lib/plural.mjs";
 
 const isVideo = (url = "") => /\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(url);
 
@@ -21,6 +24,19 @@ export function sortDisasterReliefFirst(campaigns) {
   return [...campaigns].sort((a, b) => Number(b.disaster_relief === true) - Number(a.disaster_relief === true));
 }
 
+// Where an owner-campaign row leads: a draft goes back into the editor, a
+// paused campaign goes to owner management (the public detail page only
+// serves active campaigns), and an active campaign goes to its public page.
+// Shared by CampaignCard and the image-and-title picker rows on Dashboard.
+export function campaignCardHref(campaign) {
+  if (campaign.status === "draft") return `/create?draft=${encodeURIComponent(campaign.id)}`;
+  // A paused campaign opens its editor, never the list it already sits on:
+  // the picker rows that use this link show no status, so a self-link
+  // would look like a dead row.
+  if (campaign.status === "paused") return `/campaigns/${encodeURIComponent(campaign.id)}/edit`;
+  return `/campaign/${campaign.id}`;
+}
+
 export default function CampaignCard({ campaign }) {
   const isDraft = campaign.status === "draft";
   // Disaster-relief flag (boolean), not the "disaster_relief" category: the
@@ -32,36 +48,33 @@ export default function CampaignCard({ campaign }) {
   // serves active campaigns, so its card must lead the owner back to management
   // rather than to a dead public link.
   const isPaused = campaign.status === "paused";
-  const to = isDraft
-    ? `/create?draft=${encodeURIComponent(campaign.id)}`
-    : isPaused
-      ? "/campaigns"
-      : `/campaign/${campaign.id}`;
+  const to = campaignCardHref(campaign);
   // Public preview data has no funding totals yet; hide them instead of
   // showing misleading zeros.
   const hasTotals = Number.isFinite(Number(campaign.goal_amount)) && Number(campaign.goal_amount) > 0 && Number.isFinite(Number(campaign.raised_amount)) && campaign.raised_amount !== null && campaign.raised_amount !== undefined && Number.isFinite(Number(campaign.donor_count)) && campaign.donor_count !== null && campaign.donor_count !== undefined;
   const pct = hasTotals ? Math.max(0, Math.min(100, (Number(campaign.raised_amount) / Number(campaign.goal_amount)) * 100)) : 0;
   return (
-    <Link to={to} className="ifund-interactive-card group bg-card rounded-2xl border border-border overflow-hidden shadow-sm hover:shadow-md transition-all duration-300">
+    <Link to={to} onClick={() => hapticTap()} className="ifund-interactive-card ifund-night-card ifund-glass-card group bg-card rounded-2xl border border-border overflow-hidden shadow-sm hover:shadow-md transition-all duration-300">
       <div className="h-40 bg-muted overflow-hidden">
-        {isVideo(campaign.cover_image_url) ? <video src={campaign.cover_image_url} muted loop playsInline className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" /> : <Image src={campaign.cover_image_url || FALLBACK_IMAGE} alt={campaign.title} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" />}
+        {isVideo(campaign.cover_image_url) ? <video src={campaign.cover_image_url} muted loop playsInline autoPlay preload="metadata" className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" /> : <Image src={campaign.cover_image_url || FALLBACK_IMAGE} alt={campaign.title} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" />}
       </div>
       <div className="p-5">
         <div className="flex items-center justify-between gap-2 mb-1.5"><p className="text-[11px] font-medium uppercase tracking-wider text-primary">{categoryLabels[campaign.category] || "Other"}</p>{campaign.donor_count !== null && campaign.donor_count !== undefined && Number.isFinite(Number(campaign.donor_count)) ? <TrustBadge donorCount={Number(campaign.donor_count)} /> : null}</div>
         {isDisasterRelief && <p className="mb-2 inline-flex rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:text-amber-200">{DISASTER_RELIEF_BADGE}</p>}
-        <h3 className="font-display text-lg text-foreground leading-snug mb-2 line-clamp-2">{campaign.title || "Untitled draft"}</h3>
+        <h3 className="ifund-card-title font-display text-lg text-foreground leading-snug mb-2 line-clamp-2">{campaign.title || "Untitled draft"}</h3>
         {isDraft ? (
-          <p className="text-sm text-muted-foreground">Private draft · Tap to continue where you left off</p>
+          <p className="text-sm text-muted-foreground">Private draft · Tap to continue</p>
         ) : isPaused ? (
-          <p className="text-sm text-muted-foreground">Paused · Hidden from Discover. Tap to manage this campaign.</p>
+          <p className="text-sm text-muted-foreground">Paused · Hidden from Discover</p>
         ) : !hasTotals ? (
           campaign.summary ? <p className="text-sm text-muted-foreground line-clamp-2">{campaign.summary}</p> : null
         ) : (
           <>
             <Progress value={pct} className="h-1.5 mb-2.5" />
-            <p className="text-sm text-muted-foreground"><span className="font-semibold text-foreground">${(campaign.raised_amount || 0).toLocaleString()}</span><span className="text-muted-foreground"> of ${campaign.goal_amount?.toLocaleString()} · {campaign.donor_count || 0} donors</span></p>
+            <p className="text-sm text-muted-foreground"><span className="font-semibold text-foreground">${(campaign.raised_amount || 0).toLocaleString()}</span><span className="text-muted-foreground"> of ${campaign.goal_amount?.toLocaleString()} · {plural(campaign.donor_count || 0, "donor")}</span></p>
           </>
         )}
+        {!isDraft && !isPaused && <WaysToHelp variant="compact" supportTypes={campaign.support_types} />}
       </div>
     </Link>
   );

@@ -73,7 +73,7 @@ test("fundraising partner catalog makes the direct-checkout boundary explicit", 
   const source = read("../src/pages/FundraisingPartners.jsx");
   has(route("/fundraising-partners"), "<FundraisingPartners />");
   assert.doesNotMatch(route("/fundraising-partners"), /MemberAccess/);
-  has(source, "not confirmed iFund partners");
+  has(source, "not confirmed IFund partners");
   has(source, "Your donations stay with your chosen platform");
   has(source, "iFund does not collect, transfer or reconcile those donations");
   has(source, "provider-approved access and your permission");

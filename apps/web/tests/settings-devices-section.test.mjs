@@ -26,10 +26,8 @@ test("?section=devices renders the existing Devices component", () => {
   assert.match(hub, /import Devices from "\.\/Devices"/);
   assert.match(hub, /\["devices","Devices"\]/);
   assert.match(hub, /\{open==="devices" && <Devices\/>\}/);
-  assert.match(
-    hub,
-    /\["ai","platforms","marketing","supporter-updates","documents","devices"\]\.includes\(requestedSection\)/,
-  );
+  assert.match(hub, /SETTINGS_SECTIONS = \["ai","platforms","marketing","supporter-updates","documents","devices"\]/);
+  assert.match(hub, /useEnumParam\(\{ param: "section", allowed: SETTINGS_SECTIONS/);
   // Devices takes no props and verifies the session itself via authClient,
   // so the section passes nothing and adds no gating: both /permissions
   // and /devices are already Member-gated in App.jsx.
@@ -68,11 +66,8 @@ test("existing sections still render with their buttons and components", () => {
 test("default section is unchanged and unknown sections fall back to it", () => {
   const hub = read("src/pages/ManagePermissions.jsx");
   // No section (or an unknown one) opens AI Assistance, as before.
-  assert.match(
-    hub,
-    /\.includes\(requestedSection\)\?requestedSection:"ai"/,
-  );
-  assert.doesNotMatch(hub, /requestedSection:"devices"/);
+  assert.match(hub, /fallback: location\.pathname === "\/connections" \? "platforms" : "ai"/);
+  assert.doesNotMatch(hub, /fallback: "devices"/);
   assert.doesNotMatch(hub, /requestedSection:"platforms"/);
   // /connections still forces the platforms section regardless of ?section=.
   assert.match(
@@ -92,7 +87,7 @@ test("default section is unchanged and unknown sections fall back to it", () => 
 
 test("devices section uses the ?section= convention and adds no second surface", () => {
   const hub = read("src/pages/ManagePermissions.jsx");
-  assert.match(hub, /get\("section"\)/);
+  assert.match(hub, /param: "section"/); // B4 shared URL-state pattern
   assert.doesNotMatch(hub, /get\("tab"\)/);
   // No MemberAccess or other gating inside the hub: App.jsx owns it.
   assert.doesNotMatch(hub, /MemberAccess|RequireAuth|Navigate/);

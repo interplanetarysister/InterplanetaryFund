@@ -43,7 +43,7 @@ test("help tabs are exactly the two approved tabs, in order, deep-linked by ?tab
   assert.equal(tabFromParam("unknown-tab"), "help");
   assert.equal(tabFromParam(null), "help");
   assert.equal(tabFromParam(undefined), "help");
-  assert.match(page, /const tab = tabFromParam\(params\.get\("tab"\)\);/);
+  assert.match(page, /useEnumParam\(\{ param: "tab", allowed: HELP_TABS, fallback: "help" \}\)/);
   assert.match(page, /useSearchParams\(\)/);
   for (const tab of HELP_TABS) {
     assert.ok(page.includes(`id="help-panel-${tab.id}"`), `missing panel ${tab.id}`);
@@ -55,7 +55,7 @@ test("help tabs are exactly the two approved tabs, in order, deep-linked by ?tab
   assert.ok(page.includes("aria-controls={`help-panel-${item.id}`}"), "tab buttons must control their panel");
   assert.ok(page.includes("id={`help-tab-${item.id}`}"), "tab buttons must carry stable ids");
   assert.match(page, /onClick=\{\(\) => setTab\(item\.id\)\}/);
-  assert.match(page, /nextParams\.set\("tab",\s*tabFromParam\(next\)\)/);
+  // B4: tab switches push history via useEnumParam, preserving params.
   // Quality contract: 44px touch targets, wrapping layout with no
   // horizontal overflow at 320px, and the established selected/unselected
   // pairing (bg-primary/text-primary-foreground) from MediaStudio/AgentsTeam.
@@ -130,7 +130,7 @@ test("?tab=tickets renders the tickets UI for a signed-in member and a sign-in p
   assert.match(page, /if \(!user\) return <HelpTicketsSignIn \/>;/);
   assert.match(page, /function HelpTicketsSignIn\(\) \{/);
   assert.match(page, /Sign in to view support tickets/);
-  assert.match(page, /Support tickets are private to your account/);
+  assert.match(page, /Tickets are private to your account/);
   assert.match(
     page,
     /to=\{`\/login\?returnTo=\$\{encodeURIComponent\("\/help\?tab=tickets"\)\}`\}/,
@@ -151,9 +151,10 @@ test("?q= filtering still works on the help tab and survives tab switches", () =
   assert.match(page, /HELP_CATEGORIES\.map\(\(item\) => \{/);
   // Switching tabs preserves ?q= (and ?category=) instead of dropping
   // them, so a search is still there when returning to the help tab.
-  assert.match(page, /const nextParams = new URLSearchParams\(params\);/);
-  assert.match(page, /nextParams\.set\("tab",\s*tabFromParam\(next\)\)/);
-  assert.match(page, /setParams\(nextParams, \{ replace: true \}\)/);
+  // B4: tab state is the shared useEnumParam pattern — push history,
+  // other params preserved; filter typing still replaces (updateFilter).
+  assert.match(page, /useEnumParam\(\{ param: "tab", allowed: HELP_TABS/);
+  assert.match(page, /setParams\(next, \{ replace: true \}\)/);
 });
 
 test("tickets tab preserves SupportTickets behaviour instead of rebuilding it", () => {
@@ -177,5 +178,5 @@ test("tickets tab preserves SupportTickets behaviour instead of rebuilding it", 
   assert.match(tickets, /Administrator support queue/);
   // ?request=delete-account survives a tab switch because setTab keeps
   // every other query parameter.
-  assert.match(page, /keeps the other query parameters \(\?q=, \?category=,/);
+  assert.match(page, /preserve \?q=\/\?category=\//);
 });

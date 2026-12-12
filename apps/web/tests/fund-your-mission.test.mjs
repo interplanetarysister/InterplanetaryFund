@@ -36,7 +36,7 @@ test("Fund Your Mission routes to genuine existing fundraising and research flow
  assert.match(page,/to="\/institutions"/);
  assert.match(page,/api\/public\/opportunity-sources/);
  assert.match(page,/not yet verified IFund partners/);
- assert.match(page,/Sponsor submissions, offer enrollment, commissions and payouts are not enabled/);
+ assert.match(page,/Sponsor submissions, offer enrollment, commissions, and payouts are not enabled/);
  assert.doesNotMatch(page,/member.*earnings.*\$[0-9]+/i);
 });
 test("Fund Your Mission entry links go straight to the live What If and Missions routes",()=>{

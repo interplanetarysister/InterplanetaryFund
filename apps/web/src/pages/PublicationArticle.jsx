@@ -2,6 +2,9 @@ import React,{useEffect,useState} from "react";
 import {Link,useParams} from "react-router-dom";
 import {ArrowLeft,ExternalLink,FileText,Loader2} from "lucide-react";
 import {getFinalPublication} from "@/lib/editorial";
+import usePageMeta from "@/hooks/usePageMeta";
+import {articleMeta} from "@/lib/pageMeta.mjs";
+import ArticleShare from "@/components/ArticleShare";
 
 const LABELS={
  report:"Report",status_report:"Status Report",presentation:"Slide Presentation",
@@ -29,6 +32,7 @@ export default function PublicationArticle(){
    .finally(()=>{if(active)setLoading(false);});
   return()=>{active=false;};
  },[id]);
+ usePageMeta(item ? articleMeta({ title: item.title, summary: item.summary, path: `/publications/${item.id || id}`, publishedAt: item.published_at }) : null);
  const pdf=approvedPdfUrl(item?.pdf_url);
  return <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
   <Link to="/social?tab=publications"
@@ -50,7 +54,10 @@ export default function PublicationArticle(){
      {item.body.split(/\n\s*\n/).filter(Boolean).map((part,index)=>
       <p key={index} className="whitespace-pre-wrap break-words leading-relaxed text-slate-800">{part}</p>)}
     </div>}
-    <Link to={`/social?sharePublication=${encodeURIComponent(item.id)}`} className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-cyan-700 px-4 py-2 font-semibold text-white">Discuss on IFund Social Feed</Link>
+    <div className="mt-6 flex flex-wrap items-start gap-3">
+     <Link to={`/social?sharePublication=${encodeURIComponent(item.id)}`} className="inline-flex min-h-11 items-center rounded-xl bg-cyan-700 px-4 py-2 font-semibold text-white">Discuss on IFund Social Feed</Link>
+     <ArticleShare title={item.title} summary={item.summary||""} path={`/publications/${encodeURIComponent(item.id)}`}/>
+    </div>
     {pdf&&<section className="mt-7 border-t border-slate-200 pt-5">
      <h2 className="flex items-center gap-2 text-lg font-semibold">
       <FileText aria-hidden="true" className="h-5 w-5"/>Download or view the finalized PDF</h2>

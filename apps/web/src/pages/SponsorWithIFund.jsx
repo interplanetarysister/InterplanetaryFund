@@ -50,13 +50,13 @@ export default function SponsorWithIFund(){
   <header className="space-y-4 rounded-3xl border border-cyan-500/20 bg-slate-950 p-7 text-white sm:p-10">
    <p className="text-xs font-bold uppercase tracking-widest text-cyan-300">For businesses and organizations</p>
    <h1 className="font-display text-3xl font-bold sm:text-5xl">Sponsor meaningful progress</h1>
-   <p className="max-w-3xl text-base leading-7 text-slate-200">Explore opportunities to reach IFund members through clearly disclosed, useful tasks and supported Missions. We review proposals before any sponsor activity goes live.</p>
+   <p className="max-w-3xl text-base leading-7 text-slate-200">Reach IFund members with disclosed, useful tasks. Every proposal is reviewed first.</p>
    <Link to="/fund-your-mission" className="inline-flex min-h-11 items-center gap-2 font-semibold text-cyan-300">See Fund Your Mission <ArrowUpRight size={17}/></Link>
   </header>
   <section className="grid gap-5 md:grid-cols-[1.3fr_1fr]">
    <div className="space-y-4 rounded-3xl border border-border bg-card p-6 sm:p-8">
     <div className="flex items-center gap-3"><Handshake className="text-cyan-600" size={26}/><h2 className="text-xl font-bold">Introduce your organization</h2></div>
-    <p className="text-sm text-muted-foreground">Share what kind of genuine, optional task or partnership you have in mind. No payment details are requested and nothing is posted automatically.</p>
+    <p className="text-sm text-muted-foreground">Describe your task or partnership. No payment details; nothing posts automatically.</p>
     {status==="loading"?<p role="status">Checking your account…</p>:!verified?
       <div className="space-y-3 rounded-xl border border-border p-4">
        <p className="text-sm">Use a verified IFund account to submit a proposal and track its review. Exploring this page doesn't require an account.</p>

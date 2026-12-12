@@ -60,7 +60,8 @@ test("payloads are trimmed and never carry owner_id or server-owned columns", ()
   const payload = buildCampaignPayload({ ...complete(), title: "  Spaced  ", goal_amount: " 42.50 " }, "active");
   assert.deepEqual(Object.keys(payload).sort(), [
     "category", "cover_image_url", "goal_amount", "map_latitude", "map_longitude",
-    "map_opt_in", "public_location_label", "status", "story", "summary", "title",
+    "map_opt_in", "public_location_label", "status", "story", "summary",
+    "support_types", "template_params", "template_style", "title",
   ]);
   assert.equal(payload.title, "Spaced");
   assert.equal(payload.goal_amount, 42.5);
@@ -107,4 +108,38 @@ test("status transitions follow the published lifecycle", () => {
   assert.equal(campaignStatusLabel("active"), "Published");
   assert.equal(campaignStatusLabel("paused"), "Paused");
   assert.equal(campaignStatusLabel("draft"), "Draft");
+});
+
+test("validateCampaignForm rejects unusable support and template values", () => {
+  const base = complete();
+  assert.deepEqual(validateCampaignForm({ ...base, support_types: ["money", "groceries"] }), []);
+  assert.match(validateCampaignForm({ ...base, support_types: ["money", "groceries", "vehicle", "home"] }).join(" "), /up to three kinds of support/);
+  assert.match(validateCampaignForm({ ...base, support_types: ["money", "nope"] }).join(" "), /offered list/);
+  assert.match(validateCampaignForm({ ...base, template_style: "neon" }).join(" "), /valid template look/);
+  assert.match(validateCampaignForm({ ...base, template_params: ["money"] }).join(" "), /list of choices/);
+  assert.deepEqual(validateCampaignForm({ ...base, template_style: "", template_params: {} }), []);
+});
+
+test("buildCampaignPayload prunes stale template parameters to the current category", () => {
+  const payload = buildCampaignPayload({
+    ...complete(),
+    category: "emergency",
+    support_types: ["money"],
+    template_params: {
+      urgency: "Today", immediate_need: "Rent",
+      care_for: "Mum", grocery_list: "Rice",
+      design_choice: { hero_emphasis: "banner", hero_style: "clean" },
+    },
+  }, "draft");
+  assert.deepEqual(payload.template_params, {
+    urgency: "Today", immediate_need: "Rent",
+    design_choice: { hero_emphasis: "banner" },
+  });
+  const withGroceries = buildCampaignPayload({
+    ...complete(),
+    category: "community",
+    support_types: ["groceries", "money"],
+    template_params: { grocery_list: "Rice, beans" },
+  }, "draft");
+  assert.equal(withGroceries.template_params.grocery_list, "Rice, beans");
 });

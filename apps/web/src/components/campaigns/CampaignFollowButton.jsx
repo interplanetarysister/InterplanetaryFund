@@ -36,7 +36,7 @@ export default function CampaignFollowButton({ campaignId, status }){
   </Link>;
   if(state.phase==="loading")return <p role="status" className="text-sm">Checking follow status…</p>;
   if(state.phase==="error")return <p role="alert" className="text-sm text-muted-foreground">
-    Following is temporarily unavailable; your previous preferences were not changed.
+    Following is temporarily unavailable. Your previous preferences were not changed.
   </p>;
   async function change(){
     if(busy)return;

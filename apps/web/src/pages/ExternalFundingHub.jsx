@@ -28,7 +28,7 @@ export default function ExternalFundingHub() {
   return <main className="mx-auto max-w-5xl space-y-7 px-4 py-8 sm:px-8">
     <header className="space-y-2"><p className="text-xs font-semibold uppercase tracking-widest text-primary">Your fundraising universe</p>
       <h1 className="font-display text-3xl font-bold sm:text-4xl">All your fundraisers. One beautiful place.</h1>
-      <p className="max-w-2xl text-muted-foreground">Already fundraising somewhere else? Paste its link. IFund will organize it here while donations continue on the original website.</p>
+      <p className="max-w-2xl text-muted-foreground">Fundraising elsewhere? Paste the link — donations stay on the original site.</p>
     </header>
     <section className="rounded-3xl border border-border bg-card p-5 shadow-xl sm:p-8">
       <form onSubmit={add} className="space-y-3">
@@ -46,7 +46,7 @@ export default function ExternalFundingHub() {
         </details>}
       </form>
       {status&&<p role="status" className="mt-3 text-sm">{status}</p>}
-      <p className="mt-3 text-xs text-muted-foreground">Supports GoFundMe, Givebutter and FundRazr links. Adding a URL does not connect your host account or automatically retrieve donations.</p>
+      <p className="mt-3 text-xs text-muted-foreground">GoFundMe, Givebutter, FundRazr links. Adding one connects nothing and retrieves no donations.</p>
     </section>
     {loading?<p role="status">Loading your fundraising hub…</p>:<>
       <section className="rounded-3xl border border-border bg-gradient-to-br from-card to-primary/10 p-6" aria-label="Reported fundraising totals">

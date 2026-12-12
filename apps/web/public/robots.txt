@@ -1,12 +1,24 @@
 User-agent: *
 Allow: /
+Disallow: /admin
 Disallow: /admin/
 Disallow: /dashboard
 Disallow: /campaigns/
+Disallow: /workspace/
 Disallow: /create
 Disallow: /account
 Disallow: /inbox
+Disallow: /mail
+Disallow: /messaging
 Disallow: /notifications
+Disallow: /profile
+Disallow: /finances
+Disallow: /subscriptions
+Disallow: /following
+Disallow: /connections
+Disallow: /permissions
+Disallow: /media-studio
+Disallow: /embed/
 Disallow: /oauth/
 Disallow: /auth/
 

@@ -35,7 +35,7 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
       "The selected agent is unavailable.");
   if(!result || typeof result.answer!=="string" ||
      !result.answer.trim() || result.answer.length>6000 ||
-     result.actions_performed!==false ||
+     result.actions_performed!==false || result.inference_completed!==true ||
      !["nexus","story","orbit","polaris","forge","echo","pulse","link","discover","reach"].includes(result.agent))
     throw Error("The agent response could not be verified.");
   // Never fabricate model/tool activity in the UI. Only accept complete,
@@ -75,7 +75,7 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
        estimated_minutes:Number.isInteger(g.estimated_minutes)?g.estimated_minutes:2,
        context_saved:g.context_saved===true}
     : null;
-  return {agent:result.agent,answer:result.answer.trim(),
+  return {agent:result.agent,answer:result.answer.trim(),live:true,
     consultations,coordination_needed:result.coordination_needed===true,context_saved:result.context_saved===true,
     dispatch,goal_knowledge:goalKnowledge};
 }

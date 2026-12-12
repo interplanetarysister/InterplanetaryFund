@@ -12,15 +12,15 @@ test("agent source comments do not claim the obsolete seven-identity team", () =
   assert.doesNotMatch(board, /seven[- ](?:agent|specialist)/i);
   assert.doesNotMatch(layout, /seven[- ](?:agent|specialist)/i);
   assert.match(identities, /nexus:[\s\S]*discover:/);
-  assert.match(board, /registered specialist[\s*]+identities/);
+  assert.match(board, /registered specialist identity answers directly/);
 });
 
 test("visible agent copy describes advisory questions, not persistent chat", () => {
   const board = read("../src/pages/AgentsTeam.jsx");
   const panel = read("../src/components/agents/AgentSidePanel.jsx");
 
-  assert.match(board, /ask an advisory question in a panel that stays open/);
-  assert.match(board, /Choose an agent to ask an advisory question in a side panel/);
+  assert.match(board, /Pick a specialist; ask anywhere\./); // B15 shortened lede
+  assert.match(board, /Every answer is advisory; external actions always require separate authorization\./);
   assert.doesNotMatch(board, /open a conversation that stays visible/);
   assert.doesNotMatch(board, /chat in a side panel/);
 

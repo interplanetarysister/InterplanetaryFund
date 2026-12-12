@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { RefreshCw, ShieldCheck } from "lucide-react";
 import { authClient } from "@/api/auth";
 import { createAdminReviewSession, runAdminReview } from "@/lib/adminReviewSession";
+import { plural } from "@/lib/plural.mjs";
 
 // Route is guarded by MemberAccess + SuperAdminAccess. RPC separately verifies
 // the server-side super-admin role; this view cannot mark deletion completed.
@@ -165,7 +166,7 @@ export default function AdminDeletionQueue(){
     {error&&<p role="alert" className="rounded-lg border border-destructive p-4 text-sm">{error}</p>}
     {notice&&<p role="status" className="rounded-lg border border-border p-4 text-sm">{notice}</p>}
     {!loading&&!error&&<section aria-label="Pending account-deletion requests" className="space-y-4">
-      <p className="text-sm text-muted-foreground">{rows.length} requests returned (up to 100 oldest)</p>
+      <p className="text-sm text-muted-foreground">{plural(rows.length, "request")} returned (up to 100 oldest)</p>
       {!rows.length&&<p className="rounded-xl border border-border p-5">No outstanding deletion requests.</p>}
       <div className="space-y-3">{rows.map(row=><article key={row.request_id} className="space-y-2 rounded-xl border border-border bg-card p-5">
         <h2 className="break-all text-sm font-semibold">Reference: {row.request_id}</h2>

@@ -3,11 +3,13 @@
 // No Base44 SDK, legacy preview RPC or fallback cross-project connection.
 import { createClient } from "@supabase/supabase-js";
 import { coverImageUrl, coverIsAI } from "../lib/campaignLifecycle.js";
+import { normalizeSupportTypes } from "../lib/supportNeeds.mjs";
+import { validateTemplateParams, validateTemplateStyle } from "../lib/campaignTemplates.js";
 
 const PROJECT_REF = "ssibsfmtodgximseeqsv";
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
-const PUBLIC_COLUMNS = "id,title,summary,story,category,goal_amount,cover_image_url,status,created_at,map_opt_in,public_location_label,map_latitude,map_longitude,disaster_relief,disaster_relief_since";
+const PUBLIC_COLUMNS = "id,title,summary,story,category,goal_amount,cover_image_url,status,created_at,map_opt_in,public_location_label,map_latitude,map_longitude,disaster_relief,disaster_relief_since,support_types,template_style,template_params";
 
 let client = null;
 export function isPublicDataConfigured() {
@@ -57,6 +59,13 @@ export function mapCampaign(row = {}) {
     // campaign's area matched an authoritative disaster alert.
     disaster_relief: row.disaster_relief === true,
     disaster_relief_since: row.disaster_relief_since || null,
+    // The owner's chosen look, per-category parameters and kinds of support,
+    // validated on read the same way they were validated on write. Empty
+    // means "not chosen": the category signature renders and no support
+    // type is claimed. Nothing here is ever invented from a missing value.
+    support_types: normalizeSupportTypes(row.support_types),
+    template_style: validateTemplateStyle(row.template_style),
+    template_params: validateTemplateParams(row.template_params),
     preview_only: false,
     raised_amount: null,
     goal_amount: numOrNull(row.goal_amount),

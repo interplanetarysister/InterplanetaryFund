@@ -5,9 +5,9 @@ import { SCOUT_PROVIDERS, safeScoutUrl } from "@/lib/scoutCatalog.mjs";
 import ScoutResearchPanel from "@/components/missions/ScoutResearchPanel";
 
 const tiles=[
- {title:"Raise",subtitle:"Grow your fundraising reach",detail:"Create a fundraiser or bring one you already run on another trusted platform. Donations stay with the original host when linked externally.",to:"/fundraising-hub",secondary:"Manage connected fundraisers",icon:HeartHandshake},
- {title:"Earn",subtitle:"Sponsor-funded opportunities",detail:"A future marketplace for optional, clearly disclosed tasks with verified completion and compensation. No member earning offers are active yet.",to:"/fund-your-mission#scout",secondary:"Explore provider research",icon:BriefcaseBusiness},
- {title:"Discover",subtitle:"Explore grants and support",detail:"Find source-checked programs and opportunity directories. Eligibility, awards, and availability must be confirmed with each provider.",to:"/institutions",secondary:"Browse research opportunities",icon:Compass}
+ {title:"Raise",subtitle:"Grow your fundraising reach",detail:"Create a fundraiser, or bring one you already run elsewhere. Donations stay with the original host.",to:"/fundraising-hub",secondary:"Manage connected fundraisers",icon:HeartHandshake},
+ {title:"Earn",subtitle:"Sponsor-funded opportunities",detail:"A future marketplace for optional, clearly disclosed tasks with verified completion and pay. No earning offers are active yet.",to:"/fund-your-mission#scout",secondary:"Explore provider research",icon:BriefcaseBusiness},
+ {title:"Discover",subtitle:"Explore grants and support",detail:"Find source-checked programs and directories. Confirm eligibility, awards, and availability with each provider.",to:"/institutions",secondary:"Browse research opportunities",icon:Compass}
 ];
 export default function FundYourMission() {
  const [state,setState]=useState({phase:"loading",items:[],error:""});
@@ -43,7 +43,7 @@ export default function FundYourMission() {
      <div className="relative max-w-3xl space-y-4">
        <p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Your possibilities, your progress</p>
        <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">Fund your Mission</h1>
-       <p className="max-w-2xl text-base leading-7 text-slate-200">Raise support and explore relevant opportunities in one place. Earning and marketplace ideas are future research, not available income today.</p>
+       <p className="max-w-2xl text-base leading-7 text-slate-200">Raise support and explore opportunities in one place. Earning and marketplace ideas are future research — not income today.</p>
        <div className="flex flex-wrap gap-3">
          <Link to="/what-if" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-cyan-400 px-5 py-3 font-semibold text-slate-950"><Sparkles size={17}/>Start a private Mission</Link>
          <Link to="/missions" className="inline-flex min-h-12 items-center rounded-xl border border-white/30 px-5 py-3 font-semibold text-white">My Missions</Link>
@@ -61,12 +61,12 @@ export default function FundYourMission() {
    </section>
    <section className="rounded-3xl border border-border bg-card p-6 sm:p-8" aria-label="Partner-first fundraising">
      <div className="flex items-center gap-3"><HeartHandshake className="text-cyan-600" size={26}/><h2 className="text-xl font-bold">Already raising funds somewhere else?</h2></div>
-     <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">IFund can help you organize supported external fundraiser links and plan how to reach more supporters. Your donations continue through your original host. Adding a link does not create a partnership or grant access to your account.</p>
+     <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">IFund can help you organize links to fundraisers you run elsewhere and plan how to reach more supporters. Donations stay with the original host. Adding a link does not create a partnership or grant access to your account.</p>
      <Link to="/fundraising-hub" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 py-2 font-semibold">Connect your existing fundraiser <ArrowUpRight size={16}/></Link>
    </section>
    <section aria-label="Verified sponsor tasks" className="space-y-4">
      <div className="flex items-center gap-3"><BriefcaseBusiness size={27} className="text-cyan-600"/><h2 className="text-2xl font-bold">Sponsored tasks</h2></div>
-     <p className="text-sm text-muted-foreground">Tasks appear here only after sponsor identity, terms and reserved funding are confirmed. Viewing a task does not enroll you or make earnings payable.</p>
+     <p className="text-sm text-muted-foreground">Tasks appear only after the sponsor&rsquo;s identity, terms, and reserved funding are confirmed. Viewing a task does not enroll you or make earnings payable.</p>
      {sponsors.phase==="loading"&&<p role="status" className="text-sm">Checking approved sponsor offers…</p>}
      {sponsors.items.length>0?<div className="grid gap-3 sm:grid-cols-2">
        {sponsors.items.map(o=><article key={o.id} className="rounded-2xl border border-border bg-card p-5">
@@ -74,16 +74,16 @@ export default function FundYourMission() {
          <h3 className="mt-2 text-lg font-bold">{o.title}</h3><p className="mt-2 text-sm">{o.summary}</p>
          <p className="mt-2 text-xs text-muted-foreground"><strong>Requirements:</strong> {o.requirements}</p>
          <p className="mt-1 text-xs text-muted-foreground"><strong>Eligibility:</strong> {o.eligibility}</p>
-         <p className="mt-1 text-xs text-muted-foreground">Payouts and on-platform enrollment remain unavailable pending provider settlement integration.</p>
+         <p className="mt-1 text-xs text-muted-foreground">Payouts and on-platform enrollment are still unavailable, pending provider settlement integration.</p>
          <a href={o.official_url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center gap-1 font-semibold text-primary">Review official offer terms <ArrowUpRight size={16}/></a>
        </article>)}
        </div>:sponsors.phase!=="loading"&&<div className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">
-       No approved funded sponsor tasks are available right now. SCOUT's provider research below is not a payable task list.
+       No approved funded sponsor tasks right now. SCOUT&rsquo;s research below is not a payable task list.
        </div>}
    </section>
    <section id="scout" className="space-y-4 scroll-mt-20" aria-labelledby="scout-title">
      <div className="flex items-start gap-3"><Radar className="mt-1 text-cyan-600" size={28}/><div><h2 id="scout-title" className="text-2xl font-bold">SCOUT opportunity research</h2>
-       <p className="mt-1 text-sm text-muted-foreground">Provider documentation being evaluated for future sponsor-supported tasks. These companies are not yet verified IFund partners or currently payable member offers.</p></div></div>
+       <p className="mt-1 text-sm text-muted-foreground">Provider documentation under review for future sponsor tasks. These companies are not yet verified IFund partners or payable member offers.</p></div></div>
      <div className="grid gap-3 md:grid-cols-3">
        {SCOUT_PROVIDERS.map(p=><article key={p.id} className="space-y-3 rounded-2xl border border-border bg-card p-5">
          <div className="flex items-center justify-between gap-2"><h3 className="font-bold">{p.name}</h3><span className="rounded-full border px-2 py-1 text-[11px] font-semibold text-muted-foreground">Research only</span></div>
@@ -95,7 +95,7 @@ export default function FundYourMission() {
    <ScoutResearchPanel />
    <section className="space-y-4" aria-labelledby="opportunity-title">
      <div className="flex items-center gap-3"><Compass className="text-cyan-600" size={25}/><h2 id="opportunity-title" className="text-xl font-bold">Source-checked opportunities</h2></div>
-     <p className="text-sm text-muted-foreground">Research listings are not paid IFund tasks, endorsements, verified eligibility or guaranteed funding.</p>
+     <p className="text-sm text-muted-foreground">Research listings are not paid IFund tasks, endorsements, verified eligibility, or guaranteed funding.</p>
      {state.phase==="loading"&&<p role="status" className="text-sm">Loading checked sources…</p>}
      {state.error&&<p role="alert" className="text-sm">{state.error}</p>}
      {state.items.length>0?<div className="grid gap-3 sm:grid-cols-2">
@@ -104,16 +104,16 @@ export default function FundYourMission() {
          <p className="mt-3 line-clamp-3 text-sm text-muted-foreground">{x.description}</p>
          <a href={x.url} rel="noopener noreferrer" target="_blank" className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary">Review provider requirements <ArrowUpRight size={15}/></a>
        </article>)}
-       </div>:state.phase==="ready"&&<p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">No currently source-checked listings are available. Check the opportunity directory for additional research.</p>}
+       </div>:state.phase==="ready"&&<p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">No source-checked listings available right now. Check the opportunity directory for more research.</p>}
      <Link to="/institutions" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 py-2 font-semibold">Browse all opportunity research <ArrowUpRight size={16}/></Link>
    </section>
    <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-border bg-card p-6 sm:p-8" aria-label="Sponsor with Interplanetary Fund">
     <div className="max-w-xl"><h2 className="text-xl font-bold">Have a real opportunity to sponsor?</h2>
-      <p className="mt-2 text-sm text-muted-foreground">Businesses and organizations can introduce a proposal for verified, fair and useful sponsored tasks. No offer goes live without review.</p></div>
+      <p className="mt-2 text-sm text-muted-foreground">Businesses and organizations can propose verified, fair, useful sponsored tasks. No offer goes live without review.</p></div>
     <Link to="/sponsor" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-cyan-600 px-5 font-semibold text-white">Propose a sponsorship <ArrowUpRight size={17}/></Link>
    </section>
    <footer className="rounded-2xl border border-border p-5 text-sm text-muted-foreground">
-    <div className="flex gap-3"><ShieldCheck size={22} className="shrink-0 text-cyan-600"/><p>Sponsor submissions, offer enrollment, commissions and payouts are not enabled. IFund does not guarantee income or awards. When sponsor tasks become available, each will require verified terms and funding before any reward is advertised.</p></div>
+    <div className="flex gap-3"><ShieldCheck size={22} className="shrink-0 text-cyan-600"/><p>Sponsor submissions, offer enrollment, commissions, and payouts are not enabled. IFund does not guarantee income or awards. When sponsor tasks become available, each needs verified terms and funding before any reward is advertised.</p></div>
    </footer>
  </main>;
 }

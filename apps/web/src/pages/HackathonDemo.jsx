@@ -105,16 +105,16 @@ export default function HackathonDemo() {
       </nav>
       <p className="text-xs font-semibold uppercase tracking-[.22em] text-cyan-400">PayPal AI Hackathon · 2026</p>
       <h1 className="mt-3 text-3xl font-bold text-foreground">The complete iFund guided demo</h1>
-      <p className="mt-3 text-muted-foreground">One guided experience connects campaign discovery, AI story planning, social promotion, PayPal sandbox checkout, financial reporting and the AI agent ecosystem. No real money is collected on preview.</p>
+      <p className="mt-3 text-muted-foreground">One guided experience: campaign discovery, AI story planning, social promotion, PayPal sandbox checkout, financial reporting, and the AI agent ecosystem. No real money is collected on preview.</p>
     </header>
     <section className="rounded-2xl border-2 border-cyan-400/60 bg-gradient-to-br from-cyan-950/40 to-violet-950/40 p-5 sm:p-7" aria-label="Live AI campaign Studio hero">
       <p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Start here · Actual Workers AI generation</p>
       <h2 className="mt-2 text-2xl font-bold">Watch a real AI build a campaign story</h2>
-      <p className="mt-2 text-sm text-slate-200">The separate judge sandbox offers real five-title and two-description generation, a long story, and per-section rewriting. Sign in with a demo account; this is not a prewritten sample or a Base44-builder turn.</p>
+      <p className="mt-2 text-sm text-slate-200">The judge sandbox offers real five-title and two-description generation, a long story, and per-section rewriting. Sign in with a demo account. This is not a prewritten sample or a Base44-builder turn.</p>
       <a href="https://ifund-hackathon-demo.interplanetary-fund.workers.dev/create" target="_blank" rel="noopener noreferrer"
         className="mt-4 inline-flex min-h-12 items-center rounded-xl bg-cyan-300 px-5 font-bold text-slate-950">Open functioning AI Campaign Studio</a>
       <a href="#agent-preview" className="ml-3 mt-4 inline-flex min-h-12 items-center rounded-xl border border-violet-400 px-4 font-semibold text-violet-100">Preview AI agent conversations</a>
-      <p className="mt-4 text-sm text-slate-200">The judge environment uses fictional campaigns and separate demo accounts, receipts and ledger records; it never credits production IFund fundraising.</p>
+      <p className="mt-4 text-sm text-slate-200">The judge environment uses fictional campaigns and separate demo accounts, receipts, and ledger records. It never credits production IFund fundraising.</p>
       <a href={independentJudgeDemoUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-12 items-center justify-center rounded-xl border border-cyan-400/60 px-4 text-center text-sm font-semibold text-cyan-300">Open the complete independent judge walkthrough — sandbox only</a>
       <a href="https://github.com/interplanetarysister/paypal-ai-crowdfunder/blob/main/docs/RELEASE.md" target="_blank" rel="noopener noreferrer" className="mt-3 block text-sm underline">Read its dated release evidence and verification limits</a>
     </section>
@@ -122,21 +122,21 @@ export default function HackathonDemo() {
     <AgentPreviewLab />
     <section className="rounded-2xl border border-cyan-400/40 bg-card p-5" aria-label="Choose PayPal payment environment">
       <h2 className="text-lg font-semibold">Choose a payment environment</h2>
-      <p className="mt-2 text-sm text-muted-foreground">These are separate PayPal experiences. Sandbox payments use test buyer credentials and never create real donations. Live campaign checkout uses real money and is available only when the production payment health check enables it.</p>
+      <p className="mt-2 text-sm text-muted-foreground">These are separate PayPal experiences. Sandbox payments use test buyer credentials and never create real donations. Live checkout uses real money, and only when the production payment health check enables it.</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {window.location.origin === new URL(sandboxDemoUrl).origin
           ? <p className="rounded-xl border border-cyan-400/50 bg-cyan-400/10 p-3 text-center text-sm font-semibold text-cyan-200">You're on the designated PayPal sandbox preview.</p>
           : <a href={sandboxDemoUrl} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center rounded-xl border border-cyan-400/60 px-4 text-center text-sm font-semibold text-cyan-300">Open configured PayPal sandbox preview — no real money</a>}
         {!sandboxHost && <a href="https://interplanetaryfund.com/discover" className="flex min-h-12 items-center justify-center rounded-xl border border-amber-400/60 px-4 text-center text-sm font-semibold text-amber-200">Browse live campaigns — real payments if enabled</a>}
         {!sandboxHost && <a href={IFUND_PLATFORM_SUPPORT_PAYMENT_LINK} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center rounded-xl border border-amber-400/60 px-4 text-center text-sm font-semibold sm:col-span-2">Optional LIVE platform support — real charge, not a campaign donation</a>}
-        {sandboxHost && <p className="rounded-xl border border-cyan-400/40 bg-cyan-400/5 p-3 text-sm text-cyan-100 sm:col-span-2">Sandbox judge environment: only test payments are offered here. Live campaign and platform-support payment links are intentionally hidden to prevent accidental real charges.</p>}
+        {sandboxHost && <p className="rounded-xl border border-cyan-400/40 bg-cyan-400/5 p-3 text-sm text-cyan-100 sm:col-span-2">Sandbox judge environment: only test payments here. Live campaign and platform-support links are hidden to prevent accidental real charges.</p>}
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">Judges: use a Personal PayPal Sandbox test buyer for sandbox checkout, not a merchant account or personal live PayPal credentials. Do not enter real card information in sandbox. Only the live checkout can create a real charge; confirm the amount and merchant before approving. No login credentials are supplied on this page.</p>
-      {!sandboxHost && <p role="status" className="mt-3 rounded-lg border border-amber-500/40 p-3 text-sm">This is the production website. Use the linked isolated preview for sandbox checkout. Demo examples never create real donations.</p>}
+      <p className="mt-3 text-xs text-muted-foreground">Judges: use a Personal PayPal Sandbox test buyer, not a merchant account or personal live PayPal credentials. Do not enter real card info in sandbox. Only live checkout can create a real charge. Confirm the amount and merchant before approving. No login credentials are supplied on this page.</p>
+      {!sandboxHost && <p role="status" className="mt-3 rounded-lg border border-amber-500/40 p-3 text-sm">This is the production website. Use the linked preview for sandbox checkout. Demo examples never create real donations.</p>}
     </section>
     <section id="ai-live-tools" className="rounded-2xl border border-border bg-card p-5">
       <h2 className="text-lg font-semibold">Live AI writing workspace</h2>
-      <p className="mt-2 text-sm text-muted-foreground">Open the existing AI writing workspace to draft and review campaign wording before publication. Availability depends on verified account access.</p>
+      <p className="mt-2 text-sm text-muted-foreground">Draft and review campaign wording before publication. Availability depends on verified account access.</p>
       <div className="mt-3 flex flex-wrap gap-3">
         <Link to="/agents" className="inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-semibold">Open AI writing workspace (sign-in required)</Link>
         <Link to="/login?returnTo=%2Fcreate" className="inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-semibold">Try campaign drafting — sign in to save your draft</Link>
@@ -144,36 +144,35 @@ export default function HackathonDemo() {
     </section>
     <section id="sandbox-checkout" className="space-y-4 rounded-2xl border border-border bg-card p-5" aria-label="PayPal sandbox checkout">
       <div><h2 className="text-lg font-semibold">Step 4 · PayPal sandbox checkout</h2>
-        <p className="mt-1 text-sm text-muted-foreground">This uses PayPal REST Orders v2. The sandbox order must reference an actually published campaign from the Supabase list below, not the fictional showcase scenario in steps 1–3. Every confirmed sandbox receipt is isolated from real fundraising totals; checkout stays disabled unless the server confirms readiness.</p></div>
+        <p className="mt-1 text-sm text-muted-foreground">This uses PayPal REST Orders v2. The sandbox order must use a published campaign from the list below, not the fictional scenario in steps 1–3. Every sandbox receipt is separate from real fundraising totals. Checkout stays disabled until the server confirms readiness.</p></div>
       <aside className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 text-sm" aria-label="PayPal sandbox buyer login guidance">
         <h3 className="font-semibold">Before signing into PayPal Sandbox</h3>
         <p className="mt-1 text-muted-foreground">
-          Use a <strong>Personal sandbox buyer</strong> account different from the
+          Use a <strong>Personal sandbox buyer</strong> account, different from the
           <strong> Business sandbox merchant</strong> that receives IFund test payments.
           PayPal blocks payments to your own merchant account.
         </p>
         <p className="mt-2 text-muted-foreground">
-          If PayPal says your account is associated with the merchant, sign out of
-          PayPal Sandbox and choose another Personal test account. You can create a
-          separate buyer in{" "}
+          If PayPal says your account is linked to the merchant, sign out of
+          PayPal Sandbox and choose another Personal test account. You can create one in{" "}
           <a href="https://developer.paypal.com/sandbox-testing/accounts" target="_blank"
              rel="noopener noreferrer" className="font-semibold underline">
             PayPal Developer Sandbox Accounts
           </a>. Do not use a real PayPal account or real funds.
         </p>
         <p className="mt-2 text-muted-foreground">
-          Start a new checkout here, and keep the same browser session through PayPal
-          approval and the return to IFund. Confirm the PayPal login address begins
+          Start a new checkout here and keep the same browser session through PayPal
+          approval and the return to IFund. Check that the PayPal login address begins
           with <code>https://www.sandbox.paypal.com/</code>.
         </p>
       </aside>
       {statusError&&<p role="alert" className="rounded-lg border border-red-500/40 p-3 text-sm">{statusError}</p>}
       {missingApprovalToken&&<p role="alert" className="rounded-lg border border-amber-500/40 p-3 text-sm">PayPal returned without an order token. No payment has been captured. Start a new sandbox checkout; do not treat this approval as a donation.</p>}
       {ready===null ? <p role="status">Checking sandbox readiness…</p>:
-        (!sandboxReady) ? <p role="status" className="rounded-lg border border-amber-500/40 p-3 text-sm">Sandbox checkout is unavailable until PayPal sandbox credentials, webhook verification, and the server-side feature gate are configured. No sample payment can be captured yet.</p> : null}
+        (!sandboxReady) ? <p role="status" className="rounded-lg border border-amber-500/40 p-3 text-sm">Sandbox checkout is unavailable until PayPal sandbox credentials, webhook verification, and the server feature gate are configured. No sample payment can be captured yet.</p> : null}
       {campaignLoading&&<p role="status" className="text-sm text-muted-foreground">Loading active campaigns…</p>}
       {campaignError&&<p role="alert" className="rounded-lg border border-red-500/40 p-3 text-sm">{campaignError}</p>}
-      {!campaignLoading&&!campaignError&&campaigns.length===0&&<p role="status" className="rounded-lg border border-amber-500/40 p-3 text-sm">No active campaign is available for a real sandbox checkout. <Link to="/discover" className="underline">Browse campaigns</Link> or ask the demo organizer to publish an authentic test campaign.</p>}
+      {!campaignLoading&&!campaignError&&campaigns.length===0&&<p role="status" className="rounded-lg border border-amber-500/40 p-3 text-sm">No active campaign is available for a sandbox checkout. <Link to="/discover" className="underline">Browse campaigns</Link> or ask the demo organizer to publish a test campaign.</p>}
       <label className="block text-sm font-medium">Demo campaign
         <select aria-label="Demo campaign" disabled={campaignLoading} value={campaignId} onChange={e=>setCampaignId(e.target.value)}
           className="mt-2 min-h-12 w-full rounded-xl border bg-background p-3">
@@ -193,8 +192,8 @@ export default function HackathonDemo() {
       </button>
       {query.get("paypal")==="cancelled"&&<p role="status">The sample payment was cancelled. No donation was recorded.</p>}
       {approved&&token&&<div className="rounded-xl border p-4">
-        <p className="text-sm">PayPal returned from approval. This is not a completed donation. Capture must now be verified on the server.</p>
-        {!sandboxReady&&<p role="alert" className="mt-2 text-sm">Capture is currently unavailable because sandbox readiness has not been verified. No donation is recorded; do not retry payment or assume approval completed it.</p>}
+        <p className="text-sm">PayPal returned from approval. This is not a completed donation. The server must now verify the capture.</p>
+        {!sandboxReady&&<p role="alert" className="mt-2 text-sm">Capture is unavailable because sandbox readiness is not verified. No donation is recorded. Do not retry payment or assume approval completed it.</p>}
         <button disabled={working||!!receipt||!sandboxReady} onClick={complete} className="mt-3 min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">Verify and capture sample payment</button>
       </div>}
       {receipt&&<div role="status" className="rounded-xl border border-cyan-500/40 p-4">
@@ -209,10 +208,10 @@ export default function HackathonDemo() {
       <div>
         <p className="text-xs font-bold uppercase tracking-widest text-cyan-300">Sponsor technology · AG Grid Community</p>
         <h2 className="mt-2 text-xl font-bold">Step 5 · Interactive financial dashboard</h2>
-        <p className="mt-2 text-sm text-slate-300">Sort columns, filter examples, page through records, or export the example CSV. This grid runs inside iFund at no extra backend cost.</p>
+        <p className="mt-2 text-sm text-slate-300">Sort, filter, page through records, or export the example CSV. This grid runs inside iFund at no extra backend cost.</p>
       </div>
       <p role="note" className="rounded-xl border border-amber-400/50 bg-amber-400/10 p-3 text-sm font-semibold text-amber-100">
-        FICTIONAL EXAMPLE DATA ONLY — these are not PayPal transactions, sandbox captures, donor receipts, real fundraising totals, or withdrawable balances. The actual sandbox receipt appears only in the verified checkout section above.
+        FICTIONAL EXAMPLE DATA ONLY — not PayPal transactions, sandbox captures, donor receipts, real fundraising totals, or withdrawable balances. The real sandbox receipt appears only in the verified checkout section above.
       </p>
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-slate-700 bg-slate-900 p-4"><p className="text-sm text-slate-400">Fictional records</p><p className="mt-1 text-2xl font-bold">{demoStats.examples}</p></div>
@@ -227,7 +226,7 @@ export default function HackathonDemo() {
       </label>
       <FinanceDataGrid rows={financeDemoRows} columns={financeColumns} label="Fictional campaign finance data in AG Grid"
         search={financeSearch} allowExport csvName="ifund-fictional-example-finance.csv" />
-      <p className="text-xs text-slate-400">Developer API testing: a Postman collection is included in the public GitHub repository. Postman readiness checks do not create orders or verify captures.</p>
+      <p className="text-xs text-slate-400">Developer API testing: a Postman collection is in the public GitHub repo. Postman checks do not create orders or verify captures.</p>
       <a className="inline-flex min-h-11 items-center text-sm font-semibold text-cyan-300 underline"
         href="/docs/postman/ifund-paypal-sandbox-readonly.postman_collection.json"
         target="_blank" rel="noopener noreferrer">View Postman PayPal sandbox test collection</a>
@@ -235,7 +234,7 @@ export default function HackathonDemo() {
     <section id="mission-control" className="space-y-4 rounded-2xl border border-cyan-400/40 bg-[#09132c] p-5 text-slate-100 sm:p-6" aria-label="Connected iFund tools and AI agents">
       <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-300">Step 6 · Mission Control & developer evidence</p>
       <h2 className="text-xl font-bold">One platform, connected services</h2>
-      <p className="text-sm text-slate-300">Explore the actual iFund features through the links below. Protected features require sign-in; provider status varies. These links open separately so this guided page stays your entry point.</p>
+      <p className="text-sm text-slate-300">Explore the actual iFund features below. Protected features need sign-in; provider status varies. These links open separately, so this page stays your entry point.</p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {[
           ["/agents","AI Story Agent & specialist identities","Story writing requires an eligible account; specialist chat is not fully connected"],
@@ -252,18 +251,18 @@ export default function HackathonDemo() {
       </div>
       <div className="rounded-xl border border-cyan-400/40 bg-slate-950/70 p-4">
         <h3 className="font-semibold">Original Base44 iFund integration</h3>
-        <p className="mt-2 text-sm text-slate-300">The original Base44 application now has a matching six-stage hackathon companion with AG Grid Community and links to its real campaign creator, AI agents, social connection controls, interactive campaign globe and protected ledger. The companion and this demo share example content, not donation ledgers or authentication sessions.</p>
+        <p className="mt-2 text-sm text-slate-300">The original Base44 app has a matching six-stage hackathon companion with AG Grid Community and links to its real campaign creator, AI agents, social controls, interactive campaign globe, and protected ledger. The companion and this demo share example content, not donation ledgers or sign-in sessions.</p>
         <a href="https://interplanetaryfund.base44.app/hackathon" target="_blank" rel="noopener noreferrer"
           className="mt-3 inline-flex min-h-11 items-center rounded-xl border border-cyan-300/50 px-4 text-sm font-semibold text-cyan-200">Explore Base44 iFund companion</a>
       </div>
       <div className="rounded-xl border border-slate-700 bg-slate-950/70 p-4">
         <h3 className="font-semibold">Hackathon sponsor tools</h3>
-        <p className="mt-2 text-sm text-slate-300">AG Grid Community powers the interactive example financial table above and a protected real-data admin finance dashboard. A free Postman v2.1 collection verifies read-only PayPal sandbox API contracts; it cannot prove a payment was captured.</p>
+        <p className="mt-2 text-sm text-slate-300">AG Grid Community powers the example financial table above and a protected real-data admin finance dashboard. A free Postman v2.1 collection checks read-only PayPal sandbox API contracts. It cannot prove a payment was captured.</p>
         <a href="/docs/postman/ifund-paypal-sandbox-readonly.postman_collection.json" target="_blank" rel="noopener noreferrer"
           className="mt-3 inline-flex min-h-11 items-center rounded-xl border border-cyan-300/50 px-4 text-sm font-semibold text-cyan-200">Open Postman sandbox collection</a>
       </div>
       <a href="#journey" className="inline-flex min-h-11 items-center rounded-xl border border-cyan-300/40 px-4 text-sm font-semibold text-cyan-200">Return to step 1</a>
     </section>
-    <p className="text-xs text-muted-foreground">Demo receipts require successful server-side verification and database persistence. Sandbox transactions never count toward public campaign totals. The live PayPal platform-support button is a separate integration.</p>
+    <p className="text-xs text-muted-foreground">Demo receipts need server-side verification and database persistence. Sandbox transactions never count toward public campaign totals. The live PayPal platform-support button is separate.</p>
   </main>;
 }

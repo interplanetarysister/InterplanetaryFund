@@ -1,7 +1,20 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { authClient } from "@/api/auth";
 
-/** A contextual invitation, never a fake checkout or mandatory creation step. */
+/** A contextual invitation, never a fake checkout or mandatory creation step.
+ * Verified admin/super_admin accounts already have unlimited access, so
+ * they never see an upgrade prompt. The check is the server-verified
+ * admin RPC; any failure simply shows the normal invitation. */
 export default function PremiumOpportunity({ context = "general", compact = false }) {
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    let live = true;
+    authClient().rpc("ifund_current_user_is_verified_admin")
+      .then(({ data, error }) => { if (live && !error && data === true) setIsAdmin(true); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
   const copy = {
     dashboard: ["Make more possible with your AI Team", "Try premium AI assistance for 24 hours. Explore plans when you want to continue creating."],
     agent: ["Keep creating with your AI Team", "See premium access options when your trial or AI allowance ends. Site navigation remains free."],
@@ -10,6 +23,7 @@ export default function PremiumOpportunity({ context = "general", compact = fals
     general: ["Explore premium IFund tools", "Upgrade only when you want more AI assistance. Your free campaign tools remain available."]
   };
   const [title, description] = copy[context] || copy.general;
+  if (isAdmin) return null;
   return <aside aria-label="Optional premium features" className={compact
     ?"flex flex-wrap items-center justify-between gap-2 rounded-lg bg-cyan-500/[.055] px-2 py-2 text-xs"
     :"rounded-2xl border border-cyan-400/25 bg-gradient-to-r from-cyan-500/[.07] via-transparent to-violet-500/[.06] p-5"}>

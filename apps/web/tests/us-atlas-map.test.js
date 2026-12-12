@@ -49,7 +49,7 @@ test("owner-safe map selections cannot outlive the authorized campaign props",()
   assert.match(component,/groupUSCampaignMarkers\(campaigns\)/);
   assert.match(component,/clusters\.find\(cluster=>cluster\.key===selectedKey\)\|\|null/);
   assert.match(component,/No approved U\.S\. campaign locations yet/);
-  assert.match(atlas,/mapView, setMapView\] = useState\("usa"\)/);
+  assert.match(atlas,/mapView, setMapView\] = useEnumParam\(\{ param: "atlasView", allowed: \["usa", "earth"\], fallback: "usa" \}\)/); // B4 URL state
   assert.match(atlas,/<USCampaignMap key=\{mapScopeKey\} campaigns=\{markers\}/);
   assert.match(atlas,/<CampaignGlobe key=\{mapScopeKey\} campaigns=\{markers\}/);
 });

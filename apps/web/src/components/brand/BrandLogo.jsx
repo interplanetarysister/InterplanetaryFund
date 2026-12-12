@@ -19,7 +19,7 @@ export default function BrandLogo({ size = "md", showName = true, className = ""
       className={`${dims.box} shrink-0 object-cover shadow-lg shadow-blue-500/25`} />
       
       {showName &&
-      <span className={`font-display ${dims.text} tracking-tight leading-none ${nameClassName || "text-slate-100"}`}>
+      <span className={`font-display ${dims.text} tracking-tight leading-none ${nameClassName || "text-foreground"}`}>
           Interplanetary Fund
         </span>
       }

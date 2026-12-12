@@ -13,7 +13,7 @@ export default function CampaignVoiceInput({ value, onChange, disabled = false }
   function start() {
     if (listening) { recognition.current?.stop(); return; }
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Recognition) { setMessage("Speech dictation is not available in this browser. You can type your idea instead."); return; }
+    if (!Recognition) { setMessage("Speech dictation is not available in this browser. You can type instead."); return; }
     try {
       const item = new Recognition();
       recognition.current = item;
@@ -31,7 +31,7 @@ export default function CampaignVoiceInput({ value, onChange, disabled = false }
   function readPrompt() {
     if (!("speechSynthesis" in window)) { setMessage("Voice talkback is not supported in this browser."); return; }
     window.speechSynthesis.cancel();
-    const speech = new SpeechSynthesisUtterance("Tell us what you want to make possible, and who or what it would help. You can give a few clues and change them later.");
+    const speech = new SpeechSynthesisUtterance("Tell us what you want to make possible, and who or what it would help. Give a few clues. You can change them later.");
     speech.lang = navigator.language || "en-US";
     speech.rate = 0.95;
     window.speechSynthesis.speak(speech);

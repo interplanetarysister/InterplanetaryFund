@@ -15,6 +15,11 @@
 .ifund-launch-panel { position: relative; isolation: isolate; width: min(100%, 520px); border: 1px solid rgba(103, 233, 249, .45); border-radius: 30px; padding: 28px 22px 32px; text-align: center; background: radial-gradient(ellipse at 50% 10%, #184566 0%, #0b1a35 48%, #080d1c 100%); color: #fff; box-shadow: 0 30px 90px rgba(0,0,0,.5); }
 .ifund-launch-close { position: absolute; right: 12px; top: 12px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: #dceafb; }
 .ifund-launch-orbit { width: 180px; height: 175px; margin: 6px auto 12px; display: grid; place-items: center; position: relative; border-radius: 50%; background: radial-gradient(circle, rgba(37, 211, 255,.24), rgba(128, 83, 244,.09) 50%, transparent 72%); }
+/* Faint starfield inside the launch orbit (implemented 2026-12-01: the class
+   was dead CSS — rendered by CampaignLaunchSuccess but defined nowhere).
+   The launch panel is a dark island in both themes, so the white dots stay
+   white here; the orbit clips them to a circle. */
+.ifund-launch-stars { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background-image: radial-gradient(circle 1px, rgba(255, 255, 255, 0.85) 1px, transparent 1.6px), radial-gradient(circle 1px, rgba(255, 255, 255, 0.5) 1px, transparent 1.6px); background-size: 34px 30px, 52px 44px; background-position: 0 0, 12px 18px; }
 .ifund-launch-orbit::before { content: ""; position: absolute; inset: 20px; border: 1px solid rgba(121, 236, 255, .36); border-radius: 50%; animation: ifund-orbit 8s linear infinite; }
 .ifund-launch-rocket { position: relative; transform: rotate(35deg); color: #b5f5ff; filter: drop-shadow(0 0 22px rgba(70,223,255,.6)); animation: ifund-rocket 2.2s ease-in-out infinite; }
 .ifund-launch-eyebrow { margin-top: 14px; margin-bottom: 6px; letter-spacing: .19em; text-transform: uppercase; font-size: 11px; font-weight: 800; color: #8cf3f4; }
@@ -36,3 +41,121 @@
 .ifund-feedback-loading { background: rgba(34,211,238,.08); border-color: rgba(34,211,238,.3); color: inherit; }
 @keyframes ifund-feedback-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .ifund-feedback-success, .ifund-feedback-error, .ifund-feedback-loading { animation: none !important; } }
+
+/* B15 game-feel: tactile, mobile-first. CSS-only (no assets/libraries).
+   Press = 120ms compression; tab/page settle = 240ms; nothing blocks input
+   (transform/opacity only); reduced-motion disables all of it below. */
+.ifund-tap, .ifund-hub-tab, .ifund-bottom-tab {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 120ms ease, box-shadow 180ms ease, background-color 180ms ease, color 180ms ease;
+}
+.ifund-tap:active, .ifund-hub-tab:active, .ifund-bottom-tab:active { transform: scale(.96); }
+/* Swipe-friendly hub tab bars: one row, snap, no page-level overflow. */
+.ifund-tabbar {
+  display: flex; flex-wrap: nowrap; gap: .5rem; overflow-x: auto;
+  scroll-snap-type: x proximity; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch; padding-bottom: .25rem;
+  max-width: 100%;
+}
+.ifund-tabbar::-webkit-scrollbar { display: none; }
+.ifund-tabbar > [role="tab"] { scroll-snap-align: start; flex: 0 0 auto; min-height: 44px; }
+.ifund-hub-tab[aria-selected="true"] {
+  box-shadow: 0 0 0 1px hsl(189 94% 60% / .55), 0 6px 22px hsl(262 83% 62% / .38), inset 0 1px 0 rgba(255,255,255,.35);
+}
+/* Bottom nav: glass bar, glowing active pill behind icon+label. */
+.ifund-mobile-nav {
+  background: color-mix(in srgb, hsl(var(--card)) 88%, transparent);
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: 0 -8px 30px hsl(229 60% 10% / .12);
+}
+.ifund-bottom-tab { position: relative; border-radius: 1rem; margin: .35rem .15rem; }
+.ifund-bottom-tab[aria-current="page"] {
+  background: linear-gradient(135deg, hsl(189 94% 48% / .16), hsl(262 83% 62% / .18));
+  box-shadow: inset 0 0 0 1px hsl(262 83% 62% / .35), 0 4px 16px hsl(262 83% 62% / .22);
+}
+.ifund-bottom-tab[aria-current="page"] svg { filter: drop-shadow(0 0 6px hsl(189 94% 60% / .8)); }
+/* Sticky contextual action bar for Donate/Create/Publish flows. Sits above
+   the mobile bottom nav; stable readable surface, safe-area aware. */
+.ifund-sticky-actions {
+  position: sticky; bottom: calc(4.75rem + env(safe-area-inset-bottom)); z-index: 30;
+  display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
+  padding: .6rem; border-radius: 1.1rem;
+  background: color-mix(in srgb, hsl(var(--card)) 92%, transparent);
+  backdrop-filter: blur(12px);
+  border: 1px solid hsl(189 94% 60% / .28);
+  box-shadow: 0 14px 36px hsl(229 60% 10% / .18), inset 0 1px 0 rgba(255,255,255,.25);
+}
+@media (min-width: 768px) { .ifund-sticky-actions { bottom: 1rem; } }
+/* Embossed glass chip / gradient border utilities for marketing surfaces. */
+.ifund-glass-chip {
+  background: linear-gradient(135deg, hsl(189 94% 60% / .14), hsl(262 83% 62% / .14));
+  border: 1px solid hsl(189 94% 60% / .35);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 6px 18px hsl(229 60% 10% / .12);
+}
+@keyframes ifund-page-settle { from { opacity: .4; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.ifund-page-settle { animation: ifund-page-settle 240ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .ifund-tap, .ifund-hub-tab, .ifund-bottom-tab { transition: none !important; }
+  .ifund-tap:active, .ifund-hub-tab:active, .ifund-bottom-tab:active { transform: none !important; }
+  .ifund-page-settle { animation: none !important; }
+  .ifund-tabbar { scroll-snap-type: none; }
+}
+
+/* B15 glass signature surfaces (Mikki 2026-12-12): glassy cards + sidebar.
+   Glass only on cards/sidebar/nav — forms, finance tables and long-form
+   stay on opaque readable surfaces. Fallbacks: no-backdrop-filter and
+   prefers-reduced-transparency get opaque-enough fills; text pairs were
+   checked against the composited fill (light sidebar ink #334155 on
+   ~#EEF2FF composite >9:1; night-card cream on #0B1230 15.9:1). */
+.ifund-glass-sidebar {
+  background:
+    radial-gradient(36rem 25rem at 0% 0%, hsl(262 83% 72% / .20), transparent 74%),
+    linear-gradient(158deg, rgb(250 251 255 / .82), rgb(240 245 255 / .78));
+  border-right: 1px solid rgb(165 180 252 / .45);
+  box-shadow: inset -1px 0 0 rgba(255,255,255,.55), 12px 0 36px hsl(229 60% 10% / .08);
+}
+.dark .ifund-glass-sidebar {
+  background:
+    radial-gradient(34rem 25rem at 0% 5%, rgb(103 75 212 / .24), transparent 70%),
+    linear-gradient(167deg, rgb(17 28 54 / .86), rgb(14 21 41 / .88));
+  border-right-color: rgb(178 205 255 / .16);
+  box-shadow: inset -1px 0 0 rgba(255,255,255,.08), 12px 0 36px rgb(0 0 0 / .35);
+}
+@supports (backdrop-filter: blur(1px)) {
+  .ifund-glass-sidebar, .ifund-mobile-nav, .ifund-sticky-actions { backdrop-filter: blur(16px) saturate(1.4); }
+  .ifund-glass-card { backdrop-filter: blur(12px) saturate(1.35); }
+}
+.ifund-glass-card {
+  background:
+    radial-gradient(120% 100% at 0% 0%, hsl(189 94% 60% / .14), transparent 58%),
+    radial-gradient(90% 120% at 100% 0%, hsl(262 83% 62% / .16), transparent 58%),
+    linear-gradient(160deg, rgb(19 28 48 / .92), rgb(11 18 48 / .94));
+  border: 1px solid hsl(189 94% 70% / .35);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 18px 45px hsl(229 60% 10% / .30);
+  color: #F7F3EC;
+}
+/* Collapsible panels: glass edge + 220ms settle; content stays mounted. */
+.ifund-collapsible { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 10px 30px hsl(229 60% 10% / .07); }
+.ifund-collapsible-panel { animation: ifund-page-settle 220ms ease-out both; }
+.ifund-collapsible-toggle:active { transform: scale(.99); }
+.ifund-collapsible-toggle { transition: transform 120ms ease; -webkit-tap-highlight-color: transparent; }
+/* Desktop icon rail */
+.ifund-rail .ifund-nav-label, .ifund-rail .ifund-nav-section-title { display: none; }
+.ifund-rail .ifund-nav-link { justify-content: center; padding-inline: .6rem; min-height: 44px; }
+.ifund-sidebar .ifund-nav-link { transition: transform 120ms ease, background-color 180ms ease, box-shadow 180ms ease; -webkit-tap-highlight-color: transparent; }
+.ifund-sidebar .ifund-nav-link:active { transform: scale(.97); }
+.ifund-sidebar .ifund-nav-link[aria-current="page"] { box-shadow: inset 0 0 0 1px hsl(262 83% 62% / .35), 0 4px 16px hsl(262 83% 62% / .20); }
+@media (prefers-reduced-transparency: reduce) {
+  .ifund-glass-sidebar, .ifund-mobile-nav, .ifund-sticky-actions, .ifund-glass-card { backdrop-filter: none; }
+  .ifund-glass-sidebar { background: linear-gradient(158deg, #fafbff, #f0f5ff); }
+  .dark .ifund-glass-sidebar { background: linear-gradient(167deg, #111c36, #0e1529); }
+  .ifund-glass-card { background: linear-gradient(160deg, #131C30, #0B1230); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ifund-collapsible-panel { animation: none !important; }
+  .ifund-collapsible-toggle, .ifund-sidebar .ifund-nav-link { transition: none !important; }
+  .ifund-collapsible-toggle:active, .ifund-sidebar .ifund-nav-link:active { transform: none !important; }
+}
+/* Progress fills settle 400-600ms; never blocks input. */
+.ifund-experience [role="progressbar"] > * { transition: width 500ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .ifund-experience [role="progressbar"] > * { transition: none !important; } }

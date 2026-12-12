@@ -97,7 +97,7 @@ test("Discover renders a disaster section naming the flagged campaigns", () => {
   assert.match(discover, /const reliefCampaigns = filtered\.filter\(\(c\) => c\.disaster_relief === true\)/, "flagged campaigns are separated for the section");
   assert.match(discover, /aria-label="Disaster relief campaigns"/, "disaster section is labelled");
   assert.match(discover, /Disaster relief — verified area/, "section uses the badge copy");
-  assert.match(discover, /The area is verified; the need described is each campaign owner/, "section states the honest explainer");
+  assert.match(discover, /The area is verified\. The need is each owner/, "section states the honest explainer");
   assert.doesNotMatch(discover, /verified need/i, "section never claims a verified need");
   assert.match(discover, /<Link to=\{\`\/campaign\/\$\{c\.id\}\`\}[^>]*>\{c\.title\}<\/Link>/, "section links each flagged campaign to its detail page");
 });
@@ -110,7 +110,7 @@ test("Home renders a disaster section naming the flagged campaigns, only when an
   assert.match(homePage, /reliefCampaigns\.length > 0 && \(/, "the section renders only when flagged campaigns exist");
   assert.match(homePage, /aria-label="Disaster relief campaigns"/, "disaster section is labelled");
   assert.match(homePage, /Disaster relief — verified area/, "section uses the badge copy");
-  assert.match(homePage, /The area is verified; the need described is each campaign owner/, "section states the honest explainer");
+  assert.match(homePage, /The area is verified\. The need is each owner/, "section states the honest explainer");
   assert.doesNotMatch(homePage, /verified need/i, "section never claims a verified need");
   assert.match(homePage, /<Link to=\{\`\/campaign\/\$\{c\.id\}\`\}[^>]*>\{c\.title\}<\/Link>/, "section links each flagged campaign to its detail page");
   assert.match(homePage, /<Link to="\/discover"[^>]*>See all disaster-relief campaigns/, "section links on to Discover");
