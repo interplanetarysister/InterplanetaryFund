@@ -1,6 +1,6 @@
 // Convert server-confirmed, same-owner iFund team records into per-agent chat histories.
 // The canonical loadTeamHistory() adapter verifies authentication and owner scope.
-const AGENTS=new Set(["nexus","story","orbit","polaris","forge","echo","pulse","link","discover"]);
+const AGENTS=new Set(["nexus","reach","story","orbit","polaris","forge","echo","pulse","link","discover"]);
 const ANALYSIS_PREFIX="Please analyze my situation and suggest specific, realistic next steps, potential risks, and ways to measure progress. My request: ";
 export function groupMemberAgentHistory(rows){
   if(!Array.isArray(rows)) throw Error("Invalid team history.");

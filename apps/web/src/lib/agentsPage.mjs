@@ -52,10 +52,13 @@ export function agentsRedirectSearch(tab, search = "") {
   return text ? `?${text}` : "?tab=overview";
 }
 
-// The nine registered agent identities (DISCOVER is consolidated into LINK
-// in the directory, but remains a valid conversation identity in Messaging).
+// Every registered chat identity is a valid conversation identity in
+// Messaging, including the REACH front desk and the backend specialists
+// behind it (owner directive 2026-12-12). Keep in sync with
+// CHAT_AGENT_IDS in agentRoster.mjs.
 export const AGENT_MESSAGING_IDS = Object.freeze([
-  "nexus", "story", "orbit", "polaris", "forge", "echo", "pulse", "link", "discover",
+  "nexus", "reach", "story", "polaris", "orbit",
+  "echo", "pulse", "forge", "link", "discover",
 ]);
 
 export function agentFromParam(value) {

@@ -36,7 +36,7 @@ test("member chat posts a verified question to real backend and accepts the repl
       recorded.push({path,method:init.method,authorization:init.headers.Authorization,body:JSON.parse(init.body)});
       return Response.json({
         agent:"polaris",answer:"First, define measurable steps for the campaign.",
-        actions_performed:false,consultations:[],context_saved:true
+        actions_performed:false,inference_completed:true,consultations:[],context_saved:true
       });
     }
   });

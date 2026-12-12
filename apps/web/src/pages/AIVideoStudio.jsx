@@ -6,6 +6,7 @@ import PremiumOpportunity from "@/components/subscriptions/PremiumOpportunity";
 import TrialCreationBalance from "@/components/subscriptions/TrialCreationBalance";
 import VideoWithSoundtrack from "@/components/media/VideoWithSoundtrack";
 import SoundtrackPicker from "@/components/media/SoundtrackPicker";
+import CollapsibleSection from "@/components/ui/CollapsibleSection";
 
 const field = "mt-2 w-full min-h-11 rounded-xl border border-input bg-background px-4 py-2";
 const button = "ifund-interactive min-h-11 rounded-xl border border-border px-4 py-2 font-semibold disabled:opacity-60";
@@ -427,10 +428,10 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
             <a href={previewUrl} download={previewFile?.name || "ifund-generated-video.mp4"} className={button}>Download video</a>
           </div>
           {job?.state === "completed" && job?.media_id && (
-            <section className="space-y-3 rounded-2xl border border-border bg-card p-5" aria-label="Add sound to this video">
-              <h2 className="text-xl font-semibold">Add sound to this video</h2>
+            <CollapsibleSection title="Add sound to this video" accent="fuchsia" ariaLabel="Add sound to this video"
+              description="Generated videos are silent until you attach a clip — narration, music, or effects play in sync with live sound bars.">
               <SoundtrackPicker videoMediaId={job.media_id} videoTitle="this video" />
-            </section>
+            </CollapsibleSection>
           )}
         </div>
       )}

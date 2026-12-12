@@ -8,6 +8,7 @@ import StoredCoverLibrary from "@/components/media/StoredCoverLibrary";
 import AIImageStudio from "./AIImageStudio";
 import AIVideoStudio from "./AIVideoStudio";
 import VideoSoundtrackSection from "@/components/media/VideoSoundtrackSection";
+import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import {
   AUDIO_LAYERS,
   AUDIO_PRESETS,
@@ -49,6 +50,8 @@ const button = "ifund-interactive min-h-11 rounded-xl border border-border px-4 
 const tabButton = "ifund-interactive min-h-11 rounded-xl border px-4 py-2 font-semibold";
 const hazardStripe = "h-2 w-full rounded-full";
 const hazardStyle = { background: "repeating-linear-gradient(-45deg,#facc15 0 12px,#0b0f1e 12px 24px)" };
+// Colorful Cosmic accent per studio tab (prototype media-maker palette).
+const TAB_ACCENTS = { generator: "violet", editor: "amber", audio: "fuchsia", library: "cyan", publish: "emerald" };
 
 let itemCounter = 0;
 function nextItemId() {
@@ -936,8 +939,8 @@ export default function MediaStudio() {
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-8">
-      <header className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-widest text-cyan-600">IFund Creative Studio</p>
+      <header className="ifund-studio-hero space-y-2">
+        <p className="text-xs font-semibold uppercase tracking-widest text-cyan-300">IFund Creative Studio</p>
         <h1 className="text-3xl font-bold">Media Studio</h1>
         <p className="text-sm text-muted-foreground">
           Make images, video, and audio for social posts, campaigns, and marketing — in one place.
@@ -952,7 +955,7 @@ export default function MediaStudio() {
         {MEDIA_STUDIO_TABS.map((item) => (
           <button key={item.id} type="button" role="tab" id={`studio-tab-${item.id}`}
             aria-selected={tab === item.id} aria-controls={`studio-panel-${item.id}`}
-            className={`${tabButton} ${tab === item.id ? "bg-primary text-primary-foreground" : "bg-card"}`}
+            className={`${tabButton} ifund-studio-tab ifund-accent-${TAB_ACCENTS[item.id] || "cyan"} ${tab === item.id ? "" : "bg-card"}`}
             onClick={() => setTab(item.id)}>
             {item.label}
           </button>
@@ -1215,8 +1218,8 @@ export default function MediaStudio() {
 
       {tab === "audio" && (
         <div role="tabpanel" id="studio-panel-audio" aria-labelledby="studio-tab-audio" className="space-y-5">
-          <section className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-label="Audio for social posts">
-            <h2 className="text-xl font-semibold">Audio for social posts</h2>
+          <CollapsibleSection title="Audio for social posts" accent="fuchsia" ariaLabel="Audio for social posts"
+            description="Mix voice, music, and effects with live level meters.">
             <p className="text-sm text-muted-foreground">
               Mix sound for the clips and posts you make here. Add up to three tracks — voice, music, and
               effects — and mix them in this browser with the Web Audio API. The mix
@@ -1375,7 +1378,7 @@ export default function MediaStudio() {
                 <button type="button" className={button} disabled={!tonePlaying} onClick={stopTone}>Stop tone</button>
               </div>
             </div>
-          </section>
+          </CollapsibleSection>
           <VideoSoundtrackSection />
         </div>
       )}
@@ -1387,8 +1390,8 @@ export default function MediaStudio() {
             const item=await addUpload(file,"cloud-library");
             if(item){setSelectedId(item.id);setVideoMeta(null);setTab("editor");}
           }}/>
-          <section className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-label="Studio library">
-            <h2 className="text-xl font-semibold">Library</h2>
+          <CollapsibleSection title="Library" accent="cyan" ariaLabel="Studio library"
+            description="Media kept on this device.">
             <p className="text-sm text-muted-foreground">
               Locally edited items stay on this device. For persistent, private image, audio, and video storage,
               use the saved media section above. Deleting a local item does not delete a stored cover image or cloud file. Use the separate permanent deletion controls.
@@ -1446,14 +1449,14 @@ export default function MediaStudio() {
                 ))}
               </ul>
             )}
-          </section>
+          </CollapsibleSection>
         </div>
       )}
 
       {tab === "publish" && (
         <div role="tabpanel" id="studio-panel-publish" aria-labelledby="studio-tab-publish" className="space-y-5">
-          <section className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-label="Publish finished media">
-            <h2 className="text-xl font-semibold">Publish</h2>
+          <CollapsibleSection title="Publish" accent="emerald" ariaLabel="Publish finished media"
+            description="Share the finished item.">
             <p className="text-sm text-muted-foreground">
               Share the finished item to IFund Social. The social composer publishes text, so a saved cover
               link travels as a link in your post. Video and audio cannot be attached to an IFund Social post
@@ -1519,7 +1522,7 @@ export default function MediaStudio() {
                 )}
               </>
             )}
-          </section>
+          </CollapsibleSection>
         </div>
       )}
     </main>

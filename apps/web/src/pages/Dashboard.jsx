@@ -108,7 +108,7 @@ export default function Dashboard() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="ifund-dashboard-eyebrow">Your AI team</p>
-          <h2 id="dashboard-agent-team-heading" className="mt-1 text-xl font-bold">Nine specialists, one workspace</h2>
+          <h2 id="dashboard-agent-team-heading" className="mt-1 text-xl font-bold">Ten agents, one workspace</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Each agent has its own role. Open a card to use that specialist's real tools; nothing is posted, sent, paid or published without your approval.</p>
         </div>
         <Link to="/agents" className="ifund-interactive ifund-dashboard-secondary">Meet the team <ArrowUpRight size={15}/></Link>

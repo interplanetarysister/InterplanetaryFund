@@ -44,12 +44,12 @@ export default function Discover() {
   const requestedCategory = searchParams.get("category");
   const category = categoryLabels[requestedCategory] ? requestedCategory : "all";
   const tab = tabFromParam(searchParams.get("tab"));
-  // Tab switches keep every other query parameter (for example ?category=),
-  // and use replace so tab clicks do not fill the browser history.
+  // Tab switches keep every other query parameter (for example ?category=)
+  // and push a history entry so Back returns to the previous tab.
   const setTab = (next) => {
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set("tab", tabFromParam(next));
-    setSearchParams(nextParams, { replace: true });
+    setSearchParams(nextParams);
   };
   // Category switches keep the current tab instead of wiping the query.
   const setCategory = (c) => {
@@ -58,7 +58,15 @@ export default function Discover() {
     else nextParams.set("category", c);
     setSearchParams(nextParams);
   };
-  const [search, setSearch] = useState("");
+  // Search lives in the URL (?q=) so it survives reload/share and Back;
+  // typing replaces the current entry instead of stacking one per keystroke.
+  const search = searchParams.get("q") || "";
+  const setSearch = (value) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (value) nextParams.set("q", value);
+    else nextParams.delete("q");
+    setSearchParams(nextParams, { replace: true });
+  };
   const [refreshKey, setRefreshKey] = useState(0);
   const [error, setError] = useState(null);
   const [compareIds, setCompareIds] = useState([]);

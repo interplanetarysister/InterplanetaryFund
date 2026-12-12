@@ -87,7 +87,7 @@ test("Recommendations surfaces real analysis and honest unverified states", () =
   assert.match(page, /tab === "recommendations"[\s\S]*?<NexusBrief \/>/);
   assert.match(page, /built only from your own saved campaigns and verified records/);
   assert.match(page, /Nothing here is invented/);
-  assert.match(page, /Direct specialist advisory chat is not yet verified/);
+  assert.match(page, /Direct specialist advisory chat is live/);
   assert.match(page, /See campaign readiness in Strategy/);
   assert.match(page, /See AI analysis in Analytics/);
   assert.match(page, /onClick=\{\(\) => setTab\("strategy"\)\}/);
@@ -136,7 +136,9 @@ test("/messaging stays a standalone route, not a redirect into the tabbed page",
 
 test("per-agent conversation links preserve agent and campaign context", () => {
   assert.deepEqual([...AGENT_MESSAGING_IDS],
-    ["nexus", "story", "orbit", "polaris", "forge", "echo", "pulse", "link", "discover"]);
+    ["nexus", "reach", "story", "polaris", "orbit", "echo", "pulse", "forge", "link", "discover"]);
+  assert.equal(agentFromParam("reach"), "reach");
+  assert.equal(messagingHref("reach"), "/messaging?agent=reach");
   assert.equal(agentFromParam("echo"), "echo");
   assert.equal(agentFromParam("discover"), "discover");
   assert.equal(agentFromParam("unknown"), null);
@@ -166,16 +168,16 @@ test("per-agent conversation links preserve agent and campaign context", () => {
   assert.match(panel, /to=\{"\/agents\?agent=" \+ encodeURIComponent\(identity\)\}/);
 });
 
-test("unverified-capability warnings still present; no verified chat is claimed", () => {
+test("chat is labeled live only from the gateway status check", () => {
   const page = read("src/pages/AgentsTeam.jsx");
-  assert.match(page, /yet have verified direct advisory chat for the registered specialist/);
-  assert.match(page, /Agent status could not be checked/);
+  assert.match(page, /Every registered specialist identity answers directly/);
+  assert.match(page, /AGENT_LIVE_LABELS\.unavailable/);
   assert.match(page, /a paid plan is not required/);
   assert.doesNotMatch(page,/membershipActive/);
   const lib = read("src/lib/agentsPage.mjs");
   assert.match(lib, /Messaging is NOT a tab here/);
   assert.doesNotMatch(lib, /verified (direct |specialist )?chat is (available|live|enabled)/i);
-  assert.doesNotMatch(page, /direct specialist advisory chat is (available|live|enabled|verified)/i);
+  assert.match(page, /Direct specialist advisory chat is live/);
 });
 
 test("shared team context is not restricted to STORY/ORBIT", () => {
