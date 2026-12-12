@@ -1,5 +1,7 @@
 // Permanent Cloudflare writing service. Native generation stores a private
 // suggestion receipt; campaign content changes only when the owner saves it.
+import { isStoryField, isStoryAdjustAction } from "../lib/storyFieldAdjust.mjs";
+
 export function makeDraftRequest({ details, beneficiary, need, cause, goal }) {
   const text = String(details || "")
     .trim()
@@ -71,9 +73,12 @@ export function validateDraftSuggestion(data, section = false) {
   };
 }
 
-export async function requestCampaignDraft(
+// One shared POST to the campaign-preview gateway for whole drafts,
+// section rewrites and per-field generate/adjust, so all three ride the
+// same auth, session-change check, queue handling and error handling.
+async function postCampaignPreview(
   client,
-  input,
+  payload,
   { requestId, fetcher = fetch } = {},
 ) {
   const { data: auth, error: authError } = await client.auth.getSession();
@@ -86,13 +91,7 @@ export async function requestCampaignDraft(
       authorization: "Bearer " + auth.session.access_token,
       "content-type": "application/json",
     },
-    body: JSON.stringify({
-      ...makeDraftRequest(input),
-      request_id: id,
-      ...(input.section ? { section: input.section } : {}),
-      ...(input.writing_preferences ? { writing_preferences: input.writing_preferences } : {}),
-      ...(input.campaign_id ? { campaign_id: input.campaign_id } : {}),
-    }),
+    body: JSON.stringify({ ...payload, request_id: id }),
     signal: AbortSignal.timeout(90000),
   });
   let data;
@@ -135,5 +134,82 @@ export async function requestCampaignDraft(
       ),
       { code: data.code },
     );
+  return data;
+}
+
+export async function requestCampaignDraft(
+  client,
+  input,
+  { requestId, fetcher = fetch } = {},
+) {
+  const data = await postCampaignPreview(
+    client,
+    {
+      ...makeDraftRequest(input),
+      ...(input.section ? { section: input.section } : {}),
+      ...(input.writing_preferences ? { writing_preferences: input.writing_preferences } : {}),
+      ...(input.campaign_id ? { campaign_id: input.campaign_id } : {}),
+    },
+    { requestId, fetcher },
+  );
   return validateDraftSuggestion(data, Boolean(input.section));
+}
+
+export function validateFieldAdjustment(data, field) {
+  if (
+    !data ||
+    typeof data !== "object" ||
+    data.field !== field ||
+    typeof data.text !== "string" ||
+    !data.text.trim()
+  )
+    throw new Error("The writing assistant returned an incomplete suggestion.");
+  return {
+    field,
+    text: data.text.trim(),
+    assistance: data.assistance ?? "assisted",
+    ai_inference: data.ai_inference === true,
+  };
+}
+
+// Per-field generate/adjust through the same gateway as whole drafts.
+// input: { details, beneficiary, need, cause, goal, field, adjust,
+// currentText, writing_preferences, campaign_id, nonprofit }.
+// field is "title" | "summary" | "story"; adjust is "regenerate" |
+// "shorten" | "longer" | "moreEmotional" | "moreFactual". currentText is
+// the field's current wording (required for every action except
+// regenerate). nonprofit, when given, is { name, permissionDocumented,
+// descriptor } — the server enforces the generic-descriptor rule on it.
+// A fresh request id (the default) charges a brand-new generation,
+// matching the whole-draft re-produce semantics.
+export async function requestFieldAdjust(
+  client,
+  input,
+  { requestId, fetcher = fetch } = {},
+) {
+  if (!isStoryField(input?.field))
+    throw new Error("Choose a campaign field to generate.");
+  if (!isStoryAdjustAction(input?.adjust))
+    throw new Error("Choose an adjustment for this field.");
+  if (
+    input.adjust !== "regenerate" &&
+    (typeof input.currentText !== "string" || !input.currentText.trim())
+  )
+    throw new Error(
+      "Keep the current text to adjust it — or choose Regenerate for a fresh version.",
+    );
+  const data = await postCampaignPreview(
+    client,
+    {
+      ...makeDraftRequest(input),
+      field: input.field,
+      adjust: input.adjust,
+      ...(input.currentText ? { current_text: input.currentText } : {}),
+      ...(input.writing_preferences ? { writing_preferences: input.writing_preferences } : {}),
+      ...(input.campaign_id ? { campaign_id: input.campaign_id } : {}),
+      ...(input.nonprofit ? { nonprofit: input.nonprofit } : {}),
+    },
+    { requestId, fetcher },
+  );
+  return validateFieldAdjustment(data, input.field);
 }

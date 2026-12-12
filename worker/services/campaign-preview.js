@@ -1,6 +1,9 @@
 import { BodyError, readJsonBody } from "../bodyLimit.js";
 import { storyOutput } from "../agents/story.js";
-import { freeCopyOutlineOptions, findCampaignCopyDiscretionViolations } from "../../apps/web/src/lib/campaignCopyQuality.mjs";
+import { freeCopyOutlineOptions, findCampaignCopyDiscretionViolations, findPublicFacingViolations } from "../../apps/web/src/lib/campaignCopyQuality.mjs";
+// Same shared field/adjust contract as the Story Agent — see
+// apps/web/src/lib/storyFieldAdjust.mjs.
+import { isStoryField, isStoryAdjustAction, DEFAULT_NONPROFIT_DESCRIPTOR, redactNonprofitName } from "../../apps/web/src/lib/storyFieldAdjust.mjs";
 import { reserveTrialContent, completeTrialContent, releaseTrialContent } from "../trialAiContent.js";
 import { normalizeWritingPreferences, WritingPreferencesError } from "../agents/writingPreferences.js";
 
@@ -36,7 +39,7 @@ export function campaignPreviewInput(raw) {
     Array.isArray(raw) ||
     Object.keys(raw).some(
       (key) =>
-        !["details", "answers", "goal", "request_id", "section", "campaign_id", "writing_preferences"].includes(key),
+        !["details", "answers", "goal", "request_id", "section", "campaign_id", "writing_preferences", "field", "adjust", "current_text", "nonprofit"].includes(key),
     )
   )
     fail(400, "Check your campaign details.");
@@ -87,6 +90,54 @@ export function campaignPreviewInput(raw) {
       invalidControl(raw.section))
   )
     fail(400, "Choose a story section of up to 4,000 characters.");
+  // Per-field generation/adjustment (same contract as the Story Agent):
+  // one field, one action, the current wording being rewritten, and — when
+  // the organizer named a nonprofit — whether documented permission exists.
+  if (raw.field != null && !isStoryField(raw.field))
+    fail(400, "Choose a campaign field to generate.");
+  if (raw.adjust != null && !isStoryAdjustAction(raw.adjust))
+    fail(400, "Choose an adjustment for this field.");
+  if (raw.adjust != null && raw.field == null)
+    fail(400, "Choose a campaign field to adjust.");
+  if (raw.field != null && raw.section != null)
+    fail(400, "Generate one field or one section at a time.");
+  if (
+    raw.current_text != null &&
+    (typeof raw.current_text !== "string" ||
+      !raw.current_text.trim() ||
+      raw.current_text.length > 12000 ||
+      invalidControl(raw.current_text))
+  )
+    fail(400, "The current text for this field is too long.");
+  if (
+    raw.adjust != null &&
+    raw.adjust !== "regenerate" &&
+    (typeof raw.current_text !== "string" || !raw.current_text.trim())
+  )
+    fail(400, "Keep the current text to adjust it — or choose Regenerate for a fresh version.");
+  let nonprofit;
+  if (raw.nonprofit != null) {
+    if (
+      !raw.nonprofit ||
+      typeof raw.nonprofit !== "object" ||
+      Array.isArray(raw.nonprofit) ||
+      Object.keys(raw.nonprofit).some((k) => !["name", "permissionDocumented", "descriptor"].includes(k)) ||
+      typeof raw.nonprofit.name !== "string" ||
+      !raw.nonprofit.name.trim() ||
+      raw.nonprofit.name.length > 160 ||
+      invalidControl(raw.nonprofit.name) ||
+      (raw.nonprofit.descriptor != null &&
+        (typeof raw.nonprofit.descriptor !== "string" ||
+          raw.nonprofit.descriptor.length > 160 ||
+          invalidControl(raw.nonprofit.descriptor)))
+    )
+      fail(400, "Name the nonprofit and say whether you have documented permission from it.");
+    nonprofit = {
+      name: raw.nonprofit.name.trim(),
+      permissionDocumented: raw.nonprofit.permissionDocumented === true,
+      descriptor: (raw.nonprofit.descriptor || "").trim() || DEFAULT_NONPROFIT_DESCRIPTOR,
+    };
+  }
   const writingPreferences = normalizeWritingPreferences(raw.writing_preferences);
   return {
     details: raw.details.trim(),
@@ -96,6 +147,31 @@ export function campaignPreviewInput(raw) {
     campaign_id: raw.campaign_id || null,
     section: raw.section?.trim() || null,
     ...(writingPreferences ? { writing_preferences: writingPreferences } : {}),
+    ...(raw.field ? { field: raw.field } : {}),
+    ...(raw.adjust ? { adjust: raw.adjust } : {}),
+    ...(raw.current_text ? { current_text: raw.current_text.trim() } : {}),
+    ...(nonprofit ? { nonprofit } : {}),
+  };
+}
+
+// Free outline for one field (inactive accounts): the same owner-supplied
+// facts as the whole-draft outline, shaped for the one field asked for.
+// No model, no invented facts — and, like the whole draft, it is a free
+// outline, not AI-generated prose.
+export function basicFieldOutline(input) {
+  const outline = basicCampaignOutline(input);
+  const text =
+    input.field === "title"
+      ? outline.titles[0]
+      : input.field === "summary"
+        ? outline.summaries[0]
+        : outline.story;
+  return {
+    field: input.field,
+    text,
+    assistance: "outline",
+    ai_inference: false,
+    image_rendered: false,
   };
 }
 
@@ -186,6 +262,7 @@ export async function campaignPreview(request, env, fetcher = fetch) {
           error:
             "Section rewriting is unavailable for this account. You can edit your current section directly.",
         });
+      if (input.field) return json(200, basicFieldOutline(input));
       return json(200, basicCampaignOutline(input));
     }
     trialJwt=bearer.slice(7);
@@ -222,6 +299,10 @@ export async function campaignPreview(request, env, fetcher = fetch) {
           section: input.section,
           ...(input.writing_preferences ? { writing_preferences: input.writing_preferences } : {}),
           request_id: input.request_id,
+          ...(input.field ? { field: input.field } : {}),
+          ...(input.adjust ? { adjust: input.adjust } : {}),
+          ...(input.current_text ? { current_text: input.current_text } : {}),
+          ...(input.nonprofit ? { nonprofit: input.nonprofit } : {}),
         }),
       }),
     );
@@ -269,17 +350,35 @@ export async function campaignPreview(request, env, fetcher = fetch) {
     }
     if (!UUID.test(result?.draft?.id || ""))
       fail(502, "The saved writing suggestion could not be confirmed.");
-    const output = storyOutput(
+    let output = storyOutput(
       { response: result.draft.payload },
       Boolean(input.section),
+      input.field || null,
     );
     // Public-facing discretion (owner directive 2026-11-28): the Story
     // Agent enforces this before a draft is stored, but a draft stored
     // before that enforcement — or by any other writer — must still never
     // surface the organizer's raw needs or internal goals as public copy.
     // Fail closed with the incomplete-suggestion error instead.
-    if (findCampaignCopyDiscretionViolations(output, input.details, Boolean(input.section)).length)
+    if (input.field) {
+      if (findPublicFacingViolations(output.text, input.details).length)
+        fail(502, "The writing assistant returned an incomplete suggestion.");
+    } else if (findCampaignCopyDiscretionViolations(output, input.details, Boolean(input.section)).length)
       fail(502, "The writing assistant returned an incomplete suggestion.");
+    // Nonprofit generic-descriptor rule, second layer: the Story Agent
+    // redacts deterministically, but a stored draft that predates that
+    // enforcement must not reach the organizer with the name in it.
+    if (input.nonprofit?.name && !input.nonprofit.permissionDocumented) {
+      const redact = (text) => redactNonprofitName(text, input.nonprofit.name, input.nonprofit.descriptor);
+      if (input.field) output = { field: output.field, text: redact(output.text) };
+      else if (input.section) output = { section: redact(output.section) };
+      else output = {
+        ...output,
+        titles: output.titles.map(redact),
+        summaries: output.summaries.map(redact),
+        story: redact(output.story),
+      };
+    }
     if(!(await completeTrialContent(env,trialJwt,trialReceipt,fetcher))) fail(503,
       "The AI allowance could not be finalized. Your draft remains unchanged.");
     trialReceipt=null;
