@@ -611,6 +611,7 @@ body {
 .ifund-accent-amber { --ifund-accent-a: #f59e0b; --ifund-accent-b: #f43f5e; }
 .ifund-accent-emerald { --ifund-accent-a: #10b981; --ifund-accent-b: #06b6d4; }
 .ifund-accent-rose { --ifund-accent-a: #f43f5e; --ifund-accent-b: #f59e0b; }
+.ifund-accent-hazard { --ifund-accent-a: #facc15; --ifund-accent-b: #0b0f1e; }
 .ifund-collapsible-dot {
   width: 14px; height: 14px; border-radius: 999px; flex: none;
   background: radial-gradient(circle at 35% 35%, #fff 0 18%, transparent 19%),
@@ -635,17 +636,23 @@ body {
   box-shadow: 0 20px 45px rgb(15 23 42 / .28);
 }
 .ifund-studio-hero .text-muted-foreground { color: #cbd5e1; }
-.ifund-studio-tab { position: relative; overflow: hidden; }
+/* Studio tab/caption buttons: crash-test-dummy hazard theme (owner,
+   2026-12-12) — hazard yellow/black, never bright purple. Active is solid
+   hazard yellow with black text (AA on yellow); inactive keeps the card
+   surface with a hazard stripe. */
+.ifund-studio-tab { position: relative; overflow: hidden; border-color: #0b0f1e; }
+html.dark .ifund-studio-tab { border-color: #facc15; }
 .ifund-studio-tab::after {
-  content: ""; position: absolute; inset: auto 0 0 0; height: 4px;
-  background: linear-gradient(90deg, var(--ifund-accent-a, #06b6d4), var(--ifund-accent-b, #8b5cf6));
-  opacity: .35; transition: opacity .2s ease;
+  content: ""; position: absolute; inset: auto 0 0 0; height: 5px;
+  background: repeating-linear-gradient(-45deg, #facc15 0 10px, #0b0f1e 10px 20px);
+  opacity: .55; transition: opacity .2s ease;
 }
 .ifund-studio-tab:hover::after, .ifund-studio-tab[aria-selected="true"]::after { opacity: 1; }
-.ifund-studio-tab[aria-selected="true"] {
-  background: linear-gradient(120deg, var(--ifund-accent-a, #06b6d4), var(--ifund-accent-b, #8b5cf6));
-  color: #fff; border-color: transparent;
-  box-shadow: 0 10px 26px color-mix(in srgb, var(--ifund-accent-a, #06b6d4) 40%, transparent);
+.ifund-studio-tab[aria-selected="true"],
+.ifund-hub-tab.ifund-studio-tab[aria-selected="true"] {
+  background: #facc15;
+  color: #0b0f1e; border-color: #0b0f1e;
+  box-shadow: 0 8px 20px rgb(250 204 21 / .35);
 }
 
 /* Generated-video sound: gradient frame + visualizer well */
