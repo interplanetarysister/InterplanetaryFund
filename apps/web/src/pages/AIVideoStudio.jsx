@@ -257,8 +257,8 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
           {availability === "checking"
             ? "Checking whether video generation is enabled…"
             : availability === "unreachable"
-              ? <>Video generation status couldn&apos;t be reached. Check your connection and refresh. Upload a video you already have in the Editor tab to frame it, adjust how it looks, and download a frame still.</>
-              : <>Video generation is turned off on this deployment. This Studio will not pretend to generate a video. Upload a video you already have in the Editor tab to frame it, adjust how it looks, and download a frame still.</>}
+              ? <>Couldn't check video status. Refresh, or upload in the Editor tab.</>
+              : <>Video generation is turned off on this deployment — this Studio will not pretend to generate a video. Upload in the Editor.</>}
         </p>
       </section>
     );
@@ -270,17 +270,8 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
         <h2 className="text-xl font-semibold">Video generation</h2>
         <p className="text-sm text-muted-foreground">
           {provider === "executive-concierge"
-            ? <>Generate a short original video for one of your campaigns, or for a goal or plan you are
-              working on. The executive concierge — an outside agent, not an instant on-site model —
-              prepares it by hand
-              from that campaign's own story — or from your plan's name and category — plus your direction below, and the finished video is saved
-              to your private media library — never to a public link — like an upload.
-              One generation uses one of your shared AI creations. Preparation is queued, not instant:
-              it takes a little while, and the finished video appears in your library when it is ready.</>
-            : <>Generate a short original video with AI (Alibaba Wan models) for one of your campaigns, or for a
-              goal or plan you name below. One generation uses one of your shared
-              AI creations. The finished video is saved to your private media library — never to a public link —
-              and can be attached to a social post or opened in the Editor, like an upload.</>}
+            ? <>Short campaign video, prepared for you. Queued — lands in your private library.</>
+            : <>Short AI campaign video. Saved to your private library.</>}
         </p>
       </div>
       <TrialCreationBalance />
@@ -304,7 +295,7 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
               ))}
             </select>
             <span className="mt-1 block text-xs font-normal text-muted-foreground">
-              The video uses this campaign's story, goal, and cover image, plus your direction below.
+              Uses this campaign's story and cover.
             </span>
           </label>
         )}
@@ -316,8 +307,7 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
                 onChange={(e) => setGoalTitle(e.target.value)}
                 placeholder="e.g. A tools library for our neighborhood" />
               <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                No campaign? Name the goal or plan instead — the video uses its name
-                and category, plus your direction below. Every video needs a subject. A description alone is not enough.
+                No campaign? Name the goal — every video needs a subject.
               </span>
             </label>
             <label className="block text-sm font-medium">Goal category (optional)
@@ -348,8 +338,7 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
               <span>I confirm this image is mine or I have the right to animate it. The provider receives the image link to generate the video.</span>
             </label>
             <p className="text-xs text-muted-foreground">
-              Image-to-video generates at 720p or 1080p. Images from your private media library cannot be
-              used as a starting image — your library is never given a public link, by design.
+              720p/1080p only. Images from your private media library cannot be starting images.
             </p>
           </div>
         )}
@@ -372,9 +361,7 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
           </label>
         </div>
         <p className="text-xs text-muted-foreground">
-          Use illustrative scenes only. Do not imply that an AI-created person or scene is a real beneficiary,
-          donor or event. Longer, higher-resolution videos cost the provider more per generation.
-          Short clips suit vertical feeds — 9:16 is the default. One idea per video, with one clear ask.
+          Illustrative scenes only — never pass AI people off as real. One idea per video, with one clear ask.
         </p>
         <button type="submit" className="ifund-interactive min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-60" disabled={Boolean(busy)}>
           {busy === "generate" ? "Generating video… this can take a few minutes" : "Generate video"}

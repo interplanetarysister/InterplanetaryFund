@@ -51,7 +51,7 @@ const tabButton = "ifund-interactive min-h-11 rounded-xl border px-4 py-2 font-s
 const hazardStripe = "h-2 w-full rounded-full";
 const hazardStyle = { background: "repeating-linear-gradient(-45deg,#facc15 0 12px,#0b0f1e 12px 24px)" };
 // Colorful Cosmic accent per studio tab (prototype media-maker palette).
-const TAB_ACCENTS = { generator: "violet", editor: "amber", audio: "fuchsia", library: "cyan", publish: "emerald" };
+// Tab buttons use the crash-test-dummy hazard theme (yellow/black) — see .ifund-studio-tab.
 
 let itemCounter = 0;
 function nextItemId() {
@@ -943,9 +943,7 @@ export default function MediaStudio() {
       <header className="ifund-studio-hero space-y-2">
         <p className="text-xs font-semibold uppercase tracking-widest text-cyan-300">IFund Creative Studio</p>
         <h1 className="text-3xl font-bold">Media Studio</h1>
-        <p className="text-sm text-muted-foreground">
-          Images, video, audio — one studio. Real files, real settings, no invented results.
-        </p>
+        <p className="text-sm text-muted-foreground">Images, video, audio — one studio. Real files, real settings, no invented results.</p>
       </header>
 
       <div className={hazardStripe} style={hazardStyle} aria-hidden="true" />
@@ -954,7 +952,7 @@ export default function MediaStudio() {
         {MEDIA_STUDIO_TABS.map((item) => (
           <button key={item.id} type="button" role="tab" id={`studio-tab-${item.id}`}
             aria-selected={tab === item.id} aria-controls={`studio-panel-${item.id}`}
-            className={`${tabButton} ifund-hub-tab ifund-studio-tab ifund-accent-${TAB_ACCENTS[item.id] || "cyan"} ${tab === item.id ? "" : "bg-card"}`}
+            className={`${tabButton} ifund-hub-tab ifund-studio-tab ${tab === item.id ? "" : "bg-card"}`}
             onClick={() => setTab(item.id)}>
             {item.label}
           </button>
@@ -998,11 +996,7 @@ export default function MediaStudio() {
               <span className="rounded-full border border-yellow-400/70 px-3 py-1 font-mono text-xs font-semibold text-yellow-300">TEST RIG — PREVIEW ONLY</span>
             </div>
             <div className={hazardStripe} style={hazardStyle} aria-hidden="true" />
-            <p className="text-sm text-slate-300">
-              This bench is where media gets checked before it goes out.
-              Everything here shows your real file and your real settings — no audience scores,
-              no invented reach, no test characters.
-            </p>
+            <p className="text-sm text-slate-300">Your real file, real settings — no audience scores, no invented reach.</p>
 
             <div className="flex flex-wrap items-center gap-3">
               <label className="ifund-interactive inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-yellow-400 px-4 font-semibold text-black">
@@ -1042,15 +1036,14 @@ export default function MediaStudio() {
               </button>
             </div>
             <p className="text-xs text-slate-400">
-              YouTube and Vimeo links play here for preview. IFund public video links play directly.
-              Linked videos stay in this session and cannot be frame-stilled or graded-exported. Upload the file for that.
+              Linked videos stay in this session and cannot be frame-stilled or graded-exported. Upload to edit.
             </p>
 
             {!selected || selected.kind === "audio" ? (
               <p className="rounded-xl border border-dashed border-slate-600 p-5 text-sm text-slate-300">
                 {selected?.kind === "audio"
-                  ? "That item is audio. Open it in the Audio tab to mix it. The Editor works with video and images."
-                  : "No media on the bench yet. Generate artwork in the Generator tab, send it to the Editor, upload a video or image, or import a video from a link."}
+                  ? "Audio lives in the Audio tab."
+                  : "Nothing here yet — generate, upload, or import media."}
               </p>
             ) : (
               <>
@@ -1123,9 +1116,7 @@ export default function MediaStudio() {
                 <fieldset className="space-y-3 rounded-xl border border-slate-700 p-4">
                   <legend className="px-2 font-mono text-sm font-semibold text-yellow-300">SUBJECT IN FRAME</legend>
                   <p className="text-sm text-slate-300">
-                    When the frame crops the picture, keep the subject where you put it. Pick the edge the
-                    subject sits on. The preview, the frame still, and the graded video all crop to it.
-                    No tracking and no score — this is your choice, not a measurement.
+                    Pick the edge your subject sits on — every crop keeps it there. No tracking and no score.
                   </p>
                   <div className="flex flex-wrap gap-2" role="group" aria-label="Subject left, centre or right">
                     {SUBJECT_ANCHOR_X.map((option) => (
@@ -1150,9 +1141,7 @@ export default function MediaStudio() {
                 <fieldset className="space-y-4 rounded-xl border border-slate-700 p-4">
                   <legend className="px-2 font-mono text-sm font-semibold text-yellow-300">VIEWING CONTROLS — UNDER THE VIDEO, LIVE AS CHANGED</legend>
                   <p className="text-sm text-slate-300">
-                    These controls change this preview the moment you move them.
-                    They do not change the original file.
-                    A downloaded frame still keeps the current look and frame.
+                    These controls change this preview the moment you move them. The original file is unchanged.
                   </p>
                   {[["brightness", "Brightness", 0, 200], ["contrast", "Contrast", 0, 200], ["saturation", "Colour", 0, 200], ["warmth", "Warmth (cool to warm)", -50, 50]].map(([key, label, min, max]) => (
                     <label key={key} className="block text-sm font-medium">
@@ -1209,9 +1198,7 @@ export default function MediaStudio() {
                 </div>
                 {selected.kind === "video" && !selected.embed && (
                   <p className="text-xs text-slate-400">
-                    The graded video records the clip in real time with its sound, at the chosen frame,
-                    with the current viewing settings baked in. Clips longer than 2 minutes cannot be
-                    exported in the browser.
+                    It records the clip in real time with its sound. Clips longer than 2 minutes cannot be exported here.
                   </p>
                 )}
               </>
@@ -1222,15 +1209,10 @@ export default function MediaStudio() {
 
       {tab === "audio" && (
         <div role="tabpanel" id="studio-panel-audio" aria-labelledby="studio-tab-audio" className="space-y-5">
-          <CollapsibleSection title="Audio for social posts" accent="fuchsia" ariaLabel="Audio for social posts" storageKey="studio-audio"
-            description="Mix voice, music, and effects with live level meters.">
+          <CollapsibleSection title="Audio for social posts" accent="hazard" ariaLabel="Audio for social posts" storageKey="studio-audio"
+            description="Voice, music, effects.">
             <p className="text-sm text-muted-foreground">
-              Mix sound for the clips and posts you make here. Add up to three tracks — voice, music, and
-              effects — and mix them in this browser with the Web Audio API. The mix
-              lives in this browser only. A mixed file is never claimed to be split into layers, and
-              the levels below are measured from your real mix as it plays. Download the finished mix as a WAV
-              file below. Separately, sound clips — your uploaded audio, a generated narration, or a clip an
-              administrator shared — can be attached to a saved video as its soundtrack in the section below.
+              Three tracks: voice, music, effects. Mix stays in this browser, never claimed to be split into layers; sound clips attach below. Download WAV below.
             </p>
 
             <div className="grid gap-4 md:grid-cols-3">
@@ -1279,7 +1261,6 @@ export default function MediaStudio() {
               <h3 className="font-semibold">Voice clarity</h3>
               <p className="text-sm text-muted-foreground">
                 One control to help the voice cut through the music.
-                Turn it up when words get lost, down when the voice sounds harsh.
               </p>
               <label className="block text-sm font-medium">Voice clarity: {clarity === 0 ? "Off" : clarity > 0 ? `Clearer +${clarity}` : `Softer ${clarity}`}
                 <input type="range" min={-6} max={6} step={1} value={clarity} aria-label="Voice clarity"
@@ -1365,7 +1346,7 @@ export default function MediaStudio() {
 
             <div className="space-y-3 rounded-xl border border-border p-4">
               <h3 className="font-semibold">Tone check (made in your browser)</h3>
-              <p className="text-sm text-muted-foreground">Test tones for checking headphones and speakers before you share a clip. They are generated here by the Web Audio API. No audio file is downloaded or claimed as mastered.</p>
+              <p className="text-sm text-muted-foreground">Test tones for headphones and speakers.</p>
               <div className="flex flex-wrap gap-2">
                 {TONE_PRESETS.map((tone) => (
                   <button key={tone.id} type="button" onClick={() => { hapticSelect(); setToneId(tone.id); }} aria-pressed={toneId === tone.id}
@@ -1394,11 +1375,10 @@ export default function MediaStudio() {
             const item=await addUpload(file,"cloud-library");
             if(item){setSelectedId(item.id);setVideoMeta(null);setTab("editor");}
           }}/>
-          <CollapsibleSection title="Library" accent="cyan" ariaLabel="Studio library" defaultOpen={false} storageKey="studio-library"
+          <CollapsibleSection title="Library" accent="hazard" ariaLabel="Studio library" defaultOpen={false} storageKey="studio-library"
             description="Media kept on this device.">
             <p className="text-sm text-muted-foreground">
-              Locally edited items stay on this device. For persistent, private image, audio, and video storage,
-              use the saved media section above. Deleting a local item does not delete a stored cover image or cloud file. Use the separate permanent deletion controls.
+              Local items stay on this device. Deleting a local item does not delete a stored cover image or cloud file.
             </p>
             <label className="ifund-interactive inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-border px-4 font-semibold">
               Upload media
@@ -1418,7 +1398,7 @@ export default function MediaStudio() {
             ) : (
               <ul className="space-y-3">
                 {items.map((item) => (
-                  <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4">
+                  <li key={item.id} className="flex flex-col gap-3 rounded-xl border border-border p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <p className="truncate font-semibold">{item.name}</p>
                       <p className="text-xs text-muted-foreground">
@@ -1459,12 +1439,10 @@ export default function MediaStudio() {
 
       {tab === "publish" && (
         <div role="tabpanel" id="studio-panel-publish" aria-labelledby="studio-tab-publish" className="space-y-5">
-          <CollapsibleSection title="Publish" accent="emerald" ariaLabel="Publish finished media" storageKey="studio-publish"
+          <CollapsibleSection title="Publish" accent="hazard" ariaLabel="Publish finished media" storageKey="studio-publish"
             description="Share the finished item.">
             <p className="text-sm text-muted-foreground">
-              Share the finished item to IFund Social. The social composer publishes text, so a saved cover
-              link travels as a link in your post. Video and audio cannot be attached to an IFund Social post
-              yet. Download the file and share it where that platform accepts uploads.
+              Post to IFund Social. Video/audio cannot be attached to an IFund Social post yet — download and share.
             </p>
             {items.length === 0 ? (
               <p className="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">

@@ -15,6 +15,7 @@ const ACCENTS = {
   amber: "ifund-accent-amber",
   emerald: "ifund-accent-emerald",
   rose: "ifund-accent-rose",
+  hazard: "ifund-accent-hazard",
 };
 
 export default function CollapsibleSection({
