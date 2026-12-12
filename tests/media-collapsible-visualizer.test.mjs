@@ -30,7 +30,7 @@ test("generated-video preview attaches sound visuals and stays honest about the 
   const src = read("apps/web/src/components/media/VideoWithSoundtrack.jsx");
   assert.match(src, /<AudioVisualizer/);
   assert.match(src, /Sound attached:/);
-  assert.match(src, /no sound baked in/);
+  assert.match(src, /not baked into the video file/); // B8 upload-safe wording
   const studio = read("apps/web/src/pages/AIVideoStudio.jsx");
   assert.match(studio, /<CollapsibleSection title="Add sound to this video"/);
 });

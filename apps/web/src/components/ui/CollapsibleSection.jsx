@@ -4,7 +4,8 @@
 // accent rail per section. Content stays mounted while collapsed so form
 // state, media playback elements and in-progress work are never destroyed
 // by folding a section; `hidden` removes it from layout and tab order.
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { hapticTap } from "@/lib/haptics";
 import { ChevronDown } from "lucide-react";
 
 const ACCENTS = {
@@ -22,11 +23,32 @@ export default function CollapsibleSection({
   accent = "cyan",
   defaultOpen = true,
   headingLevel = 2,
+  headingId,
   ariaLabel,
+  storageKey,
   className = "",
   children,
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState(() => {
+    try {
+      const saved = storageKey ? window.localStorage.getItem(`ifund-collapsible:${storageKey}`) : null;
+      if (saved !== null) return saved === "open";
+    } catch { /* private mode */ }
+    return defaultOpen;
+  });
+  // Deep link: #<headingId> opens this section.
+  useEffect(() => {
+    const check = () => { if (headingId && window.location.hash === `#${headingId}`) setOpen(true); };
+    check(); window.addEventListener("hashchange", check);
+    const all = (e) => setOpen(Boolean(e.detail?.open));
+    window.addEventListener("ifund-collapsible-all", all);
+    return () => { window.removeEventListener("hashchange", check); window.removeEventListener("ifund-collapsible-all", all); };
+  }, [headingId]);
+  const toggle = () => setOpen((value) => {
+    hapticTap();
+    try { if (storageKey) window.localStorage.setItem(`ifund-collapsible:${storageKey}`, value ? "closed" : "open"); } catch { /* ignore */ }
+    return !value;
+  });
   const reactId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const panelId = `collapsible-panel-${reactId}`;
   const buttonId = `collapsible-button-${reactId}`;
@@ -43,12 +65,12 @@ export default function CollapsibleSection({
           id={buttonId}
           aria-expanded={open}
           aria-controls={panelId}
-          onClick={() => setOpen((value) => !value)}
+          onClick={toggle}
           className="ifund-collapsible-toggle ifund-interactive flex min-h-11 w-full items-center gap-3 rounded-2xl px-5 py-4 text-left sm:px-6"
         >
           <span className="ifund-collapsible-dot" aria-hidden="true" />
           <span className="min-w-0 flex-1">
-            <span className="block text-xl font-semibold">{title}</span>
+            <span id={headingId} className="block text-xl font-semibold">{title}</span>
             {description ? (
               <span className="mt-0.5 block text-sm font-normal text-muted-foreground">{description}</span>
             ) : null}

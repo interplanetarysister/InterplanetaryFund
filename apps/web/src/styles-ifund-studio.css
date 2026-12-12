@@ -200,7 +200,11 @@ body {
     radial-gradient(40rem 25rem at 100% 0%, rgb(85 102 211 / .07), transparent),
     hsl(var(--background));
 }
-.ifund-auth {
+/* Two-class selector: .ifund-public (styles/ifund-next-cosmic.css, imported
+   after index.css) otherwise wins at equal specificity and paints this dark
+   island light pastel in light mode — white wordmark/help text was 1.01:1 /
+   1.37:1 there (404, login, reset). The auth island stays dark both themes. */
+.ifund-public.ifund-auth, .ifund-auth {
   background:
     radial-gradient(54rem 33rem at 50% -12%, rgb(61 129 202 / .20), transparent 65%),
     radial-gradient(42rem 27rem at -10% 80%, rgb(142 108 210 / .13), transparent 68%),
@@ -291,8 +295,9 @@ body {
   background: linear-gradient(100deg, rgb(91 185 236 / .17), rgb(117 106 241 / .1));
   border-color: rgb(126 202 254 / .18);
 }
+/* #52647E on the light sidebar (#EDF3F8) = 5.39:1; #64748B was 4.25:1 at 10px. */
 .ifund-sidebar .ifund-nav-section-title, .ifund-sidebar .text-slate-400,
-.ifund-sidebar .text-slate-500 { color: #64748b !important; }
+.ifund-sidebar .text-slate-500 { color: #52647e !important; }
 .dark .ifund-sidebar .ifund-nav-section-title, .dark .ifund-sidebar .text-slate-400,
 .dark .ifund-sidebar .text-slate-500 { color: #a9b8cd !important; }
 .ifund-sidebar .text-slate-100, .ifund-sidebar .ifund-brand-title { color: #172035 !important; }

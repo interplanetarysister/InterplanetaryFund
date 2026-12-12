@@ -4,6 +4,7 @@ import { Copy, Gift, CheckCircle2 } from "lucide-react";
 import { authClient } from "@/api/auth";
 import { validReferralCode } from "./ReferralTrialBootstrap";
 import { trialAccessState } from "@/lib/referralTrial.mjs";
+import { plural } from "@/lib/plural.mjs";
 
 export default function ReferralRewards({ ownerId }) {
   const [info, setInfo] = useState(null);
@@ -59,7 +60,7 @@ export default function ReferralRewards({ ownerId }) {
         <p className="text-sm text-muted-foreground">Each new member who uses your code and publishes their first campaign earns you another 24 hours of premium access.</p></div>
     </div>
     {phase === "loading" && <p role="status" className="text-sm">Checking your referral code…</p>}
-    {phase === "unavailable" && <p role="status" className="text-sm text-muted-foreground">Referral codes aren't available on this deployment yet.</p>}
+    {phase === "unavailable" && <p role="status" className="text-sm text-muted-foreground">Referral codes aren't available on this deployment yet. <button type="button" onClick={() => { setPhase("loading"); refresh(); }} className="min-h-11 font-semibold text-primary underline">Try again</button></p>}
     {phase === "ready" && <div className="space-y-3">
       <p className="text-sm font-semibold">Your code: <span className="font-mono tracking-wider">{info.referral_code}</span></p>
       <div className="flex flex-wrap gap-2">
@@ -71,7 +72,7 @@ export default function ReferralRewards({ ownerId }) {
         </button>
       </div>
       <p className="text-sm"><CheckCircle2 className="mr-1 inline h-4 w-4 text-cyan-600" aria-hidden="true"/>
-        {Number(info.successful_referrals || 0)} qualifying referrals · {Number(info.pending_hours || 0)} saved bonus hours
+        {plural(Number(info.successful_referrals || 0), "qualifying referral")} · {plural(Number(info.pending_hours || 0), "saved bonus hour")}
       </p>
       {trialState === "active"
         ? <p className="text-sm text-muted-foreground">Agent access through {new Date(info.trial_expires_at).toLocaleString()} (unless a verified paid plan grants longer access).</p>

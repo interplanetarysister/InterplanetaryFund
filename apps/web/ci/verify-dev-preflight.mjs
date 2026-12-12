@@ -21,7 +21,7 @@ try {
   problems.push("Unreadable source or route inventory: " + error.message);
 }
 if (loaded) {
-  if (!register || typeof register !== "object" || Array.isArray(register) || register.schema_version !== 1 || !Array.isArray(register.routes))
+  if (!register || typeof register !== "object" || Array.isArray(register) || ![1,2].includes(register.schema_version) || !Array.isArray(register.routes))
     problems.push("Unsupported route acceptance schema");
   else {
     const seen = new Set();

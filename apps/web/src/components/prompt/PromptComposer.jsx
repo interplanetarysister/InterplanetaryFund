@@ -50,7 +50,7 @@ export default function PromptComposer({
           if ((event.metaKey || event.ctrlKey) && event.key === "Enter") submit(event);
         }}
         placeholder={placeholder}
-        className={`mt-2 w-full resize-y rounded-xl border px-4 py-3 text-base ${dark ? "border-white/20 bg-slate-900 text-white placeholder-slate-400" : "border-input bg-background text-foreground"} min-h-[104px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400`}
+        className={`mt-2 w-full resize-y rounded-xl border px-4 py-3 text-base ${dark ? "border-white/20 bg-slate-900 text-white placeholder-slate-300" : "border-input bg-background text-foreground placeholder:text-muted-foreground"} min-h-[104px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400`}
       />
       {examples.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-2" aria-label="Example prompts">
@@ -70,7 +70,7 @@ export default function PromptComposer({
         <button
           type="submit"
           disabled={!trimmed}
-          className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-5 font-semibold text-white shadow-lg shadow-blue-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-700 to-blue-700 px-5 font-semibold text-white shadow-lg shadow-blue-500/20 disabled:cursor-not-allowed disabled:bg-none disabled:bg-slate-300 disabled:text-slate-800 disabled:shadow-none"
         >
           {submitLabel} <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </button>

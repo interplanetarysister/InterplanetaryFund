@@ -36,7 +36,7 @@ function Frame() {
     <header className="sticky top-0 z-40 border-b border-emerald-300/20 bg-[#0c202a]/95 px-4 py-3 shadow-lg backdrop-blur" style={{paddingTop:"max(env(safe-area-inset-top), 12px)"}}>
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
         <Link to="/" aria-label="Interplanetary Fund home" className="inline-flex items-center gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200">
-          <BrandLogo size="sm"/>
+          <BrandLogo size="sm" nameClassName="text-slate-100"/>
         </Link>
         <Link to="/help" className="min-h-11 rounded-lg border border-emerald-300/30 px-3 py-2 text-sm text-emerald-100">Help</Link>
       </div>

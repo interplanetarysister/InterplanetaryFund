@@ -16,7 +16,7 @@ export default function FundraisingPartners() {
     <header className="max-w-3xl space-y-4">
       <p className="text-sm font-semibold uppercase tracking-widest text-primary">Grow together</p>
       <h1 className="font-display text-4xl font-black leading-tight">Your cause. Your choice of fundraising platform.</h1>
-      <p className="text-lg text-muted-foreground">iFund helps you plan, improve and share a campaign. You choose where donations are collected. We want to help existing fundraising platforms grow alongside the people they serve.</p>
+      <p className="text-lg text-muted-foreground">Plan, improve, share. You choose where donations are collected.</p>
       <div className="flex flex-wrap gap-3">
         <Link className="rounded-xl bg-primary px-5 py-3 font-semibold text-primary-foreground" to="/create">Prepare my campaign</Link>
         <Link className="rounded-xl border border-border px-5 py-3 font-semibold" to="/connections">Manage sharing connections</Link>
@@ -33,7 +33,7 @@ export default function FundraisingPartners() {
     </section>
     <section className="space-y-4" aria-labelledby="destinations-title">
       <div><h2 id="destinations-title" className="text-2xl font-bold">Explore fundraising platforms</h2>
-      <p className="mt-2 text-sm text-muted-foreground">These are independent services, not confirmed iFund partners. Opening a site does not publish a campaign or transfer your draft.</p></div>
+      <p className="mt-2 text-sm text-muted-foreground">Independent services — not confirmed IFund partners. Opening one publishes nothing.</p></div>
       <div className="grid gap-3 md:grid-cols-3">
         {DESTINATIONS.map(platform=><article className="rounded-2xl border border-border bg-card p-5" key={platform.name}>
           <h3 className="text-xl font-bold">{platform.name}</h3>

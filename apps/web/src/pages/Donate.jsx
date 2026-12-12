@@ -4,7 +4,8 @@ import { CircleCheck, HandHeart, ShieldCheck, TrendingUp } from "lucide-react";
 import { getCampaignDetail } from "@/api/publicData";
 import CampaignDonationDialog from "@/components/payments/CampaignDonationDialog";
 import PlatformSupportDonationDialog from "@/components/payments/PlatformSupportDonationDialog";
-import { DONATE_TABS, tabFromParam, donateModeFromParams } from "@/lib/donatePage.mjs";
+import { DONATE_TABS, donateModeFromParams } from "@/lib/donatePage.mjs";
+import { useEnumParam } from "@/hooks/useUrlState";
 
 // Sprint 7 (2026-11-25): standalone Donate / Checkout page (40-page list,
 // page 31). This page is an ADDITIONAL destination, not a replacement:
@@ -16,8 +17,10 @@ import { DONATE_TABS, tabFromParam, donateModeFromParams } from "@/lib/donatePag
 // provider, no simulated payment. The Invest tab is informational only:
 // no investment is offered through this page and no returns are guaranteed.
 export default function Donate() {
-  const [params, setParams] = useSearchParams();
-  const tab = tabFromParam(params.get("tab"));
+  const [params] = useSearchParams();
+  // B4: shared tab pattern — push history, preserve mode/campaign
+  // params and the hash, normalize invalid ?tab= away with replace.
+  const [tab, setTab] = useEnumParam({ param: "tab", allowed: DONATE_TABS, fallback: "donate" });
   const mode = donateModeFromParams(params);
   const [campaign, setCampaign] = useState(null);
   const [campaignPhase, setCampaignPhase] = useState("idle");
@@ -25,12 +28,6 @@ export default function Donate() {
   const [campaignDialogOpen, setCampaignDialogOpen] = useState(false);
   const [supportDialogOpen, setSupportDialogOpen] = useState(false);
   const [paid, setPaid] = useState(null);
-
-  function setTab(next) {
-    const nextParams = new URLSearchParams(params);
-    nextParams.set("tab", tabFromParam(next));
-    setParams(nextParams, { replace: true });
-  }
 
   const loadCampaign = useCallback(async (campaignId) => {
     setCampaignPhase("loading");
@@ -62,7 +59,7 @@ export default function Donate() {
       <p className="text-sm text-muted-foreground">Secure checkout by PayPal. Donations are live; withdrawals for campaign owners will be enabled shortly. You do not need an iFund account, and you can donate as a guest.</p>
     </header>
 
-    <div role="tablist" aria-label="Donate and invest sections" className="flex flex-wrap gap-2">
+    <div role="tablist" aria-label="Donate and invest sections" className="ifund-tabbar">
       {DONATE_TABS.map((item) => <button key={item.id} type="button" role="tab"
         id={`donate-tab-${item.id}`} aria-selected={tab === item.id}
         aria-controls={`donate-panel-${item.id}`} onClick={() => setTab(item.id)}

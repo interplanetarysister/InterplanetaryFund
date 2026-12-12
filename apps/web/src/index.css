@@ -38,7 +38,9 @@
     --secondary: 214 40% 96%;
     --secondary-foreground: 222 40% 16%;
     --muted: 214 40% 96%;
-    --muted-foreground: 217 16% 47%;
+    /* 42% lightness (#58677E): 5.74:1 on white, 5.49:1 on background,
+       5.21:1 on muted — the old 47% (#65738B) fell to 4.35:1 on muted. */
+    --muted-foreground: 217 18% 42%;
     --accent: 214 40% 96%;
     --accent-foreground: 222 40% 16%;
     --destructive: 0 84.2% 60.2%;
@@ -1064,6 +1066,21 @@ html:not(.dark) .ifund-light-ink :where([class~="border-slate-600"]) {
 .ifund-chart-card p.text-muted-foreground,.ifund-chart-card ul.text-muted-foreground{color:#546377;}
 @media (prefers-color-scheme:dark){.dark .ifund-chart-card{border-color:#405a74}}
 
+/* Skip link: visually hidden until keyboard focus, then a solid chip that
+   clears AA in both themes (white on #0E7490 = 5.36:1). */
+.ifund-skip-link {
+  position: fixed; top: -100px; left: 1rem; z-index: 100;
+  padding: .75rem 1rem; border-radius: 0 0 .75rem .75rem;
+  background: #0e7490; color: #fff; font-weight: 700; text-decoration: underline;
+}
+.ifund-skip-link:focus-visible { top: 0; outline: 3px solid #facc15; outline-offset: 2px; }
+/* White text on cyan-600 (#0891B2) is 3.68:1 — below AA for the many
+   sign-in/subscribe buttons using it. Deepen the surface to cyan-700
+   (#0E7490, 5.36:1 with white); hover deepens further instead of the
+   layered hover utility this unlayered rule would otherwise override. */
+[class~="bg-cyan-600"] { background-color: #0e7490; }
+[class~="bg-cyan-600"]:hover { background-color: #155e75; }
+
 /* Cosmic Geometry typography decision, 2026-11-25.
    Page/section headings = Space Grotesk; UI/transactional copy = Inter.
    Marketing-only Orbital Display is NOT bundled or loaded pending license.
@@ -1088,4 +1105,56 @@ html:not(.dark) .ifund-light-ink :where([class~="border-slate-600"]) {
   .ifund-body-copy { font-family: var(--font-body); font-size: var(--text-body); line-height: 1.6; }
   .ifund-secondary-copy { font-family: var(--font-body); font-size: var(--text-secondary); line-height: 1.5; }
   .ifund-caption { font-family: var(--font-body); font-size: var(--text-caption); line-height: 1.45; }
+}
+
+/* B15 (2026-12-12) night-sky card cascade repair + tactile game-feel.
+   Verified defect: Discover grid titles rendered cream (#f7f3ec, from
+   styles-ifund-studio.css) on white in light theme — the night background
+   lost to the Tailwind bg-card utility. These rules are deliberately
+   UNLAYERED and last in this file: unlayered author styles outrank every
+   @layer (base/components/utilities), and the [class~="bg-card"]-qualified
+   selector adds specificity, so the night surface wins over bg-card /
+   bg-white utilities in both themes (owner decision 2026-12-01: light
+   theme keeps night-sky cards). Contrast on #0B1230: cream #F7F3EC
+   15.9:1, muted #A9B8CE 8.6:1, link cyan #72E8F3 11.4:1 — all AA. */
+html:not(.dark) body .ifund-night-card,
+html:not(.dark) body .ifund-night-card[class~="bg-card"],
+html:not(.dark) body .ifund-night-card[class~="bg-white"] {
+  background-color: #0B1230;
+  background-image:
+    radial-gradient(120% 100% at 0% 0%, hsl(189 94% 60% / .18), transparent 58%),
+    radial-gradient(90% 120% at 100% 0%, hsl(262 83% 62% / .25), transparent 58%),
+    radial-gradient(60% 60% at 85% 90%, hsl(319 69% 60% / .12), transparent 60%),
+    radial-gradient(circle 1px, rgba(255, 255, 255, 0.28) 1px, transparent 1.6px),
+    linear-gradient(160deg, #0B1230, #131C30);
+  background-size: auto, auto, auto, 120px 96px, auto;
+  border: 1px solid hsl(189 94% 60% / .25);
+  box-shadow: inset 0 1px 0 hsl(189 94% 80% / .18), 0 18px 45px hsl(229 60% 10% / .35);
+  color: #F7F3EC;
+}
+html.dark body .ifund-night-card,
+html.dark body .ifund-night-card[class~="bg-card"] {
+  background-color: #0B1230;
+  background-image:
+    radial-gradient(120% 100% at 0% 0%, hsl(189 94% 60% / .16), transparent 58%),
+    radial-gradient(90% 120% at 100% 0%, hsl(262 83% 62% / .22), transparent 58%),
+    radial-gradient(circle 1px, rgba(255, 255, 255, 0.22) 1px, transparent 1.6px),
+    linear-gradient(160deg, #0B1230, #131C30);
+  background-size: auto, auto, 120px 96px, auto;
+  box-shadow: inset 0 1px 0 hsl(189 94% 80% / .14), 0 18px 45px hsl(229 60% 2% / .45);
+  color: #F7F3EC;
+}
+html body .ifund-night-card .ifund-card-title { color: #F7F3EC; }
+/* Cosmic panel had the same layering exposure (its wash could be flattened
+   by bg-* utilities); pin it unlayered too, keeping theme-token surface. */
+html body .ifund-cosmic-panel:not(.ifund-night-card) {
+  background-color: hsl(var(--card));
+  background-image:
+    radial-gradient(120% 100% at 0% 0%, hsl(262 83% 58% / .07), transparent 58%),
+    radial-gradient(90% 120% at 100% 0%, hsl(189 94% 48% / .06), transparent 58%);
+}
+html.dark body .ifund-cosmic-panel:not(.ifund-night-card) {
+  background-image:
+    radial-gradient(120% 100% at 0% 0%, hsl(262 83% 62% / .16), transparent 58%),
+    radial-gradient(90% 120% at 100% 0%, hsl(189 94% 55% / .12), transparent 58%);
 }

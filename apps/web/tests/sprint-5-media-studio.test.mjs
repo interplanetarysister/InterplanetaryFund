@@ -44,9 +44,8 @@ test("studio tabs are exactly the five approved tabs, in order, deep-linked by ?
   }
   assert.match(page, /role="tablist"/);
   assert.match(page, /aria-selected=\{tab === item\.id\}/);
-  assert.match(page, /useSearchParams\(\)/);
-  assert.match(page, /params\.get\("tab"\)/);
-  assert.match(page, /setParams\(\{ tab:/);
+  // B4: shared useEnumParam tab pattern (push + normalization).
+  assert.match(page, /useEnumParam\(\{ param: "tab", allowed: MEDIA_STUDIO_TABS, fallback: "generator" \}\)/);
 });
 
 test("viewing controls build the exact live filter string for the preview", () => {
@@ -231,7 +230,7 @@ test("routes, titles, navigation and acceptance entries wire the Studio in", () 
   assert.match(app, /path="\/ai-images" element=\{<MemberAccess><Navigate to="\/media-studio\?tab=generator" replace/);
   assert.doesNotMatch(app, /AIImageStudio/);
   const layout = read("src/components/Layout.jsx");
-  assert.match(layout, /"\/media-studio": "Media Studio"/);
+  assert.match(read("src/lib/pageMeta.mjs"), /"\/media-studio": "Media Studio"/); // B2 titles in pageMeta
   assert.match(layout, /\{ to: "\/media-studio", label: "Media Studio"/);
   const nav = read("src/components/communications/PublishingWorkflowNav.jsx");
   assert.match(nav, /href: "\/media-studio\?tab=generator"/);

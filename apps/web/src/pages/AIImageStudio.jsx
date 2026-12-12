@@ -229,7 +229,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
         Create original illustrated campaign artwork, or improve your own image, with Cloudflare Workers AI.
         Eligible verified members can generate artwork during a 24-hour signup trial, plus earned 24-hour referral extensions. All requests are subject to the shared provider budget, 10-second pacing, and service availability. Nothing is purchased or published automatically.
       </p>
-      {access&&<p role="status" className="text-sm text-muted-foreground">Membership: {access.entitled?"Eligible":"Not currently eligible"}{access.trial_enabled&&access.trial_expires_at?" · Trial through "+new Date(access.trial_expires_at).toLocaleString():""}{access.ai_creations_limit===50?" · Paid AI creations: "+access.ai_creations_remaining+" of 50 left this billing cycle":""}{!access.trial_enabled?" · Signup trial not activated on this deployment":""}. Referral hours remain available only when verified and activated.</p>}
+      {access&&<p role="status" className="text-sm text-muted-foreground">{access.admin_granted?"Administrator access: unlimited AI creations, no quota or pacing limits.":"Membership: "+(access.entitled?"Eligible":"Not currently eligible")+(access.trial_enabled&&access.trial_expires_at?" · Trial through "+new Date(access.trial_expires_at).toLocaleString():"")+(access.ai_creations_limit===50?" · Paid AI creations: "+access.ai_creations_remaining+" of 50 left this billing cycle":"")+(!access.trial_enabled?" · Signup trial not activated on this deployment":"")+". Referral hours remain available only when verified and activated."}</p>}
     </header>
     <TrialCreationBalance />
     <PremiumOpportunity context="artwork" />

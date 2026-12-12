@@ -30,11 +30,22 @@ export default function Blogs({ news = false }) {
   const community = stories.filter(entry => entry.blog.type !== "official");
   const publications = result.publications?.value || [];
   const hasError = result.stories?.status === "rejected" || result.publications?.status === "rejected";
+  // Honest freshness (B9/D13): label News with the newest actual publish
+  // date. No date is invented and nothing is presented as fresh when the
+  // latest official item is old.
+  const latestNewsAt = news ? [...reporter, ...publications]
+    .map(entry => Date.parse(entry.published_at || ""))
+    .filter(Number.isFinite)
+    .sort((a, b) => b - a)[0] : undefined;
+  const newsIsStale = Number.isFinite(latestNewsAt) && Date.now() - latestNewsAt > 30 * 24 * 60 * 60 * 1000;
 
   return <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6">
     <header>
       <h1 className="font-display text-3xl font-bold">{news ? "IFund Newscaster" : "IFund Stories & Blogs"}</h1>
       <p className="mt-2 text-muted-foreground">{news ? "Official updates, newsletters, and announcements from Interplanetary Fund." : "Member stories, fundraising ideas, and the Interplanetary Fund Reporter."}</p>
+      {news && !result.loading && (Number.isFinite(latestNewsAt)
+        ? <p role="status" className="mt-2 text-sm text-muted-foreground">Latest official update: <time dateTime={new Date(latestNewsAt).toISOString()}>{new Date(latestNewsAt).toLocaleDateString()}</time>.{newsIsStale ? " No newer official update has been published since then — this page shows the most recent items, not breaking news." : ""}</p>
+        : <p role="status" className="mt-2 text-sm text-muted-foreground">No dated official updates are available yet.</p>)}
     </header>
     <nav aria-label="Editorial pages" className="flex flex-wrap gap-x-5 gap-y-2 border-b border-border pb-3 text-primary underline">
       <Link to="/blogs" aria-current={news ? undefined : "page"}>Stories &amp; Blogs</Link>
@@ -57,6 +68,7 @@ export default function Blogs({ news = false }) {
         <Link className="block rounded-2xl border border-border bg-card p-5 hover:border-primary" key={item.id} to={`/publications/${encodeURIComponent(item.id)}`}>
           <h3 className="break-words text-lg font-semibold">{item.title}</h3>
           {item.summary && <p className="mt-2 line-clamp-3 text-muted-foreground">{item.summary}</p>}
+          {item.published_at && <time className="mt-3 block text-xs text-muted-foreground" dateTime={item.published_at}>{new Date(item.published_at).toLocaleDateString()}</time>}
         </Link>
       )}</div> : <p className="text-muted-foreground">No approved announcements or reports are available yet.</p>}
     </section>}

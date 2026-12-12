@@ -1,12 +1,12 @@
 import { Link } from "react-router-dom";
 
 // Legal footer — copyright, disclaimer, and trust page links shown at the bottom of the platform.
-// tone="light" (default) uses the theme tokens: for pages on bg-background,
-// foreground/80 is 7.66:1 on white. tone="dark" is for pages whose root is a
-// hardcoded dark background (Home, bg-[#080c18]): the theme tokens are dark
-// in light mode, so foreground/80 would be 1.23:1 there — effectively
-// invisible. The dark tone uses fixed light colours instead (slate-300 links
-// 13.14:1, slate-400 body 7.61:1 on #080c18), readable in either theme.
+// tone="light" (default) uses the theme tokens: foreground/80 is 7.66:1 on
+// white and ivory-on-dark in dark mode. tone="dark" is only for a root that
+// is genuinely hardcoded dark in both themes. Home is NOT such a page: its
+// effective root background is the theme-aware .ifund-public surface (light
+// pastel in light mode, overriding bg-[#080c18]), where the dark tone's
+// slate-300 links measured 1.37:1 — Home uses the default tone.
 export default function LegalFooter({ tone = "light" }) {
   const dark = tone === "dark";
   const bodyClass = dark ? "text-slate-400" : "text-muted-foreground";

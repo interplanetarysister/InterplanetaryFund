@@ -993,7 +993,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
         {browserSaved&&<p role="status" className="text-xs text-slate-300">Draft saved in this browser tab only. It is not published.</p>}
         {saved&&!loadingDraft&&!draftLoadError&&<p role="status" className="text-xs text-cyan-200">{savedStatus==="active"?"Campaign published.":"Private draft saved."} <Link className="underline" to={savedStatus==="active"?"/campaign/"+encodeURIComponent(saved):"/create?draft="+encodeURIComponent(saved)}>View saved campaign</Link></p>}
         {autosaveError && <p role="alert" className="text-xs text-amber-200">{autosaveError}</p>}
-        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-white/15 pt-4">
+        <footer className="ifund-sticky-actions justify-between">
           <button type="button" className={btn} disabled={disabled||step===0} onClick={()=>next(step-1)}>Back</button>
           {step<2&&<button type="button" className={btn} disabled={disabled} onClick={()=>save("draft")}>Save draft</button>}
           {step<2&&<button type="button" className={primary} disabled={disabled} onClick={()=>next(step+1)}>Continue</button>}

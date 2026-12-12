@@ -1,7 +1,7 @@
 // Member-only image/audio/video library stored in the existing iFund R2 bucket.
 // No public URLs or client-side service credentials. Metadata cannot be edited
 // by users outside the controlled, owner-authenticated upload/deletion paths.
-import {UUID,fail,supabase,member,boundedBytes,hex,validName} from "./privateDocuments.js";
+import {UUID,fail,supabase,member,boundedBytes,hex,validName,verifiedAdmin} from "./privateDocuments.js";
 const MAX_FILES=50, MAX_TOTAL=268435456, MIME=Object.freeze({
  "image/png":["image","png",5242880],
  "image/jpeg":["image","jpg",5242880],
@@ -59,14 +59,18 @@ async function record(env,fetcher,actor,id){
  * retained-object rule when a receipt is uncertain. `knownRows` lets the
  * upload route reuse the inventory it already fetched for its own checks.
  */
-export async function storeMemberMediaBytes(env,fetcher,bucket,actor,{bytes,type,name,knownRows=null}){
+export async function storeMemberMediaBytes(env,fetcher,bucket,actor,{bytes,type,name,knownRows=null,adminUnlimited=null}){
  const rule=MIME[type];
  if(!rule)fail(415,"Choose a supported image, video or audio file.");
  const rows=knownRows??await memberRows(env,fetcher,actor,"id,owner_id,file_size");
  const total=rows.reduce((n,x)=>n+Number(x.file_size||0),0);
- if(rows.length>=MAX_FILES||total>=MAX_TOTAL)
+ // Verified admin/super_admin accounts are unlimited (no library count or
+ // size cap). Callers without a member JWT (concierge return) pass no
+ // flag and keep the metered cap; per-file type/size rules still apply.
+ const unlimited=adminUnlimited??await verifiedAdmin(env,fetcher,actor);
+ if(!unlimited&&(rows.length>=MAX_FILES||total>=MAX_TOTAL))
    fail(409,"Your media library is full.");
- if(total+bytes.length>MAX_TOTAL)
+ if(!unlimited&&total+bytes.length>MAX_TOTAL)
    fail(409,"Your private media library has reached its size limit.");
  const id=crypto.randomUUID(),key=keyFor(actor.id,id,rule[1]),sha=await hex(bytes);
  let created=false;
@@ -116,17 +120,20 @@ async function upload(request,env,fetcher,bucket,actor){
  const permission=await supabase(env,fetcher,"/rest/v1/rpc/ifund_member_connection_allowed",{method:"POST",jwt:actor.jwt,body:{}});
  const terms=await supabase(env,fetcher,"/rest/v1/rpc/ifund_current_user_has_current_terms",{method:"POST",jwt:actor.jwt,body:{}});
  if(permission!==true||terms!==true)fail(403,"Current account permissions and terms are required.");
+ const admin=await verifiedAdmin(env,fetcher,actor);
  const rows=await memberRows(env,fetcher,actor,"id,owner_id,file_size");
- if(rows.length>=MAX_FILES||rows.reduce((n,x)=>n+Number(x.file_size||0),0)>=MAX_TOTAL)
+ if(!admin&&(rows.length>=MAX_FILES||rows.reduce((n,x)=>n+Number(x.file_size||0),0)>=MAX_TOTAL))
    fail(409,"Your media library is full.");
- const quota=await supabase(env,fetcher,"/rest/v1/rpc/ifund_device_rate_limit",{
-  method:"POST",admin:true,body:{p_bucket_hash:await hex(new TextEncoder().encode("ifund-library-owner:"+actor.id)),p_limit:20,p_window_seconds:86400}
- });
- if(quota===false)fail(429,"Your daily private media upload limit is reached.");
- if(quota!==true)fail(503,"Private media upload allowance could not be verified.");
+ if(!admin){
+  const quota=await supabase(env,fetcher,"/rest/v1/rpc/ifund_device_rate_limit",{
+   method:"POST",admin:true,body:{p_bucket_hash:await hex(new TextEncoder().encode("ifund-library-owner:"+actor.id)),p_limit:20,p_window_seconds:86400}
+  });
+  if(quota===false)fail(429,"Your daily private media upload limit is reached.");
+  if(quota!==true)fail(503,"Private media upload allowance could not be verified.");
+ }
  const bytes=await boundedBytes(request,rule[2]);
  if(!memberMediaSignature(bytes,type))fail(415,"Media bytes do not match the declared file type.");
- const stored=await storeMemberMediaBytes(env,fetcher,bucket,actor,{bytes,type,name,knownRows:rows});
+ const stored=await storeMemberMediaBytes(env,fetcher,bucket,actor,{bytes,type,name,knownRows:rows,adminUnlimited:admin});
  return json(201,stored);
 }
 async function download(env,fetcher,bucket,actor,id){

@@ -35,7 +35,7 @@ export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className 
         audioUrlRef.current = url;
         setAudioUrl(url);
       } catch {
-        if (alive) setAudioError("The sound clip could not be loaded. The video plays without sound.");
+        if (alive) setAudioError("The attached sound clip could not be loaded, so only sound already in the video file (if any) will play.");
       }
     })();
     return () => {
@@ -103,8 +103,8 @@ export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className 
           </p>
           <AudioVisualizer audioRef={audioRef} playing={playing} label={soundtrack.clip?.title || "Sound clip"} />
           <p className="mt-2 text-xs text-muted-foreground">
-            The clip plays in sync with the video here and everywhere it is watched.
-            The video file itself has no sound baked in, so a downloaded copy is silent.
+            The attached clip plays in sync with the video here.
+            It is not baked into the video file, so a downloaded copy will not include this clip.
           </p>
         </>
       ) : soundtrack?.clip_id ? (

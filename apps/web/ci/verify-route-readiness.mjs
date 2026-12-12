@@ -39,7 +39,7 @@ const allowedRoles = new Set(["public", "member", "admin", "super_admin"]);
 const allowedStatuses = new Set(["not_implemented", "not_verified", "source_ready"]);
 try {
   const register = JSON.parse(read("ci/route-acceptance.json"));
-  if (register.schema_version !== 1 || !Array.isArray(register.routes))
+  if (register.schema_version !== 2 || !Array.isArray(register.routes))
     throw Error("Unsupported or missing route inventory schema");
   const byRoute = new Map();
   for (const entry of register.routes) {
@@ -66,27 +66,34 @@ try {
   }
   for (const route of acceptanceRoutes)
     if (!byRoute.has(route)) unfinished.push("Untracked source route: " + route);
-  // Sprint 8 (2026-11-25): the 40-page target. target_pages models the
-  // consolidated IA; every folded route's redirect target must resolve to a
+  // Page inventory (cap removed 2026-12-12): target_pages models the
+  // consolidated IA with a FLOOR of the original 40 pages — pages 1-40 must
+  // all be present, and standalone pages numbered 41+ are allowed. Unique
+  // page numbers, names, and canonical homes are still enforced, and every
+  // folded route's redirect target must resolve to a
   // real tab of its target page, and tabs need the same source, behavior,
   // and (for non-public pages) backend evidence as routes. This block is
   // additive: it never removes a route finding and never adds an exemption.
   try {
     const pages = register.target_pages;
-    if (!Array.isArray(pages)) throw Error("Missing 40-page target inventory");
+    if (!Array.isArray(pages)) throw Error("Missing page target inventory");
     const allowedTabParams = new Set(["tab", "section", "anchor", "none"]);
     const seenPages = new Set();
+    const seenNames = new Set();
     const seenPairs = new Set();
     const tabsByPage = new Map();
     const tabOwners = new Map();
     for (const page of pages) {
-      if (!page || typeof page.page !== "number" || page.page < 1 || page.page > 40 || seenPages.has(page.page)) {
-        unfinished.push("Duplicate or invalid 40-page target entry");
+      if (!page || typeof page.page !== "number" || !Number.isInteger(page.page) || page.page < 1 || seenPages.has(page.page)) {
+        unfinished.push("Duplicate or invalid page target entry");
         continue;
       }
       seenPages.add(page.page);
       if (typeof page.name !== "string" || !page.name.trim())
-        unfinished.push("Missing 40-page target name: " + page.page);
+        unfinished.push("Missing page target name: " + page.page);
+      else if (seenNames.has(page.name.trim().toLowerCase()))
+        unfinished.push("Duplicate page target name: " + page.name);
+      else seenNames.add(page.name.trim().toLowerCase());
       if (!allowedTabParams.has(page.tab_param))
         unfinished.push("Invalid tab parameter for target page " + page.page);
       if (page.canonical_route !== null && !declaredRoutes.has(page.canonical_route))
@@ -97,7 +104,7 @@ try {
         unfinished.push("Routeless target page needs a recorded gap note: " + page.page);
       if (page.canonical_route !== null) {
         const pair = page.canonical_route + "|" + (page.canonical_tab ?? "");
-        if (seenPairs.has(pair)) unfinished.push("Duplicate 40-page target home: " + pair);
+        if (seenPairs.has(pair)) unfinished.push("Duplicate page target home: " + pair);
         seenPairs.add(pair);
       }
       if (!Array.isArray(page.tabs)) {
@@ -128,10 +135,10 @@ try {
       }
       tabsByPage.set(page.page, tabIds);
     }
-    if (seenPages.size !== 40)
-      unfinished.push("40-page target inventory has " + seenPages.size + " pages, expected 40");
+    if (seenPages.size < 40)
+      unfinished.push("Page target inventory has " + seenPages.size + " pages, expected at least 40");
     for (let n = 1; n <= 40; n++)
-      if (!seenPages.has(n)) unfinished.push("Missing 40-page target page: " + n);
+      if (!seenPages.has(n)) unfinished.push("Missing core page target page: " + n);
     for (const page of pages) {
       if (!page || page.canonical_tab == null) continue;
       const owners = tabOwners.get(page.canonical_tab) || [];
@@ -139,14 +146,14 @@ try {
         unfinished.push("Canonical tab " + page.canonical_tab + " for target page " + page.page +
           " is offered by " + owners.length + " pages, expected 1");
     }
-    const allowedDispositions = new Set(["kept", "folded", "utility"]);
+    const allowedDispositions = new Set(["kept", "folded", "utility", "standalone"]);
     for (const entry of register.routes) {
       if (!entry || typeof entry.route !== "string") continue;
       if (!allowedDispositions.has(entry.disposition))
         unfinished.push("Invalid fold disposition: " + entry.route);
-      if (entry.disposition === "utility" && entry.page_40 !== null)
+      if (entry.disposition === "utility" && entry.page !== null)
         unfinished.push("Utility route must not claim a target page: " + entry.route);
-      if (entry.disposition !== "utility" && typeof entry.page_40 !== "number")
+      if (entry.disposition !== "utility" && typeof entry.page !== "number")
         unfinished.push("Missing target page for route: " + entry.route);
       if (entry.disposition === "folded" && (typeof entry.redirect_target !== "string" || !entry.redirect_target))
         unfinished.push("Folded route needs a redirect target: " + entry.route);
@@ -163,16 +170,16 @@ try {
       const params = new URLSearchParams(query.includes("?") ? query.slice(query.indexOf("?") + 1) : "");
       const tabId = params.get("tab") || params.get("section");
       if (!tabId) continue;
-      if (typeof entry.page_40 !== "number" || !tabsByPage.has(entry.page_40)) {
+      if (typeof entry.page !== "number" || !tabsByPage.has(entry.page)) {
         unfinished.push("Folded route has no target page: " + entry.route);
         continue;
       }
-      if (!tabsByPage.get(entry.page_40).has(tabId))
-        unfinished.push("Fold target tab does not exist on target page " + entry.page_40 +
+      if (!tabsByPage.get(entry.page).has(tabId))
+        unfinished.push("Fold target tab does not exist on target page " + entry.page +
           ": " + entry.route + " -> " + target);
     }
   } catch (error) {
-    unfinished.push("40-page target inventory unreadable: " + error.message);
+    unfinished.push("Page target inventory unreadable: " + error.message);
   }
 } catch (error) {
   unfinished.push("Route acceptance manifest unreadable: " + error.message);

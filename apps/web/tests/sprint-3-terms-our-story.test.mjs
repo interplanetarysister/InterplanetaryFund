@@ -10,7 +10,7 @@ const ourStory = read('../src/pages/OurStory.jsx');
 const home = read('../src/pages/Home.jsx');
 const css = read('../src/styles-cosmic-refinement.css');
 const hook = read('../src/hooks/useDocumentTitle.js');
-const layout = read('../src/components/Layout.jsx');
+const layout = read('../src/lib/pageMeta.mjs');
 const sitemap = read('../public/sitemap.xml');
 
 /* Sprint 3 (2026-11-25): Terms/Privacy sacred-geometry lines confined off

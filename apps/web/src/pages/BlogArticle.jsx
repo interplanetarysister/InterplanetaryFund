@@ -1,10 +1,13 @@
 import React,{useEffect,useState} from "react";
 import {Link,useParams} from "react-router-dom";
-import {Loader2,Share2} from "lucide-react";
+import {Loader2} from "lucide-react";
 import {getPublishedStory} from "@/lib/editorial";
 import {extractCampaignIds} from "@/lib/campaignEmbed";
 import {getCampaignDetail} from "@/api/publicData";
 import CampaignEmbeddedText from "@/components/campaigns/CampaignEmbeddedText";
+import usePageMeta from "@/hooks/usePageMeta";
+import { articleMeta } from "@/lib/pageMeta.mjs";
+import ArticleShare from "@/components/ArticleShare";
 
 export default function BlogArticle(){
  const {id}=useParams();
@@ -12,7 +15,6 @@ export default function BlogArticle(){
  const [campaigns,setCampaigns]=useState([]);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
- const [copied,setCopied]=useState(false);
  useEffect(()=>{
   let active=true;setLoading(true);setError("");setData(null);setCampaigns([]);
   (async()=>{
@@ -28,6 +30,7 @@ export default function BlogArticle(){
   })();
   return()=>{active=false;};
  },[id]);
+ usePageMeta(data ? articleMeta({ title: data.title, summary: data.summary, path: `/blogs/${data.id || id}`, publishedAt: data.published_at }) : null);
  if(loading)return <div role="status" className="flex justify-center gap-2 py-20">
   <Loader2 aria-hidden="true" className="animate-spin"/>Loading story…</div>;
  if(error||!data)return <p role="alert" className="max-w-3xl mx-auto p-8 text-red-700">
@@ -47,12 +50,7 @@ export default function BlogArticle(){
    <CampaignEmbeddedText body={entry.body} campaigns={campaigns}/>
    <div className="border-t border-stone-200 mt-8 pt-4 flex flex-wrap items-center gap-3">
     <Link to={`/social?shareStory=${encodeURIComponent(entry.id)}`} className="inline-flex min-h-11 items-center rounded-xl bg-cyan-700 px-4 py-2 text-sm text-white">Discuss this story on Social Feed</Link>
-    <button type="button" className="inline-flex items-center rounded-xl border px-4 py-2 text-sm"
-      onClick={async()=>{
-       try{await navigator.clipboard.writeText(window.location.href);setCopied(true);}
-       catch{setCopied(false);}
-      }}><Share2 aria-hidden="true" className="w-4 h-4 mr-2"/>
-      {copied?"Link copied":"Share this story"}</button>
+    <ArticleShare title={entry.title} summary={entry.summary||""} path={`/blogs/${encodeURIComponent(entry.id)}`}/>
    </div>
   </div>
  </article>;

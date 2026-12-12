@@ -86,8 +86,14 @@ export default function CommunityDirectory() {
             <span className="mt-4 inline-block text-sm font-semibold text-cyan-600">Explore group</span>
           </Link>)}
         </div>
-      : <p className="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">
-          No independently verified community groups have been created yet. Members can start one without importing unverified legacy records.
-        </p>)}
+      : <div role="status" className="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">
+          <p>No independently verified community groups have been created yet. Members can start one without importing unverified legacy records.</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            {user && !user.is_anonymous
+              ? <button type="button" className="min-h-11 rounded-xl bg-cyan-600 px-5 font-semibold text-white" onClick={() => setOpen(true)} aria-expanded={open}>Create the first group</button>
+              : <Link to="/register?returnTo=%2Fcommunity" className="inline-flex min-h-11 items-center rounded-xl bg-cyan-600 px-5 font-semibold text-white">Sign in to create a group</Link>}
+            <Link to="/social" className="inline-flex min-h-11 items-center rounded-xl border border-border px-5 font-semibold text-foreground">Join the discussion feed</Link>
+          </div>
+        </div>)}
   </section>;
 }

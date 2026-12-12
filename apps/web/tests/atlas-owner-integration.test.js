@@ -12,8 +12,10 @@ test("Atlas selects owner-verified campaigns for authenticated members and never
   assert.match(atlas,/after = await client.auth.getUser\(\)/);
   assert.match(atlas,/ownerCampaigns\.ownerId === user\.id/);
   assert.match(atlas,/sessionStatus === "signed-in"/);
-  assert.match(atlas,/setSelectedScope\("public"\)/);
-  assert.match(atlas,/setSelectedScope\("mine"\)/);
+  // B4: scope lives in the URL (?atlasScope=) via switchScope.
+  assert.match(atlas,/switchScope\("public"\)/);
+  assert.match(atlas,/switchScope\("mine"\)/);
+  assert.match(atlas,/param: "atlasScope"/);
   assert.match(atlas,/scope === "mine"/);
 });
 test("Atlas offers explicit editor opt-in for unmapped published owner campaigns", () => {

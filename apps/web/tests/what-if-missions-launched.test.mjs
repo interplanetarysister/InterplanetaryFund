@@ -93,6 +93,6 @@ test("bare campaign creation still enters through the What If prompt flow", () =
 test("Agents page no longer promises shared team context while it is disabled", () => {
   const page = read("../src/pages/AgentsTeam.jsx");
   assert.doesNotMatch(page, /every agent on your team can use the shared context/);
-  assert.match(page, /shared team context is not enabled yet/);
+  assert.match(page, /Shared team context not enabled yet/);
   assert.match(page, /each conversation stays with the agent you asked/);
 });

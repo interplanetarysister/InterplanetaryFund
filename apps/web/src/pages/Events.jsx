@@ -8,6 +8,8 @@ import {
   listOwnerEvents, listPublicEvents,
   recordEventActivity, saveOwnerEvent, saveOwnerEventItem, updateOwnerEventStatus,
 } from "@/api/events";
+import usePageMeta from "@/hooks/usePageMeta";
+import { eventMeta } from "@/lib/pageMeta.mjs";
 
 const EVENT_LABELS = {
   benefit_dinner: "Benefit dinner", art_auction: "Art auction",
@@ -189,6 +191,8 @@ export default function Events() {
     finally{setLoading(false);}
   },[client,eventId]);
   useEffect(()=>{loadDetail();},[loadDetail]);
+  // B2: event name as title + OG/canonical/JSON-LD on the detail route.
+  usePageMeta(eventId && event ? eventMeta(event) : null);
 
   const filteredEvents=useMemo(()=>{
     const unique=new Map();
@@ -383,7 +387,7 @@ export default function Events() {
 
     <section className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl font-semibold">Upcoming fundraisers</h2><p className="text-sm text-muted-foreground">Published by IFund members.</p></div><input aria-label="Search events" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search events or locations" className="min-h-11 w-full max-w-sm rounded-xl border border-border bg-background px-3 text-sm"/></div>
-      {loading?<p role="status" className="py-8 text-sm text-muted-foreground">Loading upcoming events…</p>:error?<p role="alert" className="rounded-xl border border-destructive/40 p-4 text-sm">{error}</p>:filteredEvents.length===0?<div className="rounded-2xl border border-dashed border-border p-8 text-center"><CalendarDays className="mx-auto mb-3" size={28}/><p className="font-semibold">No published upcoming events yet</p><p className="mt-1 text-sm text-muted-foreground">Create an event for your fundraiser and share the page.</p></div>:<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{filteredEvents.map(row=><EventCard key={row.id} event={row} onOpen={()=>navigate("/events/"+row.id)}/>)}</div>}
+      {loading?<p role="status" className="py-8 text-sm text-muted-foreground">Loading upcoming events…</p>:error?<p role="alert" className="rounded-xl border border-destructive/40 p-4 text-sm">{error}</p>:filteredEvents.length===0?<div role="status" className="rounded-2xl border border-dashed border-border p-8 text-center"><CalendarDays className="mx-auto mb-3" size={28} aria-hidden="true"/><p className="font-semibold">{search.trim()?"No events match your search":"No published upcoming events yet"}</p><p className="mt-1 text-sm text-muted-foreground">{search.trim()?"Try a different event name or location.":"Create an event for your fundraiser and share the page."}</p><div className="mt-5 flex flex-wrap justify-center gap-3">{search.trim()?<button type="button" onClick={()=>setSearch("")} className="inline-flex min-h-11 items-center rounded-xl border border-border px-5 font-semibold">Clear search</button>:user?.email_confirmed_at&&!user?.is_anonymous?<button type="button" onClick={()=>{setForm(blankEvent());setEditingEventId(null);setShowCreator(true);}} className="inline-flex min-h-11 items-center rounded-xl bg-cyan-700 px-5 font-semibold text-white">Create an event</button>:<Link to="/login?returnTo=%2Fevents" className="inline-flex min-h-11 items-center rounded-xl bg-cyan-700 px-5 font-semibold text-white">Sign in to create an event</Link>}<Link to="/discover" className="inline-flex min-h-11 items-center rounded-xl border border-border px-5 font-semibold">Discover campaigns</Link></div></div>:<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{filteredEvents.map(row=><EventCard key={row.id} event={row} onOpen={()=>navigate("/events/"+row.id)}/>)}</div>}
     </section>
 
     {user?.email_confirmed_at&&!user?.is_anonymous&&activeMine.length>0&&<section className="space-y-3"><h2 className="text-xl font-semibold">Your event activity</h2><div className="space-y-2">{activeMine.slice(0,8).map(row=><div key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3">

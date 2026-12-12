@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect } from "react";
 import "@/styles-connected-interactions.css";
 import { BrowserRouter as Router, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { legacyAuthCallbackUrl } from "./lib/authFlow";
 import { agentsRedirectSearch } from "./lib/agentsPage.mjs";
 import PageNotFound from "./lib/PageNotFound";
+import { canonicalUrlFor, documentTitleFor, mergeRedirectTarget } from "./lib/pageMeta.mjs";
 import ScrollToTop from "./components/ScrollToTop";
 import GlobalAgentCompanion from "./components/agents/GlobalAgentCompanion";
 import PlatformSupportHostedButton from "./components/payments/PlatformSupportHostedButton";
@@ -93,6 +94,10 @@ const MemberOnboarding = lazy(() => import("./pages/MemberOnboarding"));
 const AdminSustainability = lazy(() => import("./pages/AdminSustainability"));
 const PlanetaryImpact = lazy(() => import("./pages/PlanetaryImpact"));
 const MediaStudio = lazy(() => import("./pages/MediaStudio"));
+const SupportTickets = lazy(() => import("./pages/SupportTickets"));
+const LegalHub = lazy(() => import("./pages/StandaloneInfoPages").then(m => ({ default: m.LegalHub })));
+const Faq = lazy(() => import("./pages/StandaloneInfoPages").then(m => ({ default: m.Faq })));
+const Volunteer = lazy(() => import("./pages/StandaloneInfoPages").then(m => ({ default: m.Volunteer })));
 
 // These two legacy routes still need independent, authorized backend parity.
 // A release gate prevents preview publication while either is a placeholder.
@@ -130,6 +135,37 @@ function AdminLegacyRedirect() {
   const tab = (segment || "").split("/")[0].toLowerCase();
   if (ADMIN_CONSOLE_TAB_IDS.includes(tab)) return <Navigate to={`/admin?tab=${tab}`} replace />;
   return <PageNotFound />;
+}
+
+// B2 (2026-12-12): document title + canonical for EVERY route, set in a
+// layout effect on every location change (including Back/Forward and
+// tab-only search changes). Previously only Layout routes set a title, so
+// navigating back Home — or Forward to a tab — kept the previous page's
+// title, and standalone pages (Home, About, Auth…) never reset it. A
+// layout effect runs before detail pages' passive usePageMeta effects, so
+// a loaded campaign/profile/event/article title still wins; PageNotFound
+// likewise overrides with its own 404 title.
+function RouteTitle() {
+  const { pathname, search } = useLocation();
+  useLayoutEffect(() => {
+    document.title = documentTitleFor(pathname, search);
+    let canonical = document.head.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement("link");
+      canonical.setAttribute("rel", "canonical");
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute("href", canonicalUrlFor(pathname, search));
+  }, [pathname, search]);
+  return null;
+}
+
+// B1 (2026-12-12): safe legacy/dead-route redirects (see SAFE_REDIRECTS in
+// lib/pageMeta.mjs). Query parameters and hash are preserved unless the
+// destination defines its own.
+function LegacyRedirect({ to }) {
+  const { search, hash } = useLocation();
+  return <Navigate to={mergeRedirectTarget(to, search, hash)} replace />;
 }
 
 function AppRoutes() {
@@ -277,6 +313,26 @@ function AppRoutes() {
       <Route path="/help" element={<Help />} />
       <Route path="/fundraising-tips" element={<FundraisingTips />} />
       <Route path="/help/:slug" element={<HelpArticle />} />
+      {/* B1 (2026-12-12): safe legacy/dead-route redirects. Destinations
+          are live routes; editorial-policy destinations are owner-content
+          decisions and deliberately not guessed here. Pure aliases keep
+          redirects for canonical/SEO reasons, not a page limit. */}
+      {/* No-40 cap (2026-12-12): standalone pages built only from existing
+          repo copy — Legal hub (41), FAQ (42), Volunteer (37, now routed),
+          New Support Request (43, existing SupportTickets form). */}
+      <Route path="/signup" element={<LegacyRedirect to="/register" />} />
+      <Route path="/messages" element={<LegacyRedirect to="/messaging" />} />
+      <Route path="/impact" element={<LegacyRedirect to="/planetary-impact" />} />
+      <Route path="/pricing" element={<LegacyRedirect to="/plans" />} />
+      <Route path="/partners" element={<LegacyRedirect to="/fundraising-partners" />} />
+      <Route path="/faq" element={<Faq />} />
+      <Route path="/volunteer" element={<Volunteer />} />
+      <Route path="/donations" element={<LegacyRedirect to="/finances#giving-receipts" />} />
+      <Route path="/billing" element={<LegacyRedirect to="/subscriptions" />} />
+      <Route path="/stories" element={<LegacyRedirect to="/social?tab=stories" />} />
+      <Route path="/support/new" element={<MemberAccess><SupportTickets /></MemberAccess>} />
+      <Route path="/legal" element={<LegalHub />} />
+      <Route path="/community-guidelines" element={<LegacyRedirect to="/community" />} />
       <Route path="/admin/*" element={<AdminLegacyRedirect />} />
 
     </Route>
@@ -300,6 +356,6 @@ function App() {
     window.addEventListener("ifund-theme-changed", apply);
     return () => { mq.removeEventListener("change", apply); window.removeEventListener("ifund-theme-changed", apply); };
   }, []);
-  return <ErrorBoundary><Router><ScrollToTop /><GlobalAgentCompanion><AppRoutes /></GlobalAgentCompanion></Router></ErrorBoundary>;
+  return <ErrorBoundary><Router><RouteTitle /><ScrollToTop /><GlobalAgentCompanion><AppRoutes /></GlobalAgentCompanion></Router></ErrorBoundary>;
 }
 export default App;

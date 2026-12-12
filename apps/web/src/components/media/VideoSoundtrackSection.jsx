@@ -68,7 +68,7 @@ export default function VideoSoundtrackSection() {
       <p className="text-sm text-muted-foreground">
         Add a sound clip to a saved video — your own uploaded audio, a generated narration, or a clip
         an administrator shared with all members. The clip plays with the video everywhere
-        it is watched. The video file itself keeps no sound baked in.
+        it is watched on IFund. The clip is not baked into the video file, so a downloaded copy will not include it.
       </p>
       {loading ? (
         <p role="status" className="text-sm text-muted-foreground">Loading your saved videos…</p>
