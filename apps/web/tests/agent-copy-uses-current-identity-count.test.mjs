@@ -12,7 +12,7 @@ test("agent source comments do not claim the obsolete seven-identity team", () =
   assert.doesNotMatch(board, /seven[- ](?:agent|specialist)/i);
   assert.doesNotMatch(layout, /seven[- ](?:agent|specialist)/i);
   assert.match(identities, /nexus:[\s\S]*discover:/);
-  assert.match(board, /registered specialist[\s*]+identities/);
+  assert.match(board, /registered specialist identity answers directly/);
 });
 
 test("visible agent copy describes advisory questions, not persistent chat", () => {

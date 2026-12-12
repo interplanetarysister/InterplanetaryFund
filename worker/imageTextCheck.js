@@ -31,7 +31,9 @@ const TRANSCRIPTION_MESSAGES = Object.freeze([
     role: 'system',
     content: 'You are a lettering transcription checker for generated artwork. ' +
       'You output only the lettering you can read in the image, exactly as it ' +
-      'appears, and nothing else.',
+      'appears, and nothing else. If the image contains no letters, words or ' +
+      'numbers anywhere, your entire reply must be the single word NONE — no ' +
+      'explanation, no description, no extra words.',
   },
   {
     role: 'user',
@@ -43,6 +45,59 @@ const TRANSCRIPTION_MESSAGES = Object.freeze([
       'words or numbers at all, reply with exactly: NONE',
   },
 ]);
+
+// Words that name written marks, for recognising a no-lettering reply.
+const LETTERING_NOUN = '(?:letters?|words?|numbers?|text|lettering|writing|characters?|symbols?)';
+const LETTERING_NOUN_PHRASE =
+  '(?:visible\\s+)?' + LETTERING_NOUN +
+  '(?:\\s*(?:,\\s*|\\s+or\\s+|\\s+and\\s+)(?:visible\\s+)?' + LETTERING_NOUN + ')*';
+// One sentence that asserts the image has no lettering. The vision model
+// does not reliably emit the bare NONE sentinel: left to itself it answers
+// a clean image with a sentence ("There is no text in this image.",
+// "No visible text."), and every word of that sentence used to be read as
+// transcribed lettering — so a perfectly clean render was refused, the
+// retry regenerated the same way, and after three attempts the member got
+// "no image was accepted" for an image that never had any lettering. Each
+// pattern below matches only an assertion of absence; anything else — a
+// description, a quoted word, a transcription — is not a match, so the
+// check still fails closed on any reply that might list lettering.
+const NO_LETTERING_SENTENCES = Object.freeze([
+  /^none$/i,
+  /^(?:answer|transcription|result)\s*:\s*none[.!]?$/i,
+  new RegExp(
+    '^(?:there (?:is|are)|it (?:has|contains|shows))?\\s*no\\s+' + LETTERING_NOUN_PHRASE +
+    '(?:\\s+(?:visible|present|found|shown|detected|in (?:the|this) image|on (?:the|any) (?:surface|sign|poster|book|screen)|anywhere))?[.!]?$', 'i'),
+  new RegExp(
+    '^(?:the|this)\\s+image\\s+(?:contains|has|shows|includes)\\s+no\\s+' + LETTERING_NOUN_PHRASE + '[.!]?$', 'i'),
+  new RegExp(
+    '^no\\s+' + LETTERING_NOUN_PHRASE + '\\s+(?:are|is)\\s+(?:visible|present|found|shown|detected)[.!]?$', 'i'),
+  new RegExp(
+    '^i\\s+(?:can ?not|do ?n[o\']t|don\'t|cannot)\\s+see\\s+any\\s+(?:visible\\s+)?' + LETTERING_NOUN + '\\b[.!]?$', 'i'),
+  new RegExp('^(?:not|without)\\s+any\\s+(?:visible\\s+)?' + LETTERING_NOUN + '\\b[.!]?$', 'i'),
+]);
+
+/**
+ * True when a vision-model reply asserts, in whole, that the image has no
+ * lettering — the bare NONE sentinel, a markdown- or label-wrapped NONE, a
+ * "NONE — no text" prefix, or one or more sentences that each assert
+ * absence. Anything else returns false so the reply is treated as a
+ * transcription and compared word by word (fail closed).
+ */
+export function isNoLetteringReply(text) {
+  if (typeof text !== 'string') return false;
+  const cleaned = text.trim()
+    .replace(/^[`"'*_#\s]+|[`"'*_#\s]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return false;
+  if (/^none[.!]?$/i.test(cleaned)) return true;
+  const prefixed = cleaned.match(/^none\s*[-–—:,]\s*(.+)$/i);
+  if (prefixed) return isNoLetteringReply(prefixed[1]);
+  const sentences = cleaned.split(/(?<=[.!?])\s+/).map(sentence => sentence.trim()).filter(Boolean);
+  if (sentences.length === 0) return false;
+  return sentences.every(sentence =>
+    NO_LETTERING_SENTENCES.some(pattern => pattern.test(sentence)));
+}
 
 /** Case/punctuation-insensitive word list for spelling comparison. */
 export function normalizeImageWords(text) {
@@ -92,14 +147,18 @@ export function findRenderedTextProblems(renderedText, intendedText = '') {
 /**
  * Interpret the vision model's reply. Returns the transcribed lettering, or
  * null when the reply is not a usable transcription. A reply of "NONE" (the
- * instructed no-lettering sentinel) transcribes to an empty string.
+ * instructed no-lettering sentinel) transcribes to an empty string — as does
+ * any reply that asserts in whole that there is no lettering, in the model's
+ * own words (see isNoLetteringReply): the model often answers a clean image
+ * with a sentence instead of the bare sentinel, and that sentence is not
+ * lettering in the image.
  */
 export function parseRenderedTextTranscription(result) {
   const raw = result?.response;
   if (typeof raw !== 'string') return null;
   const text = raw.trim();
   if (!text) return null;
-  if (/^none[.!]?$/i.test(text)) return '';
+  if (isNoLetteringReply(text)) return '';
   return text;
 }
 

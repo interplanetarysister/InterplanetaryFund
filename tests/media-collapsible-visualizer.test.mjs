@@ -1,0 +1,57 @@
+// Regression contract for the 2026-12-12 design directive: colorful media
+// maker, audio visuals attached to generated videos, collapsible sections,
+// and the Discover/Agents history repairs. Source-level assertions only —
+// signed-in browser acceptance is still required before claiming live.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+
+test("CollapsibleSection is an accessible button/region pair that keeps content mounted", () => {
+  const src = read("apps/web/src/components/ui/CollapsibleSection.jsx");
+  assert.match(src, /aria-expanded=\{open\}/);
+  assert.match(src, /aria-controls=\{panelId\}/);
+  assert.match(src, /role="region"/);
+  assert.match(src, /hidden=\{!open\}/);
+  assert.match(src, /type="button"/);
+});
+
+test("AudioVisualizer measures the real clip through an analyser, never fakes levels", () => {
+  const src = read("apps/web/src/components/media/AudioVisualizer.jsx");
+  assert.match(src, /createMediaElementSource\(audio\)/);
+  assert.match(src, /createAnalyser\(\)/);
+  assert.match(src, /getByteFrequencyData/);
+  assert.match(src, /analyser\.connect\(graph\.ctx\.destination\)/);
+  assert.match(src, /aria-hidden="true"/);
+});
+
+test("generated-video preview attaches sound visuals and stays honest about the silent file", () => {
+  const src = read("apps/web/src/components/media/VideoWithSoundtrack.jsx");
+  assert.match(src, /<AudioVisualizer/);
+  assert.match(src, /Sound attached:/);
+  assert.match(src, /no sound baked in/);
+  const studio = read("apps/web/src/pages/AIVideoStudio.jsx");
+  assert.match(studio, /<CollapsibleSection title="Add sound to this video"/);
+});
+
+test("Media Studio is colorful and its major sections collapse", () => {
+  const src = read("apps/web/src/pages/MediaStudio.jsx");
+  assert.match(src, /ifund-studio-hero/);
+  assert.match(src, /TAB_ACCENTS/);
+  for (const title of ["Audio for social posts", "Library", "Publish"]) {
+    assert.match(src, new RegExp(`<CollapsibleSection title="${title}"`));
+  }
+  const css = read("apps/web/src/styles-ifund-studio.css");
+  assert.match(css, /\.ifund-collapsible/);
+  assert.match(css, /prefers-reduced-motion/);
+  assert.match(css, /\.ifund-card-title/);
+});
+
+test("Agents and Discover tabs push history; Discover search syncs to ?q=", () => {
+  const agents = read("apps/web/src/pages/AgentsTeam.jsx");
+  assert.doesNotMatch(agents, /nextParams\.set\("tab",tabFromParam\(next\)\);\s*setParams\(nextParams,\{replace:true\}\)/);
+  const discover = read("apps/web/src/pages/Discover.jsx");
+  assert.match(discover, /searchParams\.get\("q"\)/);
+  assert.match(discover, /nextParams\.set\("q", value\)/);
+});

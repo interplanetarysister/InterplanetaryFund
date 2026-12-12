@@ -25,13 +25,14 @@ import AnalyticsCenter from "./AnalyticsCenter";
 import CampaignStrategy from "./CampaignStrategy";
 import CommunicationsWorkspace from "./CommunicationsWorkspace";
 import { AGENTS_PAGE_TABS, MEMBER_TABS, messagingHref, tabFromParam } from "@/lib/agentsPage.mjs";
+import { CHAT_AGENT_IDS, agentLiveState, AGENT_LIVE_LABELS } from "@/lib/agentRoster.mjs";
 
 const TEAM = AGENT_WORKSPACES.filter(agent => !agent.consolidatedInto).map(agent => agent.identity);
 /**
- * The independent application has an authorized Story service, but does not
- * yet have verified direct advisory chat for the registered specialist
- * identities. Never send messages to Base44 or present a placeholder as an
- * active AI conversation.
+ * Every registered specialist identity answers directly through the live
+ * team-question gateway (owner directive 2026-12-12); the gateway status
+ * check below labels the chat live or unavailable honestly. Never send
+ * messages to Base44 or present a placeholder as an active AI conversation.
  *
  * Sprint 6 (2026-11-25): this is the single tabbed Agents — Analysis &
  * Recommendations page (40-page list, page 28). The existing team directory
@@ -66,9 +67,10 @@ export default function AgentsTeam() {
   function setTab(next){
     const nextParams=new URLSearchParams(params);
     nextParams.set("tab",tabFromParam(next));
-    setParams(nextParams,{replace:true});
+    // Push, not replace: Back/Forward step through tabs the member opened.
+    setParams(nextParams);
   }
-  function setSelected(identity){const next=new URLSearchParams();if(identity)next.set("agent",identity);if(selection.campaignId)next.set("campaign",selection.campaignId);if(tab!=="overview")next.set("tab",tab);setParams(next,{replace:true});}
+  function setSelected(identity,{replace=false}={}){const next=new URLSearchParams();if(identity)next.set("agent",identity);if(selection.campaignId)next.set("campaign",selection.campaignId);if(tab!=="overview")next.set("tab",tab);setParams(next,{replace});}
   const [showWriting, setShowWriting] = useState(selection.identity === "story");
   const [showService, setShowService] = useState(false);
   const [agentQuestion, setAgentQuestion] = useState("");
@@ -101,8 +103,9 @@ export default function AgentsTeam() {
         if(!controller.signal.aborted) setGateway({
           status:response.ok&&data?.configured===true?"ready":"unavailable",
           configured:response.ok&&data?.configured===true,
+          agents:Array.isArray(data?.agents)?data.agents:null,
         });
-      }).catch(()=>{if(!controller.signal.aborted)setGateway({status:"unavailable",configured:false});});
+      }).catch(()=>{if(!controller.signal.aborted)setGateway({status:"unknown",configured:false,agents:null});});
     return()=>controller.abort();
   },[]);
   useEffect(()=>{
@@ -169,7 +172,7 @@ export default function AgentsTeam() {
         question:submittedQuestion,agent:submittedAgent,ownerId:owner,signal:controller.signal,
       });
       if(generation!==requestRef.current.generation || controller.signal.aborted) return;
-      setSelected(result.agent);setAgentReply({question:submittedQuestion,...result});
+      setSelected(result.agent,{replace:true});setAgentReply({question:submittedQuestion,...result});
       setShowWriting(false);setShowService(false);
     }catch(cause){
       if(generation!==requestRef.current.generation || controller.signal.aborted) return;
@@ -248,7 +251,7 @@ export default function AgentsTeam() {
         <select id="ifund-agent-choice" value={agentMode} onChange={e=>setAgentMode(e.target.value)}
           className="min-h-12 w-full px-4 text-sm">
           <option value="auto">Automatically choose the right agent</option>
-          {TEAM.map(id=><option key={id} value={id}>{AGENT_IDENTITIES[id].name} — {AGENT_IDENTITIES[id].role}</option>)}
+          {CHAT_AGENT_IDS.map(id=><option key={id} value={id}>{AGENT_IDENTITIES[id].name} — {AGENT_IDENTITIES[id].role}</option>)}
         </select>
         {recommendation && <div className="rounded-xl border border-border p-3" aria-live="polite">
           <p className="flex flex-wrap items-center gap-2 text-sm"><span>Recommended:</span>
@@ -269,7 +272,9 @@ export default function AgentsTeam() {
         </div>}
         {authStatus!=="loading" && !user && <p className="text-sm"><Link className="text-primary underline" to="/login?returnTo=%2Fagents">Sign in</Link> to ask an agent.</p>}
         {gateway.status==="loading"&&<p role="status" className="text-sm text-muted-foreground">Checking agent service availability…</p>}
-        {gateway.status==="unavailable"&&<p role="status" className="text-sm text-muted-foreground">Agent status could not be checked. You can still submit; the service will report any delivery error.</p>}
+        {gateway.status==="ready"&&<p role="status" className="text-sm text-muted-foreground">{AGENT_LIVE_LABELS[agentLiveState({configured:true,agents:gateway.agents},agentMode==="auto"?null:agentMode)]}. Every listed agent answers directly.</p>}
+        {gateway.status==="unknown"&&<p role="status" className="text-sm text-muted-foreground">{AGENT_LIVE_LABELS.unknown}. You can still submit; the service will report any delivery error.</p>}
+        {gateway.status==="unavailable"&&<p role="status" className="text-sm text-muted-foreground">{AGENT_LIVE_LABELS.unavailable}. Your question has not been sent; please try again shortly.</p>}
         {aiPermission.status==="loading"&&<p role="status" className="text-sm text-muted-foreground">Checking your AI permissions…</p>}
         {aiPermission.status==="unavailable"&&<p role="status" className="text-sm text-muted-foreground">AI permission check unavailable; retry once your session is verified.</p>}
         {aiPermission.status==="ready"&&!aiPermissionGranted&&<div className="space-y-3">
@@ -281,7 +286,7 @@ export default function AgentsTeam() {
             explains itself. Keeping it out of the disabled condition means
             clicking Ask with help switched off surfaces that explanation
             instead of a silently dead button. */}
-        <button type="submit" disabled={questionBusy || !user || agentQuestion.trim().length<1}
+        <button type="submit" disabled={questionBusy || !user || gateway.status==="unavailable" || agentQuestion.trim().length<1}
           className="ifund-agents-submit">
           {questionBusy ? "Asking your agent…" : "Ask iFund"}
         </button>
@@ -290,7 +295,7 @@ export default function AgentsTeam() {
         <div className="flex items-center gap-3">
           <AgentIdentityIcon identity={agentReply.agent} size={48}/>
           <div><h3 className="font-semibold">{AGENT_IDENTITIES[agentReply.agent]?.name} answered</h3>
-            <p className="text-xs text-muted-foreground">{AGENT_IDENTITIES[agentReply.agent]?.role} · Advisory response</p></div>
+            <p className="text-xs text-muted-foreground">{AGENT_IDENTITIES[agentReply.agent]?.role} · Live advisory response</p></div>
         </div>
         <p className="text-xs text-muted-foreground">Your question: {agentReply.question}</p>
         <AgentConsultationTrail consultations={agentReply.consultations}/>
@@ -353,7 +358,7 @@ export default function AgentsTeam() {
         <section className="space-y-3 rounded-2xl border border-border bg-card p-5" aria-label="Agent recommendations">
           <h2 className="text-xl font-semibold">Recommendations</h2>
           <p className="text-sm text-muted-foreground">Agent analysis and recommendations, built only from your own saved campaigns and verified records. Nothing here is invented: where a capability is not yet verified, this page says so instead of showing a fabricated result.</p>
-          <p className="text-sm text-muted-foreground">Direct specialist advisory chat is not yet verified for the registered specialist identities. The NEXUS brief below is a read-only checklist from your verified campaign records; the detailed checks live in the Strategy and Analytics tabs.</p>
+          <p className="text-sm text-muted-foreground">Direct specialist advisory chat is live on the Overview tab and in Messaging for every listed agent. The NEXUS brief below is a read-only checklist from your verified campaign records; the detailed checks live in the Strategy and Analytics tabs.</p>
           <div className="flex flex-wrap gap-3">
             <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-border px-4 py-2 font-semibold" onClick={() => setTab("strategy")}>See campaign readiness in Strategy</button>
             <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-border px-4 py-2 font-semibold" onClick={() => setTab("analytics")}>See AI analysis in Analytics</button>

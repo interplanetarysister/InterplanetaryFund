@@ -7,6 +7,7 @@ import { authClient } from "@/api/auth";
 import { listMyMedia, downloadMyMedia } from "@/api/memberMedia";
 import SoundtrackPicker from "./SoundtrackPicker";
 import VideoWithSoundtrack from "./VideoWithSoundtrack";
+import CollapsibleSection from "@/components/ui/CollapsibleSection";
 
 export default function VideoSoundtrackSection() {
   const [videos, setVideos] = useState([]);
@@ -62,8 +63,8 @@ export default function VideoSoundtrackSection() {
   const selected = videos.find((entry) => entry.id === selectedId) || null;
 
   return (
-    <section className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-label="Sound for your videos">
-      <h2 className="text-xl font-semibold">Sound for your videos</h2>
+    <CollapsibleSection title="Sound for your videos" accent="violet" ariaLabel="Sound for your videos"
+      description="Attach narration, music, or effects to a saved video and hear it with live sound bars.">
       <p className="text-sm text-muted-foreground">
         Add a sound clip to a saved video — your own uploaded audio, a generated narration, or a clip
         an administrator shared with all members. The clip plays with the video everywhere
@@ -96,6 +97,6 @@ export default function VideoSoundtrackSection() {
           )}
         </>
       )}
-    </section>
+    </CollapsibleSection>
   );
 }

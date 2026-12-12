@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {ROLE_PRACTICUM,PRACTICUM_RUBRIC,validateWorkforceTraining,scoreWorkforceExercise,recommendedPracticumRoute} from "../src/lib/agentWorkforceTraining.mjs";
 test("every specialist has a human-role training exercise",()=>{
-  assert.equal(validateWorkforceTraining().agents,9);
+  assert.equal(validateWorkforceTraining().agents,10);
   assert.equal(Object.values(PRACTICUM_RUBRIC).reduce((a,b)=>a+b,0),100);
   for(const id of Object.keys(ROLE_PRACTICUM)){
     const scenario=recommendedPracticumRoute(id);
