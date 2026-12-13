@@ -12,6 +12,8 @@ const entry = (id, hoursAgo) => ({ id, posted_at: new Date(now - hoursAgo * 3600
 
 test("purchase copy is minimal and required-only", () => {
   assert.equal(planetPurchaseLine(10), "10 planets · $10");
+  for (const [pack, line] of [[5, "5 planets · $5"], [25, "25 planets · $25"], [50, "50 planets · $50"]])
+    assert.equal(planetPurchaseLine(pack), line);
   assert.match(PLANET_PURCHASE_DISCLOSURE, /maintenance & improvement/);
   assert.match(PLANET_PURCHASE_DISCLOSURE, /thank-you gift, points only, no cash value/);
   assert.doesNotMatch(PLANET_PURCHASE_DISCLOSURE, /donat|tax|creator.*cash/i);
@@ -55,6 +57,10 @@ test("planets help article is searchable", () => {
   const haystack = [article.question, article.description, article.answer, article.category].join(" ").toLowerCase();
   for (const term of ["planets", "upvote", "leaderboard", "featured", "no cash value", "maintenance"])
     assert.ok(haystack.includes(term), term);
+  // Buying is open on the web via IFund checkout; app uses store billing.
+  assert.match(article.answer, /Buying is open on the web through IFund checkout/);
+  assert.match(article.answer, /app store's billing/);
+  assert.match(article.answer, /not a tax-deductible donation/);
   assert.equal(new Set(helpArticles.map(a => a.slug)).size, helpArticles.length);
 });
 test("migration is points-only with no cash-out path", () => {

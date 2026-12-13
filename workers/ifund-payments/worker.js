@@ -878,6 +878,10 @@ async function webhook(req,env) {
   }
   if(SUBSCRIPTION_EVENTS.has(kind))return await subscriptionWebhook(payload,env);
   if(["PAYMENT.CAPTURE.COMPLETED","PAYMENT.CAPTURE.REFUNDED","PAYMENT.CAPTURE.REVERSED"].includes(kind)){
+    // Each handler returns null on a ledger lookup miss so the next product
+    // (then campaign/platform handling below) still sees its own captures.
+    const planet=await planetPurchaseWebhook(payload,env);
+    if(planet)return planet;
     const premium=await premiumOneTimeWebhook(payload,env);
     if(premium)return premium;
   }
@@ -1412,6 +1416,301 @@ async function premiumOneTimeWebhook(payload,env){
   }
   return null;
 }
+// Planet purchases: fixed packs of points at $1 each, no cash value, no
+// auto-renewal. Unlike donations/Premium there is NO fee cover: the member
+// pays exactly planets*100, processing_fee_cents is always 0, and IFund
+// absorbs the provider fee (computed fee recorded at begin, actual provider
+// fee recorded at finalize). Never enters donation totals or subscriptions.
+const PLANET_PACKS=Object.freeze([5,10,25,50]);
+const PLANET_UNIT_CENTS=100;
+const PLANET_REFERENCE_ID="ifund-planet-purchase";
+function planetPurchaseEnabled(env) {
+  return env.IFUND_PLANET_PURCHASE_ENABLED==="true" &&
+    env.IFUND_PAYMENTS_ENABLED==="true" && env.IFUND_PAYPAL_MODE==="live";
+}
+async function planetPurchaseReadiness(env,req){
+  if(!planetPurchaseEnabled(env))return {ready:false};
+  // First live acceptance is restricted to verified super administrators.
+  // A public request never advertises an available planet checkout.
+  if(env.IFUND_PLANET_PURCHASE_TEST_ONLY==="true"){
+    const token=memberToken(req);
+    if(!token)return {ready:false};
+    const check=await signLedger(env,"planet_purchase_test_eligible",{member_access_token:token}).catch(()=>null);
+    if(check?.eligible!==true)return {ready:false};
+  }
+  const webhookId=await getSecret(env.PAYPAL_WEBHOOK_ID);
+  if(!webhookId)return {ready:false};
+  const [atomic,edge,hook]=await Promise.all([
+    subscriptionAtomicReadiness(env),
+    signLedger(env,"planet_purchase_readiness",{}).catch(()=>null),
+    paypal(env,"/v1/notifications/webhooks/"+encodeURIComponent(webhookId)).catch(()=>null)
+  ]);
+  const events=new Set(Array.isArray(hook?.event_types)?hook.event_types.map(x=>x?.name):[]);
+  const webhookReady=hook?.id===webhookId&&typeof hook?.url==="string"&&
+    ["PAYMENT.CAPTURE.COMPLETED","PAYMENT.CAPTURE.REFUNDED","PAYMENT.CAPTURE.REVERSED"].every(x=>events.has(x)||events.has("*"));
+  return {ready:atomic.ready===true&&Boolean(atomic.merchant_id)&&
+     edge?.enabled===true&&edge?.version===1&&webhookReady,
+     merchant_id:atomic.merchant_id};
+}
+function planetPurchaseTotal(purchase){
+  // The verified receipt is exactly planets*$1: no fee cover is ever added.
+  if(!PLANET_PACKS.includes(purchase?.planets))return null;
+  if(purchase.processing_fee_cents!==undefined&&purchase.processing_fee_cents!==null
+    &&purchase.processing_fee_cents!==0)return null;
+  return purchase.planets*PLANET_UNIT_CENTS;
+}
+async function verifyPlanetPurchaseCapture(env,orderId,intent){
+  const atomic=await subscriptionAtomicReadiness(env);
+  if(!atomic.ready||!atomic.merchant_id)throw Error("planet_merchant_unverified");
+  if(intent.paypal_order_id!==orderId||["refunded","reversed"].includes(intent.status))
+    throw Error("planet_purchase_identity_unverified");
+  const total=planetPurchaseTotal(intent);
+  if(total===null)throw Error("planet_receipt_unverified");
+  const order=await paypal(env,"/v2/checkout/orders/"+encodeURIComponent(orderId));
+  const units=Array.isArray(order?.purchase_units)?order.purchase_units:[];
+  const unit=units.length===1?units[0]:null;
+  const captures=Array.isArray(unit?.payments?.captures)?unit.payments.captures:[];
+  const capture=captures.length===1?captures[0]:null;
+  const items=Array.isArray(unit?.items)?unit.items:null;
+  if(order?.id!==orderId||order.status!=="COMPLETED"||!unit
+    ||unit.custom_id!==intent.custom_id||unit.reference_id!==PLANET_REFERENCE_ID
+    ||(unit.payee?.merchant_id||capture?.payee?.merchant_id)!==atomic.merchant_id
+    ||(unit.payee?.merchant_id&&capture?.payee?.merchant_id&&unit.payee.merchant_id!==capture.payee.merchant_id)
+    ||unit.amount?.currency_code!=="USD"||cents(unit.amount.value)!==total
+    ||capture?.status!=="COMPLETED"||!ORDER_ID.test(capture.id||"")
+    ||capture.amount?.currency_code!=="USD"||cents(capture.amount.value)!==total
+    ||(capture.seller_receivable_breakdown?.gross_amount &&
+      (capture.seller_receivable_breakdown.gross_amount.currency_code!=="USD"||
+       cents(capture.seller_receivable_breakdown.gross_amount.value)!==total))
+    ||(capture.payee?.merchant_id&&capture.payee.merchant_id!==atomic.merchant_id)
+    // When PayPal echoes the line item it must be the exact pack: quantity
+    // planets at $1.00, digital goods, no fee line.
+    ||(items!==null&&(items.length!==1||Number(items[0]?.quantity)!==intent.planets
+      ||items[0]?.category!=="DIGITAL_GOODS"
+      ||items[0]?.unit_amount?.currency_code!=="USD"
+      ||cents(items[0]?.unit_amount?.value)!==PLANET_UNIT_CENTS)))
+    throw Error("planet_receipt_unverified");
+  const capturedAt=new Date(capture.create_time||"");
+  if(!Number.isFinite(capturedAt.getTime())||
+    capturedAt.getTime()>Date.now()+300000||capturedAt.getTime()<Date.now()-7*86400000)
+    throw Error("planet_capture_timestamp_invalid");
+  return {purchase_id:intent.id,paypal_order_id:orderId,paypal_capture_id:capture.id,
+    merchant_id:atomic.merchant_id,captured_at:capturedAt.toISOString(),custom_id:intent.custom_id,
+    provider_fee_cents:captureProviderFeeCents(capture)};
+}
+function planetCheckoutFailure(error,phase="start"){
+  // Forward only stable reason categories. Do not reflect provider payloads,
+  // credentials, payment details or member identities in a public error.
+  if(error?.message==="ledger_rejected"){
+    if(error.status===401||error.status===403)
+      return asError("planet_verified_member_required",403);
+    if(error.status===409)return asError("planet_existing_purchase_review_required",409);
+  }
+  if(error?.message==="paypal_request_failed"){
+    if(error.status===422)return asError("planet_provider_payment_unavailable",422);
+    if(error.status===401||error.status===403)
+      return asError("planet_merchant_authorization_unavailable",503);
+  }
+  return phase==="capture"
+    ?asError("planet_capture_requires_receipt_review",503)
+    :asError("planet_purchase_start_unavailable",503);
+}
+async function startPlanetPurchase(req,env){
+  const readiness=await planetPurchaseReadiness(env,req);
+  if(!readiness.ready)return asError("planet_purchase_merchant_not_ready",503);
+  const access=memberToken(req);
+  if(!access)return asError("sign_in_required",401);
+  const p=await readBody(req);
+  // Fixed packs only, exactly planets*$1. Any client-sent price/total must
+  // match that; a fee cover is never accepted (IFund absorbs the fee).
+  if(!INTENT.test(p.request_key||"")||!["paypal","card","googlepay"].includes(p.payment_channel)
+    ||!PLANET_PACKS.includes(p.planets)
+    ||(p.amount_cents!==undefined&&p.amount_cents!==p.planets*PLANET_UNIT_CENTS)
+    ||(p.total_cents!==undefined&&p.total_cents!==p.planets*PLANET_UNIT_CENTS)
+    ||(p.currency!==undefined&&p.currency!=="USD")
+    ||(p.cover_tip_cents!==undefined&&p.cover_tip_cents!==0)
+    ||(p.processing_fee_cents!==undefined&&p.processing_fee_cents!==0)
+    ||typeof p.checkout_token!=="string"||!/^[a-f0-9]{64}$/.test(p.checkout_token))
+    return asError("invalid_planet_purchase");
+  const total=p.planets*PLANET_UNIT_CENTS;
+  const computedFee=paypalFeeCents(env,total);
+  // Only the checkout-token HASH reaches the ledger; the raw token and the
+  // member session are never persisted.
+  const claim=await signLedger(env,"planet_purchase_begin",{
+    member_access_token:access,request_key:p.request_key,
+    checkout_token_hash:await hash(p.checkout_token),
+    payment_channel:p.payment_channel,planets:p.planets,
+    amount_cents:total,total_cents:total,processing_fee_cents:0,
+    computed_fee_cents:computedFee,currency:"USD",environment:"live"
+  });
+  const purchaseId=claim.purchase_id||claim.id;
+  const boundOrder=claim.order_id||claim.paypal_order_id;
+  if(boundOrder){
+    // A completed bind is authoritative. Never create another PayPal order
+    // after a timeout or retry with the same request key.
+    if(claim.status!=="created"||!ORDER_ID.test(boundOrder)||!UUID.test(purchaseId||""))
+      return asError("planet_purchase_requires_reconciliation",409);
+    return asJson({ok:true,id:boundOrder,purchase_id:purchaseId,planets:p.planets,
+      amount_cents:total,total_cents:total,fee_cents:0,cover_tip_cents:0,
+      unit_amount_cents:PLANET_UNIT_CENTS,currency:"USD"});
+  }
+  if(!UUID.test(purchaseId||"")||typeof claim.custom_id!=="string"||!claim.custom_id)
+    return asError("planet_purchase_start_unavailable",503);
+  const created=await paypal(env,"/v2/checkout/orders","POST",{
+    intent:"CAPTURE",purchase_units:[{
+      reference_id:PLANET_REFERENCE_ID,custom_id:claim.custom_id,
+      description:"Interplanetary Fund planets — points with no cash value, no auto-renewal",
+      amount:{currency_code:"USD",value:usd(total),breakdown:{item_total:{currency_code:"USD",value:usd(total)}}},
+      items:[
+        {name:"Interplanetary Fund planets (points, no cash value)",
+         quantity:String(p.planets),category:"DIGITAL_GOODS",
+         unit_amount:{currency_code:"USD",value:usd(PLANET_UNIT_CENTS)}}
+      ]
+    }]
+  },"planet-purchase-"+purchaseId);
+  if(!ORDER_ID.test(created?.id||""))return asError("planet_paypal_order_unavailable",502);
+  await signLedger(env,"planet_purchase_bind",{purchase_id:purchaseId,paypal_order_id:created.id});
+  return asJson({ok:true,id:created.id,purchase_id:purchaseId,planets:p.planets,
+    amount_cents:total,total_cents:total,fee_cents:0,cover_tip_cents:0,
+    unit_amount_cents:PLANET_UNIT_CENTS,currency:"USD"});
+}
+async function capturePlanetPurchase(req,env){
+  const access=memberToken(req);
+  if(!access)return asError("sign_in_required",401);
+  const p=await readBody(req);
+  if(!ORDER_ID.test(p.order_id||"")||
+     typeof p.checkout_token!=="string"||!/^[a-f0-9]{64}$/.test(p.checkout_token))
+    return asError("invalid_planet_capture");
+  // Ledger get proves owner + checkout token before any provider capture.
+  const lookup=await signLedger(env,"planet_purchase_get",{
+    member_access_token:access,paypal_order_id:p.order_id,
+    checkout_token_hash:await hash(p.checkout_token)
+  });
+  const intent=lookup.purchase;
+  if(["refunded","reversed"].includes(intent.status))return asError("planet_purchase_refunded",409);
+  const finish=async()=>{
+    const evidence=await verifyPlanetPurchaseCapture(env,p.order_id,intent);
+    const result=await signLedger(env,"planet_purchase_finalize",evidence);
+    return asJson({...result,order_id:p.order_id,capture_id:evidence.paypal_capture_id,
+      planets:intent.planets,amount_cents:intent.planets*PLANET_UNIT_CENTS,currency:"USD"});
+  };
+  // Idempotent replay: an already-captured purchase re-verifies the receipt
+  // and re-finalizes (the RPC reports duplicate) without capturing again.
+  if(intent.status==="captured")return finish();
+  if(intent.status!=="created")return asError("planet_purchase_not_capturable",409);
+  try{
+    await paypal(env,"/v2/checkout/orders/"+encodeURIComponent(p.order_id)+"/capture",
+      "POST",{},"planet-capture-"+p.order_id);
+  }catch(_){
+    // If PayPal captured before a network timeout, read the provider first.
+    // The browser must check status rather than create a second purchase.
+    try{return await finish()}
+    catch(_){return asError("planet_capture_requires_receipt_review",502)}
+  }
+  return finish();
+}
+async function planetPurchaseStatus(req,env){
+  const access=memberToken(req);
+  if(!access)return asError("sign_in_required",401);
+  return asJson(await signLedger(env,"planet_purchase_status",{member_access_token:access}));
+}
+async function verifyPlanetCaptureOwnership(env,purchase,captureId){
+  if(!ORDER_ID.test(purchase?.paypal_order_id||"")||!ORDER_ID.test(captureId||""))
+    throw Error("planet_capture_owner_unresolved");
+  const total=planetPurchaseTotal(purchase);
+  if(total===null)throw Error("planet_capture_ownership_unverified");
+  const order=await paypal(env,"/v2/checkout/orders/"+encodeURIComponent(purchase.paypal_order_id));
+  const units=Array.isArray(order?.purchase_units)?order.purchase_units:[];
+  const unit=units.length===1?units[0]:null;
+  const captures=Array.isArray(unit?.payments?.captures)?unit.payments.captures:[];
+  if(order?.id!==purchase.paypal_order_id||!unit
+    ||unit.reference_id!==PLANET_REFERENCE_ID
+    ||unit.custom_id!==purchase.custom_id
+    ||(unit.payee?.merchant_id||captures[0]?.payee?.merchant_id)!==purchase.provider_merchant_id
+    ||(unit.payee?.merchant_id&&captures[0]?.payee?.merchant_id
+      &&unit.payee.merchant_id!==captures[0].payee.merchant_id)
+    ||unit.amount?.currency_code!=="USD"||cents(unit.amount.value)!==total
+    ||captures.length!==1||captures[0]?.id!==captureId)
+    throw Error("planet_capture_ownership_unverified");
+  return true;
+}
+async function planetPurchaseWebhook(payload,env){
+  // Refunds, reversals and already-paid captures must reconcile after sales
+  // are paused: the reconciliation flag alone keeps this handler live.
+  // Never abandon financial events when a feature flag is turned off.
+  if(env.IFUND_PAYPAL_MODE!=="live"||
+     (env.IFUND_PLANET_PURCHASE_ENABLED!=="true"&&
+      env.IFUND_PLANET_PURCHASE_RECONCILIATION_ENABLED!=="true"))return null;
+  const kind=String(payload.event_type||"");
+  if(kind==="PAYMENT.CAPTURE.COMPLETED"){
+    const orderId=payload.resource?.supplementary_data?.related_ids?.order_id;
+    if(!ORDER_ID.test(orderId||""))return null;
+    let claim;
+    try{claim=await signLedger(env,"planet_purchase_lookup",{paypal_order_id:orderId})}
+    catch(_){return null}
+    // A delayed capture notification must never revive a refunded/reversed
+    // purchase. Verify it identifies the same immutable capture and acknowledge.
+    if(["refunded","reversed"].includes(claim.purchase.status)){
+      if(payload.resource?.id!==claim.purchase.paypal_capture_id)
+        return asError("planet_stale_capture_identity_mismatch",409);
+      return asJson({ok:true,ignored:true,reason:"purchase_already_reversed"});
+    }
+    const proof=await verifyPlanetPurchaseCapture(env,orderId,claim.purchase);
+    if(payload.resource?.id!==proof.paypal_capture_id)
+      return asError("planet_capture_webhook_mismatch",409);
+    const record=await signLedger(env,"planet_purchase_finalize",proof);
+    return asJson({...record,recorded:true});
+  }
+  if(kind==="PAYMENT.CAPTURE.REFUNDED"){
+    const refundId=payload.resource?.id;
+    if(!ORDER_ID.test(refundId||""))return null;
+    // Read the immutable PayPal refund: webhooks may omit capture_id, and
+    // PayPal can expose it through the refund's supplementary related_ids.
+    const receipt=await paypal(env,"/v2/payments/refunds/"+encodeURIComponent(refundId));
+    const captureId=receipt?.supplementary_data?.related_ids?.capture_id||
+      payload.resource?.supplementary_data?.related_ids?.capture_id;
+    if(!ORDER_ID.test(captureId||""))return null;
+    const eventCapture=payload.resource?.supplementary_data?.related_ids?.capture_id;
+    if(eventCapture&&eventCapture!==captureId)
+      return asError("planet_refund_capture_identity_conflict",409);
+    let claim;
+    try{claim=await signLedger(env,"planet_purchase_lookup_capture",{paypal_capture_id:captureId})}
+    catch(_){return null}
+    // A refund returns the full amount the member paid (planets*$1, no fee
+    // cover was ever charged); a partial refund never reconciles here.
+    const purchaseTotal=planetPurchaseTotal(claim.purchase);
+    if(purchaseTotal===null||receipt?.id!==refundId||receipt.status!=="COMPLETED"||
+      receipt.amount?.currency_code!=="USD"||
+      cents(receipt.amount.value)!==purchaseTotal)
+      return asError("planet_refund_receipt_unverified",409);
+    await verifyPlanetCaptureOwnership(env,claim.purchase,captureId);
+    const record=await signLedger(env,"planet_purchase_refund",{
+      paypal_capture_id:captureId,paypal_refund_id:refundId,
+      merchant_id:claim.purchase.provider_merchant_id
+    });
+    return asJson({...record,recorded:true});
+  }
+  if(kind==="PAYMENT.CAPTURE.REVERSED"){
+    const captureId=payload.resource?.id,eventId=payload.id;
+    if(!ORDER_ID.test(captureId||"")||!PAYPAL_EVENT_ID.test(eventId||""))
+      return null;
+    let claim;
+    try{claim=await signLedger(env,"planet_purchase_lookup_capture",{paypal_capture_id:captureId})}
+    catch(_){return null}
+    const amount=payload.resource?.amount;
+    // A reversal reverses the full amount the member paid (planets*$1).
+    const purchaseTotal=planetPurchaseTotal(claim.purchase);
+    if(purchaseTotal===null||amount?.currency_code!=="USD"||cents(amount.value)!==purchaseTotal)
+      return asError("planet_reversal_amount_unverified",409);
+    await verifyPlanetCaptureOwnership(env,claim.purchase,captureId);
+    const result=await signLedger(env,"planet_purchase_reverse",{
+      paypal_capture_id:captureId,paypal_reversal_event_id:eventId,
+      merchant_id:claim.purchase.provider_merchant_id
+    });
+    return asJson({...result,recorded:true});
+  }
+  return null;
+}
 export default {
   async fetch(request,env) {
     const url=new URL(request.url),origin=request.headers.get("origin")||"";
@@ -1476,6 +1775,34 @@ export default {
       try{const response=await capturePremiumOneTime(request,env);
         for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response;
       }catch(error){const response=premiumCheckoutFailure(error,"capture");for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
+    }
+    // Planet pack purchase routes. Explicit flag and the same atomic signed
+    // financial broker must both be ready before creating money.
+    if(path==="/api/payments/planets/readiness"&&request.method==="GET"){
+      try{const r=await planetPurchaseReadiness(env,request);
+        return asJson({ok:true,ready:r.ready===true,unit_amount_cents:100,
+          packs:[...PLANET_PACKS],currency:"USD",auto_renews:false},200,cors);
+      }catch(_){return asJson({ok:true,ready:false,unit_amount_cents:100,
+        packs:[...PLANET_PACKS],currency:"USD",auto_renews:false},200,cors)}
+    }
+    if(path==="/api/payments/planets/status"&&request.method==="GET"){
+      try{const response=await planetPurchaseStatus(request,env);
+        for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response;
+      }catch(_){return asJson({ok:false,error:"planet_purchase_status_unavailable"},503,cors)}
+    }
+    if(path==="/api/payments/planets/create-order"&&request.method==="POST"){
+      if(!planetPurchaseEnabled(env)||!permitted.includes(origin))
+        return asJson({ok:false,error:"planet_purchase_unavailable"},503,cors);
+      try{const response=await startPlanetPurchase(request,env);
+        for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response;
+      }catch(error){const response=planetCheckoutFailure(error,"start");for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
+    }
+    if(path==="/api/payments/planets/capture-order"&&request.method==="POST"){
+      if(!planetPurchaseEnabled(env)||!permitted.includes(origin))
+        return asJson({ok:false,error:"planet_purchase_unavailable"},503,cors);
+      try{const response=await capturePlanetPurchase(request,env);
+        for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response;
+      }catch(error){const response=planetCheckoutFailure(error,"capture");for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
     }
     if(path==="/api/payments/platform-support/create-order"&&request.method==="POST"){
       if(env.IFUND_PAYMENTS_ENABLED!=="true"||env.IFUND_PAYPAL_MODE!=="live")

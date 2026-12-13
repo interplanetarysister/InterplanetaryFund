@@ -8,10 +8,20 @@ const post = "33333333-3333-4333-8333-333333333333";
 async function fixture() {
   const db = new PGlite();
   await db.exec(`
-    create role anon; create role authenticated; create schema auth;
+    create role anon; create role authenticated; create role service_role bypassrls;
+    create schema auth;
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
-    create table auth.users(id uuid primary key);
+    create table auth.users(id uuid primary key,
+      email_confirmed_at timestamptz default now(),
+      is_anonymous boolean default false);
+    create schema ifund_subscription_runtime;
+    create table ifund_subscription_runtime.premium_checkout_trial_members(
+      member_id uuid primary key references auth.users(id) on delete cascade,
+      approved_at timestamptz not null default now());
+    grant usage on schema ifund_subscription_runtime to service_role;
+    grant select on ifund_subscription_runtime.premium_checkout_trial_members
+      to service_role;
     create table public.ifund_profiles(id uuid primary key, display_name text, handle text,
       public_profile_enabled boolean default true, account_status text default 'active',
       account_deletion_pending boolean default false);
@@ -24,6 +34,9 @@ async function fixture() {
       $$ select auth.uid() is not null $$;
   `);
   await db.exec(readFileSync(new URL("../supabase/migrations/20261213010000_ifund_planets.sql", import.meta.url), "utf8"));
+  await db.exec(readFileSync(new URL("../supabase/migrations/20261213040000_ifund_planet_purchase_ledger.sql", import.meta.url), "utf8"));
+  // Supabase default privileges the purchase RPCs rely on as invoker.
+  await db.exec("grant usage on schema auth to service_role; grant select on auth.users, public.ifund_profiles to service_role");
   await db.query("insert into auth.users values($1),($2)", [giver, creator]);
   await db.query("insert into public.ifund_profiles(id,display_name,handle) values($1,'Giver','giver'),($2,'Creator','creator')", [giver, creator]);
   await db.query("insert into public.ifund_posts values($1,$2)", [post, creator]);
@@ -97,5 +110,187 @@ test("story upvote credits blog owner; private profile hidden on leaderboard", a
     assert.equal(board.rows[0].member_id, null);
     assert.equal(board.rows[0].display_name, "IFund member");
     assert.equal(board.rows[0].handle, null);
+  } finally { await db.close(); }
+});
+
+const tokenHash = "a".repeat(64);
+async function asService(db) { await as(db, null, "service_role"); }
+// Full broker flow: begin -> persist order/created -> finalize.
+async function buyPlanets(db, member, planets, suffix, providerFee = 79) {
+  await asService(db);
+  const begin = (await db.query(
+    "select public.ifund_planet_purchase_begin($1,$2,$3,'paypal',$4,79) r",
+    [member, "planet-req-" + suffix, tokenHash, planets])).rows[0].r;
+  await db.query(
+    "update public.ifund_planet_purchases set paypal_order_id=$1,status='created' where id=$2",
+    ["ORDER-" + suffix, begin.purchase_id]);
+  const capturedAt = new Date().toISOString();
+  const finalize = () => db.query(
+    "select public.ifund_planet_purchase_finalize($1,$2,$3,'MERCHANT-1',$4,$5,$6) r",
+    [begin.purchase_id, "ORDER-" + suffix, "CAPTURE-" + suffix,
+     capturedAt, begin.custom_id, providerFee]);
+  const fin = (await finalize()).rows[0].r;
+  return { begin, fin, finalize };
+}
+
+test("planet purchase begin/finalize credits once, repeat purchase allowed", async () => {
+  const db = await fixture(); try {
+    await db.query(
+      "insert into ifund_subscription_runtime.premium_checkout_trial_members(member_id) values($1)",
+      [giver]);
+    await asService(db);
+    const ready = (await db.query("select public.ifund_planet_purchase_readiness() r")).rows[0].r;
+    assert.equal(ready.enabled, true);
+    assert.equal(ready.version, 1);
+    assert.equal((await db.query(
+      "select public.ifund_planet_purchase_test_eligible($1) e", [giver])).rows[0].e, true);
+    assert.equal((await db.query(
+      "select public.ifund_planet_purchase_test_eligible($1) e", [creator])).rows[0].e, false);
+
+    const { begin, fin, finalize } = await buyPlanets(db, giver, 25, "buy-0001");
+    assert.equal(begin.status, "initiated");
+    assert.equal(begin.order_id, null);
+    assert.equal(begin.planets, 25);
+    assert.equal(begin.amount_cents, 2500);
+    assert.equal(begin.processing_fee_cents, 0);
+    assert.match(begin.custom_id, /^IFUND-PLANETS-[0-9a-f-]{36}$/);
+    assert.equal(fin.status, "captured");
+    assert.equal(fin.duplicate, false);
+    assert.equal(fin.balance, 25);
+
+    // Duplicate finalize: no re-credit.
+    const dup = (await finalize()).rows[0].r;
+    assert.equal(dup.duplicate, true);
+    assert.equal(dup.balance, 25);
+
+    // Request-key replay returns the same purchase; identity drift conflicts.
+    await asService(db);
+    const replay = (await db.query(
+      "select public.ifund_planet_purchase_begin($1,'planet-req-buy-0001',$2,'paypal',25,79) r",
+      [giver, tokenHash])).rows[0].r;
+    assert.equal(replay.purchase_id, begin.purchase_id);
+    assert.equal(replay.status, "captured");
+    await assert.rejects(db.query(
+      "select public.ifund_planet_purchase_begin($1,'planet-req-buy-0001',$2,'paypal',10,79)",
+      [giver, tokenHash]), /identity conflict/);
+
+    // Fee columns: no donor cover, IFund absorbs the whole provider fee.
+    const row = (await db.query(
+      "select processing_fee_cents,computed_fee_cents,provider_fee_cents,absorbed_fee_cents from public.ifund_planet_purchases where id=$1",
+      [begin.purchase_id])).rows[0];
+    assert.equal(Number(row.processing_fee_cents), 0);
+    assert.equal(Number(row.computed_fee_cents), 79);
+    assert.equal(Number(row.provider_fee_cents), 79);
+    assert.equal(Number(row.absorbed_fee_cents), 79);
+
+    // Repeat purchase after capture is allowed; a second pending one fences.
+    const second = await buyPlanets(db, giver, 5, "buy-0002");
+    assert.equal(second.fin.balance, 30);
+    await asService(db);
+    await db.query(
+      "select public.ifund_planet_purchase_begin($1,'planet-req-buy-0003',$2,'card',5,49)",
+      [giver, tokenHash]);
+    await assert.rejects(db.query(
+      "select public.ifund_planet_purchase_begin($1,'planet-req-buy-0004',$2,'card',5,49)",
+      [giver, tokenHash]), /must be completed or reconciled/);
+    await assert.rejects(db.query(
+      "select public.ifund_planet_purchase_begin($1,'planet-req-buy-0005',$2,'card',7,49)",
+      [creator, tokenHash]), /invalid checkout request/);
+  } finally { await db.close(); }
+});
+
+test("refund clawback clamps to balance and records shortfall; zero-clawback reversal", async () => {
+  const db = await fixture(); try {
+    await buyPlanets(db, giver, 25, "refund-01");
+    // Simulate 15 already spent; lifetime counters must not move on clawback.
+    await db.exec("reset role");
+    await db.query(
+      "update public.ifund_planet_wallets set balance=10,lifetime_given=15 where user_id=$1",
+      [giver]);
+    await asService(db);
+    const refund = () => db.query(
+      "select public.ifund_planet_purchase_refund('CAPTURE-refund-01','REFUND-0001','MERCHANT-1') r");
+    const r = (await refund()).rows[0].r;
+    assert.equal(r.status, "refunded");
+    assert.equal(r.duplicate, false);
+    assert.equal(r.clawback_planets, 10);
+    assert.equal(r.clawback_shortfall, 15);
+    assert.equal(r.balance, 0);
+    const dup = (await refund()).rows[0].r;
+    assert.equal(dup.duplicate, true);
+    assert.equal(dup.clawback_planets, 10);
+    assert.equal(dup.balance, 0);
+    await assert.rejects(db.query(
+      "select public.ifund_planet_purchase_refund('CAPTURE-refund-01','REFUND-0002','MERCHANT-1')"),
+      /refund replay conflicts/);
+    await db.exec("reset role");
+    const ledger = await db.query(
+      "select kind,planets from public.ifund_planet_ledger where provider_ref='REFUND-0001'");
+    assert.equal(ledger.rows.length, 1);
+    assert.equal(ledger.rows[0].kind, "purchase_refund");
+    assert.equal(ledger.rows[0].planets, -10);
+    const wallet = (await db.query(
+      "select balance,lifetime_given from public.ifund_planet_wallets where user_id=$1",
+      [giver])).rows[0];
+    assert.equal(wallet.balance, 0);
+    assert.equal(Number(wallet.lifetime_given), 15);
+
+    // Zero clawback: everything spent, no ledger row, shortfall recorded.
+    await buyPlanets(db, creator, 5, "reverse-1");
+    await db.exec("reset role");
+    await db.query("update public.ifund_planet_wallets set balance=0 where user_id=$1", [creator]);
+    await asService(db);
+    const rev = (await db.query(
+      "select public.ifund_planet_purchase_reverse('CAPTURE-reverse-1','WH-REVERSAL-0001','MERCHANT-1') r")).rows[0].r;
+    assert.equal(rev.status, "reversed");
+    assert.equal(rev.clawback_planets, 0);
+    assert.equal(rev.clawback_shortfall, 5);
+    assert.equal(rev.balance, 0);
+    const revDup = (await db.query(
+      "select public.ifund_planet_purchase_reverse('CAPTURE-reverse-1','WH-REVERSAL-0001','MERCHANT-1') r")).rows[0].r;
+    assert.equal(revDup.duplicate, true);
+    await assert.rejects(db.query(
+      "select public.ifund_planet_purchase_reverse('CAPTURE-reverse-1','WH-REVERSAL-0002','MERCHANT-1')"),
+      /reversal replay conflict/);
+    await db.exec("reset role");
+    assert.equal((await db.query(
+      "select count(*)::int c from public.ifund_planet_ledger where provider_ref='WH-REVERSAL-0001'"))
+      .rows[0].c, 0);
+  } finally { await db.close(); }
+});
+
+test("client roles cannot call purchase RPCs; owner reads only own purchases", async () => {
+  const db = await fixture(); try {
+    const { begin } = await buyPlanets(db, giver, 10, "client-01");
+    await buyPlanets(db, creator, 10, "client-02");
+    for (const role of ["authenticated", "anon"]) {
+      await as(db, giver, role);
+      await assert.rejects(db.query(
+        "select public.ifund_planet_purchase_begin($1,'planet-req-client-x',$2,'paypal',5,49)",
+        [giver, tokenHash]), /permission denied/);
+      await assert.rejects(db.query(
+        "select public.ifund_planet_purchase_finalize($1,'ORDER-client-01','CAPTURE-client-01','MERCHANT-1',now(),$2,49)",
+        [begin.purchase_id, begin.custom_id]), /permission denied/);
+      await assert.rejects(db.query(
+        "select public.ifund_planet_purchase_refund('CAPTURE-client-01','REFUND-0009','MERCHANT-1')"),
+        /permission denied/);
+      await assert.rejects(db.query(
+        "select public.ifund_planet_purchase_reverse('CAPTURE-client-01','WH-REVERSAL-0009','MERCHANT-1')"),
+        /permission denied/);
+      await assert.rejects(db.query("select public.ifund_planet_purchase_readiness()"),
+        /permission denied/);
+      await assert.rejects(db.query(
+        "select public.ifund_planet_purchase_test_eligible($1)", [giver]),
+        /permission denied/);
+    }
+    await as(db, giver);
+    const mine = await db.query("select member_id from public.ifund_planet_purchases");
+    assert.equal(mine.rows.length, 1);
+    assert.equal(mine.rows[0].member_id, giver);
+    await assert.rejects(db.query(
+      "update public.ifund_planet_purchases set status='captured'"), /permission denied/);
+    await as(db, null, "anon");
+    await assert.rejects(db.query("select * from public.ifund_planet_purchases"),
+      /permission denied/);
   } finally { await db.close(); }
 });

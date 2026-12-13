@@ -2,28 +2,41 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Globe } from "lucide-react";
 import { useAuthSession } from "@/hooks/useAuthSession";
-import { getPlanetCounts, getPlanetWallet, upvoteWithPlanets } from "@/lib/planetApi";
+import {
+  defaultPlanetPack, getPlanetCounts, getPlanetWallet, isPlanetBuyingReady,
+  upvoteWithPlanets,
+} from "@/lib/planetApi";
 import { PLANET_PACKS, PLANET_PURCHASE_DISCLOSURE, planetPurchaseLine, topUpNeeded } from "@/lib/planets.mjs";
+import PlanetCheckout from "@/components/planets/PlanetCheckout";
 
-// Buying stays gated until a verified $1 checkout is wired (no simulated
-// payment). Flip only with a real provider flow behind it.
-export const PLANET_BUYING_ENABLED = false;
+// Buying is gated on the server readiness contract (ready, $1 unit, exact
+// packs, USD, no auto-renewal), never a hardcoded client flag. The export
+// name stays for compatibility; it now derives from a readiness response.
+export const PLANET_BUYING_ENABLED = (readiness) => isPlanetBuyingReady(readiness);
 
-export function PlanetPurchase({ needed = 0, onClose }) {
-  const [pack, setPack] = useState(PLANET_PACKS.find(p => p >= needed) || 10);
-  return <div role="dialog" aria-label="Buy planets" className="space-y-3 rounded-xl border border-border bg-card p-4">
+export function PlanetPurchase({ needed = 0, onClose, onPurchased }) {
+  const { user, status } = useAuthSession();
+  const [pack, setPack] = useState(() => defaultPlanetPack(needed));
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [buyingEnabled, setBuyingEnabled] = useState(false);
+  return <div role="dialog" aria-label="Buy planets" data-buying-enabled={buyingEnabled}
+    className="space-y-3 rounded-xl border border-border bg-card p-4">
     <div className="flex flex-wrap gap-2" role="group" aria-label="Planet packs">
       {PLANET_PACKS.map(p => <button key={p} type="button" aria-pressed={pack === p}
+        disabled={checkoutBusy}
         onClick={() => setPack(p)}
-        className={`min-h-11 rounded-xl border px-4 font-semibold ${pack === p ? "bg-primary text-primary-foreground" : "bg-card"}`}>
+        className={`min-h-11 rounded-xl border px-4 font-semibold disabled:opacity-50 ${pack === p ? "bg-primary text-primary-foreground" : "bg-card"}`}>
         {p}</button>)}
     </div>
     <p className="font-semibold">{planetPurchaseLine(pack)}</p>
     <p className="text-sm text-muted-foreground">{PLANET_PURCHASE_DISCLOSURE}</p>
+    {status === "loading"
+      ? <p role="status" className="text-sm text-muted-foreground">Checking sign-in…</p>
+      : !user
+        ? <p className="text-sm"><Link className="text-primary underline" to="/login?returnTo=%2Fsocial">Sign in</Link> to buy planets.</p>
+        : <PlanetCheckout key={pack} pack={pack} onPurchased={onPurchased}
+            onReadinessChange={setBuyingEnabled} onBusyChange={setCheckoutBusy} />}
     <div className="flex flex-wrap gap-2">
-      <button type="button" disabled={!PLANET_BUYING_ENABLED}
-        className="min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-50">
-        {PLANET_BUYING_ENABLED ? "Buy" : "Buying opens soon"}</button>
       <Link to="/help/planets" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4">Learn more</Link>
       {onClose && <button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-border px-4">Close</button>}
     </div>
@@ -70,6 +83,16 @@ export default function PlanetButton({ type, id, count: countProp, onCount }) {
       if (wallet) setBalance(wallet.balance);
     } finally { setBusy(false); }
   }
+  async function handlePurchased({ planets, balance: capturedBalance } = {}) {
+    // Re-fetch the wallet so the balance (and therefore `needed`, which
+    // re-enables Upvote once covered) reflects the credited purchase; fall
+    // back to the capture response balance if the wallet read fails.
+    const wallet = await getPlanetWallet();
+    if (wallet) setBalance(wallet.balance);
+    else if (Number.isSafeInteger(capturedBalance)) setBalance(capturedBalance);
+    setError("");
+    if (planets) setNotice(`+${planets} planets`);
+  }
   const needed = balance === null ? 0 : topUpNeeded(balance, amount);
   return <span className="inline-flex flex-col gap-2">
     <button type="button" onClick={toggle} aria-expanded={open}
@@ -91,7 +114,7 @@ export default function PlanetButton({ type, id, count: countProp, onCount }) {
           </span>
           {balance !== null && <span className="block text-sm text-muted-foreground">Balance: {balance} planets</span>}
           {error && <span role="alert" className="block text-sm text-destructive">{error}</span>}
-          {needed > 0 && <PlanetPurchase needed={needed} />}
+          {needed > 0 && <PlanetPurchase needed={needed} onPurchased={handlePurchased} />}
         </span>)}
   </span>;
 }
