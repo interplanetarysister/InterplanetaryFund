@@ -79,6 +79,7 @@ export default function PublicSubscriptionPlans() {
             {plan.tier==="basic"&&<ul className="space-y-1 text-sm">
               <li><strong>50 AI creations a month</strong> — AI writing, artwork and image improvements share one allowance, {plan.interval==="annual" ? "renewed monthly through your paid year" : "renewed with each verified monthly payment"}. Unused credits do not roll over.</li>
               <li><strong>Unlimited agent questions</strong> — no daily cap while Premium is active.</li>
+              <li><strong>Agent auto-posting</strong> — Premium subscribers can opt in to let agent post drafts publish to a connected platform on submit, with no per-post approval. Without Premium, agents still prepare drafts for free and you approve and post each one yourself. Auto-posting activates per platform once that platform is approved and connected; you can turn it off any time.</li>
             </ul>}
             {plan.tier==="basic"&&<p className="rounded-lg border border-cyan-500/20 bg-cyan-500/5 p-3 text-sm">Optional campaign email: <strong>+$1/month</strong>. Requires a verified paid Premium subscription and a separate email add-on payment. Addresses are inactive until the provider and routing are verified.</p>}
             {available && !native ? (signedIn
@@ -90,7 +91,7 @@ export default function PublicSubscriptionPlans() {
       </section>)}
     <section aria-label="Free compared with Premium" className="grid gap-4 sm:grid-cols-2">
       <article className="rounded-xl border border-border bg-card p-5"><h2 className="text-lg font-semibold">Free</h2><ul className="mt-2 space-y-1 text-sm"><li>Create and publish a campaign</li><li>15 AI creations every 7 days</li><li>Manual writing, editing and sharing tools</li></ul></article>
-      <article className="rounded-xl border border-cyan-500/40 bg-card p-5"><h2 className="text-lg font-semibold">Premium</h2><ul className="mt-2 space-y-1 text-sm"><li>50 AI creations a month</li><li>Unlimited agent questions</li><li>Agent auto-posting for subscribers</li><li>Optional campaign email +$1/month</li></ul></article>
+      <article className="rounded-xl border border-cyan-500/40 bg-card p-5"><h2 className="text-lg font-semibold">Premium</h2><ul className="mt-2 space-y-1 text-sm"><li>50 AI creations a month</li><li>Unlimited agent questions</li><li>Agent auto-posting — opt-in, per approved connected platform</li><li>Optional campaign email +$1/month</li></ul></article>
     </section>
     <section aria-label="Plan questions" className="space-y-2">
       {[["What happens after the trial?","Nothing is charged. You keep Free access and your campaigns; subscribe only if you want Premium to continue."],["Can I cancel anytime?","Yes, online in Subscriptions. Access continues through the paid period."],["Are there other fees?","No setup fee. A 7% platform fee is deducted once at an authorized campaign withdrawal (minimum $10). Optional platform support is unchecked by default."],["Pay once instead?","Yes — $4.99 once gives one month of Premium with no automatic renewal."]].map(([q,a])=><details key={q} className="rounded-xl border border-border bg-card p-4 text-sm"><summary className="min-h-11 cursor-pointer font-semibold">{q}</summary><p className="mt-2 text-muted-foreground">{a}</p></details>)}
