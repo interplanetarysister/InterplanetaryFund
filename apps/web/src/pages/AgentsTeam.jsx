@@ -17,6 +17,7 @@ import SpecialistServiceWorkspace from "@/components/agents/SpecialistServiceWor
 import { AGENT_IDENTITIES, AgentIdentityIcon } from "@/components/agents/AgentIdentityIcon";
 import AgentConsultationTrail from "@/components/agents/AgentConsultationTrail";
 import AgentDispatchCard from "@/components/agents/AgentDispatchCard";
+import AgentActionReceiptCard from "@/components/agents/AgentActionReceiptCard";
 import GoalKnowledgeCard from "@/components/agents/GoalKnowledgeCard";
 import AIPermissionPreferences from "@/components/permissions/AIPermissionPreferences";
 import AgentOperationsRoom from "@/components/agents/AgentOperationsRoom";
@@ -303,6 +304,7 @@ export default function AgentsTeam() {
         <AgentConsultationTrail consultations={agentReply.consultations}/>
         <AgentDispatchCard dispatch={agentReply.dispatch}/>
         <GoalKnowledgeCard goalKnowledge={agentReply.goal_knowledge}/>
+        <AgentActionReceiptCard action={agentReply.action}/>
         <p className="ifund-agents-reply-body text-sm">{agentReply.answer}</p>
         <button type="button" onClick={reviewAnswerInCampaign} className="ifund-agents-action">Review this answer in a campaign editor</button>
         <p className="text-xs text-muted-foreground">This answer does not send messages, change campaigns, move money or publish content.</p>

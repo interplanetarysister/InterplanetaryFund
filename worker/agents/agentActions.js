@@ -21,13 +21,41 @@ const CAMPAIGN_COLUMNS =
 const clean = value => String(value || "").replace(/\s+/g, " ").trim();
 const lower = value => clean(value).toLocaleLowerCase("en-US");
 
+export const CAMPAIGN_ORIGIN = "https://interplanetaryfund.com";
+
+/**
+ * Canonical link for a campaign receipt. Drafts/paused campaigns open in
+ * the owner workspace (the public page is not live yet); published
+ * campaigns link to their public page. Receipts must always carry this
+ * link — a create receipt without it left members hunting for the draft.
+ */
+export function campaignLink(campaignId, status) {
+  const id = encodeURIComponent(String(campaignId || ""));
+  const path = status === "active" ? `/campaign/${id}` : `/workspace/campaign/${id}`;
+  return { campaign_path: path, campaign_url: CAMPAIGN_ORIGIN + path };
+}
+
 /** Enforce the owner's 2-paragraph cap on user-facing agent replies. */
 export function limitParagraphs(text, { exempt = false, maxChars = 1600 } = {}) {
   const value = String(text || "").trim();
   if (!value) return value;
   if (exempt) return value.slice(0, 6000);
-  const paragraphs = value.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
-  let joined = paragraphs.slice(0, MAX_RESPONSE_PARAGRAPHS).join("\n\n");
+  // Single newlines render as separate visible paragraphs/lines in chat,
+  // so they count toward the cap too: merge lines inside each block, and
+  // fold a lone multi-line block into at most two paragraphs. Splitting
+  // only on blank lines let 3-line replies through live (flaw 3).
+  const blocks = value.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+  let paragraphs;
+  if (blocks.length === 1) {
+    const lines = blocks[0].split(/\n+/).map(l => l.trim()).filter(Boolean);
+    paragraphs = lines.length <= MAX_RESPONSE_PARAGRAPHS
+      ? [lines.join(" ")]
+      : [lines[0], lines.slice(1).join(" ")];
+  } else {
+    paragraphs = blocks.slice(0, MAX_RESPONSE_PARAGRAPHS)
+      .map(block => block.split(/\n+/).map(l => l.trim()).filter(Boolean).join(" "));
+  }
+  let joined = paragraphs.join("\n\n");
   // A single wall of text still has to stay quick to read on a phone.
   if (joined.length > maxChars) {
     const cut = joined.slice(0, maxChars);
@@ -39,7 +67,8 @@ export function limitParagraphs(text, { exempt = false, maxChars = 1600 } = {}) 
 }
 
 export function countParagraphs(text) {
-  return String(text || "").trim().split(/\n\s*\n/).filter(p => p.trim()).length;
+  // Every non-empty line renders as its own visible paragraph in chat.
+  return String(text || "").trim().split(/\n+/).filter(p => p.trim()).length;
 }
 
 const BOUNDARY_PATTERNS = [
@@ -54,7 +83,53 @@ const BOUNDARY_PATTERNS = [
 ];
 
 const ACTION_VERB = /\b(create|make|start|set up|setup|build|write|draft|compose|generate|update|change|edit|rename|publish|launch|pause|resume|post|save|add|delete|remove|list|show|fix|rewrite|improve)\b/i;
-const QUESTION_ONLY = /^(how|what|why|when|where|who|should|can you explain|explain|tell me about|do i need)\b/i;
+const QUESTION_ONLY = /^(how|what|why|when|where|who|which|should|can you explain|explain|tell me about|do i need)\b/i;
+
+// Advice-seeking language (flaw 3): a member asking for an opinion,
+// suggestion or recommendation must get advice — never an executed change
+// and never a reply claiming one happened. An explicit imperative
+// ("please update…", "go ahead and publish…", "create … for me",
+// "can you create…") still executes.
+const ADVICE_MARKERS = /\b(advice|advise|suggest(?:ion|ions)?|recommend(?:ation|ations)?|opinion|feedback|ideas?|tips?|help me decide|what do you think|do you think|better (?:title|name|wording|summary|story)|should i|would it be better|is it better|how should|what should|which (?:title|name|one) should)\b/i;
+const EXPLICIT_DO_IT = /^(please\s+)?(create|make|start|set up|setup|build|write|draft|compose|generate|update|change|edit|rename|publish|launch|pause|resume|post|save|add|delete|remove|list|show|fix|rewrite|improve)\b|\bplease\s+(create|make|start|set up|build|write|draft|compose|generate|update|change|edit|rename|publish|launch|pause|resume|post|save|add|delete|remove|fix|rewrite|improve)\b|\bgo ahead and\s+(create|make|start|set up|build|write|draft|update|change|edit|rename|publish|launch|pause|resume|post|save|delete|remove|fix|rewrite|improve)\b|\b(can|could|would) you\s+(please\s+)?(create|make|start|set up|build|write|draft|compose|generate|update|change|edit|rename|publish|launch|pause|resume|post|save|add|delete|remove|list|show|fix|rewrite|improve)\b/i;
+
+const IMPERATIVE_START = /^(please\s+)?(create|make|start|set up|setup|build|write|draft|compose|generate|update|change|edit|rename|publish|launch|pause|resume|post|save|add|delete|remove|list|show|fix|rewrite|improve)\b/i;
+
+export function isAdviceQuestion(question) {
+  const text = clean(question);
+  if (!text) return false;
+  // A leading imperative is a do-this request even if it also asks for
+  // an opinion about the result ("Update my title to X — thoughts?").
+  if (IMPERATIVE_START.test(text)) return false;
+  if (EXPLICIT_DO_IT.test(text) && !ADVICE_MARKERS.test(text)) return false;
+  if (QUESTION_ONLY.test(text)) return true;
+  if (ADVICE_MARKERS.test(text)) return true;
+  // Interrogative modal questions ("Is my title clear enough?",
+  // "Would a shorter summary help?") ask for judgement, not execution.
+  if (/\?\s*$/.test(text) &&
+      /^(is|are|do|does|did|would|could|can i|should)\b/i.test(text)) return true;
+  return false;
+}
+
+// False action claims in advisory replies (flaw 3): the advisory model
+// has no executor in that turn, so any first-person completed-action
+// claim about the member's campaign/content is invented. Strip those
+// sentences deterministically; prompt wording alone did not stop it.
+const FALSE_CLAIM = /\b(?:i|we)(?:'ve| have| just| now| went ahead and| have gone ahead and)?\s+(?:just\s+|now\s+)?(?:updated|changed|renamed|created|published|launched|posted|saved|deleted|removed|paused|resumed|edited|set|added|wrote|drafted|rewrote|improved|fixed)\b[^.!?]*\b(?:campaign|title|summary|story|goal|profile|bio|post|draft|page|name|category)\b|\byour\s+(?:campaign|title|summary|story|goal|profile|bio|post|draft|page|name|category)\s+is\s+now\b|\bdone\s*[—–-]/i;
+
+export function stripFalseActionClaims(text) {
+  const value = String(text || "").trim();
+  if (!value) return value;
+  if (!FALSE_CLAIM.test(value)) return value;
+  const kept = value.split(/\n\s*\n/).map(block =>
+    block.split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean)
+      .filter(sentence => !FALSE_CLAIM.test(sentence)).join(" "))
+    .filter(Boolean);
+  const joined = kept.join("\n\n").trim();
+  if (joined.length >= 40) return joined;
+  return "I haven't made any change to your campaign — you asked for advice, so nothing was updated. " +
+    "Tell me what your campaign is for and I'll suggest options, or tell me the exact change you'd like and I'll make it for you.";
+}
 
 function quoted(text) {
   const match = /["“]([^"”]{2,160})["”]/.exec(text) ||
@@ -96,7 +171,12 @@ export function detectAgentAction(question) {
   for (const boundary of BOUNDARY_PATTERNS) {
     if (boundary.re.test(text)) return { kind: "boundary", boundary: boundary.kind, answer: boundary.answer };
   }
-  if (QUESTION_ONLY.test(text) && !/\bfor me\b/i.test(text)) return null;
+  // Advice questions are answered as advice (flaw 3), even when they
+  // mention an action verb or quote a candidate title. "…for me" only
+  // overrides a bare question opener, never explicit advice language.
+  if (isAdviceQuestion(text) &&
+      !(!ADVICE_MARKERS.test(text) && /\bfor me\b/i.test(text) && EXPLICIT_DO_IT.test(text)))
+    return null;
   if (!ACTION_VERB.test(text)) return null;
 
   const title = quoted(text);
@@ -154,6 +234,10 @@ export function detectAgentAction(question) {
 }
 
 export function isStoryGenerationRequest(question, selected) {
+  // Only actual story generation is exempt from the 2-paragraph cap.
+  // Advice about stories ("How do I write a good story?") is an ordinary
+  // reply and stays capped — exempting it let 3-paragraph advice through.
+  if (isAdviceQuestion(question)) return false;
   return /\b(write|generate|draft|create|rewrite|improve)\b[^.]{0,50}\bstory\b/i.test(clean(question));
 }
 
@@ -224,19 +308,102 @@ async function legalAcceptanceOk(api) {
 const LEGAL_ANSWER =
   "Before I can save or publish a campaign, the current member agreement needs your acceptance — that's the one step only you can do. Open your campaign workspace, accept it there, then ask me again and I'll finish this immediately.";
 
+// --- Authored campaign content (flaw 2) ---------------------------------
+// Summary/story must be authored prose, never the member's request echoed
+// back. The old fallback saved the stripped request verbatim whenever
+// generation failed, and an echoing model response was saved as-is. Now
+// generated text is echo-checked field by field, and the fallback composes
+// real sentences from the extracted purpose without inventing facts.
+const normalizeEcho = value => lower(value).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+
+export function isVerbatimEcho(candidate, brief) {
+  const cand = normalizeEcho(candidate);
+  const source = normalizeEcho(brief);
+  if (!cand || !source) return false;
+  if (cand === source) return true;
+  if (cand.length >= 30 && source.includes(cand) && cand.length / source.length > 0.6)
+    return true;
+  if (source.length >= 30 && cand.includes(source)) return true;
+  const candTokens = new Set(cand.split(" ").filter(t => t.length > 2));
+  const sourceTokens = new Set(source.split(" ").filter(t => t.length > 2));
+  if (candTokens.size < 5 || sourceTokens.size < 5) return false;
+  const shared = [...candTokens].filter(t => sourceTokens.has(t)).length;
+  return shared / Math.max(candTokens.size, sourceTokens.size) > 0.8;
+}
+
+export function extractPurpose(brief) {
+  let purpose = clean(brief)
+    .replace(/^(please\s+)?(create|make|start|set up|setup|build|launch|write|draft|generate|compose|rewrite|improve|update|change|edit)\b/i, " ")
+    .replace(/\b(a|an|the|my|our)\s+(campaign|fundraiser|fundraising page)\b/gi, " ")
+    .replace(/\b(campaign|fundraiser|fundraising page)\b/gi, " ")
+    .replace(/\b(goal|target)( amount)?\s*(of|to|is|:)?\s*\$?\s?[0-9][0-9,]*(?:\.[0-9]{1,2})?/gi, " ")
+    .replace(/\$\s?[0-9][0-9,]*(?:\.[0-9]{1,2})?/g, " ")
+    .replace(/\bfor me\b/gi, " ")
+    .replace(/\bplease\b/gi, " ");
+  purpose = clean(purpose).replace(/^for\s+/i, "").replace(/[\s,;:.-]+$/, "").trim();
+  return purpose;
+}
+
+const sentence = text => {
+  const value = clean(text).replace(/[.?!]+$/, "");
+  return value ? value.charAt(0).toUpperCase() + value.slice(1) + "." : "";
+};
+const CLAUSE_VERB = /\b(needs?|is|are|has|have|was|were|lost|faces?|facing|requires?|struggling|recovering)\b/i;
+
+export function authoredSummary(purpose, goal) {
+  const subject = clean(purpose) || "this cause";
+  const opening = CLAUSE_VERB.test(subject)
+    ? sentence(subject)
+    : `This campaign is raising support for ${subject}.`;
+  const closing = goal
+    ? `The goal is $${Number(goal).toLocaleString("en-US")}, and every contribution or share brings it closer.`
+    : "Every contribution or share helps, and supporters can follow along here as the campaign grows.";
+  return `${opening} ${closing}`.slice(0, 600);
+}
+
+export function authoredStory(purpose, goal, title) {
+  const subject = clean(purpose) || clean(title) || "this cause";
+  const opening = CLAUSE_VERB.test(subject)
+    ? sentence(subject)
+    : `This campaign is raising support for ${subject}.`;
+  const goalLine = goal
+    ? `The goal is $${Number(goal).toLocaleString("en-US")}. Reaching it would make a real, practical difference, and every contribution — large or small — moves the campaign toward that goal.`
+    : "Every contribution — large or small — makes a real, practical difference, and sharing the campaign with people who care helps just as much.";
+  return [
+    opening,
+    "Supporters are invited to be part of this effort. Giving, sharing the page, and sending encouragement all help, and updates will be posted here so everyone who supports the campaign can see how it is going.",
+    `${goalLine} Thank you for reading, for caring, and for any help you can give.`,
+  ].join("\n\n").slice(0, 15000);
+}
+
+function authoredTitle(purpose) {
+  const words = clean(purpose).replace(/^(my|our|the|a|an)\s+/i, "").split(" ")
+    .filter(Boolean).slice(0, 10).join(" ");
+  if (!words) return "My campaign";
+  const titled = words.charAt(0).toUpperCase() + words.slice(1);
+  return (CLAUSE_VERB.test(titled) ? titled : `Support for ${titled}`).slice(0, 120);
+}
+
 async function campaignDraftContent(env, action) {
   const generated = parseJsonObject(await generateText(env,
-    "You write truthful fundraising campaign drafts for Interplanetary Fund. Use only facts in the member's request; never invent names, amounts, diagnoses, deadlines or outcomes. Return ONLY JSON: {\"title\":\"...\",\"summary\":\"one or two sentences\",\"story\":\"3-5 short paragraphs\"}.",
+    "You write truthful fundraising campaign drafts for Interplanetary Fund. Use only facts in the member's request; never invent names, amounts, diagnoses, deadlines or outcomes. Author the summary and story in your own words — never copy or echo the member's request text. Return ONLY JSON: {\"title\":\"...\",\"summary\":\"one or two sentences\",\"story\":\"3-5 short paragraphs\"}.",
     JSON.stringify({ request: redactTeamCredentials(action.brief),
       requested_title: action.title, goal_amount: action.goal, category: action.category }),
     900));
-  const purpose = clean(action.brief
-    .replace(/\b(create|make|start|set up|setup|build|launch|please|for me|a campaign|an? fundraiser|fundraising page)\b/gi, " ")
-    .replace(/\$\s?[0-9,]+(?:\.[0-9]{1,2})?/g, " "));
+  const purpose = extractPurpose(action.brief);
+  const genTitle = clean(generated?.title);
+  const genSummary = clean(generated?.summary);
+  const genStory = String(generated?.story || "").trim();
   return {
-    title: clean(action.title || generated?.title || purpose).slice(0, 120) || "My campaign",
-    summary: clean(generated?.summary || purpose).slice(0, 600),
-    story: String(generated?.story || purpose || "").trim().slice(0, 15000),
+    title: clean(action.title ||
+      (genTitle && !isVerbatimEcho(genTitle, action.brief) ? genTitle : "") ||
+      authoredTitle(purpose)).slice(0, 120) || "My campaign",
+    summary: genSummary && !isVerbatimEcho(genSummary, action.brief)
+      ? genSummary.slice(0, 600)
+      : authoredSummary(purpose, action.goal),
+    story: genStory && !isVerbatimEcho(genStory, action.brief)
+      ? genStory.slice(0, 15000)
+      : authoredStory(purpose, action.goal, action.title),
   };
 }
 
@@ -277,10 +444,11 @@ export async function executeAgentAction({ api, env, action, campaignId, request
     const saved = Array.isArray(rows) ? rows[0] : null;
     if (!saved || saved.owner_id !== api.user.id || saved.status !== "draft")
       throw Error("campaign_create_unverified");
+    const link = campaignLink(saved.id, saved.status);
     return done(
       `Done — I created your draft campaign "${clean(saved.title)}"${saved.goal_amount ? ` with a $${saved.goal_amount} goal` : ""}. ` +
-      `It's saved as a draft so you can review it first; open it from My Campaigns, or tell me to publish it, change the goal, or rewrite the story and I'll do that next.`,
-      { campaign_id: saved.id, status: saved.status, title: clean(saved.title) });
+      `Open it here: ${link.campaign_url} — it's saved as a draft so you can review it first, or tell me to publish it, change the goal, or rewrite the story and I'll do that next.`,
+      { campaign_id: saved.id, status: saved.status, title: clean(saved.title), ...link });
   }
 
   if (action.kind === "create_social_post") {
@@ -290,7 +458,14 @@ export async function executeAgentAction({ api, env, action, campaignId, request
         "Write one warm, truthful IFund community post (under 500 characters) from the member's request. Use only their facts; no invented amounts, outcomes or urgency. Return only the post text.",
         redactTeamCredentials(action.brief), 300);
     }
-    body = clean(body || action.brief).slice(0, 2000);
+    // Never post the member's instruction back as the post itself.
+    if (!action.quoted && (!body || isVerbatimEcho(body, action.brief))) {
+      const purpose = extractPurpose(action.brief);
+      body = purpose && !/^(an? )?(update|post|announcement)\b/i.test(purpose)
+        ? `Sharing an update: ${sentence(purpose)} Thank you to everyone who has supported, shared, and encouraged us — it truly helps.`
+        : "Sharing a quick update and a heartfelt thank-you to everyone who has supported, shared, and encouraged us — it truly helps.";
+    }
+    body = clean(body).slice(0, 2000);
     const rows = await api.rest("POST",
       "/rest/v1/ifund_posts?select=id,author_id,body,created_at",
       { author_id: api.user.id, body });
@@ -311,6 +486,7 @@ export async function executeAgentAction({ api, env, action, campaignId, request
         redactTeamCredentials(action.brief), 250);
     }
     value = clean(value || "").slice(0, action.field === "bio" ? 900 : 100);
+    if (value && !action.quoted && isVerbatimEcho(value, action.brief)) value = "";
     if (!value)
       return notDone(`Tell me the exact ${action.field === "bio" ? "bio" : "display name"} you'd like, in quotes, and I'll save it to your profile right away.`);
     const rows = await api.rest("PATCH",
@@ -334,7 +510,13 @@ export async function executeAgentAction({ api, env, action, campaignId, request
       JSON.stringify({ request: redactTeamCredentials(action.brief), campaign_title: campaign.title }),
       700));
     const subject = clean(generated?.subject || `An update on ${campaign.title}`).slice(0, 160);
-    const content = String(generated?.content || action.brief).trim().slice(0, 8000);
+    const genContent = String(generated?.content || "").trim();
+    const content = (genContent && !isVerbatimEcho(genContent, action.brief)
+      ? genContent
+      : `Hello, and thank you for supporting "${clean(campaign.title)}". ` +
+        `We wanted to share a quick update and our gratitude — your support, shares, and encouragement make a real difference. ` +
+        `We'll keep posting updates here as the campaign grows. Thank you for being part of it.`)
+      .slice(0, 8000);
     const saved = await api.rpc("ifund_communications_save", {
       p_operation_id: requestId, p_message_id: null, p_revision: null,
       p_campaign_id: campaign.id, p_subject: subject, p_content: content,
@@ -350,13 +532,21 @@ export async function executeAgentAction({ api, env, action, campaignId, request
 
   if (action.kind === "write_story") {
     const story = await generateText(env,
-      "You are IFund's Story Agent. Write a truthful, specific campaign story (1000-2500 characters) using only facts in the member's request and campaign. Never invent names, amounts, diagnoses, deadlines or outcomes. Return only the story.",
+      "You are IFund's Story Agent. Write a truthful, specific campaign story (1000-2500 characters) using only facts in the member's request and campaign. Author it in your own words — never copy or echo the member's request text. Never invent names, amounts, diagnoses, deadlines or outcomes. Return only the story.",
       JSON.stringify({ request: redactTeamCredentials(action.brief),
         campaign: campaign ? { title: campaign.title, summary: campaign.summary,
           story: String(campaign.story || "").slice(0, 3000), goal_amount: campaign.goal_amount } : null }),
       1100);
-    const text = String(story || "").trim();
-    if (!text) throw Error("story_generation_unverified");
+    const generatedStory = String(story || "").trim();
+    // Authored fallback (flaw 2): a failed or echoing generation must
+    // never save the request verbatim as the story.
+    const purpose = extractPurpose(action.brief)
+      .replace(/\bstory\b/gi, " ").replace(/\s+/g, " ").trim();
+    const text = generatedStory && !isVerbatimEcho(generatedStory, action.brief)
+      ? generatedStory
+      : authoredStory(
+          purpose && purpose.length > 12 ? purpose : (campaign?.summary || campaign?.title || purpose),
+          campaign?.goal_amount, campaign?.title);
     if (campaign) {
       if (!await legalAcceptanceOk(api)) return notDone(LEGAL_ANSWER);
       const updated = await api.rest("PATCH",
@@ -364,9 +554,10 @@ export async function executeAgentAction({ api, env, action, campaignId, request
         { story: text.slice(0, 15000) });
       const saved = Array.isArray(updated) ? updated[0] : null;
       if (!saved || saved.owner_id !== api.user.id) throw Error("story_save_unverified");
-      return { answer: `Done — I wrote this story and saved it to "${clean(campaign.title)}":\n\n${text}`,
+      const link = campaignLink(campaign.id, saved.status || campaign.status);
+      return { answer: `Done — I wrote this story and saved it to "${clean(campaign.title)}" (${link.campaign_url}):\n\n${text}`,
         actions_performed: true,
-        action: { kind: action.kind, campaign_id: campaign.id } };
+        action: { kind: action.kind, campaign_id: campaign.id, ...link } };
     }
     return { answer: text, actions_performed: false, action: { kind: action.kind } };
   }
@@ -390,9 +581,11 @@ export async function executeAgentAction({ api, env, action, campaignId, request
   }
 
   if (action.kind === "set_campaign_status") {
-    if (campaign.status === action.status)
-      return done(`"${clean(campaign.title)}" is already ${action.status === "active" ? "published and live" : "paused"}, so no change was needed. Tell me what you'd like next and I'll do it.`,
-        { campaign_id: campaign.id, status: campaign.status });
+    if (campaign.status === action.status) {
+      const link = campaignLink(campaign.id, campaign.status);
+      return done(`"${clean(campaign.title)}" is already ${action.status === "active" ? "published and live" : "paused"}, so no change was needed. Open it here: ${link.campaign_url} — or tell me what you'd like next and I'll do it.`,
+        { campaign_id: campaign.id, status: campaign.status, ...link });
+    }
     if (action.status === "active") {
       if (!await legalAcceptanceOk(api)) return notDone(LEGAL_ANSWER);
       const missing = [
@@ -409,11 +602,12 @@ export async function executeAgentAction({ api, env, action, campaignId, request
     const saved = Array.isArray(updated) ? updated[0] : null;
     if (!saved || saved.owner_id !== api.user.id || saved.status !== action.status)
       throw Error("campaign_status_unverified");
+    const link = campaignLink(saved.id, saved.status);
     return done(
       action.status === "active"
-        ? `Done — "${clean(saved.title)}" is now published and live on IFund. Share its page from My Campaigns, or ask me to write the launch post and I'll post it to your IFund feed.`
-        : `Done — "${clean(saved.title)}" is paused and no longer accepting support. Ask me to resume it anytime and I'll put it back live.`,
-      { campaign_id: saved.id, status: saved.status });
+        ? `Done — "${clean(saved.title)}" is now published and live on IFund: ${link.campaign_url}. Share that link anywhere, or ask me to write the launch post and I'll post it to your IFund feed.`
+        : `Done — "${clean(saved.title)}" is paused and no longer accepting support. Open it here: ${link.campaign_url} — or ask me to resume it anytime and I'll put it back live.`,
+      { campaign_id: saved.id, status: saved.status, ...link });
   }
 
   if (action.kind === "update_campaign") {
@@ -423,17 +617,35 @@ export async function executeAgentAction({ api, env, action, campaignId, request
     else if (action.field === "title") patch.title = clean(action.quoted).slice(0, 120);
     else if (action.field === "category") patch.category = action.category;
     else {
-      const generated = await generateText(env,
-        action.field === "summary"
-          ? "Write a truthful campaign summary in one or two sentences (under 600 characters) using only the member's facts. Return only the summary."
-          : "Write a truthful campaign story (1000-2500 characters) using only the member's facts; never invent names, amounts or outcomes. Return only the story.",
-        JSON.stringify({ request: redactTeamCredentials(action.brief),
-          campaign: { title: campaign.title, summary: campaign.summary,
-            story: String(campaign.story || "").slice(0, 3000) } }),
-        action.field === "summary" ? 300 : 1100);
-      const value = clean(action.quoted && action.field === "summary" ? action.quoted : generated || "");
-      if (!value) throw Error("campaign_content_unverified");
-      patch[action.field] = action.field === "summary" ? value.slice(0, 600) : String(generated).trim().slice(0, 15000);
+      // Exact text the member supplied in quotes ("set the summary to
+      // '…'") is intentional and saved as given; anything else must be
+      // authored prose, never the request echoed back (flaw 2).
+      const exactText = action.quoted && /\bto\s*["“']/.test(action.brief)
+        ? clean(action.quoted) : "";
+      if (exactText) {
+        patch[action.field] = exactText.slice(0, action.field === "summary" ? 600 : 15000);
+      } else {
+        const generated = await generateText(env,
+          action.field === "summary"
+            ? "Write a truthful campaign summary in one or two sentences (under 600 characters) using only the member's facts. Author it in your own words — never copy or echo the member's request text. Return only the summary."
+            : "Write a truthful campaign story (1000-2500 characters) using only the member's facts; author it in your own words — never copy or echo the member's request text; never invent names, amounts or outcomes. Return only the story.",
+          JSON.stringify({ request: redactTeamCredentials(action.brief),
+            campaign: { title: campaign.title, summary: campaign.summary,
+              story: String(campaign.story || "").slice(0, 3000) } }),
+          action.field === "summary" ? 300 : 1100);
+        const generatedText = String(generated || "").trim();
+        const purpose = extractPurpose(action.brief)
+          .replace(/\b(summary|story|short description|description)\b/gi, " ")
+          .replace(/\s+/g, " ").trim();
+        const subject = purpose && purpose.length > 12
+          ? purpose : (campaign.summary || campaign.title);
+        patch[action.field] = generatedText && !isVerbatimEcho(generatedText, action.brief)
+          ? (action.field === "summary" ? clean(generatedText).slice(0, 600)
+             : generatedText.slice(0, 15000))
+          : (action.field === "summary"
+             ? authoredSummary(subject, campaign.goal_amount)
+             : authoredStory(subject, campaign.goal_amount, campaign.title));
+      }
     }
     if (!Object.keys(patch).length || Object.values(patch).some(v => v === "" || v == null))
       return notDone("Tell me the exact change you'd like — for example the new title in quotes or the new goal amount — and I'll save it to your campaign right away.");
@@ -446,11 +658,12 @@ export async function executeAgentAction({ api, env, action, campaignId, request
       title: `title is now "${clean(saved.title)}"`,
       category: `category is now ${saved.category}`,
       summary: "summary is updated", story: "story is updated" }[action.field];
-    const answer = `Done — your campaign "${clean(saved.title)}" ${label}. It's saved${saved.status === "active" ? " and live" : " as a draft"}; tell me the next change and I'll make it.`;
+    const link = campaignLink(saved.id, saved.status);
+    const answer = `Done — your campaign "${clean(saved.title)}" ${label}. It's saved${saved.status === "active" ? " and live" : " as a draft"} — open it here: ${link.campaign_url}; tell me the next change and I'll make it.`;
     return action.field === "story"
       ? { answer: `${answer}\n\n${patch.story}`, actions_performed: true,
-          action: { kind: action.kind, campaign_id: saved.id, field: action.field } }
-      : done(answer, { campaign_id: saved.id, field: action.field });
+          action: { kind: action.kind, campaign_id: saved.id, field: action.field, ...link } }
+      : done(answer, { campaign_id: saved.id, field: action.field, ...link });
   }
 
   return notDone("Tell me exactly what you'd like done with your campaign, post, or profile and I'll do it here.");

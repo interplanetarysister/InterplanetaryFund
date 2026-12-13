@@ -80,9 +80,19 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
   // work on the member's own campaigns/content and report the receipt.
   // Accept only the bounded server shape; anything else is dropped.
   const a=result.action;
+  // Campaign receipt link: accept only the canonical owner-workspace or
+  // public campaign path for the receipt's own campaign id, so a receipt
+  // can never point the member at an arbitrary URL.
+  const campaignPath=a && typeof a.campaign_id==="string" &&
+    typeof a.campaign_path==="string" &&
+    (a.campaign_path==="/workspace/campaign/"+encodeURIComponent(a.campaign_id) ||
+     a.campaign_path==="/campaign/"+encodeURIComponent(a.campaign_id))
+    ? a.campaign_path : null;
   const action=a && typeof a.kind==="string" && /^[a-z_]{3,40}$/.test(a.kind)
     ? {kind:a.kind,
        ...(typeof a.campaign_id==="string"?{campaign_id:a.campaign_id.slice(0,64)}:{}),
+       ...(campaignPath?{campaign_path:campaignPath,
+         campaign_url:"https://interplanetaryfund.com"+campaignPath}:{}),
        ...(typeof a.post_id==="string"?{post_id:a.post_id.slice(0,64)}:{}),
        ...(typeof a.message_id==="string"?{message_id:a.message_id.slice(0,64)}:{}),
        ...(typeof a.status==="string"?{status:a.status.slice(0,40)}:{}),
