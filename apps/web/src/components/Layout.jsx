@@ -241,7 +241,7 @@ export default function Layout() {
           <div className="flex items-center justify-between gap-2">
             <Link to={user ? "/dashboard" : "/"} className="min-h-11 min-w-0 flex items-center gap-2 cursor-pointer" aria-label={user ? "Go to dashboard" : "Go home"}>
               <BrandLogo size="sm" showName={false} />
-              <span className="font-display text-sm font-bold text-foreground">IFund</span>
+              <span className="ifund-nav-label font-display text-sm font-bold text-foreground">IFund</span>
             </Link>
             <ThemeToggle className="ifund-sidebar-theme min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl p-2" />
           </div>

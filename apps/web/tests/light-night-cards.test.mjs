@@ -62,9 +62,9 @@ test("night cards: shared opt-in class is light-scoped with the night palette", 
   assert.match(night, /box-shadow: 0 18px 45px hsl\(229 60% 10% \/ \.35\)/);
   assert.match(night, /color: #F7F3EC;/);
   // Forced night text: ivory body, silver-mist muted, photon-cyan links.
-  assert.match(css, /html:not\(\.dark\) \.ifund-night-card :is\(\.text-foreground, \.text-card-foreground, \.text-white, \.text-slate-100\) \{\s*color: #F7F3EC;/);
-  assert.match(css, /html:not\(\.dark\) \.ifund-night-card :is\(\.text-muted-foreground, \.text-slate-300, \.text-slate-400\) \{\s*color: #A9B8CE;/);
-  assert.match(css, /html:not\(\.dark\) \.ifund-night-card :is\(a, \.text-primary, \.text-cyan-700, \.text-cyan-800\) \{\s*color: #72E8F3;/);
+  assert.match(css, /html:not\(\.dark\) \.ifund-night-card :is\(\.text-foreground, \.text-card-foreground, \.text-white, \.text-slate-100\):not\(\[class~="bg-card"\]\):not\(\[class~="bg-white"\]\) \{\s*color: #F7F3EC;/);
+  assert.match(css, /html:not\(\.dark\) \.ifund-night-card :is\(\.text-muted-foreground, \.text-slate-300, \.text-slate-400\):not\(\[class~="bg-card"\]\):not\(\[class~="bg-white"\]\) \{\s*color: #A9B8CE;/);
+  assert.match(css, /html:not\(\.dark\) \.ifund-night-card :is\(a, \.text-primary, \.text-cyan-700, \.text-cyan-800\):not\(\[class~="bg-card"\]\):not\(\[class~="bg-white"\]\) \{\s*color: #72E8F3;/);
   // No dark-mode night-card rule: dark cards keep their current styling.
   assert.doesNotMatch(css, /\.dark \.ifund-night-card/);
   // AA contrast of the forced night text on the night gradient.
@@ -136,4 +136,38 @@ test("dark islands kept: auth pages keep white text on their dark surfaces", () 
   const design = read("../../.stitch/DESIGN.md");
   assert.match(design, /Night-sky cards \(owner decision 2026-12-01\)/);
   assert.match(design, /card: "#FFFFFF"/);
+});
+
+test("Discover main-grid cards paint night surface in light theme (2026-12-12 regression)", () => {
+  // Root cause: CampaignCard's root <Link> was inline. As a direct grid
+  // item (Trending/Related/Dashboard) the browser blockifies it and the
+  // night background paints; inside Discover's main-grid wrapper <div>
+  // (and embedded max-w-sm cards) it stayed inline, so the night/glass
+  // background never painted behind its block children — white cards
+  // under cream titles in settled light theme, through PR #468/#469/#473.
+  // Earlier tests only asserted the CSS rules exist, never the card's
+  // display type or its parent context, so they could not catch this.
+  const card = read("src/components/campaigns/CampaignCard.jsx");
+  assert.match(card, /<Link to=\{to\} onClick=\{\(\) => hapticTap\(\)\} className="block ifund-interactive-card ifund-night-card ifund-glass-card group bg-card /,
+    "CampaignCard root must be block-level with night+glass classes");
+  assert.match(card, /<h3 className="ifund-card-title /);
+  // The two parent contexts that diverged: Trending = direct grid child,
+  // main grid = wrapper div (Compare button sibling). Both must keep
+  // working with the block root; embedded cards are wrapper-div too.
+  const discover = read("src/pages/Discover.jsx");
+  assert.match(discover, /<div key=\{c\.id\} className="min-w-0"><CampaignCard campaign=\{c\} \/>/);
+  const trending = read("src/components/discover/RecommendedCampaigns.jsx");
+  assert.match(trending, /\{recs\.map\(\(c\) => <CampaignCard key=\{c\.id\} campaign=\{c\} \/>\)\}/);
+  assert.match(read("src/components/campaigns/CampaignEmbeddedText.jsx"), /className="max-w-sm">\s*\{byId\.get\(block\.id\) \? <CampaignCard/);
+  // Tips: nested inside the night header, its own surface must not be
+  // cream-on-white. Dark glass button + white text, no bg-card pairing.
+  const tips = read("src/components/coach/PageTips.jsx");
+  assert.match(tips, /border-cyan-400\/40 bg-slate-900[^"]*font-semibold text-white/);
+  assert.doesNotMatch(tips, /bg-card[^"]*text-foreground/);
+  // Compare: explicit dark surface + white semibold label in both themes.
+  assert.match(discover, /aria-label=\{compareIds\.includes\(c\.id\) \? `Remove \$\{c\.title\} from comparison` : `Compare \$\{c\.title\}`\} className="[^"]*bg-slate-900[^"]*font-semibold text-white/);
+  // Collapsed rail: wordmark carries the nav-label class the rail hides,
+  // so only the planet icon shows and nothing spills outside the rail.
+  assert.match(read("src/components/Layout.jsx"), /<span className="ifund-nav-label font-display text-sm font-bold text-foreground">IFund<\/span>/);
+  assert.match(read("src/styles-connected-interactions.css"), /\.ifund-rail \.ifund-nav-label[^{]*\{ display: none; \}/);
 });

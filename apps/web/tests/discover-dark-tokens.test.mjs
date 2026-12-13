@@ -24,7 +24,9 @@ test('Discover uses theme tokens, not hardcoded light surfaces', () => {
   assert.match(discover, /border-border/, 'borders use the border token');
   assert.match(discover, /text-muted-foreground/, 'secondary text uses the muted token');
   assert.match(discover, /bg-primary text-primary-foreground/, 'active category pill uses the theme primary');
-  assert.match(discover, /disabled:bg-muted/, 'disabled compare button uses the muted token');
+  // Compare is an explicit dark-glass button (white semibold label) in both
+  // themes since 2026-12-12; disabled state dims it instead of a muted fill.
+  assert.match(discover, /bg-slate-900[^"]*font-semibold text-white[^"]*disabled:opacity-60/, 'compare button is dark with white label, disabled dims');
 });
 
 test('Discover header has the shared cosmic surface and the page-heading size', () => {
