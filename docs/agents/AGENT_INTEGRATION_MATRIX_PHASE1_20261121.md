@@ -1,5 +1,7 @@
 # Interplanetary Fund — Agent Integration Matrix — Phase 1
 
+> **Reconciliation 2026-12-13:** §5 below records current verified state and supersedes stale claims in §1–§4 (Story production acceptance, team-context disabled, Strategy/Growth/Connections gating, self-hosted provider assumptions). §§1–4 are preserved as the Nov 20–21 Phase 1 snapshot + its reconciliation. Owner decision 2026-12-13: hosted-only — no self-hosting agents; Cloudflare Workers AI + ExecutiveAgent Worker + Supabase.
+
 **Generated:** 2026-11-20 (Phase 1)
 **Historical Phase 1 baseline:** `main` @ `f1f5488f` (Phase-1-pre audit fixes committed as `d2d19c9f`, `ab42734d`).
 **Current reconciliation baseline:** `origin/main` @ `b8c7927355b60600aba8cfa549a28bf0a5512a90`, branch `integration/agent-integration-phase1-20261120`. The original findings and matrix rows below are preserved as a historical Phase 1 snapshot; current reconciliation results are recorded in §4.
@@ -133,3 +135,30 @@ The following remain **BLOCKED / UNVERIFIED**, not complete:
 | 4 | Paid email and referral trial | High — financial/entitlement gates | Keep inactive; require provider plan, signed payment evidence, routed mail and owner approval before activation |
 | 5 | Link/Discover/Echo external providers | Medium — provider-bound | Obtain sandbox OAuth/send permissions and verify revocation, refresh and owner-only sending |
 | 6 | Advisory copy, source matrix and SQL parse repairs | Low — source/tests only | Preserve guards and reconcile the hosted catalog during the authorized release checkpoint |
+
+
+---
+
+## 5. Reconciliation 2026-12-13 (current verified state)
+
+Prepared from local checkout `~/workspace/ifund_llm_provider` @ `5481fbed` (base main `5abf9b2d`); reconciled onto main `d19ad84` after the owner's execution-risk go-ahead on 2026-12-13. PR #479 (agent-behavior), PR #480 (planets), and PR #481 (planet buying) did not modify this file or `sequential-build-ledger.json`, so no content merge was needed. IFund main history: `dbc5c9ed` (Dec 12) → `22236b3e` (PR #477) → `5abf9b2d` (PR #478 activation) → `b671f4ce` (PR #479/#480) → `d19ad84` (PR #481). State below is as of 2026-12-13 preparation unless noted.
+
+**Owner decision 2026-12-13: hosted-only.** No self-hosting agents; self-hosted local-LLM, Codex-hosted backend, and on-device-as-primary tracks are parked. Inference is Cloudflare Workers AI; workforce live selection is a single `workers_ai` implementation with no self-hosted rows.
+
+| Agent | Source state | Test evidence | Live verification (2026-12-13) | Remaining gates |
+|---|---|---|---|---|
+| Nexus (chief_of_staff) | Integrated; hosted-fallback teamQuestion/opsAutonomy/missions-plan routes implemented locally, not merged | operations/team-questions/workforce tests green (§1) | Team context evidently **on** (87 team events, latest Dec 12; PR #471) — supersedes §1/§3 "disabled" | Signed-in ops-room advisory acceptance; hosted-fallback merge+deploy |
+| Story (story_agent) | Integrated; hosted-fallback implemented locally, not merged | Story/workforce tests green; hosted-fallback targeted 159/159, root 1582/1583 (sole failure pre-existing, unrelated) | **Live-verified** (signed-in, Dec 2 + re-checks; autosave fixes verified Dec 3) — supersedes §1 row 2 / §3 item 1 "unverified" | Hosted-fallback merge+deploy; tool parity; memory migration |
+| Orbit (finance_agent) | Integrated, read-only | finance-view/estimator/DB tests green | No Dec 13 live check recorded | None in scope; financial action disabled |
+| Polaris (strategy_agent) | Integrated; hosted-fallback strategy route implemented locally, not merged | strategy tests green | Strategy flag **enabled live** (401 not 503) | Signed-in inference round trip; hosted-fallback merge+deploy |
+| Forge (growth_agent) | Integrated | growth tests green | Growth flag **enabled live** (401 not 503) | Growth AI execution verification; hosted-fallback merge+deploy |
+| Echo (communications_agent) | Integrated; hosted-fallback communications route implemented locally, not merged | communications tests green | Owner-approved sends only; provider sending disabled by design | Provider sandbox verification; hosted-fallback merge+deploy |
+| Pulse (outreach_agent) | Integrated, local matching; autonomous outreach disabled | outreach/institution tests green | No Dec 13 live check; activation sweep owned elsewhere | Owner-gated execution/permits (by design) |
+| Link (managed_connection_agent) | Integrated | connections/lifecycle/DB tests green | Connections flag **enabled live** (401 not 503) | Per-provider OAuth refresh acceptance |
+| Discover (connection_discovery_agent) | Consolidated into Link; identity preserved | discovery tests green | Covered by Connections enabled live | Provider permission verification |
+
+**Hosted-fallback provider layer (implemented, NOT merged, NOT live):** commits `cc0d4834` + `5481fbed` on `5abf9b2d` in `~/workspace/ifund_llm_provider`; `runTextModel` hosted fallback for Story + 7 routes (strategy, teamQuestion, communications, opsAutonomy, missions/plan, studioRoutes, weeklyAgentResearch); workforce `service_binding`/`local` → `workers_ai` fallback; policy-expired → legacy hosted (no Story 503). Targeted 159/159; root 1582/1583; web suite + build not completed. At preparation, push was blocked (main had moved to `b671f4ce`; fetching tripped an execution-risk notice); owner go-ahead granted 2026-12-13, push handled as separate work. Do not claim live until merged + deployed + verified.
+
+**Free-plan gate:** `free_plan_verified_until` expired 2026-11-11; extension blocked (Cloudflare connector token lacks billing scope, 403) — needs owner dashboard confirmation or billing-scoped reconnect.
+
+**Still unverified / not claimed:** signed-in role acceptance beyond Story; per-provider OAuth receipts; Echo provider sending; Growth AI execution; ops-room live E2E; web suite + build for hosted-fallback; open-PR count after `22236b3e` (12 then: #467, #456, #455, #426, #362, #361, #350, #304, #301, #300, #299, #297).
