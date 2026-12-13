@@ -7,6 +7,7 @@ import { Check, Loader2, ShieldCheck, RefreshCw } from "lucide-react";
 import CampaignEmailAddon from "@/components/subscriptions/CampaignEmailAddon";
 import SavedPaymentMethods from "@/components/subscriptions/SavedPaymentMethods";
 import PremiumBillingChoices from "@/components/subscriptions/PremiumBillingChoices";
+import { trackSaasFunnel } from "@/lib/saasFunnel.mjs";
 
 async function token(){
   const {data,error}=await authClient().auth.getSession();
@@ -65,6 +66,7 @@ export default function Subscriptions(){
   const [busy,setBusy]=useState("");
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
+  const [cancelStep,setCancelStep]=useState(false);
   const query=useMemo(()=>new URLSearchParams(window.location.search),[]);
   // Sprint 7 (2026-11-25, owner decision 5): dedicated Premium tab. The
   // Dashboard premium summary links here (/subscriptions?tab=premium). The
@@ -160,7 +162,8 @@ export default function Subscriptions(){
     }catch(e){setError(e.message);setBusy("");}
   }
   async function cancel(){
-    if(!window.confirm("Cancel this PayPal subscription?"))return;
+    trackSaasFunnel("cancel_confirm");
+    setCancelStep(false);
     setBusy("cancel");setError("");setNotice("");
     try{
       const result=await call("/api/payments/subscriptions/cancel",{method:"POST",auth:true,body:"{}"});
@@ -189,6 +192,7 @@ export default function Subscriptions(){
       New paid subscriptions are unavailable in the iPhone and Android apps while mobile billing rules are reviewed. Existing status and cancellation remain available.
     </p>}
     {notice&&<p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">{notice}</p>}
+    {status?.status==="past_due"&&<section role="alert" className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm"><strong>Payment needs attention.</strong><p className="mt-1">PayPal could not collect your Premium payment. Your campaigns stay live. Update your payment method in PayPal, then refresh here — Premium resumes after a verified payment. No new setup fee.</p></section>}
     {error&&<p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm">{error}</p>}
 
     <div role="tablist" aria-label="Subscription sections" className="flex flex-wrap gap-2">
@@ -219,10 +223,16 @@ export default function Subscriptions(){
           {status.last_payment_at&&<p>Last verified payment: {new Date(status.last_payment_at).toLocaleString()}</p>}
           {status.next_billing_time&&<p>Next PayPal billing time: {new Date(status.next_billing_time).toLocaleString()}</p>}
           <p className="text-muted-foreground">{providerVerified?"Status refreshed directly from PayPal.":"Stored status shown; PayPal refresh was temporarily unavailable."}</p>
-          {["active","pending","past_due","approval_pending"].includes(status.status)&&
-            <button type="button" disabled={busy!==""} onClick={cancel} className="min-h-11 rounded-xl border px-4 py-2 text-red-700 disabled:opacity-50">
-              {busy==="cancel"?"Canceling…":"Cancel PayPal subscription"}
-            </button>}
+          {["active","pending","past_due","approval_pending"].includes(status.status)&&!cancelStep&&
+            <button type="button" disabled={busy!==""} onClick={()=>{setCancelStep(true);trackSaasFunnel("cancel_save_view");}} className="min-h-11 rounded-xl border px-4 py-2 text-red-700 disabled:opacity-50">Cancel PayPal subscription</button>}
+          {cancelStep&&<div className="space-y-3 rounded-xl border border-border p-4">
+            <p><strong>Before you cancel:</strong> your campaigns and data stay on Free. Premium access continues through the paid period.</p>
+            <p className="text-muted-foreground">Campaign finished? Switch to Free, or pay $4.99 once for a single month later — no renewal.</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={busy!==""} onClick={cancel} className="min-h-11 rounded-xl border px-4 py-2 font-semibold text-red-700 disabled:opacity-50">{busy==="cancel"?"Canceling…":"Continue cancelling"}</button>
+              <button type="button" disabled={busy!==""} onClick={()=>setCancelStep(false)} className="min-h-11 rounded-xl border border-border px-4 py-2 font-semibold">Keep Premium</button>
+            </div>
+          </div>}
         </div>}
     </section>
 

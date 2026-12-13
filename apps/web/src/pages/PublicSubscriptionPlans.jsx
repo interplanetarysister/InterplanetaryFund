@@ -4,6 +4,7 @@ import { isNativeBundle } from "@/lib/nativeApi";
 import { authClient } from "@/api/auth";
 import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
 import { PLAN_NAMES, PREMIUM_TRIAL_COPY } from "@/lib/subscriptionEnrollment.mjs";
+import { trackSaasFunnel } from "@/lib/saasFunnel.mjs";
 
 function price(plan) {
   const value = plan?.amount_cents;
@@ -26,6 +27,7 @@ export default function PublicSubscriptionPlans() {
       .catch(() => { if (!cancelled) setSignedIn(false); });
     return () => { cancelled = true; };
   }, []);
+  useEffect(() => { trackSaasFunnel("plans_view"); }, []);
   useEffect(() => {
     const controller = new AbortController();
     setState({ phase: "loading", plans: [], error: "" });
@@ -47,7 +49,9 @@ export default function PublicSubscriptionPlans() {
     <CosmicEventBackground event="pulsar" />
     <header className="space-y-2">
       <h1 className="text-3xl font-bold">iFund plans</h1>
-      <p className="text-muted-foreground">No sign-in needed. Paid access starts after verified PayPal payment.</p>
+      <p className="text-muted-foreground">Start free. Premium is $4.99/month, $49.99/year, or $4.99 once for one month — no setup fee, cancel anytime. Paid access starts after verified PayPal payment.</p>
+      <div className="flex flex-wrap gap-2 pt-1"><Link className="inline-flex min-h-11 items-center rounded-lg bg-cyan-600 px-4 py-2 font-semibold text-white" to={signedIn?"/subscriptions":"/register?returnTo="+returnTo} onClick={()=>trackSaasFunnel("trial_cta_click")}>Start 24-hour free trial</Link><Link className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 py-2 font-semibold" to="/create">Create a free campaign</Link></div>
+      <p className="text-sm text-muted-foreground">No card for the trial. It never charges you — Premium only starts if you subscribe.</p>
       <details className="rounded-xl border border-border bg-card p-4 text-sm">
         <summary className="min-h-11 cursor-pointer font-semibold">24-hour free Premium trial — no card, no setup fee</summary>
         <p className="mt-2 text-muted-foreground">{PREMIUM_TRIAL_COPY}</p>
@@ -70,7 +74,7 @@ export default function PublicSubscriptionPlans() {
             <h2 className="text-xl font-semibold">{PLAN_NAMES[plan.tier] || "iFund plan"}</h2>
             <p className="text-sm capitalize text-muted-foreground">{plan.interval === "annual" ? "Annual" : plan.interval === "monthly" ? "Monthly" : "Billing interval unavailable"}</p>
             <p className="text-2xl font-bold">{price(plan)}<span className="text-sm font-normal text-muted-foreground">{plan.interval === "annual" ? "/year" : plan.interval === "monthly" ? "/month" : ""}</span></p>
-            {plan.tier==="basic"&&plan.interval==="annual"&&<p className="text-sm">Premium is <strong>$49.99/year</strong> — no setup fee. Cancel anytime.</p>}
+            {plan.tier==="basic"&&plan.interval==="annual"&&<p className="text-sm"><strong>Save $9.89 a year</strong> vs monthly — about 2 months free. No setup fee. Cancel anytime.</p>}
             <p className="text-sm">{available ? "PayPal billing verified for enrollment" : "Enrollment unavailable — provider verification pending"}</p>
             {plan.tier==="basic"&&<ul className="space-y-1 text-sm">
               <li><strong>50 AI creations a month</strong> — AI writing, artwork and image improvements share one allowance, {plan.interval==="annual" ? "renewed monthly through your paid year" : "renewed with each verified monthly payment"}. Unused credits do not roll over.</li>
@@ -84,6 +88,14 @@ export default function PublicSubscriptionPlans() {
           </article>;
         })}
       </section>)}
+    <section aria-label="Free compared with Premium" className="grid gap-4 sm:grid-cols-2">
+      <article className="rounded-xl border border-border bg-card p-5"><h2 className="text-lg font-semibold">Free</h2><ul className="mt-2 space-y-1 text-sm"><li>Create and publish a campaign</li><li>15 AI creations every 7 days</li><li>Manual writing, editing and sharing tools</li></ul></article>
+      <article className="rounded-xl border border-cyan-500/40 bg-card p-5"><h2 className="text-lg font-semibold">Premium</h2><ul className="mt-2 space-y-1 text-sm"><li>50 AI creations a month</li><li>Unlimited agent questions</li><li>Agent auto-posting for subscribers</li><li>Optional campaign email +$1/month</li></ul></article>
+    </section>
+    <section aria-label="Plan questions" className="space-y-2">
+      {[["What happens after the trial?","Nothing is charged. You keep Free access and your campaigns; subscribe only if you want Premium to continue."],["Can I cancel anytime?","Yes, online in Subscriptions. Access continues through the paid period."],["Are there other fees?","No setup fee. A 7% platform fee is deducted once at an authorized campaign withdrawal (minimum $10). Optional platform support is unchecked by default."],["Pay once instead?","Yes — $4.99 once gives one month of Premium with no automatic renewal."]].map(([q,a])=><details key={q} className="rounded-xl border border-border bg-card p-4 text-sm"><summary className="min-h-11 cursor-pointer font-semibold">{q}</summary><p className="mt-2 text-muted-foreground">{a}</p></details>)}
+      <p className="text-sm"><Link className="underline" to="/help">More in Help</Link></p>
+    </section>
     <p className="text-sm text-muted-foreground">New to iFund? <Link className="underline" to={"/register?returnTo=" + returnTo}>Create an account</Link>. Existing members can <Link className="underline" to="/subscriptions">manage their subscriptions</Link>.</p>
   </main>;
 }
