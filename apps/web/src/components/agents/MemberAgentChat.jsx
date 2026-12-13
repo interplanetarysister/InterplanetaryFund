@@ -9,6 +9,7 @@ import { canAskAgentWithSavedPermission } from "@/lib/agentAdvisoryPermission.mj
 import AIPermissionPreferences from "@/components/permissions/AIPermissionPreferences";
 import AgentConsultationTrail from "@/components/agents/AgentConsultationTrail";
 import AgentDispatchCard from "@/components/agents/AgentDispatchCard";
+import AgentActionReceiptCard from "@/components/agents/AgentActionReceiptCard";
 import GoalKnowledgeCard from "@/components/agents/GoalKnowledgeCard";
 import { AGENT_IDENTITIES, AgentIdentityIcon } from "@/components/agents/AgentIdentityIcon";
 import { agentLiveState, fetchAgentServiceStatus, AGENT_LIVE_LABELS } from "@/lib/agentRoster.mjs";
@@ -154,7 +155,7 @@ export default function MemberAgentChat({ user, agent }) {
         ...previous,
         [requestAgent]:[...(previous[requestAgent] || []),{
           id:crypto.randomUUID(),kind:"answer",agent:result.agent,
-          text:result.answer,consultations:result.consultations,dispatch:result.dispatch,goalKnowledge:result.goal_knowledge
+          text:result.answer,consultations:result.consultations,dispatch:result.dispatch,goalKnowledge:result.goal_knowledge,action:result.action
         }]
       }));
     } catch (cause) {
@@ -213,6 +214,7 @@ export default function MemberAgentChat({ user, agent }) {
         {message.kind==="answer"&&<AgentConsultationTrail consultations={message.consultations}/>}
         {message.kind==="answer"&&<AgentDispatchCard dispatch={message.dispatch}/>}
         {message.kind==="answer"&&<GoalKnowledgeCard goalKnowledge={message.goalKnowledge}/>}
+        {message.kind==="answer"&&<AgentActionReceiptCard action={message.action}/>}
       </article>)}
       {busy&&<p role="status" className="text-sm text-muted-foreground">Your agent is preparing a response…</p>}
     </div>

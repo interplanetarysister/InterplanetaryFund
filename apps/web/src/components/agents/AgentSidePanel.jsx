@@ -10,6 +10,7 @@ import { AGENT_IDENTITIES, AgentIdentityIcon } from "@/components/agents/AgentId
 import { makeRecognition, speakAgent, stopSpeaking, canSpeak } from "@/lib/agentSpeech.mjs";
 import AgentConsultationTrail from "@/components/agents/AgentConsultationTrail";
 import AgentDispatchCard from "@/components/agents/AgentDispatchCard";
+import AgentActionReceiptCard from "@/components/agents/AgentActionReceiptCard";
 import GoalKnowledgeCard from "@/components/agents/GoalKnowledgeCard";
 
 import { CHAT_AGENT_IDS, agentLiveState, fetchAgentServiceStatus, AGENT_LIVE_LABELS } from "@/lib/agentRoster.mjs";
@@ -239,7 +240,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
     try {
       const response = await askIFundAgent(authClient(), { question: text, agent: identity, ownerId: user.id, signal: controller.signal });
       if (!controller.signal.aborted) {
-        setMessages(items => [...items, { agent: response.agent, kind: "answer", text: response.answer, consultations:response.consultations, dispatch:response.dispatch, goalKnowledge:response.goal_knowledge }]);
+        setMessages(items => [...items, { agent: response.agent, kind: "answer", text: response.answer, consultations:response.consultations, dispatch:response.dispatch, goalKnowledge:response.goal_knowledge, action:response.action }]);
         if (voiceEnabled && speakAgent(response.answer, response.agent, {onEnd: () => setSpeaking(false)})) setSpeaking(true);
       }
     } catch (cause) {
@@ -283,6 +284,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
         {message.kind==="answer" && <AgentDispatchCard dispatch={message.dispatch}/>}
         {message.kind==="answer" && <GoalKnowledgeCard goalKnowledge={message.goalKnowledge}/>}
         <p className="whitespace-pre-wrap break-words">{message.text}</p>
+        {message.kind==="answer" && <AgentActionReceiptCard action={message.action}/>}
       </div>)}
       {busy && <p role="status" className="text-sm text-slate-400">Checking your question…</p>}
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}

@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { routeTeamQuestion, validateTeamAnswer } from "../worker/agents/teamQuestion.js";
-import { detectAgentAction, limitParagraphs, countParagraphs } from "../worker/agents/agentActions.js";
+import { detectAgentAction, limitParagraphs, countParagraphs, isAdviceQuestion, isStoryGenerationRequest, isVerbatimEcho, stripFalseActionClaims, campaignLink } from "../worker/agents/agentActions.js";
 import { assessAgentAction } from "../worker/agents/agentActionPolicy.mjs";
 
 const UID = "11111111-1111-4111-8111-111111111111";
@@ -168,4 +168,132 @@ test("action policy allows owner-scoped work, still denies money movement", () =
   assert.equal(assessAgentAction("create_owner_campaign", {}).allowed, false);
   assert.equal(assessAgentAction("withdraw_funds", proof).allowed, false);
   assert.equal(assessAgentAction("run_live_payment", proof).allowed, false);
+});
+
+// --- Live-verification flaw regressions (2026-12-13) ---------------------
+
+test("flaw 1: create-campaign receipt includes the campaign link", async () => {
+  const { fetcher } = backend();
+  const res = await routeTeamQuestion(
+    request("Create a campaign for Maya's wheelchair van, goal $5,000"), env, fetcher);
+  const body = await res.json();
+  assert.equal(body.action.campaign_path, `/workspace/campaign/${CAMP}`);
+  assert.equal(body.action.campaign_url,
+    `https://interplanetaryfund.com/workspace/campaign/${CAMP}`);
+  assert.ok(body.answer.includes(body.action.campaign_url), body.answer);
+  assert.ok(countParagraphs(body.answer) <= 2);
+  // Published campaigns link to the public page instead.
+  assert.equal(campaignLink(CAMP, "active").campaign_path, `/campaign/${CAMP}`);
+  const pub = backend({ campaigns: [ownCampaign] });
+  const pubBody = await (await routeTeamQuestion(
+    request("Publish my campaign"), env, pub.fetcher)).json();
+  assert.equal(pubBody.action.campaign_url,
+    `https://interplanetaryfund.com/campaign/${CAMP}`);
+  assert.ok(pubBody.answer.includes(pubBody.action.campaign_url), pubBody.answer);
+});
+
+test("flaw 2: summary/story are authored, never the request echoed back", async () => {
+  const brief = "Create a campaign for Maya's wheelchair van for medical trips, goal $5,000";
+  // Model echoes the request verbatim in every field.
+  const echoEnv = { ...env, AI: { run: async () => ({ response: JSON.stringify({
+    title: brief, summary: brief, story: brief }) }) } };
+  const echo = backend();
+  const echoBody = await (await routeTeamQuestion(request(brief), echoEnv, echo.fetcher)).json();
+  assert.equal(echoBody.actions_performed, true);
+  const echoInsert = echo.calls.find(([url, method]) =>
+    url.includes("/ifund_campaigns?") && method === "POST")[2];
+  for (const field of ["title", "summary", "story"]) {
+    assert.notEqual(echoInsert[field], brief, field);
+    assert.equal(isVerbatimEcho(echoInsert[field], brief), false, field);
+    assert.ok(!echoInsert[field].includes("Create a campaign"), field);
+  }
+  assert.match(echoInsert.summary, /raising support for Maya's wheelchair van/);
+  assert.ok(countParagraphs(echoInsert.story) >= 3, echoInsert.story);
+  assert.match(echoInsert.story, /Thank you for reading/);
+
+  // Generation unavailable entirely: authored fallback still saves prose.
+  const downEnv = { ...env, AI: { run: async () => { throw Error("ai_down"); } } };
+  const down = backend();
+  const downBody = await (await routeTeamQuestion(request(brief), downEnv, down.fetcher)).json();
+  assert.equal(downBody.actions_performed, true);
+  const downInsert = down.calls.find(([url, method]) =>
+    url.includes("/ifund_campaigns?") && method === "POST")[2];
+  assert.equal(isVerbatimEcho(downInsert.summary, brief), false);
+  assert.equal(isVerbatimEcho(downInsert.story, brief), false);
+  assert.match(downInsert.summary, /\$5,000/);
+});
+
+test("flaw 2: summary/story updates reject echoing generation", async () => {
+  const brief = "Rewrite my campaign summary about Maya needing a wheelchair van for medical trips";
+  const echoEnv = { ...env, AI: { run: async () => ({ response: brief }) } };
+  const upd = backend({ campaigns: [ownCampaign] });
+  const body = await (await routeTeamQuestion(request(brief), echoEnv, upd.fetcher)).json();
+  assert.equal(body.actions_performed, true);
+  const patch = upd.calls.find(([url, method]) =>
+    url.includes("/ifund_campaigns?") && method === "PATCH")[2];
+  assert.equal(isVerbatimEcho(patch.summary, brief), false);
+  assert.ok(!patch.summary.includes("Rewrite my campaign"), patch.summary);
+
+  const storyBrief = "Write a story for my campaign about Maya needing a wheelchair van";
+  const storyEchoEnv = { ...env, AI: { run: async () => ({ response: storyBrief }) } };
+  const story = backend({ campaigns: [ownCampaign] });
+  const storyBody = await (await routeTeamQuestion(
+    request(storyBrief), storyEchoEnv, story.fetcher)).json();
+  assert.equal(storyBody.actions_performed, true);
+  const storyPatch = story.calls.find(([url, method]) =>
+    url.includes("/ifund_campaigns?") && method === "PATCH")[2];
+  assert.equal(isVerbatimEcho(storyPatch.story, storyBrief), false);
+  assert.ok(countParagraphs(storyPatch.story) >= 3, storyPatch.story);
+});
+
+test("flaw 3: advice questions are advice, never executed changes", () => {
+  for (const q of [
+    "What title should I use for my campaign?",
+    "Should I update my campaign title to \"Help Maya\"?",
+    "Can you suggest a better title for my campaign?",
+    "I need advice on updating my campaign title to \"Help Maya\"",
+    "What do you think about changing my campaign summary?",
+    "How do I write a good campaign story?",
+    "Would a shorter summary help my campaign?",
+  ]) {
+    assert.equal(isAdviceQuestion(q), true, q);
+    assert.equal(detectAgentAction(q), null, q);
+  }
+  // Explicit do-this requests still execute.
+  assert.equal(detectAgentAction("Update my campaign title to \"Help Maya\"").kind, "update_campaign");
+  assert.equal(detectAgentAction("Can you create a campaign for Maya's van?").kind, "create_campaign");
+  assert.equal(isStoryGenerationRequest("How do I write a good story?"), false);
+  assert.equal(isStoryGenerationRequest("Write a story for my campaign"), true);
+});
+
+test("flaw 3: false action claims are stripped and replies stay within 2 paragraphs", async () => {
+  const invented = "I updated your title to \"Help Maya Get a Van\" for your wheelchair fundraiser.\n" +
+    "A clear title names who it helps and what they need.\n" +
+    "Keep it short enough to read at a glance.";
+  const stripped = stripFalseActionClaims(invented);
+  assert.ok(!/I updated your title/.test(stripped), stripped);
+  assert.match(stripped, /A clear title names/);
+  const validated = validateTeamAnswer({ response: invented }, "story");
+  assert.equal(validated.actions_performed, false);
+  assert.ok(!/I updated/.test(validated.answer), validated.answer);
+  assert.ok(countParagraphs(validated.answer) <= 2, validated.answer);
+  // Single-newline line breaks count as visible paragraphs.
+  assert.ok(countParagraphs(limitParagraphs("One.\nTwo.\nThree.")) <= 2);
+
+  // End to end: an advice question whose model reply invents an update
+  // and runs to 3 paragraphs comes back as capped advice, no writes.
+  const lyingEnv = { ...env, AI: { run: async () => ({ response:
+    "I updated your title to \"Help Maya\" based on your van campaign.\n\n" +
+    "A strong title is specific and warm.\n\nKeep it under eight words." }) } };
+  const { fetcher, calls } = backend({ campaigns: [ownCampaign] });
+  const res = await routeTeamQuestion(
+    request("What title should I use for my campaign?", { agent: "story" }),
+    lyingEnv, fetcher);
+  const body = await res.json();
+  assert.equal(res.status, 200);
+  assert.equal(body.actions_performed, false);
+  assert.ok(!/I updated your title/.test(body.answer), body.answer);
+  assert.ok(countParagraphs(body.answer) <= 2, body.answer);
+  assert.equal(calls.some(([url, method]) =>
+    url.includes("ifund_campaigns") && method !== "GET"), false);
 });
