@@ -35,8 +35,12 @@ async function fixture() {
   `);
   await db.exec(readFileSync(new URL("../supabase/migrations/20261213010000_ifund_planets.sql", import.meta.url), "utf8"));
   await db.exec(readFileSync(new URL("../supabase/migrations/20261213040000_ifund_planet_purchase_ledger.sql", import.meta.url), "utf8"));
-  // Supabase default privileges the purchase RPCs rely on as invoker.
-  await db.exec("grant usage on schema auth to service_role; grant select on auth.users, public.ifund_profiles to service_role");
+  await db.exec(readFileSync(new URL("../supabase/migrations/20261213160000_ifund_checkout_auth_users_column_grant.sql", import.meta.url), "utf8"));
+  // Mirror production privileges exactly: service_role has auth schema usage
+  // and profiles select, but NO broad select on auth.users. The column grant
+  // migration above is the only auth.users access; a broad grant here masked
+  // the live 42501 that broke planet checkout order creation on 2026-12-13.
+  await db.exec("grant usage on schema auth to service_role; grant select on public.ifund_profiles to service_role");
   await db.query("insert into auth.users values($1),($2)", [giver, creator]);
   await db.query("insert into public.ifund_profiles(id,display_name,handle) values($1,'Giver','giver'),($2,'Creator','creator')", [giver, creator]);
   await db.query("insert into public.ifund_posts values($1,$2)", [post, creator]);
@@ -292,5 +296,28 @@ test("client roles cannot call purchase RPCs; owner reads only own purchases", a
     await as(db, null, "anon");
     await assert.rejects(db.query("select * from public.ifund_planet_purchases"),
       /permission denied/);
+  } finally { await db.close(); }
+});
+
+test("begin works as service_role with only the auth.users column grant", async () => {
+  const db = await fixture(); try {
+    // Production shape: no broad auth.users select for service_role...
+    const priv = (await db.query(
+      `select has_table_privilege('service_role','auth.users','select') broad,
+              has_column_privilege('service_role','auth.users','id','select') id_col,
+              has_column_privilege('service_role','auth.users','email_confirmed_at','select') conf_col,
+              has_column_privilege('service_role','auth.users','is_anonymous','select') anon_col`)).rows[0];
+    assert.equal(priv.broad, false);
+    assert.equal(priv.id_col, true);
+    assert.equal(priv.conf_col, true);
+    assert.equal(priv.anon_col, true);
+    // ...yet the invoker begin RPC can verify the buyer and open a purchase.
+    await asService(db);
+    const claim = (await db.query(
+      "select public.ifund_planet_purchase_begin($1,'planet-req-grant-01',$2,'paypal',5,64) r",
+      [giver, tokenHash])).rows[0].r;
+    assert.equal(claim.ok, true);
+    assert.equal(claim.status, "initiated");
+    assert.equal(claim.amount_cents, 500);
   } finally { await db.close(); }
 });
