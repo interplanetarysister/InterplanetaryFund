@@ -2,14 +2,13 @@
   "source_ref": "interplanetarysister/interplanetary-fund2@fb2afc64d72194c51c552bc7b5260a479d7566eb",
   "implementation_ref": "interplanetarysister/InterplanetaryFund@d4caa4b",
   "rule": "Owner authorized tested Story production activation, then beginning Strategy. Preserve explicit source-parity limits and never claim missing functionality is complete.",
-  "current_agent": "story_agent",
+  "current_agent": null,
   "agents": [
     {
       "order": 1,
       "id": "story_agent",
       "source": "base44/agents/story_agent.jsonc",
       "sha256": "1436b2557ba1b88dc9c7c7dffc3e4e2312d033af2b45aed8f974df5ab67e6f10",
-      "status": "in_progress",
       "tools": [
         "Campaign",
         "getWritingResearchBrief",
@@ -27,19 +26,22 @@
         "bounded schema-mode inference smoke on confirmed free plan"
       ],
       "remaining_gates": [
-        "full source member chat and specialist tool parity",
-        "historical memory/skill migration",
-        "live two-owner runtime acceptance",
-        "production activation and live endpoint/identity acceptance"
+        "hosted-fallback merge+deploy (separate PR after 2026-12-13 owner go-ahead; not live until merged+deployed+verified)",
+        "full source member chat/specialist tool parity",
+        "historical memory/skill migration"
       ],
-      "migration_version": "20261104043420"
+      "migration_version": "20261104043420",
+      "status_20261103_04": "in_progress",
+      "status": "live_verified",
+      "source_state": "Source-integrated on main; hosted-fallback provider layer implemented locally (cc0d4834+5481fbed), not merged, not live",
+      "test_evidence": "Live-verified signed-in 2026-12-02 + re-checks; hosted-fallback targeted tests 159/159, root 1582/1583 (sole failure pre-existing unrelated)",
+      "live_verification": "Live and verified (titles/summaries/story/image direction; autosave fixes deployed+verified 2026-12-03)"
     },
     {
       "order": 2,
       "id": "strategy_agent",
       "source": "base44/agents/strategy_agent.jsonc",
       "sha256": "acb83a017c3a9eda46997a0853e7b3d32b209d0b2c3df4facb75e5dae2523056",
-      "status": "blocked_by_previous_agent",
       "tools": [
         "Campaign",
         "Recommendation",
@@ -49,14 +51,22 @@
         "manageAgentContentDraft",
         "routeAgentTask"
       ],
-      "allow_anonymous_access": false
+      "allow_anonymous_access": false,
+      "status_20261103_04": "blocked_by_previous_agent",
+      "status": "enabled_live_flag_inference_unverified",
+      "source_state": "Source-integrated (worker/agents/strategy.js); hosted-fallback route implemented locally, not merged",
+      "test_evidence": "strategy-agent + strategy-agent-db tests green (Phase 1 matrix); hosted-fallback targeted 159/159",
+      "live_verification": "Strategy workspace flag enabled live 2026-12-13 (401 not 503 unauthenticated); inference round trip not yet live-verified",
+      "remaining_gates": [
+        "signed-in Strategy inference round trip",
+        "hosted-fallback merge+deploy"
+      ]
     },
     {
       "order": 3,
       "id": "growth_agent",
       "source": "base44/agents/growth_agent.jsonc",
       "sha256": "0757986693590bd4b467406139987101efcc225a7cf59a8fa895af08e9da09c4",
-      "status": "blocked_by_previous_agent",
       "tools": [
         "Campaign",
         "Donation",
@@ -66,14 +76,22 @@
         "manageAgentContentDraft",
         "routeAgentTask"
       ],
-      "allow_anonymous_access": false
+      "allow_anonymous_access": false,
+      "status_20261103_04": "blocked_by_previous_agent",
+      "status": "enabled_live_flag_execution_unverified",
+      "source_state": "Source-integrated (worker/agents/growth.js); hosted-fallback via weeklyAgentResearch/ops routes implemented locally, not merged",
+      "test_evidence": "growth-agent-db tests green (Phase 1 matrix)",
+      "live_verification": "Growth workspace flag enabled live 2026-12-13 (401 not 503); Growth AI execution not yet live-verified",
+      "remaining_gates": [
+        "Growth AI execution verification when standalone rollout planned",
+        "hosted-fallback merge+deploy"
+      ]
     },
     {
       "order": 4,
       "id": "communications_agent",
       "source": "base44/agents/communications_agent.jsonc",
       "sha256": "37097ccd666016fa5d1b102a1cd82ed85837b17e639b1b941ffd72d7cac9012b",
-      "status": "blocked_by_previous_agent",
       "tools": [
         "Campaign",
         "Message",
@@ -83,14 +101,22 @@
         "manageAgentContentDraft",
         "routeAgentTask"
       ],
-      "allow_anonymous_access": false
+      "allow_anonymous_access": false,
+      "status_20261103_04": "blocked_by_previous_agent",
+      "status": "source_integrated_provider_sending_gated",
+      "source_state": "Source-integrated (worker/agents/communications.js); hosted-fallback communications route implemented locally, not merged",
+      "test_evidence": "communications-agent + communications-agent-db tests green (Phase 1 matrix)",
+      "live_verification": "Owner-approved sends only; provider-specific sending disabled by design; no 2026-12-13 live flag evidence recorded",
+      "remaining_gates": [
+        "provider-gated sending verification (sandbox)",
+        "hosted-fallback merge+deploy"
+      ]
     },
     {
       "order": 5,
       "id": "managed_connection_agent",
       "source": "base44/agents/managed_connection_agent.jsonc",
       "sha256": "a55aeaf89a1faa08940eaf0314f43c2452361bd2b321f236dbb255cdf1f0badc",
-      "status": "blocked_by_previous_agent",
       "tools": [
         "requestManagedConnectionAction",
         "listConnections",
@@ -101,14 +127,21 @@
         "getVerifiedIFundIntegrationContext",
         "discoverConnectionMethods"
       ],
-      "allow_anonymous_access": false
+      "allow_anonymous_access": false,
+      "status_20261103_04": "blocked_by_previous_agent",
+      "status": "enabled_live_flag_provider_acceptance_pending",
+      "source_state": "Source-integrated (worker/agents/managedConnections.js), Link workspace",
+      "test_evidence": "connections-security, provider-connection-lifecycle, managed-connections-db tests green (Phase 1 matrix)",
+      "live_verification": "Connections flag enabled live 2026-12-13 (401 not 503); provider-verified OAuth refresh acceptance still pending",
+      "remaining_gates": [
+        "per-provider OAuth round trips (connect/consent/disconnect/reconnect)"
+      ]
     },
     {
       "order": 6,
       "id": "connection_discovery_agent",
       "source": "base44/agents/connection_discovery_agent.jsonc",
       "sha256": "91bf743522f36e43d8bbb33758459a29be9451f2eb290a16fe9a75aaa2ad572d",
-      "status": "blocked_by_previous_agent",
       "tools": [
         "FundraisingProviderCapability",
         "PlatformConnection",
@@ -119,14 +152,21 @@
         "getAgentAccountContext",
         "routeAgentTask"
       ],
-      "allow_anonymous_access": false
+      "allow_anonymous_access": false,
+      "status_20261103_04": "blocked_by_previous_agent",
+      "status": "consolidated_into_link",
+      "source_state": "Discover consolidated into Link workspace (owner directive 2026-11-26); identity/audit records preserved",
+      "test_evidence": "Discovery source tests green (Phase 1 matrix)",
+      "live_verification": "Covered by Connections flag enabled live 2026-12-13; standalone discovery not offered",
+      "remaining_gates": [
+        "provider permission verification"
+      ]
     },
     {
       "order": 7,
       "id": "outreach_agent",
       "source": "base44/agents/outreach_agent.jsonc",
       "sha256": "f6c60968fcf1771ea2ad64265469364cb82de33fabbbdb6c5665e8c8162b1caa",
-      "status": "blocked_by_previous_agent",
       "tools": [
         "Campaign",
         "Recommendation",
@@ -139,14 +179,21 @@
         "manageAgentContentDraft",
         "routeAgentTask"
       ],
-      "allow_anonymous_access": false
+      "allow_anonymous_access": false,
+      "status_20261103_04": "blocked_by_previous_agent",
+      "status": "source_integrated_unverified_live",
+      "source_state": "Source-integrated; free local matching; autonomous outreach disabled by design",
+      "test_evidence": "official-outreach/institution source tests green (Phase 1 matrix)",
+      "live_verification": "No 2026-12-13 live verification recorded; activation sweep (auto-posting etc.) owned by another chat \u2014 do not duplicate",
+      "remaining_gates": [
+        "outreach execution/provider permits/privacy screening (by design, owner-gated)"
+      ]
     },
     {
       "order": 8,
       "id": "finance_agent",
       "source": "base44/agents/finance_agent.jsonc",
       "sha256": "a298ff7136566786af2d78d80dff6e8f6561af0982bac0adee2fd5dea9d66c43",
-      "status": "blocked_by_previous_agent",
       "tools": [
         "Campaign",
         "Donation",
@@ -155,14 +202,21 @@
         "getAgentAccountContext",
         "routeAgentTask"
       ],
-      "allow_anonymous_access": false
+      "allow_anonymous_access": false,
+      "status_20261103_04": "blocked_by_previous_agent",
+      "status": "source_integrated_read_only",
+      "source_state": "Source-integrated (Orbit finance view), read-only; agent-initiated financial action not enabled",
+      "test_evidence": "verified-finance-views-contract, orbit-withdrawal-estimator, finance DB tests green (Phase 1 matrix)",
+      "live_verification": "No 2026-12-13 live verification recorded",
+      "remaining_gates": [
+        "none in scope; financial action remains disabled"
+      ]
     },
     {
       "order": 9,
       "id": "chief_of_staff",
       "source": "base44/agents/chief_of_staff.jsonc",
       "sha256": "eccac6ca3b31066d0c5817550834bd6a092348bb170e87d66459c993d1fda313",
-      "status": "blocked_by_previous_agent",
       "tools": [
         "Campaign",
         "Donation",
@@ -181,19 +235,35 @@
         "getVerifiedIFundIntegrationContext",
         "discoverConnectionMethods"
       ],
-      "allow_anonymous_access": false
+      "allow_anonymous_access": false,
+      "status_20261103_04": "blocked_by_previous_agent",
+      "status": "source_integrated_team_context_on",
+      "source_state": "Source-integrated (Nexus ops room/team question/orchestration); hosted-fallback teamQuestion+opsAutonomy+missions/plan routes implemented locally, not merged",
+      "test_evidence": "ifund-agent-operations, ifund-agent-team-questions, workforce tests green (Phase 1 matrix)",
+      "live_verification": "Team context evidently on 2026-12-13 (87 team events, latest Dec 12; PR #471); ops-room live E2E acceptance still pending",
+      "remaining_gates": [
+        "signed-in ops-room advisory acceptance",
+        "hosted-fallback merge+deploy"
+      ]
     },
     {
       "order": 10,
       "id": "admin_builder_agent",
       "source": "base44/agents/admin_builder_agent.jsonc",
       "sha256": "ee89e011d44802b4c5b0fed98f024338a11a5829ce5f4a121822b95e5203c713",
-      "status": "blocked_by_previous_agent",
       "tools": [
         "managePlatformIncidents",
         "manageAdminBuilderWork"
       ],
-      "allow_anonymous_access": false
+      "allow_anonymous_access": false,
+      "status_20261103_04": "blocked_by_previous_agent",
+      "status": "source_integrated_unverified_live",
+      "source_state": "Non-selectable/admin-only position contract preserved",
+      "test_evidence": "Position-contract parity tests (Phase 1 matrix)",
+      "live_verification": "No 2026-12-13 live verification recorded",
+      "remaining_gates": [
+        "admin acceptance unverified"
+      ]
     }
   ],
   "workflows": [
@@ -1186,5 +1256,27 @@
       "existing_campaign_publish": "saves reviewed copy and active status atomically",
       "codex_builder": "separate blocked connection; no paid API fallback"
     }
+  },
+  "reconciliation_20261213": {
+    "date": "2026-12-13",
+    "prepared_from": "local checkout ~/workspace/ifund_llm_provider @ 5481fbed (base main 5abf9b2d); reconciled onto main d19ad84 after owner go-ahead 2026-12-13 (PR #479/#480/#481 did not modify this file or the integration matrix)",
+    "status": "reconciled_onto_main_d19ad84_20261213",
+    "owner_decision": "2026-12-13 hosted-only: no self-hosting agents; Cloudflare Workers AI + ExecutiveAgent Worker + Supabase; self-hosted/Codex/on-device tracks parked",
+    "sequential_sequence": "superseded \u2014 agents no longer blocked_by_previous_agent; per-agent status fields above are current as of 2026-12-13",
+    "ifund_main_history": "dbc5c9ed (Dec 12) -> 22236b3e (PR #477) -> 5abf9b2d (PR #478) -> b671f4ce (PR #479/#480) -> d19ad84 (PR #481)",
+    "hosted_fallback": {
+      "state": "implemented_locally_verified_not_merged_not_live",
+      "commits": [
+        "cc0d4834",
+        "5481fbed"
+      ],
+      "base": "5abf9b2d",
+      "scope": "runTextModel hosted fallback Story + 7 routes (strategy, teamQuestion, communications, opsAutonomy, missions/plan, studioRoutes, weeklyAgentResearch); workforce service_binding/local -> workers_ai; policy-expired -> legacy hosted",
+      "tests": "targeted 159/159; root 1582/1583 (sole failure media-collapsible-visualizer TAB_ACCENTS pre-existing); web suite + build not completed",
+      "push_blocker": "at preparation main had moved to b671f4ce and fetching tripped an execution-risk notice; owner go-ahead granted 2026-12-13; hosted-fallback push/merge/deploy tracked as separate work - do not claim live until merged+deployed+verified"
+    },
+    "workforce_live": "single workers_ai implementation selected live; no self-hosted rows",
+    "free_plan": "free_plan_verified_until expired 2026-11-11; extension blocked (Cloudflare token lacks billing scope, 403); needs owner dashboard confirmation or billing-scoped reconnect",
+    "history_note": "original Nov 3-4 statuses preserved per agent as status_20261103_04; workflows and collective_network sections retained unchanged as history (their pending/disabled claims are historical, not current)"
   }
 }
