@@ -50,3 +50,44 @@ The live website's unrelated functions and payment integrations were not redeplo
 - A backend policy enforces `enabled=true`, `allow_paid_requests=false`, and `budget_usd=0` for the optional OpenAI API path. The Cloudflare Workers AI daily free allocation is separate and account-wide; the Cloudflare billing subscription API returned HTTP 403, so external account billing settings were not verified. No new paid vendor/service was provisioned.
 - The first complete research-to-Supabase receipt is proven; a full nine-agent successful weekly training, independent baseline/candidate outcome regression, Browserbase/Trigger.dev integration, and autonomous agent production improvement are **NOT YET verified**. Do not interpret model-generated skill suggestions as model retraining or guaranteed user success.
 - All current SQL migrations, Edge Function code, Cloudflare Worker code/config, and runtime checkpoints are version-controlled in `interplanetarysister/InterplanetaryFund` on `main`; production website and payments were not redeployed.
+
+## Verified production checkpoint — December 13, 2026 (deploy all training)
+
+Live was fuller than repo everywhere; repo has been reconciled to live (this PR)
+and the one broken stage was fixed and redeployed.
+
+- Supabase Edge Function `ifund-weekly-agent-training` was at **version 21**
+  (deployed 2026-11-23, 216 lines: optimized parallel nine-agent cycle,
+  role research briefs, plan handoffs, peer-review stage) while repo held the
+  older 132-line source and this doc still said version 8. The deployed source
+  was recovered from the bundle sourcemap, committed to repo, and redeployed
+  unchanged as **version 22** on 2026-12-13; the v22 bundle source is
+  byte-identical to v21.
+- Cloudflare Worker `ifund-training-research` (modified 2026-11-25) was also
+  fuller than repo: per-role research/interpretation/growth criteria,
+  next-week plan intake (`/plans`), authenticated manual `/run`, three agents
+  in parallel per tick, deterministic evidence metadata instead of the Gemma
+  critic. Its live cron is `0,15,30,45 10-12 * * SUN` (repo wrangler said
+  `*/5 10-13 * * SUN`; aligned). Worker `ifund-training-peer` (2026-11-23,
+  `PEER_EXECUTION_MODE=free_allocation_capped`, 3 free inference/day) was not
+  in repo at all; source + wrangler config now committed.
+- **Breakage found:** the 2026-12-06 and 2026-12-13 cycles produced zero
+  completed research. Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`)
+  now returns `summary` as an array, failing the strict string schema check
+  ("Unexpected response schema" on every attempt), and the 9/day inference
+  safety cap was consumed by the first three agents' retries, starving the
+  remaining six. Fix deployed 2026-12-13: tolerant normalization of
+  summary/title/instruction (array/object → text), `proposals` alias, and cap
+  raised to 24/day (9 agents × 2 attempts + margin, still inside the free
+  Workers AI allocation). Peer review parser got the same array normalization.
+- Database: 13 `ifund_training` tables and 15 RPCs (optimized/peer/briefs)
+  existed only in production. Migration
+  `20261213220000_ifund_training_live_reconciliation.sql` records their live
+  definitions verbatim (additive/idempotent; also enables RLS on those tables
+  to match the rest of the schema).
+- Live policy unchanged: `enabled=true`, `allow_paid_requests=false`,
+  `budget_usd=0`, free Cloudflare peer allowed. Supabase crons:
+  `ifund-training-weekly-start` Sun 10:00 UTC and `ifund-training-worker`
+  hourly (this doc previously said ingestion was every 5 minutes; live is
+  hourly). Candidates remain quarantined pending review; no automatic
+  production-prompt rewrite and no payout/publish flags were touched.
