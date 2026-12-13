@@ -412,6 +412,163 @@ Deno.serve(async req=>{
       }
       return fail("Unknown non-recurring Premium operation",400);
     }
+    // Planet purchases: fixed packs of points at $1 each, no cash value.
+    // Unlike donations/Premium there is NO fee cover: the member pays exactly
+    // planets*100, processing_fee_cents is always 0, and IFund absorbs the
+    // provider fee (computed_fee_cents is recorded at begin, the actual
+    // provider fee at finalize). Only signed Worker messages reach here.
+    if(body.op?.startsWith("planet_purchase_")){
+      // Emergency pause blocks only NEW purchases (begin/bind) and reports
+      // not-ready; existing paid receipts, refunds and reversals must remain
+      // reconcilable so credited planets are never stranded.
+      if(["planet_purchase_begin","planet_purchase_bind"].includes(body.op)
+        &&Deno.env.get("IFUND_PLANET_PURCHASE_ENABLED")==="false")
+        return fail("Planet purchases are not activated",503);
+      const p=body.data||{};
+      const packs=[5,10,25,50];
+      const project=row=>({
+        id:row.id,member_id:row.member_id,paypal_order_id:row.paypal_order_id,
+        paypal_capture_id:row.paypal_capture_id,custom_id:row.custom_id,
+        checkout_token_hash:row.checkout_token_hash,payment_channel:row.payment_channel,
+        status:row.status,planets:row.planets,unit_amount_cents:100,
+        amount_cents:row.amount_cents??row.planets*100,
+        processing_fee_cents:row.processing_fee_cents??0,
+        computed_fee_cents:row.computed_fee_cents??null,
+        provider_fee_cents:row.provider_fee_cents??null,
+        absorbed_fee_cents:row.absorbed_fee_cents??null,
+        total_cents:row.total_cents??row.planets*100,
+        currency:row.currency,environment:row.environment,
+        provider_merchant_id:row.provider_merchant_id??null,
+        captured_at:row.captured_at,created_at:row.created_at
+      });
+      if(body.op==="planet_purchase_test_eligible"){
+        try{
+          const owner=await resolveVerifiedSuperAdmin(p.member_access_token);
+          const allowed=await db("rpc/ifund_planet_purchase_test_eligible","POST",{p_member_id:owner});
+          return Response.json({ok:true,eligible:allowed===true});
+        }catch(_){return Response.json({ok:true,eligible:false})}
+      }
+      if(body.op==="planet_purchase_readiness"){
+        if(Deno.env.get("IFUND_PLANET_PURCHASE_ENABLED")==="false")
+          return Response.json({ok:true,enabled:false,version:1});
+        const ready=await db("rpc/ifund_planet_purchase_readiness","POST",{});
+        return Response.json({ok:true,enabled:ready?.enabled===true&&ready?.version===1,version:1});
+      }
+      if(body.op==="planet_purchase_begin"){
+        const owner=await resolveVerifiedDonor(p.member_access_token);
+        if(!owner)return fail("Verified member required",401);
+        // Exact pack pricing only: a wrong pack, unit price, fee cover or
+        // total is rejected here before any database write. The computed fee
+        // is recorded for absorption accounting; it is never charged.
+        if(!/^[A-Za-z0-9_-]{16,100}$/.test(p.request_key||"")
+          || !/^[0-9a-f]{64}$/.test(p.checkout_token_hash||"")
+          || !["paypal","card","googlepay"].includes(p.payment_channel)
+          || p.environment!=="live" || p.currency!=="USD"
+          || !packs.includes(p.planets)
+          || p.amount_cents!==p.planets*100
+          || p.processing_fee_cents!==0
+          || p.total_cents!==p.planets*100
+          || !Number.isSafeInteger(p.computed_fee_cents)
+          || p.computed_fee_cents<0||p.computed_fee_cents>p.total_cents)
+          return fail("Invalid planet purchase request");
+        const profile=await findOne("ifund_profiles?select=account_status,account_deletion_pending&id=eq."+owner);
+        if(profile?.account_status!=="active"||profile?.account_deletion_pending===true)
+          return fail("Active member account required",403);
+        // A single transactional RPC serializes by member, rejects duplicate
+        // pending orders, and binds the idempotency key to the same identity.
+        const claim=await db("rpc/ifund_planet_purchase_begin","POST",{
+          p_member_id:owner,p_request_key:p.request_key,
+          p_checkout_token_hash:p.checkout_token_hash,
+          p_payment_channel:p.payment_channel,
+          p_planets:p.planets,
+          p_computed_fee_cents:p.computed_fee_cents
+        });
+        if(claim?.ok!==true)return fail("Planet checkout intent unavailable",503);
+        return Response.json(claim);
+      }
+      if(body.op==="planet_purchase_bind"){
+        if(!patternId.test(p.purchase_id||"")
+          || !/^[A-Za-z0-9_-]{8,100}$/.test(p.paypal_order_id||""))return fail("Invalid order binding");
+        const row=await findOne("ifund_planet_purchases?select=*&id=eq."+p.purchase_id);
+        if(!row||!["initiated","created"].includes(row.status)
+           ||(row.paypal_order_id&&row.paypal_order_id!==p.paypal_order_id))
+          return fail("Planet purchase order conflicts",409);
+        await db("ifund_planet_purchases?id=eq."+p.purchase_id,"PATCH",{
+          paypal_order_id:p.paypal_order_id,status:"created",updated_at:new Date().toISOString()});
+        return Response.json({ok:true});
+      }
+      if(body.op==="planet_purchase_get"||body.op==="planet_purchase_lookup"){
+        if(!/^[A-Za-z0-9_-]{8,100}$/.test(p.paypal_order_id||""))return fail("Invalid planet order");
+        const row=await findOne("ifund_planet_purchases?select=*&paypal_order_id=eq."+encodeURIComponent(p.paypal_order_id));
+        if(!row)return fail("Planet purchase not found",404);
+        if(body.op==="planet_purchase_get"){
+          const owner=await resolveVerifiedDonor(p.member_access_token);
+          if(!owner||row.member_id!==owner||row.checkout_token_hash!==p.checkout_token_hash)
+            return fail("Planet purchase not owned by member",403);
+        }
+        return Response.json({ok:true,purchase:project(row)});
+      }
+      if(body.op==="planet_purchase_lookup_capture"){
+        if(!/^[A-Za-z0-9_-]{8,100}$/.test(p.paypal_capture_id||""))
+          return fail("Invalid planet capture reference");
+        const row=await findOne("ifund_planet_purchases?select=*&paypal_capture_id=eq."
+          +encodeURIComponent(p.paypal_capture_id));
+        if(!row)return fail("Planet capture not found",404);
+        return Response.json({ok:true,purchase:project(row)});
+      }
+      if(body.op==="planet_purchase_finalize"){
+        if(!patternId.test(p.purchase_id||"")
+          || !/^[A-Za-z0-9_-]{8,100}$/.test(p.paypal_order_id||"")
+          || !/^[A-Za-z0-9_-]{8,100}$/.test(p.paypal_capture_id||"")
+          || typeof p.merchant_id!=="string"||p.merchant_id.length<4
+          || typeof p.captured_at!=="string"||!Number.isFinite(Date.parse(p.captured_at))
+          || typeof p.custom_id!=="string"||p.custom_id.length<1
+          || (p.provider_fee_cents!==null&&p.provider_fee_cents!==undefined
+            &&(!Number.isSafeInteger(p.provider_fee_cents)||p.provider_fee_cents<0)))return fail("Invalid captured planet receipt");
+        const out=await db("rpc/ifund_planet_purchase_finalize","POST",{
+          p_purchase_id:p.purchase_id,p_order_id:p.paypal_order_id,
+          p_capture_id:p.paypal_capture_id,p_merchant_id:p.merchant_id,
+          p_captured_at:p.captured_at,p_custom_id:p.custom_id,
+          p_provider_fee_cents:p.provider_fee_cents??null
+        });
+        if(out?.ok!==true)return fail("Planet receipt could not be recorded",503);
+        return Response.json(out);
+      }
+      if(body.op==="planet_purchase_refund"){
+        if(!/^[A-Za-z0-9_-]{8,100}$/.test(p.paypal_capture_id||"")
+          || !/^[A-Za-z0-9_-]{8,100}$/.test(p.paypal_refund_id||"")
+          || typeof p.merchant_id!=="string"||p.merchant_id.length<4)
+          return fail("Invalid refunded planet receipt");
+        const out=await db("rpc/ifund_planet_purchase_refund","POST",{
+          p_capture_id:p.paypal_capture_id,p_refund_id:p.paypal_refund_id,
+          p_merchant_id:p.merchant_id});
+        if(out?.ok!==true)return fail("Planet refund could not be reconciled",503);
+        return Response.json(out);
+      }
+      if(body.op==="planet_purchase_reverse"){
+        if(!/^[A-Za-z0-9_-]{8,100}$/.test(p.paypal_capture_id||"")
+          || !/^WH-[A-Z0-9-]{8,90}$/.test(p.paypal_reversal_event_id||"")
+          || typeof p.merchant_id!=="string"||p.merchant_id.length<4)
+          return fail("Invalid reversed planet receipt");
+        const out=await db("rpc/ifund_planet_purchase_reverse","POST",{
+          p_capture_id:p.paypal_capture_id,p_reversal_event_id:p.paypal_reversal_event_id,
+          p_merchant_id:p.merchant_id});
+        if(out?.ok!==true)return fail("Planet reversal could not be reconciled",503);
+        return Response.json(out);
+      }
+      if(body.op==="planet_purchase_status"){
+        const owner=await resolveVerifiedDonor(p.member_access_token);
+        if(!owner)return fail("Verified member required",401);
+        const rows=await db("ifund_planet_purchases?select=*&member_id=eq."
+          +owner+"&order=created_at.desc&limit=1");
+        const wallet=await findOne("ifund_planet_wallets?select=balance&user_id=eq."+owner);
+        const balance=Number.isSafeInteger(wallet?.balance)?wallet.balance:0;
+        return Response.json({ok:true,
+          purchase:rows[0]?{...project(rows[0]),balance}:null,
+          balance});
+      }
+      return fail("Unknown planet purchase operation",400);
+    }
     // Saved payment methods: PayPal Vault v3 token references and display
     // descriptors only. A raw card number (PAN) or CVV never reaches this
     // broker: card details exist only inside PayPal-hosted fields, and the
