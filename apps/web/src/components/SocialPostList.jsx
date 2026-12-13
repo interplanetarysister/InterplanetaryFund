@@ -9,6 +9,8 @@ import { publicMediaDirectSources, resolvePublicMediaUrl, videoFromText, videoFr
 import { getPostLikes, likePost, nativePostId, reportPost, readReplies, replyToPost } from "@/lib/socialCommunity";
 import { splitHashtags } from "@/lib/socialPosts.js";
 import { useAuthSession } from "@/hooks/useAuthSession";
+import PlanetButton, { PlanetFeatureButton } from "@/components/planets/PlanetButton";
+import { getPlanetCounts, planetTargetForEntry } from "@/lib/planetApi";
 
 const SOURCE_LABELS = Object.freeze({ bluesky: "Bluesky", facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok", twitter: "X", x: "X", youtube: "YouTube", reddit: "Reddit", linkedin: "LinkedIn" });
 
@@ -34,7 +36,7 @@ async function sharePost(post) {
   catch { window.prompt("Copy this community update:", `${post.body}\n${url}`); }
 }
 
-function SocialItem({ post, likes, onHidden, user }) {
+function SocialItem({ post, likes, onHidden, user, planetCount = 0, onPlanetCount }) {
   const id = nativePostId(post);
   const externalUrl = safeExternalUrl(post.external_url);
   // Attached library media arrives as a same-origin public path; resolve
@@ -98,6 +100,7 @@ function SocialItem({ post, likes, onHidden, user }) {
       </p>
       {post.posted_at && <time className="text-xs text-muted-foreground" dateTime={post.posted_at}>{new Date(post.posted_at).toLocaleDateString()}</time>}
     </div>
+    {(post._featured || post._repeat) && <p className="text-xs font-semibold uppercase tracking-wide text-primary">{post._featured ? "Featured" : "Climbing"}</p>}
     <p className="whitespace-pre-wrap break-words">{splitHashtags(post.body).map((segment, index) => segment.tag
       ? <Link key={index} className="text-primary underline" to={`/social?tag=${encodeURIComponent(segment.tag)}`}>{segment.text}</Link>
       : <span key={index}>{segment.text}</span>)}</p>
@@ -109,9 +112,11 @@ function SocialItem({ post, likes, onHidden, user }) {
     {externalUrl && <a href={externalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-primary underline">View original post</a>}
     <div className="flex flex-wrap items-center gap-4 border-t border-border pt-3 text-sm">
       {likeId && <button type="button" disabled={!user || working} aria-pressed={liked} onClick={toggleLike} className="ifund-interactive inline-flex min-h-11 items-center gap-2 text-primary disabled:opacity-50"><Heart size={17} fill={liked ? "currentColor" : "none"} /> {count} Likes</button>}
+      {id && <PlanetButton type="post" id={id} count={planetCount} onCount={onPlanetCount} />}
       {discussionId && <button type="button" onClick={showReplies} className="ifund-interactive inline-flex min-h-11 items-center gap-2 text-primary"><MessageCircle size={17} /> Replies</button>}
       <button type="button" className="ifund-interactive inline-flex min-h-11 items-center gap-2 text-primary" onClick={() => sharePost(post)}><Share2 size={17} /> Share</button>
       {post.profile_id && <Link className="inline-flex min-h-11 items-center text-primary underline" to={`/u/${post.profile_id}`}>View member</Link>}
+      {id && user && post.profile_id === user.id && <PlanetFeatureButton type="post" id={id} />}
       {(id || post.id?.startsWith("archive-")) && user && <button type="button" onClick={() => setReportOpen(v => !v)} className="ml-auto inline-flex min-h-11 items-center gap-1 text-muted-foreground"><Flag size={16} /> Report</button>}
     </div>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -125,7 +130,7 @@ function SocialItem({ post, likes, onHidden, user }) {
     </form>}
     {replyOpen && <div className="space-y-3 rounded-xl border border-border p-3">
       <h3 className="font-semibold">Public discussion</h3>
-      {replies.map(item => <p key={item.id} className="break-words text-sm"><strong>{item.display_name || "IFund member"}:</strong> {item.body}</p>)}
+      {replies.map(item => <div key={item.id} className="flex flex-wrap items-center gap-3"><p className="min-w-0 flex-1 break-words text-sm"><strong>{item.display_name || "IFund member"}:</strong> {item.body}</p><PlanetButton type="thread" id={item.id} /></div>)}
       {!replies.length && <p className="text-sm text-muted-foreground">No replies yet.</p>}
       {user ? <form onSubmit={sendReply} className="flex flex-wrap gap-2">
         <input aria-label="Public reply" maxLength={1000} required value={reply} onChange={e => setReply(e.target.value)}
@@ -136,10 +141,10 @@ function SocialItem({ post, likes, onHidden, user }) {
   </article>;
 }
 
-function PublicCampaignVideoCard({ item }) {
+function PublicCampaignVideoCard({ item, planetCount = 0, onPlanetCount }) {
   return <article className="ifund-interactive-card ifund-social-card space-y-3 rounded-2xl border border-border bg-card p-5">
     <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-      <span className="font-semibold">Public campaign</span>
+      <span className="font-semibold">{item._featured ? "Featured campaign" : "Public campaign"}</span>
       {item.posted_at && <time className="text-xs text-muted-foreground" dateTime={item.posted_at}>{new Date(item.posted_at).toLocaleDateString()}</time>}
     </div>
     <h2 className="text-xl font-semibold">{item.title}</h2>
@@ -148,21 +153,34 @@ function PublicCampaignVideoCard({ item }) {
       <ShortsVideo item={{ id: item.id, title: item.title, video: item.video }} />
     </div>}
     {item.image && <Image src={item.image} alt={`Cover image for ${item.title}`} loading="lazy" className="max-h-96 w-full rounded-xl object-contain" />}
-    <Link to={item.href} className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 font-semibold text-primary-foreground">
-      View campaign
-    </Link>
+    <div className="flex flex-wrap items-center gap-4">
+      <Link to={item.href} className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 font-semibold text-primary-foreground">
+        View campaign
+      </Link>
+      <PlanetButton type="campaign" id={String(item.id).replace(/^campaign-/, "")} count={planetCount} onCount={onPlanetCount} />
+    </div>
   </article>;
 }
 
 export default function SocialPostList({ posts, onHidden }) {
   const { user } = useAuthSession();
   const [likes, setLikes] = useState({});
+  const [planetCounts, setPlanetCounts] = useState({});
+  useEffect(() => {
+    let active = true;
+    getPlanetCounts(posts.map(planetTargetForEntry).filter(Boolean))
+      .then(data => { if (active) setPlanetCounts(data); });
+    return () => { active = false; };
+  }, [posts]);
+  const countFor = (post) => { const t = planetTargetForEntry(post); return t ? (planetCounts[`${t.type}:${t.id}`] || 0) : 0; };
+  const setCountFor = (post) => (n) => { const t = planetTargetForEntry(post);
+    if (t) setPlanetCounts(prev => ({ ...prev, [`${t.type}:${t.id}`]: n })); };
   useEffect(() => {
     let active = true;
     getPostLikes(posts.filter(post => post.type !== "campaign-media")).then(data => { if (active) setLikes(data); }).catch(() => { if (active) setLikes({}); });
     return () => { active = false; };
   }, [posts]);
   return posts.map(post => post.type === "campaign-media"
-    ? <PublicCampaignVideoCard key={post.id} item={post} />
-    : <SocialItem key={post.id} post={post} user={user} likes={likes[nativePostId(post) || post.id]} onHidden={onHidden} />);
+    ? <PublicCampaignVideoCard key={post._repeat ? `${post.id}-repeat` : post.id} item={post} planetCount={countFor(post)} onPlanetCount={setCountFor(post)} />
+    : <SocialItem key={post._repeat ? `${post.id}-repeat` : post.id} post={post} user={user} likes={likes[nativePostId(post) || post.id]} onHidden={onHidden} planetCount={countFor(post)} onPlanetCount={setCountFor(post)} />);
 }

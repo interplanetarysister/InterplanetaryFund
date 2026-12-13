@@ -1,0 +1,124 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Globe } from "lucide-react";
+import { useAuthSession } from "@/hooks/useAuthSession";
+import { getPlanetCounts, getPlanetWallet, upvoteWithPlanets } from "@/lib/planetApi";
+import { PLANET_PACKS, PLANET_PURCHASE_DISCLOSURE, planetPurchaseLine, topUpNeeded } from "@/lib/planets.mjs";
+
+// Buying stays gated until a verified $1 checkout is wired (no simulated
+// payment). Flip only with a real provider flow behind it.
+export const PLANET_BUYING_ENABLED = false;
+
+export function PlanetPurchase({ needed = 0, onClose }) {
+  const [pack, setPack] = useState(PLANET_PACKS.find(p => p >= needed) || 10);
+  return <div role="dialog" aria-label="Buy planets" className="space-y-3 rounded-xl border border-border bg-card p-4">
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Planet packs">
+      {PLANET_PACKS.map(p => <button key={p} type="button" aria-pressed={pack === p}
+        onClick={() => setPack(p)}
+        className={`min-h-11 rounded-xl border px-4 font-semibold ${pack === p ? "bg-primary text-primary-foreground" : "bg-card"}`}>
+        {p}</button>)}
+    </div>
+    <p className="font-semibold">{planetPurchaseLine(pack)}</p>
+    <p className="text-sm text-muted-foreground">{PLANET_PURCHASE_DISCLOSURE}</p>
+    <div className="flex flex-wrap gap-2">
+      <button type="button" disabled={!PLANET_BUYING_ENABLED}
+        className="min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-50">
+        {PLANET_BUYING_ENABLED ? "Buy" : "Buying opens soon"}</button>
+      <Link to="/help/planets" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4">Learn more</Link>
+      {onClose && <button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-border px-4">Close</button>}
+    </div>
+  </div>;
+}
+
+export default function PlanetButton({ type, id, count: countProp, onCount }) {
+  const [fetchedCount, setFetchedCount] = useState(0);
+  const count = countProp ?? fetchedCount;
+  useEffect(() => {
+    if (countProp !== undefined) return;
+    let active = true;
+    getPlanetCounts([{ type, id: String(id) }]).then(c => {
+      if (active) setFetchedCount(c[`${type}:${id}`] || 0); });
+    return () => { active = false; };
+  }, [type, id, countProp]);
+  const { user } = useAuthSession();
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState(1);
+  const [balance, setBalance] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  async function toggle() {
+    setOpen(v => !v); setError(""); setNotice("");
+    if (!open && user && balance === null) {
+      const wallet = await getPlanetWallet();
+      setBalance(wallet ? wallet.balance : 0);
+    }
+  }
+  async function give() {
+    if (!user || busy) return;
+    setBusy(true); setError("");
+    try {
+      const result = await upvoteWithPlanets(type, id, amount);
+      setBalance(result.balance);
+      setFetchedCount(result.targetPlanets); onCount?.(result.targetPlanets);
+      setNotice(`+${amount} planets`);
+      setOpen(false);
+    } catch (cause) {
+      setError(/not enough/i.test(cause.message) ? "Not enough planets." : cause.message);
+      const wallet = await getPlanetWallet();
+      if (wallet) setBalance(wallet.balance);
+    } finally { setBusy(false); }
+  }
+  const needed = balance === null ? 0 : topUpNeeded(balance, amount);
+  return <span className="inline-flex flex-col gap-2">
+    <button type="button" onClick={toggle} aria-expanded={open}
+      aria-label={`Upvote with planets, ${count} planets`}
+      className="ifund-interactive inline-flex min-h-11 items-center gap-2 text-primary">
+      <Globe size={17} aria-hidden="true" /> {count} Planets
+    </button>
+    {notice && <span role="status" className="text-sm text-primary">{notice}</span>}
+    {open && (!user
+      ? <span className="text-sm"><Link className="text-primary underline" to="/login?returnTo=%2Fsocial">Sign in</Link> to upvote with planets.</span>
+      : <span className="space-y-3 rounded-xl border border-border p-3">
+          <span className="flex flex-wrap items-center gap-2">
+            {[1, 5, 10].map(n => <button key={n} type="button" aria-pressed={amount === n}
+              onClick={() => setAmount(n)}
+              className={`min-h-11 rounded-xl border px-4 font-semibold ${amount === n ? "bg-primary text-primary-foreground" : "bg-card"}`}>{n}</button>)}
+            <button type="button" disabled={busy || needed > 0} onClick={give}
+              className="min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-50">
+              {busy ? "Giving…" : "Upvote"}</button>
+          </span>
+          {balance !== null && <span className="block text-sm text-muted-foreground">Balance: {balance} planets</span>}
+          {error && <span role="alert" className="block text-sm text-destructive">{error}</span>}
+          {needed > 0 && <PlanetPurchase needed={needed} />}
+        </span>)}
+  </span>;
+}
+
+export function PlanetFeatureButton({ type, id }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  async function feature() {
+    setBusy(true); setMsg("");
+    try {
+      const { featureWithPlanets } = await import("@/lib/planetApi");
+      const result = await featureWithPlanets(type, id, 10);
+      setMsg(`Featured until ${new Date(result.endsAt).toLocaleDateString()}`);
+      setOpen(false);
+    } catch (cause) { setMsg(cause.message); }
+    finally { setBusy(false); }
+  }
+  return <span className="inline-flex flex-col gap-2">
+    <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)}
+      className="ifund-interactive inline-flex min-h-11 items-center text-primary">Feature</button>
+    {msg && <span role="status" className="text-sm text-muted-foreground">{msg}</span>}
+    {open && <span className="space-y-2 rounded-xl border border-border p-3">
+      <span className="block text-sm">10 planets · 24 hours, labeled Featured.</span>
+      <button type="button" disabled={busy} onClick={feature}
+        className="min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-50">
+        {busy ? "Featuring…" : "Feature for 10 planets"}</button>
+    </span>}
+  </span>;
+}

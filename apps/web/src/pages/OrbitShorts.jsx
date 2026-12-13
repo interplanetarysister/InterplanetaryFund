@@ -4,6 +4,7 @@ import { listPublicVideoCampaigns } from "@/api/publicData";
 import { listPublicPosts } from "@/lib/publicSocialFeed";
 import { createShortsFeedController, loadPublicVideoPosts, loadShortsFeed, moveShortIndex } from "@/lib/shortsFeed";
 import { publicMediaDirectSources } from "@/lib/videoLinks.js";
+import PlanetButton from "@/components/planets/PlanetButton";
 
 const initialFeed = { phase: "loading", items: [], partial: false };
 const loadPublicFeed = () => loadShortsFeed({
@@ -66,6 +67,9 @@ export function ShortsCard({ item, index, count, onMove }) {
         <button type="button" onClick={() => onMove(1)} disabled={index >= count - 1}
           className="min-h-11 rounded-xl border border-slate-500 px-4 disabled:opacity-40">Next</button>
         <Link to={item.href} className="inline-flex min-h-11 items-center rounded-xl bg-cyan-400 px-4 font-semibold text-slate-950">{item.kind === "Campaign" ? "Full campaign story" : "View community post"}</Link>
+        {item.kind === "Campaign"
+          ? <PlanetButton type="campaign" id={String(item.id).replace(/^campaign-/, "")} />
+          : <PlanetButton type="post" id={String(item.id).replace(/^post-post-/, "").replace(/^post-/, "")} />}
         <a href={item.video.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
           className="inline-flex min-h-11 items-center px-2 text-cyan-200 underline">Open on {item.video.provider}</a>
       </div>

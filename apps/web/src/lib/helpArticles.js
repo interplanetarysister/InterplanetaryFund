@@ -65,6 +65,13 @@ export const helpArticles = Object.freeze([
     answer: "Open Community or Social Feed to read public posts. Signed-in members can save private drafts, publish their own posts, and participate in moderated discussions when their account is eligible. Historical posts from other systems may have a separate import status; an empty feed alone is not proof that earlier posts were deleted."
   },
   {
+    slug: "planets",
+    category: "Community",
+    question: "What are planets and how do planet upvotes work?",
+    description: "Planets: buying, upvoting, lifetime rank, leaderboard and featuring.",
+    answer: "Planets are points. They have no cash value, nobody can cash them out, and creators receive planets and rank, not money.\n\nBuying planets: planets cost $1 each. Your purchase helps fund the maintenance and improvement of Interplanetary Fund, and you receive the planets as a thank-you gift. It is a purchase, not a tax-deductible donation. In the app, planet purchases use the app store's billing; on the web they use IFund checkout when buying is open.\n\nYour wallet: your balance is the planets you can spend. If you try to give more planets than you hold, IFund offers a top-up for the difference.\n\nUpvoting: use planets to upvote posts, stories, discussion threads and campaigns. The planet count shows on the item. Planet upvotes lift it in the feed, and the creator's lifetime planet total grows. Likes are still free; a planet upvote is a stronger boost. You may upvote your own content.\n\nLifetime planets and leaderboard: lifetime planets only go up, even when you spend planets. Leaderboards rank creators by planets received and gifters by planets given, over lifetime, monthly and weekly periods.\n\nThe feed: every post gets baseline placement when published. Posts with high engagement, especially planet upvotes, can show again and climb. Older posts fade unless engagement keeps them climbing.\n\nFeaturing: spend at least 10 planets to feature your own post or campaign for 24 hours per 10 planets. Featured items are labeled Featured and capped in the feed so it stays mostly community content.\n\nBetting planets is not available. If it is ever added, it will be announced here first.\n\nRefunds and problems: planet purchases follow the billing provider's refund rules for digital goods. Spent planets cannot be returned. Never send passwords or card details in a help request."
+  },
+  {
     slug: "copyright-and-intellectual-property",
     category: "Legal & Policies",
     question: "Where are the legal and privacy documents?",
