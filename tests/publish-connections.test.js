@@ -8,6 +8,7 @@ import {
   validateDraftInput,
   PUBLISH_ADAPTERS,
   facebookPostUrl,
+  deriveAutoOperationId,
 } from '../worker/publish.js';
 
 // Member-initiated publishing to connected platforms. Every provider call is
@@ -44,7 +45,7 @@ const expiredEnvelope = await encryptOAuthValue(
 );
 
 function makeFetcher(scenario = {}) {
-  const calls = { graph: [], rpc: {} };
+  const calls = { graph: [], rpc: {}, order: [] };
   async function fetcher(url, options = {}) {
     const s = String(url);
     if (s.includes('/auth/v1/user')) {
@@ -74,9 +75,29 @@ function makeFetcher(scenario = {}) {
       }] : scenario.tokens);
     }
     if (s.includes('ifund_editorial_agent_reviews?')) {
-      return Response.json(scenario.draftRow === undefined ? [] : scenario.draftRow);
+      return Response.json(scenario.draftRow === undefined ? [{
+        id: draftId, owner_id: uid,
+        finding_id: 'post_draft_facebook_pages_abc', review_status: 'queued',
+      }] : scenario.draftRow);
+    }
+    if (s.includes('/rpc/ifund_story_subscription')) {
+      calls.rpc.subscription = (calls.rpc.subscription || 0) + 1;
+      if (scenario.subscriptionError) {
+        return new Response(JSON.stringify({ message: 'Member access required' }), {
+          status: 400, headers: { 'content-type': 'application/json' },
+        });
+      }
+      return Response.json(scenario.subscription === undefined
+        ? { tier: 'free', level: 0, status: 'inactive', active: false, admin_granted: false }
+        : scenario.subscription);
+    }
+    if (s.includes('/rpc/ifund_my_share_choices')) {
+      return Response.json(scenario.shareChoices === undefined
+        ? [{ provider: 'facebook', choice: 'review' }]
+        : scenario.shareChoices);
     }
     if (s.includes('/rpc/ifund_publish_claim')) {
+      calls.order.push('claim');
       calls.rpc.claim = JSON.parse(options.body);
       if (scenario.claimError) return new Response('boom', { status: 500 });
       // The real claim RPC stores the requested payload and returns it, so
@@ -96,6 +117,7 @@ function makeFetcher(scenario = {}) {
     }
     if (s.includes('/rpc/ifund_submit_post_draft')) {
       calls.rpc.draft = JSON.parse(options.body);
+      calls.order.push('draft');
       if (scenario.draftError) {
         return new Response(JSON.stringify({ message: scenario.draftError }), {
           status: 400, headers: { 'content-type': 'application/json' },
@@ -103,7 +125,8 @@ function makeFetcher(scenario = {}) {
       }
       return Response.json([{
         review_id: 'e09c3b82-1758-454d-912c-e69ea4136daa',
-        finding_id: 'post_draft_facebook_pages_abc', lead_agent: 'echo', review_status: 'queued',
+        finding_id: 'post_draft_facebook_pages_abc', lead_agent: 'echo',
+        review_status: scenario.draftReviewStatus || 'queued',
       }]);
     }
     if (s.includes('/rpc/ifund_store_provider_connection_v3')) {
@@ -123,6 +146,7 @@ function makeFetcher(scenario = {}) {
       ] });
     }
     if (s.startsWith('https://graph.facebook.com/v26.0/111/feed')) {
+      calls.order.push('feed');
       calls.graph.push({ url: s, method: options.method, body: options.body });
       if (scenario.feedError) {
         return new Response(JSON.stringify({ error: { message: '(#200) Requires pages_manage_posts permission.', code: 200 } }), {
@@ -356,6 +380,7 @@ test('drafts queue into the editorial review flow', async () => {
   assert.equal(result.status, 200);
   const payload = await json(result);
   assert.equal(payload.review_status, 'queued');
+  assert.deepEqual(payload.auto_post, { attempted: false, status: 'queued_for_review' });
   assert.match(payload.finding_id, /^post_draft_facebook_pages_/);
   assert.equal(calls.rpc.draft.p_campaign_id, campaignId);
   assert.equal(calls.rpc.draft.p_text, 'Support our campaign');
@@ -376,11 +401,18 @@ test('readiness reports only configured publishable providers', async () => {
   const { fetcher } = makeFetcher();
   const result = await routePublishRequest(getRequest('/api/publish/readiness'), env, fetcher);
   assert.equal(result.status, 200);
-  assert.deepEqual(await json(result), { enabled: true, providers: { facebook_pages: true } });
+  assert.deepEqual(await json(result), {
+    enabled: true,
+    providers: { facebook_pages: true },
+    auto_post: { providers: { facebook_pages: true }, premium_required: true, scheduling: false },
+    member: { subscription_eligible: false, share_choices: { facebook_pages: 'review' } },
+  });
   const { META_OAUTH_CLIENT_ID, META_OAUTH_CLIENT_SECRET, ...unconfiguredEnv } = env;
   const unconfigured = await routePublishRequest(
     getRequest('/api/publish/readiness'), unconfiguredEnv, fetcher);
-  assert.deepEqual(await json(unconfigured), { enabled: true, providers: { facebook_pages: false } });
+  const payload = await json(unconfigured);
+  assert.deepEqual(payload.providers, { facebook_pages: false });
+  assert.deepEqual(payload.auto_post.providers, { facebook_pages: false });
 });
 
 test('facebook post URLs are built only from valid provider post ids', () => {
@@ -394,6 +426,166 @@ test('the publish registry has exactly one adapter', () => {
   assert.deepEqual(Object.keys(PUBLISH_ADAPTERS), ['facebook_pages']);
   assert.equal(PUBLISH_ADAPTERS.facebook_pages.publishScope, 'pages_manage_posts');
   assert.equal(PUBLISH_ADAPTERS.facebook_pages.displayName, 'Facebook Pages');
+});
+
+
+const subscriber = { tier: 'basic', level: 1, status: 'active', active: true, admin_granted: false };
+const autoChoice = [{ provider: 'facebook', choice: 'auto' }];
+function draftBody(overrides = {}) {
+  return {
+    provider: 'facebook_pages', campaign_id: campaignId,
+    text: 'Support our campaign', link: null, lead_agent: 'echo', ...overrides,
+  };
+}
+
+test('subscriber with auto opt-in auto-posts once, receipt claimed before provider call', async () => {
+  const { fetcher, calls } = makeFetcher({ subscription: subscriber, shareChoices: autoChoice });
+  const result = await routePublishRequest(
+    publishRequest(draftBody(), '/api/publish/drafts'), env, fetcher);
+  assert.equal(result.status, 200);
+  const payload = await json(result);
+  assert.equal(payload.auto_post.status, 'posted');
+  assert.equal(payload.auto_post.provider_post_id, '111_999');
+  assert.equal(payload.review_status, 'acknowledged');
+  assert.equal(calls.graph.filter((call) => call.url.includes('/feed')).length, 1);
+  assert.ok(calls.order.indexOf('claim') < calls.order.indexOf('feed'),
+    'receipt is claimed before the provider call');
+  assert.equal(calls.rpc.claim.p_draft_id, 'e09c3b82-1758-454d-912c-e69ea4136daa');
+  assert.equal(calls.rpc.complete.p_status, 'posted');
+  // Deterministic operation_id: identical resubmission claims the same receipt.
+  assert.equal(payload.auto_post.operation_id, await deriveAutoOperationId({
+    ownerId: uid, provider: 'facebook_pages', campaignId, targetId: '111',
+    text: 'Support our campaign', link: null,
+  }));
+});
+
+test('duplicate auto-post submission returns stored receipt without posting twice', async () => {
+  const { fetcher, calls } = makeFetcher({
+    subscription: subscriber, shareChoices: autoChoice,
+    claimReceipt: {
+      id: 'c1', owner_id: uid, provider: 'facebook_pages', operation_id: operationId,
+      campaign_id: campaignId, target_id: '111', post_text: 'Support our campaign',
+      post_link: null, draft_id: 'e09c3b82-1758-454d-912c-e69ea4136daa',
+      status: 'posted', provider_post_id: '111_777', provider_error: null,
+      created_at: '2026-12-13T00:00:00.000Z',
+    },
+  });
+  const result = await routePublishRequest(
+    publishRequest(draftBody({ operation_id: operationId }), '/api/publish/drafts'), env, fetcher);
+  assert.equal(result.status, 200);
+  const payload = await json(result);
+  assert.equal(payload.auto_post.status, 'posted');
+  assert.equal(payload.auto_post.provider_post_id, '111_777');
+  assert.equal(calls.graph.filter((call) => call.url.includes('/feed')).length, 0);
+});
+
+test('free user explicit auto or schedule attempt fails closed server-side', async () => {
+  for (const overrides of [{ auto: true }, { scheduled_at: '2026-12-14T15:00:00Z' }]) {
+    const { fetcher, calls } = makeFetcher({ shareChoices: autoChoice });
+    const result = await routePublishRequest(
+      publishRequest(draftBody(overrides), '/api/publish/drafts'), env, fetcher);
+    assert.equal(result.status, 403);
+    assert.match((await json(result)).error, /Premium features for paid subscribers/);
+    assert.equal(calls.rpc.draft, undefined, 'nothing is queued');
+    assert.equal(calls.graph.length, 0, 'provider is never called');
+  }
+});
+
+test('subscriber scheduling attempt is refused honestly, not faked', async () => {
+  const { fetcher, calls } = makeFetcher({ subscription: subscriber, shareChoices: autoChoice });
+  const result = await routePublishRequest(
+    publishRequest(draftBody({ scheduled_at: '2026-12-14T15:00:00Z' }), '/api/publish/drafts'),
+    env, fetcher);
+  assert.equal(result.status, 501);
+  assert.match((await json(result)).error, /Scheduling is not available yet/);
+  assert.equal(calls.rpc.draft, undefined);
+  assert.equal(calls.graph.length, 0);
+});
+
+test('subscriber without auto opt-in queues for per-post review', async () => {
+  const { fetcher, calls } = makeFetcher({
+    subscription: subscriber,
+    shareChoices: [{ provider: 'facebook', choice: 'review' }],
+  });
+  const result = await routePublishRequest(
+    publishRequest(draftBody(), '/api/publish/drafts'), env, fetcher);
+  assert.equal(result.status, 200);
+  const payload = await json(result);
+  assert.equal(payload.review_status, 'queued');
+  assert.deepEqual(payload.auto_post, { attempted: false, status: 'queued_for_review' });
+  assert.equal(calls.graph.length, 0);
+});
+
+test('lapsed subscription degrades auto opt-in to review queue', async () => {
+  const { fetcher, calls } = makeFetcher({ shareChoices: autoChoice });
+  const result = await routePublishRequest(
+    publishRequest(draftBody(), '/api/publish/drafts'), env, fetcher);
+  assert.equal(result.status, 200);
+  const payload = await json(result);
+  assert.equal(payload.review_status, 'queued');
+  assert.equal(payload.auto_post.attempted, false);
+  assert.match(payload.auto_post.error, /active paid subscription/);
+  assert.equal(calls.graph.length, 0);
+});
+
+test('entitlement read failure fails closed to free', async () => {
+  const { fetcher, calls } = makeFetcher({
+    subscriptionError: true, shareChoices: autoChoice,
+  });
+  const result = await routePublishRequest(
+    publishRequest(draftBody({ auto: true }), '/api/publish/drafts'), env, fetcher);
+  assert.equal(result.status, 403);
+  assert.equal(calls.graph.length, 0);
+});
+
+test('client-supplied subscriber claims are rejected, never trusted', async () => {
+  const { fetcher, calls } = makeFetcher({ shareChoices: autoChoice });
+  const result = await routePublishRequest(
+    publishRequest(draftBody({ auto: true, subscriber: true, tier: 'enterprise' }),
+      '/api/publish/drafts'), env, fetcher);
+  assert.equal(result.status, 400);
+  assert.equal(calls.graph.length, 0);
+});
+
+test('auto-post provider failure leaves draft queued and receipt failed', async () => {
+  const { fetcher, calls } = makeFetcher({
+    subscription: subscriber, shareChoices: autoChoice, feedError: true,
+  });
+  const result = await routePublishRequest(
+    publishRequest(draftBody(), '/api/publish/drafts'), env, fetcher);
+  assert.equal(result.status, 200);
+  const payload = await json(result);
+  assert.equal(payload.review_status, 'queued', 'draft stays queued for retry');
+  assert.equal(payload.auto_post.status, 'failed');
+  assert.match(payload.auto_post.error, /pages_manage_posts/);
+  assert.equal(calls.rpc.complete.p_status, 'failed');
+  assert.match(calls.rpc.complete.p_provider_error, /pages_manage_posts/);
+});
+
+test('auto-post without a verified connection does not post', async () => {
+  const { fetcher, calls } = makeFetcher({
+    subscription: subscriber, shareChoices: autoChoice, connection: [],
+  });
+  const result = await routePublishRequest(
+    publishRequest(draftBody({ target_id: '111' }), '/api/publish/drafts'), env, fetcher);
+  assert.equal(result.status, 200);
+  const payload = await json(result);
+  assert.equal(payload.review_status, 'queued');
+  assert.equal(payload.auto_post.status, 'failed');
+  assert.match(payload.auto_post.error, /Connect this provider first/);
+  assert.equal(calls.graph.filter((call) => call.url.includes('/feed')).length, 0);
+});
+
+test('already-handled draft never auto-posts again', async () => {
+  const { fetcher, calls } = makeFetcher({
+    subscription: subscriber, shareChoices: autoChoice,
+    draftReviewStatus: 'acknowledged',
+  });
+  const result = await routePublishRequest(
+    publishRequest(draftBody(), '/api/publish/drafts'), env, fetcher);
+  assert.equal(result.status, 200);
+  assert.equal((await json(result)).auto_post.status, 'already_handled');
+  assert.equal(calls.graph.length, 0);
 });
 
 test('the publish migration records receipts and gates agent drafts on share choice', () => {
@@ -413,4 +605,16 @@ test('the publish migration records receipts and gates agent drafts on share cho
   assert.match(migration, /grant execute on function public\.ifund_submit_post_draft\(uuid, text, text, text, text\) to authenticated/);
   assert.match(migration, /revoke all privileges on table public\.ifund_publish_receipts from public, anon, authenticated/);
   assert.match(migration, /No auto-post/);
+});
+
+test('the auto-post migration gates opt-in on premium entitlement', () => {
+  const migration = readFileSync(
+    new URL('../supabase/migrations/20261213120000_ifund_auto_post_share_choice.sql', import.meta.url), 'utf8');
+  assert.match(migration, /check \(choice in \('manual', 'draft', 'review', 'off', 'auto'\)\)/);
+  assert.match(migration, /ifund_story_subscription\(\)/);
+  assert.match(migration, /Auto-posting is a Premium feature for paid subscribers/);
+  assert.match(migration, /provider in \(p_provider, 'facebook'\)/);
+  assert.match(migration, /v_choice not in \('draft', 'review', 'auto'\)/);
+  assert.match(migration, /grant execute on function public\.ifund_set_share_choice\(text,text\) to authenticated/);
+  assert.match(migration, /SOURCE ONLY/);
 });

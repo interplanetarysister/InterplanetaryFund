@@ -1,5 +1,12 @@
 # IFund Creative Studio: product and integration contract
 
+> **Superseded in part — 2026-12-13.** Historical findings below are preserved
+> unchanged and do not describe current state. Current pricing/trial copy:
+> Premium $4.99/month or $49.99/year, no setup fee, 24-hour free IFund trial
+> for any user (no card) — see `apps/web/src/pages/PublicSubscriptionPlans.jsx`,
+> `apps/web/src/pages/Subscriptions.jsx`, and `apps/web/src/lib/helpArticles.js`.
+> Activation/deploy is a separate step; this banner claims no live charge.
+
 Approved owner direction, November 22, 2026. This is the **build contract**, not a claim that audio/video providers or publishing permissions are live. Stitch is preparing the future UI; do not overwrite or independently invent its screens.
 
 ## Premium discovery and free experience

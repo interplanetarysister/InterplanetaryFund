@@ -27,7 +27,7 @@ export const helpArticles = Object.freeze([
     category: "Money & Withdrawals",
     question: "When can I withdraw campaign funds?",
     description: "Payout authorization, balance verification and platform fees.",
-    answer: "Withdrawals require a verified eligible account, reconciled campaign balance, provider-approved payout capability and a recorded transaction. IFund's planned 7% platform fee applies at withdrawal, with processor fees separately disclosed. The Withdrawals page checks your account and provider eligibility; it does not guarantee that every account can withdraw. No withdrawal starts from this help article."
+    answer: "Withdrawals are not yet enabled: verified donations are held for their designated campaigns and are not available for payout until withdrawals are enabled. When they are, a withdrawal requires a verified eligible account, reconciled campaign balance, provider-approved payout capability and a recorded transaction. IFund's current 7% platform fee is deducted once at the campaign owner's authorized withdrawal, not added to the donor's checkout amount; processor charges may affect net amounts and are disclosed accurately. The Withdrawals page checks your account and provider eligibility; it does not guarantee that every account can withdraw. No withdrawal starts from this help article."
   },
   {
     slug: "connect-another-platform",
@@ -55,7 +55,7 @@ export const helpArticles = Object.freeze([
     category: "Subscriptions",
     question: "Are subscriptions active?",
     description: "Subscriptions and membership entitlements.",
-    answer: "Signed-in members can open /subscriptions to view and manage PayPal recurring plans. The Basic monthly plan is currently available only after IFund verifies the live PayPal plan and recurring-billing webhook configuration. PayPal approval alone does not grant paid access: IFund records an active subscription only after provider-confirmed payment evidence is reconciled into the member-scoped subscription ledger. Other plan options remain unavailable until their PayPal plans are independently verified. No subscription purchase starts from this help article."
+    answer: "Any user can try Premium free for 24 hours with IFund — no card and no setup fee. After the trial, Premium is $4.99/month or $49.99/year if you subscribe, and you can cancel anytime; there is no setup fee. Signed-in members can open /subscriptions to view and manage PayPal recurring plans. A Premium plan is available only after IFund verifies the live PayPal plan and recurring-billing webhook configuration. PayPal approval alone does not grant paid access: IFund records an active subscription only after provider-confirmed payment evidence is reconciled into the member-scoped subscription ledger. Other plan options remain unavailable until their PayPal plans are independently verified. No subscription purchase starts from this help article."
   },
   {
     slug: "community",

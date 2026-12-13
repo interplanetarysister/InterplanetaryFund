@@ -85,7 +85,8 @@ function webhookHarness(sale){
  };
  context.__ledger=async(_env,op,data)=>{
   if(op==="subscription_atomic_readiness")return {enabled:true,version:1,merchant_id:"MERCHANT12345"};
-  if(op==="subscription_lookup")return {intent:{id:"intent-A",member_id:"member-A",paypal_plan_id:"P-PLAN123",custom_id:"owner:synthetic"}};
+  if(op==="subscription_lookup")return {intent:{id:"intent-A",member_id:"member-A",paypal_plan_id:"P-PLAN123",custom_id:"owner:synthetic",amount_cents:300}};
+  if(op==="financial_review_intake")return {ok:true,case_id:"case-1"};
   assert.equal(op,"subscription_atomic_event");writes.push(data);return {ok:true,status:"active"};
  };
  vm.runInContext("paypal=__paypal;signLedger=__ledger;",context);
@@ -100,7 +101,9 @@ for(const [name,mutate] of [
  ["zero amount",s=>({...s,amount:{currency:"USD",total:"0.00"}})]
 ])test(name+" never enters atomic accounting",async()=>{
  const h=webhookHarness(mutate(validSale()));const response=await h.run(saleEvent()).catch(()=>null);
- if(response)assert.equal(response.status,409);assert.equal(h.writes.length,0);
+ // A known $0 amount mismatch is acked-and-flagged (200) instead of a retry
+ // loop; every other unverified sale stays 409. Neither enters accounting.
+ if(response)assert.equal(response.status,name==="zero amount"?200:409);assert.equal(h.writes.length,0);
 });
 test("verified sale uses its own amount and time even when last_payment describes a newer sale",async()=>{
  const h=webhookHarness(validSale());assert.equal((await h.run(saleEvent())).status,200);

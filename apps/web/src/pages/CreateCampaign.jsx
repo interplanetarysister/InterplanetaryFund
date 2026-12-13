@@ -976,7 +976,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
                         })}
                       </div>
                     ))}
-                    <p className="mt-2 text-xs text-slate-300">“Not sure yet” clears the other choices. Crypto and investment are labels only — crypto gifts use the existing donation flow, and no investment is promised or arranged by iFund.</p>
+                    <p className="mt-2 text-xs text-slate-300">“Not sure yet” clears the other choices. Crypto and investment are labels only — crypto is not currently accepted, and no investment is promised or arranged by iFund.</p>
                   </fieldset>
                   {supportTypes.includes("groceries")&&<label className="block text-sm">Grocery list (optional)<textarea rows={3} maxLength={GROCERY_LIST_MAX} value={templateParamsValue.grocery_list||""} onChange={e=>changeTemplateParam("grocery_list",e.target.value)} placeholder="List the groceries that would help, one per line" className={fld}/><span className="text-xs text-slate-300">Shown exactly as you type it, as “Requested items”. No quantities or prices needed.</span></label>}
                   {!supportTypes.includes("money")&&<p className="text-xs text-slate-300">For noncash help, <Link to="/what-if" className="underline">create a private Mission</Link> without a cash goal.</p>}

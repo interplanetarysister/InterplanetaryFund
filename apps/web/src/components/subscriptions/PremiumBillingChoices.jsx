@@ -14,7 +14,15 @@ export default function PremiumBillingChoices({plan,status,statusLoad,busy,nativ
   const [choice,setChoice]=useState(()=>initialBillingChoice("card"));
   const [renewalConsent,setRenewalConsent]=useState(false);
   const existing=oneTimeActive||statusLoad!=="ready"||Boolean(status&&
-    ["active","pending","past_due","approval_pending"].includes(status.status));
+    ["active","trialing","pending","past_due","approval_pending"].includes(status.status));
+  // Trial wording is rendered only from the provider-verified plan contract
+  // stamped into the catalog; never claim a trial duration PayPal has not
+  // confirmed. No setup fee and no upfront charge (owner decision
+  // 2026-12-13).
+  const trial=plan?.trial;
+  const trialLabel=trial&&Number.isSafeInteger(trial.interval_count)&&trial.interval_count>0
+    ?`Free trial: ${trial.interval_count*trial.total_cycles} ${String(trial.interval_unit||"").toLowerCase()}${trial.interval_count*trial.total_cycles===1?"":"s"}, then $4.99/month. `
+    :"Free trial if shown at PayPal checkout, then $4.99/month. ";
   const canRecurring=!oneTimeActive&&canStartVerifiedSubscription({plan,status,statusLoad,busy,native});
   const recurring=choice.mode==="recurring";
   function selectMethod(method){
@@ -44,7 +52,7 @@ export default function PremiumBillingChoices({plan,status,statusLoad,busy,nativ
         <input type="radio" name="premium-billing-mode" className="mt-1 accent-cyan-600"
           checked={recurring} onChange={()=>selectMode("recurring")}/>
         <span className="text-sm"><strong>$4.99 every month</strong>
-          <span className="block text-xs text-muted-foreground">Automatically renews until you cancel. You'll approve the recurring billing agreement before any charge.</span>
+          <span className="block text-xs text-muted-foreground">{trialLabel}No setup fee and no upfront charge. Automatically renews until you cancel. You'll approve the recurring billing agreement before any charge.</span>
         </span>
       </label>
       <label className={"flex cursor-pointer items-start gap-3 rounded-xl border p-3 "+
@@ -60,7 +68,7 @@ export default function PremiumBillingChoices({plan,status,statusLoad,busy,nativ
       <label className="flex items-start gap-2 text-xs">
         <input type="checkbox" className="mt-0.5 accent-cyan-600" checked={renewalConsent}
           onChange={event=>setRenewalConsent(event.target.checked)}/>
-        <span>I understand that this plan bills $4.99 USD each month until canceled, and I will approve its recurring billing agreement.</span>
+        <span>I understand that this plan has no setup fee, {trial?"starts with the free trial above, ":"may start with a free trial if shown at PayPal checkout, "}then bills $4.99 USD each month until I cancel, and I will approve its recurring billing agreement.</span>
       </label>
       {choice.method==="googlepay"?<div className="space-y-2">
         <button type="button" disabled aria-disabled="true"

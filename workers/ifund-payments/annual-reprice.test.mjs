@@ -17,9 +17,9 @@ const annualPlan=(overrides={})=>({id:ANNUAL_ID,status:'ACTIVE',product_id:'subs
 const webhook=()=>({id:'WH-ANNUAL-TEST-12345678',url:'https://example.invalid/webhook',
   event_types:[{name:'*'}]});
 const catalogRow=(overrides={})=>({tier:'basic',interval:'monthly',amount_cents:499,currency:'USD',
-  paypal_plan_id:MONTHLY_ID,active:true,verified_at:'2026-11-22T00:00:00.000Z',...overrides});
+  paypal_plan_id:MONTHLY_ID,active:true,verified_at:'2026-11-22T00:00:00.000Z',webhook_verified_at:'2026-11-22T00:00:00.000Z',...overrides});
 const annualRow=(overrides={})=>({tier:'basic',interval:'annual',amount_cents:4999,currency:'USD',
-  paypal_plan_id:ANNUAL_ID,active:true,verified_at:'2026-11-28T00:00:00.000Z',...overrides});
+  paypal_plan_id:ANNUAL_ID,active:true,verified_at:'2026-11-28T00:00:00.000Z',webhook_verified_at:'2026-11-28T00:00:00.000Z',...overrides});
 
 function harness({monthly=plan(),annual=annualPlan(),hook=webhook(),catalog=null}={}) {
   const calls=[],creates=[];
@@ -94,11 +94,11 @@ test('subscriptionPlans marks annual available only on an exact catalog match',a
   assert.equal(monthly.available,true);
   assert.equal(annual.available,true);
   assert.equal(annual.amount_cents,4999);
-  const readiness=h.calls.filter(c=>c.op==='subscription_plan_readiness');
-  assert.deepEqual(readiness.map(c=>c.data.interval).sort(),['annual','monthly']);
-  assert.equal(readiness.find(c=>c.data.interval==='annual').data.paypal_plan_id,ANNUAL_ID);
-  assert.equal(readiness.find(c=>c.data.interval==='annual').data.amount_cents,4999);
-  assert.equal(readiness.find(c=>c.data.interval==='annual').data.paypal_webhook_id,'WH-ANNUAL-TEST-12345678');
+  // GET /subscriptions/plans is read-only: cached catalog readiness only,
+  // no catalog writes and no PayPal calls.
+  assert.equal(h.calls.filter(c=>c.op==='subscription_plan_readiness').length,0);
+  assert.equal(h.calls.filter(c=>c.path).length,0,'plans GET must not call PayPal');
+  assert.equal(result.readiness.cached,true);
 });
 
 test('subscriptionPlans keeps annual unavailable when the catalog row does not match',async()=>{
@@ -121,18 +121,15 @@ test('subscriptionPlans keeps annual unavailable when the catalog row does not m
   assert.equal(result.plans.find(p=>p.tier==='outreach').available,false,'other tiers stay unavailable');
 });
 
-test('subscriptionPlans fails closed for both plans when a live provider plan does not match',async()=>{
-  for(const [name,annual] of [
-    ['live annual plan at the wrong price',annualPlan({billing_cycles:[{tenure_type:'REGULAR',
-      frequency:{interval_unit:'YEAR',interval_count:1},total_cycles:0,
-      pricing_scheme:{fixed_price:{currency_code:'USD',value:'115.00'}}} ]})],
-    ['live annual plan not active',annualPlan({status:'CREATED'})],
-  ]){
-    const h=harness({annual});
-    const result=await h.plans(h.env);
-    assert.equal(result.plans.find(p=>p.interval==='annual').available,false,name);
-    assert.equal(result.plans.find(p=>p.interval==='monthly').available,false,name+': readiness requires both plans');
-  }
+test('availability is per-plan: a broken annual plan does not kill monthly',async()=>{
+  // Cached catalog: annual row unverified, monthly verified.
+  const h=harness({catalog:[catalogRow(),annualRow({active:false,verified_at:null,webhook_verified_at:null})]});
+  const result=await h.plans(h.env);
+  assert.equal(result.plans.find(p=>p.interval==='annual').available,false);
+  assert.equal(result.plans.find(p=>p.interval==='monthly').available,true);
+  assert.equal(result.readiness.ready,true);
+  assert.equal(result.readiness.monthly_ready,true);
+  assert.equal(result.readiness.annual_ready,false);
 });
 
 test('startSubscription accepts basic monthly and basic annual and rejects everything else',async()=>{
@@ -153,12 +150,16 @@ test('startSubscription accepts basic monthly and basic annual and rejects every
   assert.equal(h.creates.length,2,'rejected plans never reach PayPal');
 });
 
-test('startSubscription fails closed when the annual provider plan is not ready',async()=>{
+test('startSubscription fails closed per-plan when the annual provider plan is not ready',async()=>{
   const h=harness({annual:annualPlan({status:'CREATED'})});
   const result=await h.startFor('basic','annual');
   assert.equal(result.status,503);
   assert.equal(result.data.error,'subscription_billing_not_ready');
   const monthly=await h.startFor('basic','monthly');
-  assert.equal(monthly.status,503,'monthly is gated by the same combined readiness');
-  assert.equal(h.creates.length,0);
+  assert.equal(monthly.status,200,'monthly enrolls while annual is broken');
+  assert.equal(h.creates.length,1);
+  assert.equal(h.creates[0].plan_id,MONTHLY_ID);
+  // The explicit start path stamps catalog readiness (the GET path does not).
+  const stamps=h.calls.filter(c=>c.op==='subscription_plan_readiness');
+  assert.ok(stamps.some(c=>c.data.interval==='monthly'&&c.data.plan_ready===true));
 });

@@ -77,8 +77,10 @@ export default function ReferralRewards({ ownerId }) {
       {trialState === "active"
         ? <p className="text-sm text-muted-foreground">Agent access through {new Date(info.trial_expires_at).toLocaleString()} (unless a verified paid plan grants longer access).</p>
         : trialState === "expired"
-          ? <p className="text-sm text-muted-foreground">Agent trial access ended {new Date(info.trial_expires_at).toLocaleString()}. Refer members or choose a plan to continue.</p>
-          : <p className="text-sm text-muted-foreground">The trial service isn't activated yet. Qualifying referral hours are saved for launch; no card is charged.</p>}
+          ? <p className="text-sm text-muted-foreground">Your free 24-hour agent trial ended {new Date(info.trial_expires_at).toLocaleString()}. Refer members to earn more hours, or choose a plan to continue. Free accounts still include 15 AI creations per week.</p>
+          : info.trial_enabled
+            ? <p className="text-sm text-muted-foreground">Your free 24-hour agent trial hasn't started yet. Every verified member gets it once, with no card and no charge; it starts automatically when your account is checked here. Qualifying referral hours add 24 hours each.</p>
+            : <p className="text-sm text-muted-foreground">The trial service isn't activated yet. Qualifying referral hours are saved for launch; no card is charged.</p>}
     </div>}
     <form onSubmit={applyCode} className="flex flex-wrap items-end gap-2">
       <label className="min-w-0 flex-1 text-sm font-semibold">Have a referral code?

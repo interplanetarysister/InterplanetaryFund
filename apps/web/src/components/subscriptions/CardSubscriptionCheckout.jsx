@@ -60,7 +60,7 @@ export default function CardSubscriptionCheckout({plan,hasExistingSubscription=f
       window.location.assign(target.href);
     }catch(_){
       setBusy(false);
-      setError("Card-funded subscriptions could not be started. No paid access was granted. If PayPal opened, verify your subscription status before retrying.");
+      setError("PayPal checkout could not be started. No paid access was granted. If PayPal opened, verify your subscription status before retrying.");
     }
   }
 
@@ -71,11 +71,11 @@ export default function CardSubscriptionCheckout({plan,hasExistingSubscription=f
       className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-cyan-500/35 bg-card px-4 py-2 font-semibold text-foreground transition-colors hover:border-cyan-500 disabled:cursor-not-allowed disabled:opacity-50">
       {busy?<Loader2 className="h-4 w-4 animate-spin"/>:<CreditCard className="h-4 w-4"/>}
       {busy?"Opening PayPal billing…":loading?"Checking secure subscription billing…":
-        !consented?"Agree to renewal terms to continue":!enabled?"Recurring card checkout unavailable":"Continue to PayPal recurring checkout"}
+        !consented?"Agree to renewal terms to continue":!enabled?"Continue to PayPal unavailable":"Continue to PayPal — a card may be offered there"}
     </button>
     <p className="flex items-start gap-2 text-xs text-muted-foreground">
       <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0"/>
-      $4.99 USD each month until canceled. This route opens PayPal approval, not a direct card-number form. PayPal may offer guest card funding depending on eligibility; if it does not, this recurring card option is unavailable. IFund never receives your card details, and Premium activates only after a verified payment receipt.
+      $4.99 USD each month until canceled, no setup fee. Continue to PayPal to approve — this is not a direct card-number form, and a card may be offered there. PayPal may offer guest card funding depending on eligibility; if it does not, this recurring card option is unavailable. IFund never receives your card details, and Premium activates only after a verified payment receipt.
     </p>
     {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
   </div>;

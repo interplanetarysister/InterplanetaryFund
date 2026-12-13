@@ -1,8 +1,10 @@
 // Single HTTP surface for the publish API (/api/publish/*). Agent components
 // are pinned to advisory-only behaviour (no raw fetch in their own files), so
 // both the manual composer and the editorial review queue call publish through
-// these helpers. Every call is made only after the member presses a post
-// button; there is no unattended or timed posting path here.
+// these helpers. Every call here is made only after the member presses a
+// post button. Premium agent auto-posting is a server-side path on draft
+// submit (worker/publish.js); there is no unattended or timed posting
+// path in the browser.
 import { authClient } from "@/api/auth";
 
 async function sessionToken() {

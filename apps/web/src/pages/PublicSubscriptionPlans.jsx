@@ -3,14 +3,7 @@ import { Link } from "react-router-dom";
 import { isNativeBundle } from "@/lib/nativeApi";
 import { authClient } from "@/api/auth";
 import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
-
-const PLAN_NAMES = {
-  basic: "Interplanetary Fund Premium",
-  outreach: "AI Outreach Agent",
-  professional: "Professional Outreach",
-  enterprise: "Enterprise",
-  nonprofit: "Nonprofit",
-};
+import { PLAN_NAMES, PREMIUM_TRIAL_COPY } from "@/lib/subscriptionEnrollment.mjs";
 
 function price(plan) {
   const value = plan?.amount_cents;
@@ -55,6 +48,10 @@ export default function PublicSubscriptionPlans() {
     <header className="space-y-2">
       <h1 className="text-3xl font-bold">iFund plans</h1>
       <p className="text-muted-foreground">No sign-in needed. Paid access starts after verified PayPal payment.</p>
+      <details className="rounded-xl border border-border bg-card p-4 text-sm">
+        <summary className="min-h-11 cursor-pointer font-semibold">24-hour free Premium trial — no card, no setup fee</summary>
+        <p className="mt-2 text-muted-foreground">{PREMIUM_TRIAL_COPY}</p>
+      </details>
     </header>
     {native && <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm">
       Plans can be reviewed here; new paid subscriptions are unavailable inside the mobile app until store billing requirements are verified.
@@ -72,13 +69,14 @@ export default function PublicSubscriptionPlans() {
           return <article key={String(plan.tier) + ":" + String(plan.interval) + ":" + index} className="space-y-3 rounded-xl border border-border bg-card p-5">
             <h2 className="text-xl font-semibold">{PLAN_NAMES[plan.tier] || "iFund plan"}</h2>
             <p className="text-sm capitalize text-muted-foreground">{plan.interval === "annual" ? "Annual" : plan.interval === "monthly" ? "Monthly" : "Billing interval unavailable"}</p>
-            <p className="text-2xl font-bold">{price(plan)}</p>
+            <p className="text-2xl font-bold">{price(plan)}<span className="text-sm font-normal text-muted-foreground">{plan.interval === "annual" ? "/year" : plan.interval === "monthly" ? "/month" : ""}</span></p>
+            {plan.tier==="basic"&&plan.interval==="annual"&&<p className="text-sm">Premium is <strong>$49.99/year</strong> — no setup fee. Cancel anytime.</p>}
             <p className="text-sm">{available ? "PayPal billing verified for enrollment" : "Enrollment unavailable — provider verification pending"}</p>
             {plan.tier==="basic"&&<ul className="space-y-1 text-sm">
-              <li><strong>50 AI creations a month</strong> — AI writing, artwork and image improvements share one allowance, renewed with each verified monthly payment. Unused credits do not roll over.</li>
+              <li><strong>50 AI creations a month</strong> — AI writing, artwork and image improvements share one allowance, {plan.interval==="annual" ? "renewed monthly through your paid year" : "renewed with each verified monthly payment"}. Unused credits do not roll over.</li>
               <li><strong>Unlimited agent questions</strong> — no daily cap while Premium is active.</li>
             </ul>}
-            {plan.tier==="basic"&&<p className="rounded-lg border border-cyan-500/20 bg-cyan-500/5 p-3 text-sm">Optional campaign email: <strong>+$1/month</strong>. Requires a verified paid Basic subscription and a separate email add-on payment. Addresses are inactive until the provider and routing are verified.</p>}
+            {plan.tier==="basic"&&<p className="rounded-lg border border-cyan-500/20 bg-cyan-500/5 p-3 text-sm">Optional campaign email: <strong>+$1/month</strong>. Requires a verified paid Premium subscription and a separate email add-on payment. Addresses are inactive until the provider and routing are verified.</p>}
             {available && !native ? (signedIn
               ? <Link className="inline-flex min-h-11 items-center rounded-lg bg-cyan-600 px-4 py-2 font-semibold text-white" to="/subscriptions">Subscribe</Link>
               : <Link className="inline-flex min-h-11 items-center rounded-lg bg-cyan-600 px-4 py-2 font-semibold text-white" to={"/login?returnTo=" + returnTo}>Sign in to subscribe</Link>)

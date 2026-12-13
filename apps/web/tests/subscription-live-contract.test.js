@@ -19,7 +19,7 @@ test("campaign donations still require provider verification before ledger final
 test("subscription checkout is member-owned and provider verified",()=>{
   assert.match(worker,/\/api\/payments\/subscriptions\/start/);
   assert.match(worker,/memberToken\(req\)/);
-  assert.match(worker,/subscriptionReadiness\(env\)/);
+  assert.match(worker,/subscriptionReadiness\(env,\{write:true\}\)/);
   assert.match(worker,/\/v1\/billing\/subscriptions/);
   assert.match(worker,/subscription_get/);
   assert.match(worker,/subscription_provider_identity_mismatch/);
@@ -46,10 +46,11 @@ test("only the owner supplied basic monthly and annual plans are initially eligi
   assert.match(worker,/exactBasicPlan/);
   assert.match(worker,/exactBasicAnnualPlan/);
   assert.match(worker,/subscription_plan_readiness/);
-  assert.match(worker,/plan_ready:planReady,monthly_plan_ready:monthlyReady,annual_plan_ready:annualReady,webhook_ready:webhookReady/);
-  assert.match(worker,/ready:planReady&&webhookReady/);
+  assert.match(worker,/plan_ready:planReady,monthly_plan_ready:monthlyReady,annual_plan_ready:annualReady,monthly_ready:monthlyAvailable/);
+  assert.match(worker,/ready:monthlyAvailable\|\|annualAvailable/);
   assert.match(edge,/subscription_plan_readiness/);
-  assert.match(edge,/active:p\.plan_ready&&p\.webhook_ready/);
+  assert.match(edge,/const verified=p\.plan_ready&&p\.webhook_ready/);
+  assert.match(edge,/catalog_version:now\.slice\(0,10\)/);
   assert.match(migration,/\('basic','monthly',1200,'USD','2026-10-v1','P-6YD2273006199630KNLDXBLA'\)/);
   assert.match(worker,/subscription_plan_unavailable/);
   assert.match(worker,/IFUND_SUBSCRIPTION_ATOMIC_ENABLED/);

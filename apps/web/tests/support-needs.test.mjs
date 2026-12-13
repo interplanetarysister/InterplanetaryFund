@@ -39,7 +39,9 @@ test("the new Cash/Financial, Social and Material options exist with honest labe
     "toiletries", "furniture", "groceries", "clothing"]) {
     assert.ok(byId.has(id), "missing option " + id);
   }
-  assert.equal(byId.get("crypto").label, "Crypto donations");
+  assert.equal(byId.get("crypto").label, "Crypto (label only — not currently accepted)");
+  assert.match(byId.get("crypto").examples, /not currently accepted/);
+  assert.doesNotMatch(byId.get("crypto").examples, /existing donation flow/);
   assert.equal(byId.get("crypto").group, "cash");
   assert.match(byId.get("investment").examples, /No investment is promised or arranged by iFund/);
   assert.equal(byId.get("vehicle").label, "A car / vehicle");

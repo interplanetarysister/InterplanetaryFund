@@ -13,7 +13,7 @@ const read = p => readFileSync(path.join(repoRoot, p), "utf8");
 // the 50-unit monthly AI content allowance
 // (supabase/migrations/20261122150000_ifund_paid_monthly_50_content_credits.sql:
 // kinds campaign_story/image/image_edit/video/audio/marketing, limit 50 per
-// verified payment cycle; trial keeps 15 lifetime units) and unlimited agent
+// verified payment cycle; trial allowance is 15 shared units during the trial) and unlimited agent
 // questions (supabase/migrations/20261122151000_...: v_unlimited when a
 // verified $4.99 Premium billing receipt exists, otherwise a 20/40/60 daily
 // cap by access level). It must NOT claim the features that do not exist:
@@ -62,4 +62,30 @@ test("Video generation shares the 50-creation allowance when it is used", () => 
   // the tab stays silent on video rather than claiming it.
   const video = read("worker/videoGeneration.js");
   assert.match(video, /reserveTrialContent\(env, actor\.jwt, 'video',/u);
+});
+
+test("Premium tab and Plans tab offer annual with renewal-consent gating", () => {
+  const page = read("apps/web/src/pages/Subscriptions.jsx");
+  assert.match(page, /\$49\.99\/year/);
+  assert.match(page, /AnnualPremiumCard/);
+  assert.match(page, /basicAnnual/);
+  // Consent checkbox gates the annual subscribe button, like monthly.
+  assert.match(page, /renewalConsent/);
+  assert.match(page, /disabled=\{!canBegin\|\|!renewalConsent\}/);
+  assert.match(page, /each year until canceled, with no setup fee/);
+  assert.match(page, /Acknowledge the annual renewal terms to continue/);
+  // Annual allowance renews monthly through the paid year, no rollover.
+  assert.match(page, /renewed monthly through your paid year/);
+  // Trial disclosure, collapsible for mobile.
+  assert.match(page, /24-hour free Premium trial — no card, no setup fee/);
+  assert.match(page, /<details/);
+  assert.doesNotMatch(page, /\bBasic\b/);
+});
+
+test("Verified Premium payment line is gated to the Premium (basic) tier", () => {
+  const page = read("apps/web/src/pages/Subscriptions.jsx");
+  assert.match(page, /plan\.tier==="basic"\s*\n?\s*\?<div[^>]*>.*Verified Premium payment/s);
+  assert.match(page, /Enrollment unavailable — provider verification pending/);
+  // Exactly the basic card + annual card carry the line, not every tier.
+  assert.equal((page.match(/Verified Premium payment/g) || []).length, 2);
 });

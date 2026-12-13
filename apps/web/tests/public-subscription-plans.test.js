@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const plans = readFileSync(new URL("../src/pages/PublicSubscriptionPlans.jsx", import.meta.url), "utf8");
 const layout = readFileSync(new URL("../src/components/Layout.jsx", import.meta.url), "utf8");
+const enrollment = readFileSync(new URL("../src/lib/subscriptionEnrollment.mjs", import.meta.url), "utf8");
+import { helpArticles } from "../src/lib/helpArticles.js";
 test("public plans route does not require account access", () => {
   assert.match(app, /path="\/plans" element=\{<PublicSubscriptionPlans \/>\}/);
   assert.match(app, /path="\/subscriptions" element=\{<MemberAccess><Subscriptions \/><\/MemberAccess>\}/);
@@ -23,4 +25,40 @@ test("public plans support retry and route members through sign-in", () => {
   assert.match(plans, /setRetry\(n => n \+ 1\)/);
   assert.match(plans, /\/login\?returnTo=/);
   assert.match(plans, /\/register\?returnTo=/);
+});
+
+test("annual Premium shows /year, explicit $49.99/year and monthly-renewing allowance", () => {
+  assert.match(plans, /plan\.interval === "annual" \? "\/year"/);
+  assert.match(plans, /\$49\.99\/year/);
+  assert.match(plans, /renewed monthly through your paid year/);
+  assert.match(plans, /Unused credits do not roll over/);
+  // Display name is Premium; internal tier id stays basic; no "Basic" user copy.
+  assert.doesNotMatch(plans, /\bBasic\b/);
+  assert.match(plans, /plan\.tier==="basic"/);
+  // PLAN_NAMES is deduped into subscriptionEnrollment.mjs.
+  assert.doesNotMatch(plans, /const PLAN_NAMES/);
+  assert.match(enrollment, /export const PLAN_NAMES/);
+  assert.match(enrollment, /basic: "Interplanetary Fund Premium"/);
+});
+
+test("trial disclosure is IFund-framed, any user, no card, no setup fee", () => {
+  assert.match(plans, /24-hour free Premium trial — no card, no setup fee/);
+  assert.match(plans, /<details/);
+  assert.match(enrollment, /Try Premium free for 24 hours — any user, no card and no setup fee/);
+  assert.match(enrollment, /\$4\.99\/month or \$49\.99\/year/);
+  assert.match(enrollment, /Cancel anytime/);
+});
+
+test("help articles state current 7% fee, held withdrawals, annual and trial", () => {
+  const withdrawals = helpArticles.find(a => a.slug === "payment-holding-and-withdrawals");
+  assert.match(withdrawals.answer, /Withdrawals are not yet enabled/);
+  assert.match(withdrawals.answer, /held for their designated campaigns/);
+  assert.match(withdrawals.answer, /current 7% platform fee is deducted once at the campaign owner's authorized withdrawal/);
+  assert.doesNotMatch(withdrawals.answer, /planned 7%/);
+  const subs = helpArticles.find(a => a.slug === "subscriptions");
+  assert.match(subs.answer, /24 hours/);
+  assert.match(subs.answer, /no card and no setup fee/);
+  assert.match(subs.answer, /\$4\.99\/month or \$49\.99\/year/);
+  assert.match(subs.answer, /cancel anytime/i);
+  assert.doesNotMatch(subs.answer, /\bBasic\b/);
 });

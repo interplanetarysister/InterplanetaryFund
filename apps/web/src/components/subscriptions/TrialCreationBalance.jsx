@@ -31,6 +31,6 @@ export default function TrialCreationBalance({ compact = false }) {
     </div>
     {!compact&&<p className="mt-1 text-xs text-muted-foreground">{done
       ?"You can still write, upload, edit, save and publish campaigns without AI."
-      :"AI writing, artwork, videos and image improvements share one account allowance. Free accounts include 15 creations per week on a rolling 7-day cycle, spendable on any AI creation type. Premium creations renew with a verified monthly payment; unused credits do not roll over. Manual campaign tools remain free."}</p>}
+      :"AI writing, artwork, videos and image improvements share one account allowance. Free accounts include 15 creations per week on a rolling 7-day cycle, spendable on any AI creation type. Premium creations renew each month of a verified plan; unused credits do not roll over. Manual campaign tools remain free."}</p>}
   </section>;
 }

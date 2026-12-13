@@ -43,3 +43,9 @@ test("Card checkout communicates provider availability and no premature entitlem
   assert.match(page,/<PremiumBillingChoices/);
   assert.match(chooser,/<CardSubscriptionCheckout/);
 });
+
+test("Card option is labelled continue-to-PayPal; a card may be offered there",()=>{
+  assert.match(card,/Continue to PayPal — a card may be offered there/);
+  assert.match(card,/Continue to PayPal to approve/);
+  assert.doesNotMatch(card,/Recurring card checkout unavailable/);
+});

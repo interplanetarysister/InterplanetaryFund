@@ -17,7 +17,7 @@ test("Provider-backed subscription activation still fails closed without matchin
  const worker=read("../../../workers/ifund-payments/worker.js");
  const subscription=read("../src/lib/subscriptionEnrollment.mjs");
  assert.match(worker,/exactBasicPlan/);
- assert.match(worker,/subscriptionReadiness\(env\)/);
+ assert.match(worker,/subscriptionReadiness\(env,\{write:true\}\)/);
  assert.match(worker,/subscription_billing_not_ready/);
  assert.match(subscription,/plan\?\.available === true && plan\?\.verified === true/);
 });

@@ -25,6 +25,12 @@ async function setup() {
     select jsonb_build_object('sub', current_setting('test.uid', true), 'is_anonymous', false)
   $$;`);
   await db.exec(migration);
+  // Any-verified-member trial (2026-12-13): applied on top, exactly as it
+  // would land live. The control row stays disabled by default, so the
+  // inactive-by-default assertions below still hold.
+  await db.exec(readFileSync(new URL(
+    "../supabase/migrations/20261213010100_ifund_trial_any_verified_member.sql",
+    import.meta.url), "utf8"));
   return db;
 }
 
@@ -118,6 +124,87 @@ test("referral claims reject self and unknown codes, accept once and credit only
     );
     assert.equal(referrer.rows[0].successful_referrals, 1);
     assert.equal(referrer.rows[0].pending_hours, 24);
+  } finally {
+    await db.close();
+  }
+});
+
+test("pre-launch verified member starts the one 24-hour trial exactly once", async () => {
+  const db = await setup();
+  try {
+    await db.exec("reset role");
+    // Account created long before the 2026-11-21 launch, no paid plan.
+    await db.query("update auth.users set created_at='2026-01-01T00:00:00Z' where id=$1", [OTHER]);
+    await db.query("delete from ifund_access.member_entitlements where owner_id=$1", [OTHER]);
+    await db.query(
+      "update public.ifund_agent_trial_control set enabled=true, launch_at='2026-11-21T00:00:00Z' where singleton=true",
+    );
+    await as(db, OTHER);
+    const started = await status(db);
+    assert.equal(started.trial_enabled, true);
+    assert.equal(started.trial_active, true);
+    assert.equal(started.trial_available, false);
+    assert.ok(started.trial_started_at);
+    const hours = (new Date(started.trial_expires_at) - new Date(started.trial_started_at)) / 3.6e6;
+    assert.ok(Math.abs(hours - 24) < 0.01, `expected 24h trial, got ${hours}h`);
+    // Trial maps to basic level 1 while unexpired.
+    assert.equal(
+      (await db.query("select (ifund_story_runtime.subscription()->>'status') s")).rows[0].s,
+      "trialing",
+    );
+    // A second status call must not extend or restart the clock.
+    const again = await status(db);
+    assert.equal(again.trial_started_at, started.trial_started_at);
+    assert.equal(again.trial_expires_at, started.trial_expires_at);
+    // After expiry the trial is consumed: no restart without referral hours.
+    await db.exec("reset role");
+    await db.query(
+      `update public.ifund_referral_trial_accounts
+         set trial_started_at=now()-interval '2 days', trial_expires_at=now()-interval '1 day'
+       where owner_id=$1`,
+      [OTHER],
+    );
+    await as(db, OTHER);
+    const consumed = await status(db);
+    assert.equal(consumed.trial_active, false);
+    assert.equal(consumed.trial_available, false);
+    assert.ok(new Date(consumed.trial_expires_at) < new Date());
+    // Earned referral hours still revive access for exactly their span.
+    await db.exec("reset role");
+    await db.query(
+      "update public.ifund_referral_trial_accounts set pending_hours=24 where owner_id=$1",
+      [OTHER],
+    );
+    await as(db, OTHER);
+    const revived = await status(db);
+    assert.equal(revived.trial_active, true);
+    assert.equal(revived.pending_hours, 0);
+    const reviveHours = (new Date(revived.trial_expires_at) - Date.now()) / 3.6e6;
+    assert.ok(reviveHours > 23.9 && reviveHours <= 24, `expected ~24h revival, got ${reviveHours}h`);
+  } finally {
+    await db.close();
+  }
+});
+
+test("paid member does not burn the trial while entitled; it starts after lapse", async () => {
+  const db = await setup();
+  try {
+    await db.exec("reset role");
+    await db.query(
+      "update public.ifund_agent_trial_control set enabled=true, launch_at='2026-11-21T00:00:00Z' where singleton=true",
+    );
+    // OWNER holds the fixture's active basic entitlement.
+    await as(db, OWNER);
+    const deferred = await status(db);
+    assert.equal(deferred.trial_started_at, null);
+    assert.equal(deferred.trial_available, true);
+    assert.equal(deferred.trial_active, false);
+    await db.exec("reset role");
+    await db.query("delete from ifund_access.member_entitlements where owner_id=$1", [OWNER]);
+    await as(db, OWNER);
+    const started = await status(db);
+    assert.equal(started.trial_active, true);
+    assert.ok(started.trial_started_at);
   } finally {
     await db.close();
   }

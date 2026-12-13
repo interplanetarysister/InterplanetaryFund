@@ -2,16 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { authClient } from "@/api/auth";
 import { isNativeBundle } from "@/lib/nativeApi";
-import { canStartVerifiedSubscription, verifiedSubscriptionPrice } from "@/lib/subscriptionEnrollment.mjs";
+import { canStartVerifiedSubscription, verifiedSubscriptionPrice, PLAN_NAMES, PREMIUM_TRIAL_COPY } from "@/lib/subscriptionEnrollment.mjs";
 import { Check, Loader2, ShieldCheck, RefreshCw } from "lucide-react";
 import CampaignEmailAddon from "@/components/subscriptions/CampaignEmailAddon";
 import SavedPaymentMethods from "@/components/subscriptions/SavedPaymentMethods";
 import PremiumBillingChoices from "@/components/subscriptions/PremiumBillingChoices";
-
-const PLAN_NAMES={
-  basic:"Interplanetary Fund Premium",outreach:"AI Outreach Agent",professional:"Professional Outreach",
-  enterprise:"Enterprise",nonprofit:"Nonprofit"
-};
 
 async function token(){
   const {data,error}=await authClient().auth.getSession();
@@ -25,6 +20,38 @@ async function call(path,options={}){
   const data=await response.json().catch(()=>({}));
   if(!response.ok||data.ok===false)throw new Error(data.error||"Subscription service unavailable.");
   return data;
+}
+
+// Annual Premium gets the same renewal-consent gating and benefits copy as
+// the monthly PremiumBillingChoices flow; subscribing still goes through
+// the page's existing subscribe handler (PayPal approval, verified payment).
+function AnnualPremiumCard({plan,status,statusLoad,busy,native,onSubscribe,heading=true}){
+  const [renewalConsent,setRenewalConsent]=useState(false);
+  const available=plan.available===true&&plan.verified===true;
+  const canBegin=canStartVerifiedSubscription({plan,status,statusLoad,busy,native});
+  return <article className="rounded-2xl border border-border bg-card p-5">
+    {heading&&<><h2 className="text-lg font-semibold">{PLAN_NAMES[plan.tier]||plan.tier}</h2>
+    <p className="mt-1 text-sm capitalize text-muted-foreground">{plan.interval}</p></>}
+    <p className="mt-4 text-3xl font-bold">{verifiedSubscriptionPrice(plan)}<span className="text-sm font-normal text-muted-foreground">/year</span></p>
+    <p className="mt-2 text-sm">Premium is <strong>$49.99/year</strong> — no setup fee. Cancel anytime.</p>
+    <div className="mt-4 flex items-center gap-2 text-sm"><Check className="h-4 w-4"/>Verified Premium payment</div>
+    <ul className="mt-3 space-y-2 text-sm">
+      <li><strong>50 AI creations a month</strong> — renewed monthly through your paid year. Unused credits do not roll over.</li>
+      <li><strong>Unlimited agent questions</strong> — no daily cap while Premium is active.</li>
+    </ul>
+    <label className="mt-4 flex items-start gap-2 text-xs">
+      <input type="checkbox" className="mt-0.5 accent-cyan-600" checked={renewalConsent}
+        onChange={event=>setRenewalConsent(event.target.checked)}/>
+      <span>I understand that this plan bills {verifiedSubscriptionPrice(plan)} USD each year until canceled, with no setup fee, and I will approve its recurring billing agreement.</span>
+    </label>
+    <button type="button" disabled={!canBegin||!renewalConsent}
+      onClick={()=>onSubscribe(plan)}
+      className="mt-4 min-h-11 w-full rounded-xl bg-cyan-600 px-4 py-2 font-semibold text-white disabled:bg-muted disabled:text-muted-foreground">
+      {busy===plan.tier+":"+plan.interval?<span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin"/>Opening PayPal…</span>:
+        native?"Unavailable in the mobile app":!available?"Provider verification pending":statusLoad!=="ready"?"Verify account status first":canBegin?"Subscribe with PayPal — $49.99/year":"Subscription already pending or active"}
+    </button>
+    {canBegin&&!renewalConsent&&<p role="status" className="mt-2 text-xs text-muted-foreground">Acknowledge the annual renewal terms to continue.</p>}
+  </article>;
 }
 
 export default function Subscriptions(){
@@ -50,6 +77,7 @@ export default function Subscriptions(){
     setTabParams(nextParams,{replace:true});
   }
   const basicMonthly=plans.find((plan)=>plan.tier==="basic"&&plan.interval==="monthly");
+  const basicAnnual=plans.find((plan)=>plan.tier==="basic"&&plan.interval==="annual");
   const native=isNativeBundle();
   const oneTimeActive=oneTimePurchase?.status==="captured"&&
     Number.isFinite(Date.parse(oneTimePurchase?.valid_until||""))&&
@@ -144,7 +172,8 @@ export default function Subscriptions(){
   return <main className="mx-auto max-w-5xl space-y-7 px-4 py-8 sm:px-8">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div><h1 className="ifund-page-heading font-bold">Plans & subscriptions</h1>
-      <p className="mt-2 text-muted-foreground">Choose monthly automatic renewal or pay once for a month of Premium. Every payment is verified before paid access begins.</p></div>
+      <p className="mt-2 text-muted-foreground">Choose $4.99/month, $49.99/year, or pay once for a month of Premium — no setup fee. Every payment is verified before paid access begins.</p>
+      <details className="mt-3 rounded-xl border border-border bg-card p-4 text-sm"><summary className="min-h-11 cursor-pointer font-semibold">24-hour free Premium trial — no card, no setup fee</summary><p className="mt-2 text-muted-foreground">{PREMIUM_TRIAL_COPY}</p></details></div>
       <button type="button" disabled={refreshing || busy!==""} onClick={()=>refresh({manual:true}).catch(e=>setError(e.message))}
         className="ifund-interactive inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm font-semibold disabled:opacity-50">
         <RefreshCw size={17} className={refreshing?"animate-spin":""} aria-hidden="true"/>
@@ -206,11 +235,16 @@ export default function Subscriptions(){
         const name=PLAN_NAMES[plan.tier]||plan.tier;
         const available=plan.available===true&&plan.verified===true;
         const canBegin=canStartVerifiedSubscription({plan,status,statusLoad,busy,native});
+        if(plan.tier==="basic"&&plan.interval==="annual")
+          return <AnnualPremiumCard key={plan.tier+plan.interval} plan={plan} status={status}
+            statusLoad={statusLoad} busy={busy} native={native} onSubscribe={subscribe}/>;
         return <article key={plan.tier+plan.interval} className="rounded-2xl border border-border bg-card p-5">
           <h2 className="text-lg font-semibold">{name}</h2>
           <p className="mt-1 text-sm capitalize text-muted-foreground">{plan.interval}</p>
           <p className="mt-4 text-3xl font-bold">{verifiedSubscriptionPrice(plan)}<span className="text-sm font-normal text-muted-foreground">/{plan.interval==="annual"?"year":"month"}</span></p>
-          <div className="mt-4 flex items-center gap-2 text-sm"><Check className="h-4 w-4"/>Verified Premium payment</div>
+          {plan.tier==="basic"
+            ?<div className="mt-4 flex items-center gap-2 text-sm"><Check className="h-4 w-4"/>Verified Premium payment</div>
+            :<p className="mt-4 text-sm text-muted-foreground">{available?"Verified payment required before access begins.":"Enrollment unavailable — provider verification pending."}</p>}
           {plan.tier==="basic"&&plan.interval==="monthly"?
             <PremiumBillingChoices plan={plan} status={status} statusLoad={statusLoad}
               busy={busy} native={native} oneTimeActive={oneTimeActive} onSubscribe={subscribe}/>:
@@ -230,10 +264,11 @@ export default function Subscriptions(){
       aria-labelledby="subscriptions-tab-premium" className="space-y-5">
       <section className="rounded-2xl border border-border bg-card p-5">
         <h2 className="text-lg font-semibold">Premium</h2>
-        <p className="mt-2 text-sm text-muted-foreground">Premium is $4.99 for one month with no automatic renewal, or $4.99 every month until you cancel. Every payment is verified before paid access begins.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Premium is $4.99 for one month with no automatic renewal, $4.99 every month until you cancel, or $49.99/year until you cancel — no setup fee. Every payment is verified before paid access begins.</p>
+        <details className="mt-3 rounded-xl border border-border p-4 text-sm"><summary className="min-h-11 cursor-pointer font-semibold">24-hour free Premium trial — no card, no setup fee</summary><p className="mt-2 text-muted-foreground">{PREMIUM_TRIAL_COPY}</p></details>
         <h3 className="mt-4 text-sm font-semibold">What Premium includes</h3>
         <ul className="mt-2 space-y-2 text-sm">
-          <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/><span><strong>50 AI creations a month</strong> — AI writing, artwork and image improvements share one allowance, renewed with each verified monthly payment. Unused credits do not roll over.</span></li>
+          <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/><span><strong>50 AI creations a month</strong> — AI writing, artwork and image improvements share one allowance, renewed with each verified monthly payment; on the annual plan, renewed monthly through your paid year. Unused credits do not roll over.</span></li>
           <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/><span><strong>Unlimited agent questions</strong> — no daily cap while Premium is active.</span></li>
           <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/><span><strong>AI image generation and improvement</strong> in the AI Image Studio, charged against your 50 monthly creations.</span></li>
         </ul>
@@ -255,6 +290,8 @@ export default function Subscriptions(){
         <PremiumBillingChoices plan={basicMonthly} status={status} statusLoad={statusLoad}
           busy={busy} native={native} oneTimeActive={oneTimeActive} onSubscribe={subscribe}/>
       </article>:<p role="status" className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">Premium checkout is temporarily unavailable — the subscription plans could not be loaded. Please retry.</p>}
+      {basicAnnual&&<AnnualPremiumCard plan={basicAnnual} status={status} statusLoad={statusLoad}
+        busy={busy} native={native} onSubscribe={subscribe}/>}
       <p className="text-sm"><button type="button" onClick={()=>setTab("plans")} className="font-semibold text-primary underline">View all plans</button></p>
     </div>}
     <p className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4"/>IFund records recurring-payment evidence only after a live PayPal status check. Subscription events are idempotently stored and member-scoped.</p>

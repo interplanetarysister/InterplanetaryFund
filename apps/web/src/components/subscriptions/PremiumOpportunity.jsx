@@ -111,7 +111,7 @@ function PremiumPaymentDialog({ onClose }) {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 id="premium-payment-title" className="text-xl font-bold">Premium</h2>
-            <p className="mt-1 text-sm text-muted-foreground">$4.99/month, or pay once. No charge until you approve.</p>
+            <p className="mt-1 text-sm text-muted-foreground">$4.99/month or $49.99/year, or pay once. 24-hour free IFund trial — no card, no setup fee. No charge until you approve.</p>
           </div>
           <button ref={closeRef} type="button" onClick={onClose} aria-label="Close payment options"
             className="ifund-interactive inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-border">
