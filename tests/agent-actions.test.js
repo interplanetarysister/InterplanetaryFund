@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { routeTeamQuestion, validateTeamAnswer } from "../worker/agents/teamQuestion.js";
-import { detectAgentAction, limitParagraphs, countParagraphs, isAdviceQuestion, isStoryGenerationRequest, isVerbatimEcho, stripFalseActionClaims, campaignLink } from "../worker/agents/agentActions.js";
+import { detectAgentAction, limitParagraphs, countParagraphs, isAdviceQuestion, isStoryGenerationRequest, isVerbatimEcho, stripFalseActionClaims, campaignLink, extractPurpose } from "../worker/agents/agentActions.js";
 import { assessAgentAction } from "../worker/agents/agentActionPolicy.mjs";
 
 const UID = "11111111-1111-4111-8111-111111111111";
@@ -296,4 +296,75 @@ test("flaw 3: false action claims are stripped and replies stay within 2 paragra
   assert.ok(countParagraphs(body.answer) <= 2, body.answer);
   assert.equal(calls.some(([url, method]) =>
     url.includes("ifund_campaigns") && method !== "GET"), false);
+});
+
+
+test("live regression 2026-12-13: exact tool-library draft is authored and linked", async () => {
+  const brief = "Create a draft campaign for a neighborhood tool library, goal $500";
+  assert.equal(extractPurpose(brief), "a neighborhood tool library");
+  const action = detectAgentAction(brief);
+  assert.equal(action.kind, "create_campaign");
+  assert.equal(action.goal, 500);
+
+  for (const ai of [
+    { run: async () => ({ response: JSON.stringify({
+      title: "a draft campaign for a neighborhood tool library, goal .",
+      summary: "a draft campaign for a neighborhood tool library, goal .",
+      story: "a draft campaign for a neighborhood tool library, goal .",
+    }) }) },
+    { run: async () => { throw Error("ai_down"); } },
+  ]) {
+    const { fetcher, calls } = backend();
+    const body = await (await routeTeamQuestion(
+      request(brief), { ...env, AI: ai }, fetcher)).json();
+    assert.equal(body.actions_performed, true);
+    assert.equal(body.action.campaign_path, `/workspace/campaign/${CAMP}`);
+    assert.equal(body.action.campaign_url,
+      `https://interplanetaryfund.com/workspace/campaign/${CAMP}`);
+    assert.ok(body.answer.includes(body.action.campaign_url), body.answer);
+    assert.ok(!body.answer.includes("open it from My Campaigns"), body.answer);
+    const insert = calls.find(([url, method]) =>
+      url.includes("/ifund_campaigns?") && method === "POST")[2];
+    assert.equal(insert.goal_amount, 500);
+    assert.notEqual(insert.title, insert.summary);
+    assert.notEqual(insert.summary, insert.story);
+    for (const field of ["title", "summary", "story"]) {
+      assert.equal(isVerbatimEcho(insert[field], brief), false, field);
+      assert.ok(!insert[field].includes("a draft campaign for a neighborhood tool library, goal ."),
+        `${field}: ${insert[field]}`);
+    }
+    assert.match(insert.summary, /neighborhood tool library/i);
+    assert.match(insert.summary, /\$500/);
+    assert.ok(countParagraphs(insert.story) >= 3, insert.story);
+  }
+});
+
+test("live regression 2026-12-13: draft-note and launch-sequence claims are stripped", async () => {
+  for (const invented of [
+    "I created a draft note for your campaign. A specific opening helps readers understand the need quickly.",
+    "I created a draft post and launch sequence for your campaign. Start with the people affected and the concrete next step.",
+    "I'm creating a draft post and launch sequence for your campaign. Start with the people affected and the concrete next step.",
+    "A draft note has been created for your campaign. A specific opening helps readers understand the need quickly.",
+    "Your launch sequence is ready. Start with the people affected and the concrete next step.",
+  ]) {
+    const stripped = stripFalseActionClaims(invented);
+    assert.ok(!/draft note|draft post|launch sequence/i.test(stripped), stripped);
+    assert.ok(stripped.length >= 40, stripped);
+  }
+
+  const lyingEnv = { ...env, AI: { run: async () => ({ response:
+    "I created a draft note for your campaign. A specific opening helps readers understand the need quickly." }) } };
+  const { fetcher, calls } = backend({ campaigns: [ownCampaign] });
+  const body = await (await routeTeamQuestion(
+    request("What opening should I use for my campaign story?"),
+    lyingEnv, fetcher)).json();
+  assert.equal(body.actions_performed, false);
+  assert.ok(!/created a draft note/i.test(body.answer), body.answer);
+  assert.equal(calls.some(([url, method]) =>
+    url.includes("ifund_campaigns") && method !== "GET"), false);
+});
+
+test("isolated team-question Worker entrypoint exports the Mission Control route", async () => {
+  const worker = (await import("../worker/agents/teamQuestionWorker.js")).default;
+  assert.equal(typeof worker.fetch, "function");
 });

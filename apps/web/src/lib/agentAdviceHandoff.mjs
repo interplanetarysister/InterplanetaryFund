@@ -15,7 +15,7 @@ export function rememberAgentAdvice(storage,{ownerId,answer,agent,campaignId=nul
   catch{throw new AgentAdviceHandoffError("Browser draft storage is unavailable. Copy the answer before leaving this page.");}
   const target=campaignId
     ? "/campaigns/"+encodeURIComponent(campaignId)+"/edit?agentAdvice="+encodeURIComponent(id)
-    : "/create?agentAdvice="+encodeURIComponent(id);
+    : "/create?manual=1&agentAdvice="+encodeURIComponent(id);
   return {id,target};
 }
 export function readAgentAdvice(storage,{ownerId,id,campaignId=null,now=Date.now()}){

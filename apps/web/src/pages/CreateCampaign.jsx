@@ -41,7 +41,7 @@ import { linkCampaignToMission, loadMission } from "@/api/missions";
 export default function CreateCampaign() {
   const [params] = useSearchParams();
   const draftId = params.get("draft");
-  if (!draftId && params.get("manual") !== "1" && !params.has("mission"))
+  if (!draftId && params.get("manual") !== "1" && !params.has("mission") && !params.has("agentAdvice"))
     return <Navigate to="/what-if" replace />;
   return <NewCampaign draftId={draftId} />;
 }
