@@ -93,7 +93,10 @@ test('readiness and start agree when the runtime is fully configured', async () 
 });
 
 test('Connections offers Connect only when credentials and runtime are both ready', async () => {
-  const page = readFileSync(new URL('../apps/web/src/pages/Connections.jsx', import.meta.url), 'utf8');
+  // Connections shell + shared hook/panel (also used by onboarding).
+  const page = readFileSync(new URL('../apps/web/src/pages/Connections.jsx', import.meta.url), 'utf8')
+    + readFileSync(new URL('../apps/web/src/hooks/useConnectionWorkspace.js', import.meta.url), 'utf8')
+    + readFileSync(new URL('../apps/web/src/components/connections/ConnectionDetailPanel.jsx', import.meta.url), 'utf8');
   // The page reads runtime_ready from the readiness payload, shows it in
   // the administrator diagnostics, and blocks Connect when it is known
   // false — so a broken runtime shows "isn't set up yet" instead of a

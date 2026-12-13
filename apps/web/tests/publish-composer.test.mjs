@@ -4,8 +4,11 @@ import { readFileSync } from "node:fs";
 
 const composer = readFileSync(
   new URL("../src/components/connections/PublishComposer.jsx", import.meta.url), "utf8");
+// The Connections surface is a shell over the shared hook + detail panel
+// (also used by onboarding); read all three so assertions follow the code.
 const connections = readFileSync(
-  new URL("../src/pages/Connections.jsx", import.meta.url), "utf8");
+  new URL("../src/pages/Connections.jsx", import.meta.url), "utf8")
+  + readFileSync(new URL("../src/components/connections/ConnectionDetailPanel.jsx", import.meta.url), "utf8");
 const queue = readFileSync(
   new URL("../src/components/agents/EditorialAgentQueue.jsx", import.meta.url), "utf8");
 const publishWorker = readFileSync(

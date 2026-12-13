@@ -133,3 +133,53 @@ test("activation links are exchanged once and never redirect to the activation a
   const result = await completeAuthCallback(makeAuth(), "https://interplanetaryfund.com" + legacy);
   assert.equal(result.returnTo, "/dashboard");
 });
+
+import {
+  isFirstRunOnboarding,
+  markOnboardingSeen,
+  onboardingDestination,
+} from "../src/lib/onboardingProgress.js";
+
+// First-run routing for the revived /onboarding flow: a verified account
+// that has never seen onboarding lands on /onboarding instead of the
+// dashboard default; an explicit returnTo always wins; a missing marker
+// column or a failed read degrades to the requested destination.
+const markerClient = (row, error = null) => ({
+  from: () => ({
+    select: () => ({
+      eq: () => ({
+        maybeSingle: async () => ({ data: row, error }),
+      }),
+    }),
+    update: (patch) => ({
+      eq: async () => {
+        markerClient.lastUpdate = { patch };
+        return { error };
+      },
+    }),
+  }),
+});
+
+test("onboardingProgress treats an unset marker as a first run and a set marker as a return", async () => {
+  assert.equal(await isFirstRunOnboarding(markerClient({ onboarding_seen_at: null }), "owner"), true);
+  assert.equal(await isFirstRunOnboarding(markerClient({ onboarding_seen_at: "2026-12-02T00:00:00Z" }), "owner"), false);
+  assert.equal(await isFirstRunOnboarding(markerClient(null), "owner"), false);
+  assert.equal(await isFirstRunOnboarding(markerClient(null, new Error("column does not exist")), "owner"), false);
+  assert.equal(await isFirstRunOnboarding(markerClient(null, new Error("boom")), "owner"), false);
+});
+
+test("onboardingProgress marks the run and never throws on a failed write", async () => {
+  await markOnboardingSeen(markerClient({ onboarding_seen_at: null }), "owner");
+  assert.equal(typeof markerClient.lastUpdate.patch.onboarding_seen_at, "string");
+  assert.ok(!Number.isNaN(Date.parse(markerClient.lastUpdate.patch.onboarding_seen_at)));
+  await markOnboardingSeen(markerClient(null, new Error("boom")), "owner");
+});
+
+test("onboardingDestination sends first runs to onboarding and honors an explicit returnTo", () => {
+  assert.equal(onboardingDestination({ isFirstRun: true, returnTo: "/dashboard" }), "/onboarding");
+  assert.equal(onboardingDestination({ isFirstRun: true, returnTo: "/campaigns" }), "/campaigns");
+  assert.equal(onboardingDestination({ isFirstRun: true, returnTo: "/" }), "/");
+  assert.equal(onboardingDestination({ isFirstRun: false, returnTo: "/dashboard" }), "/dashboard");
+  assert.equal(onboardingDestination({ isFirstRun: false, returnTo: "/campaigns" }), "/campaigns");
+  assert.equal(onboardingDestination({ isFirstRun: false, returnTo: "/" }), "/");
+});

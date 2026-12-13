@@ -11,6 +11,7 @@ import { TERMS_VERSION } from "@/lib/legalPolicy";
 import { rememberSignupAgreement, finalizeSignupAgreement, recordLegalAcceptance } from "@/lib/legalAcceptance";
 import { enterGuestMode, payoutIdentity } from "@/lib/guestAccess";
 import { rememberSignupAIChoices, finalizeSignupAIChoices } from "@/lib/signupAIPreferences";
+import { isFirstRunOnboarding, onboardingDestination } from "@/lib/onboardingProgress";
 import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
 
 export default function AuthPage({ mode = "login" }) {
@@ -121,13 +122,16 @@ export default function AuthPage({ mode = "login" }) {
             try {
               const accepted = await finalizeSignupAgreement(authClient(), verified, sessionStorage);
               if (accepted) await finalizeSignupAIChoices(authClient(), verified, sessionStorage);
+              // First-run members land on /onboarding instead of the default
+              // dashboard destination; an explicit returnTo always wins.
+              const firstRun = accepted || (await isFirstRunOnboarding(authClient(), verified.id));
+              setNativeEmailCode("");
+              navigate(onboardingDestination({ isFirstRun: firstRun, returnTo: afterLogin }), { replace: true });
+              return;
             } catch {
               navigate("/onboarding", { replace: true });
               return;
             }
-            setNativeEmailCode("");
-            navigate(afterLogin, { replace: true });
-            return;
           }
           // Web link confirmations retain the existing same-browser flow.
           // This simply rechecks the authenticated session after the link was opened.
@@ -139,8 +143,11 @@ export default function AuthPage({ mode = "login" }) {
           try {
             const accepted = await finalizeSignupAgreement(authClient(), verified, sessionStorage);
             if (accepted) await finalizeSignupAIChoices(authClient(), verified, sessionStorage);
+            // First-run members land on /onboarding instead of the default
+            // dashboard destination; an explicit returnTo always wins.
+            const firstRun = accepted || (await isFirstRunOnboarding(authClient(), verified.id));
+            navigate(onboardingDestination({ isFirstRun: firstRun, returnTo: afterLogin }), { replace: true });
           } catch { navigate("/onboarding", { replace: true }); return; }
-          navigate(afterLogin, { replace: true });
           return;
         }
         const { data: current, error: currentError } = await auth.getUser();
@@ -193,8 +200,11 @@ export default function AuthPage({ mode = "login" }) {
           try {
             const accepted = await finalizeSignupAgreement(authClient(), verified, sessionStorage);
             if (accepted) await finalizeSignupAIChoices(authClient(), verified, sessionStorage);
+            // First-run members land on /onboarding instead of the default
+            // dashboard destination; an explicit returnTo always wins.
+            const firstRun = accepted || (await isFirstRunOnboarding(authClient(), verified.id));
+            navigate(onboardingDestination({ isFirstRun: firstRun, returnTo: afterLogin }), { replace: true });
           } catch { navigate("/onboarding", { replace: true }); return; }
-          navigate(afterLogin, { replace: true });
         } else {
           setConfirmationPending(true);
           setMessage(

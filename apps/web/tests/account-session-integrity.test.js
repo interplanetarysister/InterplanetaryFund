@@ -21,5 +21,7 @@ test('profile sign-out is a prominent solid-primary action in its own Session se
   assert.ok(!workspace.includes('Sign out'), 'sign-out is no longer inside the Your workspace link cluster');
 });
 test('unverified providers are not shown as connected',()=>{
-  assert.match(read('Connections.jsx'),/Finish connecting/);
+  // The "Finish connecting" label lives in the shared detail panel.
+  const panel = readFileSync(new URL('../src/components/connections/ConnectionDetailPanel.jsx', import.meta.url),'utf8');
+  assert.match(panel,/Finish connecting/);
 });
