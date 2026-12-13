@@ -36,10 +36,10 @@ test("bad history envelopes and pagination bounds fail closed",()=>{
  assert.throws(()=>verifiedTeamHistoryBrief([], {trustedOwnerRead:true,maxEvents:1000}),/Invalid/);
  assert.deepEqual(verifiedTeamHistoryBrief([], {trustedOwnerRead:true}),[]);
 });
-test("runtime capabilities never claim action execution, even when history is ready",()=>{
+test("runtime capabilities execute owner work with receipts, never external/payment",()=>{
  for(const agent of all) {
   const hint=specialistSkillBoundary(agent,{memoryVerified:true});
-  assert.match(hint,/NOT executable permission/);
+  assert.match(hint,/execute server-side with receipts/);
   assert.match(hint,/No external provider tool/);
   assert.match(hint,/untrusted claims/);
  }

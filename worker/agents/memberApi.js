@@ -25,13 +25,14 @@ export async function memberApi(request, env, fetcher = fetch) {
     fail(401, "Sign in to use your assistant.");
   if (env.SUPABASE_URL !== SUPABASE_ORIGIN || !env.SUPABASE_PUBLISHABLE_KEY)
     fail(503, "Your assistant is not available yet.");
-  async function upstream(path, body) {
+  async function upstream(path, body, method) {
     const r = await fetcher(SUPABASE_ORIGIN + path, {
-      method: body ? "POST" : "GET",
+      method: method || (body ? "POST" : "GET"),
       headers: {
         apikey: env.SUPABASE_PUBLISHABLE_KEY,
         Authorization: bearer,
         "content-type": "application/json",
+        ...(method && method !== "GET" ? { Prefer: "return=representation" } : {}),
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
       signal: AbortSignal.timeout(12000),
@@ -90,6 +91,9 @@ export async function memberApi(request, env, fetcher = fetch) {
     user,
     jwt: bearer.slice(7),
     rpc: (name, body = {}) => upstream("/rest/v1/rpc/" + name, body),
+    // Owner-scoped PostgREST access with the member's own JWT. RLS stays
+    // authoritative; callers must still filter by owner and verify rows.
+    rest: (method, path, body) => upstream(path, body, method),
     async futureInternalAIPermission(capability, required = true) {
       // Server-side read using the requester's verified JWT and owner-scoped
       // filter. An unknown future action never inherits an existing grant.
