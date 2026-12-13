@@ -1,6 +1,7 @@
 import { readJsonBody, BodyError } from './bodyLimit.js';
 import { authenticatedStudioUser, accountGuardResponse, studioReady, response } from './reads.js';
 import { verifyOwnerAIConsent } from './aiConsent.js';
+import { isTextLlmAvailable, runTextModel } from './services/llmProvider.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -238,7 +239,7 @@ export async function routePublicHelpIndex(request, env, fetcher = fetch) {
 /** Generate a validated visual layout draft using the Cloudflare Workers Free AI allocation. */
 export async function routeStudioGenerateRequest(request, env, fetcher = fetch) {
   if (request.method !== 'POST') return response(405, { error: 'Method not allowed.' });
-  if (!studioReady(env) || env.IFUND_STUDIO_AI_ENABLED !== 'enabled' || typeof env.AI?.run !== 'function') {
+  if (!studioReady(env) || env.IFUND_STUDIO_AI_ENABLED !== 'enabled' || !isTextLlmAvailable(env)) {
     return response(503, { error: 'Studio AI generation is not enabled.' });
   }
   if (!/^application\/json(?:\s*;|\s*$)/i.test(request.headers.get('content-type') || '')) {
@@ -264,7 +265,7 @@ export async function routeStudioGenerateRequest(request, env, fetcher = fetch) 
     // is consumed (ifund_studio_consume_ai_quota is not called, so no
     // usage row is written). Access control is unchanged.
 
-    const result = await env.AI.run('@cf/zai-org/glm-4.7-flash', {
+    const result = await runTextModel(env, '@cf/zai-org/glm-4.7-flash', {
       messages: [
         {
           role: 'system',
@@ -274,7 +275,7 @@ export async function routeStudioGenerateRequest(request, env, fetcher = fetch) 
       ],
       max_tokens: 700,
       temperature: 0.35,
-    });
+    }, { route: 'studioRoutes' });
 
     let generated = result?.response ?? result?.result?.response ?? result?.output_text ?? result;
     if (typeof generated === 'string') {
@@ -319,7 +320,7 @@ export async function routeStudioStatusRequest(request, env, fetcher = fetch) {
     if (account.role !== 'super_admin') return response(403, { error: 'Administrator access required.' });
     return response(200, {
       pageBuilderEnabled: true,
-      aiEnabled: env.IFUND_STUDIO_AI_ENABLED === 'enabled' && typeof env.AI?.run === 'function',
+      aiEnabled: env.IFUND_STUDIO_AI_ENABLED === 'enabled' && isTextLlmAvailable(env),
       aiDailyLimit: null,
     });
   } catch {
