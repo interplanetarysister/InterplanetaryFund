@@ -25,7 +25,7 @@ test("recurring card enrollment waits for explicit renewal consent and explains 
   assert.match(recurring,/\|\|!consented\)return/);
   assert.match(recurring,/&&!native&&consented/);
   assert.match(recurring,/!consented\?"Agree to renewal terms to continue"/);
-  assert.match(recurring,/PayPal approval, not a direct card-number form/);
+  assert.match(recurring,/Continue to PayPal to approve — this is not a direct card-number form, and a card may be offered there/);
   assert.match(choices,/renewalConsent/);
 });
 test("SDK loading displays a disabled action rather than a missing payment button",()=>{

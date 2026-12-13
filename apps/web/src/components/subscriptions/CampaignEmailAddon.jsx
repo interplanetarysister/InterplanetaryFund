@@ -127,8 +127,8 @@ export default function CampaignEmailAddon(){
        <span className="rounded-full border border-border px-3 py-1.5 text-xs font-bold">{active?"Active":saved?"Awaiting activation":"Optional"}</span>
      </div>
      <div className="rounded-xl border border-border bg-background/70 p-4">
-       <p className="font-semibold">Basic subscriber add-on <span className="text-xl text-cyan-600">+$1/month</span></p>
-       <p className="mt-1 text-xs text-muted-foreground">Requires an existing, provider-verified paid iFund subscription and your explicit opt-in. Basic customers are billed for the email option separately; selecting it never counts as payment.</p>
+       <p className="font-semibold">Premium subscriber add-on <span className="text-xl text-cyan-600">+$1/month</span></p>
+       <p className="mt-1 text-xs text-muted-foreground">Requires an existing, provider-verified paid iFund subscription and your explicit opt-in. Premium subscribers are billed for the email option separately; selecting it never counts as payment.</p>
      </div>
      {phase==="loading"&&<p role="status" className="text-sm">Checking verified paid subscription…</p>}
      {phase==="unavailable"&&<div role="alert" className="space-y-2 text-sm"><p>Unable to verify the email add-on. No address has been activated.</p>

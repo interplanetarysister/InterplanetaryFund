@@ -26,7 +26,9 @@ do $$
 declare
   fn text;
   def text;
-  needle text := '''discover'')';
+  needle text;
+  replacement text;
+  pos integer;
 begin
   foreach fn in array array[
     'ifund_reserve_agent_question',
@@ -43,9 +45,22 @@ begin
     if position('''reach''' in def) > 0 then
       continue; -- already widened; idempotent re-run
     end if;
-    if position(needle in def) = 0 then
+    -- The live allowlists end two ways: the reserve RPC ends
+    -- ...,'link','discover') while the team-record RPCs end
+    -- ...,'link','discover','story'). Match either exact ending and
+    -- rewrite only its first occurrence.
+    if position('''discover'',''story'')' in def) > 0 then
+      needle := '''discover'',''story'')';
+      replacement := '''discover'',''story'',''reach'')';
+    elsif position('''discover'')' in def) > 0 then
+      needle := '''discover'')';
+      replacement := '''discover'',''reach'')';
+    else
       raise exception 'allowlist pattern not found in %; review manually', fn;
     end if;
-    execute replace(def, needle, '''discover'',''reach'')');
+    pos := position(needle in def);
+    execute substring(def from 1 for pos - 1)
+      || replacement
+      || substring(def from pos + length(needle));
   end loop;
 end $$;

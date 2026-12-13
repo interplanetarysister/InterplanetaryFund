@@ -10,8 +10,9 @@ test("owner plan can be independently verified without allowing enrollment",()=>
   assert.match(code,/exactBasicAnnualPlan\(plan\)/);
   assert.match(code,/SUBSCRIPTION_EVENTS/);
   assert.match(code,/atomic\.ready===true/);
-  assert.match(code,/purchase_ready:planReady&&webhookReady&&atomic\.ready===true/);
+  assert.match(code,/purchase_ready:monthlyPurchaseReady\|\|annualPurchaseReady/);
   assert.match(code,/monthlyPlanReady&&annualPlanReady/);
+  assert.match(code,/monthly_purchase_ready:monthlyPurchaseReady/);
   assert.match(code,/IFUND_SUBSCRIPTION_ATOMIC_ENABLED/);
 });
 test("readiness route returns no merchant identity, secrets or subscription IDs",()=>{

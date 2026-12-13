@@ -6,21 +6,35 @@
 // second vault and no second authorization model here.
 //
 // What this service does:
-// - Manual posting: a signed-in member posts text (+ an optional link) to one
-//   of their own connected Pages/accounts, right now, from the Connections
-//   composer. Every post is the member's own explicit action.
-// - Agent drafts: an agent may submit a post draft into the existing
-//   EditorialAgentQueue, but only for providers whose share choice is
-//   'draft' or 'review'. The draft RPC enforces the choice server-side.
+// - Manual posting (every member, free): a signed-in member posts text
+//   (+ an optional link) to one of their own connected Pages/accounts, right
+//   now, from the Connections composer. Every post is the member's own
+//   explicit action.
+// - Agent drafts (every member, free): an agent may submit a post draft into
+//   the existing EditorialAgentQueue for providers whose share choice is
+//   'draft' or 'review'. The draft queues for the member's per-post approval;
+//   nothing is published until the member presses Post. The draft RPC
+//   enforces the choice server-side.
+// - Agent auto-posting (Premium, owner decision 2026-12-13): when the share
+//   choice is 'auto', the draft is published on submit — but only when the
+//   campaign owner is a paid subscriber (authoritative server-side
+//   entitlement, see loadSubscriptionAccess), has explicitly opted into
+//   'auto' for that provider, and has a verified connected provider with the
+//   publish scope. The opt-in is the member's standing authorization; it can
+//   be revoked at any time by changing the share choice. A lapsed
+//   subscription degrades 'auto' back to review-queue drafting, and an
+//   explicit auto/schedule attempt by a non-subscriber fails closed.
 // - Receipts: every publish attempt is recorded in ifund_publish_receipts
 //   (claim a pending receipt by operation_id, then complete it), so a retry
 //   with the same operation_id returns the stored receipt instead of
 //   posting twice.
 //
 // What this service deliberately does NOT do:
-// - No auto-posting and no scheduling. Agent automation is a Premium feature
-//   whose owner decision is still open; until it is decided, publishing
-//   happens only when the member presses Post (here, or on a queued draft).
+// - No scheduling. There is no publish queue/cron infrastructure that can
+//   reach the token vault safely, so auto-posting happens on submit only.
+//   A scheduled_at attempt is refused honestly (403 for non-subscribers,
+//   501 for subscribers) instead of being faked. See
+//   docs/operations/IFUND_AUTO_POST_ACTIVATION_20261213.md.
 // - No credential invention: when a provider has no bound client
 //   credentials, every route fails closed with an honest 503, the same
 //   readiness pattern as the OAuth start endpoint.
@@ -30,6 +44,7 @@
 // never stored anywhere except the existing encrypted vault.
 
 import { response } from './reads.js';
+import { classifyMemberAccess } from './agents/goalKnowledge.js';
 import {
   CANONICAL_SUPABASE_URL,
   activeOAuthAccount,
@@ -149,7 +164,8 @@ export function validatePublishInput(body) {
 }
 
 export function validateDraftInput(body) {
-  if (!shapeKeys(body, ['provider', 'campaign_id', 'text', 'link', 'lead_agent'])) {
+  if (!shapeKeys(body, ['provider', 'campaign_id', 'text', 'link', 'lead_agent',
+    'operation_id', 'target_id', 'auto', 'scheduled_at'])) {
     throw new Error('Choose a provider, a campaign, and draft text.');
   }
   if (typeof body.provider !== 'string' || !Object.hasOwn(PUBLISH_ADAPTERS, body.provider)) {
@@ -168,13 +184,55 @@ export function validateDraftInput(body) {
   if (body.lead_agent != null && !DRAFT_AGENTS.includes(body.lead_agent)) {
     throw new Error('Choose a valid agent for this draft.');
   }
+  if (body.operation_id != null && !UUID.test(body.operation_id)) {
+    throw new Error('A valid post reference is required.');
+  }
+  if (body.target_id != null &&
+      (typeof body.target_id !== 'string' || !body.target_id.trim() || body.target_id.length > 128)) {
+    throw new Error('Choose which Page or account to post to.');
+  }
+  if (body.auto != null && typeof body.auto !== 'boolean') {
+    throw new Error('Choose whether this draft should auto-post.');
+  }
+  if (body.scheduled_at != null &&
+      (typeof body.scheduled_at !== 'string' || !body.scheduled_at.trim() ||
+       body.scheduled_at.length > 64 || Number.isNaN(Date.parse(body.scheduled_at)))) {
+    throw new Error('Choose a valid scheduled time.');
+  }
   return {
     provider: body.provider,
     campaign_id: body.campaign_id,
     text,
     link: typeof body.link === 'string' && body.link ? body.link : null,
     lead_agent: body.lead_agent || 'echo',
+    operation_id: body.operation_id || null,
+    target_id: typeof body.target_id === 'string' && body.target_id.trim()
+      ? body.target_id.trim() : null,
+    auto: body.auto === true,
+    scheduled_at: typeof body.scheduled_at === 'string' && body.scheduled_at.trim()
+      ? body.scheduled_at.trim() : null,
   };
+}
+
+// Share choices are saved from the Connections catalog, whose Facebook tile
+// id is 'facebook', while the publish provider id is 'facebook_pages'. The
+// draft RPC and this lookup both accept either key so the member's saved
+// choice is the one that gates drafting/auto-posting.
+export const SHARE_CHOICE_ALIASES = Object.freeze({
+  facebook_pages: Object.freeze(['facebook_pages', 'facebook']),
+});
+
+// Deterministic operation_id for an auto-posted draft: an agent retry of the
+// identical draft claims the same receipt instead of posting twice. A retry
+// after a provider failure uses a new operation_id (the member posting the
+// queued draft from the review queue already does this).
+export async function deriveAutoOperationId({ ownerId, provider, campaignId, targetId, text, link }) {
+  const material = ['ifund-auto-post', ownerId, provider, campaignId, targetId, text, link || ''].join('|');
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(material)));
+  const hex = [...digest.slice(0, 16)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  return hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-5' + hex.slice(13, 16) +
+    '-' + ((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16) + hex.slice(17, 20) +
+    '-' + hex.slice(20, 32);
 }
 
 // Read a provider JSON body with a size cap. Unlike the OAuth limitedJson
@@ -299,6 +357,36 @@ async function memberRpc(env, account, rpc, body, fetcher) {
   return { ok: res.ok, status: res.status, data };
 }
 
+// Authoritative paid-subscriber check, reusing the premium gating pattern
+// (worker/agents/goalKnowledge.js): the server-side ifund_story_subscription()
+// RPC read with the member's own JWT, classified by classifyMemberAccess —
+// a paying subscriber is active with level>=1, a verified admin/super-admin
+// is admin_granted, everything else (including any read failure) fails
+// CLOSED to free. A client-supplied tier/subscriber claim is never read.
+async function loadSubscriptionAccess(env, account, fetcher) {
+  try {
+    const result = await memberRpc(env, account, 'ifund_story_subscription', {}, fetcher);
+    if (!result.ok) return classifyMemberAccess(null);
+    return classifyMemberAccess(result.data);
+  } catch {
+    return classifyMemberAccess(null);
+  }
+}
+
+// The member's saved share choice for a publish provider, read through the
+// member-scoped RPC (auth.uid() inside), accepting the catalog alias key.
+async function loadShareChoice(env, account, provider, fetcher) {
+  try {
+    const result = await memberRpc(env, account, 'ifund_my_share_choices', {}, fetcher);
+    if (!result.ok || !Array.isArray(result.data)) return null;
+    const keys = SHARE_CHOICE_ALIASES[provider] || [provider];
+    const row = result.data.find((entry) => keys.includes(entry?.provider));
+    return typeof row?.choice === 'string' ? row.choice : null;
+  } catch {
+    return null;
+  }
+}
+
 async function loadConnection(env, account, provider, fetcher) {
   const query = new URLSearchParams({
     select: 'provider,status,verified_at',
@@ -376,95 +464,28 @@ async function completeReceipt(env, account, input, status, providerPostId, prov
   }
 }
 
-export async function routePublishRequest(request, env, fetcher = fetch) {
-  const url = new URL(request.url);
-  const path = url.pathname;
-
-  if (path === '/api/publish/readiness') {
-    if (request.method !== 'GET') return response(405, { error: 'Method not allowed.' });
-    if (!getOriginAllowed(request)) return response(403, { error: 'Origin not allowed.' });
-    if (env.SUPABASE_URL !== CANONICAL_SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) {
-      return response(503, { enabled: false, providers: {}, error: 'Supabase member authentication is not configured.' });
-    }
-    const account = await activeOAuthAccount(request, env, fetcher);
-    if (!account) return response(401, { error: 'Sign in before checking publishing readiness.' });
-    const providers = Object.fromEntries(
-      Object.keys(PUBLISH_ADAPTERS).map((name) => [name, publishEnabled(env) && !!providerConfig(name, env)]),
-    );
-    return response(200, { enabled: publishEnabled(env), providers });
-  }
-
-  const targetsMatch = /^\/api\/publish\/([a-z_]+)\/targets$/.exec(path);
-  if (targetsMatch) {
-    const provider = targetsMatch[1];
-    if (request.method !== 'GET') return response(405, { error: 'Method not allowed.' });
-    if (!getOriginAllowed(request)) return response(403, { error: 'Origin not allowed.' });
-    if (!Object.hasOwn(PUBLISH_ADAPTERS, provider)) return response(404, { error: 'Provider not supported.' });
-    if (!publishEnabled(env)) return response(503, { error: 'Posting from iFund is not enabled yet.' });
-    const config = providerConfig(provider, env);
-    if (!config) return response(503, { error: 'This provider is not set up yet. IFund still needs to register its app and connect it here.' });
-    const account = await activeOAuthAccount(request, env, fetcher);
-    if (!account) return response(401, { error: 'Sign in before listing posting targets.' });
-    try {
-      const loaded = await loadUsableProviderToken(provider, account, config, env, fetcher);
-      if (!loaded.grantedScopes.includes(PUBLISH_ADAPTERS[provider].publishScope)) {
-        return response(409, { error: 'The provider did not grant IFund permission to publish. Reconnect and approve the permission.' });
-      }
-      const targets = await PUBLISH_ADAPTERS[provider].listTargets(loaded.accessToken, fetcher);
-      return response(200, {
-        provider,
-        targets: targets.map(({ id, name }) => ({ id, name })),
-      });
-    } catch (e) {
-      if (e?.code === 'not_found') return response(409, { error: 'Connect this provider first, then return here to post.' });
-      if (e?.code === 'reconnect') return response(409, { error: 'The provider connection needs to be reconnected.' });
-      return response(503, { error: 'Posting targets could not be loaded.' });
-    }
-  }
-
-  if (path === '/api/publish/drafts') {
-    if (request.method !== 'POST') return response(405, { error: 'Method not allowed.' });
-    if (!postOriginAllowed(request)) return response(403, { error: 'Origin not allowed.' });
-    if (!publishEnabled(env)) return response(503, { error: 'Posting from iFund is not enabled yet.' });
-    const account = await activeOAuthAccount(request, env, fetcher);
-    if (!account) return response(401, { error: 'Sign in before submitting a post draft.' });
-    let input;
-    try {
-      input = validateDraftInput(await readJsonBody(request));
-    } catch (e) {
-      return response(400, { error: e.message });
-    }
-    if (!providerConfig(input.provider, env)) {
-      return response(503, { error: 'This provider is not set up yet. IFund still needs to register its app and connect it here.' });
-    }
-    const result = await memberRpc(env, account, 'ifund_submit_post_draft', {
-      p_campaign_id: input.campaign_id,
-      p_provider: input.provider,
-      p_text: input.text,
-      p_link: input.link,
-      p_lead_agent: input.lead_agent,
-    }, fetcher);
-    if (!result.ok || !Array.isArray(result.data) || result.data.length !== 1) {
-      const message = typeof result.data?.message === 'string' ? result.data.message : '';
-      if (message.includes('Agent drafting')) return response(409, { error: message });
-      if (message.includes('Active account')) return response(401, { error: 'Sign in before submitting a post draft.' });
-      return response(400, { error: message || 'This draft could not be queued for review.' });
-    }
-    return response(200, result.data[0]);
-  }
-
-  if (path !== '/api/publish') return response(404, { error: 'Not found.' });
-  if (request.method !== 'POST') return response(405, { error: 'Method not allowed.' });
-  if (!postOriginAllowed(request)) return response(403, { error: 'Origin not allowed.' });
-  if (!publishEnabled(env)) return response(503, { error: 'Posting from iFund is not enabled yet.' });
-  const account = await activeOAuthAccount(request, env, fetcher);
-  if (!account) return response(401, { error: 'Sign in before posting.' });
-  let input;
+// Auto-post target: the agent may name one; otherwise a single eligible
+// Page is unambiguous. Zero or several Pages means the member chooses in
+// the review queue — never a guessed target.
+async function resolveAutoTarget(env, account, input, fetcher) {
+  const config = providerConfig(input.provider, env);
+  if (!config) return null;
+  const connection = await loadConnection(env, account, input.provider, fetcher);
+  if (!connection || connection.status !== 'connected' || !connection.verified_at) return null;
   try {
-    input = validatePublishInput(await readJsonBody(request));
-  } catch (e) {
-    return response(400, { error: e.message });
+    const loaded = await loadUsableProviderToken(input.provider, account, config, env, fetcher);
+    if (!loaded.grantedScopes.includes(PUBLISH_ADAPTERS[input.provider].publishScope)) return null;
+    const targets = await PUBLISH_ADAPTERS[input.provider].listTargets(loaded.accessToken, fetcher);
+    return targets.length === 1 ? targets[0].id : null;
+  } catch {
+    return null;
   }
+}
+
+// Shared publish core for manual posting and Premium auto-posting: verified
+// connection, publish scope, receipt claimed BEFORE the provider call, then
+// the adapter. Returns a Response; the caller decides how to present it.
+async function executePublish(env, account, input, fetcher) {
   const adapter = PUBLISH_ADAPTERS[input.provider];
   const config = providerConfig(input.provider, env);
   if (!config) {
@@ -553,4 +574,194 @@ export async function routePublishRequest(request, env, fetcher = fetch) {
     post_url: published.postUrl,
     receipt_recorded: recorded,
   });
+}
+
+export async function routePublishRequest(request, env, fetcher = fetch) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+
+  if (path === '/api/publish/readiness') {
+    if (request.method !== 'GET') return response(405, { error: 'Method not allowed.' });
+    if (!getOriginAllowed(request)) return response(403, { error: 'Origin not allowed.' });
+    if (env.SUPABASE_URL !== CANONICAL_SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) {
+      return response(503, { enabled: false, providers: {}, error: 'Supabase member authentication is not configured.' });
+    }
+    const account = await activeOAuthAccount(request, env, fetcher);
+    if (!account) return response(401, { error: 'Sign in before checking publishing readiness.' });
+    const providers = Object.fromEntries(
+      Object.keys(PUBLISH_ADAPTERS).map((name) => [name, publishEnabled(env) && !!providerConfig(name, env)]),
+    );
+    // Auto-post capability is reported truthfully per provider: it needs the
+    // publish flag AND bound/approved provider credentials, and per member
+    // it additionally needs a paid subscription plus the 'auto' share
+    // choice opt-in. Scheduling does not exist yet and is reported as such.
+    const [access, shareChoices] = await Promise.all([
+      loadSubscriptionAccess(env, account, fetcher),
+      Promise.all(Object.keys(PUBLISH_ADAPTERS).map(async (name) =>
+        [name, await loadShareChoice(env, account, name, fetcher)])),
+    ]);
+    return response(200, {
+      enabled: publishEnabled(env),
+      providers,
+      auto_post: {
+        providers: { ...providers },
+        premium_required: true,
+        scheduling: false,
+      },
+      member: {
+        subscription_eligible: access.eligible,
+        share_choices: Object.fromEntries(shareChoices),
+      },
+    });
+  }
+
+  const targetsMatch = /^\/api\/publish\/([a-z_]+)\/targets$/.exec(path);
+  if (targetsMatch) {
+    const provider = targetsMatch[1];
+    if (request.method !== 'GET') return response(405, { error: 'Method not allowed.' });
+    if (!getOriginAllowed(request)) return response(403, { error: 'Origin not allowed.' });
+    if (!Object.hasOwn(PUBLISH_ADAPTERS, provider)) return response(404, { error: 'Provider not supported.' });
+    if (!publishEnabled(env)) return response(503, { error: 'Posting from iFund is not enabled yet.' });
+    const config = providerConfig(provider, env);
+    if (!config) return response(503, { error: 'This provider is not set up yet. IFund still needs to register its app and connect it here.' });
+    const account = await activeOAuthAccount(request, env, fetcher);
+    if (!account) return response(401, { error: 'Sign in before listing posting targets.' });
+    try {
+      const loaded = await loadUsableProviderToken(provider, account, config, env, fetcher);
+      if (!loaded.grantedScopes.includes(PUBLISH_ADAPTERS[provider].publishScope)) {
+        return response(409, { error: 'The provider did not grant IFund permission to publish. Reconnect and approve the permission.' });
+      }
+      const targets = await PUBLISH_ADAPTERS[provider].listTargets(loaded.accessToken, fetcher);
+      return response(200, {
+        provider,
+        targets: targets.map(({ id, name }) => ({ id, name })),
+      });
+    } catch (e) {
+      if (e?.code === 'not_found') return response(409, { error: 'Connect this provider first, then return here to post.' });
+      if (e?.code === 'reconnect') return response(409, { error: 'The provider connection needs to be reconnected.' });
+      return response(503, { error: 'Posting targets could not be loaded.' });
+    }
+  }
+
+  if (path === '/api/publish/drafts') {
+    if (request.method !== 'POST') return response(405, { error: 'Method not allowed.' });
+    if (!postOriginAllowed(request)) return response(403, { error: 'Origin not allowed.' });
+    if (!publishEnabled(env)) return response(503, { error: 'Posting from iFund is not enabled yet.' });
+    const account = await activeOAuthAccount(request, env, fetcher);
+    if (!account) return response(401, { error: 'Sign in before submitting a post draft.' });
+    let input;
+    try {
+      input = validateDraftInput(await readJsonBody(request));
+    } catch (e) {
+      return response(400, { error: e.message });
+    }
+    if (!providerConfig(input.provider, env)) {
+      return response(503, { error: 'This provider is not set up yet. IFund still needs to register its app and connect it here.' });
+    }
+    // Premium gate, checked server-side from the authoritative entitlement
+    // before anything is queued or posted: an explicit auto/schedule attempt
+    // by a non-subscriber fails closed. Free members keep manual posting
+    // automation — composer plus agent drafts approved one post at a time.
+    const wantsAutomation = input.auto || input.scheduled_at != null;
+    const access = wantsAutomation
+      ? await loadSubscriptionAccess(env, account, fetcher) : null;
+    if (wantsAutomation && !access.eligible) {
+      return response(403, {
+        error: 'Agent auto-posting and scheduling are Premium features for paid subscribers. ' +
+          'On a free account, agent drafts queue for your approval and you post each one yourself.',
+      });
+    }
+    if (input.scheduled_at != null) {
+      return response(501, {
+        error: 'Scheduling is not available yet. Premium auto-posting publishes when the agent ' +
+          'submits the draft; nothing was queued or posted for a later time.',
+      });
+    }
+    const result = await memberRpc(env, account, 'ifund_submit_post_draft', {
+      p_campaign_id: input.campaign_id,
+      p_provider: input.provider,
+      p_text: input.text,
+      p_link: input.link,
+      p_lead_agent: input.lead_agent,
+    }, fetcher);
+    if (!result.ok || !Array.isArray(result.data) || result.data.length !== 1) {
+      const message = typeof result.data?.message === 'string' ? result.data.message : '';
+      if (message.includes('Agent drafting')) return response(409, { error: message });
+      if (message.includes('Active account')) return response(401, { error: 'Sign in before submitting a post draft.' });
+      return response(400, { error: message || 'This draft could not be queued for review.' });
+    }
+    const draft = result.data[0];
+    // Auto-post only when the member opted in ('auto' share choice) AND is
+    // currently a paid subscriber. The draft row above is the record either
+    // way: on provider failure it stays queued for the member to retry, and
+    // a duplicate submission of an already-posted draft never posts twice.
+    const choice = await loadShareChoice(env, account, input.provider, fetcher);
+    if (choice !== 'auto') {
+      return response(200, { ...draft, auto_post: { attempted: false, status: 'queued_for_review' } });
+    }
+    if (draft.review_status !== 'queued') {
+      return response(200, { ...draft, auto_post: { attempted: false, status: 'already_handled' } });
+    }
+    const memberAccess = access || await loadSubscriptionAccess(env, account, fetcher);
+    if (!memberAccess.eligible) {
+      return response(200, {
+        ...draft,
+        auto_post: {
+          attempted: false, status: 'queued_for_review',
+          error: 'Auto-posting needs an active paid subscription, so this draft queued for your review instead.',
+        },
+      });
+    }
+    const targetId = input.target_id || await resolveAutoTarget(env, account, input, fetcher);
+    if (!targetId) {
+      return response(200, {
+        ...draft,
+        auto_post: {
+          attempted: false, status: 'queued_for_review',
+          error: 'Auto-posting needs exactly one connected Page with posting access (or a named target). This draft stays in your review queue.',
+        },
+      });
+    }
+    const operationId = input.operation_id || await deriveAutoOperationId({
+      ownerId: account.uid, provider: input.provider, campaignId: input.campaign_id,
+      targetId, text: input.text, link: input.link,
+    });
+    const published = await executePublish(env, account, {
+      operation_id: operationId, provider: input.provider, target_id: targetId,
+      text: input.text, link: input.link, campaign_id: input.campaign_id,
+      draft_id: draft.review_id,
+    }, fetcher);
+    const payload = await published.json().catch(() => ({}));
+    if (published.status === 200 && payload.status === 'posted') {
+      return response(200, {
+        ...draft, review_status: 'acknowledged',
+        auto_post: {
+          attempted: true, status: 'posted', operation_id: operationId,
+          provider_post_id: payload.provider_post_id, post_url: payload.post_url,
+          receipt_recorded: payload.receipt_recorded,
+        },
+      });
+    }
+    return response(200, {
+      ...draft,
+      auto_post: {
+        attempted: true, status: 'failed', operation_id: operationId,
+        error: payload.error || 'Auto-posting could not complete. The draft stays in your review queue to retry.',
+      },
+    });
+  }
+
+  if (path !== '/api/publish') return response(404, { error: 'Not found.' });
+  if (request.method !== 'POST') return response(405, { error: 'Method not allowed.' });
+  if (!postOriginAllowed(request)) return response(403, { error: 'Origin not allowed.' });
+  if (!publishEnabled(env)) return response(503, { error: 'Posting from iFund is not enabled yet.' });
+  const account = await activeOAuthAccount(request, env, fetcher);
+  if (!account) return response(401, { error: 'Sign in before posting.' });
+  let input;
+  try {
+    input = validatePublishInput(await readJsonBody(request));
+  } catch (e) {
+    return response(400, { error: e.message });
+  }
+  return executePublish(env, account, input, fetcher);
 }

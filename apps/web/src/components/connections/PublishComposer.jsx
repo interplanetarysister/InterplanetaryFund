@@ -3,12 +3,16 @@ import { Link } from "react-router-dom";
 import { authClient } from "@/api/auth";
 import { fetchPublishReadiness, listPublishTargets, publishPost } from "@/lib/publishClient";
 
-// Manual posting to a connected platform. This is the member's own explicit
-// action: nothing is posted until they press "Post now", and every post is
-// recorded in the publish receipts. Only Facebook Pages is publishable in
-// this version; other providers stay unavailable until their adapter and
-// credentials exist. A saved public page link is never presented as a
-// secure connection here — only verified OAuth rows count.
+// Manual posting automation for every member (free): the composer plus
+// agent drafts approved one post at a time. Nothing here posts until the
+// member presses "Post now", and every post is recorded in the publish
+// receipts. Premium subscribers may instead opt into agent auto-posting in
+// the sharing preference above; that happens server-side on draft submit,
+// never from this component. Only Facebook Pages is publishable in this
+// version, and only once Meta app review (pages_manage_posts) and the
+// credential bindings are in place — until then this composer says so
+// plainly. A saved public page link is never presented as a secure
+// connection here — only verified OAuth rows count.
 const BUTTON = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40";
 const PRIMARY = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40";
 const INPUT = "min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm";
@@ -110,8 +114,16 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
     <p className="text-sm text-muted-foreground">
       Write a post and publish it to one of your connected Pages right now. Posting here publishes
       immediately — nothing is posted until you press Post now. Agent drafts appear in your review
-      queue instead, and only when you asked an agent to prepare them.
+      queue for your approval, unless you are a Premium subscriber who turned on Auto-post in the
+      sharing preference above.
     </p>
+    {user && ready?.member && <p className="text-sm text-muted-foreground">
+      Agent auto-posting: {ready.member.share_choices?.[provider] === "auto" && ready.member.subscription_eligible
+        ? "on (Premium) — agent drafts publish to your connected Page on submit."
+        : ready.member.subscription_eligible
+          ? "available with your subscription — turn it on in the sharing preference above."
+          : "Premium feature for paid subscribers. On a free account you review and post each draft yourself."}
+    </p>}
     {!user && <p className="text-sm text-muted-foreground">
       <Link className="text-primary underline" to="/login?returnTo=%2Fconnections">Sign in to iFund</Link> to post from a connected account.
     </p>}
@@ -129,7 +141,8 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
         </select>
       </label>
       {!selectedReady && <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-900 dark:text-amber-200">
-        Facebook Pages posting isn&apos;t set up yet. IFund still needs to register its app and connect it here.
+        Facebook Pages posting isn&apos;t live yet — it activates after Meta app review for posting
+        permission and iFund&apos;s app credentials are connected. Manual sharing still works meanwhile.
       </p>}
       {selectedReady && <>
         <label className="block space-y-2 text-sm font-medium">Choose the Page to post to

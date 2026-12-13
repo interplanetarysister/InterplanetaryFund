@@ -32,10 +32,15 @@ const TRUSTED_LOGIN_HOSTS = {
 };
 const SHARING_CHOICES = [
   {value:"manual",label:"I'll share it myself"},
-  {value:"draft",label:"Help me prepare a draft"},
-  {value:"review",label:"Ask me to review first"},
+  {value:"draft",label:"Help me prepare a draft (free)"},
+  {value:"review",label:"Review each post first (free)"},
   {value:"off",label:"Don't suggest this platform"}
 ];
+// Agent auto-posting is Premium (paid subscribers) and only exists for
+// platforms with a publish adapter — today Facebook Pages. The server
+// enforces both; this option is never shown for other platforms.
+const AUTO_POST_CHOICE = {value:"auto",label:"Auto-post agent drafts (Premium)"};
+const AUTO_POST_PLATFORMS = new Set(["facebook"]);
 
 function BrandMark({ platform, size = "small", tone = "muted", glow = false }) {
   const [failed, setFailed] = useState(false);
@@ -182,7 +187,10 @@ export default function Connections() {
   const consentOpen = Boolean(canStart && consentProvider===selectedOAuth && consent);
   const isLinked = Boolean(account?.status==="connected" && account.verified_at);
   const selectedState = connectionIconState(selected, { connected: isLinked, providerReady });
-  const selectedChoice = choices.find(row=>row.provider===selected.id)?.choice || "manual";
+  const selectedChoice = choices.find(row=>row.provider===selected.id || (selected.id==="facebook" && row.provider==="facebook_pages"))?.choice || "manual";
+  const sharingChoices = AUTO_POST_PLATFORMS.has(selected.id)
+    ? [...SHARING_CHOICES.slice(0,3), AUTO_POST_CHOICE, SHARING_CHOICES[3]]
+    : SHARING_CHOICES;
   const savedId = saved?.provider || "";
 
   useEffect(() => {
@@ -283,7 +291,7 @@ export default function Connections() {
     busyLock.current=true;setBusy("share-choice");setError("");setNotice("");
     try {
       const { data, error:issue }=await authClient().rpc("ifund_set_share_choice",{p_provider:selected.id,p_choice:value});
-      if(issue || data!==true) throw new Error("Please try saving that preference again.");
+      if(issue || data!==true) throw new Error(issue?.message || "Please try saving that preference again.");
       setChoices(prev=>[...prev.filter(p=>p.provider!==selected.id),{provider:selected.id,choice:value}]);
       setNotice("Your sharing preference was saved.");
     } catch(cause) { setError(cause.message); }
@@ -493,12 +501,13 @@ export default function Connections() {
 
       {selected.kind==="social" && <div className="space-y-3 rounded-2xl border border-border p-4">
         <h3 className="font-semibold">How do you want help sharing?</h3>
-        <p className="text-xs text-muted-foreground">Choose the type of suggestions you prefer. This setting does not post to outside accounts or grant anyone permission to post for you.</p>
+        <p className="text-xs text-muted-foreground">Free: agents prepare drafts and you approve and post each one. Premium subscribers can choose Auto-post so agent drafts publish to your connected Page on submit — turn it off here any time. Posting activates once this platform is approved and connected.</p>
         <label className="block space-y-2 text-sm font-medium">My sharing preference
           <select className={INPUT} value={selectedChoice} disabled={!user||Boolean(busy)} onChange={event=>saveChoice(event.target.value)}>
-            {SHARING_CHOICES.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}
+            {sharingChoices.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
         </label>
+        {selectedChoice==="auto" && <p role="status" className="text-xs text-muted-foreground">Auto-post is on for {selected.name}. Agent drafts will publish without a per-post review while your subscription and connection stay active.</p>}
         <Link to="/social" className={BUTTON}>Write a Social Feed update</Link>
       </div>}
 

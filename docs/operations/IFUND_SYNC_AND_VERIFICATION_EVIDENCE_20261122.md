@@ -173,7 +173,7 @@ Verified via `git show origin/main:<file>` string checks:
 ### Payment safety (origin/main, source-verified)
 
 - 7% withdrawal fee untouched (no changes to payout code; `quote(gift,tip)` = gift+tip).
-- Basic subscription $4.99: `BASIC_MONTHLY_PLAN = {tier:"basic",interval:"monthly",amount_cents:499,plan_id:"P-8RG59105D5288480MNMBOKJA"}` on origin/main worker; `product_id.length>=6` present.
+- Basic subscription $4.99: `BASIC_MONTHLY_PLAN = {tier:"basic",interval:"monthly",amount_cents:499,plan_id:"P-8RG59105D5286480MNMBOKJA"}` on origin/main worker; `product_id.length>=6` present.
 - Ledger guards on origin/main: `p.amount_cents!==499` (Premium purchase request validation), `p.currency!=="USD"`, `subscription_plan_readiness`, super_admin guard `user.app_metadata?.role!=="super_admin"` throw "Verified super administrator required".
 - Migrations on origin/main: `20261123000005_premium_owner_only_checkout_acceptance.sql` (admin/verified/grant/revoke), `20261123000006_premium_private_trial_allowlist.sql` (allowlist/service_role).
 - Direct-card: new main's `premium-direct-guest-card-acceptance.test.mjs` + `atomic-paypal-edge-release.test.mjs` + `subscription-live-contract.test.js` (499/verified/owner) - fail-closed provider verification unchanged; no payment activated without provider verification (no live provider credentials present).

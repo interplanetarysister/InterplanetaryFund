@@ -20,7 +20,7 @@ function harness({enabled=true,ready=true,refundReceipt=refund(),saleReceipt=sal
  };
  context.__ledger=async(_env,op,data)=>{
   if(op==='subscription_atomic_readiness')return {ok:true,enabled:ready,version:1,merchant_id:merchantChanges&&readinessCalls++>0?'OTHER1234567':'MERCHANT12345'};
-  if(op==='subscription_lookup')return {ok:true,intent:{id:'intent-A',member_id:'member-A',paypal_plan_id:'P-123456789012345678901234',custom_id:'IFUND-fixture',tier:'basic',interval:'monthly'}};
+  if(op==='subscription_lookup')return {ok:true,intent:{id:'intent-A',member_id:'member-A',paypal_plan_id:'P-123456789012345678901234',custom_id:'IFUND-fixture',tier:'basic',interval:'monthly',amount_cents:1200}};
   writes.push({op,data});if(rpcError)throw Error('Atomic RPC missing');
   return {ok:true,status:'past_due'};
  };

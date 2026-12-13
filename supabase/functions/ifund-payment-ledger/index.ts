@@ -98,13 +98,21 @@ Deno.serve(async req=>{
     }
     if(body.op==="begin"){
       const p=body.data||{};
+      // computed_fee_cents is the fee the schedule computes for the amount
+      // (the suggestion and the cap). It is optional here: an older worker
+      // that does not send it falls back to the cover, which reproduces the
+      // pre-rework behavior. When present it must be at least the cover.
+      const computedFee=p.computed_fee_cents===undefined||p.computed_fee_cents===null
+        ?p.processing_fee_cents:p.computed_fee_cents;
       if(!patternId.test(p.campaign_id||"")||!/^[A-Za-z0-9_-]{16,100}$/.test(p.request_key||"")
         || !["paypal","card","googlepay","applepay","venmo"].includes(p.payment_channel)
         || !["live","sandbox"].includes(p.environment)
         || !Number.isSafeInteger(p.gift_cents)||p.gift_cents<100||p.gift_cents>100000000
         || !Number.isSafeInteger(p.optional_support_cents)||p.optional_support_cents<0
         || p.optional_support_cents>Math.round(p.gift_cents*0.1)
-        || !Number.isSafeInteger(p.total_cents)||p.total_cents!==p.gift_cents+p.optional_support_cents
+        || !Number.isSafeInteger(p.processing_fee_cents)||p.processing_fee_cents<0
+        || !Number.isSafeInteger(computedFee)||computedFee<0||computedFee<p.processing_fee_cents
+        || !Number.isSafeInteger(p.total_cents)||p.total_cents!==p.gift_cents+p.optional_support_cents+p.processing_fee_cents
         || !/^[0-9a-f]{64}$/.test(p.checkout_token_hash||"")) return fail("Invalid payment quote");
       const donorId=await resolveVerifiedDonor(p.donor_access_token);
       const campaign=await findOne("ifund_campaigns?select=id,status&id=eq."+p.campaign_id);
@@ -114,6 +122,7 @@ Deno.serve(async req=>{
         try{
           const created=await db("ifund_payment_intents","POST",{request_key:p.request_key,campaign_id:p.campaign_id,
              gift_cents:p.gift_cents,optional_support_cents:p.optional_support_cents,total_cents:p.total_cents,
+             processing_fee_cents:p.processing_fee_cents,computed_fee_cents:computedFee,
              environment:p.environment,payment_channel:p.payment_channel,currency:"USD",checkout_token_hash:p.checkout_token_hash,donor_id:donorId,status:"creating"});
           existing=created[0];
         }catch(error){
@@ -123,7 +132,8 @@ Deno.serve(async req=>{
       }
       if(!existing|| existing.campaign_id!==p.campaign_id||existing.environment!==p.environment
          ||existing.gift_cents!==p.gift_cents||existing.optional_support_cents!==p.optional_support_cents
-         ||existing.total_cents!==p.total_cents||existing.payment_channel!==p.payment_channel
+         ||existing.total_cents!==p.total_cents||existing.processing_fee_cents!==p.processing_fee_cents||existing.payment_channel!==p.payment_channel
+         ||(existing.computed_fee_cents!==null&&existing.computed_fee_cents!==undefined&&existing.computed_fee_cents!==computedFee)
          ||existing.checkout_token_hash!==p.checkout_token_hash || existing.donor_id!==donorId) return fail("Checkout request conflicts with existing intent",409);
       return Response.json({ok:true,status:existing.status,order_id:existing.paypal_order_id||null});
     }
@@ -144,15 +154,20 @@ Deno.serve(async req=>{
       const row=await findOne("ifund_payment_intents?select=*&paypal_order_id=eq."+encodeURIComponent(p.paypal_order_id));
       if(!row) return fail("Order not found",404);
       return Response.json({ok:true,intent:{campaign_id:row.campaign_id,gift_cents:row.gift_cents,
-         optional_support_cents:row.optional_support_cents,total_cents:row.total_cents,environment:row.environment,
+         optional_support_cents:row.optional_support_cents,total_cents:row.total_cents,
+         processing_fee_cents:row.processing_fee_cents,computed_fee_cents:row.computed_fee_cents??null,environment:row.environment,
          status:row.status,checkout_token_hash:row.checkout_token_hash,payment_channel:row.payment_channel,
          paypal_capture_id:row.paypal_capture_id}});
     }
     if(body.op==="finalize"){
       const p=body.data||{};
+      if(p.provider_fee_cents!==null&&p.provider_fee_cents!==undefined
+        &&(!Number.isSafeInteger(p.provider_fee_cents)||p.provider_fee_cents<0))
+        return fail("Invalid captured provider fee");
       const r=await db("rpc/ifund_finalize_verified_live_paypal_capture","POST",{
          p_order_id:p.paypal_order_id,p_capture_id:p.paypal_capture_id,p_captured_cents:p.captured_cents,
-         p_capture_status:p.capture_status,p_currency:p.currency});
+         p_capture_status:p.capture_status,p_currency:p.currency,
+         p_provider_fee_cents:p.provider_fee_cents??null});
       return Response.json({ok:true,donation_id:r});
     }
     if(body.op==="event"){
@@ -202,9 +217,17 @@ Deno.serve(async req=>{
 
     if(body.op==="subscription_plan_readiness"){
       const p=body.data||{};
+      const trial=p.trial===undefined?null:p.trial;
+      const trialValid=trial===null||(trial&&typeof trial==="object"&&!Array.isArray(trial)
+        &&["DAY","WEEK","MONTH","YEAR"].includes(trial.interval_unit)
+        &&Number.isSafeInteger(trial.interval_count)&&trial.interval_count>=1&&trial.interval_count<=366
+        &&Number.isSafeInteger(trial.total_cycles)&&trial.total_cycles>=1&&trial.total_cycles<=12);
       if(!["basic","outreach","professional","enterprise","nonprofit"].includes(p.tier)
         ||!["monthly","annual"].includes(p.interval)||!planId.test(p.paypal_plan_id||"")
-        ||typeof p.paypal_product_id!=="string"||p.paypal_product_id.length<6
+        ||!trialValid
+        ||(p.plan_ready===true&&(typeof p.paypal_product_id!=="string"||p.paypal_product_id.length<6))
+        ||(p.paypal_product_id!==null&&p.paypal_product_id!==undefined&&
+          (typeof p.paypal_product_id!=="string"||p.paypal_product_id.length<6))
         ||!Number.isSafeInteger(p.amount_cents)||p.amount_cents<1
         ||typeof p.plan_ready!=="boolean"||typeof p.webhook_ready!=="boolean"
         ||(p.webhook_ready===true && (typeof p.paypal_webhook_id!=="string" || p.paypal_webhook_id.length<8))
@@ -218,19 +241,28 @@ Deno.serve(async req=>{
       if(row.paypal_plan_id&&row.paypal_plan_id!==p.paypal_plan_id)
         return fail("Subscription provider plan conflict",409);
       const now=new Date().toISOString();
+      const verified=p.plan_ready&&p.webhook_ready;
       const updated=await db("ifund_subscription_plans?tier=eq."+encodeURIComponent(p.tier)
         +"&interval=eq."+encodeURIComponent(p.interval),"PATCH",{
-          paypal_plan_id:p.paypal_plan_id,paypal_product_id:p.paypal_product_id,
+          paypal_plan_id:p.paypal_plan_id,
+          paypal_product_id:p.paypal_product_id??row.paypal_product_id??null,
           paypal_webhook_id:p.webhook_ready?p.paypal_webhook_id:null,
-          active:p.plan_ready&&p.webhook_ready,
+          active:verified,
           verified_at:p.plan_ready?now:null,
           webhook_verified_at:p.webhook_ready?now:null,
+          // Stamp the verified catalog version on successful verification so
+          // a stale "awaiting-provider-verification" label never recurs; a
+          // failed verification leaves the previous label untouched.
+          ...(verified?{catalog_version:now.slice(0,10)+"-"+p.tier+"-"+p.interval+"-provider-verified"}:{}),
+          trial_interval_unit:trial?trial.interval_unit:null,
+          trial_interval_count:trial?trial.interval_count:null,
+          trial_total_cycles:trial?trial.total_cycles:null,
           updated_at:now
         });
       return Response.json({ok:true,plan:updated[0]||null});
     }
     if(body.op==="subscription_plans"){
-      const rows=await db("ifund_subscription_plans?select=tier,interval,amount_cents,currency,catalog_version,paypal_plan_id,paypal_product_id,active,verified_at,webhook_verified_at&order=tier.asc,interval.asc");
+      const rows=await db("ifund_subscription_plans?select=tier,interval,amount_cents,currency,catalog_version,paypal_plan_id,paypal_product_id,active,verified_at,webhook_verified_at,trial_interval_unit,trial_interval_count,trial_total_cycles&order=tier.asc,interval.asc");
       return Response.json({ok:true,plans:rows});
     }
     // Non-renewing Premium purchases are entirely separate from campaign gifts
@@ -258,10 +290,18 @@ Deno.serve(async req=>{
       if(body.op==="premium_one_time_begin"){
         const owner=await resolveVerifiedDonor(p.member_access_token);
         if(!owner)return fail("Verified member required",401);
+        // computed_fee_cents is the fee the schedule computes for the $4.99
+        // price (the suggestion and the cap); an absent value falls back to
+        // the cover. When present it must be at least the cover.
+        const computedFee=p.computed_fee_cents===undefined||p.computed_fee_cents===null
+          ?p.processing_fee_cents:p.computed_fee_cents;
         if(!/^[A-Za-z0-9_-]{16,100}$/.test(p.request_key||"")
           || !/^[0-9a-f]{64}$/.test(p.checkout_token_hash||"")
           || !["paypal","card","googlepay"].includes(p.payment_channel)
-          || p.environment!=="live" || p.amount_cents!==499 || p.currency!=="USD")
+          || p.environment!=="live" || p.amount_cents!==499 || p.currency!=="USD"
+          || !Number.isSafeInteger(p.processing_fee_cents)||p.processing_fee_cents<0
+          || !Number.isSafeInteger(computedFee)||computedFee<0||computedFee<p.processing_fee_cents
+          || p.total_cents!==499+p.processing_fee_cents)
           return fail("Invalid Premium purchase request");
         const profile=await findOne("ifund_profiles?select=account_status,account_deletion_pending&id=eq."+owner);
         if(profile?.account_status!=="active"||profile?.account_deletion_pending===true)
@@ -271,7 +311,9 @@ Deno.serve(async req=>{
         const claim=await db("rpc/ifund_premium_one_time_begin","POST",{
           p_member_id:owner,p_request_key:p.request_key,
           p_checkout_token_hash:p.checkout_token_hash,
-          p_payment_channel:p.payment_channel
+          p_payment_channel:p.payment_channel,
+          p_processing_fee_cents:p.processing_fee_cents,
+          p_computed_fee_cents:computedFee
         });
         if(claim?.ok!==true)return fail("Premium checkout intent unavailable",503);
         return Response.json(claim);
@@ -300,7 +342,9 @@ Deno.serve(async req=>{
           id:row.id,member_id:row.member_id,paypal_order_id:row.paypal_order_id,
           paypal_capture_id:row.paypal_capture_id,custom_id:row.custom_id,
           checkout_token_hash:row.checkout_token_hash,payment_channel:row.payment_channel,
-          status:row.status,amount_cents:row.amount_cents,currency:row.currency,
+          status:row.status,amount_cents:row.amount_cents,
+          processing_fee_cents:row.processing_fee_cents,computed_fee_cents:row.computed_fee_cents??null,
+          total_cents:row.amount_cents+(row.processing_fee_cents||0),currency:row.currency,
           environment:row.environment,captured_at:row.captured_at,valid_until:row.valid_until
         }});
       }
@@ -314,7 +358,9 @@ Deno.serve(async req=>{
           id:row.id,member_id:row.member_id,custom_id:row.custom_id,
           paypal_order_id:row.paypal_order_id,paypal_capture_id:row.paypal_capture_id,
           provider_merchant_id:row.provider_merchant_id,status:row.status,
-          amount_cents:row.amount_cents,currency:row.currency
+          amount_cents:row.amount_cents,processing_fee_cents:row.processing_fee_cents,
+          computed_fee_cents:row.computed_fee_cents??null,
+          total_cents:row.amount_cents+(row.processing_fee_cents||0),currency:row.currency
         }});
       }
       if(body.op==="premium_one_time_finalize"){
@@ -323,11 +369,14 @@ Deno.serve(async req=>{
           || !/^[A-Za-z0-9_-]{8,100}$/.test(p.paypal_capture_id||"")
           || typeof p.merchant_id!=="string"||p.merchant_id.length<4
           || typeof p.captured_at!=="string"||!Number.isFinite(Date.parse(p.captured_at))
-          || typeof p.custom_id!=="string")return fail("Invalid captured Premium receipt");
+          || typeof p.custom_id!=="string"
+          || (p.provider_fee_cents!==null&&p.provider_fee_cents!==undefined
+            &&(!Number.isSafeInteger(p.provider_fee_cents)||p.provider_fee_cents<0)))return fail("Invalid captured Premium receipt");
         const out=await db("rpc/ifund_premium_one_time_finalize","POST",{
           p_purchase_id:p.purchase_id,p_order_id:p.paypal_order_id,
           p_capture_id:p.paypal_capture_id,p_merchant_id:p.merchant_id,
-          p_captured_at:p.captured_at,p_custom_id:p.custom_id
+          p_captured_at:p.captured_at,p_custom_id:p.custom_id,
+          p_provider_fee_cents:p.provider_fee_cents??null
         });
         if(out?.ok!==true)return fail("Premium receipt could not be recorded",503);
         return Response.json(out);
@@ -464,16 +513,25 @@ Deno.serve(async req=>{
     if(body.op?.startsWith("platform_support_")){
       const p=body.data||{};
       if(body.op==="platform_support_begin"){
+        // computed_fee_cents is the fee the schedule computes for the amount
+        // (the suggestion and the cap); an absent value falls back to the
+        // cover. When present it must be at least the cover.
+        const computedFee=p.computed_fee_cents===undefined||p.computed_fee_cents===null
+          ?p.processing_fee_cents:p.computed_fee_cents;
         if(!/^[A-Za-z0-9_-]{16,100}$/.test(p.request_key||"")
           || !/^[0-9a-f]{64}$/.test(p.checkout_token_hash||"")
           || !["paypal","card","googlepay","applepay","venmo"].includes(p.payment_channel)
           || p.environment!=="live"
           || !Number.isSafeInteger(p.amount_cents)||p.amount_cents<100||p.amount_cents>100000000
-          || p.total_cents!==p.amount_cents)
+          || !Number.isSafeInteger(p.processing_fee_cents)||p.processing_fee_cents<0
+          || !Number.isSafeInteger(computedFee)||computedFee<0||computedFee<p.processing_fee_cents
+          || p.total_cents!==p.amount_cents+p.processing_fee_cents)
           return fail("Invalid platform support request");
         const donorId=await resolveVerifiedDonor(p.donor_access_token);
         const claim=await db("rpc/ifund_platform_support_begin","POST",{
           p_request_key:p.request_key,p_amount_cents:p.amount_cents,
+          p_processing_fee_cents:p.processing_fee_cents,
+          p_computed_fee_cents:computedFee,
           p_checkout_token_hash:p.checkout_token_hash,
           p_payment_channel:p.payment_channel,p_donor_id:donorId
         });
@@ -498,6 +556,9 @@ Deno.serve(async req=>{
         return Response.json({ok:true,intent:{
           support_id:row.id,custom_id:row.custom_id,
           amount_cents:row.amount_cents,currency:row.currency,
+          processing_fee_cents:row.processing_fee_cents,
+          computed_fee_cents:row.computed_fee_cents??null,
+          total_cents:row.amount_cents+(row.processing_fee_cents||0),
           environment:row.environment,status:row.status,
           checkout_token_hash:row.checkout_token_hash,
           payment_channel:row.payment_channel,
@@ -510,12 +571,15 @@ Deno.serve(async req=>{
           || !/^[A-Za-z0-9_-]{8,100}$/.test(p.paypal_capture_id||"")
           || !/^IFUND-PLATFORM-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.custom_id||"")
           || (p.merchant_id!==null&&p.merchant_id!==undefined&&(typeof p.merchant_id!=="string"||p.merchant_id.length<4))
-          || (p.captured_at!==null&&p.captured_at!==undefined&&!Number.isFinite(Date.parse(p.captured_at))))
+          || (p.captured_at!==null&&p.captured_at!==undefined&&!Number.isFinite(Date.parse(p.captured_at)))
+          || (p.provider_fee_cents!==null&&p.provider_fee_cents!==undefined
+            &&(!Number.isSafeInteger(p.provider_fee_cents)||p.provider_fee_cents<0)))
           return fail("Invalid captured platform support receipt");
         const out=await db("rpc/ifund_platform_support_finalize","POST",{
           p_support_id:p.support_id,p_order_id:p.paypal_order_id,
           p_capture_id:p.paypal_capture_id,p_merchant_id:p.merchant_id??null,
-          p_captured_at:p.captured_at??null,p_custom_id:p.custom_id
+          p_captured_at:p.captured_at??null,p_custom_id:p.custom_id,
+          p_provider_fee_cents:p.provider_fee_cents??null
         });
         if(out?.ok!==true)return fail("Platform support receipt could not be recorded",503);
         return Response.json(out);
@@ -561,7 +625,7 @@ Deno.serve(async req=>{
         !plan.verified_at||!plan.webhook_verified_at||!planId.test(plan.paypal_plan_id||""))
         return fail("The selected Basic plan requires matching PayPal and webhook verification",409);
       const current=await db("ifund_subscription_intents?select=id,status,paypal_subscription_id&member_id=eq."+memberId
-        +"&status=in.(initiated,approval_pending,pending,active,past_due)&order=created_at.desc&limit=1");
+        +"&status=in.(initiated,approval_pending,pending,trialing,active,past_due)&order=created_at.desc&limit=1");
       if(current.length)return fail("Manage the existing subscription before starting another",409);
       const custom="IFUND-"+crypto.randomUUID();
       const created=await db("ifund_subscription_intents","POST",{
@@ -606,7 +670,7 @@ Deno.serve(async req=>{
       const p=body.data||{};
       const memberId=await resolveVerifiedDonor(p.member_access_token);
       if(!memberId)return fail("Verified member session required",401);
-      const rows=await db("ifund_subscription_intents?select=id,tier,interval,amount_cents,currency,paypal_plan_id,paypal_subscription_id,status,last_payment_cents,last_payment_at,next_billing_time,last_reversal_at,created_at,updated_at&member_id=eq."
+      const rows=await db("ifund_subscription_intents?select=id,tier,interval,amount_cents,currency,paypal_plan_id,paypal_subscription_id,status,last_payment_cents,last_payment_at,next_billing_time,trial_end,last_reversal_at,created_at,updated_at&member_id=eq."
         +memberId+"&order=created_at.desc&limit=1");
       return Response.json({ok:true,subscription:rows[0]||null});
     }

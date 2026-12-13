@@ -21,7 +21,10 @@ test("the composer posts only when the member presses Post now", () => {
   assert.match(composer, /Post now/);
   assert.match(composer, /nothing is posted until you press Post now/i);
   assert.match(composer, /This publishes to the Page you chose/);
-  assert.doesNotMatch(composer, /autoPost|auto-post|schedule/i);
+  // Auto-posting is server-side Premium; the composer only reports status.
+  assert.match(composer, /Agent auto-posting:/);
+  assert.match(composer, /Premium feature for paid subscribers/);
+  assert.doesNotMatch(composer, /scheduled_at|setInterval/i);
   assert.doesNotMatch(composer, /fetch\(/);
 });
 
@@ -35,7 +38,7 @@ test("the publish client is the single HTTP surface for the publish API", () => 
   assert.match(publishClient, /export async function fetchPublishReadiness/);
   assert.match(publishClient, /export async function listPublishTargets/);
   assert.match(publishClient, /export async function publishPost/);
-  assert.doesNotMatch(publishClient, /autoPost|auto-post|schedule/i);
+  assert.doesNotMatch(publishClient, /scheduled_at|setInterval/i);
 });
 
 test("the composer checks readiness and lists only eligible posting targets", () => {
@@ -43,7 +46,8 @@ test("the composer checks readiness and lists only eligible posting targets", ()
   assert.match(composer, /await listPublishTargets\(provider\)/);
   assert.match(composer, /Choose the Page to post to/);
   assert.match(composer, /No Pages with posting access were found/);
-  assert.match(composer, /Facebook Pages posting isn&apos;t set up yet/);
+  assert.match(composer, /Facebook Pages posting isn&apos;t live yet/);
+  assert.match(composer, /Meta app review/);
 });
 
 test("the composer never presents a saved public link as a connection", () => {
@@ -82,13 +86,23 @@ test("the review queue posts a queued draft only on the member's press", () => {
   assert.doesNotMatch(queue, /fetch\(/);
 });
 
-test("the publish worker exposes exactly one adapter and no automation", () => {
+test("the publish worker exposes exactly one adapter and no scheduling", () => {
   assert.match(publishWorker, /export const PUBLISH_ADAPTERS = Object\.freeze\(\{/);
   assert.match(publishWorker, /facebook_pages: Object\.freeze\(\{/);
-  assert.doesNotMatch(publishWorker, /setInterval|setTimeout\(.*schedul|cron/i);
-  assert.match(publishWorker, /No auto-posting and no scheduling/);
+  assert.doesNotMatch(publishWorker, /setInterval|setTimeout\(.*schedul|scheduled\(/i);
+  assert.match(publishWorker, /No scheduling/);
+  assert.match(publishWorker, /classifyMemberAccess/);
+  assert.match(publishWorker, /ifund_story_subscription/);
   assert.match(publishWorker, /export async function routePublishRequest/);
   assert.match(publishWorker, /ifund_publish_claim/);
   assert.match(publishWorker, /ifund_publish_complete/);
   assert.match(publishWorker, /ifund_submit_post_draft/);
+});
+
+test("Connections offers Premium auto-post opt-in only for publishable platforms", () => {
+  assert.match(connections, /Auto-post agent drafts \(Premium\)/);
+  assert.match(connections, /Review each post first \(free\)/);
+  assert.match(connections, /AUTO_POST_PLATFORMS = new Set\(\["facebook"\]\)/);
+  assert.match(connections, /sharingChoices\.map/);
+  assert.match(connections, /turn it off here any time/);
 });

@@ -12,8 +12,8 @@
  * "unspecified". The stored single support_type is the first selected id
  * (or "unspecified"); the stored array is support_types.
  *
- * Crypto and investment are labels only. Crypto gifts go through the
- * existing donation flow — no new provider, no wallet is invented — and
+ * Crypto and investment are labels only. Crypto is not currently
+ * accepted — no provider, no wallet is invented — and
  * investment means introductions / expressions of interest only: no
  * investment is promised or arranged by iFund, and no live financial
  * transaction is created by choosing either option. */
@@ -28,7 +28,7 @@ export const SUPPORT_NEED_GROUPS = Object.freeze([
 export const SUPPORT_NEEDS = Object.freeze([
   // Group A — Cash / Financial
   { id: "money", label: "Money, donations or investors", examples: "Donations, grants, sponsors, capital, financial aid", cash: true, group: "cash" },
-  { id: "crypto", label: "Crypto donations", examples: "Crypto gifts through the existing donation flow only", cash: true, group: "cash" },
+  { id: "crypto", label: "Crypto (label only — not currently accepted)", examples: "Naming crypto interest only; crypto gifts are not currently accepted", cash: true, group: "cash" },
   { id: "investment", label: "Investment / equity interest", examples: "Investor introductions and expressions of interest only. No investment is promised or arranged by iFund.", cash: false, group: "cash" },
   { id: "financial_help", label: "Financial guidance", examples: "Budgeting, grants research, fundraising coaching", cash: false, group: "cash" },
   // Group B — Social Networking

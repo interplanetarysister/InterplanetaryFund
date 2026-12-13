@@ -31,7 +31,9 @@ test("No automatic enrollment from method selection; provider and account readin
   assert.equal(canBeginBilling({...base,verifiedPlan:false}),false);
   assert.equal(canBeginBilling({...base,native:true}),false);
   assert.match(choice,/renewalConsent/);
-  assert.match(choice,/I understand that this plan bills \$4\.99 USD each month/);
+  assert.match(choice,/no setup fee/);
+  assert.match(choice,/Free trial if shown at PayPal checkout/);
+  assert.match(choice,/then bills \$4\.99 USD each month until I cancel/);
   assert.match(choice,/Google Pay recurring billing is not yet authorized/);
 });
 test("One-time PayPal uses Orders v2 card-hosted checkout, not donation ledger or subscription vault",()=>{

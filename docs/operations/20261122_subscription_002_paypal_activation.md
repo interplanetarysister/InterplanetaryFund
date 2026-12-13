@@ -1,5 +1,12 @@
 # PayPal subscription-002 integration checkpoint — November 22, 2026
 
+> **Superseded in part — 2026-12-13.** Historical findings below are preserved
+> unchanged and do not describe current state. Current pricing/trial copy:
+> Premium $4.99/month or $49.99/year, no setup fee, 24-hour free IFund trial
+> for any user (no card) — see `apps/web/src/pages/PublicSubscriptionPlans.jsx`,
+> `apps/web/src/pages/Subscriptions.jsx`, and `apps/web/src/lib/helpArticles.js`.
+> Activation/deploy is a separate step; this banner claims no live charge.
+
 **Owner-supplied PayPal button factory:** `P-8RG59105D5286480MNMBOKJA`.
 Public PayPal SDK client ID was supplied with `vault=true&intent=subscription`.
 This establishes the intended plan reference, **not** that PayPal's active recurring

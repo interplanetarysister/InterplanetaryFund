@@ -7,13 +7,14 @@ const worker=read("../../../workers/ifund-payments/worker.js");
 const plan=read("../../../supabase/migrations/20261122130000_ifund_subscription_002_plan_staged.sql");
 const billing=read("../src/pages/Subscriptions.jsx");
 const publicPlans=read("../src/pages/PublicSubscriptionPlans.jsx");
+const enrollment=read("../src/lib/subscriptionEnrollment.mjs");
 
 test("subscription-002 is the only mapped $4.99 Basic monthly payment candidate",()=>{
   assert.match(worker,/plan_id:"P-8RG59105D5286480MNMBOKJA"/);
   assert.match(worker,/amount_cents:499/);
   assert.match(worker,/exactBasicPlan\(plan\)/);
-  assert.match(worker,/subscriptionReadiness\(env\)/);
-  assert.match(worker,/plan\?\.status==="ACTIVE"/);
+  assert.match(worker,/subscriptionReadiness\(env,\{write:true\}\)/);
+  assert.match(worker,/plan\?\.status!=="ACTIVE"/);
   assert.match(worker,/subscription_provider_identity_mismatch/);
   assert.doesNotMatch(worker,/const BASIC_MONTHLY_PLAN[^\n]+P-6YD2273006199630KNLDXBLA/);
 });
@@ -30,8 +31,9 @@ test("database migration preserves fail-closed enrollment and financial history"
   assert.doesNotMatch(plan,/update public\.ifund_subscription_ledger/);
 });
 test("verified subscription checkout never embeds unbound PayPal button factory",()=>{
-  assert.match(billing,/Interplanetary Fund Premium/);
-  assert.match(publicPlans,/Interplanetary Fund Premium/);
+  assert.match(enrollment,/Interplanetary Fund Premium/);
+  assert.match(billing,/PLAN_NAMES/);
+  assert.match(publicPlans,/PLAN_NAMES/);
   assert.match(billing,/\/api\/payments\/subscriptions\/start/);
   assert.match(billing,/\/api\/payments\/subscriptions\/confirm/);
   assert.match(billing,/\/api\/payments\/subscriptions\/cancel/);

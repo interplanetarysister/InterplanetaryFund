@@ -21,7 +21,8 @@ test("connection state never implies permission to publish outside iFund",()=>{
   assert.match(source,/row\.status==="connected" && Boolean\(row\.verified_at\)/);
   assert.match(source,/connectionCapabilityReadiness\(\{record:account,authorizationEnabled:canStart\}\)/);
   assert.match(source,/chooseHelp\(helpConsent\?\.enabled!==true\)/);
-  assert.match(source,/This setting does not post to outside accounts or grant anyone permission to post/);
+  assert.match(source,/you approve and post each one/);
+  assert.match(source,/Auto-post agent drafts \(Premium\)/);
   assert.match(source,/Review each share before posting outside iFund/);
   assert.match(source,/providerReady\[selectedOAuth\]===true/);
   assert.match(source,/adminStatus==="admin"/);

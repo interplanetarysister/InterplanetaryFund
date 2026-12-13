@@ -25,7 +25,7 @@ test("regular users see actionable connection steps, not developer diagnostics",
   assert.match(page,/Connect securely/);
   assert.match(page,/Save public link/);
   assert.match(page,/How to connect/);
-  assert.match(page,/This setting does not post to outside accounts/);
+  assert.match(page,/you approve and post each one/);
   const steps=connectionSteps(selectedConnectionPlatform("gofundme"));
   assert.ok(steps.join(" ").includes("Copy its public page address"));
   assert.ok(!steps.join(" ").includes("API"));
