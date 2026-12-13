@@ -12,5 +12,5 @@
       "database_id": "0068715f-bcdf-4f3d-8884-f7870c054660"
     }
   ],
-  "triggers": { "crons": ["*/5 10-13 * * SUN"] }
+  "triggers": { "crons": ["0,15,30,45 10-12 * * SUN"] }
 }
