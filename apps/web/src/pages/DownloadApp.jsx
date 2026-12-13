@@ -1,4 +1,15 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+// NOTE: this import sits directly after React on purpose. The branch forks
+// from an older main (merge-base 4213ad8c) where main later inserted the
+// CosmicEventBackground import after BrandLogo; placing this import at that
+// same anchor made the PR unmergeable (both sides inserting at one spot),
+// so it lives here, clear of main's import-block change.
+import {
+  consumeDeferredInstallPrompt,
+  getDeferredInstallPrompt,
+  isAppInstalled,
+  onInstallPromptAvailable,
+} from "@/lib/installPrompt";
 import { Link } from "react-router-dom";
 import { Download, Smartphone, MonitorDown, ArrowLeft } from "lucide-react";
 import BrandLogo from "@/components/brand/BrandLogo";
@@ -10,12 +21,21 @@ export default function DownloadApp() {
   const [installPrompt, setInstallPrompt] = useState(null);
   const [installed, setInstalled] = useState(false);
   const [message, setMessage] = useState("");
+  const instructionsRef = useRef(null);
 
   useEffect(() => {
-    const isInstalled = window.matchMedia("(display-mode: standalone)").matches
-      || window.navigator.standalone === true;
-    setInstalled(isInstalled);
+    setInstalled(isAppInstalled());
+    // The prompt is normally captured globally at app boot (see
+    // src/lib/installPrompt.js, imported by main.jsx) because this page
+    // loads lazily, after the browser's one-shot beforeinstallprompt has
+    // already fired. Seed from the captured event and subscribe in case a
+    // prompt arrives while this page is mounted.
+    setInstallPrompt(getDeferredInstallPrompt());
+    const unsubscribe = onInstallPromptAvailable((event) => setInstallPrompt(event));
     const onPrompt = (event) => {
+      // Fallback for a prompt that fires while this page is mounted, e.g.
+      // if the boot capture did not run. Same handling: hold the event
+      // instead of letting the browser show its own mini-infobar.
       event.preventDefault();
       setInstallPrompt(event);
     };
@@ -27,13 +47,27 @@ export default function DownloadApp() {
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
     return () => {
+      unsubscribe();
       window.removeEventListener("beforeinstallprompt", onPrompt);
       window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
 
   const requestInstall = async () => {
-    if (!installPrompt) return;
+    if (!installPrompt) {
+      // No deferred prompt: Safari never fires beforeinstallprompt, and
+      // Chrome/Edge only fire it when the install criteria are met, so the
+      // button stays visible and points at the per-device steps instead of
+      // disappearing. It never claims an install happened.
+      const isIOS = /iphone|ipad|ipod/i.test(window.navigator.userAgent || "");
+      setMessage(
+        isIOS
+          ? "On iPhone or iPad, use Safari's Share menu, then Add to Home Screen — the steps are below."
+          : "Your browser doesn't offer a one-tap install here yet — use its menu to install IFund. The steps for your device are below.",
+      );
+      instructionsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     try {
       await installPrompt.prompt();
       const choice = await installPrompt.userChoice;
@@ -41,6 +75,10 @@ export default function DownloadApp() {
     } catch {
       setMessage("Use your browser menu to install IFund.");
     } finally {
+      // The deferred prompt is single-use: clear the globally captured copy
+      // as well as this page's local state, so a second tap cannot re-prompt
+      // with a spent event.
+      consumeDeferredInstallPrompt();
       setInstallPrompt(null);
     }
   };
@@ -58,19 +96,15 @@ export default function DownloadApp() {
         <h2 className="mt-3 text-xl font-semibold">Install the web app</h2>
         {installed ? (
           <p className="mt-3 text-sm text-muted-foreground" role="status">IFund is already installed on this device.</p>
-        ) : installPrompt ? (
+        ) : (
           <button type="button" onClick={requestInstall}
             className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 font-semibold text-primary-foreground hover:opacity-90">
             <Download className="h-5 w-5" /> Install IFund
           </button>
-        ) : (
-          <p className="mt-3 text-sm text-muted-foreground">
-            Open this page in Chrome, Edge, or Safari and follow the steps below to add IFund.
-          </p>
         )}
         {message && <p className="mt-3 text-sm" role="status">{message}</p>}
       </div>
-      <div className="mt-8 grid gap-4 sm:grid-cols-2">
+      <div ref={instructionsRef} className="mt-8 grid gap-4 sm:grid-cols-2">
         <div className="rounded-2xl border border-border p-5">
           <Smartphone className="h-6 w-6 text-primary" aria-hidden="true" />
           <h2 className="mt-3 text-lg font-semibold">Phone or tablet</h2>
