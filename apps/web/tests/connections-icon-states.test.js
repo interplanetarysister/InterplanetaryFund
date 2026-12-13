@@ -13,7 +13,11 @@ import {
   selectedConnectionPlatform,
 } from "../src/lib/connectionCatalog.mjs";
 
-const page = readFileSync(new URL("../src/pages/Connections.jsx", import.meta.url), "utf8");
+// The Connections surface is a shell over the shared hook + detail panel
+// (also used by onboarding); read all three so assertions follow the code.
+const page = readFileSync(new URL("../src/pages/Connections.jsx", import.meta.url), "utf8")
+  + readFileSync(new URL("../src/components/connections/ConnectionDetailPanel.jsx", import.meta.url), "utf8")
+  + readFileSync(new URL("../src/hooks/useConnectionWorkspace.js", import.meta.url), "utf8");
 const companionCss = readFileSync(new URL("../src/styles/agent-companion.css", import.meta.url), "utf8");
 
 const HEX = /^#[0-9A-F]{6}$/;

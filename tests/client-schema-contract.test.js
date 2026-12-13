@@ -81,6 +81,10 @@ const PENDING = [
   // live 2026-12-02; without them the harness schema predates the client.
   "supabase/migrations/20261202230000_ifund_campaign_template_and_support.sql",
   "supabase/migrations/20261203000000_ifund_campaign_support_types_exclusive.sql",
+  // Onboarding first-run marker: onboarding_seen_at on ifund_profiles
+  // (selected by the onboarding routing helpers); additive, source-only
+  // until deploy.
+  "supabase/migrations/20261202010000_ifund_onboarding_marker.sql",
 ];
 
 const PGlite = await loadPGlite();

@@ -261,7 +261,9 @@ test('member readiness fails closed without Supabase member auth configured', as
 });
 
 test('Connections reads the member readiness endpoint, not the admin status endpoint', async () => {
-  const page = await readFile(new URL('../apps/web/src/pages/Connections.jsx', import.meta.url), 'utf8');
-  assert.match(page, /fetch\("\/api\/oauth\/readiness"/);
-  assert.doesNotMatch(page, /\/api\/oauth\/status/);
+  // The readiness fetch lives in useConnectionWorkspace, shared by the
+  // Connections page and the onboarding connections step.
+  const hook = await readFile(new URL('../apps/web/src/hooks/useConnectionWorkspace.js', import.meta.url), 'utf8');
+  assert.match(hook, /fetch\("\/api\/oauth\/readiness"/);
+  assert.doesNotMatch(hook, /\/api\/oauth\/status/);
 });

@@ -43,6 +43,6 @@ test("POLARIS, PULSE, FORGE and LINK improvements are available in their owner w
   assert.match(read("../src/pages/CampaignStrategy.jsx"),/campaign-story/);
   assert.match(read("../src/pages/Institutions.jsx"),/<OpportunityEligibilityReview opportunity=\{opportunity\}\/>/);
   assert.match(read("../src/components/agents/CampaignGrowthTrends.jsx"),/evaluateGrowthTrend/);
-  assert.match(read("../src/pages/Connections.jsx"),/connectionCapabilityReadiness/);
+  assert.match(read("../src/components/connections/ConnectionDetailPanel.jsx"),/connectionCapabilityReadiness/);
   assert.match(read("../src/pages/AdminFinance.jsx"),/merchantReceiptExceptions/);
 });
