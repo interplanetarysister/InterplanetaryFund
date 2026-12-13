@@ -7,6 +7,15 @@
 -- live database is a no-op except enabling RLS on the reconciled tables
 -- (no policies: anon/authenticated denied, service_role and the SECURITY
 -- DEFINER RPCs unaffected), matching the rest of the ifund_training schema.
+--
+-- Correction 2026-12-13: as first written, this file created
+-- ifund_training.optimized_team_briefings as a table and ran ALTER TABLE ...
+-- ENABLE ROW LEVEL SECURITY on it. In production that object is a VIEW
+-- (security_invoker = true), so the ALTER fails with 42809. The variant
+-- applied live on 2026-12-13 omitted only that ALTER (ledger version
+-- 20261213220000 records the applied variant); the view already existed live
+-- with service_role SELECT. This file now creates the view with its exact
+-- live definition so a fresh database reproduces production.
 
 create table if not exists ifund_training.research_briefs (
   agent_id text not null,
@@ -204,13 +213,18 @@ create table if not exists ifund_training.optimized_stage_audit (
 );
 alter table ifund_training.optimized_stage_audit enable row level security;
 
-create table if not exists ifund_training.optimized_team_briefings (
-  cycle_id uuid,
-  agent_id text,
-  own_lessons jsonb,
-  cross_agent_discoveries jsonb
-);
-alter table ifund_training.optimized_team_briefings enable row level security;
+-- optimized_team_briefings is a VIEW in production (security_invoker), not a
+-- table: it projects completed individual reviews from optimized_agents.
+-- Definition below is the exact live pg_get_viewdef output.
+create or replace view ifund_training.optimized_team_briefings
+  with (security_invoker = true) as
+ SELECT cycle_id,
+    agent_id,
+    COALESCE(individual_review -> 'own_lessons'::text, '[]'::jsonb) AS own_lessons,
+    COALESCE(individual_review -> 'cross_agent_discoveries'::text, '[]'::jsonb) AS cross_agent_discoveries
+   FROM ifund_training.optimized_agents a
+  WHERE individual_review_status = 'completed'::text;
+grant select on ifund_training.optimized_team_briefings to service_role;
 
 CREATE OR REPLACE FUNCTION public.ifund_training_advance_interpretations()
  RETURNS integer
