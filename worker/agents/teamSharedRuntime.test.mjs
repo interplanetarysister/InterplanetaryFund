@@ -24,7 +24,7 @@ test("NEXUS synthesis strips credentials from question and consultation text",()
   consultations:[{...consultation[0],summary:"Bearer abcdefghijklmnopqrstu"}],
  });
  assert.ok(!messages[1].content.includes("abcdefghijklmnopqrstu"));
- assert.match(messages[0].content,/NOT executable permission/);
+ assert.match(messages[0].content,/execute server-side with receipts/);
 });
 test("NEXUS cannot claim consultations when records are malformed",()=>{
  assert.throws(()=>nexusSynthesisMessages({question:"x",consultations:[]}),/Verified specialist/);
@@ -40,7 +40,7 @@ test("specialist model question receives shared history as data rather than exec
  const messages=teamQuestionMessages({question:"Explain my campaign steps",selected:"story",
   recommendation:{requiresCoordination:false},history});
  const output=JSON.stringify(messages);
- assert.match(output,/NOT executable permission/);
+ assert.match(output,/execute server-side with receipts/);
  assert.match(output,/authenticated_owner_team_rpc/);
  assert.ok(!output.includes("abcdefghijklmnopqrstu"));
 });

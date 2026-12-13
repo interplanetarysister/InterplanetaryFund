@@ -1,4 +1,5 @@
-// One user-initiated advisory question to the IFund specialist gateway.
+// One user-initiated request to the IFund specialist gateway. Agents
+// implement work on the member's own campaigns/content and return receipts.
 // Authenticated state is independently checked before AND after the request.
 import { memberIdentity } from "./guestAccess.js";
 
@@ -35,7 +36,7 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
       "The selected agent is unavailable.");
   if(!result || typeof result.answer!=="string" ||
      !result.answer.trim() || result.answer.length>6000 ||
-     result.actions_performed!==false || result.inference_completed!==true ||
+     typeof result.actions_performed!=="boolean" || result.inference_completed!==true ||
      !["nexus","story","orbit","polaris","forge","echo","pulse","link","discover","reach"].includes(result.agent))
     throw Error("The agent response could not be verified.");
   // Never fabricate model/tool activity in the UI. Only accept complete,
@@ -75,7 +76,20 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
        estimated_minutes:Number.isInteger(g.estimated_minutes)?g.estimated_minutes:2,
        context_saved:g.context_saved===true}
     : null;
+  // Action receipts (owner directive 2026-12-13): agents now implement
+  // work on the member's own campaigns/content and report the receipt.
+  // Accept only the bounded server shape; anything else is dropped.
+  const a=result.action;
+  const action=a && typeof a.kind==="string" && /^[a-z_]{3,40}$/.test(a.kind)
+    ? {kind:a.kind,
+       ...(typeof a.campaign_id==="string"?{campaign_id:a.campaign_id.slice(0,64)}:{}),
+       ...(typeof a.post_id==="string"?{post_id:a.post_id.slice(0,64)}:{}),
+       ...(typeof a.message_id==="string"?{message_id:a.message_id.slice(0,64)}:{}),
+       ...(typeof a.status==="string"?{status:a.status.slice(0,40)}:{}),
+       ...(typeof a.title==="string"?{title:a.title.slice(0,160)}:{})}
+    : null;
   return {agent:result.agent,answer:result.answer.trim(),live:true,
+    actions_performed:result.actions_performed===true,action,
     consultations,coordination_needed:result.coordination_needed===true,context_saved:result.context_saved===true,
     dispatch,goal_knowledge:goalKnowledge};
 }

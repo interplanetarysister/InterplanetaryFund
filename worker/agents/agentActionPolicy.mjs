@@ -1,11 +1,16 @@
 // Server-side action tiering: a model's suggestions NEVER confer capability.
 // Caller must attest verified identity, owner scope and the actual provider grant.
 const SAFE=new Set(["analyze","research_synthesis","create_private_draft","team_consult","practice_skill"]);
-const SCOPED=new Set(["save_owner_draft","update_owner_task","schedule_owner_reminder"]);
+const SCOPED=new Set(["save_owner_draft","update_owner_task","schedule_owner_reminder",
+  // Owner directive 2026-12-13: agents implement work on the member's own
+  // campaigns/content/profile when asked, owner-scoped and audited.
+  "create_owner_campaign","update_owner_campaign","publish_owner_campaign",
+  "pause_owner_campaign","delete_owner_draft_campaign","create_owner_social_post",
+  "update_owner_profile"]);
 const EXTERNAL=new Set(["publish_connected_social","send_approved_message","apply_authorized_opportunity"]);
 const CONTROLLED=new Set(["deploy_preview","deploy_production"]);
 const PROHIBITED=new Set(["withdraw_funds","issue_refund","change_billing","delete_private_documents","change_roles","alter_consent","deploy_database","run_live_payment"]);
-export const AUTONOMY_POLICY_VERSION="2026-11-20-v1";
+export const AUTONOMY_POLICY_VERSION="2026-12-13-v2";
 export function assessAgentAction(action,proof={}){
  const deny=reason=>Object.freeze({allowed:false,decision:"deny",reason,version:AUTONOMY_POLICY_VERSION});
  const allow=(decision,reason)=>Object.freeze({allowed:true,decision,reason,version:AUTONOMY_POLICY_VERSION});

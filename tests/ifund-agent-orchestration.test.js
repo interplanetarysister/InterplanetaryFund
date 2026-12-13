@@ -20,6 +20,8 @@ function harness({failure=false,longFirst=false}={}){
   if(url.endsWith("/rpc/ifund_reserve_agent_question")){rpc.push("reserve");return Response.json({allowed:true,state:"reserved",remaining:10});}
   if(url.endsWith("/rpc/ifund_complete_agent_question")){rpc.push("complete");return Response.json(true);}
   if(url.endsWith("/rpc/ifund_release_agent_question")){rpc.push("release");return Response.json(true);}
+  if(url.includes("/rest/v1/ifund_campaigns?"))return Response.json([]);
+  if(url.includes("/ifund_legal_acceptances?"))return Response.json([{owner_id:UID,terms_version:"2026-11-10-v4",explicit_consent:true}]);
   throw Error("Unexpected "+url);
  };
  const env={IFUND_TEAM_QUESTIONS_ENABLED:"enabled",
@@ -59,7 +61,7 @@ test("NEXUS executes specialists then synthesis; response holds genuine icon rec
  assert.match(h.inferences[2][1].content,/completed_read_only_specialist_analyses/);
  assert.doesNotMatch(h.inferences[0][0].content,/Integrate the independent specialist findings/);
 });
-test("single-specialist request has one inference and no made-up consultation",async()=>{
+test("single-specialist story rewrite executes instead of only advising",async()=>{
  const h=harness();
  const response=await routeTeamQuestion(request("Please help me rewrite my campaign story"),h.env,h.fetcher);
  assert.equal(response.status,200);
@@ -67,6 +69,9 @@ test("single-specialist request has one inference and no made-up consultation",a
  assert.equal(body.agent,"story");
  assert.deepEqual(body.consultations,[]);
  assert.equal(h.inferences.length,1);
+ // No campaign on file: the generated story itself is returned (exempt
+ // from the 2-paragraph cap), not instructions to go write it elsewhere.
+ assert.match(body.answer,/Verified costs/);
 });
 test("failed consultation cannot be displayed as completed; quota released",async()=>{
  const h=harness({failure:true});

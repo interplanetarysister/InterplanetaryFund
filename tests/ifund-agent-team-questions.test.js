@@ -53,13 +53,15 @@ test("routing distinguishes specialist roles from mixed NEXUS coordination",()=>
   assert.throws(()=>validateTeamQuestion({request_id:KEY,question:"    ",agent:"auto"}),/message|question/);
   assert.throws(()=>validateTeamQuestion({request_id:KEY,question:"Can I publish automatically?",agent:"admin_builder"}),/message|question/);
 });
-test("prompt is source-agnostic, advisory and redacts pasted credentials",()=>{
+test("prompt is implement-first, capped at 2 paragraphs, and redacts pasted credentials",()=>{
   const input=validateTeamQuestion({request_id:KEY,question:"Can you help with my campaign story?",agent:"story"});
   const messages=teamQuestionMessages({...input,history:[{speaker:"user",agent_id:"story",content:"Authorization: Bearer secret1234567890"}]});
-  assert.match(messages[0].content,/advisory reply only/);
+  assert.match(messages[0].content,/maximum of 2 paragraphs/);
+  assert.match(messages[0].content,/DO it/);
+  assert.doesNotMatch(messages[0].content,/advisory reply only/);
   assert.match(messages[0].content,/IFund gain legitimate new members/);
   assert.match(messages[0].content,/IFund earn legitimate revenue/);
-  assert.match(messages[0].content,/A nonmember may receive information about IFund/);
+  assert.match(messages[0].content,/implement work on their own campaigns/);
   assert.match(messages[0].content,/explicitly authorized external campaigns/);
   assert.match(messages[0].content,/Never impersonate a volunteer or hide your IFund affiliation/);
   assert.match(messages[0].content,/Owner-reported totals/);
@@ -68,10 +70,11 @@ test("prompt is source-agnostic, advisory and redacts pasted credentials",()=>{
   assert.throws(()=>validateTeamAnswer({response:""},"story"));
   // D1 clamp: an over-long answer is clamped to the 6,000-char bound and
   // returned, never thrown away; exactly-at-bound passes untouched.
-  assert.equal(validateTeamAnswer({response:"x".repeat(6001)},"story").answer.length,6000);
-  assert.equal(validateTeamAnswer({response:"y".repeat(6000)},"story").answer.length,6000);
+  assert.ok(validateTeamAnswer({response:"x".repeat(6001)},"story").answer.length<=1600);
+  assert.equal(validateTeamAnswer({response:"x".repeat(6001)},"story",{storyExempt:true}).answer.length,6000);
+  assert.ok(validateTeamAnswer({response:"y".repeat(6000)},"story").answer.length<=1600);
   const sentenced=validateTeamAnswer({response:"A complete thought lands here. ".repeat(300)},"story");
-  assert.ok(sentenced.answer.length<=6000);
+  assert.ok(sentenced.answer.length<=1600);
   assert.ok(sentenced.answer.endsWith("."),"clamped answer keeps a sentence boundary");
 });
 test("a verified member can send a short greeting to an agent",async()=>{
