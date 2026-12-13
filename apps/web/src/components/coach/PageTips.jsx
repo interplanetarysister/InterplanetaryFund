@@ -20,7 +20,7 @@ export default function PageTips({ pageId, tourId, className }) {
     <>
       <button
         onClick={() => setOpen(true)}
-        className={`inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-accent transition-colors min-h-[44px] ${className || ""}`}
+        className={`inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/40 bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 transition-colors min-h-[44px] ${className || ""}`}
         aria-label={`Tips for ${tip.title}`}
       >
         <Sparkles className="w-4 h-4" /> Tips

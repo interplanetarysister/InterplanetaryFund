@@ -53,8 +53,13 @@ export default function CampaignCard({ campaign }) {
   // showing misleading zeros.
   const hasTotals = Number.isFinite(Number(campaign.goal_amount)) && Number(campaign.goal_amount) > 0 && Number.isFinite(Number(campaign.raised_amount)) && campaign.raised_amount !== null && campaign.raised_amount !== undefined && Number.isFinite(Number(campaign.donor_count)) && campaign.donor_count !== null && campaign.donor_count !== undefined;
   const pct = hasTotals ? Math.max(0, Math.min(100, (Number(campaign.raised_amount) / Number(campaign.goal_amount)) * 100)) : 0;
+  // Root must be block-level: as a direct grid item (Trending/Related) the
+  // browser blockifies the anchor and the night-sky background paints, but
+  // inside a wrapper div (Discover main grid, embedded cards) an inline
+  // anchor's background does not paint behind its block children — light
+  // theme showed white cards under cream titles (2026-12-12 regression).
   return (
-    <Link to={to} onClick={() => hapticTap()} className="ifund-interactive-card ifund-night-card ifund-glass-card group bg-card rounded-2xl border border-border overflow-hidden shadow-sm hover:shadow-md transition-all duration-300">
+    <Link to={to} onClick={() => hapticTap()} className="block ifund-interactive-card ifund-night-card ifund-glass-card group bg-card rounded-2xl border border-border overflow-hidden shadow-sm hover:shadow-md transition-all duration-300">
       <div className="h-40 bg-muted overflow-hidden">
         {isVideo(campaign.cover_image_url) ? <video src={campaign.cover_image_url} muted loop playsInline autoPlay preload="metadata" className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" /> : <Image src={campaign.cover_image_url || FALLBACK_IMAGE} alt={campaign.title} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" />}
       </div>

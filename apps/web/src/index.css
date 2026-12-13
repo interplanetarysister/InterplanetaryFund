@@ -800,16 +800,19 @@ html:not(.dark) .ifund-night-card {
   box-shadow: 0 18px 45px hsl(229 60% 10% / .35);
   color: #F7F3EC;
 }
-html:not(.dark) .ifund-night-card :is(.text-foreground, .text-card-foreground, .text-white, .text-slate-100) {
+/* Nested controls with their own light surface (bg-card/bg-white, e.g. the
+   Discover Tips button inside the night header) keep their dark ink: forcing
+   cream onto them made white-on-white in light theme (2026-12-12). */
+html:not(.dark) .ifund-night-card :is(.text-foreground, .text-card-foreground, .text-white, .text-slate-100):not([class~="bg-card"]):not([class~="bg-white"]) {
   color: #F7F3EC;
 }
-html:not(.dark) .ifund-night-card :is(.text-muted-foreground, .text-slate-300, .text-slate-400) {
+html:not(.dark) .ifund-night-card :is(.text-muted-foreground, .text-slate-300, .text-slate-400):not([class~="bg-card"]):not([class~="bg-white"]) {
   color: #A9B8CE;
 }
-html:not(.dark) .ifund-night-card :is(a, .text-primary, .text-cyan-700, .text-cyan-800) {
+html:not(.dark) .ifund-night-card :is(a, .text-primary, .text-cyan-700, .text-cyan-800):not([class~="bg-card"]):not([class~="bg-white"]) {
   color: #72E8F3;
 }
-html:not(.dark) .ifund-night-card .text-amber-800 {
+html:not(.dark) .ifund-night-card .text-amber-800:not([class~="bg-card"]):not([class~="bg-white"]) {
   color: #FCD34D;
 }
 html:not(.dark) .ifund-night-card .ifund-dashboard-eyebrow {
