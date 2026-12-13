@@ -3,6 +3,7 @@ import { memberApi } from "./memberApi.js";
 import { IFUND_MEMBER_FIRST_AGENT_POLICY } from "./memberFirstPolicy.js";
 import { IFUND_COMMUNICATION_STYLE } from "./communicationStyle.js";
 import { specialistReferences, withSpecialistReferences, recordSpecialistReply } from "./specialistContext.js";
+import { isTextLlmAvailable, runTextModel } from "../services/llmProvider.mjs";
 // Structured planning never grants the model an owner action tool.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONFIDENCE = new Set(["high", "medium", "low"]);
@@ -386,7 +387,7 @@ export async function strategyRoute(request, env, fetcher = fetch, agent = {}) {
       const workspace = await rpc("ifund_strategy_workspace");
       if (!workspace || typeof workspace !== "object" || Array.isArray(workspace))
         fail(503, "Your saved workspace could not be verified.");
-      return json(200, { ...workspace, ai_available: typeof env.AI?.run === "function" && env[flag + "_AI_ENABLED"] === "enabled" && await api.aiPermission("campaign", false) });
+      return json(200, { ...workspace, ai_available: isTextLlmAvailable(env) && env[flag + "_AI_ENABLED"] === "enabled" && await api.aiPermission("campaign", false) });
     }
     const raw = await readJsonBody(request, 16000);
     if (path.endsWith("/bulk"))
@@ -398,7 +399,7 @@ export async function strategyRoute(request, env, fetcher = fetch, agent = {}) {
       if (error?.status) throw error;
       fail(400, error?.message || "Your campaign context could not be verified.");
     }
-    if (typeof env.AI?.run !== "function" || env[flag + "_AI_ENABLED"] !== "enabled")
+    if (!isTextLlmAvailable(env) || env[flag + "_AI_ENABLED"] !== "enabled")
       fail(503, "New plans are not available yet. Your saved brief is safe.");
     await api.aiPermission("campaign");
     const context = await rpc("ifund_strategy_context", {
@@ -462,13 +463,13 @@ export async function strategyRoute(request, env, fetcher = fetch, agent = {}) {
     if (!UUID.test(claim.lease || "")) fail(503, "The planning reservation could not be verified.");
     let plan;
     try {
-      const output = await env.AI.run(MODEL, {
+      const output = await runTextModel(env, MODEL, {
         messages,
         max_tokens: 3000,
         temperature: 0.6,
         top_p: 0.95,
         response_format: strategyResponseFormat(makeEvidence(context)),
-      });
+      }, { route: "strategy" });
       plan = strategyOutput(
         output,
         context.campaigns.map((x) => x.id),

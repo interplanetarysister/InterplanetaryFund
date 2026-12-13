@@ -1,6 +1,7 @@
 // Dedicated Cloudflare scheduled Worker for the private iFund Agent Operations Room.
 // Scoped database functions and a private Worker secret are the only storage access.
 // This runtime has NO user session, payment, provider OAuth, publishing or admin tools.
+import { isTextLlmAvailable, runTextModel } from "../services/llmProvider.mjs";
 export const OPS_MODEL="@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 export const OPS_AGENTS=Object.freeze(["nexus","story","orbit","polaris","forge","echo","pulse","link","discover"]);
 const RULES=[
@@ -45,7 +46,7 @@ export async function processAgentOpsTick(env,fetcher=fetch){
  if(!/^[a-f0-9]{64}$/.test(env.IFUND_OPS_BOT_TOKEN||"")||
     typeof env.SUPABASE_URL!=="string" ||
     !/^https:\/\/[-a-z0-9]+\.supabase\.co$/.test(env.SUPABASE_URL) ||
-    !env.SUPABASE_PUBLISHABLE_KEY || typeof env.AI?.run!=="function")
+    !env.SUPABASE_PUBLISHABLE_KEY || !isTextLlmAvailable(env))
    return {state:"unconfigured"};
  const claim=await rpc(env,"ifund_ops_bot_claim",{},fetcher);
  if(!claim || claim.state!=="claimed")return {state:claim?.state||"unavailable"};
@@ -65,24 +66,24 @@ export async function processAgentOpsTick(env,fetcher=fetch){
      "Keep your analysis specific, professional, accurate and within 1,600 characters."
    ].join("\n");
    async function consult(agent,prior=[]){
-     const result=await env.AI.run(OPS_MODEL,{
+     const result=await runTextModel(env,OPS_MODEL,{
        messages:[
          {role:"system",content:"You are "+agent.toUpperCase()+". "+instructions},
          {role:"user",content:JSON.stringify({task:claim.message,
            peer_review:prior.map(x=>({agent:x.agent,summary:x.summary})),
            request:prior.length?"Critically review the earlier specialist's advice and add your own expertise.":"Analyze this task from your specialty."})}
        ],max_tokens:430,temperature:0.25
-     });
+     },{route:"opsAutonomy"});
      return {agent,summary:verifiedText(result)};
    }
    const a=await consult(first);
    const b=await consult(second,[a]);
-   const synthesis=await env.AI.run(OPS_MODEL,{
+   const synthesis=await runTextModel(env,OPS_MODEL,{
      messages:[
        {role:"system",content:"You are NEXUS, iFund Chief of Staff. Combine specialist analyses into a prioritized plan. Cite specialists by name, flag uncertainty or disagreement, and claim only actions with receipts. Maximum 2 paragraphs, simple and quick."},
        {role:"user",content:JSON.stringify({task:claim.message,completed_agent_analyses:[a,b]})}
      ],max_tokens:430,temperature:0.28
-   });
+   },{route:"opsAutonomy"});
    const messages=[a,b,{agent:"nexus",summary:verifiedText(synthesis)}];
    const completion=await rpc(env,"ifund_ops_bot_complete",{
      p_run_id:claim.run_id,p_messages:messages

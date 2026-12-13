@@ -15,6 +15,10 @@ import {
   invokeImplementation,
   legacyStoryImplementation,
 } from "../workforce/runtime.js";
+import {
+  isTextLlmAvailable,
+  localStoryImplementation,
+} from "../services/llmProvider.mjs";
 
 const ORIGIN = "https://ssibsfmtodgximseeqsv.supabase.co";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -851,8 +855,8 @@ export async function storyRoute(request, env, fetcher = fetch) {
       );
     }
     const input = storyInput(raw);
-    const workforce = env.IFUND_WORKFORCE_ENABLED === "enabled";
-    if ((!workforce && !env.AI) || env.IFUND_STORY_AI_ENABLED !== "enabled")
+    let workforce = env.IFUND_WORKFORCE_ENABLED === "enabled";
+    if ((!workforce && !isTextLlmAvailable(env)) || env.IFUND_STORY_AI_ENABLED !== "enabled")
       fail(
         503,
         "Writing suggestions are not available yet. Your text has not changed.",
@@ -897,13 +901,23 @@ export async function storyRoute(request, env, fetcher = fetch) {
       context.shared_agent_history = team.events.filter(row => row.event_key !== request_id);
     }
     const messages = storyMessages(input, context);
-    const claim = workforce
+    let claim = workforce
       ? await beginStoryAssignment(env, rpc, input, hash, messages)
       : await rpc("ifund_story_begin", {
           p_request_id: request_id,
           p_input_hash: hash,
           p_campaign_id: input.campaign_id,
         });
+    if (claim.state === "hosted_fallback") {
+      // Workforce policy disabled/expired: serve on hosted inference via
+      // the legacy story reservation (same lease/quota/audit path).
+      workforce = false;
+      claim = await rpc("ifund_story_begin", {
+        p_request_id: request_id,
+        p_input_hash: hash,
+        p_campaign_id: input.campaign_id,
+      });
+    }
     if (claim.state === "completed") {
       if (env.IFUND_TEAM_CONTEXT_ENABLED === "enabled" && claim.draft?.payload) {
         await appendTeamContext({
@@ -968,7 +982,9 @@ export async function storyRoute(request, env, fetcher = fetch) {
         })) !== true
       )
         fail(503, "Writing suggestions are temporarily unavailable.");
-      const implementation = workforce ? claim.implementation : legacyStoryImplementation;
+      const implementation = workforce
+        ? claim.implementation
+        : (localStoryImplementation(env) || legacyStoryImplementation);
       // Sampling is part of the writing contract: drafts need creative range,
       // section rewrites need restraint. Defaults without these values made
       // the model paraphrase the organizer, the failure this fixes. A field

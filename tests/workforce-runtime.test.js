@@ -158,16 +158,10 @@ test("Story keeps its service contract while procurement and private executor pr
 test("missing proof, free attestation, tested capability or native binding never invokes a fallback", async () => {
   for (const change of [
     { environment: { IFUND_WORKFORCE_EXECUTOR_KEY: undefined } },
-    {
-      overrides: {
-        ifund_workforce_snapshot: () =>
-          Response.json({
-            environment: "production",
-            policy: { enabled: false },
-            implementations: [candidate],
-          }),
-      },
-    },
+    // Policy disabled/expired is no longer a no-fallback case: owner
+    // decision 2026-12-13 serves it on legacy hosted inference (covered by
+    // tests/hosted-fallback-routing.test.mjs). Untested candidates and a
+    // missing hosted binding below still never invoke a fallback.
     {
       overrides: {
         ifund_workforce_snapshot: () =>
