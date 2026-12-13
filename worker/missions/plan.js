@@ -3,6 +3,7 @@
 import { memberApi, SUPABASE_ORIGIN, reply, fail, UUID } from "../agents/memberApi.js";
 import { redactTeamCredentials } from "../agents/teamContext.js";
 import { readJsonBody, BodyError } from "../bodyLimit.js";
+import { isTextLlmAvailable, runTextModel } from "../services/llmProvider.mjs";
 
 const MODEL="@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const AGENTS=new Set(["nexus","polaris","orbit","discover","pulse","link","story","echo","forge"]);
@@ -62,7 +63,7 @@ const promptFor=(mission)=>{
 };
 export async function routeMissionPlan(request,env={},fetcher=fetch){
   if(request.method!=="POST")return reply(405,{error:"Method not allowed."});
-  if(env.IFUND_WHAT_IF_AI_ENABLED!=="enabled"||typeof env.AI?.run!=="function")
+  if(env.IFUND_WHAT_IF_AI_ENABLED!=="enabled"||!isTextLlmAvailable(env))
     return reply(503,{code:"mission_ai_disabled",error:"Mission AI planning is not configured yet. You can still create a private Mission and add tasks manually."});
   let api=null,reserved=null,completed=false;
   try{
@@ -101,7 +102,7 @@ export async function routeMissionPlan(request,env={},fetcher=fetch){
     if(quota?.state==="already_reserved")fail(409,"This planning request was already used. Start a fresh request.");
     if(quota?.state!=="reserved"||quota?.allowed!==true)fail(503,"AI quota could not be verified.");
     reserved={p_request_id:raw.request_id,p_input_sha256:sha,p_agent_id:"nexus"};
-    const model=await env.AI.run(MODEL,{messages:promptFor(mission),max_tokens:1450,temperature:0.25});
+    const model=await runTextModel(env,MODEL,{messages:promptFor(mission),max_tokens:1450,temperature:0.25},{route:"missionsPlan"});
     const plan=parseMissionPlan(model);
     const done=await api.rpc("ifund_complete_agent_question",reserved);
     if(done!==true)fail(503,"AI usage could not be finalized. Please retry without saving this result.");

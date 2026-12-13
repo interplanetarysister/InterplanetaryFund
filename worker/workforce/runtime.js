@@ -1,4 +1,5 @@
 import { procureTeam } from "./procurement.js";
+import { runLocalTextModel, isLocalLlmConfigured, isTextLlmAvailable, localStoryImplementation } from "../services/llmProvider.mjs";
 
 const failure = (message) => Object.assign(new Error(message), { status: 503 });
 // Compatibility for the previously released Story path. New procurement has no fallback to this value.
@@ -8,8 +9,35 @@ export const legacyStoryImplementation = Object.freeze({
   model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
 });
 
-/** Binding-only execution: no caller-supplied URL, bearer, paid fallback or automatic replay. */
-export async function invokeImplementation(implementation, env, input) {
+/**
+ * Hosted fallback (owner decision 2026-12-13): a self-hosted/local
+ * implementation that is unreachable or failing is served by hosted
+ * Workers AI instead of erroring, whenever env.AI is available — no agent
+ * may depend on self-hosted hardware. The agent's audit identity is
+ * preserved (same assignment/lease); only the serving adapter changes.
+ * The fallback fact is logged (adapter/model class only, never prompt or
+ * completion text) and reported to the optional onHostedFallback hook so
+ * callers can record it wherever they already record implementation used.
+ * With no hosted binding, the original failure stands (existing 503).
+ */
+async function hostedFallback(implementation, env, input, options, originalError) {
+  if (typeof env.AI?.run !== "function") throw originalError;
+  console.warn(
+    `[llm-provider] ${implementation.adapter} implementation unavailable; hosted Workers AI fallback model=${legacyStoryImplementation.model}`,
+  );
+  try {
+    options?.onHostedFallback?.({
+      requestedAdapter: implementation.adapter,
+      requestedProvider: implementation.provider,
+      servedBy: "workers_ai",
+      servedModel: legacyStoryImplementation.model,
+    });
+  } catch { /* audit hook must never break inference */ }
+  return env.AI.run(legacyStoryImplementation.model, input);
+}
+
+/** Binding-only execution: no caller-supplied URL, bearer or paid provider. Self-hosted/local failures fall back to hosted Workers AI (see hostedFallback). */
+export async function invokeImplementation(implementation, env, input, options = {}) {
   if (
     implementation.adapter === "workers_ai" &&
     implementation.provider === "cloudflare"
@@ -22,9 +50,26 @@ export async function invokeImplementation(implementation, env, input) {
     return env.AI.run(implementation.model, input);
   }
   if (
+    implementation.adapter === "openai_compatible" &&
+    implementation.provider === "local"
+  ) {
+    // Uploaded model on a local OpenAI-compatible endpoint. A failed local
+    // call falls back to hosted Workers AI when available; 503 only when
+    // neither path can serve.
+    try {
+      return await runLocalTextModel(env, implementation.model, input);
+    } catch {
+      return hostedFallback(
+        implementation, env, input, options,
+        failure("Writing suggestions are temporarily unavailable."),
+      );
+    }
+  }
+  if (
     implementation.adapter === "service_binding" &&
     implementation.provider === "self_hosted"
   ) {
+    try {
     const name = implementation.binding;
     if (!/^IFUND_MODEL_[A-Z0-9_]{1,48}$/.test(name || "") || !env[name]?.fetch)
       throw failure("Writing suggestions are temporarily unavailable.");
@@ -69,6 +114,9 @@ export async function invokeImplementation(implementation, env, input) {
       offset += chunk.byteLength;
     }
     return JSON.parse(new TextDecoder().decode(bytes));
+    } catch (error) {
+      return hostedFallback(implementation, env, input, options, error);
+    }
   }
   throw failure("Writing suggestions are temporarily unavailable.");
 }
@@ -80,8 +128,23 @@ export async function beginStoryAssignment(env, rpc, input, hash, messages) {
     snapshot?.environment !== (env.IFUND_WORKFORCE_ENVIRONMENT || "production")
   )
     throw failure("Writing suggestions are temporarily unavailable.");
-  if (snapshot?.policy?.enabled !== true)
-    throw failure("Writing suggestions are temporarily unavailable.");
+  if (snapshot?.policy?.enabled !== true) {
+    // Policy disabled/expired (e.g. free-plan verification lapsed) must not
+    // 503 the agent when hosted inference can serve (owner decision
+    // 2026-12-13). Signal the caller to take the legacy hosted path, which
+    // still reserves through ifund_story_begin (lease/quota/audit intact).
+    // Only this policy state falls back: an untested/unavailable candidate
+    // pool still goes through procurement and the database decision.
+    if (!isTextLlmAvailable(env))
+      throw failure("Writing suggestions are temporarily unavailable.");
+    console.warn(
+      "[llm-provider] workforce policy disabled/expired; hosted legacy fallback",
+    );
+    return {
+      state: "hosted_fallback",
+      implementation: localStoryImplementation(env) || legacyStoryImplementation,
+    };
+  }
   const bytes = new TextEncoder().encode(JSON.stringify(messages)).byteLength;
   const candidates = (
     Array.isArray(snapshot.implementations) ? snapshot.implementations : []
@@ -94,8 +157,14 @@ export async function beginStoryAssignment(env, rpc, input, hash, messages) {
         typeof env.AI?.run === "function") ||
         (c.adapter === "service_binding" &&
           c.provider === "self_hosted" &&
-          /^IFUND_MODEL_[A-Z0-9_]{1,48}$/.test(c.binding || "") &&
-          typeof env[c.binding]?.fetch === "function")),
+          ((/^IFUND_MODEL_[A-Z0-9_]{1,48}$/.test(c.binding || "") &&
+            typeof env[c.binding]?.fetch === "function") ||
+            // Hosted fallback serves when the self-hosted binding cannot.
+            typeof env.AI?.run === "function")) ||
+        (c.adapter === "openai_compatible" &&
+          c.provider === "local" &&
+          (isLocalLlmConfigured(env) ||
+            typeof env.AI?.run === "function"))),
   }));
   const task = {
     position_id: "story_agent",

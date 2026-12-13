@@ -10,6 +10,7 @@ import {
   memberApi,
 } from "./memberApi.js";
 import { specialistReferences, withSpecialistReferences, recordSpecialistReply } from "./specialistContext.js";
+import { isTextLlmAvailable, runTextModel } from "../services/llmProvider.mjs";
 const TYPES = new Set([
   "update",
   "thank_you",
@@ -212,7 +213,7 @@ export async function communicationsRoute(request, env, fetcher = fetch) {
         ...data,
         ai_available:
           data.ai_available === true &&
-          typeof env.AI?.run === "function" && env.IFUND_COMMUNICATIONS_AI_ENABLED === "enabled" &&
+          isTextLlmAvailable(env) && env.IFUND_COMMUNICATIONS_AI_ENABLED === "enabled" &&
           await api.aiPermission("outreach", false),
         delivery_available:
           data.delivery_available === true &&
@@ -291,7 +292,7 @@ export async function communicationsRoute(request, env, fetcher = fetch) {
       );
     }
     const input = communicationsInput(raw);
-    if (typeof env.AI?.run !== "function" || env.IFUND_COMMUNICATIONS_AI_ENABLED !== "enabled")
+    if (!isTextLlmAvailable(env) || env.IFUND_COMMUNICATIONS_AI_ENABLED !== "enabled")
       fail(
         503,
         "AI drafting is not available yet. You can write and save a message yourself.",
@@ -346,13 +347,13 @@ export async function communicationsRoute(request, env, fetcher = fetch) {
     let output;
     try {
       output = communicationsOutput(
-        await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
+        await runTextModel(env, "@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
           messages,
           max_tokens: 1600,
           temperature: 0.7,
           top_p: 0.95,
           response_format: communicationsFormat(),
-        }),
+        }, { route: "communications" }),
       );
     } catch {
       await rpc("ifund_communications_finish", {
