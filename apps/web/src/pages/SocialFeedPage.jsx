@@ -18,6 +18,10 @@ import Blogs from "@/pages/Blogs";
 import { loadServerSocialDraft, saveServerSocialDraft, clearServerSocialDraft } from "@/lib/socialCommunity";
 import { listMyMedia, uploadMyMedia, validateLibraryFile } from "@/api/memberMedia";
 import { socialComposeTargets } from "@/lib/socialComposeTargets.mjs";
+import PlanetLeaderboard from "@/components/planets/PlanetLeaderboard";
+import { getActiveFeatured, getPlanetCounts, planetTargetForEntry } from "@/lib/planetApi";
+import { rankFeed, chronologicalFeed } from "@/lib/planets.mjs";
+import { myFriends } from "@/lib/socialCommunity";
 
 // Sprint 8 (2026-11-25): IFund Social tabs (40-page list). Posts, Shorts,
 // Stories and News live on this one page; /blogs and /news redirect here
@@ -56,7 +60,40 @@ export default function SocialFeedPage({ community = false }) {
     else nextParams.delete("tag");
     setParams(nextParams);
   }
-  const timeline = useMemo(() => unifiedSocialEntries(posts, community || tag ? [] : campaignVideos), [posts, campaignVideos, community, tag]);
+  const rawTimeline = useMemo(() => unifiedSocialEntries(posts, community || tag ? [] : campaignVideos), [posts, campaignVideos, community, tag]);
+  const [feedMode, setFeedMode] = useEnumParam({ param: "feed", allowed: [{id:"foryou"},{id:"following"}], fallback: "foryou" });
+  const [planetSignals, setPlanetSignals] = useState({});
+  const [featuredIds, setFeaturedIds] = useState(new Set());
+  const [friendIds, setFriendIds] = useState(null);
+  useEffect(() => {
+    let active = true;
+    getPlanetCounts(rawTimeline.map(planetTargetForEntry).filter(Boolean)).then(counts => {
+      if (!active) return;
+      const signals = {};
+      for (const entry of rawTimeline) { const t = planetTargetForEntry(entry);
+        if (t) signals[entry.id] = { planets: counts[`${t.type}:${t.id}`] || 0 }; }
+      setPlanetSignals(signals);
+    });
+    getActiveFeatured().then(rows => { if (active)
+      setFeaturedIds(new Set(rows.map(r => r.type === "campaign" ? `campaign-${r.id}` : `post-${r.id}`))); });
+    return () => { active = false; };
+  }, [rawTimeline]);
+  useEffect(() => {
+    if (!user || feedMode !== "following") return;
+    let active = true;
+    myFriends().then(rows => { if (active)
+      setFriendIds(new Set((rows || []).map(r => r.member_id || r.id).filter(Boolean))); })
+      .catch(() => { if (active) setFriendIds(new Set()); });
+    return () => { active = false; };
+  }, [user, feedMode]);
+  const timeline = useMemo(() => {
+    if (community || tag) return rawTimeline;
+    if (feedMode === "following") {
+      const mine = new Set([...(friendIds || []), user?.id].filter(Boolean));
+      return chronologicalFeed(rawTimeline.filter(e => e.profile_id && mine.has(e.profile_id)));
+    }
+    return rankFeed(rawTimeline, planetSignals, { featuredIds });
+  }, [rawTimeline, community, tag, feedMode, friendIds, user?.id, planetSignals, featuredIds]);
   // The Posts feed is the default view. The community variant has no
   // tablist (as before), so its feed is never wrapped as a tab panel.
   const showFeed = community || tab === "posts";
@@ -392,6 +429,13 @@ export default function SocialFeedPage({ community = false }) {
     </div>}
     {publishError && <p role="alert" className="ifund-feedback-error">{publishError}</p>}
     {notice && <p role="status" className="ifund-feedback-success">{notice}</p>}
+    {!community && <PlanetLeaderboard />}
+    {!community && !tag && <div className="flex flex-wrap gap-2" role="group" aria-label="Feed order">
+      {[["foryou", "For You"], ["following", "Following"]].map(([id, label]) =>
+        <button key={id} type="button" aria-pressed={feedMode === id} onClick={() => setFeedMode(id)}
+          className={`ifund-interactive min-h-11 rounded-xl border px-4 font-semibold ${feedMode === id ? "bg-primary text-primary-foreground" : "bg-card"}`}>{label}</button>)}
+    </div>}
+    {feedMode === "following" && !user && <p className="text-sm text-muted-foreground"><Link className="text-primary underline" to="/login?returnTo=%2Fsocial%3Ffeed%3Dfollowing">Sign in</Link> to see people you follow.</p>}
     <section aria-labelledby="recent-posts" className="space-y-4">
       <h2 id="recent-posts" className="text-xl font-semibold">{community ? "Recent updates" : "Public timeline"}</h2>
       {!community && <p className="text-sm text-muted-foreground">Posts, images, updates, video. External content only via approved sources.</p>}
@@ -405,7 +449,7 @@ export default function SocialFeedPage({ community = false }) {
       <SocialPostList posts={timeline} onHidden={postId => setPosts(current => current.filter(post => post.id !== postId))} />
       {loading && <p role="status" className="ifund-feedback-loading">Loading updates…</p>}
       {feedError && <p role="alert" className="ifund-feedback-error">{feedError}{!user ? " Public posts do not require an account, so this is a loading problem, not a sign-in problem." : ""} <button type="button" onClick={() => load(posts.length ? posts.at(-1) : undefined)} className="min-h-11 text-primary underline">Retry loading posts</button></p>}
-      {!loading && !feedError && timeline.length === 0 && <p className="rounded-xl border border-border p-5 text-muted-foreground">{tag ? `No posts tagged #${tag} yet.` : "No public updates yet."}</p>}
+      {!loading && !feedError && timeline.length === 0 && <p className="rounded-xl border border-border p-5 text-muted-foreground">{tag ? `No posts tagged #${tag} yet.` : feedMode === "following" && user ? "Nothing from people you follow yet." : "No public updates yet."}</p>}
       {!loading && !feedError && hasMore && <button type="button" className="min-h-11 rounded-xl border border-border px-4" onClick={() => load(posts.at(-1))}>Load older posts</button>}
     </section>
     </div>}

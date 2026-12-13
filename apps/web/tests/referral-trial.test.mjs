@@ -40,8 +40,8 @@ test("a passed trial expiry reads as ended, not as current access",()=>{
  assert.match(card,/trialAccessState\(/);
  assert.match(card,/trialState === "expired"/);
  assert.match(card,/trialState === "active"/);
- assert.match(card,/Agent trial access ended/);
- assert.match(card,/Refer members or choose a plan to continue/);
+ assert.match(card,/free 24-hour agent trial ended/);
+ assert.match(card,/Refer members to earn more hours, or choose a plan to continue/);
  assert.match(card,/Agent access through/);
 });
 test("referral credit is a single provider-independent, published campaign grant",()=>{

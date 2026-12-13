@@ -21,6 +21,7 @@ import PageError from "@/components/PageError";
 import { CampaignFundingDonut, CampaignAgentFocus } from "@/components/analytics/CampaignMetrics";
 import usePageMeta from "@/hooks/usePageMeta";
 import { campaignMeta } from "@/lib/pageMeta.mjs";
+import PlanetButton, { PlanetFeatureButton } from "@/components/planets/PlanetButton";
 
 const isVideo = (url = "") => /\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(url);
 
@@ -200,6 +201,9 @@ export default function CampaignDetail() {
             <CampaignFundingCard campaign={campaign} onDonate={() => setDonationOpen(true)} />
           </div>
           <CampaignShareButton campaign={campaign} />
+          <div className="rounded-xl border border-primary/30 bg-card px-4 py-2">
+            <PlanetButton type="campaign" id={campaign.id} /> <PlanetFeatureButton type="campaign" id={campaign.id} />
+          </div>
           <Link to={`/social?shareCampaign=${encodeURIComponent(campaign.id)}`} className="ifund-interactive block rounded-xl border border-primary/30 bg-card px-4 py-3 text-center text-sm font-semibold text-primary hover:bg-muted">Share this campaign on iFund Social</Link>
           {blogAuthor && <Link to={`/blogs?author=${encodeURIComponent(blogAuthor)}`} className="block rounded-xl border border-border bg-card px-4 py-3 text-center text-sm text-primary underline">Read the creator’s blog</Link>}
           <CampaignFollowButton campaignId={campaign.id} status={campaign.status} />

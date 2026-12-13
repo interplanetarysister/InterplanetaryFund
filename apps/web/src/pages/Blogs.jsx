@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { BookOpen, Newspaper, Radio } from "lucide-react";
 import { listFinalPublications, listPublishedStories } from "@/lib/editorial";
 import { Image } from "@/components/ui/image";
+import PlanetButton from "@/components/planets/PlanetButton";
 
 export default function Blogs({ news = false }) {
   const [params] = useSearchParams();
@@ -79,13 +80,16 @@ function StorySection({ title, icon: Icon, entries, empty }) {
   return <section className="space-y-3">
     <h2 className="flex items-center gap-2 text-xl font-semibold"><Icon aria-hidden="true" /> {title}</h2>
     {entries.length ? <div className="grid gap-4 sm:grid-cols-2">{entries.map(entry =>
-      <Link key={entry.id} to={`/blogs/${encodeURIComponent(entry.id)}`} className="block rounded-2xl border border-border bg-card p-5 hover:border-primary">
+      <article key={entry.id} className="rounded-2xl border border-border bg-card p-5">
+        <Link to={`/blogs/${encodeURIComponent(entry.id)}`} className="block hover:text-primary">
         {entry.blog.cover_image_url && <Image src={entry.blog.cover_image_url} alt="" loading="lazy" className="mb-3 h-36 w-full rounded-xl object-cover" />}
         <p className="text-xs font-semibold uppercase text-primary">{entry.type === "newsletter" ? "Newsletter" : entry.blog.title}</p>
         <h3 className="mt-2 break-words text-lg font-semibold">{entry.title}</h3>
         {entry.summary && <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{entry.summary}</p>}
         {entry.published_at && <time className="mt-3 block text-xs text-muted-foreground" dateTime={entry.published_at}>{new Date(entry.published_at).toLocaleDateString()}</time>}
-      </Link>
+        </Link>
+        <PlanetButton type="story" id={entry.id} />
+      </article>
     )}</div> : <p className="text-muted-foreground">{empty}</p>}
   </section>;
 }
