@@ -60,6 +60,7 @@ export default function SocialFeedPage({ community = false }) {
     else nextParams.delete("tag");
     setParams(nextParams);
   }
+  const { user, status } = useAuthSession();
   const rawTimeline = useMemo(() => unifiedSocialEntries(posts, community || tag ? [] : campaignVideos), [posts, campaignVideos, community, tag]);
   const [feedMode, setFeedMode] = useEnumParam({ param: "feed", allowed: [{id:"foryou"},{id:"following"}], fallback: "foryou" });
   const [planetSignals, setPlanetSignals] = useState({});
@@ -121,7 +122,6 @@ export default function SocialFeedPage({ community = false }) {
   const storyToShare = params.get("shareStory");
   const publicationToShare = params.get("sharePublication");
   const [hasMore, setHasMore] = useState(false);
-  const { user, status } = useAuthSession();
   const [canPost, setCanPost] = useState(false);
   const [body, setBody] = useState("");
   const detectedTags = useMemo(() => extractHashtags(body), [body]);
