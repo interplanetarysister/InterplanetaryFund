@@ -11,7 +11,7 @@ const at=1000000;
 test("agent answers open only in the named account's review editor",()=>{
  const storage=store();
  const r=rememberAgentAdvice(storage,{ownerId:OWNER,answer:"Include verified estimates and receipts.",agent:"orbit"},{now:at,id:ID});
- assert.equal(r.target,"/create?agentAdvice="+ID);
+ assert.equal(r.target,"/create?manual=1&agentAdvice="+ID);
  assert.equal(readAgentAdvice(storage,{ownerId:OWNER,id:ID,now:at+1000}).answer,"Include verified estimates and receipts.");
  assert.equal(readAgentAdvice(storage,{ownerId:OTHER,id:ID,now:at+1000}),null);
  assert.equal(readAgentAdvice(storage,{ownerId:OWNER,id:ID,campaignId:CAMPAIGN,now:at+1000}),null);

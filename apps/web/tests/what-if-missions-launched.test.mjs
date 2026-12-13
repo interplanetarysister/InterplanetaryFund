@@ -85,7 +85,7 @@ test("What If and Missions pages call the live missions API", () => {
 
 test("bare campaign creation still enters through the What If prompt flow", () => {
   const creator = read("../src/pages/CreateCampaign.jsx");
-  assert.match(creator, /if \(!draftId && params\.get\("manual"\) !== "1" && !params\.has\("mission"\)\)/);
+  assert.match(creator, /if \(!draftId && params\.get\("manual"\) !== "1" && !params\.has\("mission"\) && !params\.has\("agentAdvice"\)\)/);
   assert.match(creator, /return <Navigate to="\/what-if" replace \/>/);
   assert.doesNotMatch(creator, /VITE_IFUND_WHAT_IF_ENABLED/);
 });

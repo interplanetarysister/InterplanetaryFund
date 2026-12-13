@@ -115,7 +115,7 @@ export function isAdviceQuestion(question) {
 // has no executor in that turn, so any first-person completed-action
 // claim about the member's campaign/content is invented. Strip those
 // sentences deterministically; prompt wording alone did not stop it.
-const FALSE_CLAIM = /\b(?:i|we)(?:'ve| have| just| now| went ahead and| have gone ahead and)?\s+(?:just\s+|now\s+)?(?:updated|changed|renamed|created|published|launched|posted|saved|deleted|removed|paused|resumed|edited|set|added|wrote|drafted|rewrote|improved|fixed)\b[^.!?]*\b(?:campaign|title|summary|story|goal|profile|bio|post|draft|page|name|category)\b|\byour\s+(?:campaign|title|summary|story|goal|profile|bio|post|draft|page|name|category)\s+is\s+now\b|\bdone\s*[—–-]/i;
+const FALSE_CLAIM = /\b(?:i|we)(?:'ve| have| just| now| went ahead and| have gone ahead and)?\s+(?:just\s+|now\s+)?(?:updated|changed|renamed|created|published|launched|posted|saved|deleted|removed|paused|resumed|edited|set|added|wrote|drafted|rewrote|improved|fixed|prepared|built|started)\b[^.!?]*\b(?:campaign|title|summary|story|goal|profile|bio|post|draft|page|name|category|note|sequence|launch sequence|update)\b|\b(?:i|we)(?:'m|'re| am| are| have been| had been)\s+(?:creating|drafting|writing|preparing|building|setting up|posting|publishing|saving|updating|changing|launching)\b[^.!?]*\b(?:campaign|title|summary|story|goal|profile|bio|post|draft|page|name|category|note|sequence|launch sequence|update)\b|\b(?:a|an|the|your)\s+(?:draft\s+)?(?:note|post|sequence|launch sequence|campaign|update)\s+(?:has been|have been|was|is now|is)\s+(?:created|drafted|prepared|saved|posted|published|ready|set up)\b|\byour\s+(?:campaign|title|summary|story|goal|profile|bio|post|draft|page|name|category|note|sequence|launch sequence|update)\s+is\s+now\b|\bdone\s*[—–-]/i;
 
 export function stripFalseActionClaims(text) {
   const value = String(text || "").trim();
@@ -334,8 +334,8 @@ export function isVerbatimEcho(candidate, brief) {
 export function extractPurpose(brief) {
   let purpose = clean(brief)
     .replace(/^(please\s+)?(create|make|start|set up|setup|build|launch|write|draft|generate|compose|rewrite|improve|update|change|edit)\b/i, " ")
-    .replace(/\b(a|an|the|my|our)\s+(campaign|fundraiser|fundraising page)\b/gi, " ")
-    .replace(/\b(campaign|fundraiser|fundraising page)\b/gi, " ")
+    .replace(/\b(a|an|the|my|our)\s+(draft\s+)?(campaign|fundraiser|fundraising page)\b/gi, " ")
+    .replace(/\b(draft\s+)?(campaign|fundraiser|fundraising page)\b/gi, " ")
     .replace(/\b(goal|target)( amount)?\s*(of|to|is|:)?\s*\$?\s?[0-9][0-9,]*(?:\.[0-9]{1,2})?/gi, " ")
     .replace(/\$\s?[0-9][0-9,]*(?:\.[0-9]{1,2})?/g, " ")
     .replace(/\bfor me\b/gi, " ")
