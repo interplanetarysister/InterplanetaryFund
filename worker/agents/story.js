@@ -213,10 +213,12 @@ export function storyTeamHistoryText(payload) {
   const cleaned = cleanStoryDraftPayload(payload);
   if (!cleaned || typeof cleaned !== "object" || Array.isArray(cleaned))
     return typeof payload === "string" ? cleanGeneratedText(payload) : "";
+  // Punctuation-only values ("," / "...") are artifact-eaten remnants;
+  // never record them as a dangling labeled line in history.
+  const meaningful = (x) =>
+    typeof x === "string" && /[\p{L}\p{N}]/u.test(x);
   const list = (value) =>
-    Array.isArray(value)
-      ? value.filter((x) => typeof x === "string" && x.trim())
-      : [];
+    Array.isArray(value) ? value.filter(meaningful) : [];
   const titles = list(cleaned.titles);
   const summaries = list(cleaned.summaries);
   const prose =
@@ -231,7 +233,7 @@ export function storyTeamHistoryText(payload) {
       "Suggested summaries:\n" + summaries.map((s) => `• ${s}`).join("\n"),
     );
   if (prose) parts.push(prose);
-  if (typeof cleaned.image_prompt === "string" && cleaned.image_prompt.trim())
+  if (meaningful(cleaned.image_prompt))
     parts.push(`Suggested visual direction: ${cleaned.image_prompt}`);
   return parts.join("\n\n");
 }
