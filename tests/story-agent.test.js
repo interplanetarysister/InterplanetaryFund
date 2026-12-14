@@ -160,6 +160,13 @@ test("team-history text is readable copy, never raw JSON payload", () => {
   });
   assert.doesNotMatch(dirtyText, /HeaderCode/);
   assert.ok(dirtyText.includes(suggestion.story));
+  // Artifact-eaten punctuation-only visual direction is omitted entirely,
+  // never recorded as a dangling "Suggested visual direction: ," line.
+  for (const image_prompt of [",", "...", "  ,  ", ""]) {
+    const t = storyTeamHistoryText({ ...suggestion, image_prompt });
+    assert.doesNotMatch(t, /Suggested visual direction/, JSON.stringify(image_prompt));
+    assert.ok(t.includes(suggestion.story));
+  }
 });
 test("untrusted campaign content is carried as data beneath fixed instructions", () => {
   const msgs = storyMessages(

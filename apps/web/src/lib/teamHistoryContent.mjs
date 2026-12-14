@@ -31,7 +31,60 @@ export function cleanHistoryText(value) {
 
 function textList(value) {
   if (!Array.isArray(value)) return [];
-  return value.map(cleanHistoryText).filter(Boolean);
+  return value.map(cleanHistoryText).filter(hasMeaningfulText);
+}
+
+// A cleaned field can survive as punctuation only ("," / "...") when the
+// stored value was artifact-eaten. Such a value must never render as a
+// dangling labeled line ("Suggested visual direction: ,").
+export function hasMeaningfulText(value) {
+  return typeof value === "string" && /[\p{L}\p{N}]/u.test(value);
+}
+
+function dispatchHistoryText(dispatch) {
+  if (!dispatch || typeof dispatch !== "object" || Array.isArray(dispatch))
+    return null;
+  if (dispatch.kind !== "chief_of_staff_dispatch") return null;
+  const specialist =
+    typeof dispatch.specialist === "string" ? dispatch.specialist.trim() : "";
+  const tool = typeof dispatch.tool === "string" ? dispatch.tool.trim() : "";
+  const brief = cleanHistoryText(dispatch.brief);
+  const workspacePath =
+    typeof dispatch.workspace_path === "string"
+      ? dispatch.workspace_path.trim()
+      : "";
+  if (!specialist && !tool && !brief) return null;
+  const name = specialist ? specialist.toUpperCase() : "a specialist";
+  const parts = [`Prepared for ${name}${tool ? ` — ${tool}` : ""}`];
+  if (brief) parts.push(`Brief: ${brief}`);
+  if (dispatch.status === "prepared") {
+    parts.push(
+      "Prepared request — launch it in the specialist workspace when you're ready; nothing has been sent or published.",
+    );
+  } else if (typeof dispatch.status === "string" && dispatch.status.trim()) {
+    parts.push(`Status: ${dispatch.status.trim()}`);
+  }
+  if (workspacePath) parts.push(`Workspace: ${workspacePath}`);
+  return parts.join("\n\n");
+}
+
+function goalKnowledgeHistoryText(plan) {
+  if (!plan || typeof plan !== "object" || Array.isArray(plan)) return null;
+  if (plan.kind !== "goal_knowledge_refinement") return null;
+  const label =
+    typeof plan.label === "string" && plan.label.trim()
+      ? plan.label.trim()
+      : "Refine Knowledge About Your Goal";
+  const questions = textList(plan.research_questions);
+  if (!questions.length && plan.status !== "prepared") return null;
+  const parts = [label];
+  if (plan.status === "prepared")
+    parts.push("Prepared research plan — nothing has been sent or published.");
+  if (questions.length)
+    parts.push(
+      "Research questions:\n" + questions.map((q) => `• ${q}`).join("\n"),
+    );
+  return parts.join("\n\n");
 }
 
 /**
@@ -41,6 +94,14 @@ function textList(value) {
 export function structuredHistoryText(payload) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload))
     return null;
+  const dispatch = dispatchHistoryText(
+    payload.chief_of_staff_dispatch ?? payload,
+  );
+  if (dispatch) return dispatch;
+  const goalKnowledge = goalKnowledgeHistoryText(
+    payload.goal_knowledge_refinement ?? payload,
+  );
+  if (goalKnowledge) return goalKnowledge;
   const titles = textList(payload.titles);
   const summaries = textList(payload.summaries);
   const story = cleanHistoryText(payload.story);
@@ -63,7 +124,8 @@ export function structuredHistoryText(payload) {
     );
   const prose = story || section || fieldText || answer || summary;
   if (prose) parts.push(prose);
-  if (imagePrompt) parts.push(`Suggested visual direction: ${imagePrompt}`);
+  if (hasMeaningfulText(imagePrompt))
+    parts.push(`Suggested visual direction: ${imagePrompt}`);
   return parts.join("\n\n");
 }
 

@@ -83,6 +83,68 @@ test("Messaging history reshapes agent JSON rows but not the member's words", ()
   assert.match(grouped.story[1].text, /forever home\./);
 });
 
+test("punctuation-only visual direction is omitted, never a dangling label", () => {
+  // Live leftovers 2026-12-13: older entries ended "Suggested visual
+  // direction: ," and "Suggested visual direction: ...".
+  for (const image_prompt of [",", "...", " , ", ""]) {
+    const shown = displayTeamHistoryContent(
+      JSON.stringify({
+        titles: ["A Pantry for Paws"],
+        summaries: ["Stock the shelter pantry."],
+        story: "Together, we can bring hope to those waiting.",
+        image_prompt,
+      }),
+    );
+    assert.doesNotMatch(shown, /Suggested visual direction/, JSON.stringify(image_prompt));
+    assert.match(shown, /Together, we can bring hope/);
+  }
+});
+
+test("chief-of-staff dispatch history entry renders as readable prose", () => {
+  // Stored shape from worker/agents/teamQuestion.js + chiefOfStaffDispatch.js.
+  const row = JSON.stringify({
+    chief_of_staff_dispatch: {
+      kind: "chief_of_staff_dispatch",
+      status: "prepared",
+      specialist: "story",
+      tool: "Private AI campaign writing",
+      workspace_path: "/agents?agent=story",
+      brief: "Draft a story for the shelter pantry campaign",
+      request_id: "11111111-1111-4111-8111-111111111111",
+      requires_member_launch: true,
+      actions_performed: false,
+      context_saved: true,
+    },
+  });
+  const shown = displayTeamHistoryContent(row);
+  assert.ok(!shown.includes('{"'), "no raw JSON object");
+  assert.ok(!shown.includes("chief_of_staff_dispatch"), "no JSON field syntax");
+  assert.match(shown, /^Prepared for STORY — Private AI campaign writing/);
+  assert.match(shown, /Brief: Draft a story for the shelter pantry campaign/);
+  assert.match(shown, /nothing has been sent or published/);
+  assert.match(shown, /Workspace: \/agents\?agent=story$/);
+  // Unrecognized dispatch-like JSON still passes through unchanged.
+  assert.equal(
+    displayTeamHistoryContent('{"chief_of_staff_dispatch":{"kind":"other"}}'),
+    '{"chief_of_staff_dispatch":{"kind":"other"}}',
+  );
+});
+
+test("goal-knowledge refinement history entry renders as readable prose", () => {
+  const row = JSON.stringify({
+    goal_knowledge_refinement: {
+      kind: "goal_knowledge_refinement",
+      label: "Refine Knowledge About Your Goal",
+      status: "prepared",
+      research_questions: ["What is the fastest credible way, step by step?"],
+    },
+  });
+  const shown = displayTeamHistoryContent(row);
+  assert.ok(!shown.includes('{"'));
+  assert.match(shown, /^Refine Knowledge About Your Goal/);
+  assert.match(shown, /• What is the fastest credible way, step by step\?$/);
+});
+
 test("Shared team history surface uses the display shaping for agent entries", () => {
   const ui = readFileSync(
     new URL("../src/components/agents/TeamConversationHistory.jsx", import.meta.url),
