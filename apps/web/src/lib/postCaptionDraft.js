@@ -24,3 +24,14 @@ export function parseCaptionDraft({text,description,language,duration}){
 export function matchOwnedVideo(rows, ids, owner){
  return rows.find(row=>row.id===ids.p_media&&row.owner_id===owner&&row.content_kind==='video'&&!row.deletion_requested_at&&/^[a-f0-9]{64}$/.test(row.object_sha256||''))||null;
 }
+
+// Import stays local; no upload or publication. Strict UTF-8 and bounds.
+export async function readLocalCaptionFile(file){
+ if(!file||typeof file.name!=="string"||!file.name.toLowerCase().endsWith(".vtt")||!Number.isSafeInteger(file.size)||file.size<1||file.size>65536)throw Error("Choose a WebVTT (.vtt) file up to 64 KB.");
+ const bytes=await file.arrayBuffer();
+ if(bytes.byteLength!==file.size)throw Error("Caption file changed during import.");
+ let text;
+ try{text=new TextDecoder("utf-8",{fatal:true}).decode(bytes);}catch{throw Error("Caption file must use valid UTF-8.");}
+ if(!/^WEBVTT(?:\r?\n|$)/.test(text)||text.includes("\0"))throw Error("Choose a plain WEBVTT caption file.");
+ return text;
+}
