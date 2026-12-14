@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getPublicSocialPost } from "@/lib/publicSocialFeed";
+import { useAuthSession } from "@/hooks/useAuthSession";
+import PostAccessibilityEditor from "@/components/media/PostAccessibilityEditor";
 import SocialPostList from "@/components/SocialPostList";
 import "@/styles-sacred-social.css";
 
 export default function SocialPostPage() {
   const { id } = useParams();
+  const { user } = useAuthSession();
+  const [mediaRevision,setMediaRevision]=useState(0);
   const [post, setPost] = useState(null);
   const [phase, setPhase] = useState("loading");
   useEffect(() => {
@@ -25,6 +29,6 @@ export default function SocialPostPage() {
     {phase === "loading" && <p role="status">Loading community post…</p>}
     {phase === "missing" && <p>This post is unavailable or has been hidden for moderation.</p>}
     {phase === "error" && <p role="alert">This post could not be loaded.</p>}
-    {phase === "ready" && post && <SocialPostList posts={[post]} onHidden={() => { setPost(null); setPhase("missing"); }} />}
+    {phase === "ready" && post && <><SocialPostList key={mediaRevision} posts={[post]} onHidden={() => { setPost(null); setPhase("missing"); }} />{user&&<PostAccessibilityEditor post={post} user={user} onSaved={()=>setMediaRevision(n=>n+1)}/>}</>}
   </main>;
 }
