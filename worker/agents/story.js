@@ -159,6 +159,50 @@ export function storyResponseFormat(section = false, field = null) {
   };
 }
 
+// Hosted-model artifact stripping (live defect 2026-12-13): the model
+// sometimes appends a raw structured-output tail after the prose inside a
+// text field — e.g. story text ending "…','image_prompt':'A scene…'}<junk>
+// Here is the reformatted JSON…". That tail is never campaign copy. Cut
+// every generated text field at the first artifact marker so only the
+// authored prose survives, whatever shape the tail takes.
+const GENERATED_TEXT_ARTIFACTS = [
+  // Next-field fragment: ','image_prompt':'…' / ","summaries":…
+  /['"]\s*,\s*['"](?:image_prompt|titles|summaries|story|section|field|text)['"]\s*:/,
+  // A whole embedded object after the prose: {"titles":…} / {'story':…}
+  /\{\s*['"](?:titles|summaries|story|image_prompt|section)['"]\s*:/,
+  // Model junk tokens observed live after the closing brace.
+  /\b\w*HeaderCode\w*\b/,
+  /Here is the reformatted JSON/i,
+  // A code fence can only be structure, never campaign copy.
+  /```/,
+];
+export function cleanGeneratedText(value) {
+  if (typeof value !== "string") return value;
+  let cut = value.length;
+  for (const marker of GENERATED_TEXT_ARTIFACTS) {
+    const at = value.search(marker);
+    if (at !== -1 && at < cut) cut = at;
+  }
+  if (cut === value.length) return value.trim();
+  // Drop the dangling quote/comma/brace the fragment was attached with.
+  return value.slice(0, cut).replace(/[\s'"`,}]+$/, "").trim();
+}
+
+// Same stripping for a stored draft payload read back (list/replay), so a
+// draft saved before this repair never surfaces the artifact either.
+export function cleanStoryDraftPayload(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload))
+    return payload;
+  const cleaned = { ...payload };
+  for (const key of ["story", "image_prompt", "section", "text", "title", "summary"])
+    if (typeof cleaned[key] === "string")
+      cleaned[key] = cleanGeneratedText(cleaned[key]);
+  for (const key of ["titles", "summaries"])
+    if (Array.isArray(cleaned[key]))
+      cleaned[key] = cleaned[key].map(cleanGeneratedText);
+  return cleaned;
+}
+
 export function storyOutput(raw, section = false, field = null) {
   const text = typeof raw === "string" ? raw : raw?.response;
   let value;
@@ -186,32 +230,40 @@ export function storyOutput(raw, section = false, field = null) {
     // Same caps as storyResponseFormat for this field: title 150, short
     // description 500, story 6000.
     const maxLength = field === "title" ? 150 : field === "summary" ? 500 : 6000;
-    if (value?.field !== field || !valid(value?.text, maxLength))
+    const cleaned = cleanGeneratedText(value?.text);
+    if (value?.field !== field || !valid(cleaned, maxLength))
       fail(502, "The writing assistant returned an incomplete draft.");
-    return { field, text: value.text.trim() };
+    return { field, text: cleaned };
   }
   if (section) {
-    if (!valid(value?.section, 6000))
+    const cleaned = cleanGeneratedText(value?.section);
+    if (!valid(cleaned, 6000))
       fail(502, "The writing assistant returned an incomplete section.");
-    return { section: value.section.trim() };
+    return { section: cleaned };
   }
+  // Clean every field first: caps, distinctness and the ≥1000-character
+  // story rule all judge the authored prose, never the artifact tail.
+  const titles = Array.isArray(value?.titles) ? value.titles.map(cleanGeneratedText) : value?.titles;
+  const summaries = Array.isArray(value?.summaries) ? value.summaries.map(cleanGeneratedText) : value?.summaries;
+  const story = cleanGeneratedText(value?.story);
+  const imagePrompt = cleanGeneratedText(value?.image_prompt);
   if (
-    !Array.isArray(value?.titles) ||
-    value.titles.length !== 5 ||
-    !value.titles.every((x) => valid(x, 160)) ||
-    !Array.isArray(value?.summaries) ||
-    value.summaries.length !== 2 ||
-    !value.summaries.every((x) => valid(x, 500)) ||
-    !requireDistinctCampaignOptions(value.titles, value.summaries) ||
-    !valid(value.story, 2500) || value.story.trim().length < 1000 ||
-    !valid(value.image_prompt, 2000)
+    !Array.isArray(titles) ||
+    titles.length !== 5 ||
+    !titles.every((x) => valid(x, 160)) ||
+    !Array.isArray(summaries) ||
+    summaries.length !== 2 ||
+    !summaries.every((x) => valid(x, 500)) ||
+    !requireDistinctCampaignOptions(titles, summaries) ||
+    !valid(story, 2500) || story.length < 1000 ||
+    !valid(imagePrompt, 2000)
   )
     fail(502, "The writing assistant returned an incomplete draft.");
   return {
-    titles: value.titles.map((x) => x.trim()),
-    summaries: value.summaries.map((x) => x.trim()),
-    story: value.story.trim(),
-    image_prompt: value.image_prompt.trim(),
+    titles,
+    summaries,
+    story,
+    image_prompt: imagePrompt,
   };
 }
 
@@ -685,8 +737,15 @@ export async function storyRoute(request, env, fetcher = fetch) {
           await rpc("ifund_story_context", { p_campaign_id: campaign || null }),
         );
       }
+      const drafts = await rpc("ifund_story_drafts", {});
       return json(200, {
-        drafts: await rpc("ifund_story_drafts", {}),
+        drafts: Array.isArray(drafts)
+          ? drafts.map((draft) =>
+              draft && typeof draft === "object"
+                ? { ...draft, payload: cleanStoryDraftPayload(draft.payload) }
+                : draft,
+            )
+          : drafts,
         ...(env.IFUND_WORKFORCE_ENABLED === "enabled"
           ? {
               queued_requests: scopedQueue(
@@ -928,7 +987,12 @@ export async function storyRoute(request, env, fetcher = fetch) {
           campaignId: input.campaign_id, speaker: "agent", fetcher,
         });
       }
-      return json(200, { draft: claim.draft, replayed: true });
+      return json(200, {
+        draft: claim.draft && typeof claim.draft === "object"
+          ? { ...claim.draft, payload: cleanStoryDraftPayload(claim.draft.payload) }
+          : claim.draft,
+        replayed: true,
+      });
     }
     if (claim.state === "queued")
       return json(202, {

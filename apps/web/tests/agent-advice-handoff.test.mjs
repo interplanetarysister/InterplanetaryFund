@@ -52,4 +52,11 @@ test("only same-account UI, explicit click, and normal save can apply advice",()
  assert.doesNotMatch(review,/saveOwnerCampaign|publishCampaign|setCampaignStatus/);
  assert.match(create,/AgentAdviceReview[^>]+onApply=\{text => change\("story",text\)\}/);
  assert.match(workspace,/AgentAdviceReview[^>]+onApply=\{text =>/);
+ // Live defect 2026-12-13: the review panel was buried in step 1's
+ // collapsed "More editing tools", so the advice handoff landed on blank
+ // fields with the answer invisible. It renders once, above the wizard
+ // form, on the landing step.
+ assert.equal(create.match(/<AgentAdviceReview/g).length,1);
+ assert.ok(create.indexOf("<AgentAdviceReview")<create.indexOf("{step===0&&"));
+ assert.match(create,/\{step<2&&<div[^>]*><AgentAdviceReview/);
 });

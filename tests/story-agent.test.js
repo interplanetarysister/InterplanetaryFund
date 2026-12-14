@@ -5,6 +5,8 @@ import {
   storyOutput,
   storyMessages,
   storyRoute,
+  cleanGeneratedText,
+  cleanStoryDraftPayload,
 } from "../worker/agents/story.js";
 const uid = "11111111-1111-4111-8111-111111111111";
 const rid = "22222222-2222-4222-8222-222222222222";
@@ -91,6 +93,50 @@ test("complete and section responses are bounded and cannot introduce extra tool
   assert.throws(() =>
     storyOutput(JSON.stringify({ ...suggestion, story: "x".repeat(12001) })),
   );
+});
+test("hosted-model JSON artifact tails never reach generated copy (live 2026-12-13)", () => {
+  const para = (seed) =>
+    `${seed} ` +
+    "Neighbors pool verified resources, track every receipt in the open, and report back to supporters with honest updates about what each gift made possible for the families and animals counting on this campaign. ".repeat(3);
+  const story = `${para("The shelter pantry shelves are nearly empty this winter.")}\n\n${para("Your gift restocks food, litter, and medicine before the coldest weeks arrive.")}`.trim();
+  assert.ok(story.length >= 1000 && story.split(/\n\n/).length >= 2);
+  const tail =
+    "','image_prompt':'A heartwarming scene of volunteers stocking shelves'}HeaderCodeCppMethodIntializedHere is the reformatted JSON: {'titles':['x']}";
+  const dirty = {
+    titles: ["Stock the Shelter Pantry", "Help Local Animals Eat", "Winter Food for Shelter Pets", "Keep the Pantry Full", "Give Shelter Animals Dinner"],
+    summaries: [
+      "Help restock the shelter pantry before winter." + tail,
+      "Your gift buys food and medicine for shelter animals.",
+    ],
+    story: story + tail,
+    image_prompt: "Volunteers stocking a bright shelter pantry." + tail,
+  };
+  const cleaned = storyOutput({ response: JSON.stringify(dirty) });
+  assert.equal(cleaned.story, story);
+  assert.ok(cleaned.story.length >= 1000);
+  assert.ok(cleaned.story.split(/\n\n/).length >= 2);
+  assert.equal(cleaned.summaries[0], "Help restock the shelter pantry before winter.");
+  assert.equal(cleaned.image_prompt, "Volunteers stocking a bright shelter pantry.");
+  for (const text of [...cleaned.titles, ...cleaned.summaries, cleaned.story, cleaned.image_prompt]) {
+    assert.doesNotMatch(text, /image_prompt|HeaderCode|reformatted JSON/);
+  }
+  // Per-field and section paths strip the same tail shape.
+  assert.deepEqual(
+    storyOutput(JSON.stringify({ field: "story", text: story + tail }), false, "story"),
+    { field: "story", text: story },
+  );
+  assert.deepEqual(
+    storyOutput(JSON.stringify({ section: "Updated wording." + tail }), true),
+    { section: "Updated wording." },
+  );
+  // A tail that eats the story below the 1000-character rule fails closed
+  // instead of storing truncated copy.
+  assert.throws(() =>
+    storyOutput(JSON.stringify({ ...dirty, story: "Short prose." + tail })),
+  );
+  // Stored payloads read back are cleaned too.
+  assert.equal(cleanStoryDraftPayload(dirty).story, story);
+  assert.equal(cleanGeneratedText("Clean copy stays."), "Clean copy stays.");
 });
 test("untrusted campaign content is carried as data beneath fixed instructions", () => {
   const msgs = storyMessages(
