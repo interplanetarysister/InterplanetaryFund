@@ -40,3 +40,14 @@ test("initial page has an honest loading state and no autoplaying third-party pl
  assert.doesNotMatch(html,/No supported public clips|<iframe|<video/i);
  assert.match(html,/A video link is not evidence of a donation/);
 });
+test("direct media has a stable accessible load control and associated description",()=>{
+ const direct={...item,video:{type:"direct",provider:"IFund public video",src:"https://interplanetaryfund.com/api/media/public/file/clip.mp4",url:"https://interplanetaryfund.com/api/media/public/file/clip.mp4"}};
+ const html=render(createElement(components.ShortsCard,{item:direct,index:0,count:1,onMove(){}}));
+ const association=html.match(/aria-describedby="([^"]+)"/);
+ assert.ok(association); assert.ok(html.includes('id="'+association[1]+'"'));
+ assert.match(html,/Load IFund public video/);
+ assert.match(html,/Selectable captions are not supplied/);
+ assert.doesNotMatch(html,/<video|<iframe/);
+ const empty=render(createElement(components.ShortsCard,{item:{...direct,description:""},index:0,count:1,onMove(){}}));
+ assert.match(empty,/No written description is available/);
+});
