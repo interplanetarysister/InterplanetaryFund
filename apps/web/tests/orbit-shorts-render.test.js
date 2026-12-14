@@ -46,7 +46,7 @@ test("direct media has a stable accessible load control and associated descripti
  const association=html.match(/aria-describedby="([^"]+)"/);
  assert.ok(association); assert.ok(html.includes('id="'+association[1]+'"'));
  assert.match(html,/Load IFund public video/);
- assert.match(html,/Selectable captions are not supplied/);
+ assert.match(html,/Caption availability is checked/);
  assert.doesNotMatch(html,/<video|<iframe/);
  const empty=render(createElement(components.ShortsCard,{item:{...direct,description:""},index:0,count:1,onMove(){}}));
  assert.match(empty,/No written description is available/);
