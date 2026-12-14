@@ -72,6 +72,23 @@ async function setup() {
     "supabase/migrations/20261128180200_ifund_basic_annual_50_content_credits.sql",
     "supabase/migrations/20261213010000_ifund_free_pool_routing_repair.sql",
   ]);
+  // Plan-replacement migration (20261213170000) also swaps the catalog row
+  // and recreates the entitlement trigger; stub those shapes, then apply.
+  await db.exec(`
+    create table public.ifund_subscription_plans (
+      tier text, interval text, amount_cents integer, currency text,
+      paypal_plan_id text, paypal_product_id text, active boolean,
+      verified_at timestamptz, webhook_verified_at timestamptz,
+      catalog_version text, updated_at timestamptz);
+    alter table public.ifund_subscription_intents
+      add column last_payment_at timestamptz,
+      add column last_reversal_at timestamptz,
+      add column trial_end timestamptz,
+      add column paypal_subscription_id text;
+    create schema ifund_subscription_runtime;`);
+  await applyMigrations(db, [
+    "supabase/migrations/20261213170000_ifund_basic_monthly_plan_replacement.sql",
+  ]);
   await db.exec("reset role");
   // FREE: no subscription at all.
   await db.query("delete from ifund_access.member_entitlements where owner_id=$1", [FREE]);
@@ -100,7 +117,7 @@ async function setup() {
   await db.query(
     `insert into public.ifund_subscription_intents
        (id,member_id,tier,interval,status,currency,amount_cents,paypal_plan_id)
-     values($1,$2,'basic','monthly','active','USD',499,'P-8RG59105D5286480MNMBOKJA')`,
+     values($1,$2,'basic','monthly','active','USD',499,'P-6PL39489G7497582WNMPTOAQ')`,
     [INTENT, OWNER],
   );
   await db.query(

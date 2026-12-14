@@ -38,7 +38,7 @@ test("subscription ledger is durable, idempotent, and member scoped",()=>{
 });
 
 test("only the owner supplied basic monthly and annual plans are initially eligible",()=>{
-  assert.match(worker,/P-8RG59105D5286480MNMBOKJA/);
+  assert.match(worker,/P-6PL39489G7497582WNMPTOAQ/);
   assert.match(worker,/P-77828359FT9590437NMFTFLI/);
   assert.match(worker,/amount_cents:499/);
   assert.match(worker,/amount_cents:4999/);

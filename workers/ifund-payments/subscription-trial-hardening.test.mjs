@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('./worker.js',import.meta.url),'utf8');
-const MONTHLY_ID='P-8RG59105D5286480MNMBOKJA';
+const MONTHLY_ID='P-6PL39489G7497582WNMPTOAQ';
 const ANNUAL_ID='P-77828359FT9590437NMFTFLI';
 const regular=(unit,value)=>({tenure_type:'REGULAR',sequence:2,
   frequency:{interval_unit:unit,interval_count:1},total_cycles:0,
