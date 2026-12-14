@@ -14,7 +14,8 @@ import { rememberSignupAIChoices, finalizeSignupAIChoices } from "@/lib/signupAI
 import { isFirstRunOnboarding, onboardingDestination } from "@/lib/onboardingProgress";
 import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
 
-export default function AuthPage({ mode = "login" }) {
+export default function AuthPage({ mode = "login", embedded = false }) {
+  const Wrapper = embedded ? "section" : "main";
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const afterLogin = safeReturnTo(searchParams.get("returnTo"));
@@ -258,7 +259,7 @@ export default function AuthPage({ mode = "login" }) {
   // The signed-in receipt is persisted only after Supabase confirms identity.
   if (isRegister && !legalReviewed) {
     return (
-      <main className="ifund-public ifund-auth min-h-dvh px-5 py-12 text-white">
+      <Wrapper className="ifund-public ifund-auth min-h-dvh px-5 py-12 text-white">
         <CosmicEventBackground event={cosmicEvent} />
         <div className="mx-auto w-full max-w-xl">
           <Link to="/" className="inline-flex min-h-11 items-center"><BrandLogo size="sm" nameClassName="text-slate-100" /></Link>
@@ -290,11 +291,11 @@ export default function AuthPage({ mode = "login" }) {
             <p className="mt-5 text-sm text-slate-300">Have an account already? <Link className="text-cyan-200 underline" to={"/login?returnTo=" + encodeURIComponent(afterLogin)}>Sign in</Link></p>
           </section>
         </div>
-      </main>
+      </Wrapper>
     );
   }
   return (
-    <main className="ifund-public ifund-auth min-h-dvh px-5 py-12 text-white">
+    <Wrapper className="ifund-public ifund-auth min-h-dvh px-5 py-12 text-white">
       <div className="mx-auto w-full max-w-md">
         <Link to="/" className="inline-flex min-h-11 items-center">
           <BrandLogo size="sm" nameClassName="text-slate-100" />
@@ -538,6 +539,6 @@ export default function AuthPage({ mode = "login" }) {
           </nav>
         </section>
       </div>
-    </main>
+    </Wrapper>
   );
 }

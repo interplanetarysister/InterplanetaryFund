@@ -36,7 +36,7 @@ export default function BlogArticle(){
  if(error||!data)return <p role="alert" className="max-w-3xl mx-auto p-8 text-red-700">
   {error||"Article not available."} <Link to="/blogs" className="underline">All stories</Link></p>;
  const entry=data, blog=data.blog;
- return <article className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
+ return <main className="max-w-3xl mx-auto px-4 sm:px-6 py-8"><article>
   <Link to="/blogs" className="text-sm text-blue-700 underline">All stories</Link>
   <div className="mt-4 bg-white border border-stone-200 rounded-2xl p-5 sm:p-8">
    <p className="text-xs font-bold uppercase tracking-wide text-cyan-800">
@@ -53,5 +53,5 @@ export default function BlogArticle(){
     <ArticleShare title={entry.title} summary={entry.summary||""} path={`/blogs/${encodeURIComponent(entry.id)}`}/>
    </div>
   </div>
- </article>;
+ </article></main>;
 }

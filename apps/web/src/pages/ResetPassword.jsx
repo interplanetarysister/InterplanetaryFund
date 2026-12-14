@@ -4,7 +4,8 @@ import { safeReturnTo } from "@/lib/safeReturnTo";
 import { authClient } from "@/api/auth";
 import { completeAuthCallback, verifiedAuthUser } from "@/lib/authFlow";
 import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
-export default function ResetPassword() {
+export default function ResetPassword({ embedded = false }) {
+  const Wrapper = embedded ? "section" : "main";
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -61,7 +62,7 @@ export default function ResetPassword() {
     }
   }
   return (
-    <main className="ifund-public ifund-auth min-h-dvh px-5 py-12 text-white">
+    <Wrapper className="ifund-public ifund-auth min-h-dvh px-5 py-12 text-white">
       <CosmicEventBackground event="lunar-eclipse" />
       <section className="ifund-auth-card mx-auto max-w-md rounded-3xl p-7 sm:p-10">
         <h1 className="text-3xl font-semibold">Choose a new password</h1>
@@ -106,6 +107,6 @@ export default function ResetPassword() {
           Request another email
         </Link>
       </section>
-    </main>
+    </Wrapper>
   );
 }

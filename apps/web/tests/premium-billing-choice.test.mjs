@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {initialBillingChoice,chooseBillingMethod,chooseBillingMode,canBeginBilling} from "../src/lib/premiumBillingChoice.mjs";
+import {initialBillingChoice,chooseBillingMethod,chooseBillingMode,canBeginBilling,requestedBillingMode} from "../src/lib/premiumBillingChoice.mjs";
 
 const page=readFileSync(new URL("../src/pages/Subscriptions.jsx",import.meta.url),"utf8");
 const choice=readFileSync(new URL("../src/components/subscriptions/PremiumBillingChoices.jsx",import.meta.url),"utf8");
@@ -58,4 +58,22 @@ test("One-time payment remains gated by Worker, authenticated admin and signed r
   assert.match(worker,/subscriptionAtomicReadiness\(env\)/);
   assert.match(page,/<PremiumBillingChoices/);
   assert.match(choice,/<PremiumOneTimeCheckout/);
+});
+
+test("Explicit recurring intent preselects the monthly radio; generic visits keep defaults",()=>{
+  // /plans Subscribe and the trial CTA carry ?billing=recurring.
+  assert.deepEqual(initialBillingChoice("card","recurring"),{method:"card",mode:"recurring"});
+  assert.deepEqual(initialBillingChoice("card","one_time"),{method:"card",mode:"one_time"});
+  assert.deepEqual(initialBillingChoice("card"),{method:"card",mode:"one_time"});
+  assert.deepEqual(initialBillingChoice("card","bogus"),{method:"card",mode:"one_time"});
+  assert.deepEqual(initialBillingChoice("paypal","bogus"),{method:"paypal",mode:"recurring"});
+  assert.equal(requestedBillingMode("recurring"),"recurring");
+  assert.equal(requestedBillingMode(null),null);
+  assert.equal(requestedBillingMode("RECURRING"),null);
+  // Both PremiumBillingChoices instances receive the intent; consent is
+  // never preselected.
+  assert.equal((page.match(/initialMode=\{initialBillingMode\}/g)||[]).length,2);
+  assert.match(page,/tabParams\.get\("billing"\)==="recurring"/);
+  assert.match(choice,/initialBillingChoice\("card",initialMode\)/);
+  assert.match(choice,/useState\(false\)/);
 });

@@ -8,7 +8,7 @@ const STEPS = [
   { title: "Make sharing easy", detail: "Use a working campaign link, a short accurate introduction and appropriate social destinations. Check each provider's posting rules before sharing." },
 ];
 export default function FundraisingTips() {
-  return <section className="mx-auto max-w-4xl space-y-8 px-4 py-8 sm:px-6">
+  return <main className="mx-auto max-w-4xl space-y-8 px-4 py-8 sm:px-6">
     <header>
       <p className="text-sm font-semibold uppercase tracking-wider text-primary">iFund / Fundraising Guide</p>
       <h1 className="mt-2 font-display text-3xl font-bold sm:text-4xl">Build a fundraiser people can understand and trust</h1>
@@ -26,5 +26,5 @@ export default function FundraisingTips() {
       <Link to="/discover">Explore fundraisers</Link>
       <Link to="/blogs">Read community stories</Link>
     </nav>
-  </section>;
+  </main>;
 }

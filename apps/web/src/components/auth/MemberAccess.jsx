@@ -150,8 +150,10 @@ export default function MemberAccess({ children }) {
     return <Fragment key={state.user.id}>{children}</Fragment>;
   if (state.phase === "loading")
     return (
-      <main role="status" className="mx-auto max-w-2xl p-8">
-        Verifying account access…
+      <main className="mx-auto max-w-2xl p-8">
+        <h1 role="status" className="font-display text-3xl font-bold">
+          Verifying account access…
+        </h1>
       </main>
     );
   // Creation and other account actions send guests to the login screen:

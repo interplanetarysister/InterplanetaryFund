@@ -23,8 +23,8 @@ export default function SocialModeration() {
     } catch (cause) { setError(cause.message); }
     finally { setBusy(""); }
   }
-  return <main className="mx-auto max-w-4xl space-y-6 px-4 py-8">
-    <header className="space-y-2"><h1 className="font-display text-3xl font-bold">Community moderation</h1>
+  return <section className="mx-auto max-w-4xl space-y-6 px-4 py-8">
+    <header className="space-y-2"><h2 className="font-display text-3xl font-bold">Community moderation</h2>
       <p className="text-muted-foreground">Post reports from members. Open reports temporarily hide the original post until an administrator reviews it.</p>
       <Link className="text-primary underline" to="/inbox">Back to inbox</Link></header>
     <button onClick={load} className="rounded-xl border px-4 py-2" disabled={loading}>Refresh reports</button>
@@ -33,8 +33,8 @@ export default function SocialModeration() {
     {!loading && !reports.length && <p>No reports available.</p>}
     <div className="space-y-4">{reports.map(item => <article className="space-y-3 rounded-2xl border border-border bg-card p-5" key={item.id}>
       <p className="text-xs text-muted-foreground">{item.created_at && new Date(item.created_at).toLocaleString()} · {item.status}</p>
-      <h2 className="font-semibold">Reported post</h2><p className="whitespace-pre-wrap break-words">{item.body}</p>
-      <h3 className="font-semibold">Report explanation</h3><p className="whitespace-pre-wrap break-words">{item.reason}</p>
+      <h3 className="font-semibold">Reported post</h3><p className="whitespace-pre-wrap break-words">{item.body}</p>
+      <h4 className="font-semibold">Report explanation</h4><p className="whitespace-pre-wrap break-words">{item.reason}</p>
       {item.status === "open" && <div className="space-y-3">
         <label className="block text-sm font-medium">Moderation note (required for removal)
           <textarea rows={2} maxLength={500} value={notes[item.id] || ""}
@@ -47,5 +47,5 @@ export default function SocialModeration() {
         <button disabled={!!busy || (notes[item.id] || "").trim().length < 10} onClick={() => decide(item,"remove")} className="min-h-11 rounded-xl bg-destructive px-4 text-destructive-foreground">Remove post</button>
       </div></div>}
     </article>)}</div>
-  </main>;
+  </section>;
 }

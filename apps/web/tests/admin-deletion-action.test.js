@@ -7,7 +7,7 @@ import {createAdminReviewSession,runAdminReview} from '../src/lib/adminReviewSes
 // Execute the actual route action, isolating only React state and transport.
 // The real persistent owner guard remains in use; no production erasure runs.
 const source=readFileSync(new URL('../src/pages/AdminDeletionQueue.jsx',import.meta.url),'utf8');
-const start=source.indexOf('  async function act('),end=source.indexOf('\n  return <main',start);
+const start=source.indexOf('  async function act('),end=source.indexOf('\n  return <section',start);
 assert.ok(start>=0&&end>start);
 const row={request_id:'request-A'},other={request_id:'request-B'};
 const note='Reviewed synthetic retention and document dependencies.';

@@ -12,7 +12,7 @@ test("each Premium billing selection offers a visible payment action",()=>{
   assert.match(choices,/<CardSubscriptionCheckout plan=\{plan\} hasExistingSubscription=\{existing\} consented=\{renewalConsent\}/);
   assert.match(choices,/<PremiumOneTimeCheckout key=\{choice\.method\}/);
   assert.match(oneTime,/Pay \$4\.99 now — one month, no renewal/);
-  assert.match(oneTime,/Continue with PayPal — pay \$4\.99 once/);
+  assert.match(oneTime,/"Continue with PayPal — pay "\+totalLabel\+" once"/);
 });
 test("no unavailable Google Pay option can submit an unsupported charge",()=>{
   assert.match(choices,/method==="googlepay"\?<div className="space-y-2">/);

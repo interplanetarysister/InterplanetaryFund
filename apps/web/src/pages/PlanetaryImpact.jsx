@@ -20,7 +20,13 @@ const moneyCents = value => {
  * here is public by definition. Admin-only reporting belongs in
  * AdminSustainability.jsx, outside this component.
  */
-export default function PlanetaryImpact() {
+export default function PlanetaryImpact({ embedded = false } = {}) {
+  // Standalone at /planetary-impact this is the page (main + h1). Inside the
+  // Admin Console sustainability tab it renders under AdminHub's main + h1,
+  // so embedded it demotes to section + h2 (subsections one level deeper).
+  const Wrapper = embedded ? "section" : "main";
+  const Title = embedded ? "h2" : "h1";
+  const Subheading = embedded ? "h3" : "h2";
   const [state, setState] = useState({ phase: "loading", campaigns: [], error: "" });
   const [reload, setReload] = useState(0);
   useEffect(() => {
@@ -50,9 +56,9 @@ export default function PlanetaryImpact() {
     return { total, publiclyMapped, verifiedRaisedCents };
   }, [state.campaigns]);
 
-  return <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
+  return <Wrapper className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
     <header className="space-y-2">
-      <h1 className="text-3xl font-bold">Planetary Impact</h1>
+      <Title className="text-3xl font-bold">Planetary Impact</Title>
       <p className="text-sm text-muted-foreground">
         Read-only overview of published environmental campaigns. Public campaign fundraising totals are not evidence of provider-verified payments or measured environmental outcomes. No estimated carbon savings or volunteer impact is presented as fact.
       </p>
@@ -60,7 +66,7 @@ export default function PlanetaryImpact() {
     <section aria-labelledby="infrastructure-heading" className="space-y-4 rounded-2xl border border-emerald-500/30 bg-card p-5 sm:p-7">
       <div className="space-y-2">
         <p className="text-xs font-semibold uppercase tracking-widest text-emerald-500">Our infrastructure choices</p>
-        <h2 id="infrastructure-heading" className="text-2xl font-semibold">Building a better Internet with Cloudflare</h2>
+        <Subheading id="infrastructure-heading" className="text-2xl font-semibold">Building a better Internet with Cloudflare</Subheading>
         <p className="text-sm leading-relaxed text-muted-foreground">Interplanetary Fund uses Cloudflare Pages and Workers for web hosting and edge services. We selected infrastructure from a provider that publishes its environmental footprint and renewable-energy commitments. These are Cloudflare's company-wide disclosures, not independently measured carbon savings attributable to Interplanetary Fund.</p>
       </div>
       <dl className="grid gap-3 sm:grid-cols-3">
@@ -91,7 +97,7 @@ export default function PlanetaryImpact() {
         </div>)}
       </dl>
       <section className="space-y-3 rounded-2xl border border-border bg-card p-5">
-        <h2 className="text-xl font-semibold">Environmental campaign directory</h2>
+        <Subheading className="text-xl font-semibold">Environmental campaign directory</Subheading>
         {!state.campaigns.length
           ? <p className="text-sm text-muted-foreground">There are no independently published environmental campaigns to report.</p>
           : <ul className="divide-y divide-border">{state.campaigns.map(c =>
@@ -105,5 +111,5 @@ export default function PlanetaryImpact() {
       </section>
       <p className="text-xs text-muted-foreground">Showing up to 500 most recently published environmental campaigns in the canonical public API. Counts are limited to this result window, not all historical environmental campaigns. The public campaign API does not independently establish provider verification, refunds, payment environment or attribution. Treat displayed fundraising as reported campaign data, not confirmed gifts. Environmental outcomes require separately validated measurements.</p>
     </>}
-  </main>;
+  </Wrapper>;
 }

@@ -21,7 +21,7 @@ export default function ManagePermissions() {
   const [open,setOpen] = useEnumParam({ param: "section", allowed: SETTINGS_SECTIONS, fallback: location.pathname === "/connections" ? "platforms" : "ai" });
   // B2: per-section Settings title follows the open section (now the URL).
   useDocumentTitle(SETTINGS_SECTION_TITLES[open] || "Settings — Permissions");
-  return <div className="mx-auto max-w-5xl space-y-6 px-4 py-8">
+  return <main className="mx-auto max-w-5xl space-y-6 px-4 py-8">
     <PublishingWorkflowNav current="connections"/>
     <header className="space-y-2">
       <p className="text-sm font-semibold text-primary">My Account / My Profile</p>
@@ -44,5 +44,5 @@ export default function ManagePermissions() {
     {open==="documents" && <CampaignDocumentPermissions/>}
     {open==="devices" && <Devices/>}
     <p className="text-sm text-muted-foreground">Revoking an iFund preference cannot revoke permissions you granted directly at an external provider; disconnect the account here and check the provider's settings to revoke its authorization.</p>
-  </div>;
+  </main>;
 }

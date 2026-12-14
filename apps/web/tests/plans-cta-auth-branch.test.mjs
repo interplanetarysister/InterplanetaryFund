@@ -15,10 +15,17 @@ test("plans page resolves the visitor session through the shared auth client", (
 });
 
 test("signed-in members get a Subscribe link straight to /subscriptions", () => {
-  assert.match(publicPlans, /to="\/subscriptions">Subscribe<\/Link>/);
+  // Monthly Subscribe carries the recurring intent; annual stays generic.
+  assert.match(publicPlans, /plan\.interval==="monthly"\?"\/subscriptions\?billing=recurring":"\/subscriptions"\}>Subscribe<\/Link>/);
+});
+
+test("monthly Subscribe and trial intent survive the signed-out return path", () => {
+  assert.match(publicPlans, /encodeURIComponent\("\/subscriptions\?billing=recurring"\)/);
+  assert.match(publicPlans, /signedIn\?"\/subscriptions\?billing=recurring":"\/register\?returnTo="\+recurringReturnTo/);
+  assert.match(publicPlans, /plan\.interval==="monthly"\?recurringReturnTo:returnTo/);
 });
 
 test("signed-out visitors keep the sign-in CTA with the subscriptions return path", () => {
-  assert.match(publicPlans, /to=\{"\/login\?returnTo=" \+ returnTo\}>Sign in to subscribe<\/Link>/);
+  assert.match(publicPlans, /to=\{"\/login\?returnTo=" \+ \(plan\.interval==="monthly"\?recurringReturnTo:returnTo\)\}>Sign in to subscribe<\/Link>/);
   assert.match(publicPlans, /encodeURIComponent\("\/subscriptions"\)/);
 });

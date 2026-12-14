@@ -309,9 +309,9 @@ export default function StoryAgent({ initialCampaignId=null }) {
         .sort((a, b) => Number((b.campaign_id || "") === campaignId) - Number((a.campaign_id || "") === campaignId))
     : drafts;
   return (
-    <div className="mx-auto max-w-3xl space-y-7 p-4 pb-24 sm:p-7">
+    <section aria-label="Your writing assistant" className="mx-auto max-w-3xl space-y-7 p-4 pb-24 sm:p-7">
       <header>
-        <h1 className="text-3xl font-semibold">Your writing assistant</h1>
+        <h2 className="text-3xl font-semibold">Your writing assistant</h2>
         <p className="mt-3 text-muted-foreground">
           Tell your campaign’s story in your own voice. Suggestions are private
           and saved for your review.
@@ -329,7 +329,7 @@ export default function StoryAgent({ initialCampaignId=null }) {
         </p>
       )}
       <section className="rounded-2xl border border-border bg-card p-5" aria-label="Free campaign brief review">
-        <h2 className="text-lg font-semibold">Free Story briefing checklist</h2>
+        <h3 className="text-lg font-semibold">Free Story briefing checklist</h3>
         <p className="mt-2 text-sm text-muted-foreground">This local writing guide does not use an AI model, consume credits, or transmit your text. Its checks are prompts for your own review, not fact verification.</p>
         <p className="mt-2 text-sm text-muted-foreground">Current draft: {briefAudit.words} words. Enter a draft in “What should people know?” to see suggestions.</p>
         {briefAudit.sensitive && <p role="alert" className="mt-3 rounded-lg border border-amber-500/50 p-3 text-sm">Your draft might contain sensitive credentials or identification. Remove them before generating or publishing.</p>}
@@ -345,7 +345,7 @@ export default function StoryAgent({ initialCampaignId=null }) {
           className="rounded-xl border p-4"
           aria-label="Saved writing requests"
         >
-          <h2 className="font-semibold">Saved writing requests</h2>
+          <h3 className="font-semibold">Saved writing requests</h3>
           <p className="my-2 text-sm text-muted-foreground">
             Your text is saved while free capacity is busy. Load a request to
             resume it when capacity is available.
@@ -510,7 +510,7 @@ export default function StoryAgent({ initialCampaignId=null }) {
       )}
       {eligible === true && (
         <section className="space-y-5">
-          <h2 className="text-2xl font-semibold">Your saved suggestions</h2>
+          <h3 className="text-2xl font-semibold">Your saved suggestions</h3>
           {!loading && !error && visibleDrafts.length === 0 && (
             <p>{drafts.length === 0 ? "No saved suggestions yet." : "No saved suggestions for this campaign yet. Clear the campaign above to see suggestions for your other campaigns."}</p>
           )}
@@ -536,7 +536,7 @@ export default function StoryAgent({ initialCampaignId=null }) {
           ))}
         </section>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -836,7 +836,7 @@ function StoryPreferences({ campaignId, api, busy, setBusy }) {
   }
   return (
     <section className="rounded-2xl border p-5 space-y-4">
-      <h2 className="text-xl font-semibold">Writing preferences</h2>
+      <h3 className="text-xl font-semibold">Writing preferences</h3>
       <p className="text-sm text-muted-foreground">
         {campaignId
           ? "These preferences apply only to the campaign selected above. They override your general preferences."

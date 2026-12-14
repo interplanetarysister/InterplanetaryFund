@@ -9,10 +9,10 @@ const sql=readFileSync(new URL("../../../supabase/migrations/20261123000005_prem
 const allowlist=readFileSync(new URL("../../../supabase/migrations/20261123000006_premium_private_trial_allowlist.sql",import.meta.url),"utf8");
 
 test("Direct guest card option is prominent and defaults to one-time, not recurring",()=>{
-  assert.match(chooser,/initialBillingChoice\("card"\)/);
+  assert.match(chooser,/initialBillingChoice\("card",initialMode\)/);
   assert.ok(chooser.indexOf('id:"card"')<chooser.indexOf('id:"paypal"'));
   assert.match(chooser,/no PayPal account needed/);
-  assert.match(once,/Pay by card · \$4\.99 USD once/);
+  assert.match(once,/Pay by card · \{totalLabel===null/);
   assert.match(once,/Pay \$4\.99 now — one month, no renewal/);
 });
 test("One-time readiness requires a verified signed-in member before hosted fields load",()=>{

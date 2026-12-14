@@ -6,7 +6,7 @@ const chooser=readFileSync(new URL("../src/components/subscriptions/PremiumBilli
 const creator=readFileSync(new URL("../src/pages/WhatIfStart.jsx",import.meta.url),"utf8");
 
 test("direct card entry is the default one-time checkout for Premium",()=>{
- assert.match(chooser,/initialBillingChoice\("card"\)/);
+ assert.match(chooser,/initialBillingChoice\("card",initialMode\)/);
  assert.match(chooser,/<PremiumOneTimeCheckout key=\{choice\.method\}/);
  assert.match(chooser,/Enter my card number instead/);
  assert.match(checkout,/aria-label="Secure one-time card fields"/);
@@ -33,7 +33,7 @@ test("both embedded checkouts require only three hosted card fields",()=>{
 });
 test("subscription card availability has an explicit retry and charge remains verified",()=>{
  assert.match(checkout,/Retry secure card checkout/);
- assert.match(checkout,/Pay \$4\.99 by card now/);
+ assert.match(checkout,/"Pay "\+totalLabel\+" by card now"/);
  assert.match(checkout,/capture-order/);
  assert.match(checkout,/result\.status!=="captured"/);
 });

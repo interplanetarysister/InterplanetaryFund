@@ -11,6 +11,7 @@ const page=readFileSync(new URL("../src/pages/Subscriptions.jsx",import.meta.url
 const worker=readFileSync(new URL("../../../workers/ifund-payments/worker.js",import.meta.url),"utf8");
 const edge=readFileSync(new URL("../../../supabase/functions/ifund-payment-ledger/index.ts",import.meta.url),"utf8");
 const sql=readFileSync(new URL("../../../supabase/migrations/20261127190000_ifund_saved_payment_methods.sql",import.meta.url),"utf8");
+const hardening=readFileSync(new URL("../../../supabase/migrations/20261214020000_ifund_saved_payment_methods_grant_hardening.sql",import.meta.url),"utf8");
 
 const good={id:"11111111-1111-4111-8111-111111111111",brand:"VISA",last4:"4242",
   expiry_month:3,expiry_year:2028,cardholder_name:"Test User",is_default:false,
@@ -82,4 +83,14 @@ test("Migration stores token references and descriptors, never PAN or CVV",()=>{
   // in the migration warns against them; column definitions must not).
   const tableBlock=sql.slice(sql.indexOf("create table"),sql.indexOf(");",sql.indexOf("create table")));
   assert.doesNotMatch(tableBlock,/^\s+(card_number|cvv|cvc|pan|card_pan)\s/im);
+});
+
+test("Members cannot write saved-method rows directly; broker is the only writer",()=>{
+  // The UI talks to /api/payments/saved-methods only; direct authenticated
+  // writes would let a member fabricate a token reference the verified
+  // Vault flow never produced.
+  assert.match(hardening,/revoke insert,update,delete on public\.ifund_saved_payment_methods from authenticated/);
+  for(const policy of ["owner_insert","owner_update","owner_delete"])
+    assert.match(hardening,new RegExp("drop policy if exists ifund_saved_payment_methods_"+policy));
+  assert.doesNotMatch(hardening,/grant (insert|update|delete)/);
 });

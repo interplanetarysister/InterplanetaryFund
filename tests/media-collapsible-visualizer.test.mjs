@@ -38,7 +38,9 @@ test("generated-video preview attaches sound visuals and stays honest about the 
 test("Media Studio is colorful and its major sections collapse", () => {
   const src = read("apps/web/src/pages/MediaStudio.jsx");
   assert.match(src, /ifund-studio-hero/);
-  assert.match(src, /TAB_ACCENTS/);
+  // Hazard yellow/black studio tabs replaced per-tab accent colors (owner directive 2026-12-12/13); the web declutter test forbids TAB_ACCENTS.
+  assert.match(src, /ifund-studio-tab/);
+  assert.doesNotMatch(src, /TAB_ACCENTS/);
   for (const title of ["Audio for social posts", "Library", "Publish"]) {
     assert.match(src, new RegExp(`<CollapsibleSection title="${title}"`));
   }

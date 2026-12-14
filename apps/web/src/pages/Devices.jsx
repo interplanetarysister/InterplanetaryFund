@@ -70,9 +70,11 @@ export default function Devices() {
     } finally { setBusy(""); }
   }
 
-  return <main className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-8">
+  // Embedded-only panel: renders inside the ManagePermissions devices section (/devices redirects there), under the host
+  // page h1 — section + h2 keep a single main landmark and heading outline.
+  return <section className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-8">
     <header className="space-y-2">
-      <h1 className="text-3xl font-bold">Connected devices and sessions</h1>
+      <h2 className="text-3xl font-bold">Connected devices and sessions</h2>
       <p className="text-sm text-muted-foreground">Manage your current session and revoke refresh sessions on other devices. This page does not claim to display an exhaustive device inventory.</p>
     </header>
     {state.phase === "loading" && <p role="status">Checking the current account session…</p>}
@@ -82,7 +84,7 @@ export default function Devices() {
     </section>}
     {state.phase === "ready" && <>
       <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
-        <h2 className="text-xl font-semibold">This browser</h2>
+        <h3 className="text-xl font-semibold">This browser</h3>
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div><dt className="text-muted-foreground">Signed in as</dt><dd className="break-all font-medium">{state.email || "Verified member"}</dd></div>
           <div><dt className="text-muted-foreground">Access-token expiration</dt><dd className="font-medium">{Number.isFinite(Number(state.expires)) && Number(state.expires) > 0 ? new Date(Number(state.expires) * 1000).toLocaleString() : "Not available"}</dd></div>
@@ -93,7 +95,7 @@ export default function Devices() {
         </button>
       </section>
       <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
-        <h2 className="text-xl font-semibold">Other sessions</h2>
+        <h3 className="text-xl font-semibold">Other sessions</h3>
         <p className="text-sm text-muted-foreground">Revoking other sessions prevents reuse of their refresh tokens. Already issued access tokens can remain valid until they expire. This does not disconnect accounts you authorized on other platforms.</p>
         <button type="button" disabled={Boolean(busy)} onClick={() => signOut("others")}
           className="min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-60">
@@ -103,5 +105,5 @@ export default function Devices() {
       {notice && <p role="status" className="rounded-xl border border-border p-4 text-sm">{notice}</p>}
       <Link className="inline-flex min-h-11 items-center text-primary underline" to="/profile">Back to profile settings</Link>
     </>}
-  </main>;
+  </section>;
 }

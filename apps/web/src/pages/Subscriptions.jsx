@@ -73,6 +73,10 @@ export default function Subscriptions(){
   // Plans tab keeps the full catalog exactly as before.
   const [tabParams,setTabParams]=useSearchParams();
   const tab=tabParams.get("tab")==="premium"?"premium":"plans";
+  // /plans Subscribe and trial CTAs carry ?billing=recurring so the monthly
+  // card opens with the recurring radio preselected (consent still
+  // unchecked). Generic visits keep the card/one-time default.
+  const initialBillingMode=tabParams.get("billing")==="recurring"?"recurring":null;
   function setTab(next){
     const nextParams=new URLSearchParams(tabParams);
     nextParams.set("tab",next==="premium"?"premium":"plans");
@@ -257,7 +261,7 @@ export default function Subscriptions(){
             :<p className="mt-4 text-sm text-muted-foreground">{available?"Verified payment required before access begins.":"Enrollment unavailable — provider verification pending."}</p>}
           {plan.tier==="basic"&&plan.interval==="monthly"?
             <PremiumBillingChoices plan={plan} status={status} statusLoad={statusLoad}
-              busy={busy} native={native} oneTimeActive={oneTimeActive} onSubscribe={subscribe}/>:
+              busy={busy} native={native} oneTimeActive={oneTimeActive} initialMode={initialBillingMode} onSubscribe={subscribe}/>:
           <>
           <button type="button" disabled={!canBegin}
             onClick={()=>subscribe(plan)}
@@ -299,7 +303,7 @@ export default function Subscriptions(){
         <p className="mt-1 text-sm capitalize text-muted-foreground">{basicMonthly.interval}</p>
         <p className="mt-4 text-3xl font-bold">{verifiedSubscriptionPrice(basicMonthly)}<span className="text-sm font-normal text-muted-foreground">/month</span></p>
         <PremiumBillingChoices plan={basicMonthly} status={status} statusLoad={statusLoad}
-          busy={busy} native={native} oneTimeActive={oneTimeActive} onSubscribe={subscribe}/>
+          busy={busy} native={native} oneTimeActive={oneTimeActive} initialMode={initialBillingMode} onSubscribe={subscribe}/>
       </article>:<p role="status" className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">Premium checkout is temporarily unavailable — the subscription plans could not be loaded. Please retry.</p>}
       {basicAnnual&&<AnnualPremiumCard plan={basicAnnual} status={status} statusLoad={statusLoad}
         busy={busy} native={native} onSubscribe={subscribe}/>}

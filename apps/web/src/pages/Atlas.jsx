@@ -136,10 +136,10 @@ export default function Atlas() {
     visibility:c.status !== "active" ? "Not public" : isApprovedAtlasLocation(c) ? "Approved location" : "Not on map",
   })), [matchingCampaigns]);
 
-  return <main className="ifund-atlas-shell mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-8">
+  return <section className="ifund-atlas-shell mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-8">
     <header className="space-y-3">
       <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300"><Globe2 className="h-5 w-5" aria-hidden="true"/> IFund living Earth Atlas</p>
-      <h1 className="font-display text-3xl font-bold sm:text-4xl">Your campaigns across America and beyond</h1>
+      <h2 className="font-display text-3xl font-bold sm:text-4xl">Your campaigns across America and beyond</h2>
       <p className="max-w-3xl text-sm text-muted-foreground">Explore campaign locations rather than financial totals. Plot published campaigns only where their organizers approved an approximate public city or region.</p>
       <div className="flex flex-wrap gap-2">
         <Link to="/discover" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 font-semibold"><ArrowLeft className="h-4 w-4"/> Discover campaigns</Link>
@@ -175,26 +175,26 @@ export default function Atlas() {
       <section className="grid gap-5 lg:grid-cols-2" aria-label="Campaign location charts">
         <div className="ifund-chart-card">
           <p className="ifund-chart-eyebrow">AG Charts Community · Approved locations</p>
-          <h2>Where campaigns are located</h2>
+          <h3>Where campaigns are located</h3>
           <DonutChart data={locationRows} title="Published campaign count by approved location" valueText={markers.length+" opted-in campaign locations"}/>
           <p className="mt-3 text-sm text-muted-foreground">Categories are the actual organizer-provided city or region labels. No financial or population estimates.</p>
         </div>
         <div className="ifund-chart-card">
           <p className="ifund-chart-eyebrow">Map availability · Public location consent</p>
-          <h2>Location coverage</h2>
+          <h3>Location coverage</h3>
           <DonutChart data={coverageData} title="Public campaign location coverage" valueText={coverage.mapped+" mapped of "+coverage.published+" published campaigns"}/>
           {scope==="mine" && <p className="mt-3 text-sm text-muted-foreground">{coverage.nonPublic} drafts or paused campaigns are not plotted publicly.</p>}
           <p className="mt-3 text-xs text-muted-foreground">Location sharing is optional. Open a campaign in your editor to add or change an approved broad location.</p>
         </div>
       </section>
       <section className="space-y-3 rounded-xl border border-border bg-card p-5" aria-label="Campaign location explorer">
-        <h2 className="text-xl font-semibold">AG Grid · Campaign locations</h2>
+        <h3 className="text-xl font-semibold">AG Grid · Campaign locations</h3>
         <p className="text-sm text-muted-foreground">Sort and filter campaigns by place, cause, and status. {scope==="mine"?"Private drafts are visible only to the verified owner; they are never displayed as public markers.":"The public grid contains only published campaigns."}</p>
         <FinanceDataGrid rows={gridRows} columns={columns} label="Campaign location explorer" search={query}/>
       </section>
       {scope==="mine" && campaigns.some(c=>c.status==="active"&&!isApprovedAtlasLocation(c)) && (
         <section className="space-y-3 rounded-xl border border-emerald-500/25 bg-card p-5" aria-label="Campaigns missing map locations">
-          <h2 className="text-xl font-semibold">Place your campaigns on the Atlas</h2>
+          <h3 className="text-xl font-semibold">Place your campaigns on the Atlas</h3>
           <p className="text-sm text-muted-foreground">These published campaigns have no approved public map location. Open each campaign to choose a broad city or region, then explicitly opt in. No location is assigned automatically.</p>
           <ul className="grid gap-2 sm:grid-cols-2">
             {campaigns.filter(c=>c.status==="active"&&!isApprovedAtlasLocation(c)).map(c=>(
@@ -207,17 +207,17 @@ export default function Atlas() {
         </section>
       )}
       {markers.length===0 && <div className="rounded-xl border border-emerald-500/30 p-5">
-        <h2 className="font-semibold">No published locations in this view</h2>
+        <h3 className="font-semibold">No published locations in this view</h3>
         <p className="mt-2 text-sm text-muted-foreground">Campaigns without approved approximate coordinates are not placed on the globe. We cannot determine a campaign location from the account profile or title.</p>
         <Link to="/campaigns" className="mt-3 inline-flex items-center gap-2 font-semibold underline">Manage my campaigns <Compass className="h-4 w-4"/></Link>
       </div>}
       {markers.length>0 && <section className="space-y-3 rounded-xl border border-border bg-card p-5">
-        <h2 className="text-xl font-semibold">Campaign locations</h2>
+        <h3 className="text-xl font-semibold">Campaign locations</h3>
         <ul className="grid gap-2 sm:grid-cols-2">{markers.map(c=><li key={c.id} className="rounded-lg border border-border p-3">
           <Link to={"/campaign/"+encodeURIComponent(c.id)} className="font-semibold underline">{c.title}</Link>
           <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3.5 w-3.5"/> {c.location} · approximate</p>
         </li>)}</ul>
       </section>}
     </>}
-  </main>;
+  </section>;
 }

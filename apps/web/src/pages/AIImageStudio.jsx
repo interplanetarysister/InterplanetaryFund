@@ -220,11 +220,11 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
     } catch { hapticWarn(); setError("Copy is unavailable. Select and copy the saved cover link below."); }
   }
 
-  return <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
+  return <section aria-label="AI Image Studio" className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
     <PublishingWorkflowNav current="creative"/>
     <header className="space-y-2">
       <p className="text-xs font-semibold uppercase tracking-widest text-cyan-600">IFund Campaign Studio</p>
-      <h1 className="text-3xl font-bold">AI Image Studio</h1>
+      <h2 className="text-3xl font-bold">AI Image Studio</h2>
       <p className="text-sm text-muted-foreground">AI artwork for your campaign. Nothing publishes automatically.</p>
       <details className="text-xs text-muted-foreground">
         <summary className="min-h-11 cursor-pointer py-2 font-semibold">Trial &amp; limits</summary>
@@ -235,7 +235,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
     <TrialCreationBalance />
     <PremiumOpportunity context="artwork" />
     <form onSubmit={generate} className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-7">
-      <h2 className="text-xl font-semibold">Illustrate your cause</h2>
+      <h3 className="text-xl font-semibold">Illustrate your cause</h3>
       <label className="block text-sm font-medium">Campaign title
         <input className={field} value={title} onChange={e => { setTitle(e.target.value); invalidateArtwork(); }}
           required minLength={4} maxLength={150} disabled={Boolean(busy)} />
@@ -251,7 +251,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
         </select>
       </label>
       <section className="space-y-3 rounded-xl border border-border p-4" aria-label="Exact caption text">
-        <h3 className="font-semibold">Words on the illustration (optional)</h3>
+        <h4 className="font-semibold">Words on the illustration (optional)</h4>
         <p className="text-sm text-muted-foreground">Printed exactly as approved — you review first.</p>
         <details className="text-xs text-muted-foreground">
           <summary className="min-h-11 cursor-pointer py-2 font-semibold">How wording works</summary>
@@ -267,7 +267,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
         <p className="text-xs text-muted-foreground">Spelling prints exactly as in the box. Check the artwork before use.</p>
       </section>
       <section className="space-y-3 rounded-xl border border-border p-4" aria-label="Optional image improvement">
-        <h3 className="font-semibold">Improve an image you already have (optional)</h3>
+        <h4 className="font-semibold">Improve an image you already have (optional)</h4>
         <p className="text-xs text-muted-foreground">JPG/PNG/WebP/AVIF, up to 5 MB. Resized locally; metadata stripped. No confidential images.</p>
         <label className="block text-sm font-medium">Choose reference image
           <input className="mt-2 w-full rounded-xl border border-input bg-background p-3 text-sm"
@@ -304,7 +304,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
     {error && <p role="alert" className="ifund-feedback-error">{error}</p>}
     {message && <p role="status" className="ifund-feedback-success">{message}</p>}
     {imageUrl && <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
-      <h2 className="text-xl font-semibold">Review {artworkKind === "improved" ? "improved" : "generated"} illustration</h2>
+      <h3 className="text-xl font-semibold">Review {artworkKind === "improved" ? "improved" : "generated"} illustration</h3>
       <img src={imageUrl} alt={"AI illustration for " + title} className="max-h-[550px] w-full rounded-xl object-contain" />
       {librarySaved && <p role="status" className="text-sm font-semibold text-emerald-700">Saved to your media library.</p>}
       {librarySaveError && <p role="alert" className="ifund-feedback-error">{librarySaveError}</p>}
@@ -328,5 +328,5 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
         <p className="text-xs text-muted-foreground">In the campaign editor, paste this link into the cover URL field and save or publish to attach it.</p>
       </div>}
     </section>}
-  </main>;
+  </section>;
 }

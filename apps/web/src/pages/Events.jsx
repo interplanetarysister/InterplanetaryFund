@@ -283,7 +283,7 @@ export default function Events() {
     const hasRsvp=myEventActivity.some(row=>row.activity_type==="rsvp");
     return <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-8">
       <Link to="/events" className="inline-flex min-h-10 items-center gap-2 text-sm text-primary underline"><ArrowLeft size={16}/>All events</Link>
-      {loading?<p role="status">Loading event…</p>:error&&!event?<p role="alert" className="rounded-xl border border-destructive/40 p-4">{error}</p>:event&&<>
+      {loading?<h1 role="status" className="font-display text-3xl font-bold sm:text-4xl">Loading event…</h1>:error&&!event?<section className="rounded-xl border border-destructive/40 p-4"><h1 className="font-display text-3xl font-bold sm:text-4xl">Event unavailable</h1><p role="alert" className="mt-2">{error}</p></section>:event&&<>
         <header className="rounded-2xl border border-border bg-card p-5 sm:p-7">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <span className="rounded-full border border-border px-3 py-1 text-xs font-medium">{EVENT_LABELS[event.event_type]||"Fundraising event"}</span>

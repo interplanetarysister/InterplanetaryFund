@@ -4,7 +4,7 @@ import { authClient } from "@/api/auth";
 import GrowthExperimentTracker from "@/components/agents/GrowthExperimentTracker";
 import CampaignGrowthTrends from "@/components/agents/CampaignGrowthTrends";
 
-export default function CampaignEngagement() {
+export default function CampaignEngagement({ embedded = false }) {
   const [state,setState] = useState({ phase: "loading", rows: [], error: "" });
   const [refresh,setRefresh] = useState(0);
   useEffect(() => {
@@ -24,9 +24,14 @@ export default function CampaignEngagement() {
     const value = Number(n);
     return Number.isSafeInteger(value) && value >= 0 ? value.toLocaleString() : "Unavailable";
   }
-  return <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
+  // Embedded in the Analytics tab panel: section + h3 so the host page
+  // keeps a single main landmark and heading outline. Standalone
+  // /engagement keeps main + h1.
+  const Wrapper = embedded ? "section" : "main";
+  const Heading = embedded ? "h3" : "h1";
+  return <Wrapper className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
     <header className="space-y-2">
-      <h1 className="text-3xl font-bold">Supporter engagement</h1>
+      <Heading className="text-3xl font-bold">Supporter engagement</Heading>
       <p className="text-sm text-muted-foreground">
         Private campaign-owner reporting. Counts are derived from saved follows and verified captured payment records.
         No supporter identities or marketing contact permissions are disclosed by this report.
@@ -54,5 +59,5 @@ export default function CampaignEngagement() {
             A follow is not consent to marketing outreach. Captures are counted only when recorded as provider-verified.
           </p>
         </article>)}</div>)}
-  </main>;
+  </Wrapper>;
 }

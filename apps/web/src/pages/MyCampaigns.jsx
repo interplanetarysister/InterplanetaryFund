@@ -94,14 +94,15 @@ export default function MyCampaigns() {
 
   if (phase === "loading") {
     return <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <p role="status" className="ifund-feedback-loading flex items-center gap-2 text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading your campaigns…
-      </p>
+      <h1 role="status" className="ifund-feedback-loading flex items-center gap-2 font-display text-3xl font-bold sm:text-4xl">
+        <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" /> Loading your campaigns…
+      </h1>
     </main>;
   }
 
   if (phase === "error") {
     return <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+      <h1 className="font-display text-3xl font-bold sm:text-4xl">My campaigns</h1>
       <PageError message={error} onRetry={load} />
     </main>;
   }

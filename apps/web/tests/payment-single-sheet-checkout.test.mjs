@@ -61,8 +61,9 @@ test("Premium is a single sheet: card first, Google Pay, then PayPal", () => {
   ];
   assert.ok(order.every(index => index >= 0), "every Premium checkout section must exist");
   assert.ok(order[1] > order[0] && order[2] > order[1], "card, then Google Pay, then PayPal");
-  assert.match(once, /Pay by card · \$4\.99 USD once/);
-  assert.match(once, /Pay \$4\.99 by card now/);
+  assert.match(once, /Pay by card · \{totalLabel===null\?"one month, no renewal":totalLabel\+" USD once"\}/);
+  assert.match(once, /"Pay "\+totalLabel\+" by card now"/);
+  assert.doesNotMatch(once, /Pay \$4\.99 by card now/);
   assert.doesNotMatch(once, /method==="card"&&<section aria-label="Secure one-time card fields"/);
   assert.doesNotMatch(once, /if\(method==="paypal"\)/);
   assert.doesNotMatch(once, /style=\{\{display:method==="paypal"\?"block":"none"\}\}/);

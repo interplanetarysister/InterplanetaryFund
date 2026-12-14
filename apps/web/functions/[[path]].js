@@ -49,6 +49,7 @@ export const KNOWN_PATHS = new Set([
   // B1 safe legacy redirects (App.jsx LegacyRedirect routes).
   "/signup", "/messages", "/impact", "/pricing", "/partners",
   "/donations", "/billing", "/stories", "/community-guidelines",
+  "/explore", "/help-and-legal",
   // Standalone pages added 2026-12-12 (40-page cap removed).
   "/faq", "/legal", "/volunteer", "/support/new",
 ]);

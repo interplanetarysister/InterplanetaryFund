@@ -79,9 +79,9 @@ export default function AdminAudit() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, status, attempt]);
 
-  return <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
+  return <section className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
     <header className="space-y-2">
-      <h1 className="text-3xl font-semibold">Operational audit</h1>
+      <h2 className="text-3xl font-semibold">Operational audit</h2>
       <p className="text-sm text-muted-foreground">
         Authorized, read-only timestamps and event types from workflow execution,
         administrative mail actions and platform incidents. This is a selected
@@ -97,7 +97,7 @@ export default function AdminAudit() {
         onClick={() => setAttempt(n => n + 1)}>Retry protected read</button>}
     </section>}
     {(phase === "ready" || phase === "loading-more") && <section className="rounded-2xl border border-border bg-card p-5" aria-label="Super-admin operational audit events">
-      <h2 className="mb-4 text-xl font-semibold">Recorded events</h2>
+      <h3 className="mb-4 text-xl font-semibold">Recorded events</h3>
       {events.length === 0 ? <p className="text-sm text-muted-foreground">No operational audit events were returned.</p> :
         <ol className="divide-y divide-border">{events.map(entry => <li key={entry.event_id} className="space-y-1 py-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -111,5 +111,5 @@ export default function AdminAudit() {
         {phase === "loading-more" ? "Loading older events…" : "Load older events"}
       </button>}
     </section>}
-  </main>;
+  </section>;
 }

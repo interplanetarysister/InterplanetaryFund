@@ -123,7 +123,7 @@ export default function CampaignDetail() {
   };
 
   return (
-    <PullToRefresh onRefresh={load} className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+    <main><PullToRefresh onRefresh={load} className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
       {location.state?.justPublished === true && campaign.status === "active" && <CampaignLaunchSuccess onClose={() => navigate(location.pathname + location.search, { replace: true, state: null })} />}
       {platformOnlyMode && <PrelaunchNotice className="mb-6" />}
       <div className="grid lg:grid-cols-3 gap-6">
@@ -236,6 +236,6 @@ export default function CampaignDetail() {
       >
         <span className="flex items-center gap-2"><Heart className="w-5 h-5" /> {campaignCanDonate ? "Donate Now" : "Funding details"}</span>
       </button>
-    </PullToRefresh>
+    </PullToRefresh></main>
   );
 }

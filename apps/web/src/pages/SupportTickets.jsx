@@ -86,16 +86,18 @@ export default function SupportTickets() {
     finally { setClosing(""); }
   }
 
-  return <main className="mx-auto max-w-5xl space-y-7 px-4 py-8 sm:px-8">
+  // Embedded-only panel: renders inside the Help Center tickets tab (/support redirects there), under the host
+  // page h1 — section + h2 keep a single main landmark and heading outline.
+  return <section className="mx-auto max-w-5xl space-y-7 px-4 py-8 sm:px-8">
     <header>
-      <h1 className="text-3xl font-bold">Support requests</h1>
+      <h2 className="text-3xl font-bold">Support requests</h2>
       <p className="mt-2 text-sm text-muted-foreground">Submit and track account support cases. Never include passwords, payment card details, or authentication codes.</p>
       <p className="mt-1 text-sm text-muted-foreground">For assistance by email, visit <Link className="underline" to="/contact">Contact</Link>.</p>
     </header>
     {error && <p role="alert" className="rounded-lg border border-red-500/40 p-4">{error}</p>}
     {notice && <p role="status" className="rounded-lg border border-cyan-500/40 p-4">{notice}</p>}
     <form className="space-y-4 rounded-xl border border-border bg-card p-5" onSubmit={submit}>
-      <h2 className="text-xl font-semibold">{requestingDeletion ? "Request account deletion" : "New support request"}</h2>
+      <h3 className="text-xl font-semibold">{requestingDeletion ? "Request account deletion" : "New support request"}</h3>
       {requestingDeletion && <p className="text-sm text-muted-foreground">
         Your signed-in request is recorded in the administrator support queue.
         It does not immediately erase your account or payment ledger. Authorized
@@ -114,7 +116,7 @@ export default function SupportTickets() {
       </button>
     </form>
     <section className="rounded-xl border border-border bg-card p-5">
-      <h2 className="text-xl font-semibold">Your cases</h2>
+      <h3 className="text-xl font-semibold">Your cases</h3>
       {loading ? <p role="status" className="mt-2">Loading your support history…</p> :
         tickets.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No recorded support tickets.</p> :
         <ul className="mt-4 space-y-3">{tickets.map(t => <li key={t.ticket_id} className="rounded-lg border border-border p-4">
@@ -125,7 +127,7 @@ export default function SupportTickets() {
         </li>)}</ul>}
     </section>
     {access === "super-admin" && <section className="rounded-xl border border-border bg-card p-5" aria-label="Super admin support queue">
-      <h2 className="text-xl font-semibold">Administrator support queue</h2>
+      <h3 className="text-xl font-semibold">Administrator support queue</h3>
       {queueLoading ? <p role="status">Loading administrator queue…</p> :
         queue.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No support cases in the queue.</p> :
         <ul className="mt-3 space-y-3">{queue.map(t => <li key={t.ticket_id} className="rounded-lg border border-border p-4">
@@ -137,5 +139,5 @@ export default function SupportTickets() {
             className="mt-3 min-h-11 rounded-lg border px-4 py-2 disabled:opacity-50">{closing === t.ticket_id ? "Closing…" : "Mark closed"}</button>}
         </li>)}</ul>}
     </section>}
-  </main>;
+  </section>;
 }

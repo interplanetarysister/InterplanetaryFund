@@ -149,10 +149,10 @@ export default function AdminDeletionQueue(){
       setError(cause?.message||"The operation was not completed.");
     }finally{actionLock.current=false;if(scope.active)setProcessing("");}
   }
-  return <main className="mx-auto max-w-5xl space-y-6 px-4 py-10">
+  return <section className="mx-auto max-w-5xl space-y-6 px-4 py-10">
     <header className="space-y-3">
       <Link to="/admin" className="text-sm text-primary underline">Administration</Link>
-      <h1 className="flex items-center gap-3 text-3xl font-bold"><ShieldCheck aria-hidden="true" className="h-7 w-7"/> Account deletion requests</h1>
+      <h2 className="flex items-center gap-3 text-3xl font-bold"><ShieldCheck aria-hidden="true" className="h-7 w-7"/> Account deletion requests</h2>
       <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
         Authorized account-erasure queue. Confirm a requester's eligibility, dependent content,
         third-party records, outstanding transactions and applicable retention obligations before
@@ -169,7 +169,7 @@ export default function AdminDeletionQueue(){
       <p className="text-sm text-muted-foreground">{plural(rows.length, "request")} returned (up to 100 oldest)</p>
       {!rows.length&&<p className="rounded-xl border border-border p-5">No outstanding deletion requests.</p>}
       <div className="space-y-3">{rows.map(row=><article key={row.request_id} className="space-y-2 rounded-xl border border-border bg-card p-5">
-        <h2 className="break-all text-sm font-semibold">Reference: {row.request_id}</h2>
+        <h3 className="break-all text-sm font-semibold">Reference: {row.request_id}</h3>
         <p className="break-all text-xs">User reference: {row.requested_user_id||"Account identity already removed"}</p>
         <p className="text-sm">Current status: <strong>{row.request_status}</strong></p>
         <p className="text-xs text-muted-foreground">Private-file cleanup authorization: {reviewed[row.request_id]===true?"Reviewed and authorized":"Not yet reviewed for document erasure"}</p>
@@ -216,5 +216,5 @@ export default function AdminDeletionQueue(){
       Do not label an account deletion completed until eligibility, erasure, legally required retention,
       notifications and evidence have been independently verified. Private-file cleanup is a separate irreversible action; this screen never completes identity or financial-record deletion.
     </p>
-  </main>;
+  </section>;
 }

@@ -230,11 +230,11 @@ export default function AdminStudio() {
   const previewClass = "studio-preview studio-preview-" + preview;
 
   return (
-    <main className="studio-shell">
+    <section className="studio-shell">
       <div className="studio-heading">
         <div>
           <p className="studio-eyebrow">INTERPLANETARY FUND / SUPER ADMIN</p>
-          <h1>Website Studio</h1>
+          <h2>Website Studio</h2>
           <p>Build, preview, version, and publish pages for Interplanetary Fund.</p>
         </div>
         <div className="studio-actions">
@@ -269,7 +269,7 @@ export default function AdminStudio() {
         <section className="studio-editor">
           {!page ? (
             <div className="studio-empty">
-              <h2>Start building</h2>
+              <h3>Start building</h3>
               <p>Create a page, add sections, and preview the result before publishing.</p>
               <button type="button" className="studio-primary" onClick={startNew} disabled={pageBusy}>Create a page</button>
             </div>
@@ -297,7 +297,7 @@ export default function AdminStudio() {
               </div>
 
               <div className="studio-history-panel">
-                <div><h3>Version history</h3><span>{versions.length} recent revisions</span></div>
+                <div><h4>Version history</h4><span>{versions.length} recent revisions</span></div>
                 {versions.length ? <ul>{versions.map((entry) => (
                   <li key={entry.id}>
                     <span><strong>Version {entry.version}</strong><small>{new Date(entry.created_at).toLocaleString()}</small></span>
@@ -308,7 +308,7 @@ export default function AdminStudio() {
 
               <div className="studio-builder">
                 <div className="studio-blocks">
-                  <div className="studio-section-title"><h2>Page sections</h2><span>{blocks.length}/40</span></div>
+                  <div className="studio-section-title"><h3>Page sections</h3><span>{blocks.length}/40</span></div>
                   {blocks.map((block, index) => (
                     <article key={block.id} className="studio-block" draggable onDragStart={() => setDragged(index)} onDragOver={(event) => event.preventDefault()} onDrop={() => { if (dragged !== null) moveBlock(dragged, index); setDragged(null); }} onDragEnd={() => setDragged(null)}>
                       <div className="studio-block-head">
@@ -333,7 +333,7 @@ export default function AdminStudio() {
                     {blocks.map((block) => (
                       <section key={block.id} className={"studio-render studio-render-" + block.type}>
                         {block.type === "image" && block.imageUrl && <img src={block.imageUrl} alt={block.heading || ""} />}
-                        {block.heading && <h2>{block.heading}</h2>}
+                        {block.heading && <h3>{block.heading}</h3>}
                         {block.body && <p>{block.body}</p>}
                         {block.type === "button" && <a className="studio-preview-button" href={block.url || "#"} aria-label={(block.label || "Learn more") + " (preview only)"} onClick={(event) => event.preventDefault()}>{block.label || "Learn more"}</a>}
                       </section>
@@ -346,6 +346,6 @@ export default function AdminStudio() {
         </section>
       </div>
       <p className="studio-footnote">Studio creates and publishes structured pages stored in the IFund production database. It does not deploy application source code; code changes use the protected GitHub build pipeline.</p>
-    </main>
+    </section>
   );
 }

@@ -203,7 +203,7 @@ export default function AgentsTeam() {
   }
   const recommendation = agentQuestion.trim() ? proposedSpecialistHandoff(agentQuestion) : null;
   const workspace = AGENT_WORKSPACES.find(agent => agent.identity === selected);
-  return <div className="ifund-agents-page space-y-6">
+  return <main className="ifund-agents-page space-y-6">
     <PublishingWorkflowNav current="agents" campaignId={selection.campaignId}/>
     <header className="ifund-agents-hero">
       <p className="ifund-agents-kicker">Interplanetary Fund · Mission Control</p>
@@ -375,5 +375,5 @@ export default function AgentsTeam() {
         {memberTabPanel("communications", <CommunicationsWorkspace />)}
       </div>
     )}
-  </div>;
+  </main>;
 }

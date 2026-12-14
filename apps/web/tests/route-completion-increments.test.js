@@ -93,7 +93,7 @@ test("planet reporting is restricted to administrators and counts verified publi
   // future admin-only content cannot leak through the public route.
   const adminWrapper = page("AdminSustainability");
   assert.match(adminWrapper, /import PlanetaryImpact from "\.\/PlanetaryImpact"/);
-  assert.match(adminWrapper, /return <PlanetaryImpact \/>/);
+  assert.match(adminWrapper, /return <PlanetaryImpact embedded \/>/);
   assert.doesNotMatch(adminWrapper, /listActiveCampaigns|useEffect|useState/,
     "the admin wrapper adds no data of its own");
 });

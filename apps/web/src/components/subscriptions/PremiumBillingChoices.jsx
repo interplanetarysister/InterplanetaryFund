@@ -10,8 +10,8 @@ const METHODS=[
   {id:"paypal",label:"PayPal"},
   {id:"googlepay",label:"Google Pay"}
 ];
-export default function PremiumBillingChoices({plan,status,statusLoad,busy,native,oneTimeActive=false,onSubscribe}){
-  const [choice,setChoice]=useState(()=>initialBillingChoice("card"));
+export default function PremiumBillingChoices({plan,status,statusLoad,busy,native,oneTimeActive=false,initialMode=null,onSubscribe}){
+  const [choice,setChoice]=useState(()=>initialBillingChoice("card",initialMode));
   const [renewalConsent,setRenewalConsent]=useState(false);
   const existing=oneTimeActive||statusLoad!=="ready"||Boolean(status&&
     ["active","trialing","pending","past_due","approval_pending"].includes(status.status));

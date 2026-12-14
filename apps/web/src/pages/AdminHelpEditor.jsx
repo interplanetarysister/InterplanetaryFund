@@ -104,9 +104,9 @@ export default function AdminHelpEditor() {
     } finally { setBusy(false); }
   }
 
-  return <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-8">
+  return <section className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-8">
     <header className="space-y-2">
-      <h1 className="text-3xl font-bold">Help Center editor</h1>
+      <h2 className="text-3xl font-bold">Help Center editor</h2>
       <p className="text-sm text-muted-foreground">Edit the answers for existing public help topics. Drafts stay private until you publish. Website Studio records each authorized revision and enforces super-admin access.</p>
       <div className="flex flex-wrap gap-4 text-sm">
         <Link to="/help" className="text-primary underline">Public Help Center</Link>
@@ -136,7 +136,7 @@ export default function AdminHelpEditor() {
       {article && <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
         <header className="space-y-1">
           <p className="text-xs font-semibold uppercase text-cyan-600">{article.category}</p>
-          <h2 className="text-xl font-semibold">{article.question}</h2>
+          <h3 className="text-xl font-semibold">{article.question}</h3>
           <p className="text-sm text-muted-foreground">{article.description}</p>
         </header>
         <label className="block text-sm font-medium" htmlFor="help-editor-answer">Public answer
@@ -155,5 +155,5 @@ export default function AdminHelpEditor() {
         </div>
       </section>}
     </div>}
-  </main>;
+  </section>;
 }

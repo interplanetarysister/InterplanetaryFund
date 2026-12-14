@@ -75,7 +75,7 @@ export default function Help() {
     return <SupportTickets />;
   }
 
-  return <div className="w-full min-w-0">
+  return <main className="w-full min-w-0">
     {updates === "unavailable" && <p role="status" className="mx-auto max-w-5xl px-4 py-2 text-xs text-muted-foreground">Recent Help Center updates could not be checked; search uses bundled guidance.</p>}
     <header className="bg-slate-950 text-white border-b border-cyan-500/20 px-4 sm:px-8 py-10 sm:py-14">
       <div className="max-w-5xl mx-auto">
@@ -205,7 +205,7 @@ export default function Help() {
     {tab === "tickets" && <div role="tabpanel" id="help-panel-tickets" aria-labelledby="help-tab-tickets">
       {ticketsPanel()}
     </div>}
-  </div>;
+  </main>;
 }
 
 // Signed-out visitors on the tickets tab get a sign-in card instead of the

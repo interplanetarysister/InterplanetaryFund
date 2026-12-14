@@ -20,7 +20,7 @@ function SummaryCard({ label, value }) {
     <p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
   </div>;
 }
-export default function FinanceDashboard() {
+export default function FinanceDashboard({ embedded = false }) {
   const { user } = useAuthSession();
   const adminStatus = useAdminAccess(user);
   const [state, setState] = useState({ status: "loading", owned: [], donated: [], error: "" });
@@ -55,9 +55,14 @@ export default function FinanceDashboard() {
   }, []);
   const totalRaised = sumVerifiedCents(state.owned, "raised_cents");
   const totalGiven = sumVerifiedCents(state.donated.filter(x=>x.receipt_status==="captured"), "amount_cents");
-  return <main className="mx-auto max-w-5xl space-y-7 px-4 py-8 sm:px-8">
+  // Embedded in the Analytics tab panel: section + h3 so the host page
+  // keeps a single main landmark and heading outline. Standalone
+  // /finances keeps main + h1.
+  const Wrapper = embedded ? "section" : "main";
+  const Heading = embedded ? "h3" : "h1";
+  return <Wrapper className="mx-auto max-w-5xl space-y-7 px-4 py-8 sm:px-8">
     <header>
-      <h1 className="text-3xl font-bold">Financial center</h1>
+      <Heading className="text-3xl font-bold">Financial center</Heading>
       <p className="mt-2 text-sm text-muted-foreground">Verified receipts + fundraising. Sandbox/pending excluded. Withdrawals need eligibility, cleared funds, provider confirmation.</p>
       <nav aria-label="Financial center sections" className="mt-4 flex flex-wrap gap-2 text-sm">
         <a href="#campaign-finances" className="rounded-xl border border-border px-4 py-3 font-semibold">Campaign finances</a>
@@ -126,5 +131,5 @@ export default function FinanceDashboard() {
     </>}
     <OwnerRefundTrends />
     {adminStatus === "admin" && <section id="platform-finance" aria-label="Verified administrator finance oversight"><AdminFinance embedded /></section>}
-  </main>;
+  </Wrapper>;
 }

@@ -30,7 +30,7 @@ export default function AnalyticsCenter() {
   ];
   return <div className="mx-auto max-w-6xl space-y-5 px-4 py-8 sm:px-7">
     <header className="space-y-2">
-      <h1 className="text-3xl font-bold">Campaign Command Center</h1>
+      <h2 className="text-3xl font-bold">Campaign Command Center</h2>
       <p className="text-sm text-muted-foreground">Review and refine campaign quality, supporter engagement, verified finances, and public campaign geography. Writing advice does not guarantee fundraising results.</p>
     </header>
     <div role="tablist" aria-label="Analytics views" aria-orientation="horizontal" className="flex flex-wrap gap-2">
@@ -53,7 +53,7 @@ export default function AnalyticsCenter() {
     </div>
     <section id="analytics-panel" role="tabpanel" tabIndex={0}
       aria-labelledby={"analytics-tab-"+view}>
-      {view==="analysis" ? <CampaignStrategy/> : view==="engagement" ? <CampaignEngagement/> : view==="finance" ? <FinanceDashboard/> : <Atlas/>}
+      {view==="analysis" ? <CampaignStrategy/> : view==="engagement" ? <CampaignEngagement embedded/> : view==="finance" ? <FinanceDashboard embedded/> : <Atlas/>}
     </section>
   </div>;
 }

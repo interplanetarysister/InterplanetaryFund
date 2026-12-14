@@ -10,6 +10,7 @@ export default function About() {
   return (
     <div className="ifund-public min-h-dvh bg-background">
       <CosmicEventBackground event="galaxy" />
+      <main>
       {/* Hero */}
       <section className="ifund-public-hero relative overflow-hidden deep-space">
         <div className="relative px-5 sm:px-8 py-16 sm:py-24 max-w-3xl mx-auto text-center">
@@ -58,6 +59,7 @@ export default function About() {
           <Link to="/create"><Button className="rounded-xl bg-gradient-to-r from-cyan-400 to-blue-600 text-white border-0 hover:opacity-90"><Sparkles className="w-4 h-4 mr-2" /> Start a campaign <ArrowRight className="w-4 h-4 ml-2" /></Button></Link>
         </div>
       </section>
+      </main>
       <LegalFooter />
     </div>
   );

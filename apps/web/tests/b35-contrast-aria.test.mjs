@@ -38,7 +38,9 @@ test('Agents, Social, Admin and Discover tablists share arrow-key handling + rov
 test('skip link is mounted sitewide and targets main content', () => {
   assert.match(src('components/agents/GlobalAgentCompanion.jsx'), /<SkipLink \/>/);
   assert.match(src('components/SkipLink.jsx'), /href="#main-content"/);
-  assert.match(src('components/Layout.jsx'), /<main id="main-content" tabIndex=\{-1\}/);
+  // Layout's scroll container carries the skip-link target id but is not
+  // itself a main landmark; each routed page owns the single <main>.
+  assert.match(src('components/Layout.jsx'), /<div id="main-content" tabIndex=\{-1\}/);
   assert.match(src('pages/Home.jsx'), /<main id="main-content" tabIndex=\{-1\}/);
   assert.match(src('lib/PageNotFound.jsx'), /<main id="main-content" tabIndex=\{-1\}/);
   assert.match(src('index.css'), /\.ifund-skip-link:focus-visible/);

@@ -14,7 +14,8 @@ const buttonClass = "inline-flex min-h-11 items-center justify-center rounded-xl
  * /profile. Provider connections, marketing authorization and campaign posting
  * are deliberately separate affirmative actions, not implied consent.
  */
-export default function MemberOnboarding() {
+export default function MemberOnboarding({ embedded = false }) {
+  const Wrapper = embedded ? "section" : "main";
   const navigate = useNavigate();
   const [phase, setPhase] = useState("loading");
   const [profile, setProfile] = useState(null);
@@ -79,7 +80,7 @@ export default function MemberOnboarding() {
     }
   }
 
-  return <main className="mx-auto max-w-3xl space-y-6 px-5 py-9 text-foreground sm:px-8">
+  return <Wrapper className="mx-auto max-w-3xl space-y-6 px-5 py-9 text-foreground sm:px-8">
     <header className="space-y-3">
       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-500">Welcome to Interplanetary Fund</p>
       <h1 className="text-3xl font-bold">Set up your fundraising workspace</h1>
@@ -150,5 +151,5 @@ export default function MemberOnboarding() {
         </div>
       </section>
     </>}
-  </main>;
+  </Wrapper>;
 }

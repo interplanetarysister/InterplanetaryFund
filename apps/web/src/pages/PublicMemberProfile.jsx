@@ -64,7 +64,7 @@ export default function PublicMemberProfile() {
     <Link className="text-primary underline" to="/social">Browse IFund Social</Link>
   </div>;
 
-  return <div className="mx-auto max-w-3xl space-y-8 px-4 py-8">
+  return <main className="mx-auto max-w-3xl space-y-8 px-4 py-8">
     <header className="space-y-4 rounded-2xl border border-border bg-card p-5">
       <div className="flex flex-wrap items-center gap-4">
         {profile.avatar_key
@@ -98,5 +98,5 @@ export default function PublicMemberProfile() {
       <SocialPostList posts={posts} />
     </section>}
     <Link className="inline-flex min-h-11 items-center text-primary underline" to={`/blogs?author=${profile.id}`}>Read this member’s stories</Link>
-  </div>;
+  </main>;
 }

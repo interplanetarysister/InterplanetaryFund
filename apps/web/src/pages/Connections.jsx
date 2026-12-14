@@ -52,12 +52,15 @@ export default function Connections() {
   // Bottom padding clears the fixed Account / Ask IFund pills (mobile pill
   // zone is ~130px tall, desktop ~80px) so content scrolled to the end of
   // the page is never hidden under them.
+  // Embedded-only panel: renders inside the ManagePermissions platforms
+  // section (/connections renders ManagePermissions), under the host page
+  // h1 — section + h2 keep a single main landmark and heading outline.
   return (
-    <main className="mx-auto max-w-6xl space-y-7 px-4 pb-36 pt-8 sm:px-6 sm:pt-10 md:pb-28">
+    <section className="mx-auto max-w-6xl space-y-7 px-4 pb-36 pt-8 sm:px-6 sm:pt-10 md:pb-28">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-[0.17em] text-cyan-600 dark:text-cyan-300">Your accounts</p>
-          <h1 className="font-display text-3xl font-bold">Connections</h1>
+          <h2 className="font-display text-3xl font-bold">Connections</h2>
           <p className="max-w-2xl text-sm text-muted-foreground">Your fundraising pages and accounts, together. Pick a platform for its steps.</p>
         </div>
         <Link to="/profile" className={BUTTON}>
@@ -68,7 +71,7 @@ export default function Connections() {
       <section aria-label="iFund campaign email identity" className="rounded-2xl border border-cyan-500/30 bg-gradient-to-br from-cyan-500/5 to-violet-500/5 p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl space-y-2">
-            <h2 className="text-lg font-bold">Connect using your iFund campaign email</h2>
+            <h3 className="text-lg font-bold">Connect using your iFund campaign email</h3>
             <p className="text-sm text-muted-foreground">
               A unique @interplanetaryfund.com address is an optional account identity for paid iFund subscribers. Basic members must explicitly select the additional $1/month email option. A reserved address cannot be used until recurring payment and incoming mail routing are verified; it is not a separate sign-in.
             </p>
@@ -92,7 +95,7 @@ export default function Connections() {
 
       {knownConnections.length > 0 && (
         <section className="space-y-2" aria-label="Active connected platforms">
-          <h2 className="text-lg font-semibold">Your connected accounts</h2>
+          <h3 className="text-lg font-semibold">Your connected accounts</h3>
           <div className="flex flex-wrap gap-2">
             {knownConnections.map(({ provider, row }) => (
               <button
@@ -115,7 +118,7 @@ export default function Connections() {
       <section className="space-y-4" aria-label="Choose a platform">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-xl font-semibold">Choose a platform</h2>
+            <h3 className="text-xl font-semibold">Choose a platform</h3>
             <p className="text-sm text-muted-foreground">Select an icon to see the connection options and account instructions.</p>
           </div>
           <button type="button" disabled={loading} onClick={() => refresh()} className={BUTTON}>
@@ -180,7 +183,7 @@ export default function Connections() {
       <ConnectionDetailPanel workspace={workspace} />
 
       <section className="space-y-4 rounded-2xl border border-border bg-card p-5" aria-label="Optional iFund connection guidance">
-        <h2 className="text-xl font-semibold">iFund connection help</h2>
+        <h3 className="text-xl font-semibold">iFund connection help</h3>
         <p className="text-sm text-muted-foreground">
           Choose whether iFund can help you prepare platform connection steps and drafts when you ask. You can change this choice at any time. This never signs in to your outside accounts, sends messages, or publishes posts for you.
         </p>
@@ -197,7 +200,7 @@ export default function Connections() {
       <CampaignShareConnections campaigns={campaigns} />
       <PublishComposer connected={connected} providerReady={providerReady} campaigns={campaigns} user={user}/>
       <section className="space-y-3 rounded-2xl border border-border bg-card p-5" aria-label="Your connection activity">
-        <h2 className="text-xl font-semibold">Recent connection activity</h2>
+        <h3 className="text-xl font-semibold">Recent connection activity</h3>
         {activity.length === 0 ? (
           <p className="text-sm text-muted-foreground">Your connected accounts and saved pages will appear here after you add them.</p>
         ) : (
@@ -243,6 +246,6 @@ export default function Connections() {
           Connection help
         </Link>
       </section>
-    </main>
+    </section>
   );
 }

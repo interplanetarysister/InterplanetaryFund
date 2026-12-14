@@ -44,13 +44,16 @@ export default function PublicSubscriptionPlans() {
     return () => controller.abort();
   }, [retry]);
   const returnTo = encodeURIComponent("/subscriptions");
+  // Monthly Subscribe / trial intent: land on /subscriptions with the
+  // recurring monthly radio preselected instead of the one-time default.
+  const recurringReturnTo = encodeURIComponent("/subscriptions?billing=recurring");
   const native = isNativeBundle();
   return <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-8">
     <CosmicEventBackground event="pulsar" />
     <header className="space-y-2">
       <h1 className="text-3xl font-bold">iFund plans</h1>
       <p className="text-muted-foreground">Start free. Premium is $4.99/month, $49.99/year, or $4.99 once for one month — no setup fee, cancel anytime. Paid access starts after verified PayPal payment.</p>
-      <div className="flex flex-wrap gap-2 pt-1"><Link className="inline-flex min-h-11 items-center rounded-lg bg-cyan-600 px-4 py-2 font-semibold text-white" to={signedIn?"/subscriptions":"/register?returnTo="+returnTo} onClick={()=>trackSaasFunnel("trial_cta_click")}>Start 24-hour free trial</Link><Link className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 py-2 font-semibold" to="/create">Create a free campaign</Link></div>
+      <div className="flex flex-wrap gap-2 pt-1"><Link className="inline-flex min-h-11 items-center rounded-lg bg-cyan-600 px-4 py-2 font-semibold text-white" to={signedIn?"/subscriptions?billing=recurring":"/register?returnTo="+recurringReturnTo} onClick={()=>trackSaasFunnel("trial_cta_click")}>Start 24-hour free trial</Link><Link className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 py-2 font-semibold" to="/create">Create a free campaign</Link></div>
       <p className="text-sm text-muted-foreground">No card for the trial. It never charges you — Premium only starts if you subscribe.</p>
       <details className="rounded-xl border border-border bg-card p-4 text-sm">
         <summary className="min-h-11 cursor-pointer font-semibold">24-hour free Premium trial — no card, no setup fee</summary>
@@ -83,8 +86,8 @@ export default function PublicSubscriptionPlans() {
             </ul>}
             {plan.tier==="basic"&&<p className="rounded-lg border border-cyan-500/20 bg-cyan-500/5 p-3 text-sm">Optional campaign email: <strong>+$1/month</strong>. Requires a verified paid Premium subscription and a separate email add-on payment. Addresses are inactive until the provider and routing are verified.</p>}
             {available && !native ? (signedIn
-              ? <Link className="inline-flex min-h-11 items-center rounded-lg bg-cyan-600 px-4 py-2 font-semibold text-white" to="/subscriptions">Subscribe</Link>
-              : <Link className="inline-flex min-h-11 items-center rounded-lg bg-cyan-600 px-4 py-2 font-semibold text-white" to={"/login?returnTo=" + returnTo}>Sign in to subscribe</Link>)
+              ? <Link className="inline-flex min-h-11 items-center rounded-lg bg-cyan-600 px-4 py-2 font-semibold text-white" to={plan.interval==="monthly"?"/subscriptions?billing=recurring":"/subscriptions"}>Subscribe</Link>
+              : <Link className="inline-flex min-h-11 items-center rounded-lg bg-cyan-600 px-4 py-2 font-semibold text-white" to={"/login?returnTo=" + (plan.interval==="monthly"?recurringReturnTo:returnTo)}>Sign in to subscribe</Link>)
               : <span aria-disabled="true" className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 py-2 text-sm text-muted-foreground">Not accepting enrollment</span>}
           </article>;
         })}
