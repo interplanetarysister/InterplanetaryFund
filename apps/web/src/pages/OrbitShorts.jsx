@@ -92,7 +92,7 @@ export function ShortsVideo({ item, descriptionId }) {
       {!loaded ? <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center text-slate-100">
         <p className="text-sm">{phase === "failed" ? "The video could not be loaded. Try again or open its original page." : `Loading this clip connects your browser to ${item.video.provider}. Nothing plays until you choose to load it.`}</p>
       </div> : direct ? <video ref={videoRef} src={item.video.src} controls playsInline preload="metadata"
-        aria-label={item.title} aria-describedby={accessibility.phase==="ready"?descriptionId+" "+extraDescriptionId:descriptionId} onLoadedMetadata={() => setPhase("ready")} onError={fail}
+        aria-label={item.title} aria-describedby={accessibility.phase==="ready"?[descriptionId,extraDescriptionId].filter(Boolean).join(" "):descriptionId} onLoadedMetadata={() => setPhase("ready")} onError={fail}
         className="h-full w-full object-contain" /> :
         <iframe src={item.video.src} title={item.title + " — " + item.video.provider}
           aria-describedby={descriptionId}
