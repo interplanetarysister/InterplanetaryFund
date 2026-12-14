@@ -8,6 +8,7 @@ const api = read("../src/lib/blogs.js");
 const migration = read("../supabase/migrations/20261030175218_ifund_blog_migration_foundation_20261030.sql");
 const ownerMigration = read("../supabase/migrations/20261214085600_ifund_reporter_admin_publisher_blog.sql");
 const grantMigration = read("../supabase/migrations/20261214090200_grant_reporter_author_entitlement_execute.sql");
+const dropLegacyMigration = read("../supabase/migrations/20261214220000_ifund_blog_drop_legacy_owner_policies.sql");
 
 test("Reporter pages are routed by the active website entry point", () => {
   assert.match(app, /import Blogs from "\.\/pages\/Blogs"/);
@@ -49,4 +50,19 @@ test("editing an imported Reporter entry preserves its original author attributi
   assert.match(api, /legacy_created_by_id: previous\?\.legacy_created_by_id \?\? blog\.legacy_owner_user_id/);
   assert.match(api, /type: previous\?\.type \|\| "article"/);
   assert.match(api, /featured: previous\?\.featured \?\? false/);
+});
+
+test("legacy permissive blog write policies are dropped so verified-owner checks cannot be bypassed", () => {
+  for (const policy of [
+    "ifund_blog_entries_owner_insert",
+    "ifund_blog_entries_owner_update",
+    "ifund_blog_entries_owner_delete",
+    "ifund_blogs_owner_manage",
+    "ifund_blogs_owner_update",
+    "ifund_blogs_owner_delete",
+  ]) {
+    assert.match(dropLegacyMigration, new RegExp(`DROP POLICY IF EXISTS ${policy} ON public\\.ifund_blog`));
+  }
+  assert.doesNotMatch(dropLegacyMigration, /DROP POLICY IF EXISTS ifund_blog\w*_verified_owner/);
+  assert.match(dropLegacyMigration, /REVOKE ALL ON FUNCTION public\.ifund_blog_author_entitled\(uuid\) FROM PUBLIC, anon/);
 });
