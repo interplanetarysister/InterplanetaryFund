@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { HELP_CATEGORIES, helpArticlePath } from "@/lib/helpCenter";
-import { helpArticles } from "@/lib/helpArticles";
+import { helpArticles, searchHelpArticles } from "@/lib/helpArticles";
 import { parsePublicHelpIndex } from "@/lib/studioHelpContent.mjs";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import SupportTickets from "./SupportTickets";
@@ -52,14 +52,9 @@ export default function Help() {
       .catch(() => { if (active) setUpdates("unavailable"); });
     return () => { active = false; };
   }, []);
-  const filtered = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase();
-    return helpArticles.filter((article) => {
-      if (category && article.category !== category) return false;
-      return !q || [article.question, article.description, publishedAnswers[article.slug] || article.answer, article.category]
-        .join(" ").toLocaleLowerCase().includes(q);
-    });
-  }, [query, category, publishedAnswers]);
+  const filtered = useMemo(
+    () => searchHelpArticles(helpArticles, query, category, publishedAnswers),
+    [query, category, publishedAnswers]);
 
   function updateFilter(key, value) {
     const next = new URLSearchParams(params);
@@ -188,7 +183,7 @@ export default function Help() {
         <h2 id="connection-assistance" className="flex gap-2 items-center text-lg font-semibold">
           <Link2 className="h-5 w-5 shrink-0" aria-hidden="true" />Need help connecting an account?
         </h2>
-        <p className="mt-2 text-sm text-slate-800">External account connections are not active in this migration build. See which steps will need verification before publishing.</p>
+        <p className="mt-2 text-sm text-slate-800">Secure sign-in, saved links, and guides allow different things. See what each connection can and cannot do before publishing.</p>
         <Link to="/help/connect-another-platform"
           className="inline-flex min-h-11 items-center mt-3 rounded-xl bg-blue-800 text-white font-semibold px-4 py-2 text-sm hover:bg-blue-900">
           Read connection guide <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
