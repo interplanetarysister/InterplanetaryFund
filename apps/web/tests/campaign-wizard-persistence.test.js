@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {emptyWizard,restoreWizard,rememberWizard,forgetWizard,importGuestWizard,withStoryVersion} from "../src/lib/campaignWizard.js";
 import {campaignSetupPayload,loadCampaignSetup,saveCampaignSetup} from "../src/api/campaignSetup.js";
+import {buildCampaignPayload,TITLE_MAX} from "../src/lib/campaignLifecycle.js";
 const owner="11111111-1111-4111-8111-111111111111",other="22222222-2222-4222-8222-222222222222",campaign="33333333-3333-4333-8333-333333333333";
 
 test("wizard scope permanently blocks a setup write after the final version read",async()=>{
@@ -104,15 +105,17 @@ test("story versions are bounded snapshots and preserve raw user text",()=>{
   assert.throws(()=>campaignSetupPayload({end_date:"2026-02-30"}),/valid campaign end date/);
 });
 const source=readFileSync(new URL("../src/pages/CreateCampaign.jsx",import.meta.url),"utf8");
-function stepController({saved=true,blocked=false}={}){
-  let wizard={...emptyWizard(),draft_step:1};const notices=[],savedTargets=[];
-  const names={disabled:blocked,saveLock:{current:false},step:1,form:{title:"Owned campaign"},ownerId:owner,draftId:campaign,
-    wizardSaveStep:{current:null},alive:{current:true},save:async()=>{savedTargets.push(names.wizardSaveStep.current);return saved;},
+function stepController({saved=true,blocked=false,form={title:"Owned campaign"},draftDetails=""}={}){
+  let wizard={...emptyWizard(),draft_step:1};const notices=[],savedTargets=[],savedCalls=[];
+  const names={disabled:blocked,saveLock:{current:false},step:1,form,ownerId:owner,draftId:campaign,
+    draftDetails,TITLE_MAX,
+    setForm:update=>{names.form=typeof update==="function"?update(names.form):update;},
+    wizardSaveStep:{current:null},alive:{current:true},save:async(status,formArg)=>{savedTargets.push(names.wizardSaveStep.current);savedCalls.push({status,form:formArg});return saved;},
     setWizard:update=>{wizard=typeof update==="function"?update(wizard):update;},wizardSnapshot:next=>({...wizard,draft_step:next}),
     sessionStorage:storage(),rememberWizard,setWizardError:message=>notices.push(message),setProgressNotice:message=>notices.push(message)};
   const start=source.indexOf("  async function advanceWizard(next){"),end=source.indexOf("\n  useEffect(()=>{",start);
   const advance=new Function(...Object.keys(names),source.slice(start,end)+";return advanceWizard;")(...Object.values(names));
-  return {advance,getWizard:()=>wizard,notices,savedTargets,names};
+  return {advance,getWizard:()=>wizard,notices,savedTargets,savedCalls,names};
 }
 test("actual wizard controller advances only after the campaign and setup save is confirmed",async()=>{
   const good=stepController();await good.advance(2);assert.equal(good.getWizard().draft_step,2);assert.deepEqual(good.savedTargets,[2]);
@@ -121,6 +124,48 @@ test("actual wizard controller advances only after the campaign and setup save i
   const invalid=stepController();for(const step of [-1,1.5,3])await invalid.advance(step);
   assert.deepEqual(invalid.savedTargets,[],"out-of-range or fractional wizard steps are ignored");
   assert.equal(invalid.getWizard().draft_step,1);
+});
+test("Continue without a title derives a provisional title from the user's own words and saves the draft",async()=>{
+  const controller=stepController({form:{title:""},draftDetails:"Help the pantry buy a fridge. It broke last week."});
+  await controller.advance(2);
+  assert.equal(controller.getWizard().draft_step,2);
+  assert.equal(controller.savedCalls.length,1);
+  assert.equal(controller.savedCalls[0].status,"draft");
+  assert.equal(controller.savedCalls[0].form.title,"Help the pantry buy a fridge");
+  assert.equal(controller.names.form.title,"Help the pantry buy a fridge");
+});
+test("Continue without a title or details saves nothing to the account",async()=>{
+  const controller=stepController({form:{title:""},draftDetails:""});
+  await controller.advance(2);
+  assert.equal(controller.getWizard().draft_step,2);
+  assert.deepEqual(controller.savedCalls,[]);
+});
+test("a failed Continue save keeps the wizard on the current step",async()=>{
+  const controller=stepController({saved:false,form:{title:""},draftDetails:"Help the pantry buy a fridge."});
+  await controller.advance(2);
+  assert.equal(controller.getWizard().draft_step,1);
+  assert.equal(controller.savedCalls[0].form.title,"Help the pantry buy a fridge");
+});
+test("Continue always saves as a draft, never as published",async()=>{
+  const titled=stepController();await titled.advance(2);
+  assert.equal(titled.savedCalls[0].status,"draft");
+  const derived=stepController({form:{title:""},draftDetails:"Keep the garden watered."});
+  await derived.advance(2);
+  assert.equal(derived.savedCalls[0].status,"draft");
+});
+test("campaign save accepts a step-transition form override",()=>{
+  const saveBody=source.slice(source.indexOf("  async function save(status"),source.indexOf("  const stepIcons"));
+  assert.match(saveBody,/async function save\(status, formOverride, \{ autosave = false \} = \{\}\)/);
+  assert.match(saveBody,/const activeForm = \{\.\.\.\(formOverride \?\? form\), support_types: supportTypes, template_style: previewStyle, template_params: templateParamsValue\};/);
+  assert.match(saveBody,/saveOwnerCampaign\(client, activeForm, \{ id: campaignId\.current, status:"draft"/);
+});
+test("a draft saved on Continue keeps the selected cover image for reload",()=>{
+  const cover="https://interplanetaryfund.com/api/media/campaign/file/33333333-3333-4333-8333-333333333333.jpg";
+  const payload=buildCampaignPayload({title:"Owned campaign",category:"community",cover_image_url:cover},"draft");
+  assert.equal(payload.cover_image_url,cover);
+  assert.equal(payload.status,"draft");
+  const ownerSource=readFileSync(new URL("../src/api/ownerCampaigns.js",import.meta.url),"utf8");
+  assert.match(ownerSource,/cover_image_url/);
 });
 test("actual writing preference changes immediately invalidate in-flight proposals",()=>{
   let invalidated=false,wizard=emptyWizard();
@@ -131,15 +176,20 @@ test("actual writing preference changes immediately invalidate in-flight proposa
   assert.equal(invalidated,true);assert.equal(wizard.ai_profile.never_change,"Keep original figures");
 });
 
-test("private draft save remains available on every campaign step and persists the full form plus setup snapshot",()=>{
+
+test("private draft save is available on every creator step including final review and persists the full form plus setup snapshot",()=>{
   const footer=source.slice(source.indexOf("<footer className="),source.indexOf("</footer>"));
-  assert.match(footer,/<button type="button" className=\{btn\} disabled=\{disabled\} onClick=\{\(\)=>save\("draft"\)\}>Save draft<\/button>/);
-  assert.doesNotMatch(footer,/step<2&&<button[^>]*save\("draft"\)/);
-  const saveBody=source.slice(source.indexOf("  async function save(status)"),source.indexOf("  const stepIcons"));
-  assert.match(saveBody,/saveOwnerCampaign\(client, form, \{ id: campaignId\.current, status:"draft"/);
+  assert.match(footer,/\{step<2&&<button type="button" className=\{btn\} disabled=\{disabled\} onClick=\{\(\)=>save\("draft"\)\}>Save draft<\/button>\}/);
+  // Final review (step 2) keeps its own private Save draft next to Publish, so
+  // advanced-settings edits made there can be saved without publishing.
+  assert.match(footer,/\{step===2&&<button type="button" className=\{btn\} disabled=\{disabled\} onClick=\{\(\)=>save\("draft"\)\}>Save draft<\/button>\}/);
+  const saveBody=source.slice(source.indexOf("  async function save("),source.indexOf("  const stepIcons"));
+  assert.match(saveBody,/saveOwnerCampaign\(client, activeForm, \{ id: campaignId\.current, status:"draft"/);
+  assert.match(saveBody,/const activeForm = \{\.\.\.\(formOverride \?\? form\), support_types: supportTypes, template_style: previewStyle, template_params: templateParamsValue\};/);
   assert.match(saveBody,/saveCampaignSetup\(client,data\.id,setupToSave,setupToSave\.draft_step,scope\)/);
   assert.match(saveBody,/const setupToSave=wizardSnapshot\(wizardSaveStep\.current\?\?step\)/);
 });
+;
 
 test("campaign draft setup preserves the selected illustration style and exact caption",()=>{
   const payload=campaignSetupPayload({...emptyWizard(),ai_profile:{image_style:"cyberpunk",image_caption:"Help our neighborhood garden"}});
@@ -148,4 +198,18 @@ test("campaign draft setup preserves the selected illustration style and exact c
   const bounded=campaignSetupPayload({...emptyWizard(),ai_profile:{image_style:"unknown",image_caption:"x".repeat(140)}});
   assert.equal(bounded.ai_profile.image_style,"interstellar");
   assert.equal(bounded.ai_profile.image_caption.length,100);
+});
+
+test("editor keeps the chosen look, support and parameters across reloads and imports", () => {
+  const editor = readFileSync(new URL("../src/pages/CreateCampaign.jsx", import.meta.url), "utf8");
+  // An unsaved draft's look seeds from the wizard brief first, not just the URL/category.
+  assert.match(editor, /validateTemplateStyle\(wizard\.ai_profile\?\.writing_brief\?\.template_style\)/);
+  // A guest import restores the three choices from the transferred brief,
+  // before the wizard autosave can overwrite them with empty editor state.
+  assert.match(editor, /const transferredBrief=transferredWizard\?\.ai_profile\?\.writing_brief\|\|\{\};/);
+  assert.match(editor, /setSupportTypes\(normalizeSupportTypes\(transferredBrief\.support_types \?\? transferredBrief\.support_type\)\)/);
+  assert.match(editor, /setTemplateParamsValue\(validateTemplateParams\(transferredBrief\.template_params\)\)/);
+  // The browser autosave carries the live choices and re-runs when they change.
+  assert.match(editor, /rememberBrowserCampaign\(sessionStorage, ownerId, \{ \.\.\.form, support_types: supportTypes, template_style: previewStyle, template_params: templateParamsValue \}/);
+  assert.match(editor, /supportTypes, templateParamsValue, previewStyle\]\);/);
 });
