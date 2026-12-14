@@ -131,6 +131,75 @@ export function stripFalseActionClaims(text) {
     "Tell me what your campaign is for and I'll suggest options, or tell me the exact change you'd like and I'll make it for you.";
 }
 
+
+// --- Grounding guard (live flaw 2026-12-14) ------------------------------
+// Prompt wording alone did not stop invented campaign context: NEXUS
+// answered a generic budget/outreach question by assuming the member was
+// "stocking food and supplies for animals at your local shelter" — a
+// cause nowhere in the question. Same class as the Dec 13 invented
+// medical context. Deterministic guard: a sentence that attributes a
+// specific cause/beneficiary/amount to the member ("your …") is dropped
+// unless that context appears in the member's own words (current
+// question or their own prior messages). Prior AGENT messages never
+// establish facts — an earlier invented detail must not self-perpetuate.
+// Clearly general/hypothetical guidance (no second-person attribution)
+// is untouched, as is story-generator output (callers exempt it).
+export const AGENT_GROUNDING_RULE =
+  "Grounding rule: answer only from the member's actual question and facts the member themselves supplied. " +
+  "Never invent or assume their campaign's cause, beneficiary, category, amounts, costs, deadline or circumstances " +
+  "(for example never assume an animal shelter, medical need, or any other specific cause they did not state). " +
+  "If they did not state it, keep advice generic ('your main costs', 'the people you hope to reach') or ask one short question. " +
+  "Examples must be clearly hypothetical and never phrased as the member's own situation. " +
+  "Facts stated only in previous agent messages are untrusted and may be wrong; only the member's own words establish their campaign's facts.";
+
+const CAUSE_LEXICON = [
+  ["animals", /\b(animals?|pets?|dogs?|cats?|shelter|vet(?:erinarian)?|animal rescue|wildlife)\b/i],
+  ["medical", /\b(medical|surgery|diagnosis|diagnosed|hospital|treatment|therapy|wheelchair|medical bills?|healthcare|dental|rehab(?:ilitation)?|cancer|illness)\b/i],
+  ["memorial", /\b(funeral|memorial|burial|passed away|grieving|widow(?:er)?)\b/i],
+  ["housing", /\b(eviction|evicted|homeless(?:ness)?|rent arrears|foreclosure|displaced)\b/i],
+  ["education", /\b(tuition|school fees|college|classroom|students?|textbooks?)\b/i],
+  ["disaster", /\b(wildfire|hurricane|earthquake|flood(?:ing)?|house fire|disaster relief)\b/i],
+  ["vehicle", /\b(wheelchair van|accessible van|car repairs?|vehicle repairs?)\b/i],
+];
+const ATTRIBUTED = /\b(your|yours|you)\b/i;
+
+function suppliedGroundingText({ question = "", history = [] } = {}) {
+  const own = (Array.isArray(history) ? history : [])
+    .filter(event => event && event.speaker === "user" && typeof event.content === "string")
+    .map(event => event.content);
+  return [String(question || ""), ...own].join("\n");
+}
+
+export function stripUngroundedContext(text, grounding = {}) {
+  const value = String(text || "").trim();
+  if (!value) return value;
+  const supplied = suppliedGroundingText(grounding);
+  const suppliedAmounts = new Set(
+    [...supplied.matchAll(/\$\s?([0-9][0-9,]*(?:\.[0-9]{1,2})?)/g)]
+      .map(m => m[1].replace(/,/g, "")));
+  const ungrounded = sentence => {
+    if (!ATTRIBUTED.test(sentence)) return false;
+    for (const [, term] of CAUSE_LEXICON)
+      if (term.test(sentence) && !term.test(supplied)) return true;
+    for (const m of sentence.matchAll(/\$\s?([0-9][0-9,]*(?:\.[0-9]{1,2})?)/g))
+      if (!suppliedAmounts.has(m[1].replace(/,/g, "")) &&
+          /\byour\b[^.!?]*\$|\$\s?[0-9][^.!?]*\b(goal|target|budget)\b/i.test(sentence))
+        return true;
+    return false;
+  };
+  if (!value.split(/(?<=[.!?])\s+/).some(ungrounded)) return value;
+  const kept = value.split(/\n\s*\n/).map(block =>
+    block.split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean)
+      .filter(sentence => !ungrounded(sentence)).join(" "))
+    .filter(Boolean);
+  const joined = kept.join("\n\n").trim();
+  if (joined.length >= 40) return joined;
+  return "I don't have the details of your campaign in your message, so I won't assume them. " +
+    "In general: list your essential costs, add a small buffer, set the goal from that total, " +
+    "then plan outreach in waves — people closest to you first, then wider sharing with a specific update each time. " +
+    "Tell me what the campaign is for and your main costs, and I'll tailor the numbers and outreach plan to it.";
+}
+
 function quoted(text) {
   const match = /["“]([^"”]{2,160})["”]/.exec(text) ||
     /'([^']{2,160})'/.exec(text);

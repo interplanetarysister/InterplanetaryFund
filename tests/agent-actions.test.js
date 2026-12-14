@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { routeTeamQuestion, validateTeamAnswer } from "../worker/agents/teamQuestion.js";
-import { detectAgentAction, limitParagraphs, countParagraphs, isAdviceQuestion, isStoryGenerationRequest, isVerbatimEcho, stripFalseActionClaims, campaignLink, extractPurpose } from "../worker/agents/agentActions.js";
+import { detectAgentAction, limitParagraphs, countParagraphs, isAdviceQuestion, isStoryGenerationRequest, isVerbatimEcho, stripFalseActionClaims, stripUngroundedContext, campaignLink, extractPurpose } from "../worker/agents/agentActions.js";
 import { assessAgentAction } from "../worker/agents/agentActionPolicy.mjs";
 
 const UID = "11111111-1111-4111-8111-111111111111";
@@ -367,4 +367,45 @@ test("live regression 2026-12-13: draft-note and launch-sequence claims are stri
 test("isolated team-question Worker entrypoint exports the Mission Control route", async () => {
   const worker = (await import("../worker/agents/teamQuestionWorker.js")).default;
   assert.equal(typeof worker.fetch, "function");
+});
+
+
+test("live flaw 2026-12-14: generic budget/outreach question gets no invented animal-shelter context", async () => {
+  const question = "How should I budget my campaign goal and plan outreach to supporters?";
+  const invented = "Start by stocking food and supplies for animals at your local shelter, then set your $2,500 goal around those costs. " +
+    "List your essential costs, add a small buffer, and set the goal from that total. " +
+    "Plan outreach in waves: people closest to you first, then wider sharing with a specific update each time.";
+  const guarded = stripUngroundedContext(invented, { question });
+  assert.ok(!/shelter|animals|\$2,500/i.test(guarded), guarded);
+  assert.match(guarded, /essential costs/);
+  const validated = validateTeamAnswer({ response: invented }, "nexus", { question });
+  assert.equal(validated.actions_performed, false);
+  assert.ok(!/shelter|animals/i.test(validated.answer), validated.answer);
+  assert.ok(countParagraphs(validated.answer) <= 2, validated.answer);
+
+  // Context the member actually supplied is kept.
+  const supplied = "For your animal shelter campaign, budget food and vet costs first, then outreach.";
+  assert.equal(stripUngroundedContext(supplied,
+    { question: "How do I budget for my animal shelter campaign?" }), supplied);
+  // Prior AGENT invention does not ground later answers; member words do.
+  assert.ok(!/shelter/i.test(stripUngroundedContext(supplied, { question,
+    history: [{ speaker: "agent", content: "your animal shelter" }] })));
+  assert.equal(stripUngroundedContext(supplied, { question,
+    history: [{ speaker: "user", content: "my animal shelter campaign" }] }), supplied);
+  // Clearly general guidance is untouched.
+  const general = "Whether a campaign covers medical bills or a community project, itemized costs build trust.";
+  assert.equal(stripUngroundedContext(general, { question }), general);
+
+  // End to end: advice question, model invents cause + edit claim.
+  const lyingEnv = { ...env, AI: { run: async () => ({ response:
+    "I updated your campaign goal for your animal shelter. " +
+    "List your essential costs, add a buffer, and plan outreach in waves starting with people closest to you." }) } };
+  const { fetcher, calls } = backend({ campaigns: [ownCampaign] });
+  const body = await (await routeTeamQuestion(
+    request(question, { agent: "nexus" }), lyingEnv, fetcher)).json();
+  assert.equal(body.actions_performed, false);
+  assert.ok(!/shelter|I updated/i.test(body.answer), body.answer);
+  assert.ok(countParagraphs(body.answer) <= 2, body.answer);
+  assert.equal(calls.some(([url, method]) =>
+    url.includes("ifund_campaigns") && method !== "GET"), false);
 });
