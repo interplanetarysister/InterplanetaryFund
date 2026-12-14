@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseCaptionDraft,formatCaptionDraft,matchOwnedVideo} from '../src/lib/postCaptionDraft.js';
+import {parseCaptionDraft,formatCaptionDraft,matchOwnedVideo,readLocalCaptionFile} from '../src/lib/postCaptionDraft.js';
 const cues=[{start_ms:0,end_ms:1970,text:'Your story. Your pace.'},{start_ms:2480,end_ms:4220,text:'Review before you share.'}];
 const base={text:formatCaptionDraft(cues),description:'Cosmic cards',language:'en',duration:7.64};
 test('reviewed VTT round-trips and fits video',()=>{assert.deepEqual(parseCaptionDraft(base).captions,cues);assert.throws(()=>parseCaptionDraft({...base,duration:1}));assert.throws(()=>parseCaptionDraft({...base,duration:null}));});
@@ -19,4 +19,12 @@ test('owner editor initial render is explicit and other or signed-out account se
  assert.match(render({id:'owner'}),/Check my video permissions/);
  assert.doesNotMatch(render({id:'owner'}),/<video|<textarea|Publish reviewed/);
  assert.equal(render(null),'');assert.equal(render({id:'other'}),'');
+});
+
+test('local caption file import is bounded UTF-8 and accepts a BOM',async()=>{
+ const good=new File(["\uFEFFWEBVTT\n\n00:00:00.000 --> 00:00:01.000\nYour story."],"marketing.vtt");
+ assert.match(await readLocalCaptionFile(good),/^WEBVTT/);
+ await assert.rejects(readLocalCaptionFile(new File(["WEBVTT"],"wrong.txt")));
+ await assert.rejects(readLocalCaptionFile(new File([new Uint8Array([255,254,0])],"bad.vtt")));
+ await assert.rejects(readLocalCaptionFile(new File(["x".repeat(65537)],"large.vtt")));
 });

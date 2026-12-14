@@ -3,7 +3,7 @@ import {authClient} from '@/api/auth';
 import {listMyMedia} from '@/api/memberMedia';
 import {createOwnerSessionGuard} from '@/lib/ownerSessionGuard';
 import {accessibilityIds,validateShortAccessibility,installCaptionTrack} from '@/lib/shortsAccessibility';
-import {parseCaptionDraft,formatCaptionDraft,matchOwnedVideo} from '@/lib/postCaptionDraft';
+import {parseCaptionDraft,formatCaptionDraft,matchOwnedVideo,readLocalCaptionFile} from '@/lib/postCaptionDraft';
 import {resolvePublicMediaUrl} from '@/lib/videoLinks';
 
 export default function PostAccessibilityEditor({post,user,onSaved}){
@@ -14,7 +14,7 @@ export default function PostAccessibilityEditor({post,user,onSaved}){
  return <Editor key={user.id+':'+ids.p_post+':'+ids.p_media} user={user} ids={ids} src={src} onSaved={onSaved}/>;
 }
 function Editor({user,ids,src,onSaved}){
- const uid=useId(),scope=useRef(null),busyRef=useRef(false),videoRef=useRef(null),previewTrack=useRef(null),installed=useRef(null);
+ const uid=useId(),scope=useRef(null),busyRef=useRef(false),videoRef=useRef(null),previewTrack=useRef(null),installed=useRef(null),importRevision=useRef(0);
  const [phase,setPhase]=useState('closed'),[owned,setOwned]=useState(null),[message,setMessage]=useState('');
  const [description,setDescription]=useState(''),[text,setText]=useState('WEBVTT\n\n'),[language,setLanguage]=useState('en');
  const [duration,setDuration]=useState(null),[preview,setPreview]=useState(false),[consent,setConsent]=useState(false);
@@ -35,10 +35,10 @@ function Editor({user,ids,src,onSaved}){
  useEffect(()=>{
   try {scope.current=createOwnerSessionGuard(authClient().auth,user.id,()=>{setOwned(null);setConsent(false);setPhase('blocked');setMessage('Your account changed. Reload before editing.');});}
   catch {setPhase('blocked');}
-  return ()=>{scope.current?.dispose();scope.current=null;};
+  return ()=>{importRevision.current++;scope.current?.dispose();scope.current=null;};
  },[user.id]);
- const field='w-full min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-sm';
- const button='min-h-11 rounded-lg border border-border px-4 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50';
+ const field='w-full min-w-0 max-w-full rounded-lg border border-border bg-background px-3 py-2 text-sm';
+ const button='min-h-11 max-w-full whitespace-normal break-words rounded-lg border border-border px-4 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50';
  async function rpc(name,args){
   const {data,error}=await authClient().rpc(name,args).abortSignal(AbortSignal.timeout(15000));
   if(error)throw Error('Caption service is unavailable or the action was not authorized.');
@@ -61,10 +61,21 @@ function Editor({user,ids,src,onSaved}){
   }catch(e){if(guardUsable(guard)){setPhase('closed');setMessage(e.message||'Could not verify media ownership.');}}
   finally{busyRef.current=false;}
  }
+ async function importCaptions(e){
+  const file=e.target.files?.[0];e.target.value="";
+  if(!file)return;
+  const revision=++importRevision.current,guard=scope.current;
+  setConsent(false);setReviewed(false);
+  try{
+   const value=await readLocalCaptionFile(file);
+   if(revision!==importRevision.current||!guardUsable(guard))return;
+   setText(value);setMessage("Caption file imported locally. Preview and review it before publishing.");
+  }catch(e){if(revision===importRevision.current&&guardUsable(guard))setMessage(e.message);}
+ }
  async function publish(e){
   e.preventDefault();if(!consent||!reviewed||!owned||busyRef.current)return;
   let draft;try{draft=parseCaptionDraft({text,description,language,duration});}catch(e){setMessage(e.message);return;}
-  busyRef.current=true;setPhase('saving');setMessage('');
+  importRevision.current++;busyRef.current=true;setPhase('saving');setMessage('');
   const guard=scope.current;
   try{
    await guard.run(async()=>{
@@ -93,12 +104,15 @@ function Editor({user,ids,src,onSaved}){
     <textarea id={uid+'-desc'} className={field} rows={3} maxLength={2000} required value={description} onChange={e=>{setDescription(e.target.value);setConsent(false);}}/>
     <label className="block text-sm font-medium" htmlFor={uid+'-lang'}>Caption language (for example, en)</label>
     <input id={uid+'-lang'} className={field} value={language} required maxLength={32} onChange={e=>{setLanguage(e.target.value);setDuration(null);setConsent(false);}}/>
+    <label className="block text-sm font-medium" htmlFor={uid+'-import'}>Import local WebVTT file (optional)</label>
+    <input id={uid+'-import'} type="file" accept=".vtt,text/vtt" className={field+' file:mr-2 file:max-w-full file:rounded file:border-0 file:bg-muted file:px-2 file:py-2'} onChange={importCaptions}/>
+    <p className="text-xs text-muted-foreground">The file remains on your device until you explicitly publish reviewed caption text.</p>
     <label className="block text-sm font-medium" htmlFor={uid+'-vtt'}>WebVTT captions</label>
-    <textarea id={uid+'-vtt'} className={field+' font-mono'} rows={8} maxLength={65536} required value={text} onChange={e=>{setText(e.target.value);setConsent(false);}}/>
+    <textarea id={uid+'-vtt'} className={field+' font-mono'} rows={8} maxLength={65536} required value={text} onChange={e=>{importRevision.current++;setText(e.target.value);setConsent(false);}}/>
     <button type="button" className={button} disabled={!Number.isFinite(duration)} onClick={previewCaptions}>Preview draft captions</button>
     <label className="flex min-h-11 items-start gap-3 text-sm"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={consent} disabled={!reviewed} onChange={e=>setConsent(e.target.checked)}/>I reviewed the description and caption timing against this video and approve making them public on this post.</label>
     <button type="submit" className={button+' bg-primary text-primary-foreground'} disabled={!consent||!reviewed||!Number.isFinite(duration)}>{phase==='saving'?'Publishing…':'Publish reviewed accessibility metadata'}</button>
-    <button type="button" className={button+' ml-2'} onClick={()=>{setPhase('closed');setOwned(null);setPreview(false);setDuration(null);setConsent(false);setText('WEBVTT\n\n');setDescription('');setMessage('');}}>Close editor</button>
+    <button type="button" className={button+' sm:ml-2'} onClick={()=>{importRevision.current++;setPhase('closed');setOwned(null);setPreview(false);setDuration(null);setConsent(false);setText('WEBVTT\n\n');setDescription('');setMessage('');}}>Close editor</button>
    </fieldset>
   </form>}
   {message&&<p role="status" className="break-words text-sm">{message}</p>}
