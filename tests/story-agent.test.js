@@ -7,6 +7,7 @@ import {
   storyRoute,
   cleanGeneratedText,
   cleanStoryDraftPayload,
+  storyTeamHistoryText,
 } from "../worker/agents/story.js";
 const uid = "11111111-1111-4111-8111-111111111111";
 const rid = "22222222-2222-4222-8222-222222222222";
@@ -137,6 +138,28 @@ test("hosted-model JSON artifact tails never reach generated copy (live 2026-12-
   // Stored payloads read back are cleaned too.
   assert.equal(cleanStoryDraftPayload(dirty).story, story);
   assert.equal(cleanGeneratedText("Clean copy stays."), "Clean copy stays.");
+});
+test("team-history text is readable copy, never raw JSON payload", () => {
+  const text = storyTeamHistoryText(suggestion);
+  assert.ok(!text.startsWith("{"), "history content must not be JSON");
+  assert.doesNotMatch(text, /"image_prompt"|"titles":|"story":/);
+  assert.match(text, /Suggested titles:\n• A\n• B/);
+  assert.match(text, /Suggested summaries:\n• A summary/);
+  assert.ok(text.includes(suggestion.story));
+  assert.match(text, /Suggested visual direction: A mission-specific image\.$/);
+  // Section and per-field payloads record their prose only.
+  assert.equal(storyTeamHistoryText({ section: "Updated wording." }), "Updated wording.");
+  assert.equal(
+    storyTeamHistoryText({ field: "title", text: "A Better Title" }),
+    "A Better Title",
+  );
+  // Artifact tails in a stored payload never reach history either.
+  const dirtyText = storyTeamHistoryText({
+    ...suggestion,
+    story: suggestion.story + "','image_prompt':'x'}HeaderCodeJunk",
+  });
+  assert.doesNotMatch(dirtyText, /HeaderCode/);
+  assert.ok(dirtyText.includes(suggestion.story));
 });
 test("untrusted campaign content is carried as data beneath fixed instructions", () => {
   const msgs = storyMessages(

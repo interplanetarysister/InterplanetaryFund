@@ -203,6 +203,39 @@ export function cleanStoryDraftPayload(payload) {
   return cleaned;
 }
 
+// Shared team-history text for a Story reply. History is read by the member
+// (Shared team history / Messaging) and by teammate agents as context, so
+// record readable copy — never JSON.stringify(payload), which rendered as
+// raw {"story":…,"image_prompt":…} in the member's history (live defect
+// 2026-12-13). Display surfaces also reshape pre-existing JSON rows
+// (apps/web/src/lib/teamHistoryContent.mjs mirrors this composition).
+export function storyTeamHistoryText(payload) {
+  const cleaned = cleanStoryDraftPayload(payload);
+  if (!cleaned || typeof cleaned !== "object" || Array.isArray(cleaned))
+    return typeof payload === "string" ? cleanGeneratedText(payload) : "";
+  const list = (value) =>
+    Array.isArray(value)
+      ? value.filter((x) => typeof x === "string" && x.trim())
+      : [];
+  const titles = list(cleaned.titles);
+  const summaries = list(cleaned.summaries);
+  const prose =
+    [cleaned.story, cleaned.section, cleaned.text].find(
+      (x) => typeof x === "string" && x.trim(),
+    ) || "";
+  const parts = [];
+  if (titles.length)
+    parts.push("Suggested titles:\n" + titles.map((t) => `• ${t}`).join("\n"));
+  if (summaries.length)
+    parts.push(
+      "Suggested summaries:\n" + summaries.map((s) => `• ${s}`).join("\n"),
+    );
+  if (prose) parts.push(prose);
+  if (typeof cleaned.image_prompt === "string" && cleaned.image_prompt.trim())
+    parts.push(`Suggested visual direction: ${cleaned.image_prompt}`);
+  return parts.join("\n\n");
+}
+
 export function storyOutput(raw, section = false, field = null) {
   const text = typeof raw === "string" ? raw : raw?.response;
   let value;
@@ -981,9 +1014,9 @@ export async function storyRoute(request, env, fetcher = fetch) {
       if (env.IFUND_TEAM_CONTEXT_ENABLED === "enabled" && claim.draft?.payload) {
         await appendTeamContext({
           env, jwt, eventKey: replyEventKey(request_id), agentId: "story",
-          // Use the exact persisted payload in both completion and replay paths.
-          // Do not truncate JSON or manufacture a different replay receipt.
-          content: JSON.stringify(claim.draft.payload),
+          // Use the exact persisted payload in both completion and replay
+          // paths, recorded as readable copy for member history.
+          content: storyTeamHistoryText(claim.draft.payload),
           campaignId: input.campaign_id, speaker: "agent", fetcher,
         });
       }
@@ -1121,7 +1154,7 @@ export async function storyRoute(request, env, fetcher = fetch) {
     if (env.IFUND_TEAM_CONTEXT_ENABLED === "enabled") {
       await appendTeamContext({
         env, jwt, eventKey: replyEventKey(request_id), agentId: "story",
-        content: JSON.stringify(draft?.payload ?? suggestion),
+        content: storyTeamHistoryText(draft?.payload ?? suggestion),
         campaignId: input.campaign_id, speaker: "agent", fetcher,
       });
     }

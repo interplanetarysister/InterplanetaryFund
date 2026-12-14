@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { authClient } from "@/api/auth";
 import { loadTeamHistory, eraseTeamEvent, correctTeamStatement } from "@/api/teamContext";
+import { displayTeamHistoryContent } from "@/lib/teamHistoryContent.mjs";
 import { AGENT_IDENTITIES, AgentIdentityIcon } from "./AgentIdentityIcon";
 
 /** Member-only, read-only by default. No claim all agents have migrated yet. */
@@ -93,7 +94,7 @@ export default function TeamConversationHistory(){
           </strong>
           <time dateTime={item.recorded_at}>{new Date(item.recorded_at).toLocaleString()}</time>
         </div>
-        <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.content}</p>
+        <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.speaker==="agent"?displayTeamHistoryContent(item.content):item.content}</p>
         {item.speaker==="user" && <button type="button" disabled={Boolean(removing)||loadingMore} className="mt-2 mr-2 min-h-11 rounded-lg border border-border px-3 text-xs" onClick={()=>{setEditing(item.id);setCorrection(item.content);}}>Correct statement</button>}
                 <button type="button" className="mt-2 min-h-11 rounded-lg border border-border px-3 text-xs" disabled={Boolean(removing)||Boolean(editing)||loadingMore} onClick={()=>remove(item)}>Remove from team history</button>
         {editing===item.id&&<div className="mt-3 space-y-2">

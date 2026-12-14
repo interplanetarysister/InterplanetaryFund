@@ -1,0 +1,92 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  displayTeamHistoryContent,
+  structuredHistoryText,
+} from "../src/lib/teamHistoryContent.mjs";
+import { groupMemberAgentHistory } from "../src/lib/memberAgentHistory.mjs";
+
+// Pre-existing STORY rows were recorded as raw JSON payloads and rendered
+// verbatim in Shared team history (live defect 2026-12-13). The story field
+// can also still carry the hosted model's artifact tail.
+const rawStoryRow = JSON.stringify({
+  titles: ["A Pantry for Paws", "Helping Hands for Hungry Paws"],
+  summaries: ["Stock the shelter pantry.", "Nourishment for waiting pets."],
+  story:
+    "In our community, animals in need find refuge at our local shelter.\n\nTogether, we can bring hope to those waiting for a forever home.','image_prompt':'A heartwarming scene'}HeaderCodeCppMethodIntializedHere is the reformatted JSON",
+  image_prompt: "A warm shelter pantry at golden hour",
+});
+
+test("raw JSON STORY history entry renders as clean prose, not JSON", () => {
+  const shown = displayTeamHistoryContent(rawStoryRow);
+  assert.ok(!shown.includes('{"'), "no raw JSON object");
+  assert.ok(!shown.includes('"image_prompt"'), "no JSON field syntax");
+  assert.ok(!shown.includes("HeaderCode"), "artifact tail stripped");
+  assert.ok(!shown.includes("reformatted JSON"), "artifact tail stripped");
+  assert.match(shown, /Suggested titles:\n• A Pantry for Paws/);
+  assert.match(shown, /Suggested summaries:\n• Stock the shelter pantry\./);
+  assert.match(
+    shown,
+    /Together, we can bring hope to those waiting for a forever home\./,
+  );
+  assert.match(
+    shown,
+    /Suggested visual direction: A warm shelter pantry at golden hour$/,
+  );
+});
+
+test("section, field, and specialist-receipt payloads render as prose", () => {
+  assert.equal(
+    displayTeamHistoryContent(JSON.stringify({ section: "Rewritten section." })),
+    "Rewritten section.",
+  );
+  assert.equal(
+    displayTeamHistoryContent(
+      JSON.stringify({ field: "title", text: "A Better Title" }),
+    ),
+    "A Better Title",
+  );
+  assert.equal(
+    displayTeamHistoryContent(JSON.stringify({ summary: "Actual saved report" })),
+    "Actual saved report",
+  );
+});
+
+test("plain text and unrecognized JSON pass through unchanged", () => {
+  assert.equal(displayTeamHistoryContent("Build a small budget."), "Build a small budget.");
+  assert.equal(displayTeamHistoryContent('{"unrelated":true}'), '{"unrelated":true}');
+  assert.equal(displayTeamHistoryContent("{not json"), "{not json");
+  assert.equal(structuredHistoryText(null), null);
+  assert.equal(structuredHistoryText([1, 2]), null);
+});
+
+test("Messaging history reshapes agent JSON rows but not the member's words", () => {
+  const grouped = groupMemberAgentHistory([
+    {
+      event_key: "11111111-1111-4111-8111-111111111111",
+      speaker: "agent",
+      agent_id: "story",
+      content: rawStoryRow,
+      recorded_at: "2026-12-13T00:01:00Z",
+    },
+    {
+      event_key: "22222222-2222-4222-8222-222222222222",
+      speaker: "user",
+      agent_id: "story",
+      content: '{"story":"my own pasted json"}',
+      recorded_at: "2026-12-13T00:00:00Z",
+    },
+  ]);
+  assert.equal(grouped.story[0].text, '{"story":"my own pasted json"}');
+  assert.ok(!grouped.story[1].text.includes('{"'));
+  assert.match(grouped.story[1].text, /forever home\./);
+});
+
+test("Shared team history surface uses the display shaping for agent entries", () => {
+  const ui = readFileSync(
+    new URL("../src/components/agents/TeamConversationHistory.jsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(ui, /displayTeamHistoryContent\(item\.content\)/);
+});

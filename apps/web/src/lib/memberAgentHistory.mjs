@@ -1,5 +1,6 @@
 // Convert server-confirmed, same-owner iFund team records into per-agent chat histories.
 // The canonical loadTeamHistory() adapter verifies authentication and owner scope.
+import { displayTeamHistoryContent } from "./teamHistoryContent.mjs";
 const AGENTS=new Set(["nexus","reach","story","orbit","polaris","forge","echo","pulse","link","discover"]);
 const ANALYSIS_PREFIX="Please analyze my situation and suggest specific, realistic next steps, potential risks, and ways to measure progress. My request: ";
 export function groupMemberAgentHistory(rows){
@@ -11,7 +12,10 @@ export function groupMemberAgentHistory(rows){
       || typeof row.content!=="string" || !row.content.trim()
       || typeof row.event_key!=="string") continue;
     const analysis=row.speaker==="user"&&row.content.startsWith(ANALYSIS_PREFIX);
-    const text=analysis?row.content.slice(ANALYSIS_PREFIX.length):row.content;
+    // Agent replies recorded as structured JSON (e.g. STORY drafts) render
+    // as clean prose; the member's own words are shown exactly as written.
+    const text=analysis?row.content.slice(ANALYSIS_PREFIX.length)
+      :row.speaker==="agent"?displayTeamHistoryContent(row.content):row.content;
     const item={
       id:"saved:"+row.event_key, kind:row.speaker==="user"?"user":"answer",
       agent:row.agent_id,text,analysis,consultations:[],saved:true,
