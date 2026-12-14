@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { publicShareOrigin } from "@/lib/campaignShare";
 import { isNativeBundle, shareWithDevice } from "@/lib/nativeApi";
 import { Link } from "react-router-dom";
@@ -38,6 +38,7 @@ async function sharePost(post) {
 
 function SocialItem({ post, likes, onHidden, user, planetCount = 0, onPlanetCount }) {
   const id = nativePostId(post);
+  const descriptionId=useId();
   const externalUrl = safeExternalUrl(post.external_url);
   // Attached library media arrives as a same-origin public path; resolve
   // it against this origin and approve only that route as a direct source.
@@ -101,11 +102,11 @@ function SocialItem({ post, likes, onHidden, user, planetCount = 0, onPlanetCoun
       {post.posted_at && <time className="text-xs text-muted-foreground" dateTime={post.posted_at}>{new Date(post.posted_at).toLocaleDateString()}</time>}
     </div>
     {(post._featured || post._repeat) && <p className="text-xs font-semibold uppercase tracking-wide text-primary">{post._featured ? "Featured" : "Climbing"}</p>}
-    <p className="whitespace-pre-wrap break-words">{splitHashtags(post.body).map((segment, index) => segment.tag
+    <p id={descriptionId} className="whitespace-pre-wrap break-words">{splitHashtags(post.body).map((segment, index) => segment.tag
       ? <Link key={index} className="text-primary underline" to={`/social?tag=${encodeURIComponent(segment.tag)}`}>{segment.text}</Link>
       : <span key={index}>{segment.text}</span>)}</p>
     {video && <div className="mx-auto max-w-sm overflow-hidden rounded-xl" aria-label="Video shared with this post">
-      <ShortsVideo item={{ id: post.id, title: post.body?.slice(0, 160) || "Public video", video }} />
+      <ShortsVideo key={post.id+":"+video.src} descriptionId={descriptionId} item={{ id: "post-"+post.id, kind:"Community", title: post.body?.slice(0, 160) || "Public video", video }} />
     </div>}
     {mediaUrl && !mediaVideo && <Image src={mediaUrl} alt="Image shared with this post" loading="lazy"
       className="max-h-96 w-full rounded-xl object-contain" />}
