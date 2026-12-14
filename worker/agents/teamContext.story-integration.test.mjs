@@ -16,8 +16,12 @@ test('context is feature-gated and missing backend data fails closed',()=>{
  assert.doesNotMatch(adapter,/p_owner_id\s*:/);
 });
 
-test('completion and replay persist one canonical draft payload and never truncate structured JSON',()=>{
- assert.match(story,/content: JSON\.stringify\(claim\.draft\.payload\)/);
- assert.match(story,/content: JSON\.stringify\(draft\?\.payload \?\? suggestion\)/);
- assert.doesNotMatch(story,/JSON\.stringify\(claim\.draft\.payload\)\.slice\(/);
+test('completion and replay record readable history copy from the canonical draft payload, never raw JSON',()=>{
+ // Member history renders content verbatim, so both paths record the
+ // composed prose (storyTeamHistoryText) of the same persisted payload —
+ // JSON.stringify(payload) showed as raw {"story":…} in Shared team
+ // history (live defect 2026-12-13).
+ assert.match(story,/content: storyTeamHistoryText\(claim\.draft\.payload\)/);
+ assert.match(story,/content: storyTeamHistoryText\(draft\?\.payload \?\? suggestion\)/);
+ assert.doesNotMatch(story,/content: JSON\.stringify\((?:claim\.draft\.payload|draft\?\.payload)/);
 });
