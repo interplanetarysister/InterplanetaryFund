@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { listPublicVideoCampaigns } from "@/api/publicData";
 import { listPublicPosts } from "@/lib/publicSocialFeed";
@@ -18,29 +18,47 @@ const loadPublicFeed = () => loadShortsFeed({
   },
 });
 
-export function ShortsVideo({ item }) {
-  const [loaded, setLoaded] = useState(false);
-  const [failed, setFailed] = useState(false);
-  return <div className="relative aspect-[9/16] max-h-[65dvh] w-full bg-slate-950">
-    {!loaded ? <div className="flex h-full min-h-72 flex-col items-center justify-center gap-4 px-6 text-center text-slate-100">
-      <p className="text-sm">Loading this clip connects your browser to {item.video.provider}. Nothing plays until you choose to load it.</p>
-      {failed && <p role="alert" className="text-sm text-amber-200">The video could not be loaded. Try again or open its original page.</p>}
-      <button type="button" onClick={() => { setFailed(false); setLoaded(true); }}
-        className="min-h-12 rounded-xl bg-cyan-400 px-5 py-3 font-semibold text-slate-950">
-        {failed ? "Retry" : "Load"} {item.video.provider} video
+export function ShortsVideo({ item, descriptionId }) {
+  const [phase, setPhase] = useState("idle");
+  const direct = item.video.type === "direct";
+  const loaded = phase === "loading" || phase === "ready";
+  useEffect(() => {
+    if (phase !== "loading" || !direct) return;
+    const timer = setTimeout(() => setPhase(current => current === "loading" ? "failed" : current), 20000);
+    return () => clearTimeout(timer);
+  }, [phase, direct]);
+  const fail = () => setPhase("failed");
+  return <div className="bg-slate-950">
+    <div className="flex flex-wrap items-center justify-center gap-2 px-3 py-3">
+      <button type="button" onClick={() => setPhase(loaded ? "idle" : "loading")}
+        aria-describedby={descriptionId}
+        className="min-h-12 max-w-full rounded-xl bg-cyan-400 px-4 py-2 text-center font-semibold text-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200">
+        {loaded ? "Close player" : `${phase === "failed" ? "Retry" : "Load"} ${direct ? item.video.provider : item.video.provider + " video"}`}
       </button>
-    </div> : item.video.type === "direct" ? <video src={item.video.src} controls playsInline muted preload="none"
-      aria-label={item.title} onError={() => { setFailed(true); setLoaded(false); }} className="h-full w-full object-contain" /> :
-      <iframe src={item.video.src} title={item.title + " — " + item.video.provider}
-        allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen
-        sandbox="allow-scripts allow-same-origin allow-presentation"
-        referrerPolicy="no-referrer" onError={() => { setFailed(true); setLoaded(false); }}
-        className="h-full w-full border-0" />}
+      {phase === "loading" && direct && <p role="status" className="text-sm text-slate-100">Loading video information…</p>}
+      {phase === "loading" && !direct && <p role="status" className="text-sm text-slate-100">Use the embedded player or open the original page.</p>}
+      {phase === "ready" && <p role="status" className="text-sm text-slate-100">Video information loaded. Use the player controls to play.</p>}
+      {phase === "failed" && <p role="alert" className="text-sm text-amber-200">Video unavailable. Retry or open the original page.</p>}
+    </div>
+    <div className="relative aspect-[9/16] max-h-[65dvh] w-full">
+      {!loaded ? <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center text-slate-100">
+        <p className="text-sm">{phase === "failed" ? "The video could not be loaded. Try again or open its original page." : `Loading this clip connects your browser to ${item.video.provider}. Nothing plays until you choose to load it.`}</p>
+      </div> : direct ? <video src={item.video.src} controls playsInline preload="metadata"
+        aria-label={item.title} aria-describedby={descriptionId} onLoadedMetadata={() => setPhase("ready")} onError={fail}
+        className="h-full w-full object-contain" /> :
+        <iframe src={item.video.src} title={item.title + " — " + item.video.provider}
+          aria-describedby={descriptionId}
+          allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen
+          sandbox="allow-scripts allow-same-origin allow-presentation"
+          referrerPolicy="no-referrer" onError={fail}
+          className="h-full w-full border-0" />}
+    </div>
   </div>;
 }
 
 export function ShortsCard({ item, index, count, onMove }) {
   const touch = useRef(null);
+  const descriptionId = useId();
   return <section aria-label="Swipeable video shorts" aria-roledescription="video carousel" tabIndex={0}
     onKeyDown={event => {
       if (event.target !== event.currentTarget) return;
@@ -56,11 +74,12 @@ export function ShortsCard({ item, index, count, onMove }) {
       if (Math.abs(dy) > 55 && Math.abs(dy) > Math.abs(dx)) onMove(dy > 0 ? 1 : -1);
     }}
     className="overflow-hidden rounded-3xl border border-cyan-400/25 bg-slate-950 text-slate-100 shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400">
-    <ShortsVideo key={item.id} item={item} />
+    <ShortsVideo key={item.id} item={item} descriptionId={descriptionId} />
     <div className="space-y-3 p-4">
       <p role="status" aria-atomic="true" className="text-xs font-semibold uppercase tracking-widest text-cyan-200">{item.kind} · {index + 1} of {count}</p>
       <h2 className="text-xl font-semibold">{item.title}</h2>
-      {item.description && <p className="break-words text-sm text-slate-200">{item.description}</p>}
+      <p id={descriptionId} className="break-words text-sm text-slate-200">{item.description || "No written description is available."}</p>
+      {item.video.type === "direct" && <p className="text-xs text-slate-300">Selectable captions are not supplied for this clip.</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => onMove(-1)} disabled={index <= 0}
           className="min-h-11 rounded-xl border border-slate-500 px-4 disabled:opacity-40">Previous</button>
@@ -90,7 +109,7 @@ export default function OrbitShorts({ loadFeed = loadPublicFeed }) {
   const item = feed.items[index];
   return <main className="mx-auto max-w-xl space-y-5 px-3 py-6 sm:px-5">
     <header className="space-y-2">
-      <h1 className="font-display text-3xl font-bold">Orbit Shorts</h1>
+      <h1 className="font-heading text-3xl font-bold">Orbit Shorts</h1>
       <p className="text-sm text-muted-foreground">Discover videos linked in published campaigns and public community posts.</p>
       <nav aria-label="Public discovery" className="flex flex-wrap items-center gap-4 text-sm text-primary underline">
         <Link className="inline-flex min-h-11 items-center" to="/discover">Campaign grid</Link>
