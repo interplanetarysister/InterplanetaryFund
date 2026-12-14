@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 const A='11111111-1111-4111-8111-111111111111';
 const I='33333333-3333-4333-8333-333333333333';
-const PLAN='P-8RG59105D5286480MNMBOKJA';
+const PLAN='P-6PL39489G7497582WNMPTOAQ';
 const mig=name=>readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8');
 const iso=ms=>new Date(ms).toISOString();
 const now=Date.now();
@@ -39,6 +39,7 @@ async function fixture(){
    values('${I}','${A}','basic','monthly',499,'USD','${PLAN}','IFUND-synthetic-A','I-SYNTHETIC0001','${iso(now-86400000)}');`);
   await db.exec(mig('20261116034738_ifund_atomic_subscription_accounting.sql'));
   await db.exec(mig('20261213020000_ifund_subscription_trial_entitlement.sql'));
+  await db.exec(mig('20261213170000_ifund_basic_monthly_plan_replacement.sql'));
   await db.exec(`update ifund_subscription_runtime.control set enabled=true,verified_merchant_id='MERCHANT12345'`);
   return db;
 }

@@ -19,46 +19,46 @@ const TOKEN="a".repeat(64);
 const TOKEN_HASH=createHash("sha256").update(TOKEN).digest("hex");
 const ORIGIN="https://interplanetaryfund.com";
 
-// Fee schedule: 2.99% + $0.49 (PayPal published U.S. standard commercial
-// rate, configured via env). fee(base) = round(base * 0.0299) + 49.
-const campaignOrder=(feeValue="0.82",breakdown=true)=>({id:ORDER,status:"COMPLETED",purchase_units:[{
-  reference_id:CAMPAIGN,custom_id:["ifund",CAMPAIGN,1000,100,82,"paypal"].join("|"),
-  amount:{currency_code:"USD",value:"11.82"},
+// Fee schedule: 2.89% + $0.29 (dashboard-evidenced 2026-12-13: $5.50 card
+// donation, $0.45 fee; configured via env). fee(base)=round(base*.0289)+29.
+const campaignOrder=(feeValue="0.61",breakdown=true)=>({id:ORDER,status:"COMPLETED",purchase_units:[{
+  reference_id:CAMPAIGN,custom_id:["ifund",CAMPAIGN,1000,100,61,"paypal"].join("|"),
+  amount:{currency_code:"USD",value:"11.61"},
   payments:{captures:[{id:CAPTURE,status:"COMPLETED",
-    amount:{currency_code:"USD",value:"11.82"},create_time:new Date(Date.now()-10000).toISOString(),
-    ...(breakdown?{seller_receivable_breakdown:{gross_amount:{currency_code:"USD",value:"11.82"},
+    amount:{currency_code:"USD",value:"11.61"},create_time:new Date(Date.now()-10000).toISOString(),
+    ...(breakdown?{seller_receivable_breakdown:{gross_amount:{currency_code:"USD",value:"11.61"},
       paypal_fee:{currency_code:"USD",value:feeValue},
       net_amount:{currency_code:"USD",value:"11.00"}}}:{})}]}
 }]});
 const campaignIntent=()=>({campaign_id:CAMPAIGN,gift_cents:1000,
-  optional_support_cents:100,total_cents:1182,processing_fee_cents:82,computed_fee_cents:82,
+  optional_support_cents:100,total_cents:1161,processing_fee_cents:61,computed_fee_cents:61,
   environment:"live",status:"created",checkout_token_hash:TOKEN_HASH,
   payment_channel:"paypal",paypal_capture_id:null});
 const platformOrder=()=>({id:ORDER,status:"COMPLETED",purchase_units:[{
   reference_id:"ifund-platform-support",custom_id:CUSTOM_PLATFORM,
-  amount:{currency_code:"USD",value:"26.24"},
+  amount:{currency_code:"USD",value:"26.01"},
   payments:{captures:[{id:CAPTURE,status:"COMPLETED",
-    amount:{currency_code:"USD",value:"26.24"},create_time:new Date(Date.now()-10000).toISOString(),
-    seller_receivable_breakdown:{gross_amount:{currency_code:"USD",value:"26.24"},
-      paypal_fee:{currency_code:"USD",value:"1.24"},
+    amount:{currency_code:"USD",value:"26.01"},create_time:new Date(Date.now()-10000).toISOString(),
+    seller_receivable_breakdown:{gross_amount:{currency_code:"USD",value:"26.01"},
+      paypal_fee:{currency_code:"USD",value:"1.01"},
       net_amount:{currency_code:"USD",value:"25.00"}}}]}
 }]});
 const platformIntent=()=>({support_id:SUPPORT,custom_id:CUSTOM_PLATFORM,amount_cents:2500,
-  total_cents:2624,processing_fee_cents:124,computed_fee_cents:124,currency:"USD",environment:"live",status:"created",
+  total_cents:2601,processing_fee_cents:101,computed_fee_cents:101,currency:"USD",environment:"live",status:"created",
   checkout_token_hash:TOKEN_HASH,payment_channel:"paypal",paypal_capture_id:null});
-const premiumOrder=(amount="5.63")=>({id:ORDER,status:"COMPLETED",purchase_units:[{
+const premiumOrder=(amount="5.42")=>({id:ORDER,status:"COMPLETED",purchase_units:[{
   reference_id:"ifund-premium-one-time",custom_id:CUSTOM_PREMIUM,
   payee:{merchant_id:"MERCHANT12345"},
   amount:{currency_code:"USD",value:amount},
   payments:{captures:[{id:CAPTURE,status:"COMPLETED",
     amount:{currency_code:"USD",value:amount},create_time:new Date(Date.now()-10000).toISOString(),
     seller_receivable_breakdown:{gross_amount:{currency_code:"USD",value:amount},
-      paypal_fee:{currency_code:"USD",value:"0.64"},
+      paypal_fee:{currency_code:"USD",value:"0.43"},
       net_amount:{currency_code:"USD",value:"4.99"}}}]}
 }]});
 const premiumPurchase=()=>({id:PURCHASE,member_id:"77777777-7777-4777-8777-777777777777",
   status:"created",paypal_order_id:ORDER,custom_id:CUSTOM_PREMIUM,
-  amount_cents:499,processing_fee_cents:64,computed_fee_cents:64,currency:"USD",environment:"live"});
+  amount_cents:499,processing_fee_cents:43,computed_fee_cents:43,currency:"USD",environment:"live"});
 
 function harness(options={}) {
   const requests=[],writes=[];
@@ -108,27 +108,28 @@ function harness(options={}) {
   return {fn:name=>vm.runInContext(name,context),worker:context.__worker,requests,writes,state};
 }
 
-test("fee math matches the published 2.99% + $0.49 schedule in integer cents",()=>{
+test("fee math matches the evidenced 2.89% + $0.29 schedule in integer cents",()=>{
   const h=harness();
   const fee=h.fn("paypalFeeCents");
-  assert.equal(fee({},100),52,"$1.00 -> 52c (corroborated live receipt)");
-  assert.equal(fee({},1100),82,"$10 gift + $1 support -> 82c");
-  assert.equal(fee({},499),64,"Premium $4.99 -> 64c");
-  assert.equal(fee({},2500),124,"$25.00 -> 124c");
-  assert.equal(fee({},100000000),2990049,"$1,000,000 maximum stays exact");
-  assert.equal(fee({},333),59,"$3.33 rounds to the cent");
+  assert.equal(fee({},100),32,"$1.00 -> 32c");
+  assert.equal(fee({},550),45,"$5.50 -> 45c (dashboard sample 2026-11-25)");
+  assert.equal(fee({},1100),61,"$10 gift + $1 support -> 61c");
+  assert.equal(fee({},499),43,"Premium $4.99 -> 43c");
+  assert.equal(fee({},2500),101,"$25.00 -> 101c");
+  assert.equal(fee({},100000000),2890029,"$1,000,000 maximum stays exact");
+  assert.equal(fee({},333),39,"$3.33 rounds to the cent");
   const quote=h.fn("quote");
-  assert.equal(quote({},1000,100),1182);
-  assert.equal(quote({},100,0),152);
-  assert.equal(quote({},499,0),563);
+  assert.equal(quote({},1000,100),1161);
+  assert.equal(quote({},100,0),132);
+  assert.equal(quote({},499,0),542);
   // The cover is donor-chosen: absent it defaults to the full computed fee.
   assert.equal(quote({},1000,100,0),1100,"cover $0 -> gift + support only");
-  assert.equal(quote({},1000,100,41),1141,"partial cover (half of 82c)");
-  assert.equal(quote({},1000,100,82),1182,"full cover");
-  assert.throws(()=>quote({},1000,100,83),/invalid_processing_fee_cover/,"above the computed fee");
+  assert.equal(quote({},1000,100,30),1130,"partial cover");
+  assert.equal(quote({},1000,100,61),1161,"full cover");
+  assert.throws(()=>quote({},1000,100,62),/invalid_processing_fee_cover/,"above the computed fee");
   assert.throws(()=>quote({},1000,100,-1),/invalid_processing_fee_cover/,"negative cover");
   assert.throws(()=>quote({},1000,100,41.5),/invalid_processing_fee_cover/,"fractional cover");
-  assert.throws(()=>quote({},1000,100,"82"),/invalid_processing_fee_cover/,"string cover");
+  assert.throws(()=>quote({},1000,100,"61"),/invalid_processing_fee_cover/,"string cover");
 });
 
 test("fee schedule is env-configured and an invalid configuration fails closed",()=>{
@@ -155,7 +156,7 @@ test("config endpoint publishes the server fee schedule for checkout display",as
   assert.equal(response.status,200);
   const body=await response.json();
   assert.equal(body.client_id,"synthetic-client");
-  assert.deepEqual(body.processing_fee,{percent:2.99,fixed_cents:49});
+  assert.deepEqual(body.processing_fee,{percent:2.89,fixed_cents:29});
   const bad=await h.worker.fetch(new Request(ORIGIN+"/api/payments/config",{
     headers:{origin:ORIGIN}}),
     {IFUND_PAYMENTS_ENABLED:"true",IFUND_PAYPAL_MODE:"live",
@@ -169,30 +170,30 @@ test("campaign create carries the cover in the ledger intent, the PayPal order, 
   const h=harness();
   const request=new Request(ORIGIN+"/api/payments/create-order",{method:"POST",
     headers:{"content-type":"application/json"},
-    body:JSON.stringify({campaign_id:CAMPAIGN,gift_cents:1000,optional_support_cents:100,cover_tip_cents:82,
+    body:JSON.stringify({campaign_id:CAMPAIGN,gift_cents:1000,optional_support_cents:100,cover_tip_cents:61,
       payment_channel:"paypal",request_key:"donor-fee-test-0001",checkout_token:TOKEN})});
   const response=await h.fn("createOrder")(request,{});
   assert.equal(response.status,200);
   const body=await response.json();
-  assert.equal(body.amount_cents,1182);
-  assert.equal(body.fee_cents,82);
-  assert.equal(body.cover_tip_cents,82);
+  assert.equal(body.amount_cents,1161);
+  assert.equal(body.fee_cents,61);
+  assert.equal(body.cover_tip_cents,61);
   assert.equal(body.gift_cents,1000);
   assert.equal(body.optional_support_cents,100);
   assert.deepEqual(h.writes.map(x=>x.op),["begin","bind"]);
-  assert.equal(h.writes[0].payload.total_cents,1182);
-  assert.equal(h.writes[0].payload.processing_fee_cents,82);
-  assert.equal(h.writes[0].payload.computed_fee_cents,82);
+  assert.equal(h.writes[0].payload.total_cents,1161);
+  assert.equal(h.writes[0].payload.processing_fee_cents,61);
+  assert.equal(h.writes[0].payload.computed_fee_cents,61);
   const orderCall=h.requests.find(x=>x.method==="POST"&&x.path==="/v2/checkout/orders");
   assert.ok(orderCall);
   const unit=orderCall.body.purchase_units[0];
-  assert.equal(unit.custom_id,["ifund",CAMPAIGN,1000,100,82,"paypal"].join("|"));
-  assert.equal(unit.amount.value,"11.82");
-  assert.equal(unit.amount.breakdown.item_total.value,"11.82");
+  assert.equal(unit.custom_id,["ifund",CAMPAIGN,1000,100,61,"paypal"].join("|"));
+  assert.equal(unit.amount.value,"11.61");
+  assert.equal(unit.amount.breakdown.item_total.value,"11.61");
   assert.deepEqual(JSON.parse(JSON.stringify(unit.items.map(i=>[i.name,i.unit_amount.value]))),[
     ["IFund campaign gift","10.00"],
     ["Optional IFund support","1.00"],
-    ["PayPal fees & handling","0.82"],
+    ["PayPal fees & handling","0.61"],
   ]);
 });
 
@@ -205,11 +206,11 @@ test("campaign create without a cover defaults to the full computed fee",async()
   const response=await h.fn("createOrder")(request,{});
   assert.equal(response.status,200);
   const body=await response.json();
-  assert.equal(body.amount_cents,1182);
-  assert.equal(body.fee_cents,82);
-  assert.equal(body.cover_tip_cents,82);
-  assert.equal(h.writes[0].payload.processing_fee_cents,82);
-  assert.equal(h.writes[0].payload.computed_fee_cents,82);
+  assert.equal(body.amount_cents,1161);
+  assert.equal(body.fee_cents,61);
+  assert.equal(body.cover_tip_cents,61);
+  assert.equal(h.writes[0].payload.processing_fee_cents,61);
+  assert.equal(h.writes[0].payload.computed_fee_cents,61);
 });
 
 test("campaign create with a $0 cover charges gift + support only and omits the fee line",async()=>{
@@ -226,7 +227,7 @@ test("campaign create with a $0 cover charges gift + support only and omits the 
   assert.equal(body.cover_tip_cents,0);
   assert.equal(h.writes[0].payload.total_cents,1100);
   assert.equal(h.writes[0].payload.processing_fee_cents,0);
-  assert.equal(h.writes[0].payload.computed_fee_cents,82);
+  assert.equal(h.writes[0].payload.computed_fee_cents,61);
   const orderCall=h.requests.find(x=>x.method==="POST"&&x.path==="/v2/checkout/orders");
   const unit=orderCall.body.purchase_units[0];
   assert.equal(unit.custom_id,["ifund",CAMPAIGN,1000,100,0,"paypal"].join("|"));
@@ -241,28 +242,28 @@ test("campaign create with a partial cover charges gift + support + the chosen c
   const h=harness();
   const request=new Request(ORIGIN+"/api/payments/create-order",{method:"POST",
     headers:{"content-type":"application/json"},
-    body:JSON.stringify({campaign_id:CAMPAIGN,gift_cents:1000,optional_support_cents:100,cover_tip_cents:41,
+    body:JSON.stringify({campaign_id:CAMPAIGN,gift_cents:1000,optional_support_cents:100,cover_tip_cents:30,
       payment_channel:"paypal",request_key:"donor-fee-test-0005",checkout_token:TOKEN})});
   const response=await h.fn("createOrder")(request,{});
   assert.equal(response.status,200);
   const body=await response.json();
-  assert.equal(body.amount_cents,1141);
-  assert.equal(body.fee_cents,41);
-  assert.equal(body.cover_tip_cents,41);
-  assert.equal(h.writes[0].payload.processing_fee_cents,41);
-  assert.equal(h.writes[0].payload.computed_fee_cents,82);
+  assert.equal(body.amount_cents,1130);
+  assert.equal(body.fee_cents,30);
+  assert.equal(body.cover_tip_cents,30);
+  assert.equal(h.writes[0].payload.processing_fee_cents,30);
+  assert.equal(h.writes[0].payload.computed_fee_cents,61);
   const orderCall=h.requests.find(x=>x.method==="POST"&&x.path==="/v2/checkout/orders");
   const unit=orderCall.body.purchase_units[0];
-  assert.equal(unit.custom_id,["ifund",CAMPAIGN,1000,100,41,"paypal"].join("|"));
+  assert.equal(unit.custom_id,["ifund",CAMPAIGN,1000,100,30,"paypal"].join("|"));
   assert.deepEqual(JSON.parse(JSON.stringify(unit.items.map(i=>[i.name,i.unit_amount.value]))),[
     ["IFund campaign gift","10.00"],
     ["Optional IFund support","1.00"],
-    ["PayPal fees & handling","0.41"],
+    ["PayPal fees & handling","0.30"],
   ]);
 });
 
 test("campaign create rejects a cover above the computed fee, a negative cover, and a fractional cover",async()=>{
-  for(const cover of [83,-1,41.5,"82"]){
+  for(const cover of [62,-1,30.5,"61"]){
     const h=harness();
     const request=new Request(ORIGIN+"/api/payments/create-order",{method:"POST",
       headers:{"content-type":"application/json"},
@@ -280,21 +281,21 @@ test("campaign retry with the same request key returns the fee-inclusive order w
   const h=harness({begin:{ok:true,status:"created",order_id:ORDER}});
   const request=new Request(ORIGIN+"/api/payments/create-order",{method:"POST",
     headers:{"content-type":"application/json"},
-    body:JSON.stringify({campaign_id:CAMPAIGN,gift_cents:1000,optional_support_cents:100,cover_tip_cents:82,
+    body:JSON.stringify({campaign_id:CAMPAIGN,gift_cents:1000,optional_support_cents:100,cover_tip_cents:61,
       payment_channel:"paypal",request_key:"donor-fee-test-0001",checkout_token:TOKEN})});
   const response=await h.fn("createOrder")(request,{});
   assert.equal(response.status,200);
   const retryBody=await response.json();
-  assert.equal(retryBody.amount_cents,1182);
-  assert.equal(retryBody.fee_cents,82);
-  assert.equal(retryBody.cover_tip_cents,82);
+  assert.equal(retryBody.amount_cents,1161);
+  assert.equal(retryBody.fee_cents,61);
+  assert.equal(retryBody.cover_tip_cents,61);
   assert.equal(h.requests.length,0);
   assert.deepEqual(h.writes.map(x=>x.op),["begin"]);
 });
 
 test("campaign capture records the actual PayPal fee for reconciliation",async()=>{
-  // PayPal took 90c while the donor covered 82c (the full computed fee):
-  // the worker passes the actual fee to the ledger, which absorbs the 8c
+  // PayPal took 90c while the donor covered 61c (the full computed fee):
+  // the worker passes the actual fee to the ledger, which absorbs the 29c
   // estimate-vs-actual excess — the campaign still receives the full gift.
   const h=harness({order:campaignOrder("0.90")});
   const request=new Request(ORIGIN+"/api/payments/capture-order",{method:"POST",
@@ -305,12 +306,12 @@ test("campaign capture records the actual PayPal fee for reconciliation",async()
   assert.equal((await response.json()).status,"captured");
   const finalize=h.writes.find(x=>x.op==="finalize");
   assert.ok(finalize);
-  assert.equal(finalize.payload.captured_cents,1182);
+  assert.equal(finalize.payload.captured_cents,1161);
   assert.equal(finalize.payload.provider_fee_cents,90);
 });
 
 test("campaign capture without a provider fee breakdown records a null actual fee",async()=>{
-  const h=harness({order:campaignOrder("0.82",false)});
+  const h=harness({order:campaignOrder("0.61",false)});
   const request=new Request(ORIGIN+"/api/payments/capture-order",{method:"POST",
     headers:{"content-type":"application/json"},
     body:JSON.stringify({order_id:ORDER,checkout_token:TOKEN})});
@@ -334,25 +335,25 @@ test("platform support create carries the cover in the ledger intent, the PayPal
   const h=harness({order:platformOrder()});
   const request=new Request(ORIGIN+"/api/payments/platform-support/create-order",{method:"POST",
     headers:{"content-type":"application/json"},
-    body:JSON.stringify({amount_cents:2500,cover_tip_cents:124,payment_channel:"card",
+    body:JSON.stringify({amount_cents:2500,cover_tip_cents:101,payment_channel:"card",
       request_key:"donor-fee-platform-0001",checkout_token:TOKEN})});
   const response=await h.fn("createPlatformSupportOrder")(request,{});
   assert.equal(response.status,200);
   const body=await response.json();
-  assert.equal(body.amount_cents,2624);
-  assert.equal(body.fee_cents,124);
-  assert.equal(body.cover_tip_cents,124);
+  assert.equal(body.amount_cents,2601);
+  assert.equal(body.fee_cents,101);
+  assert.equal(body.cover_tip_cents,101);
   assert.equal(body.support_cents,2500);
-  assert.equal(h.writes[0].payload.total_cents,2624);
-  assert.equal(h.writes[0].payload.processing_fee_cents,124);
-  assert.equal(h.writes[0].payload.computed_fee_cents,124);
+  assert.equal(h.writes[0].payload.total_cents,2601);
+  assert.equal(h.writes[0].payload.processing_fee_cents,101);
+  assert.equal(h.writes[0].payload.computed_fee_cents,101);
   const orderCall=h.requests.find(x=>x.method==="POST"&&x.path==="/v2/checkout/orders");
   const unit=orderCall.body.purchase_units[0];
-  assert.equal(unit.amount.value,"26.24");
-  assert.equal(unit.amount.breakdown.item_total.value,"26.24");
+  assert.equal(unit.amount.value,"26.01");
+  assert.equal(unit.amount.breakdown.item_total.value,"26.01");
   assert.deepEqual(JSON.parse(JSON.stringify(unit.items.map(i=>[i.name,i.unit_amount.value]))),[
     ["IFund platform support","25.00"],
-    ["PayPal fees & handling","1.24"],
+    ["PayPal fees & handling","1.01"],
   ]);
 });
 
@@ -369,7 +370,7 @@ test("platform support create with a $0 cover charges the amount only and omits 
   assert.equal(body.fee_cents,0);
   assert.equal(body.cover_tip_cents,0);
   assert.equal(h.writes[0].payload.processing_fee_cents,0);
-  assert.equal(h.writes[0].payload.computed_fee_cents,124);
+  assert.equal(h.writes[0].payload.computed_fee_cents,101);
   const orderCall=h.requests.find(x=>x.method==="POST"&&x.path==="/v2/checkout/orders");
   const unit=orderCall.body.purchase_units[0];
   assert.equal(unit.amount.value,"25.00");
@@ -402,19 +403,19 @@ test("platform support capture verifies the fee-inclusive total and records the 
   assert.equal(response.status,200);
   assert.equal((await response.json()).status,"captured");
   const finalize=h.writes.find(x=>x.op==="platform_support_finalize");
-  assert.equal(finalize.payload.provider_fee_cents,124);
+  assert.equal(finalize.payload.provider_fee_cents,101);
 });
 
-test("premium capture verifies the fee-inclusive $5.63 receipt and rejects a price-only $4.99 order",async()=>{
-  // The member covered the full computed fee (64c); a $4.99 order is
+test("premium capture verifies the fee-inclusive $5.42 receipt and rejects a price-only $4.99 order",async()=>{
+  // The member covered the full computed fee (43c); a $4.99 order is
   // price-only and cannot activate Premium under this purchase.
-  const h=harness({order:premiumOrder("5.63")});
+  const h=harness({order:premiumOrder("5.42")});
   const proof=await h.fn("verifyPremiumOneTimeCapture")({},ORDER,premiumPurchase());
   assert.equal(proof.paypal_capture_id,CAPTURE);
-  assert.equal(proof.provider_fee_cents,64);
+  assert.equal(proof.provider_fee_cents,43);
   const priceOnly=harness({order:premiumOrder("4.99")});
   await assert.rejects(priceOnly.fn("verifyPremiumOneTimeCapture")({},ORDER,premiumPurchase()));
-  const noFee=harness({order:premiumOrder("5.63")});
+  const noFee=harness({order:premiumOrder("5.42")});
   const purchase=premiumPurchase();delete purchase.processing_fee_cents;
   await assert.rejects(noFee.fn("verifyPremiumOneTimeCapture")({},ORDER,purchase));
 });
@@ -428,24 +429,24 @@ const premiumCreateRequest=(cover)=>new Request(ORIGIN+"/api/payments/premium-on
 
 test("premium create carries the cover in the ledger intent, the PayPal order, and the response",async()=>{
   const h=harness();
-  const response=await h.fn("startPremiumOneTime")(premiumCreateRequest(64),PREMIUM_ENV);
+  const response=await h.fn("startPremiumOneTime")(premiumCreateRequest(43),PREMIUM_ENV);
   assert.equal(response.status,200);
   const body=await response.json();
-  assert.equal(body.amount_cents,563);
-  assert.equal(body.fee_cents,64);
-  assert.equal(body.cover_tip_cents,64);
+  assert.equal(body.amount_cents,542);
+  assert.equal(body.fee_cents,43);
+  assert.equal(body.cover_tip_cents,43);
   assert.equal(body.price_cents,499);
   const begin=h.writes.find(x=>x.op==="premium_one_time_begin");
   assert.ok(begin);
-  assert.equal(begin.payload.processing_fee_cents,64);
-  assert.equal(begin.payload.computed_fee_cents,64);
+  assert.equal(begin.payload.processing_fee_cents,43);
+  assert.equal(begin.payload.computed_fee_cents,43);
   const orderCall=h.requests.find(x=>x.method==="POST"&&x.path==="/v2/checkout/orders");
   assert.ok(orderCall);
   const unit=orderCall.body.purchase_units[0];
-  assert.equal(unit.amount.value,"5.63");
+  assert.equal(unit.amount.value,"5.42");
   assert.deepEqual(JSON.parse(JSON.stringify(unit.items.map(i=>[i.name,i.unit_amount.value]))),[
     ["Interplanetary Fund Premium — one month","4.99"],
-    ["PayPal fees & handling","0.64"],
+    ["PayPal fees & handling","0.43"],
   ]);
 });
 
@@ -459,7 +460,7 @@ test("premium create with a $0 cover charges $4.99 only and omits the fee line",
   assert.equal(body.cover_tip_cents,0);
   const begin=h.writes.find(x=>x.op==="premium_one_time_begin");
   assert.equal(begin.payload.processing_fee_cents,0);
-  assert.equal(begin.payload.computed_fee_cents,64);
+  assert.equal(begin.payload.computed_fee_cents,43);
   const orderCall=h.requests.find(x=>x.method==="POST"&&x.path==="/v2/checkout/orders");
   const unit=orderCall.body.purchase_units[0];
   assert.equal(unit.amount.value,"4.99");

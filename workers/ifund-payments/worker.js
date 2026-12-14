@@ -9,11 +9,14 @@ const EDGE_FUNCTION = "/functions/v1/ifund-payment-ledger";
 const SUBSCRIPTION_ID = /^I-[A-Z0-9]{10,30}$/;
 const PAYPAL_PLAN_ID = /^P-[A-Z0-9]{20,32}$/;
 const PAYPAL_EVENT_ID = /^WH-[A-Z0-9-]{8,90}$/;
-const BASIC_MONTHLY_PLAN = Object.freeze({tier:"basic",interval:"monthly",amount_cents:499,plan_id:"P-8RG59105D5286480MNMBOKJA"});
+const BASIC_MONTHLY_PLAN = Object.freeze({tier:"basic",interval:"monthly",amount_cents:499,plan_id:"P-6PL39489G7497582WNMPTOAQ"});
 // Owner decision 2026-11-28: Basic annual is $49.99/yr. The PayPal plan is
 // already created live ("Interplanetary Fund Basic Annual", status On) under
 // product "Interplanetary Fund Premium" (subscription-002). Never invent a
-// plan ID; the monthly plan above is untouched.
+// plan ID. Monthly replacement verified in the PayPal dashboard 2026-12-13:
+// setup fee $0.00, trial $0 1 day x1, then $4.99/mo unlimited, no tax, On,
+// Fixed pricing. The previous monthly plan carried a $0.49 setup fee and
+// stays On in PayPal with zero subscribers; nothing enrolls on it.
 const BASIC_ANNUAL_PLAN = Object.freeze({tier:"basic",interval:"annual",amount_cents:4999,plan_id:"P-77828359FT9590437NMFTFLI"});
 const BASIC_PLANS = [BASIC_MONTHLY_PLAN,BASIC_ANNUAL_PLAN];
 // Standalone platform support: one PayPal purchase unit, never a campaign
@@ -123,14 +126,19 @@ function providerItemId(resource) {
 // Donor-covers-fee (owner decision 2026-11-28; shape revised 2026-11-30):
 // covering the PayPal processing fee is OPTIONAL and donor-chosen, never
 // imposed. The dialogs offer a pre-selected "Cover the processing fee"
-// option at the computed fee (2.99% + $0.49, server-configured via
+// option at the computed fee (2.89% + $0.29 default, server-configured via
 // IFUND_PAYPAL_FEE_PCT / IFUND_PAYPAL_FEE_FIXED_CENTS, never hardcoded in
 // the frontend); the donor may lower it to $0 or any amount up to the
-// computed fee. Rate basis: PayPal's published U.S. standard commercial
-// rate, the only published schedule consistent with both corroborated live
-// receipts ($1.00 gross / $0.52 fee). The rate must be confirmed from the
-// PayPal dashboard before production enablement; it is env-configured, so
-// correcting it needs no code change. An invalid configuration fails closed:
+// computed fee. Rate basis (dashboard evidence 2026-12-13): a Nov 25 2026
+// Direct Card Payments (VISA) donation, gross $5.50, fee $0.45, net $5.05,
+// matches 2.89% + $0.29 exactly (round(550*0.0289)+29=45) and NOT the prior
+// provisional 2.99% + $0.49 (~$0.65). One card sample cannot settle every
+// payment type: PayPal-balance/Venmo/checkout-button donations may settle
+// on a higher schedule (earlier $1.00 receipts carried a $0.52 fee), so the
+// computed cover is an estimate and IFund absorbs any actual excess over
+// it (absorbed_fee_cents) rather than restating the donor's amount. The
+// rate stays env-configured, so correcting it needs no code change. An
+// invalid configuration fails closed:
 // no checkout starts.
 // The optional shape resolves the anti-surcharge conflict: PayPal's U.S.
 // User Agreement prohibits imposing a surcharge for accepting PayPal, and an
@@ -146,8 +154,8 @@ function providerItemId(resource) {
 // excess (actual above the computed fee), recorded as absorbed_fee_cents.
 // This PR is review-only and nothing here enables production by itself.
 function paypalFeeConfig(env) {
-  const percent=Number(env.IFUND_PAYPAL_FEE_PCT??"2.99");
-  const fixedCents=Number(env.IFUND_PAYPAL_FEE_FIXED_CENTS??"49");
+  const percent=Number(env.IFUND_PAYPAL_FEE_PCT??"2.89");
+  const fixedCents=Number(env.IFUND_PAYPAL_FEE_FIXED_CENTS??"29");
   if(!Number.isFinite(percent)||percent<=0||percent>100
     ||!Number.isSafeInteger(fixedCents)||fixedCents<0||fixedCents>10000)
     throw new Error("paypal_fee_config_invalid");

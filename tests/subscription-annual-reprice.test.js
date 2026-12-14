@@ -12,7 +12,7 @@ import { fixture, as } from "./fixtures/storyDatabase.js";
 import { applyMigrations } from "./helpers/pglite.js";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-const MONTHLY_ID = "P-8RG59105D5286480MNMBOKJA";
+const MONTHLY_ID = "P-6PL39489G7497582WNMPTOAQ";
 const ANNUAL_ID = "P-77828359FT9590437NMFTFLI";
 const STAGE = "supabase/migrations/20261128180000_ifund_basic_annual_4999_plan_staged.sql";
 const ENTITLEMENT = "supabase/migrations/20261128180100_ifund_basic_annual_premium_entitlement_sync.sql";
@@ -219,6 +219,7 @@ async function entitlementDb() {
     "supabase/migrations/20261116034738_ifund_atomic_subscription_accounting.sql",
     "supabase/migrations/20261122152000_ifund_atomic_premium_entitlement_sync.sql",
     ENTITLEMENT,
+    "supabase/migrations/20261213170000_ifund_basic_monthly_plan_replacement.sql",
   ]);
   await db.exec(`update ifund_subscription_runtime.control set enabled=true,verified_merchant_id='MERCHANT12345'`);
   return db;

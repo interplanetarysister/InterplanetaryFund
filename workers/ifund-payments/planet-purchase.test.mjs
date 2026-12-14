@@ -13,7 +13,7 @@ const time=()=>new Date(Date.now()-10000).toISOString();
 // 10 planets at $1 = $10.00 exactly; no fee cover is ever charged.
 const purchase=(changes={})=>({id:PURCHASE,member_id:MEMBER,status:"created",
   paypal_order_id:ORDER,paypal_capture_id:null,custom_id:CUSTOM,planets:10,
-  amount_cents:1000,processing_fee_cents:0,computed_fee_cents:79,total_cents:1000,
+  amount_cents:1000,processing_fee_cents:0,computed_fee_cents:58,total_cents:1000,
   currency:"USD",environment:"live",provider_merchant_id:"MERCHANT12345",...changes});
 const providerOrder=()=>({id:ORDER,status:"COMPLETED",purchase_units:[{
   reference_id:"ifund-planet-purchase",custom_id:CUSTOM,
@@ -24,7 +24,7 @@ const providerOrder=()=>({id:ORDER,status:"COMPLETED",purchase_units:[{
   payments:{captures:[{id:CAPTURE,status:"COMPLETED",
     amount:{currency_code:"USD",value:"10.00"},create_time:time(),
     seller_receivable_breakdown:{gross_amount:{currency_code:"USD",value:"10.00"},
-      paypal_fee:{currency_code:"USD",value:"0.79"}}}]}
+      paypal_fee:{currency_code:"USD",value:"0.58"}}}]}
 }]});
 const env=(changes={})=>({IFUND_PLANET_PURCHASE_ENABLED:"true",
   IFUND_PAYMENTS_ENABLED:"true",IFUND_PAYPAL_MODE:"live",
@@ -126,8 +126,8 @@ test("Create-order sends only the token hash, records the computed fee, and buil
   assert.equal(begin.payload.planets,10);
   assert.equal(begin.payload.processing_fee_cents,0);
   assert.equal(begin.payload.total_cents,1000);
-  // Computed fee (2.99% + $0.49 on $10.00) is recorded, never charged.
-  assert.equal(begin.payload.computed_fee_cents,79);
+  // Computed fee (2.89% + $0.29 on $10.00) is recorded, never charged.
+  assert.equal(begin.payload.computed_fee_cents,58);
   const create=h.requests.find(x=>x.method==="POST"&&x.path==="/v2/checkout/orders");
   assert.equal(create.requestId,"planet-purchase-"+PURCHASE);
   const unit=create.body.purchase_units[0];
@@ -156,7 +156,7 @@ test("Create-order reuses a bound order instead of creating a second PayPal orde
 test("Create-order rejects wrong packs, prices, totals and any fee cover before the ledger begin",async()=>{
   for(const changes of [{planets:7},{planets:0},{planets:"10"},{planets:10.5},
     {amount_cents:999},{amount_cents:1001},{total_cents:1079},
-    {cover_tip_cents:79},{processing_fee_cents:79},{currency:"EUR"},
+    {cover_tip_cents:58},{processing_fee_cents:58},{currency:"EUR"},
     {payment_channel:"venmo"}]){
     const h=harness();
     const result=await h.fn("startPlanetPurchase")(
@@ -175,13 +175,13 @@ test("Verified $10.00 receipt has immutable merchant, order, custom id, capture,
   assert.equal(proof.merchant_id,"MERCHANT12345");
   assert.equal(proof.custom_id,CUSTOM);
   assert.equal(proof.purchase_id,PURCHASE);
-  assert.equal(proof.provider_fee_cents,79);
+  assert.equal(proof.provider_fee_cents,58);
   assert.equal(h.requests.length,1);
   assert.equal(h.writes.length,0);
 });
 for(const [label,mutate] of [
   ["wrong merchant",o=>{o.purchase_units[0].payee.merchant_id="OTHER";}],
-  ["fee-inclusive amount",o=>{o.purchase_units[0].amount.value="10.79";o.purchase_units[0].payments.captures[0].amount.value="10.79";}],
+  ["fee-inclusive amount",o=>{o.purchase_units[0].amount.value="10.58";o.purchase_units[0].payments.captures[0].amount.value="10.58";}],
   ["wrong capture amount",o=>{o.purchase_units[0].payments.captures[0].amount.value="9.00";}],
   ["wrong custom identity",o=>{o.purchase_units[0].custom_id="OTHER";}],
   ["wrong reference",o=>{o.purchase_units[0].reference_id="ifund-premium-one-time";}],
@@ -189,7 +189,7 @@ for(const [label,mutate] of [
   ["unsettled order",o=>{o.status="APPROVED";}],
   ["multiple captures",o=>{o.purchase_units[0].payments.captures.push({...o.purchase_units[0].payments.captures[0]});}],
   ["wrong pack quantity",o=>{o.purchase_units[0].items[0].quantity="5";}],
-  ["fee line item",o=>{o.purchase_units[0].items.push({name:"fee",quantity:"1",category:"DIGITAL_GOODS",unit_amount:{currency_code:"USD",value:"0.79"}});}],
+  ["fee line item",o=>{o.purchase_units[0].items.push({name:"fee",quantity:"1",category:"DIGITAL_GOODS",unit_amount:{currency_code:"USD",value:"0.58"}});}],
   ["stale capture time",o=>{o.purchase_units[0].payments.captures[0].create_time=new Date(Date.now()-8*86400000).toISOString();}],
   ["future capture time",o=>{o.purchase_units[0].payments.captures[0].create_time=new Date(Date.now()+3600000).toISOString();}]
 ])test("Provider "+label+" cannot credit planets",async()=>{

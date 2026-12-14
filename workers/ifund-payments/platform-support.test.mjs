@@ -19,25 +19,25 @@ const ORIGIN="https://interplanetaryfund.com";
 
 const platformOrder=()=>({id:ORDER,status:"COMPLETED",purchase_units:[{
   reference_id:"ifund-platform-support",custom_id:CUSTOM,
-  amount:{currency_code:"USD",value:"26.24"},
+  amount:{currency_code:"USD",value:"26.01"},
   payments:{captures:[{id:CAPTURE,status:"COMPLETED",
-    amount:{currency_code:"USD",value:"26.24"},create_time:new Date(Date.now()-10000).toISOString(),
-    seller_receivable_breakdown:{gross_amount:{currency_code:"USD",value:"26.24"},
-      paypal_fee:{currency_code:"USD",value:"1.24"},
+    amount:{currency_code:"USD",value:"26.01"},create_time:new Date(Date.now()-10000).toISOString(),
+    seller_receivable_breakdown:{gross_amount:{currency_code:"USD",value:"26.01"},
+      paypal_fee:{currency_code:"USD",value:"1.01"},
       net_amount:{currency_code:"USD",value:"25.00"}}}]}
 }]});
 const campaignOrder=()=>({id:ORDER,status:"COMPLETED",purchase_units:[{
-  reference_id:CAMPAIGN,custom_id:["ifund",CAMPAIGN,2500,0,124,"paypal"].join("|"),
-  amount:{currency_code:"USD",value:"26.24"},
+  reference_id:CAMPAIGN,custom_id:["ifund",CAMPAIGN,2500,0,101,"paypal"].join("|"),
+  amount:{currency_code:"USD",value:"26.01"},
   payments:{captures:[{id:CAPTURE,status:"COMPLETED",
-    amount:{currency_code:"USD",value:"26.24"}}]}
+    amount:{currency_code:"USD",value:"26.01"}}]}
 }]});
 const intent=()=>({support_id:SUPPORT,custom_id:CUSTOM,amount_cents:2500,
-  total_cents:2624,processing_fee_cents:124,computed_fee_cents:124,
+  total_cents:2601,processing_fee_cents:101,computed_fee_cents:101,
   currency:"USD",environment:"live",status:"created",
   checkout_token_hash:TOKEN_HASH,payment_channel:"paypal",paypal_capture_id:null});
 const campaignIntent=()=>({campaign_id:CAMPAIGN,gift_cents:2500,
-  optional_support_cents:0,total_cents:2624,processing_fee_cents:124,computed_fee_cents:124,environment:"live",status:"created",
+  optional_support_cents:0,total_cents:2601,processing_fee_cents:101,computed_fee_cents:101,environment:"live",status:"created",
   checkout_token_hash:TOKEN_HASH,payment_channel:"paypal",paypal_capture_id:null});
 
 function harness(options={}) {
@@ -143,9 +143,9 @@ test("guest create succeeds without an Authorization header",async()=>{
   const body=await response.json();
   assert.equal(body.id,ORDER);
   assert.equal(body.support_id,SUPPORT);
-  assert.equal(body.amount_cents,2624);
-  assert.equal(body.fee_cents,124);
-  assert.equal(body.cover_tip_cents,124,"an absent cover defaults to the full computed fee");
+  assert.equal(body.amount_cents,2601);
+  assert.equal(body.fee_cents,101);
+  assert.equal(body.cover_tip_cents,101,"an absent cover defaults to the full computed fee");
   assert.equal(body.support_cents,2500);
   assert.equal(body.currency,"USD");
   assert.equal(body.checkout_token,TOKEN);
@@ -153,9 +153,9 @@ test("guest create succeeds without an Authorization header",async()=>{
   assert.deepEqual(h.writes.map(x=>x.op),["platform_support_begin","platform_support_bind"]);
   assert.equal(h.writes[0].payload.donor_access_token,null);
   assert.equal(h.writes[0].payload.amount_cents,2500);
-  assert.equal(h.writes[0].payload.total_cents,2624);
-  assert.equal(h.writes[0].payload.processing_fee_cents,124);
-  assert.equal(h.writes[0].payload.computed_fee_cents,124);
+  assert.equal(h.writes[0].payload.total_cents,2601);
+  assert.equal(h.writes[0].payload.processing_fee_cents,101);
+  assert.equal(h.writes[0].payload.computed_fee_cents,101);
   assert.equal(h.writes[0].payload.campaign_id,undefined);
   assert.equal(h.requests.length,1);
   assert.equal(h.requests[0].path,"/v2/checkout/orders");
@@ -172,7 +172,7 @@ test("create with a $0 cover charges the amount only and omits the fee line",asy
   assert.equal(body.fee_cents,0);
   assert.equal(body.cover_tip_cents,0);
   assert.equal(h.writes[0].payload.processing_fee_cents,0);
-  assert.equal(h.writes[0].payload.computed_fee_cents,124);
+  assert.equal(h.writes[0].payload.computed_fee_cents,101);
   const orderCall=h.requests.find(x=>x.method==="POST"&&x.path==="/v2/checkout/orders");
   assert.deepEqual(JSON.parse(JSON.stringify(orderCall.body.purchase_units[0].items.map(i=>[i.name,i.unit_amount.value]))),[
     ["IFund platform support","25.00"],
@@ -217,7 +217,7 @@ test("capture verifies the provider receipt before finalizing",async()=>{
   assert.equal(h.writes[1].payload.support_id,SUPPORT);
   assert.equal(h.writes[1].payload.paypal_capture_id,CAPTURE);
   assert.equal(h.writes[1].payload.custom_id,CUSTOM);
-  assert.equal(h.writes[1].payload.provider_fee_cents,124);
+  assert.equal(h.writes[1].payload.provider_fee_cents,101);
 });
 
 test("capture with a wrong checkout token is refused before any provider call",async()=>{

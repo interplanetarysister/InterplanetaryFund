@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
 const paid=read("../../../supabase/migrations/20261122150000_ifund_paid_monthly_50_content_credits.sql");
+const planSwap=read("../../../supabase/migrations/20261213170000_ifund_basic_monthly_plan_replacement.sql");
 const agents=read("../../../supabase/migrations/20261122151000_ifund_premium_agent_unlimited_and_image_budget.sql");
 const sync=read("../../../supabase/migrations/20261122152000_ifund_atomic_premium_entitlement_sync.sql");
 const worker=read("../../../worker/trialAiContent.js");
@@ -15,7 +16,7 @@ test("50 paid content credits are tied to verified, unreversed $4.99 live monthl
   assert.match(paid,/l\.entry_type='payment'/);
   assert.match(paid,/l\.amount_cents=499/);
   assert.match(paid,/l\.environment='live'/);
-  assert.match(paid,/P-8RG59105D5286480MNMBOKJA/);
+  assert.match(planSwap,/P-6PL39489G7497582WNMPTOAQ/);
   assert.match(paid,/provider_occurred_at\+interval '1 month'/);
   assert.match(paid,/r\.parent_provider_resource_id=l\.provider_resource_id/);
   assert.match(paid,/pg_catalog\.pg_advisory_xact_lock/);

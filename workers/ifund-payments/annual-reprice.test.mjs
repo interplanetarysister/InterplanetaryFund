@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('./worker.js',import.meta.url),'utf8');
-const MONTHLY_ID='P-8RG59105D5286480MNMBOKJA';
+const MONTHLY_ID='P-6PL39489G7497582WNMPTOAQ';
 const ANNUAL_ID='P-77828359FT9590437NMFTFLI';
 const plan=(overrides={})=>({id:MONTHLY_ID,status:'ACTIVE',product_id:'subscription-002',
   billing_cycles:[{tenure_type:'REGULAR',frequency:{interval_unit:'MONTH',interval_count:1},total_cycles:0,

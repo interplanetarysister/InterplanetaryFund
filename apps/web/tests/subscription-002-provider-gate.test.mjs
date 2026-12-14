@@ -10,7 +10,7 @@ const publicPlans=read("../src/pages/PublicSubscriptionPlans.jsx");
 const enrollment=read("../src/lib/subscriptionEnrollment.mjs");
 
 test("subscription-002 is the only mapped $4.99 Basic monthly payment candidate",()=>{
-  assert.match(worker,/plan_id:"P-8RG59105D5286480MNMBOKJA"/);
+  assert.match(worker,/plan_id:"P-6PL39489G7497582WNMPTOAQ"/);
   assert.match(worker,/amount_cents:499/);
   assert.match(worker,/exactBasicPlan\(plan\)/);
   assert.match(worker,/subscriptionReadiness\(env,\{write:true\}\)/);
