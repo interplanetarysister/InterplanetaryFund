@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { listPublicVideoCampaigns } from "@/api/publicData";
+import { authClient } from "@/api/auth";
+import { accessibilityIds, validateShortAccessibility, installCaptionTrack } from "@/lib/shortsAccessibility";
 import { listPublicPosts } from "@/lib/publicSocialFeed";
 import { createShortsFeedController, loadPublicVideoPosts, loadShortsFeed, moveShortIndex } from "@/lib/shortsFeed";
 import { publicMediaDirectSources } from "@/lib/videoLinks.js";
@@ -21,12 +23,51 @@ const loadPublicFeed = () => loadShortsFeed({
 export function ShortsVideo({ item, descriptionId }) {
   const [phase, setPhase] = useState("idle");
   const direct = item.video.type === "direct";
+  const videoRef = useRef(null);
+  const trackRef = useRef(null);
+  const extraDescriptionId = useId();
+  const [accessibility,setAccessibility] = useState({phase:"idle"});
+  const [captionsOn,setCaptionsOn] = useState(false);
+  const [captionState,setCaptionState] = useState("idle");
   const loaded = phase === "loading" || phase === "ready";
   useEffect(() => {
     if (phase !== "loading" || !direct) return;
     const timer = setTimeout(() => setPhase(current => current === "loading" ? "failed" : current), 20000);
     return () => clearTimeout(timer);
   }, [phase, direct]);
+  useEffect(()=>{
+    if (!loaded || !direct) {setAccessibility({phase:"idle"});return;}
+    const ids=accessibilityIds(item,window.location.origin);
+    if(!ids){setAccessibility({phase:"none"});return;}
+    let active=true;
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>{controller.abort();if(active)setAccessibility({phase:"unavailable"});active=false;},10000);
+    setAccessibility({phase:"loading"});
+    (async()=>{
+      try{
+        const {data,error}=await authClient().rpc("ifund_public_post_accessibility",ids).abortSignal(controller.signal);
+        if(error)throw error;
+        const metadata=validateShortAccessibility(data);
+        if(active)setAccessibility(metadata?{phase:"ready",metadata}:{phase:"none"});
+      }catch{if(active)setAccessibility({phase:"unavailable"});}
+      finally {clearTimeout(timeout);}
+    })();
+    return ()=>{active=false;clearTimeout(timeout);controller.abort();};
+  },[loaded,direct,item.id,item.video.src]);
+  useEffect(()=>{
+    if(phase!=="ready"||accessibility.phase!=="ready") {setCaptionState("idle");return;}
+    const video=videoRef.current;
+    let installed, syncMode;
+    try{
+      const previous=trackRef.current?.video===video?trackRef.current.track:null;
+      installed=installCaptionTrack(video,accessibility.metadata,globalThis.VTTCue,previous);
+      trackRef.current={video,track:installed.track};
+      syncMode=()=>setCaptionsOn(installed.track.mode==="showing");
+      video.textTracks?.addEventListener("change",syncMode);
+      setCaptionState("available");syncMode();
+    }catch{setCaptionState("unavailable");}
+    return ()=>{if(syncMode)video.textTracks?.removeEventListener("change",syncMode);installed?.dispose();};
+  },[phase,accessibility]);
   const fail = () => setPhase("failed");
   return <div className="bg-slate-950">
     <div className="flex flex-wrap items-center justify-center gap-2 px-3 py-3">
@@ -39,12 +80,19 @@ export function ShortsVideo({ item, descriptionId }) {
       {phase === "loading" && !direct && <p role="status" className="text-sm text-slate-100">Use the embedded player or open the original page.</p>}
       {phase === "ready" && <p role="status" className="text-sm text-slate-100">Video information loaded. Use the player controls to play.</p>}
       {phase === "failed" && <p role="alert" className="text-sm text-amber-200">Video unavailable. Retry or open the original page.</p>}
+      {captionState==="available" && <button type="button" aria-pressed={captionsOn} className="min-h-11 rounded-xl border border-slate-400 px-3 text-slate-100" onClick={()=>{
+        const track=trackRef.current?.track;if(!track)return;const next=track.mode!=="showing";track.mode=next?"showing":"hidden";setCaptionsOn(next);
+      }}>Captions</button>}
+      {direct && loaded && (accessibility.phase==="unavailable" || captionState==="unavailable") && <p role="status" className="text-sm text-slate-100">Selectable captions could not be loaded.</p>}
+      {direct && loaded && accessibility.phase==="loading" && <p role="status" className="text-sm text-slate-100">Checking caption availability…</p>}
+      {direct && loaded && accessibility.phase==="none" && <p className="text-sm text-slate-100">Selectable captions are not supplied for this clip.</p>}
+      {accessibility.phase==="ready" && <p id={extraDescriptionId} className="w-full break-words text-sm text-slate-100">Video description: {accessibility.metadata.description}</p>}
     </div>
     <div className="relative aspect-[9/16] max-h-[65dvh] w-full">
       {!loaded ? <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center text-slate-100">
         <p className="text-sm">{phase === "failed" ? "The video could not be loaded. Try again or open its original page." : `Loading this clip connects your browser to ${item.video.provider}. Nothing plays until you choose to load it.`}</p>
-      </div> : direct ? <video src={item.video.src} controls playsInline preload="metadata"
-        aria-label={item.title} aria-describedby={descriptionId} onLoadedMetadata={() => setPhase("ready")} onError={fail}
+      </div> : direct ? <video ref={videoRef} src={item.video.src} controls playsInline preload="metadata"
+        aria-label={item.title} aria-describedby={accessibility.phase==="ready"?descriptionId+" "+extraDescriptionId:descriptionId} onLoadedMetadata={() => setPhase("ready")} onError={fail}
         className="h-full w-full object-contain" /> :
         <iframe src={item.video.src} title={item.title + " — " + item.video.provider}
           aria-describedby={descriptionId}
@@ -74,12 +122,12 @@ export function ShortsCard({ item, index, count, onMove }) {
       if (Math.abs(dy) > 55 && Math.abs(dy) > Math.abs(dx)) onMove(dy > 0 ? 1 : -1);
     }}
     className="overflow-hidden rounded-3xl border border-cyan-400/25 bg-slate-950 text-slate-100 shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400">
-    <ShortsVideo key={item.id} item={item} descriptionId={descriptionId} />
+    <ShortsVideo key={item.id+":"+item.video.src} item={item} descriptionId={descriptionId} />
     <div className="space-y-3 p-4">
       <p role="status" aria-atomic="true" className="text-xs font-semibold uppercase tracking-widest text-cyan-200">{item.kind} · {index + 1} of {count}</p>
       <h2 className="text-xl font-semibold">{item.title}</h2>
       <p id={descriptionId} className="break-words text-sm text-slate-200">{item.description || "No written description is available."}</p>
-      {item.video.type === "direct" && <p className="text-xs text-slate-300">Selectable captions are not supplied for this clip.</p>}
+      {item.video.type === "direct" && <p className="text-xs text-slate-300">Caption availability is checked when you load this clip.</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => onMove(-1)} disabled={index <= 0}
           className="min-h-11 rounded-xl border border-slate-500 px-4 disabled:opacity-40">Previous</button>
