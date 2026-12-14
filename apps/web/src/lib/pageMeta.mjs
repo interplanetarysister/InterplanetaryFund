@@ -33,6 +33,11 @@ export const SAFE_REDIRECTS = Object.freeze({
   "/billing": "/subscriptions",
   "/stories": "/social?tab=stories",
   "/community-guidelines": "/community",
+  // Guessed/legacy URLs verified 404ing signed-out 2026-12-12: the
+  // canonical explore route is /discover, and the footer's "Help &
+  // Legal" link hrefs /help.
+  "/explore": "/discover",
+  "/help-and-legal": "/help",
 });
 
 // Merge an incoming legacy URL into its redirect destination: destination

@@ -147,25 +147,25 @@ export default function Discover() {
   // The Globe tab renders Atlas on its own data, so it must not wait on
   // Discover's campaign fetch. It renders before the loading/error returns
   // below; Atlas carries its own loading, signed-out and error states.
-  // Atlas has its own max-w-6xl <main> shell, so the header and tab bar sit
+  // Atlas renders a max-w-6xl <section> shell, so the header and tab bar sit
   // in a sibling container instead of nesting Atlas inside another padded
   // shell (which would double the page gutters on this tab).
   if (tab === "globe") {
     return (
-      <>
+      <main>
         <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-10">{header}{tabList}</div>
         <div role="tabpanel" id="discover-panel-globe" aria-labelledby="discover-tab-globe">
           <Atlas />
         </div>
-      </>
+      </main>
     );
   }
 
   if (error) {
-    return <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">{header}{tabList}<PageError message={error} onRetry={() => { setError(null); setCampaigns(null); setRefreshKey((k) => k + 1); }} /></div>;
+    return <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">{header}{tabList}<PageError message={error} onRetry={() => { setError(null); setCampaigns(null); setRefreshKey((k) => k + 1); }} /></main>;
   }
   if (!campaigns) {
-    return <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">{header}{tabList}<CampaignGridSkeleton count={6} /></div>;
+    return <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">{header}{tabList}<CampaignGridSkeleton count={6} /></main>;
   }
 
   // B6: search matches title/summary/story, the category label (e.g.
@@ -205,7 +205,7 @@ export default function Discover() {
   };
 
   return (
-    <PullToRefresh onRefresh={() => setRefreshKey((k) => k + 1)} className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+    <main><PullToRefresh onRefresh={() => setRefreshKey((k) => k + 1)} className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
       {/* Cosmic header (Sprint 2, 2026-11-25): Discover previously had no space
           hero and read as the only plain light page. The shared cosmic panel
           gives it the site's cosmic identity in both themes — dark cosmic in
@@ -284,6 +284,6 @@ export default function Discover() {
           </div>
         )}
       </div>
-    </PullToRefresh>
+    </PullToRefresh></main>
   );
 }

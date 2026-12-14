@@ -43,6 +43,17 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
 
   const selectedReady = ready?.providers?.[provider] === true;
   const selectedConnected = publishable.some((platform) => platform.id === provider);
+  // Auto-posting can only actually publish when posting is switched on, a
+  // publishable platform is connected, and that provider is ready (Meta
+  // posting approval + app credentials). The status copy below must not
+  // claim it is on or available until all three hold — the server reports
+  // each piece truthfully in the readiness payload.
+  const canAutoPost = ready?.enabled === true && publishable.length > 0 && selectedReady;
+  const autoPostBlocker = ready?.enabled !== true
+    ? "posting from iFund isn't switched on yet"
+    : publishable.length === 0
+      ? "no connected Facebook Page can post yet"
+      : "Facebook Pages posting isn't live yet (Meta posting approval and app credentials are still pending)";
 
   useEffect(() => {
     let active = true;
@@ -114,15 +125,20 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
     <p className="text-sm text-muted-foreground">
       Write a post and publish it to one of your connected Pages right now. Posting here publishes
       immediately — nothing is posted until you press Post now. Agent drafts appear in your review
-      queue for your approval, unless you are a Premium subscriber who turned on Auto-post in the
-      sharing preference above.
+      queue for your approval. Premium subscribers can turn on Auto-post in the sharing preference
+      above; it publishes on submit only once posting is switched on and a connected Facebook Page
+      is approved to post.
     </p>
     {user && ready?.member && <p className="text-sm text-muted-foreground">
-      Agent auto-posting: {ready.member.share_choices?.[provider] === "auto" && ready.member.subscription_eligible
-        ? "on (Premium) — agent drafts publish to your connected Page on submit."
-        : ready.member.subscription_eligible
-          ? "available with your subscription — turn it on in the sharing preference above."
-          : "Premium feature for paid subscribers. On a free account you review and post each draft yourself."}
+      Agent auto-posting: {!ready.member.subscription_eligible
+        ? "Premium feature for paid subscribers. On a free account you review and post each draft yourself."
+        : !canAutoPost
+          ? (ready.member.share_choices?.[provider] === "auto"
+            ? "your Auto-post preference is saved, but it is not active yet — " + autoPostBlocker + "; your drafts stay in your review queue meanwhile."
+            : "not active yet — " + autoPostBlocker + "; your drafts stay in your review queue meanwhile.")
+          : ready.member.share_choices?.[provider] === "auto"
+            ? "on (Premium) — agent drafts publish to your connected Page on submit."
+            : "available with your subscription — turn it on in the sharing preference above."}
     </p>}
     {!user && <p className="text-sm text-muted-foreground">
       <Link className="text-primary underline" to="/login?returnTo=%2Fconnections">Sign in to iFund</Link> to post from a connected account.

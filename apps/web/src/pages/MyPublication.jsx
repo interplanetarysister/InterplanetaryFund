@@ -96,9 +96,9 @@ export default function MyPublication() {
   if (checking) {
     return (
       <main className="ifund-public ifund-light-ink min-h-dvh px-5 py-12 text-white">
-        <p className="mx-auto max-w-3xl text-slate-300">
+        <h1 role="status" className="mx-auto max-w-3xl text-3xl font-semibold">
           Checking your account…
-        </p>
+        </h1>
       </main>
     );
   }

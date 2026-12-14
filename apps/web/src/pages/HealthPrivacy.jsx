@@ -24,14 +24,15 @@ const sections = [
     "We will assess requests under the applicable statutory time frames and explain any denial and appeal process. You may also pursue available remedies under applicable law. This notice can change prospectively; additional categories, recipients or purposes requiring fresh consent will not be silently added."
   ]}
 ];
-export default function HealthPrivacy() {
+export default function HealthPrivacy({ embedded = false }) {
+  const Wrapper = embedded ? "section" : "main";
   // Sprint 3: standalone legal page — own title (Layout's title effect does
   // not run outside <Layout />) and ifund-legal confines the sacred geometry
   // to side rails, off the body-text column. This page had no ifund-public
   // class, so it also gains the shared legal-page background treatment.
   useDocumentTitle("Health Privacy");
   return (
-    <main className="ifund-public ifund-legal min-h-screen bg-background px-4 py-8 text-foreground sm:py-12">
+    <Wrapper className="ifund-public ifund-legal min-h-screen bg-background px-4 py-8 text-foreground sm:py-12">
       <CosmicEventBackground event="starfield" />
       <article className="mx-auto max-w-3xl space-y-6">
         <Link to="/" className="text-sm font-semibold text-primary underline">Interplanetary Fund home</Link>
@@ -50,6 +51,6 @@ export default function HealthPrivacy() {
         </p>
       </article>
       <LegalFooter />
-    </main>
+    </Wrapper>
   );
 }

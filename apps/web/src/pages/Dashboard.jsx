@@ -45,7 +45,7 @@ export default function Dashboard() {
     try { const { error } = await authClient().auth.signOut(); if (error) throw error; navigate("/dashboard", { replace: true }); }
     catch { setAccount({ phase: "error", user: null, campaigns: [], error: "" }); }
   }
-  if (state === "loading") return <main role="status" className="mx-auto max-w-5xl p-8">Verifying your session…</main>;
+  if (state === "loading") return <main className="mx-auto max-w-5xl p-8"><h1 role="status" className="font-display text-3xl font-bold">Verifying your session…</h1></main>;
   if (state === "guest") return <main className="ifund-dashboard mx-auto max-w-5xl space-y-6 px-5 py-10 sm:px-8">
     <h1 className="font-display text-3xl font-bold">Welcome to IFund</h1>
     <p className="max-w-2xl text-muted-foreground">Browse freely. Sign up with email to create or publish. 2FA only at first withdrawal.</p>
@@ -53,7 +53,7 @@ export default function Dashboard() {
     <div className="flex flex-wrap gap-4"><Link className="min-h-12 rounded-xl bg-cyan-600 px-5 py-3 font-semibold text-white" to="/register?returnTo=%2Fwhat-if">Start a Mission with email</Link><Link to="/discover" className="min-h-12 rounded-xl border px-5 py-3 font-semibold">Explore campaigns</Link><Link to="/register" className="min-h-12 rounded-xl border px-5 py-3 font-semibold">Sign up with email</Link></div>
     <p className="text-sm"><Link to="/withdrawals" className="inline-flex min-h-11 items-center underline">Withdrawal identity verification</Link> is only needed before a payout can be requested.</p>
   </main>;
-  if (state === "error") return <main role="alert" className="mx-auto max-w-5xl p-8">Account services are unavailable. <Link className="inline-flex min-h-11 items-center underline" to="/login">Return to sign in</Link>.</main>;
+  if (state === "error") return <main role="alert" className="mx-auto max-w-5xl p-8"><h1 className="font-display text-3xl font-bold">Account services are unavailable.</h1><p className="mt-3"><Link className="inline-flex min-h-11 items-center underline" to="/login">Return to sign in</Link>.</p></main>;
   return <main className="ifund-dashboard mx-auto max-w-7xl space-y-7 px-4 py-6 sm:px-8 sm:py-9">
     <header className="ifund-dashboard-hero">
       <div className="relative z-10 max-w-2xl">

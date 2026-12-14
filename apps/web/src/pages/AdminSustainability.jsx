@@ -11,5 +11,5 @@ import PlanetaryImpact from "./PlanetaryImpact";
  * leaking through the public route (repo audit gap #17).
  */
 export default function AdminSustainability() {
-  return <PlanetaryImpact />;
+  return <PlanetaryImpact embedded />;
 }

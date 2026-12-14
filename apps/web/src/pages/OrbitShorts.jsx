@@ -125,7 +125,7 @@ export function ShortsCard({ item, index, count, onMove }) {
     <ShortsVideo key={item.id+":"+item.video.src} item={item} descriptionId={descriptionId} />
     <div className="space-y-3 p-4">
       <p role="status" aria-atomic="true" className="text-xs font-semibold uppercase tracking-widest text-cyan-200">{item.kind} · {index + 1} of {count}</p>
-      <h2 className="text-xl font-semibold">{item.title}</h2>
+      <h3 className="text-xl font-semibold">{item.title}</h3>
       <p id={descriptionId} className="break-words text-sm text-slate-200">{item.description || "No written description is available."}</p>
       {item.video.type === "direct" && <p className="text-xs text-slate-300">Caption availability is checked when you load this clip.</p>}
       <div className="flex flex-wrap gap-2">
@@ -155,9 +155,9 @@ export default function OrbitShorts({ loadFeed = loadPublicFeed }) {
     return () => { current.dispose(); if (controller.current === current) controller.current = null; };
   }, [loadFeed]);
   const item = feed.items[index];
-  return <main className="mx-auto max-w-xl space-y-5 px-3 py-6 sm:px-5">
+  return <section className="mx-auto max-w-xl space-y-5 px-3 py-6 sm:px-5">
     <header className="space-y-2">
-      <h1 className="font-heading text-3xl font-bold">Orbit Shorts</h1>
+      <h2 className="font-heading text-3xl font-bold">Orbit Shorts</h2>
       <p className="text-sm text-muted-foreground">Discover videos linked in published campaigns and public community posts.</p>
       <nav aria-label="Public discovery" className="flex flex-wrap items-center gap-4 text-sm text-primary underline">
         <Link className="inline-flex min-h-11 items-center" to="/discover">Campaign grid</Link>
@@ -170,7 +170,7 @@ export default function OrbitShorts({ loadFeed = loadPublicFeed }) {
     {feed.phase === "error" && <p role="alert" className="rounded-xl border border-destructive p-6">Public videos could not be loaded. Use Retry videos to try again.</p>}
     {feed.partial && <p role="status" className="rounded-xl border border-amber-400/40 p-4 text-sm">One public feed is unavailable. These clips come from the source that could be loaded.</p>}
     {feed.phase === "ready" && !item && <div role="status" className="rounded-2xl border border-dashed border-border p-6 text-center">
-      <h2 className="text-lg font-semibold">No Orbit Shorts yet</h2>
+      <h3 className="text-lg font-semibold">No Orbit Shorts yet</h3>
       <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">No supported public clips are available in the loaded feed. Shorts appear here when a published campaign or public community post includes a supported video — nothing is added automatically.</p>
       <div className="mt-5 flex flex-wrap justify-center gap-3">
         <Link to="/discover" className="inline-flex min-h-11 items-center rounded-xl bg-primary px-5 font-semibold text-primary-foreground">Explore campaigns</Link>
@@ -180,5 +180,5 @@ export default function OrbitShorts({ loadFeed = loadPublicFeed }) {
     {item && <ShortsCard item={item} index={index} count={feed.items.length}
       onMove={step => setIndex(current => moveShortIndex(current, step, feed.items.length))} />}
     <p className="text-xs leading-relaxed text-muted-foreground">Swipe up for next, down for previous. Focus the video card and use arrow keys, or use the Previous and Next buttons. Players load only after your choice; no clip starts automatically. A video link is not evidence of a donation or campaign outcome.</p>
-  </main>;
+  </section>;
 }

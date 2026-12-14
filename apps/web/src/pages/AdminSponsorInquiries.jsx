@@ -37,9 +37,9 @@ export default function AdminSponsorInquiries(){
   }catch(e){setError(e?.message||"Review could not be saved.");}
   finally{setBusy("");}
  }
- return <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
+ return <section className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
   <header><p className="text-xs font-semibold uppercase tracking-widest text-primary">Sponsor review</p>
-   <h1 className="mt-2 text-3xl font-bold">Sponsor inquiries</h1>
+   <h2 className="mt-2 text-3xl font-bold">Sponsor inquiries</h2>
    <p className="mt-2 text-sm text-muted-foreground">Review business proposals without granting approval or publishing offers. Sponsor identity, agreements, funding and provider-specific requirements have separate verification gates.</p>
   </header>
   <button type="button" onClick={load} disabled={!!busy} className="min-h-11 rounded-xl border border-border px-4">Reload inquiries</button>
@@ -49,7 +49,7 @@ export default function AdminSponsorInquiries(){
   {items.map(item=>{
    const draft=drafts[item.id]||{state:item.state,message:item.public_status_message||""};
    return <article key={item.id} className="space-y-3 rounded-2xl border border-border bg-card p-5">
-    <div className="flex flex-wrap items-start justify-between gap-3"><h2 className="font-bold">{item.organization_name}</h2><span className="text-xs uppercase text-muted-foreground">{item.state}</span></div>
+    <div className="flex flex-wrap items-start justify-between gap-3"><h3 className="font-bold">{item.organization_name}</h3><span className="text-xs uppercase text-muted-foreground">{item.state}</span></div>
     <a href={item.website} target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">{item.website}</a>
     <p className="whitespace-pre-wrap break-words text-sm">{item.proposal}</p>
     <p className="text-xs text-muted-foreground">Submitted {String(item.submitted_at).slice(0,10)}</p>
@@ -61,5 +61,5 @@ export default function AdminSponsorInquiries(){
     <button type="button" onClick={()=>review(item)} disabled={!!busy} className="min-h-11 rounded-xl bg-cyan-600 px-4 font-semibold text-white disabled:opacity-50">{busy===item.id?"Saving…":"Save review"}</button>
    </article>;
   })}
- </main>;
+ </section>;
 }

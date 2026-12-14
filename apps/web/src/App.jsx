@@ -333,6 +333,8 @@ function AppRoutes() {
       <Route path="/support/new" element={<MemberAccess><SupportTickets /></MemberAccess>} />
       <Route path="/legal" element={<LegalHub />} />
       <Route path="/community-guidelines" element={<LegacyRedirect to="/community" />} />
+      <Route path="/explore" element={<LegacyRedirect to="/discover" />} />
+      <Route path="/help-and-legal" element={<LegacyRedirect to="/help" />} />
       <Route path="/admin/*" element={<AdminLegacyRedirect />} />
 
     </Route>

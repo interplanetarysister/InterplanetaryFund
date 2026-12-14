@@ -138,7 +138,7 @@ export default function MissionWorkspace(){
   }catch(cause){setError(cause.message||"Task update failed.");}
   finally{setBusy("");}
  }
- if(phase==="loading"||session.status==="loading")return <main className="mx-auto max-w-5xl px-5 py-10" role="status">Opening your private Mission…</main>;
+ if(phase==="loading"||session.status==="loading")return <main className="mx-auto max-w-5xl px-5 py-10"><h1 role="status" className="font-display text-3xl font-bold">Opening your private Mission…</h1></main>;
  if(!ready)return <main className="mx-auto max-w-4xl space-y-4 px-5 py-10" role="alert">
   <h1 className="text-2xl font-semibold">Mission unavailable</h1><p>{error||"You don't have access to this Mission."}</p>
   <button type="button" className={button} onClick={()=>setRefresh(r=>r+1)}><RefreshCcw size={16}/> Try again</button>

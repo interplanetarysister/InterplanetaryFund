@@ -54,6 +54,17 @@ test("legacy founding-member links hand off to the canonical registration route"
   has(source, 'encodeURIComponent(returnTo)');
   has(source, '<Navigate to={"/register" + query} replace />');
   assert.doesNotMatch(source, /https?:\/\//, "the alias must not hard-code an external destination");
+  // Signed-in members already have an account: they must not be sent to the
+  // registration agreement. They go to the sanitized returnTo (dashboard by
+  // default), with a self-referential returnTo broken to avoid a loop, and a
+  // loading state so registration never flashes while the session resolves.
+  has(source, 'import { useAuthSession } from "@/hooks/useAuthSession"');
+  has(source, 'import { safeReturnTo } from "@/lib/safeReturnTo"');
+  has(source, 'if (status === "loading")');
+  has(source, 'if (status === "signed-in")');
+  has(source, "const destination = safeReturnTo(returnTo);");
+  has(source, 'destination.split(/[?#]/)[0] === "/founding-members"');
+  has(source, "<Navigate to={target} replace />");
   has(authPage, "safeReturnTo(", "the destination must be sanitized by the real auth page");
 });
 

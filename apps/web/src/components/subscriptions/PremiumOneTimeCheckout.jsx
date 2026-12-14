@@ -293,15 +293,21 @@ export default function PremiumOneTimeCheckout({method,activeSubscription=false}
   // is authoritative once known.
   const displayedFee=serverFee!==null?serverFee:coverCents;
   const displayedTotal=serverTotal??(displayedFee===null?null:499+displayedFee);
+  // Every amount-bearing label below must name the total actually approved
+  // (price + the member's fee cover, on by default), never the bare $4.99
+  // price: with the default cover the order is $5.42, and a "Pay $4.99"
+  // button would understate the charge. Until the fee schedule loads the
+  // total is unknown, so labels omit the amount instead of guessing.
+  const totalLabel=displayedTotal===null?null:"$"+(displayedTotal/100).toFixed(2);
   // Single-sheet checkout: card first (the default), then Google Pay, then
   // PayPal — no tab switching is required to pay by card. The method picker
   // default remains card via initialBillingChoice("card").
   return <div className="mt-4 space-y-3">
-    <p className="text-sm font-semibold">Pay by card · $4.99 USD once</p>
+    <p className="text-sm font-semibold">Pay by card · {totalLabel===null?"one month, no renewal":totalLabel+" USD once"}</p>
     <dl className="space-y-1 rounded-xl border border-border p-3 text-sm">
       <div className="flex justify-between gap-4"><dt>Premium — one month</dt><dd className="font-semibold tabular-nums">$4.99</dd></div>
       <div className="flex justify-between gap-4"><dt>PayPal fees &amp; handling</dt><dd className="font-semibold tabular-nums">{displayedFee===null?"Calculated at checkout":"$"+(displayedFee/100).toFixed(2)}</dd></div>
-      <div className="flex justify-between gap-4 border-t border-border pt-2 font-bold"><dt>Total you approve</dt><dd className="tabular-nums">{displayedTotal===null?"Calculated at checkout":"$"+(displayedTotal/100).toFixed(2)+" USD"}</dd></div>
+      <div className="flex justify-between gap-4 border-t border-border pt-2 font-bold"><dt>Total you approve</dt><dd className="tabular-nums">{totalLabel===null?"Calculated at checkout":totalLabel+" USD"}</dd></div>
     </dl>
     <label className="flex items-start gap-3 rounded-xl border border-border p-3 text-sm">
       <input type="checkbox" disabled={busy} className="mt-1 h-4 w-4 accent-cyan-600" checked={coverOn} onChange={e=>setCoverOn(e.target.checked)}/>
@@ -347,7 +353,7 @@ export default function PremiumOneTimeCheckout({method,activeSubscription=false}
         }
       }} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-cyan-600 px-3 font-semibold text-white disabled:opacity-50">
         {busy?<Loader2 className="h-4 w-4 animate-spin"/>:<CreditCard className="h-4 w-4"/>}
-        {busy?"Processing secure card payment…":"Pay $4.99 by card now"}
+        {busy?"Processing secure card payment…":totalLabel===null?"Pay by card now":"Pay "+totalLabel+" by card now"}
       </button>
       {!cardReady&&<p role="status" className="text-xs text-muted-foreground">
         {sdkReady
@@ -360,10 +366,10 @@ export default function PremiumOneTimeCheckout({method,activeSubscription=false}
       <p role="status" className="text-xs text-muted-foreground">Google Pay is not yet verified for one-time Premium purchases. No Google Pay charge can be started here. Use card checkout above or PayPal checkout below.</p>
     </section>
     <section aria-label="PayPal checkout" className="space-y-2">
-      <p className="text-sm font-semibold">Or pay with PayPal · $4.99 USD once</p>
+      <p className="text-sm font-semibold">Or pay with PayPal · {totalLabel===null?"one month, no renewal":totalLabel+" USD once"}</p>
       {!sdkReady&&<button type="button" disabled aria-disabled="true"
         className="min-h-11 w-full rounded-xl bg-cyan-600 px-3 font-semibold text-white opacity-50">
-        Continue with PayPal — pay $4.99 once
+        {totalLabel===null?"Continue with PayPal":"Continue with PayPal — pay "+totalLabel+" once"}
       </button>}
       <div ref={paypalHost} aria-label="One-time PayPal payment" className="min-h-11"/>
       {!sdkReady&&<p role="status" className="text-xs text-muted-foreground">

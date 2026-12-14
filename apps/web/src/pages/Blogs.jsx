@@ -40,9 +40,9 @@ export default function Blogs({ news = false }) {
     .sort((a, b) => b - a)[0] : undefined;
   const newsIsStale = Number.isFinite(latestNewsAt) && Date.now() - latestNewsAt > 30 * 24 * 60 * 60 * 1000;
 
-  return <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6">
+  return <section className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6">
     <header>
-      <h1 className="font-display text-3xl font-bold">{news ? "IFund Newscaster" : "IFund Stories & Blogs"}</h1>
+      <h2 className="font-display text-3xl font-bold">{news ? "IFund Newscaster" : "IFund Stories & Blogs"}</h2>
       <p className="mt-2 text-muted-foreground">{news ? "Official updates, newsletters, and announcements from Interplanetary Fund." : "Member stories, fundraising ideas, and the Interplanetary Fund Reporter."}</p>
       {news && !result.loading && (Number.isFinite(latestNewsAt)
         ? <p role="status" className="mt-2 text-sm text-muted-foreground">Latest official update: <time dateTime={new Date(latestNewsAt).toISOString()}>{new Date(latestNewsAt).toLocaleDateString()}</time>.{newsIsStale ? " No newer official update has been published since then — this page shows the most recent items, not breaking news." : ""}</p>
@@ -64,27 +64,27 @@ export default function Blogs({ news = false }) {
         entries={community} empty="No published member stories yet." />}
     </>}
     {news && result.publications?.status === "fulfilled" && <section aria-labelledby="publications-heading" className="space-y-3">
-      <h2 id="publications-heading" className="flex items-center gap-2 text-xl font-semibold"><Radio aria-hidden="true" /> Official publications</h2>
+      <h3 id="publications-heading" className="flex items-center gap-2 text-xl font-semibold"><Radio aria-hidden="true" /> Official publications</h3>
       {publications.length ? <div className="grid gap-4 sm:grid-cols-2">{publications.map(item =>
         <Link className="block rounded-2xl border border-border bg-card p-5 hover:border-primary" key={item.id} to={`/publications/${encodeURIComponent(item.id)}`}>
-          <h3 className="break-words text-lg font-semibold">{item.title}</h3>
+          <h4 className="break-words text-lg font-semibold">{item.title}</h4>
           {item.summary && <p className="mt-2 line-clamp-3 text-muted-foreground">{item.summary}</p>}
           {item.published_at && <time className="mt-3 block text-xs text-muted-foreground" dateTime={item.published_at}>{new Date(item.published_at).toLocaleDateString()}</time>}
         </Link>
       )}</div> : <p className="text-muted-foreground">No approved announcements or reports are available yet.</p>}
     </section>}
-  </div>;
+  </section>;
 }
 
 function StorySection({ title, icon: Icon, entries, empty }) {
   return <section className="space-y-3">
-    <h2 className="flex items-center gap-2 text-xl font-semibold"><Icon aria-hidden="true" /> {title}</h2>
+    <h3 className="flex items-center gap-2 text-xl font-semibold"><Icon aria-hidden="true" /> {title}</h3>
     {entries.length ? <div className="grid gap-4 sm:grid-cols-2">{entries.map(entry =>
       <article key={entry.id} className="rounded-2xl border border-border bg-card p-5">
         <Link to={`/blogs/${encodeURIComponent(entry.id)}`} className="block hover:text-primary">
         {entry.blog.cover_image_url && <Image src={entry.blog.cover_image_url} alt="" loading="lazy" className="mb-3 h-36 w-full rounded-xl object-cover" />}
         <p className="text-xs font-semibold uppercase text-primary">{entry.type === "newsletter" ? "Newsletter" : entry.blog.title}</p>
-        <h3 className="mt-2 break-words text-lg font-semibold">{entry.title}</h3>
+        <h4 className="mt-2 break-words text-lg font-semibold">{entry.title}</h4>
         {entry.summary && <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{entry.summary}</p>}
         {entry.published_at && <time className="mt-3 block text-xs text-muted-foreground" dateTime={entry.published_at}>{new Date(entry.published_at).toLocaleDateString()}</time>}
         </Link>

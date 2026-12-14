@@ -23,5 +23,6 @@ test("guide respects donors and avoids linking to unfinished Live functionality"
   assert.match(guide, /Avoid misleading urgency/);
   assert.match(guide, /Explore fundraisers/);
   assert.doesNotMatch(guide, /to="\/live"/);
-  assert.doesNotMatch(guide, /return <main className=/);
+  // The guide owns the page main landmark (Layout no longer provides one).
+  assert.match(guide, /return <main className=/);
 });

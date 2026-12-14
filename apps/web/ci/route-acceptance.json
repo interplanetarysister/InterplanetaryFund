@@ -1537,6 +1537,32 @@
       "page": 25,
       "disposition": "folded",
       "redirect_target": "/community"
+    },
+    {
+      "route": "/explore",
+      "role": "public",
+      "component": "LegacyRedirect",
+      "source_status": "not_verified",
+      "source_evidence": "",
+      "behavior_evidence": "",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 2,
+      "disposition": "folded",
+      "redirect_target": "/discover"
+    },
+    {
+      "route": "/help-and-legal",
+      "role": "public",
+      "component": "LegacyRedirect",
+      "source_status": "not_verified",
+      "source_evidence": "",
+      "behavior_evidence": "",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 11,
+      "disposition": "folded",
+      "redirect_target": "/help"
     }
   ],
   "target_pages": [

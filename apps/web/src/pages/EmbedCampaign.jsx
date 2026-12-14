@@ -21,8 +21,8 @@ export default function EmbedCampaign() {
     return () => { live = false; };
   }, [id]);
 
-  if (view.phase === "loading") return <main role="status" className="flex min-h-screen items-center justify-center bg-white text-stone-600">Loading campaign…</main>;
-  if (view.phase !== "ready") return <main className="flex min-h-screen flex-col items-center justify-center gap-3 bg-white p-6 text-stone-700"><p role={view.phase === "error" ? "alert" : undefined}>{view.phase === "missing" ? "Campaign unavailable." : "Unable to load this campaign."}</p><Link to="/discover" className="underline text-cyan-700">Browse campaigns</Link></main>;
+  if (view.phase === "loading") return <main role="status" className="flex min-h-screen items-center justify-center bg-white text-stone-600"><h1 className="text-base font-normal">Loading campaign…</h1></main>;
+  if (view.phase !== "ready") return <main className="flex min-h-screen flex-col items-center justify-center gap-3 bg-white p-6 text-stone-700"><h1 role={view.phase === "error" ? "alert" : undefined} className="text-base font-normal">{view.phase === "missing" ? "Campaign unavailable." : "Unable to load this campaign."}</h1><Link to="/discover" className="underline text-cyan-700">Browse campaigns</Link></main>;
   const campaign = view.campaign;
   const totals = verifiedFundingProgress(campaign);
   return <main className="mx-auto max-w-sm bg-transparent p-2">

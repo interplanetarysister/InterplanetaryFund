@@ -393,14 +393,15 @@ export default function CampaignWorkspace() {
 
   if (phase === "loading") {
     return <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-      <p role="status" className="flex items-center gap-2 text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading your campaign…
-      </p>
+      <h1 role="status" className="flex items-center gap-2 font-display text-3xl font-bold">
+        <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" /> Loading your campaign…
+      </h1>
     </main>;
   }
 
   if (phase === "error") {
     return <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+      <h1 className="font-display text-3xl font-bold">Campaign Workspace</h1>
       <PageError message={loadError} onRetry={load} />
       <p className="mt-6 text-center text-sm">
         <Link to="/campaigns" className="underline">Back to my campaigns</Link>

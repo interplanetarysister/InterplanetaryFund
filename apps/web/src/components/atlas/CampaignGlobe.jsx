@@ -101,7 +101,9 @@ export default function CampaignGlobe({ campaigns = [] }) {
         </div>
       </header>
       <div className="globe-layout">
-        <svg className="campaign-globe" viewBox="0 0 600 600" role="img" aria-label={`Rotatable illustrative globe. ${markers.length} opted-in campaign locations visible on this hemisphere.`}
+        {/* role="group", not "img": the pins inside are focusable buttons, and
+            an img role would make them presentational to assistive tech. */}
+        <svg className="campaign-globe" viewBox="0 0 600 600" role="group" aria-label={`Rotatable illustrative globe. ${markers.length} opted-in campaign locations visible on this hemisphere.`}
           onPointerDown={down} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop}>
           <defs>
             <radialGradient id="demo-globe-sea" cx="32%" cy="24%" r="82%">
@@ -110,15 +112,17 @@ export default function CampaignGlobe({ campaigns = [] }) {
             <clipPath id="demo-globe-clip"><circle cx="300" cy="300" r="251"/></clipPath>
             <filter id="globe-glow"><feGaussianBlur stdDeviation="10"/></filter>
           </defs>
+          <g aria-hidden="true">
           {Array.from({length:72},(_,i)=><circle key={"star"+i} cx={(i*137+29)%600} cy={(i*227+61)%600} r={i%7===0?1.3:0.65} fill="#d9f6ff" opacity={0.3+(i%5)*0.1}/>)}
           <circle cx="300" cy="300" r="259" fill="#5bdff1" opacity=".18" filter="url(#globe-glow)" />
           <circle cx="300" cy="300" r="251" fill="url(#demo-globe-sea)" stroke="#7bd9ee" strokeWidth="2" />
-          <g clipPath="url(#demo-globe-clip)" fill="none">
+          </g>
+          <g clipPath="url(#demo-globe-clip)" fill="none" aria-hidden="true">
             {grid.map((d, i) => <path key={"grid"+i} d={d} stroke="#7ac8e1" strokeOpacity=".18" strokeWidth=".8" />)}
             {landmarks.map((d, i) => <path key={"land"+i} d={d} stroke="#a8f5dd" strokeOpacity=".67" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />)}
           </g>
           {markers.map(({ campaign, point }) => (
-            <g className="globe-pin" key={campaign.id} tabIndex={0} role="button" aria-label={`Select public campaign: ${campaign.title}`}
+            <g className="globe-pin" key={campaign.id} tabIndex={0} role="button" aria-pressed={selectedId === campaign.id} aria-label={`Select public campaign: ${campaign.title}`}
               onClick={() => setSelectedId(campaign.id)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedId(campaign.id); } }}>
               <circle cx={point.x} cy={point.y} r="10" fill="#092942" stroke="#9ef9ff" strokeWidth="1.5"/>

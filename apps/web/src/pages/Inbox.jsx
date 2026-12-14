@@ -130,7 +130,7 @@ export default function Inbox() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10 space-y-6">
+    <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10 space-y-6">
       <header className="space-y-2">
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-blue-700 text-white">
@@ -261,6 +261,6 @@ export default function Inbox() {
       <p className="text-xs text-muted-foreground">
         This view currently includes owner-scoped inbox messages and notifications. Campaign donation details and admin approval actions remain disabled until their separate privacy and authorization paths are verified.
       </p>
-    </div>
+    </main>
   );
 }

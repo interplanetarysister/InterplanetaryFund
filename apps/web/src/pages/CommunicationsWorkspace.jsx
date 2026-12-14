@@ -87,10 +87,10 @@ export default function CommunicationsWorkspace() {
       setStatus("Automatic copy is unavailable. Select the text above to copy it manually.");
     }
   }
-  return <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-8">
+  return <section className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-8">
     <PublishingWorkflowNav current="draft" campaignId={campaignId}/>
     <header>
-      <h1 className="text-3xl font-bold">ECHO · Communications workspace</h1>
+      <h2 className="text-3xl font-bold">ECHO · Communications workspace</h2>
       <p className="mt-2 text-sm text-muted-foreground">Prepare a free, editable campaign message using your own campaign. This local template does not call an AI model or send email, direct messages, or social posts. The ECHO service below separately supports saved drafts, AI-assisted writing where authorized, and reviewed in-app updates.</p>
     </header>
     {state.phase==="loading"&&<p role="status" className="ifund-feedback-loading">Loading your campaigns…</p>}
@@ -122,7 +122,7 @@ export default function CommunicationsWorkspace() {
       }} />
       <EchoSavedTemplates message={message} onApply={setMessage}/>
       <section id="reviewed-delivery" className="ifund-workflow-section space-y-2" aria-label="Review and approve messaging">
-        <h2 className="text-lg font-semibold">Review & approvals</h2>
+        <h3 className="text-lg font-semibold">Review & approvals</h3>
         <p className="text-sm text-muted-foreground">Check recipients, platform permissions, and final wording before any supported in-app delivery. No external posting happens just by opening this section.</p>
       <EchoApprovedMessaging campaignId={campaignId}
         campaignStatus={state.campaigns.find(item=>item.id===campaignId)?.status||""}
@@ -135,9 +135,9 @@ export default function CommunicationsWorkspace() {
       <Link className="text-sm underline" to="/preferences">Review your own optional outreach preferences</Link>
     </section>}
     {state.phase==="ready" && <section aria-label="Connected saved-message service" className="space-y-3">
-      <h2 className="text-xl font-semibold">Saved messages and in-app delivery</h2>
+      <h3 className="text-xl font-semibold">Saved messages and in-app delivery</h3>
       <p className="text-sm text-muted-foreground">ECHO uses your verified account and campaign permissions. Drafts remain private until you review the exact text and eligible in-app recipients. If delivery is unavailable, drafts remain editable.</p>
       <SpecialistServiceWorkspace identity="echo" initialCampaignId={campaignId||requestedCampaign||null}/>
     </section>}
-  </main>;
+  </section>;
 }

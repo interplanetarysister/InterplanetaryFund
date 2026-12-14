@@ -20,7 +20,7 @@ test("admin financial screen displays unallocated merchant receipts separately",
   assert.match(ui, /rpc\("ifund_admin_paypal_merchant_receipts"\)/);
   assert.match(ui, /PayPal platform donations and merchant receipts/);
   assert.match(ui, /Neither group is included in campaign fundraising or owner withdrawals/);
-  assert.match(ui, /source_site === "unattributed" \? "Unverified"/);
+  assert.match(ui, /source_site === "unattributed" \? "Unverified origin"/);
   assert.match(ui, /sumVerifiedCounts\(state\.rows, "captured_payments"\)/);
   assert.match(ui, /sumVerifiedCents\(platform, "gross_cents"\)/);
   assert.match(ui, /sumVerifiedCents\(platform, "net_cents"\)/);

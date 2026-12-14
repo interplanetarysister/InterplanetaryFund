@@ -332,16 +332,16 @@ export default function SocialFeedPage({ community = false }) {
 
   // The video feed is a view of Social, not a separate top-level destination.
   // Keep the existing /shorts deep link working through its route redirect.
-  if (!community && tab === "shorts") return <div className="ifund-sacred-social mx-auto max-w-3xl space-y-5 px-4 py-8">
+  if (!community && tab === "shorts") return <main className="ifund-sacred-social mx-auto max-w-3xl space-y-5 px-4 py-8">
     <header><h1 className="font-display text-3xl font-bold">IFund Social Feed</h1>
       <p className="mt-2 text-muted-foreground">Community posts and campaign videos in one place.</p></header>
     {socialTabList}
     <div role="tabpanel" id="social-panel-shorts" aria-labelledby="social-tab-shorts">
       <OrbitShorts />
     </div>
-  </div>;
+  </main>;
 
-  return <div className="ifund-sacred-social mx-auto max-w-3xl space-y-6 px-4 py-8">
+  return <main className="ifund-sacred-social mx-auto max-w-3xl space-y-6 px-4 py-8">
     <header>
       <h1 className="font-display text-3xl font-bold">{community ? "IFund Community" : "IFund Social Feed"}</h1>
       <p className="mt-2 text-muted-foreground">Share updates and discover community conversations.</p>
@@ -453,5 +453,5 @@ export default function SocialFeedPage({ community = false }) {
       {!loading && !feedError && hasMore && <button type="button" className="min-h-11 rounded-xl border border-border px-4" onClick={() => load(posts.at(-1))}>Load older posts</button>}
     </section>
     </div>}
-  </div>;
+  </main>;
 }

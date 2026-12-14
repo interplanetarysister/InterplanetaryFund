@@ -48,7 +48,7 @@ export default function CreateCampaign() {
 
 function NewCampaign({ draftId = null }) {
   const session = useAuthSession();
-  if (session.status === "loading") return <main className="mx-auto max-w-3xl px-4 py-8" role="status">Opening your campaign editor…</main>;
+  if (session.status === "loading") return <main className="mx-auto max-w-3xl px-4 py-8"><h1 role="status" className="font-display text-3xl font-bold">Opening your campaign editor…</h1></main>;
   // Anonymous Supabase sessions are guests, not durable draft owners.
   // Keep their browser draft eligible for handoff after email verification.
   const ownerId = session.user?.is_anonymous === true || !session.user?.email_confirmed_at ? null : (session.user?.id || null);

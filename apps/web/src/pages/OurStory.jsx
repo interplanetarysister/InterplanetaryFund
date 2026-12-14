@@ -54,6 +54,7 @@ export default function OurStory() {
       <CosmicEventBackground event="nebula" />
       <MobileBottomNav user={isAuthenticated ? user : null} />
       <QuickActions user={isAuthenticated ? user : null} />
+      <main>
       {platformOnlyMode && (
         <div className="max-w-5xl mx-auto px-4 sm:px-8 pt-4">
           <PrelaunchNotice />
@@ -109,6 +110,7 @@ export default function OurStory() {
           <PayPalDonateButton label="Support Interplanetary Fund with PayPal" />
         </div>
       </article>
+      </main>
       <LegalFooter />
     </div>
   );

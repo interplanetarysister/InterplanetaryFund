@@ -106,7 +106,7 @@ export default function AdminFinance({ embedded = false }) {
       {superAdminStatus === "super-admin" && reconciliation && reconciliation.length>0 &&
         <section aria-label="ORBIT reconciliation exceptions" className="rounded-xl border border-amber-500/40 bg-card p-5 space-y-3">
           <h2 className="text-lg font-semibold">ORBIT · Reconciliation exceptions ({reconciliation.length})</h2>
-          <p className="text-sm text-muted-foreground">Read-only alerts. Missing origin or amount mismatches require provider evidence; this report does not allocate merchant receipts.</p>
+          <p className="text-sm text-muted-foreground">Read-only alerts. Origin alerts (originating site not independently verified) are separate from allocation status — a receipt can have a verified allocation and still have an unverified origin. Missing origin or amount mismatches require provider evidence; this report does not allocate merchant receipts.</p>
           <ul className="space-y-2">{reconciliation.map((r,i)=><li key={r.id+":"+i} className="rounded-lg border border-border p-3 text-sm">
             <strong className="font-mono">{r.id}</strong>
             <ul className="mt-1 list-disc pl-5">{r.issues.map(issue=><li key={issue}>{issue}</li>)}</ul>
@@ -141,7 +141,7 @@ export default function AdminFinance({ embedded = false }) {
               ["Overdue database jobs", "overdue_workflow_jobs"],
               ["Job events · last 24h", "recent_workflow_events"],
               ["Unresolved incident records", "unresolved_platform_incidents"],
-              ["Unattributed merchant receipts", "unattributed_merchant_receipts"],
+              ["Merchant receipts · unverified origin", "unattributed_merchant_receipts"],
               ["Active subscription plans", "active_subscription_plans"],
               ["Provider-verified plans", "provider_verified_subscription_plans"],
             ].map(([label,key]) => <div key={key} className="rounded-xl border border-border p-4">
@@ -184,12 +184,12 @@ export default function AdminFinance({ embedded = false }) {
         <DonutChart data={state.rows.filter(r=>Number.isSafeInteger(Number(r.raised_cents)) && Number(r.raised_cents)>0).map(r=>({
           name:r.campaign_title || "Campaign", value:Number(r.raised_cents), label:money(r.raised_cents),
         }))} title="Administrator verified campaign gift distribution" valueText={money(total)+" verified campaign gifts"}/>
-        <p className="text-xs text-muted-foreground">Only completed provider-verified captures are included; merchant platform support and unmatched receipts are not combined with campaign gifts.</p>
+        <p className="text-xs text-muted-foreground">Only completed provider-verified captures are included; merchant platform support and receipts without a verified allocation are not combined with campaign gifts.</p>
       </section>
-      <section className="rounded-2xl border border-border bg-card p-5 space-y-3" aria-label="Platform support and unmatched PayPal receipts">
-        <p className="text-xs text-muted-foreground">{unmatched.length} unmatched merchant receipt{unmatched.length === 1 ? "" : "s"} awaiting allocation review.</p>
+      <section className="rounded-2xl border border-border bg-card p-5 space-y-3" aria-label="Platform support and PayPal merchant receipts without a verified allocation">
+        <p className="text-xs text-muted-foreground">{unmatched.length} merchant receipt{unmatched.length === 1 ? "" : "s"} without a verified allocation awaiting allocation review.</p>
         <h2 className="text-lg font-semibold">PayPal platform donations and merchant receipts</h2>
-        <p className="text-sm text-muted-foreground">PayPal-confirmed gifts to IFund itself are platform support, not campaign gifts. Unmatched merchant payments remain separate. Neither group is included in campaign fundraising or owner withdrawals; the originating website is only displayed when verified.</p>
+        <p className="text-sm text-muted-foreground">PayPal-confirmed gifts to IFund itself are platform support, not campaign gifts. Merchant payments without a verified allocation remain separate. Neither group is included in campaign fundraising or owner withdrawals; the originating website is only displayed when verified.</p>
         <div className="grid gap-3 sm:grid-cols-3">
           <div><p className="text-xs text-muted-foreground">Verified platform donations</p><p className="text-xl font-semibold tabular-nums">{platform.length}</p></div>
           <div><p className="text-xs text-muted-foreground">Gross platform support</p><p className="text-xl font-semibold tabular-nums">{money(sumVerifiedCents(platform, "gross_cents"))}</p></div>
@@ -199,14 +199,14 @@ export default function AdminFinance({ embedded = false }) {
           <table className="min-w-full text-left text-sm"><thead><tr className="border-b border-border">
             <th className="py-3 pr-4">PayPal transaction</th><th className="py-3 pr-4">Allocation</th><th className="py-3 pr-4">Received</th><th className="py-3 pr-4">Gross</th><th className="py-3 pr-4">Processor fee</th><th className="py-3 pr-4">Net</th><th className="py-3">Origin</th>
           </tr></thead><tbody>{shown.map(r=><tr key={r.paypal_transaction_id} className="border-b border-border">
-            <td className="py-3 pr-4 font-mono text-xs">{r.paypal_transaction_id}</td><td className="py-3 pr-4">{r.allocation_status === "platform_support" ? "IFund platform donation" : "Unmatched merchant receipt"}</td>
+            <td className="py-3 pr-4 font-mono text-xs">{r.paypal_transaction_id}</td><td className="py-3 pr-4">{r.allocation_status === "platform_support" ? "IFund platform donation" : "No verified allocation"}</td>
             <td className="py-3 pr-4">{new Date(r.occurred_at).toLocaleString()}</td>
             <td className="py-3 pr-4 tabular-nums">{money(r.gross_cents)}</td>
             <td className="py-3 pr-4 tabular-nums">{money(r.processing_fee_cents)}</td>
             <td className="py-3 pr-4 tabular-nums">{money(r.net_cents)}</td>
-            <td className="py-3">{r.source_site === "unattributed" ? "Unverified" : r.source_site}</td>
+            <td className="py-3">{r.source_site === "unattributed" ? "Unverified origin" : r.source_site}</td>
           </tr>)}</tbody></table>
-          {shown.length===0&&<p className="py-4 text-sm text-muted-foreground">No provider-confirmed platform or unmatched merchant receipts found.</p>}
+          {shown.length===0&&<p className="py-4 text-sm text-muted-foreground">No provider-confirmed platform donations or merchant receipts without a verified allocation found.</p>}
         </div>
       </section>
       <section className="space-y-3 rounded-2xl border border-border bg-card p-5" aria-label="Verified campaign finance dashboard">

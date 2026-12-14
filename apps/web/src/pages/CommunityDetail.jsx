@@ -58,12 +58,15 @@ export default function CommunityDetail() {
 
   return <main className="mx-auto max-w-4xl space-y-5 px-4 py-8 sm:px-6">
     <Link to="/community" className="inline-flex min-h-11 items-center text-cyan-600 underline">Back to community groups</Link>
-    {phase === "loading" && <p role="status">Loading community…</p>}
+    {phase === "loading" && <h1 role="status" className="text-2xl font-bold">Loading community…</h1>}
     {phase === "not-found" && <section className="rounded-2xl border border-border bg-card p-6">
       <h1 className="text-2xl font-bold">Community unavailable</h1>
       <p className="mt-2 text-muted-foreground">This group was not found or has been archived. Private or unverified legacy groups are not made public.</p>
     </section>}
-    {phase === "error" && <p role="alert">{error}</p>}
+    {phase === "error" && <section className="rounded-2xl border border-border bg-card p-6">
+      <h1 className="text-2xl font-bold">Community unavailable</h1>
+      <p role="alert" className="mt-2 text-muted-foreground">{error}</p>
+    </section>}
     {phase === "ready" && <article className="space-y-5 rounded-2xl border border-border bg-card p-6">
       <header>
         <p className="text-xs font-semibold uppercase tracking-widest text-cyan-600">Interplanetary Fund community</p>

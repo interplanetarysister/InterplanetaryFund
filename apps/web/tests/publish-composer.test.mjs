@@ -31,6 +31,24 @@ test("the composer posts only when the member presses Post now", () => {
   assert.doesNotMatch(composer, /fetch\(/);
 });
 
+test("auto-posting status never claims on/available before posting can actually happen", () => {
+  // All three capability pieces must hold before any on/available claim:
+  // publish flag on, a publishable platform connected, provider ready.
+  assert.match(composer, /const canAutoPost = ready\?\.enabled === true && publishable\.length > 0 && selectedReady;/);
+  assert.match(composer, /const autoPostBlocker = ready\?\.enabled !== true/);
+  assert.match(composer, /publishable\.length === 0/);
+  // The not-active branch is checked before the on/available branches.
+  const status = composer.slice(composer.indexOf("Agent auto-posting:"));
+  assert.ok(status.indexOf("!canAutoPost") < status.indexOf("on (Premium)"));
+  assert.ok(status.indexOf("!canAutoPost") < status.indexOf("available with your subscription"));
+  assert.match(composer, /not active yet — " \+ autoPostBlocker/);
+  assert.match(composer, /your drafts stay in your review queue meanwhile/);
+  assert.match(composer, /your Auto-post preference is saved, but it is not active yet/);
+  // Intro copy is qualified the same way, not an unconditional promise.
+  assert.match(composer, /it publishes on submit only once posting is switched on and a connected Facebook Page\s+is approved to post/);
+  assert.doesNotMatch(composer, /unless you are a Premium subscriber who turned on Auto-post/);
+});
+
 test("the publish client is the single HTTP surface for the publish API", () => {
   assert.match(publishClient, /const result = await fetch\(path, \{/);
   assert.match(publishClient, /publishJson\("\/api\/publish\/readiness"\)/);

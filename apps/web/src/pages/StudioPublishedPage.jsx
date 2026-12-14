@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
+import LegalFooter from "@/components/LegalFooter";
 
 export default function StudioPublishedPage() {
   const { slug } = useParams();
@@ -24,7 +25,8 @@ export default function StudioPublishedPage() {
   if (loading) return <main className="studio-public-shell" role="status">Loading page…</main>;
   if (error || !page) return <main className="studio-public-shell"><h1>Page unavailable</h1><p>{error || "This page could not be found."}</p><Link to="/">Return to Interplanetary Fund</Link></main>;
   return (
-    <main className="studio-public-shell">
+    <div className="studio-public-shell">
+    <main>
       <CosmicEventBackground event="nebula" />
       <header className="studio-public-header"><Link to="/">Interplanetary Fund</Link><span>What if?</span></header>
       <article className="studio-public-page">
@@ -39,7 +41,8 @@ export default function StudioPublishedPage() {
           </section>
         ))}
       </article>
-      <footer className="studio-public-footer"><Link to="/terms">Terms</Link><Link to="/privacy">Privacy</Link><Link to="/">Interplanetary Fund</Link></footer>
     </main>
+    <LegalFooter />
+    </div>
   );
 }

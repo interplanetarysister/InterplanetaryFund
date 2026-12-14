@@ -134,7 +134,7 @@ export default function Profile() {
     <button type="button" className={action} onClick={load}>Retry</button>
   </div>;
 
-  return <div className="mx-auto max-w-3xl space-y-6 px-4 py-8">
+  return <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
     <header className="flex flex-wrap items-center justify-between gap-4">
       <h1 className="font-display text-3xl font-bold">My Profile</h1>
       <Link to={`/u/${profile.id}`} className={action}>View public profile</Link>
@@ -279,5 +279,5 @@ export default function Profile() {
       aria-labelledby="profile-tab-referrals" className="space-y-6">
       <ReferralRewards ownerId={profile.id} />
     </div>}
-  </div>;
+  </main>;
 }

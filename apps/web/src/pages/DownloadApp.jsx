@@ -84,7 +84,7 @@ export default function DownloadApp() {
   };
 
   return (
-    <section className="mx-auto max-w-2xl px-5 py-12 sm:py-20 text-foreground">
+    <main className="mx-auto max-w-2xl px-5 py-12 sm:py-20 text-foreground">
       <CosmicEventBackground event="meteor-shower" />
       <div className="flex justify-center mb-6"><BrandLogo size="lg" nameClassName="text-foreground" /></div>
       <h1 className="font-display text-center text-3xl sm:text-4xl font-bold">Download IFund</h1>
@@ -127,6 +127,6 @@ export default function DownloadApp() {
       <Link to="/" className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline">
         <ArrowLeft className="h-4 w-4" /> Back to homepage
       </Link>
-    </section>
+    </main>
   );
 }

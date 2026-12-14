@@ -288,7 +288,10 @@ export default function Layout() {
 
       <MobileBottomNav user={user} onNavigate={() => setOpen(false)} />
 
-      <main id="main-content" tabIndex={-1} data-page-scroll className="ifund-experience ifund-stage flex-1 min-h-0 w-full min-w-0 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-0 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-background text-foreground">
+      {/* Scroll container only: each routed page owns the single main
+          landmark, and LegalFooter below is its sibling so it renders as
+          the top-level contentinfo instead of nesting inside main. */}
+      <div id="main-content" tabIndex={-1} data-page-scroll className="ifund-experience ifund-stage flex-1 min-h-0 w-full min-w-0 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-0 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-background text-foreground">
         <CosmicEventBackground event={eventForPath(pathname)} />
         <div className="ifund-workspace-bar hidden md:flex sticky top-0 z-20 items-center justify-between gap-3 px-4 py-3 sm:px-7">
           <div className="flex items-center gap-3 min-w-0">
@@ -327,8 +330,8 @@ export default function Layout() {
         <QuickActions user={user} />
         <BackToTop />
         {!pathname.startsWith("/campaign/") && !pathname.startsWith("/campaigns/") && !pathname.startsWith("/workspace/campaign/") && <PlatformSupportHostedButton />}
-        <div><LegalFooter /></div>
-      </main>
+        <LegalFooter />
+      </div>
     </div>
   );
 }

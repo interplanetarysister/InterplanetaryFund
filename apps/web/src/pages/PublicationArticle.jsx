@@ -34,7 +34,7 @@ export default function PublicationArticle(){
  },[id]);
  usePageMeta(item ? articleMeta({ title: item.title, summary: item.summary, path: `/publications/${item.id || id}`, publishedAt: item.published_at }) : null);
  const pdf=approvedPdfUrl(item?.pdf_url);
- return <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
+ return <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
   <Link to="/social?tab=publications"
     className="inline-flex items-center gap-2 text-blue-800 underline font-semibold">
     <ArrowLeft aria-hidden="true" className="w-4 h-4"/>Back to publications
@@ -70,5 +70,5 @@ export default function PublicationArticle(){
       className="hidden sm:block mt-4 w-full h-[540px] rounded-lg border border-slate-300"/>
     </section>}
    </article>}
- </div>;
+ </main>;
 }

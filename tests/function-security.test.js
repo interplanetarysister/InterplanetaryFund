@@ -324,6 +324,48 @@ const MUTATING_DEFINER_FUNCTIONS = new Set([
   // is covered by the same test.
   "public.ifund_device_rate_limit",
   "public.ifund_create_auth_profile",
+  // Planets (migration 20261213010000, reviewed 2026-12-14): wallet/upvote/
+  // feature derive the caller from auth.uid(), require an active verified
+  // member (ifund_social_member_ok), validate amount/target/idempotency-key
+  // bounds, serialize per user with an advisory lock, check balance under
+  // FOR UPDATE, and write only the caller's own wallet/ledger rows (feature
+  // additionally requires owning the target). Planets are lifetime
+  // points/status only, never cash. credit_purchase is revoked from
+  // public/anon/authenticated and granted to service_role only (migration
+  // 20261214000000); provider_ref uniqueness makes crediting idempotent.
+  // tests/planets-db.test.js covers denial, idempotency and balance paths.
+  "public.ifund_planet_wallet",
+  "public.ifund_planet_upvote",
+  "public.ifund_planet_feature",
+  "public.ifund_planet_credit_purchase",
+  // Training control plane (migration 20261213220000, reviewed 2026-12-14):
+  // live definitions recorded verbatim; they mutate only ifund_training
+  // cycle/session/briefing state, validate payload shape/size, and grant no
+  // campaign, publication or financial authority. The sole caller is the
+  // ifund-weekly-agent-training edge function using the service role key;
+  // migration 20261214000000 revokes public/anon/authenticated and grants
+  // service_role only (the reconciliation file carried no grants at all).
+  "public.ifund_training_optimized_claim",
+  "public.ifund_training_optimized_finish",
+  "public.ifund_training_optimized_plan_claim",
+  "public.ifund_training_optimized_plan_finish",
+  "public.ifund_training_optimized_release",
+  "public.ifund_training_optimized_start",
+  "public.ifund_training_optimized_sync",
+  "public.ifund_training_peer_claim",
+  "public.ifund_training_peer_finish",
+  // Post accessibility metadata (migration 20261214010000, reviewed
+  // 2026-12-14 during queue integration): set derives the caller from
+  // auth.uid(), requires an allowed member with current terms and explicit
+  // publish consent, and writes only metadata for the caller's own visible
+  // video post with an exact media hash and bounded caption cues; remove
+  // deletes only the caller's own post metadata; clear is trigger-only
+  // (EXECUTE revoked from public/anon/authenticated, no grant) and deletes
+  // metadata when a post's media or author changes. No financial,
+  // cross-owner or publication authority beyond the owner's own metadata.
+  "public.ifund_set_post_accessibility",
+  "public.ifund_remove_post_accessibility",
+  "public.ifund_clear_changed_post_accessibility",
 ]);
 
 /** Every create [or replace] function header, with its body terminator. */

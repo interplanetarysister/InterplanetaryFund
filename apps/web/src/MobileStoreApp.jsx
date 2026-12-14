@@ -53,20 +53,20 @@ function Frame() {
         <Route path="/events/:id" element={<MobileStoreEvents/>}/>
         <Route path="/account" element={<MobileStoreAccount/>}/>
         <Route path="/dashboard" element={<Navigate to="/account" replace/>}/>
-        <Route path="/onboarding" element={<MemberOnboarding/>}/>
+        <Route path="/onboarding" element={<MemberOnboarding embedded/>}/>
         <Route path="/profile" element={<Navigate to="/account" replace/>}/>
         <Route path="/campaigns" element={<MobileMyCampaigns/>}/>
-        <Route path="/login" element={<AuthPage mode="login"/>}/>
-        <Route path="/register" element={<AuthPage mode="register"/>}/>
-        <Route path="/forgot-password" element={<AuthPage mode="forgot-password"/>}/>
-        <Route path="/reset-password" element={<ResetPassword/>}/>
+        <Route path="/login" element={<AuthPage mode="login" embedded/>}/>
+        <Route path="/register" element={<AuthPage mode="register" embedded/>}/>
+        <Route path="/forgot-password" element={<AuthPage mode="forgot-password" embedded/>}/>
+        <Route path="/reset-password" element={<ResetPassword embedded/>}/>
         <Route path="/delete-account" element={<MobileStoreDeleteAccount/>}/>
         <Route path="/support" element={<MobileStoreHelp/>}/>
         <Route path="/help" element={<MobileStoreHelp/>}/>
         <Route path="/contact" element={<MobileStoreHelp/>}/>
-        <Route path="/terms" element={<Terms/>}/>
-        <Route path="/privacy" element={<Privacy/>}/>
-        <Route path="/health-privacy" element={<HealthPrivacy/>}/>
+        <Route path="/terms" element={<Terms embedded/>}/>
+        <Route path="/privacy" element={<Privacy embedded/>}/>
+        <Route path="/health-privacy" element={<HealthPrivacy embedded/>}/>
         <Route path="*" element={<section className="space-y-4 py-12 text-center" role="status">
           <h1 className="text-2xl font-semibold">This page isn't included in the mobile app</h1>
           <p className="text-sm text-slate-300">Return to the supported, live mobile features.</p>

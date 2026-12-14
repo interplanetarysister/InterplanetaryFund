@@ -64,9 +64,9 @@ export default function CampaignStrategy() {
     : null;
   const passed = item ? CHECKS.filter(([key]) => item[key] === true).length : 0;
 
-  return <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
+  return <section className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
     <header className="space-y-2">
-      <h1 className="text-3xl font-bold">Strategy workspace</h1>
+      <h2 className="text-3xl font-bold">Strategy workspace</h2>
       <p className="text-sm text-muted-foreground">
         Owner-scoped campaign readiness and Goal Success Analysis, covering grants, earnings, sponsorships, practical help, and crowdfunding.
         Opportunities are planning avenues until independently verified; these checks do not guarantee donations, funding or publication.
@@ -91,7 +91,7 @@ export default function CampaignStrategy() {
         </ul>
         {item && <article key={item.campaign_id} id="campaign-detail" className="space-y-4 rounded-xl border border-border bg-card p-5">
           <div>
-            <h2 className="text-lg font-semibold">{item.campaign_title || "Untitled campaign"}</h2>
+            <h3 className="text-lg font-semibold">{item.campaign_title || "Untitled campaign"}</h3>
             <p className="mt-1 text-sm text-muted-foreground capitalize">Current status: {item.campaign_status || "unknown"}</p>
             <p className="mt-1 text-sm font-semibold">{passed} of {CHECKS.length} content checks met</p>
             <p className="mt-1 text-sm font-semibold">
@@ -110,7 +110,7 @@ export default function CampaignStrategy() {
           <AgentDocumentReferences campaignId={item.campaign_id}/>
           <GoalSuccessAnalysis campaign={item.campaign||item.ownerCampaign} />
           {item.editorial && [...item.editorial.findings, ...item.campaignWide.filter(f=>!item.editorial.findings.some(g=>g.id===f.id))].length>0 && <section className="space-y-3 rounded-xl border border-border p-3" aria-label="Contextual campaign writing guidance">
-            <h3 className="font-semibold">POLARIS · Writing improvements</h3>
+            <h4 className="font-semibold">POLARIS · Writing improvements</h4>
             <p className="text-xs text-muted-foreground">These recommendations come from this campaign's saved text. They never fabricate supporting facts or rewrite your story without approval.</p>
             <ul className="space-y-3">{[...item.editorial.findings, ...item.campaignWide.filter(f=>!item.editorial.findings.some(g=>g.id===f.id))].slice(0,6).map(finding=><li key={finding.id} className="rounded-lg bg-muted/40 p-3 text-sm">
               <p className="font-semibold">{finding.title}</p>
@@ -135,5 +135,5 @@ export default function CampaignStrategy() {
           </div>
         </article>}
       </div>)}
-  </main>;
+  </section>;
 }
