@@ -53,12 +53,13 @@ test("help articles state current 7% fee, held withdrawals, annual and trial", (
   const withdrawals = helpArticles.find(a => a.slug === "payment-holding-and-withdrawals");
   assert.match(withdrawals.answer, /Withdrawals are not yet enabled/);
   assert.match(withdrawals.answer, /held for their designated campaigns/);
-  assert.match(withdrawals.answer, /current 7% platform fee is deducted once at the campaign owner's authorized withdrawal/);
+  assert.match(withdrawals.answer, /platform fee is 7% of the amount withdrawn, deducted once at withdrawal/);
   assert.doesNotMatch(withdrawals.answer, /planned 7%/);
   const subs = helpArticles.find(a => a.slug === "subscriptions");
   assert.match(subs.answer, /24 hours/);
   assert.match(subs.answer, /no card and no setup fee/);
-  assert.match(subs.answer, /\$4\.99\/month or \$49\.99\/year/);
+  assert.match(subs.answer, /\$4\.99\/month/);
+  assert.match(subs.answer, /\$49\.99\/year/);
   assert.match(subs.answer, /cancel anytime/i);
   assert.doesNotMatch(subs.answer, /\bBasic\b/);
 });

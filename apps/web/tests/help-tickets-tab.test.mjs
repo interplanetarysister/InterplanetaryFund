@@ -142,7 +142,7 @@ test("?tab=tickets renders the tickets UI for a signed-in member and a sign-in p
 test("?q= filtering still works on the help tab and survives tab switches", () => {
   const page = read("src/pages/Help.jsx");
   // The filter state, search wiring and article matching are unchanged.
-  assert.match(page, /const filtered = useMemo\(\(\) => \{/);
+  assert.match(page, /searchHelpArticles\(helpArticles, query, category, publishedAnswers\)/);
   assert.match(page, /function updateFilter\(key, value\) \{/);
   assert.match(page, /onChange=\{\(event\) => updateFilter\("q", event\.target\.value\)\}/);
   assert.match(page, /\{query \|\| category \? "Matching articles" : "Help articles"\}/);
