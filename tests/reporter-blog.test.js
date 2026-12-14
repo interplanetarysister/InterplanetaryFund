@@ -7,6 +7,7 @@ const app = read("../src/App.jsx");
 const api = read("../src/lib/blogs.js");
 const migration = read("../supabase/migrations/20261030175218_ifund_blog_migration_foundation_20261030.sql");
 const ownerMigration = read("../supabase/migrations/20261214085600_ifund_reporter_admin_publisher_blog.sql");
+const grantMigration = read("../supabase/migrations/20261214090200_grant_reporter_author_entitlement_execute.sql");
 
 test("Reporter pages are routed by the active website entry point", () => {
   assert.match(app, /import Blogs from "\.\/pages\/Blogs"/);
@@ -40,6 +41,7 @@ test("verified mapped IFund admin may publish without paid entitlement", () => {
   assert.match(ownerMigration, /CREATE POLICY ifund_blog_entries_verified_owner_update/);
   assert.match(ownerMigration, /CREATE POLICY ifund_blog_entries_verified_owner_delete/);
   assert.match(ownerMigration, /GRANT INSERT, UPDATE, DELETE ON public\.ifund_blog_entries TO authenticated/);
+  assert.match(grantMigration, /GRANT EXECUTE ON FUNCTION public\.ifund_blog_author_entitled\(uuid\) TO authenticated/);
 });
 
 test("editing an imported Reporter entry preserves its original author attribution and metadata", () => {
