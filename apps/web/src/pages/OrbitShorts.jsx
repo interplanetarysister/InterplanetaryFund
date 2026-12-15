@@ -20,6 +20,18 @@ const loadPublicFeed = () => loadShortsFeed({
   },
 });
 
+export function ShortsCaptionStatus({loaded, accessibilityPhase, captionState, onRetry}) {
+  if (!loaded) return <p className="text-sm text-slate-100">Caption availability is checked when you load this clip.</p>;
+  const pending = accessibilityPhase === "idle" || accessibilityPhase === "loading";
+  const failed = accessibilityPhase === "unavailable" || captionState === "unavailable";
+  const message = pending ? "Checking caption availability…" : failed ? "Selectable captions could not be loaded. The video can still play." : accessibilityPhase === "none" ? "Selectable captions are not supplied for this clip." : captionState === "available" ? "Selectable captions are available." : "Preparing selectable captions…";
+  return <div className="flex w-full min-w-0 flex-wrap items-center justify-center gap-2">
+    <p role="status" className="min-w-0 break-words text-sm text-slate-100">{message}</p>
+    <button type="button" aria-disabled={pending} onClick={()=>{if(!pending)onRetry();}}
+      className="min-h-11 max-w-full whitespace-normal rounded-xl border border-slate-400 px-3 text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-200 aria-disabled:opacity-60">Check captions again</button>
+  </div>;
+}
+
 export function ShortsVideo({ item, descriptionId }) {
   const [phase, setPhase] = useState("idle");
   const direct = item.video.type === "direct";
@@ -29,6 +41,7 @@ export function ShortsVideo({ item, descriptionId }) {
   const [accessibility,setAccessibility] = useState({phase:"idle"});
   const [captionsOn,setCaptionsOn] = useState(false);
   const [captionState,setCaptionState] = useState("idle");
+  const [captionAttempt,setCaptionAttempt] = useState(0);
   const loaded = phase === "loading" || phase === "ready";
   useEffect(() => {
     if (phase !== "loading" || !direct) return;
@@ -53,7 +66,7 @@ export function ShortsVideo({ item, descriptionId }) {
       finally {clearTimeout(timeout);}
     })();
     return ()=>{active=false;clearTimeout(timeout);controller.abort();};
-  },[loaded,direct,item.id,item.video.src]);
+  },[loaded,direct,item.id,item.video.src,captionAttempt]);
   useEffect(()=>{
     if(phase!=="ready"||accessibility.phase!=="ready") {setCaptionState("idle");return;}
     const video=videoRef.current;
@@ -83,9 +96,9 @@ export function ShortsVideo({ item, descriptionId }) {
       {captionState==="available" && <button type="button" aria-pressed={captionsOn} className="min-h-11 rounded-xl border border-slate-400 px-3 text-slate-100" onClick={()=>{
         const track=trackRef.current?.track;if(!track)return;const next=track.mode!=="showing";track.mode=next?"showing":"hidden";setCaptionsOn(next);
       }}>Captions</button>}
-      {direct && loaded && (accessibility.phase==="unavailable" || captionState==="unavailable") && <p role="status" className="text-sm text-slate-100">Selectable captions could not be loaded.</p>}
-      {direct && loaded && accessibility.phase==="loading" && <p role="status" className="text-sm text-slate-100">Checking caption availability…</p>}
-      {direct && loaded && accessibility.phase==="none" && <p className="text-sm text-slate-100">Selectable captions are not supplied for this clip.</p>}
+      {direct && <ShortsCaptionStatus loaded={loaded} accessibilityPhase={accessibility.phase} captionState={captionState} onRetry={()=>{
+        setAccessibility({phase:"loading"});setCaptionState("idle");setCaptionAttempt(value=>value+1);
+      }}/>}
       {accessibility.phase==="ready" && <p id={extraDescriptionId} className="w-full break-words text-sm text-slate-100">Video description: {accessibility.metadata.description}</p>}
     </div>
     <div className="relative aspect-[9/16] max-h-[65dvh] w-full">
@@ -127,7 +140,6 @@ export function ShortsCard({ item, index, count, onMove }) {
       <p role="status" aria-atomic="true" className="text-xs font-semibold uppercase tracking-widest text-cyan-200">{item.kind} · {index + 1} of {count}</p>
       <h2 className="text-xl font-semibold">{item.title}</h2>
       <p id={descriptionId} className="break-words text-sm text-slate-200">{item.description || "No written description is available."}</p>
-      {item.video.type === "direct" && <p className="text-xs text-slate-300">Caption availability is checked when you load this clip.</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => onMove(-1)} disabled={index <= 0}
           className="min-h-11 rounded-xl border border-slate-500 px-4 disabled:opacity-40">Previous</button>

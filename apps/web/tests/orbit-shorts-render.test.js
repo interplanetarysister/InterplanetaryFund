@@ -51,3 +51,22 @@ test("direct media has a stable accessible load control and associated descripti
  const empty=render(createElement(components.ShortsCard,{item:{...direct,description:""},index:0,count:1,onMove(){}}));
  assert.match(empty,/No written description is available/);
 });
+
+test("caption status is singular, truthful and keyboard-retryable without reloading video",()=>{
+ const status=(loaded,accessibilityPhase,captionState)=>render(createElement(components.ShortsCaptionStatus,{loaded,accessibilityPhase,captionState,onRetry(){}}));
+ const initial=status(false,"idle","idle");
+ assert.match(initial,/Caption availability is checked/);
+ assert.doesNotMatch(initial,/Check captions again/);
+ const busy=status(true,"loading","idle");
+ assert.match(busy,/Checking caption availability/);
+ assert.match(busy,/aria-disabled="true"/);
+ const failed=status(true,"unavailable","idle");
+ assert.match(failed,/could not be loaded/);
+ assert.match(failed,/video can still play/);
+ assert.match(failed,/Check captions again/);
+ assert.match(failed,/aria-disabled="false"/);
+ assert.doesNotMatch(failed,/Caption availability is checked/);
+ assert.match(status(true,"none","idle"),/not supplied/);
+ assert.match(status(true,"ready","available"),/Selectable captions are available/);
+ assert.match(status(true,"ready","unavailable"),/could not be loaded/);
+});
