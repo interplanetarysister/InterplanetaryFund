@@ -1,6 +1,7 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import { fileURLToPath, URL } from "node:url";
+import { assertBuildBackendEnv } from "./buildBackendGuard.mjs";
 
 // Enforced for every production build: fail if JavaScript chunks import each
 // other in a cycle (kept from the original app, which hit a blank-site bug).
@@ -28,7 +29,14 @@ function blockCyclicProductionChunks() {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ command, mode }) => {
+  // A build without the publishable Supabase vars compiles publicData.js
+  // to `void 0` config and breaks every public data surface signed-out
+  // (2026-12-12, deployment c1cd1e65). Fail the build instead.
+  if (command === "build") {
+    assertBuildBackendEnv({ ...loadEnv(mode, process.cwd(), "VITE_"), ...process.env });
+  }
+  return {
   plugins: [react(), blockCyclicProductionChunks()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   build: {
@@ -43,4 +51,5 @@ export default defineConfig({
       },
     },
   },
+  };
 });
