@@ -106,10 +106,9 @@ test("B9 discuss signed-out keeps context and shareStory returnTo; news labels s
   assert.match(blogs, /not breaking news/);
 });
 
-test("B0 interim: public feed never sends p_tag, tag filter is client-side", () => {
+test("public feed sends normalized p_tag; tag filter is server-side", () => {
   const feed = src("lib/publicSocialFeed.js");
-  assert.doesNotMatch(feed, /p_tag:/);
+  assert.match(feed, /p_tag: normalizeTag\(tag\)/);
   assert.match(feed, /buildFeedArgs/);
-  assert.match(feed, /filterPostsByTag/);
   assert.match(feed, /20261202000000/);
 });

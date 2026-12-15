@@ -16,7 +16,7 @@ test("original published Stories paths are rendered, not placeholder routes", ()
   }
   // Sprint 8 (2026-11-25): /blogs folds into IFund Social as the Stories tab;
   // the path is still rendered, as a tab, not a placeholder route.
-  assert.ok(app.includes('path="/blogs" element={<Navigate to="/social?tab=stories" replace />}'),"/blogs");
+  assert.ok(app.includes('path="/blogs" element={<LegacyRedirect to="/social?tab=stories" />}'),"/blogs");
   assert.match(read("src/pages/Blogs.jsx"),/IFund Stories & Blogs/);
   assert.match(read("src/pages/BlogArticle.jsx"),/CampaignEmbeddedText/);
   assert.match(read("src/pages/PublicationArticle.jsx"),/finalized PDF/);

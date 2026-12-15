@@ -23,7 +23,7 @@ const input = {
 const copy = {
   titles: ["One", "Two", "Three", "Four", "Five"],
   summaries: ["First summary", "Second summary"],
-  story: "A truthful account of the community garden needs and organizer-provided plan. ".repeat(21).trim(),
+  story: "A truthful account of the community garden needs and organizer-provided plan. ".repeat(11).trim() + "\n\n" + "Supporters can follow updates here as the garden grows. ".repeat(11).trim(),
   image_prompt: "A symbolic community garden.",
 };
 const request = (body = input, overrides = {}) =>

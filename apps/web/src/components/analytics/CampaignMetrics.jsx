@@ -29,6 +29,17 @@ function usd(dollars) {
 export function DonutChart({ data, title, valueText }) {
   const host = useRef(null);
   const [unavailable, setUnavailable] = useState(false);
+  // The AG Charts canvas paints its own background/legend, so it must
+  // follow the class-driven theme explicitly or it stays a white slab
+  // inside the dark chart card.
+  const [dark, setDark] = useState(() =>
+    typeof document !== "undefined" && document.documentElement.classList.contains("dark"));
+  useEffect(() => {
+    const sync = () => setDark(document.documentElement.classList.contains("dark"));
+    sync();
+    window.addEventListener("ifund-theme-changed", sync);
+    return () => window.removeEventListener("ifund-theme-changed", sync);
+  }, []);
   const rows = useMemo(() => (data || []).filter(x => Number.isFinite(x.value) && x.value > 0), [data]);
   useEffect(() => {
     if (!rows.length) return;
@@ -37,16 +48,16 @@ export function DonutChart({ data, title, valueText }) {
       if (!active || !host.current) return;
       chart = api.create({
         container:host.current, height:260,
-        background:{fill:"#fff"},
+        background:{fill:dark ? "#131c30" : "#fff"},
         data:rows,
-        legend:{position:"bottom"},
+        legend:{position:"bottom", item:{label:{color:dark ? "#e2e8f0" : "#182638"}}},
         series:[{ type:"donut", angleKey:"value", legendItemKey:"name",
           calloutLabelKey:"name",calloutLabel:{enabled:false},innerRadiusRatio:.72 }]
       });
       setUnavailable(false);
     }).catch(() => {if(active)setUnavailable(true)});
     return () => { active = false; chart?.destroy(); };
-  }, [rows]);
+  }, [rows, dark]);
   return <div>
     <div ref={host} className="ifund-free-chart" role="img" aria-label={title + ": " + valueText} />
     {unavailable && <p role="status" className="text-xs text-muted-foreground">Chart illustration unavailable. Verified data remains listed below.</p>}

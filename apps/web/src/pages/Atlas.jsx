@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useEnumParam } from "@/hooks/useUrlState";
+import { useEnumParam, useSearchParamInput } from "@/hooks/useUrlState";
 import { campaignMatchesSearch } from "@/lib/urlState.mjs";
 import { categoryLabels } from "@/components/campaigns/CampaignCard";
 import { ArrowLeft, Compass, Globe2, MapPin, Search, ShieldCheck } from "lucide-react";
@@ -27,23 +27,21 @@ export default function Atlas() {
   const [scope] = useEnumParam({ param: "atlasScope", allowed: ["public", "mine"], fallback: defaultScope });
   const [publicCampaigns, setPublicCampaigns] = useState([]);
   const [ownerCampaigns, setOwnerCampaigns] = useState({ ownerId: null, rows: [] });
-  const [searchParams, setSearchParams] = useSearchParams();
-  const query = searchParams.get("atlasQ") || "";
-  const setQuery = (value) => {
-    const nextParams = new URLSearchParams(searchParams);
-    if (value) nextParams.set("atlasQ", value);
-    else nextParams.delete("atlasQ");
-    // Typing replaces the current entry instead of stacking per keystroke.
-    setSearchParams(nextParams, { replace: true });
-  };
+  const [, setSearchParams] = useSearchParams();
+  // Local state mirrored into ?atlasQ= (same rapid-typing fix as
+  // Discover/Help — see useSearchParamInput).
+  const [query, setQuery, syncQueryLocal] = useSearchParamInput("atlasQ");
   const [mapView, setMapView] = useEnumParam({ param: "atlasView", allowed: ["usa", "earth"], fallback: "usa" });
   // Switching scope clears the filter in the same history entry (two
   // sequential navigations would race and drop one change).
   const switchScope = (next) => {
-    const nextParams = new URLSearchParams(searchParams);
-    nextParams.set("atlasScope", next);
-    nextParams.delete("atlasQ");
-    setSearchParams(nextParams);
+    syncQueryLocal("");
+    setSearchParams((current) => {
+      const nextParams = new URLSearchParams(current);
+      nextParams.set("atlasScope", next);
+      nextParams.delete("atlasQ");
+      return nextParams;
+    });
   };
   const mapScopeKey = scope+":"+(scope==="mine" ? user?.id || "signed-out" : "public");
   const [status, setStatus] = useState("loading");

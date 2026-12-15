@@ -1,6 +1,49 @@
-import { useCallback, useEffect, useRef } from "react";
-import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router-dom";
 import { normalizeEnumParam } from "@/lib/urlState.mjs";
+import {
+  createSearchInputState, typeSearchInput, reconcileSearchParam,
+} from "@/lib/searchInputSync.mjs";
+
+// Search text lives in local state and mirrors into the URL (?q=) with a
+// replace per keystroke, so it survives reload/share/Back without
+// stacking history. The input must NOT read its value back from the URL:
+// router updates are async, and binding value to the param re-rendered
+// rapid typing from a stale param, eating characters (Discover
+// "Vader" -> "Vder", Help "donate" -> "doe", 2026-12-14 audit).
+// reconcileSearchParam ignores echoes of values this input wrote and
+// adopts genuinely external param changes (Back/Forward, shared link).
+// Returns [value, setValue, syncLocal]; syncLocal updates the input
+// without navigating, for callers that clear the param inside their own
+// single navigation (e.g. "clear search and filters").
+export function useSearchParamInput(param = "q") {
+  const [params, setParams] = useSearchParams();
+  const paramValue = params.get(param) || "";
+  const [state, setState] = useState(() => createSearchInputState(paramValue));
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  useEffect(() => {
+    const next = reconcileSearchParam(stateRef.current, paramValue);
+    if (next !== stateRef.current) setState(next);
+  }, [paramValue]);
+
+  const syncLocal = useCallback((value) => {
+    setState((current) => typeSearchInput(current, value));
+  }, []);
+
+  const setValue = useCallback((value) => {
+    syncLocal(value);
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value) next.set(param, value);
+      else next.delete(param);
+      return next;
+    }, { replace: true });
+  }, [param, setParams, syncLocal]);
+
+  return [state.local, setValue, syncLocal];
+}
 
 // B4 (2026-12-12): the one tab/filter/section URL pattern.
 // - State lives in the URL; switching pushes a history entry so

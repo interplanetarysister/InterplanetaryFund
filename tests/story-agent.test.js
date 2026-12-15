@@ -20,7 +20,7 @@ const env = {
 const suggestion = {
   titles: ["A", "B", "C", "D", "E"],
   summaries: ["A summary", "B summary"],
-  story: "A factual story with organizer-supplied facts and clear needs. ".repeat(26).trim(),
+  story: ("A factual story with organizer-supplied facts and clear needs. ".repeat(13).trim() + "\n\n" + "Supporters can follow updates here as the campaign grows. ".repeat(13).trim()),
   image_prompt: "A mission-specific image.",
 };
 const request = (
@@ -597,7 +597,8 @@ test("valid multilingual wording fits bounded HTTP input without a model call", 
 test("AI-generated complete story has bounded output; owner section rewrite is not length-gated", () => {
   assert.equal(storyOutput({ response: suggestion }).story.length >= 1000, true);
   assert.equal(storyOutput({ response: suggestion }).story.length <= 2500, true);
-  for (const story of ["Too short.", "A".repeat(999), "A".repeat(2501)]) {
+  // >=1000 chars in a single paragraph still fails the >=2-paragraph floor.
+  for (const story of ["Too short.", "A".repeat(999), "A".repeat(2501), "A".repeat(1200)]) {
     assert.throws(() => storyOutput({ response: { ...suggestion, story } }), /incomplete draft/);
   }
   assert.equal(storyOutput({ response: { section: "A concise owner-approved rewrite." } }, true).section,

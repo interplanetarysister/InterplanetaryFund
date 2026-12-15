@@ -1067,7 +1067,16 @@ html:not(.dark) .ifund-light-ink :where([class~="border-slate-600"]) {
 .ifund-chart-card .ifund-chart-values li{display:flex;align-items:baseline;justify-content:space-between;gap:8px;border-bottom:1px solid #dce6ef;padding:7px 0;font-size:.86rem;}
 .ifund-chart-card .ifund-chart-values strong{text-align:right;font-variant-numeric:tabular-nums;color:#102238;}
 .ifund-chart-card p.text-muted-foreground,.ifund-chart-card ul.text-muted-foreground{color:#546377;}
-@media (prefers-color-scheme:dark){.dark .ifund-chart-card{border-color:#405a74}}
+/* Dark theme is class-driven (saved preference can differ from the OS),
+   so chart cards must follow .dark itself — gating on
+   prefers-color-scheme left white cards on the dark Globe page for
+   members who picked dark on a light OS (2026-12-14 audit). */
+.dark .ifund-chart-card{background:#131c30;color:#f7f3ec;border-color:#405a74}
+.dark .ifund-chart-card h2,.dark .ifund-chart-card h3{color:#f7f3ec}
+.dark .ifund-chart-card .ifund-chart-eyebrow{color:#67e8f9}
+.dark .ifund-chart-card .ifund-chart-values li{border-bottom-color:#2b3c59}
+.dark .ifund-chart-card .ifund-chart-values strong{color:#f7f3ec}
+.dark .ifund-chart-card p.text-muted-foreground,.dark .ifund-chart-card ul.text-muted-foreground{color:#a9b8ce}
 
 /* Skip link: visually hidden until keyboard focus, then a solid chip that
    clears AA in both themes (white on #0E7490 = 5.36:1). */

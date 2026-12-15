@@ -144,7 +144,7 @@ test("?q= filtering still works on the help tab and survives tab switches", () =
   // The filter state, search wiring and article matching are unchanged.
   assert.match(page, /searchHelpArticles\(helpArticles, query, category, publishedAnswers\)/);
   assert.match(page, /function updateFilter\(key, value\) \{/);
-  assert.match(page, /onChange=\{\(event\) => updateFilter\("q", event\.target\.value\)\}/);
+  assert.match(page, /onChange=\{\(event\) => setQuery\(event\.target\.value\)\}/); // local-state search hook (2026-12-14 rapid-typing fix)
   assert.match(page, /\{query \|\| category \? "Matching articles" : "Help articles"\}/);
   assert.match(page, /No articles match that search\./);
   assert.match(page, /Clear search and filters/);
@@ -154,7 +154,7 @@ test("?q= filtering still works on the help tab and survives tab switches", () =
   // B4: tab state is the shared useEnumParam pattern — push history,
   // other params preserved; filter typing still replaces (updateFilter).
   assert.match(page, /useEnumParam\(\{ param: "tab", allowed: HELP_TABS/);
-  assert.match(page, /setParams\(next, \{ replace: true \}\)/);
+  assert.match(page, /setParams\(\(current\) => \{/); // functional update preserves ?q=/?tab=
 });
 
 test("tickets tab preserves SupportTickets behaviour instead of rebuilding it", () => {

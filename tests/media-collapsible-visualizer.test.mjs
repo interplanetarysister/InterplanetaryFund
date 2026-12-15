@@ -54,6 +54,10 @@ test("Agents and Discover tabs push history; Discover search syncs to ?q=", () =
   const agents = read("apps/web/src/pages/AgentsTeam.jsx");
   assert.doesNotMatch(agents, /nextParams\.set\("tab",tabFromParam\(next\)\);\s*setParams\(nextParams,\{replace:true\}\)/);
   const discover = read("apps/web/src/pages/Discover.jsx");
-  assert.match(discover, /searchParams\.get\("q"\)/);
-  assert.match(discover, /nextParams\.set\("q", value\)/);
+  // Search text is local state mirrored into ?q= (useSearchParamInput):
+  // binding the input to the URL param ate characters while typing.
+  assert.match(discover, /useSearchParamInput\("q"\)/);
+  const hook = read("apps/web/src/hooks/useUrlState.js");
+  assert.match(hook, /next\.set\(param, value\)/);
+  assert.match(hook, /params\.get\(param\)/);
 });

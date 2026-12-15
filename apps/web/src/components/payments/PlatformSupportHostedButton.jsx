@@ -29,7 +29,7 @@ export default function PlatformSupportHostedButton() {
         </button>
         <p className="mt-3">
           <a href={IFUND_PLATFORM_SUPPORT_PAYMENT_LINK} target="_blank" rel="noopener noreferrer"
-            className="text-xs font-semibold text-[#003087] underline underline-offset-2 hover:text-[#002466] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700">
+            className="text-xs font-semibold text-[#003087] underline underline-offset-2 hover:text-[#002466] dark:text-sky-300 dark:hover:text-sky-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 dark:focus-visible:ring-sky-300">
             Prefer PayPal&apos;s hosted page? Continue on PayPal
           </a>
         </p>

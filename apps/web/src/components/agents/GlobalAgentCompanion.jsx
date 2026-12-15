@@ -34,7 +34,7 @@ export default function GlobalAgentCompanion({ children }) {
     <ReferralTrialBootstrap />
     <div className="ifund-global-companion-main">{children}</div>
     <SiteTour />
-    <Link to={signedIn ? "/profile" : "/login"} className={"ifund-global-account-launcher " + (isHome ? "is-home" : "")} aria-label={signedIn ? "Open my account profile" : "Log in to Interplanetary Fund"}>
+    <Link to={signedIn ? "/profile" : "/login"} className={"ifund-global-account-launcher " + (isHome ? "is-home " : "") + (activeAgent != null ? "is-panel-open" : "")} aria-label={signedIn ? "Open my account profile" : "Log in to Interplanetary Fund"}>
       {signedIn ? <UserRound size={20} aria-hidden="true"/> : <LogIn size={20} aria-hidden="true"/>}
       <span>{signedIn ? "Account" : "Log in"}</span>
     </Link>

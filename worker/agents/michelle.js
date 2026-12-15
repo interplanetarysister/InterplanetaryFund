@@ -15,6 +15,29 @@ import {
   formatDiplomaticDisagreement,
   evaluateCompetencyRubric
 } from "../services/executiveIntelligence.js";
+import { authenticatedAdminUser } from "../reads.js";
+
+// Audit 2026-12-14: these routes were reachable signed-out and served
+// illustrative sample records (investors, data-room documents, audit
+// events, competency scores) in the same shape as verified facts, plus a
+// chat reply presented as Michelle Rogers herself and an operating-mode
+// POST anyone could call. The command-center UI is super-admin gated, so
+// the API now requires the same verified administrator access, sample
+// payloads are labeled as sample data, and the investor-meeting session
+// fails closed unless a server-configured token matches exactly (any
+// 16+ character token used to be accepted).
+const SAMPLE_NOTICE =
+  "Illustrative sample data for layout and training only — not verified investors, documents, scores, or activity.";
+const sample = (data) => ({ sample_data: true, notice: SAMPLE_NOTICE, ...data });
+
+function tokenMatches(provided, expected) {
+  if (typeof provided !== "string" || typeof expected !== "string" ||
+      expected.length < 16 || provided.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < provided.length; i++)
+    diff |= provided.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
 
 function jsonResponse(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -31,7 +54,7 @@ function errorResponse(code, message, status = 400) {
   return jsonResponse({ ok: false, error: code, message }, status);
 }
 
-export async function routeExecutiveRequest(request, env = {}) {
+export async function routeExecutiveRequest(request, env = {}, fetcher = fetch) {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method;
@@ -39,7 +62,11 @@ export async function routeExecutiveRequest(request, env = {}) {
   // Investor Meeting Public/Token Gated Route
   if (path === "/api/investor-meeting/session" && method === "GET") {
     const token = url.searchParams.get("token");
-    if (!token || token.length < 16) {
+    if (typeof env.IFUND_INVESTOR_MEETING_TOKEN !== "string" ||
+        env.IFUND_INVESTOR_MEETING_TOKEN.length < 16) {
+      return errorResponse("meeting_not_configured", "Investor meeting access is not configured.", 503);
+    }
+    if (!tokenMatches(token, env.IFUND_INVESTOR_MEETING_TOKEN)) {
       return errorResponse("invalid_meeting_token", "A valid secure meeting access token is required.", 401);
     }
     // Return verified meeting room session data
@@ -76,9 +103,17 @@ export async function routeExecutiveRequest(request, env = {}) {
     });
   }
 
+  // Every executive route below is administrator-only (see header note).
+  let admin = null;
+  try { admin = await authenticatedAdminUser(request, env, fetcher); }
+  catch { return errorResponse("admin_verification_unavailable", "Administrator verification is unavailable.", 503); }
+  if (!admin) return errorResponse("sign_in_required", "Sign in with an administrator account.", 401);
+  if (admin.role !== "admin")
+    return errorResponse("admin_required", "Verified administrator access required.", 403);
+
   // 1. Executive Status & Overview Metrics
   if (path === "/api/executive/status" && method === "GET") {
-    return jsonResponse({
+    return jsonResponse(sample({
       ok: true,
       executive: {
         name: "Michelle Rogers",
@@ -114,7 +149,7 @@ export async function routeExecutiveRequest(request, env = {}) {
         upcoming_meetings: 2,
         pending_approvals: 1
       }
-    });
+    }));
   }
 
   // 2. Educational Academy Departments (All 30 Departments)
@@ -151,7 +186,7 @@ export async function routeExecutiveRequest(request, env = {}) {
       { code: "MR-029", name: "Corporate Governance and Ethics", category: "Governance", competency_score: 99.0, status: "certified" },
       { code: "MR-030", name: "Interplanetary Fund Operations", category: "Operations", competency_score: 100.0, status: "certified" }
     ];
-    return jsonResponse({ ok: true, departments: mockDepartments });
+    return jsonResponse(sample({ ok: true, departments: mockDepartments }));
   }
 
   // 3. Educational Source Registry
@@ -223,7 +258,7 @@ export async function routeExecutiveRequest(request, env = {}) {
         notes: "Non-dilutive grant application under review for platform accessibility."
       }
     ];
-    return jsonResponse({ ok: true, investors });
+    return jsonResponse(sample({ ok: true, investors }));
   }
 
   // 5. Investor Fit Scoring Engine
@@ -246,7 +281,7 @@ export async function routeExecutiveRequest(request, env = {}) {
       { subject: "ifund", predicate: "payment_processing", value: "Isolated preview migration build; live donation transactions not yet active", truth_class: TRUTH_CLASSES.VERIFIED_FACT, source_uri: "internal:payments_architecture", confidentiality: "public" },
       { subject: "ifund", predicate: "subscription_price", value: "Basic subscription at $4.99/mo with optional $1.00/mo campaign email add-on", truth_class: TRUTH_CLASSES.VERIFIED_FACT, source_uri: "internal:subscription_policy", confidentiality: "public" }
     ];
-    return jsonResponse({ ok: true, facts });
+    return jsonResponse(sample({ ok: true, facts }));
   }
 
   // 7. Virtual Data Room (The 7 Institutional Folders)
@@ -260,7 +295,7 @@ export async function routeExecutiveRequest(request, env = {}) {
       { id: "doc-06", folder: "05_IP_and_Technology", title: "System Architecture & Security Posture Briefing", file_name: "iFund_Technical_Architecture_Security.pdf", confidentiality: "confidential", version: "v1.1", verification_status: "verified_uploaded" },
       { id: "doc-07", folder: "06_HR_and_Advisors", title: "Advisory Board Charters & Organizational Roster", file_name: "iFund_Team_Advisors_Directory.pdf", confidentiality: "confidential", version: "v1.0", verification_status: "verified_uploaded" }
     ];
-    return jsonResponse({ ok: true, folders: DATA_ROOM_FOLDERS, documents });
+    return jsonResponse(sample({ ok: true, folders: DATA_ROOM_FOLDERS, documents }));
   }
 
   // 8. Immutable Audit Trail Events
@@ -270,7 +305,7 @@ export async function routeExecutiveRequest(request, env = {}) {
       { id: "aud-02", timestamp: new Date(Date.now() - 7200000).toISOString(), actor: "michelle-rogers", requested_action: "verify_truth_class", tool: "truthEngine", result: "verified", approval_state: "autonomous", details: "Verified payment processing status (preview migration)" },
       { id: "aud-03", timestamp: new Date(Date.now() - 10800000).toISOString(), actor: "admin", requested_action: "update_operating_mode", tool: "modeGateway", result: "success", approval_state: "owner_authorized", details: "Initialized operating mode to Training Mode" }
     ];
-    return jsonResponse({ ok: true, audit_logs: auditLogs });
+    return jsonResponse(sample({ ok: true, audit_logs: auditLogs }));
   }
 
   // 9. Executive Office Direct Conversation / Task Handling
@@ -312,7 +347,7 @@ export async function routeExecutiveRequest(request, env = {}) {
         };
       }
 
-      return jsonResponse({ ok: true, reply });
+      return jsonResponse({ ok: true, disclosure: "AI executive assistant — not Michelle Rogers herself, and no action was taken.", reply });
     } catch {
       return errorResponse("invalid_chat_request", "Failed processing conversation request.", 400);
     }

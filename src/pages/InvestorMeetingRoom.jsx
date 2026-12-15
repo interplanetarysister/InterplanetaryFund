@@ -31,7 +31,7 @@ export default function InvestorMeetingRoom() {
           setChatMessages([
             {
               role: "assistant",
-              content: `Welcome to the Interplanetary Fund Strategic Briefing. I am Michelle Rogers, Director of Strategic Partnerships & Capital Development. Please review the briefing slides and feel free to ask questions regarding our business model, unit economics, and capital allocation.`
+              content: `Welcome to the Interplanetary Fund Strategic Briefing. I am the AI executive assistant for Michelle Rogers, Director of Strategic Partnerships & Capital Development. Please review the briefing slides and feel free to ask questions regarding our business model, unit economics, and capital allocation.`
             }
           ]);
         } else {

@@ -31,6 +31,8 @@ function harness({failure=false,longFirst=false}={}){
      if(failure&&inferences.length===2)throw Error("Simulated specialist failure");
      if(longFirst&&inferences.length===1)
        return {response:"Verified evidence should be checked carefully before any claim is made. ".repeat(60)};
+     if(params.messages[0].content.includes("Story Agent"))
+       return {response:("Verified costs and beneficiary story should be clearly separated from assumptions. ".repeat(7).trim()+"\n\n"+"Supporters can follow updates here as the campaign grows and see how each contribution helps. ".repeat(7).trim())};
      return {response:"Verified costs and beneficiary story should be clearly separated from assumptions."};
    }}};
  return {fetcher,env,rpc,inferences};

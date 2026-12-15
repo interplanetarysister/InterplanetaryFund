@@ -54,7 +54,7 @@ export default function ExecutiveCommandCenter() {
   const [chatMessages, setChatMessages] = useState([
     {
       role: "assistant",
-      content: "Good day. I am Michelle Rogers, Director of Strategic Partnerships & Capital Development. I am managing our $450,000 capital acquisition roadmap and our academic diligence intelligence. How can I assist you today?"
+      content: "Good day. I am the AI executive assistant for Michelle Rogers, Director of Strategic Partnerships & Capital Development. I am managing our $450,000 capital acquisition roadmap and our academic diligence intelligence. How can I assist you today?"
     }
   ]);
   const [inputMessage, setInputMessage] = useState("");
@@ -62,18 +62,28 @@ export default function ExecutiveCommandCenter() {
   const [emergencyStop, setEmergencyStop] = useState(false);
   const [operatingMode, setOperatingMode] = useState("training");
 
+  // Executive API routes require verified administrator access; send the
+  // signed-in session token (audit 2026-12-14 — they were open signed-out).
+  const authHeaders = useCallback(async () => {
+    const { data } = db ? await db.auth.getSession() : { data: null };
+    const token = data?.session?.access_token;
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  }, []);
+
   // Fetch initial executive state
   const fetchData = useCallback(async () => {
     try {
       setLoading(true);
+      const headers = await authHeaders();
+      const get = (path) => fetch(path, { headers }).then(r => r.json());
       const [sRes, dRes, srcRes, invRes, fRes, drRes, audRes] = await Promise.all([
-        fetch("/api/executive/status").then(r => r.json()),
-        fetch("/api/executive/academy/departments").then(r => r.json()),
-        fetch("/api/executive/academy/sources").then(r => r.json()),
-        fetch("/api/executive/investors").then(r => r.json()),
-        fetch("/api/executive/facts").then(r => r.json()),
-        fetch("/api/executive/dataroom").then(r => r.json()),
-        fetch("/api/executive/audit").then(r => r.json())
+        get("/api/executive/status"),
+        get("/api/executive/academy/departments"),
+        get("/api/executive/academy/sources"),
+        get("/api/executive/investors"),
+        get("/api/executive/facts"),
+        get("/api/executive/dataroom"),
+        get("/api/executive/audit")
       ]);
 
       if (sRes.ok) {
@@ -92,7 +102,7 @@ export default function ExecutiveCommandCenter() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [authHeaders]);
 
   useEffect(() => {
     fetchData();
@@ -111,7 +121,7 @@ export default function ExecutiveCommandCenter() {
     try {
       const res = await fetch("/api/executive/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
         body: JSON.stringify({ message: userMsg })
       });
       const data = await res.json();
@@ -142,7 +152,7 @@ export default function ExecutiveCommandCenter() {
     try {
       const res = await fetch("/api/executive/operating-mode", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
         body: JSON.stringify({ mode: operatingMode, emergency_stop: nextStop })
       });
       const data = await res.json();

@@ -28,7 +28,7 @@ export default function LegalFooter({ tone = "light" }) {
         <span>·</span>
         <Link to="/health-privacy" className={`inline-flex min-h-11 items-center ${linkClass} transition-colors`}>Health Privacy</Link>
         <span>·</span>
-        <Link to="/help" className={`inline-flex min-h-11 items-center ${linkClass} transition-colors`}>Help & Legal</Link>
+        <Link to="/legal" className={`inline-flex min-h-11 items-center ${linkClass} transition-colors`}>Help & Legal</Link>
         <span>·</span>
         <Link to="/download" className={`inline-flex min-h-11 items-center ${linkClass} transition-colors`}>Get the app</Link>
         <span>·</span>

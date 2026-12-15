@@ -319,7 +319,7 @@
     {
       "route": "/blogs",
       "role": "public",
-      "component": "Navigate",
+      "component": "LegacyRedirect",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
@@ -995,7 +995,7 @@
     {
       "route": "/news",
       "role": "public",
-      "component": "Navigate",
+      "component": "LegacyRedirect",
       "source_status": "not_verified",
       "source_evidence": "",
       "behavior_evidence": "",
@@ -1563,6 +1563,19 @@
       "page": 11,
       "disposition": "folded",
       "redirect_target": "/help"
+    },
+    {
+      "route": "/help/legal",
+      "role": "public",
+      "component": "LegacyRedirect",
+      "source_status": "not_verified",
+      "source_evidence": "",
+      "behavior_evidence": "",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 41,
+      "disposition": "folded",
+      "redirect_target": "/legal"
     }
   ],
   "target_pages": [
