@@ -11,7 +11,9 @@ const suggestion = {
   titles: ["A", "B", "C", "D", "E"],
   summaries: ["One", "Two"],
   story: "The classroom supplies campaign tells organizers how supplies reach classrooms and how every contribution changes a student's learning. " +
-    "Organizers explain the verified barrier, the specific need and the measurable impact they can show backers. ".repeat(12).trim(),
+    "Organizers explain the verified barrier, the specific need and the measurable impact they can show backers. ".repeat(6).trim() +
+    "\n\nSupporters can follow updates here as the campaign grows. " +
+    "Every contribution and share helps classrooms get the supplies students need. ".repeat(6).trim(),
   image_prompt: "A mission-specific scene.",
 };
 const input = {

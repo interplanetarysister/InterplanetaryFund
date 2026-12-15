@@ -53,9 +53,13 @@ test("section, field, and specialist-receipt payloads render as prose", () => {
   );
 });
 
-test("plain text and unrecognized JSON pass through unchanged", () => {
+test("plain text passes through; unrecognized agent JSON never renders raw", () => {
   assert.equal(displayTeamHistoryContent("Build a small budget."), "Build a small budget.");
-  assert.equal(displayTeamHistoryContent('{"unrelated":true}'), '{"unrelated":true}');
+  // Audit 2026-12-14: agent history entries that are structured records
+  // we cannot reshape (unknown shape or truncated JSON) show a readable
+  // placeholder, never raw JSON.
+  assert.match(displayTeamHistoryContent('{"unrelated":true}'), /structured agent record/);
+  assert.match(displayTeamHistoryContent('{"author":"administrator","content":"truncated'), /structured agent record/);
   assert.equal(displayTeamHistoryContent("{not json"), "{not json");
   assert.equal(structuredHistoryText(null), null);
   assert.equal(structuredHistoryText([1, 2]), null);
@@ -123,10 +127,10 @@ test("chief-of-staff dispatch history entry renders as readable prose", () => {
   assert.match(shown, /Brief: Draft a story for the shelter pantry campaign/);
   assert.match(shown, /nothing has been sent or published/);
   assert.match(shown, /Workspace: \/agents\?agent=story$/);
-  // Unrecognized dispatch-like JSON still passes through unchanged.
-  assert.equal(
+  // Unrecognized dispatch-like JSON shows the placeholder, not raw JSON.
+  assert.match(
     displayTeamHistoryContent('{"chief_of_staff_dispatch":{"kind":"other"}}'),
-    '{"chief_of_staff_dispatch":{"kind":"other"}}',
+    /structured agent record/,
   );
 });
 

@@ -137,11 +137,17 @@ export function displayTeamHistoryContent(content) {
   if (typeof content !== "string") return "";
   const trimmed = content.trim();
   if (!trimmed.startsWith("{")) return content;
+  // Callers render agent entries only. A structured record we cannot
+  // reshape (unknown shape, or truncated JSON like the Nov 30 row) must
+  // never surface as raw JSON in member history (audit 2026-12-14).
+  const structuredRecord =
+    "A structured agent record was saved here. Ask the team again and the reply will be recorded in readable form.";
+  if (!/^\{\s*"/.test(trimmed)) return content;
   let payload;
   try {
     payload = JSON.parse(trimmed);
   } catch {
-    return content;
+    return structuredRecord;
   }
-  return structuredHistoryText(payload) ?? content;
+  return structuredHistoryText(payload) ?? structuredRecord;
 }

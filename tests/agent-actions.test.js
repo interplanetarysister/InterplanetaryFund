@@ -409,3 +409,59 @@ test("live flaw 2026-12-14: generic budget/outreach question gets no invented an
   assert.equal(calls.some(([url, method]) =>
     url.includes("ifund_campaigns") && method !== "GET"), false);
 });
+
+test("audit 2026-12-14: explicit campaign mismatch never acts on another campaign", async () => {
+  // One draft exists, but the member named a different campaign: the
+  // executor must ask, not delete/publish the only draft it found.
+  const del = backend({ campaigns: [ownCampaign] });
+  const res = await routeTeamQuestion(
+    request('Delete the draft campaign "Some Other Campaign"'), env, del.fetcher);
+  const body = await res.json();
+  assert.equal(body.actions_performed, false);
+  assert.ok(!del.calls.some(([, method]) => method === "DELETE"));
+
+  const pub = backend({ campaigns: [ownCampaign] });
+  const res2 = await routeTeamQuestion(
+    request("Publish my campaign", { campaign_id: "99999999-9999-4999-8999-999999999999" }),
+    env, pub.fetcher);
+  const body2 = await res2.json();
+  assert.equal(body2.actions_performed, false);
+  assert.ok(!pub.calls.some(([url, method]) =>
+    url.includes("/ifund_campaigns?") && method === "PATCH"));
+});
+
+test("audit 2026-12-14: unspecified category and no-op status are honest", async () => {
+  const cat = backend({ campaigns: [ownCampaign] });
+  const res = await routeTeamQuestion(
+    request("Change my campaign category"), env, cat.fetcher);
+  const body = await res.json();
+  assert.equal(body.actions_performed, false);
+  assert.match(body.answer, /Which category/);
+  assert.ok(!cat.calls.some(([url, method]) =>
+    url.includes("/ifund_campaigns?") && method === "PATCH"));
+
+  const live = backend({ campaigns: [{ ...ownCampaign, status: "active" }] });
+  const res2 = await routeTeamQuestion(request("Publish my campaign"), env, live.fetcher);
+  const body2 = await res2.json();
+  assert.equal(body2.actions_performed, false);
+  assert.match(body2.answer, /already published/);
+});
+
+test("audit 2026-12-14: false-claim strip catches gone-ahead and pronoun claims", () => {
+  for (const claim of [
+    "I've gone ahead and updated your campaign title for you. A shorter title usually reads better on mobile screens.",
+    "I updated it for you just now. A shorter title usually reads better on mobile screens.",
+    "All set — your campaign summary is refreshed. A shorter summary usually reads better on mobile screens.",
+  ]) {
+    const stripped = stripFalseActionClaims(claim);
+    assert.ok(!/gone ahead|updated it|All set/.test(stripped), stripped);
+    assert.match(stripped, /shorter/);
+  }
+});
+
+test("audit 2026-12-14: authored story fallback meets the story floor", async () => {
+  const { authoredStory } = await import("../worker/agents/agentActions.js");
+  const story = authoredStory("a community garden", 2000, "Garden");
+  assert.ok(story.length >= 1000, String(story.length));
+  assert.ok(story.split(/\n\s*\n/).filter(Boolean).length >= 2);
+});

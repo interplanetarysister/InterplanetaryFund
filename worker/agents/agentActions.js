@@ -66,6 +66,17 @@ export function limitParagraphs(text, { exempt = false, maxChars = 1600 } = {}) 
   return joined;
 }
 
+// AI story floor is >=2 paragraphs: a long single block is split at a
+// sentence boundary rather than discarded for generic fallback copy.
+export function ensureStoryParagraphs(text) {
+  const value = String(text || "").trim();
+  if (value.split(/\n\s*\n/).filter(Boolean).length >= 2) return value;
+  const sentences = value.split(/(?<=[.!?])\s+/).filter(Boolean);
+  if (sentences.length < 2) return value;
+  const mid = Math.ceil(sentences.length / 2);
+  return sentences.slice(0, mid).join(" ") + "\n\n" + sentences.slice(mid).join(" ");
+}
+
 export function countParagraphs(text) {
   // Every non-empty line renders as its own visible paragraph in chat.
   return String(text || "").trim().split(/\n+/).filter(p => p.trim()).length;
@@ -115,7 +126,7 @@ export function isAdviceQuestion(question) {
 // has no executor in that turn, so any first-person completed-action
 // claim about the member's campaign/content is invented. Strip those
 // sentences deterministically; prompt wording alone did not stop it.
-const FALSE_CLAIM = /\b(?:i|we)(?:'ve| have| just| now| went ahead and| have gone ahead and)?\s+(?:just\s+|now\s+)?(?:updated|changed|renamed|created|published|launched|posted|saved|deleted|removed|paused|resumed|edited|set|added|wrote|drafted|rewrote|improved|fixed|prepared|built|started)\b[^.!?]*\b(?:campaign|title|summary|story|goal|profile|bio|post|draft|page|name|category|note|sequence|launch sequence|update)\b|\b(?:i|we)(?:'m|'re| am| are| have been| had been)\s+(?:creating|drafting|writing|preparing|building|setting up|posting|publishing|saving|updating|changing|launching)\b[^.!?]*\b(?:campaign|title|summary|story|goal|profile|bio|post|draft|page|name|category|note|sequence|launch sequence|update)\b|\b(?:a|an|the|your)\s+(?:draft\s+)?(?:note|post|sequence|launch sequence|campaign|update)\s+(?:has been|have been|was|is now|is)\s+(?:created|drafted|prepared|saved|posted|published|ready|set up)\b|\byour\s+(?:campaign|title|summary|story|goal|profile|bio|post|draft|page|name|category|note|sequence|launch sequence|update)\s+is\s+now\b|\bdone\s*[—–-]/i;
+const FALSE_CLAIM = /\b(?:i|we)(?:'ve| have| just| now| went ahead and| have gone ahead and| 've gone ahead and)?\s+(?:just\s+|now\s+|gone ahead and\s+)?(?:updated|changed|renamed|created|published|launched|posted|saved|deleted|removed|paused|resumed|edited|set|added|wrote|drafted|rewrote|improved|fixed|prepared|built|started)\b[^.!?]*\b(?:campaign|title|summary|story|goal|profile|bio|post|draft|page|name|category|note|sequence|launch sequence|update|it|that|this)\b|\ball set\b[^.!?]*\b(?:campaign|title|summary|story|goal|profile|bio|post|draft|page|name|category)\b|\b(?:i|we)(?:'m|'re| am| are| have been| had been)\s+(?:creating|drafting|writing|preparing|building|setting up|posting|publishing|saving|updating|changing|launching)\b[^.!?]*\b(?:campaign|title|summary|story|goal|profile|bio|post|draft|page|name|category|note|sequence|launch sequence|update)\b|\b(?:a|an|the|your)\s+(?:draft\s+)?(?:note|post|sequence|launch sequence|campaign|update)\s+(?:has been|have been|was|is now|is)\s+(?:created|drafted|prepared|saved|posted|published|ready|set up)\b|\byour\s+(?:campaign|title|summary|story|goal|profile|bio|post|draft|page|name|category|note|sequence|launch sequence|update)\s+is\s+now\b|\bdone\s*[—–-]/i;
 
 export function stripFalseActionClaims(text) {
   const value = String(text || "").trim();
@@ -211,6 +222,22 @@ function moneyAmount(text) {
   if (!match) return null;
   const amount = Number(match[1].replace(/,/g, ""));
   return Number.isFinite(amount) && amount > 0 && amount <= 999999999 ? amount : null;
+}
+export function namedCategory(text) {
+  const value = lower(text);
+  const hints = [
+    ["medical", /\b(medical|surgery|treatment|hospital|therapy|dental|health)\b/],
+    ["emergency", /\b(emergency|eviction|homeless|urgent|disaster|fire|flood)\b/],
+    ["education", /\b(school|college|tuition|class|course|books|education|student)\b/],
+    ["animals", /\b(dog|cat|animal|vet|pet|shelter|rescue)\b/],
+    ["business", /\b(business|startup|equipment|tools|inventory|shop|company)\b/],
+    ["creative", /\b(film|music|album|book|art|creative|video|podcast)\b/],
+    ["memorial", /\b(funeral|memorial|burial|passed away)\b/],
+    ["environment", /\b(environment|climate|cleanup|garden|tree)\b/],
+    ["community", /\b(community|neighborhood|neighbors|volunteer)\b/],
+  ];
+  for (const [category, re] of hints) if (re.test(value)) return category;
+  return CATEGORIES.find(c => value.includes(c.replace("_", " "))) || null;
 }
 function categoryOf(text) {
   const value = lower(text);
@@ -339,15 +366,19 @@ async function listCampaigns(api) {
 
 async function resolveCampaign(api, { campaignId, title } = {}) {
   const rows = await listCampaigns(api);
+  // Audit 2026-12-14: an explicitly named campaign that does not match
+  // one of the member's own campaigns must resolve to nothing — never
+  // fall through to the single-campaign/single-draft fallback and act
+  // on a different campaign than the one named (delete/publish/update).
   if (campaignId) {
     const found = rows.find(row => row.id === campaignId);
-    if (found) return { campaign: found, rows };
+    return { campaign: found || null, rows };
   }
   if (title) {
     const wanted = lower(title);
     const found = rows.find(row => lower(row.title) === wanted) ||
       rows.find(row => lower(row.title).includes(wanted));
-    if (found) return { campaign: found, rows };
+    return { campaign: found || null, rows };
   }
   if (rows.length === 1) return { campaign: rows[0], rows };
   const drafts = rows.filter(row => row.status === "draft");
@@ -438,9 +469,15 @@ export function authoredStory(purpose, goal, title) {
   const goalLine = goal
     ? `The goal is $${Number(goal).toLocaleString("en-US")}. Reaching it would make a real, practical difference, and every contribution — large or small — moves the campaign toward that goal.`
     : "Every contribution — large or small — makes a real, practical difference, and sharing the campaign with people who care helps just as much.";
+  // AI story floor (owner directive): at least two paragraphs and 1,000
+  // characters. The fallback used to land near 450 characters, so a
+  // failed generation saved a story below the floor it claimed to meet.
+  // The added paragraphs are generic supporter guidance only — no
+  // invented names, amounts, deadlines, or outcomes.
   return [
     opening,
-    "Supporters are invited to be part of this effort. Giving, sharing the page, and sending encouragement all help, and updates will be posted here so everyone who supports the campaign can see how it is going.",
+    "Supporters are invited to be part of this effort. Giving, sharing the page, and sending encouragement all help, and updates will be posted here so everyone who supports the campaign can see how it is going. Every share puts this page in front of someone new, and every contribution, whatever its size, is a real step toward the goal described above.",
+    "If you are able to give, thank you. If giving is not possible right now, sharing this campaign with people who care about causes like this one helps just as much, and a kind word of encouragement means more than it might seem. Supporters who follow along will see updates here as the campaign grows, so the difference your help makes stays visible to everyone who took part.",
     `${goalLine} Thank you for reading, for caring, and for any help you can give.`,
   ].join("\n\n").slice(0, 15000);
 }
@@ -611,8 +648,9 @@ export async function executeAgentAction({ api, env, action, campaignId, request
     // never save the request verbatim as the story.
     const purpose = extractPurpose(action.brief)
       .replace(/\bstory\b/gi, " ").replace(/\s+/g, " ").trim();
-    const text = generatedStory && !isVerbatimEcho(generatedStory, action.brief)
-      ? generatedStory
+    const text = generatedStory && generatedStory.length >= 1000 &&
+      !isVerbatimEcho(generatedStory, action.brief)
+      ? ensureStoryParagraphs(generatedStory)
       : authoredStory(
           purpose && purpose.length > 12 ? purpose : (campaign?.summary || campaign?.title || purpose),
           campaign?.goal_amount, campaign?.title);
@@ -652,8 +690,9 @@ export async function executeAgentAction({ api, env, action, campaignId, request
   if (action.kind === "set_campaign_status") {
     if (campaign.status === action.status) {
       const link = campaignLink(campaign.id, campaign.status);
-      return done(`"${clean(campaign.title)}" is already ${action.status === "active" ? "published and live" : "paused"}, so no change was needed. Open it here: ${link.campaign_url} — or tell me what you'd like next and I'll do it.`,
-        { campaign_id: campaign.id, status: campaign.status, ...link });
+      return { answer: limitParagraphs(`"${clean(campaign.title)}" is already ${action.status === "active" ? "published and live" : "paused"}, so no change was needed. Open it here: ${link.campaign_url} — or tell me what you'd like next and I'll do it.`),
+        actions_performed: false,
+        action: { kind: action.kind, campaign_id: campaign.id, status: campaign.status, ...link } };
     }
     if (action.status === "active") {
       if (!await legalAcceptanceOk(api)) return notDone(LEGAL_ANSWER);
@@ -684,7 +723,14 @@ export async function executeAgentAction({ api, env, action, campaignId, request
     const patch = {};
     if (action.field === "goal_amount") patch.goal_amount = action.goal;
     else if (action.field === "title") patch.title = clean(action.quoted).slice(0, 120);
-    else if (action.field === "category") patch.category = action.category;
+    else if (action.field === "category") {
+      // "Change the category" without naming one must not silently set
+      // the default "other" (audit 2026-12-14).
+      const named = namedCategory(action.brief);
+      if (!named)
+        return notDone(`Which category should "${clean(campaign.title)}" use? Choose one of: ${CATEGORIES.join(", ")} — tell me and I'll save it right away.`);
+      patch.category = named;
+    }
     else {
       // Exact text the member supplied in quotes ("set the summary to
       // '…'") is intentional and saved as given; anything else must be
@@ -708,9 +754,10 @@ export async function executeAgentAction({ api, env, action, campaignId, request
           .replace(/\s+/g, " ").trim();
         const subject = purpose && purpose.length > 12
           ? purpose : (campaign.summary || campaign.title);
-        patch[action.field] = generatedText && !isVerbatimEcho(generatedText, action.brief)
+        patch[action.field] = generatedText && !isVerbatimEcho(generatedText, action.brief) &&
+          (action.field !== "story" || generatedText.length >= 1000)
           ? (action.field === "summary" ? clean(generatedText).slice(0, 600)
-             : generatedText.slice(0, 15000))
+             : ensureStoryParagraphs(generatedText).slice(0, 15000))
           : (action.field === "summary"
              ? authoredSummary(subject, campaign.goal_amount)
              : authoredStory(subject, campaign.goal_amount, campaign.title));
