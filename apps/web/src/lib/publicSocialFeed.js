@@ -3,17 +3,20 @@ import { extractHashtags, normalizeTag } from "@/lib/socialPosts.js";
 
 export const FEED_PAGE_SIZE = 24;
 
-// B0 interim (2026-12-12): the #ifund tag migration
-// (20261202000000) has not been applied live — ifund_posts has no tags
-// column and the live ifund_public_social_feed RPC has no p_tag
-// parameter, so sending p_tag (even null) can error the whole public
-// feed. Until the migration is applied (D12 decision), never send
-// p_tag; filter by tag client-side from the post body instead.
-export function buildFeedArgs({ before, author } = {}) {
+// The #ifund tag migration (20261202000000) is applied live — verified
+// 2026-12-14: the ifund_public_social_feed RPC accepts p_tag and returns
+// only posts carrying that stored tag. Send the normalized tag (no "#",
+// lowercase) or null for the unfiltered feed; an empty string or a
+// "#"-prefixed value matches nothing server-side, so normalization here
+// is load-bearing. Server-side filtering replaces the interim
+// client-side page walk, which silently missed tagged posts older than
+// the pages it scanned and broke tag-feed pagination cursors.
+export function buildFeedArgs({ before, author, tag } = {}) {
   return {
     p_before: before?.posted_at || null,
     p_before_id: before?.id || null,
     p_author: author || null,
+    p_tag: normalizeTag(tag),
   };
 }
 
@@ -36,20 +39,7 @@ async function fetchFeedPage(args) {
 }
 
 export async function listPublicPosts({ before, author, tag } = {}) {
-  const wanted = normalizeTag(tag);
-  if (!wanted) return fetchFeedPage(buildFeedArgs({ before, author }));
-  // Client-side tag filter: walk a few raw pages so a sparse tag still
-  // fills a page when matches exist, without erroring the whole feed.
-  const matches = [];
-  let cursor = before;
-  for (let page = 0; page < 4 && matches.length < FEED_PAGE_SIZE; page += 1) {
-    const rows = await fetchFeedPage(buildFeedArgs({ before: cursor, author }));
-    if (!rows.length) break;
-    matches.push(...filterPostsByTag(rows, wanted));
-    cursor = rows.at(-1);
-    if (rows.length < FEED_PAGE_SIZE) break;
-  }
-  return matches.slice(0, FEED_PAGE_SIZE);
+  return fetchFeedPage(buildFeedArgs({ before, author, tag }));
 }
 
 /** Resolve one public post by stable permalink, even when outside the feed page. */

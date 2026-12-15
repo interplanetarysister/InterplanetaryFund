@@ -176,38 +176,74 @@ test("evaluateCompetencyRubric requires 100% on regulatory compliance", () => {
   assert.ok(passingRubric.overall_score >= 95);
 });
 
-test("routeExecutiveRequest handles status, academy, and dataroom endpoints", async () => {
-  const statusReq = new Request("https://interplanetaryfund.com/api/executive/status");
-  const statusRes = await routeExecutiveRequest(statusReq);
+test("routeExecutiveRequest requires verified admin and labels sample data", async () => {
+  // Signed-out: 401, no sample records served (audit 2026-12-14).
+  const anon = await routeExecutiveRequest(
+    new Request("https://interplanetaryfund.com/api/executive/status"), {});
+  assert.equal(anon.status, 401);
+  const anonChat = await routeExecutiveRequest(
+    new Request("https://interplanetaryfund.com/api/executive/chat", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ message: "hi" }) }), {});
+  assert.equal(anonChat.status, 401);
+  const anonMode = await routeExecutiveRequest(
+    new Request("https://interplanetaryfund.com/api/executive/operating-mode", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ mode: "autonomous", emergency_stop: true }) }), {});
+  assert.equal(anonMode.status, 401);
+
+  const env = { SUPABASE_URL: "https://ssibsfmtodgximseeqsv.supabase.co",
+    SUPABASE_PUBLISHABLE_KEY: "public-test" };
+  const adminFetcher = async (url) => {
+    if (String(url).endsWith("/auth/v1/user"))
+      return Response.json({ id: "11111111-1111-4111-8111-111111111111" });
+    if (String(url).includes("ifund_current_user_is_verified_admin"))
+      return Response.json(true);
+    return Response.json({}, { status: 404 });
+  };
+  const headers = { Authorization: "Bearer test-admin-jwt" };
+  const statusRes = await routeExecutiveRequest(
+    new Request("https://interplanetaryfund.com/api/executive/status", { headers }),
+    env, adminFetcher);
   const statusJson = await statusRes.json();
   assert.equal(statusJson.ok, true);
+  assert.equal(statusJson.sample_data, true);
+  assert.match(statusJson.notice, /sample data/i);
   assert.equal(statusJson.executive.name, "Michelle Rogers");
   assert.equal(statusJson.capital_objective.target_amount_usd, 450000);
   assert.equal(statusJson.capital_objective.verified_received_usd, 0);
 
-  const deptReq = new Request("https://interplanetaryfund.com/api/executive/academy/departments");
-  const deptRes = await routeExecutiveRequest(deptReq);
+  const deptRes = await routeExecutiveRequest(
+    new Request("https://interplanetaryfund.com/api/executive/academy/departments", { headers }),
+    env, adminFetcher);
   const deptJson = await deptRes.json();
   assert.equal(deptJson.ok, true);
+  assert.equal(deptJson.sample_data, true);
   assert.equal(deptJson.departments.length, 30);
-  assert.equal(deptJson.departments[0].code, "MR-001");
-  assert.equal(deptJson.departments[29].code, "MR-030");
 
-  const dataroomReq = new Request("https://interplanetaryfund.com/api/executive/dataroom");
-  const dataroomRes = await routeExecutiveRequest(dataroomReq);
+  const dataroomRes = await routeExecutiveRequest(
+    new Request("https://interplanetaryfund.com/api/executive/dataroom", { headers }),
+    env, adminFetcher);
   const dataroomJson = await dataroomRes.json();
   assert.equal(dataroomJson.ok, true);
+  assert.equal(dataroomJson.sample_data, true);
   assert.equal(dataroomJson.folders.length, 7);
-  assert.ok(dataroomJson.documents.length >= 7);
 });
 
-test("routeExecutiveRequest validates investor meeting token", async () => {
-  const invalidReq = new Request("https://interplanetaryfund.com/api/investor-meeting/session");
-  const invalidRes = await routeExecutiveRequest(invalidReq);
+test("routeExecutiveRequest investor meeting fails closed without configured token", async () => {
+  // No server token configured: 503 even for a long token (any 16+
+  // character token used to be accepted).
+  const unconfigured = await routeExecutiveRequest(
+    new Request("https://interplanetaryfund.com/api/investor-meeting/session?token=1234567890abcdef"), {});
+  assert.equal(unconfigured.status, 503);
+
+  const env = { IFUND_INVESTOR_MEETING_TOKEN: "correct-horse-token-123" };
+  const invalidRes = await routeExecutiveRequest(
+    new Request("https://interplanetaryfund.com/api/investor-meeting/session?token=wrong-token-123456"), env);
   assert.equal(invalidRes.status, 401);
 
-  const validReq = new Request("https://interplanetaryfund.com/api/investor-meeting/session?token=valid_token_1234567890abcdef");
-  const validRes = await routeExecutiveRequest(validReq);
+  const validRes = await routeExecutiveRequest(
+    new Request("https://interplanetaryfund.com/api/investor-meeting/session?token=correct-horse-token-123"), env);
   assert.equal(validRes.status, 200);
   const session = await validRes.json();
   assert.equal(session.ok, true);

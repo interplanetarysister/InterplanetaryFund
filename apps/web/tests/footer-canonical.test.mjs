@@ -33,7 +33,7 @@ test("LegalFooter carries the canonical link set", () => {
   const src = read("src/components/LegalFooter.jsx");
   for (const href of [
     "/our-story", "/about", "/contact", "/terms", "/privacy",
-    "/health-privacy", "/help", "/download", "/templates",
+    "/health-privacy", "/legal", "/download", "/templates",
     "/help/copyright-and-intellectual-property",
   ]) {
     assert.ok(src.includes(`to="${href}"`), `LegalFooter links ${href}`);

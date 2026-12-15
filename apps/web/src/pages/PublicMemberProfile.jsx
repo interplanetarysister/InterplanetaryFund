@@ -97,6 +97,6 @@ export default function PublicMemberProfile() {
       {postError && <p role="alert" className="ifund-feedback-error">{postError}</p>}
       <SocialPostList posts={posts} />
     </section>}
-    <Link className="inline-flex min-h-11 items-center text-primary underline" to={`/blogs?author=${profile.id}`}>Read this member’s stories</Link>
+    <Link className="inline-flex min-h-11 items-center text-primary underline" to={`/social?tab=stories&author=${encodeURIComponent(profile.id)}`}>Read this member’s stories</Link>
   </main>;
 }

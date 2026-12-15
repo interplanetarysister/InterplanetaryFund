@@ -22,8 +22,8 @@ export default function ThemeToggle({ className = "" }) {
   }
   return <button type="button" onClick={toggleTheme} aria-pressed={darkTheme}
     className={className}
-    aria-label={darkTheme ? "Switch to light theme" : "Switch to dark theme"}
-    title={darkTheme ? "Light theme" : "Dark theme"}>
+    aria-label="Dark theme"
+    title={darkTheme ? "Dark theme on — switch to light" : "Dark theme off — switch to dark"}>
     {darkTheme ? <Sun className="h-5 w-5" aria-hidden="true" /> : <Moon className="h-5 w-5" aria-hidden="true" />}
   </button>;
 }

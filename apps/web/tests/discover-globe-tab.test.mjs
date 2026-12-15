@@ -78,7 +78,7 @@ test('?category= filtering still works on the discover tab', () => {
   assert.match(discover, /onClick=\{\(\) => setCategory\(c\)\}/, 'category pills use the tab-preserving setter');
   // Category switches keep the current tab (and tab switches keep the
   // category), so ?tab=discover&category=<id> survives both interactions.
-  assert.match(discover, /const nextParams = new URLSearchParams\(searchParams\);\s*if \(c === "all"\) nextParams\.delete\("category"\);\s*else nextParams\.set\("category", c\);/, 'setCategory preserves the tab param');
+  assert.match(discover, /setSearchParams\(\(current\) => \{\s*const nextParams = new URLSearchParams\(current\);\s*if \(c === "all"\) nextParams\.delete\("category"\);\s*else nextParams\.set\("category", c\);/, 'setCategory preserves the tab param (functional update, 2026-12-14)');
   assert.match(discover, /useEnumParam/, 'B4: setTab preserves the other query params via the shared hook');
 });
 

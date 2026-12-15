@@ -34,7 +34,7 @@ export default function USCampaignMap({ campaigns = [] }) {
       {Array.from({length:9},(_,i)=><line key={"v"+i} x1={56+i*105} y1="26" x2={56+i*105} y2="375" stroke="#7ac6bc" strokeOpacity=".10" strokeWidth="1"/>)}
       {Array.from({length:5},(_,i)=><line key={"h"+i} x1="30" y1={60+i*73} x2="930" y2={60+i*73} stroke="#7ac6bc" strokeOpacity=".10" strokeWidth="1"/>)}
       <path d={mainlandOutlinePath()} fill="url(#us-atlas-land)" stroke="#76d6bc" strokeWidth="1.5" strokeOpacity=".70" strokeLinejoin="round"/>
-      <text x="85" y="70" fill="#a5d2d2" fontSize="13" letterSpacing="2">PACIFIC</text>
+      <text transform="translate(30 205) rotate(-90)" textAnchor="middle" fill="#a5d2d2" fontSize="13" letterSpacing="3">PACIFIC</text>
       <text x="786" y="325" fill="#a5d2d2" fontSize="13" letterSpacing="2">ATLANTIC</text>
       <text x="410" y="170" fill="#b7ebe0" fillOpacity=".50" fontSize="18" letterSpacing="3" textAnchor="middle">UNITED STATES</text>
       {US_REGIONS.filter(r=>r.id!=="mainland").map(r=><g key={r.id}>

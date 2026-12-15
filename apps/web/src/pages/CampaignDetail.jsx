@@ -205,7 +205,7 @@ export default function CampaignDetail() {
             <PlanetButton type="campaign" id={campaign.id} /> <PlanetFeatureButton type="campaign" id={campaign.id} />
           </div>
           <Link to={`/social?shareCampaign=${encodeURIComponent(campaign.id)}`} className="ifund-interactive block rounded-xl border border-primary/30 bg-card px-4 py-3 text-center text-sm font-semibold text-primary hover:bg-muted">Share this campaign on iFund Social</Link>
-          {blogAuthor && <Link to={`/blogs?author=${encodeURIComponent(blogAuthor)}`} className="block rounded-xl border border-border bg-card px-4 py-3 text-center text-sm text-primary underline">Read the creator’s blog</Link>}
+          {blogAuthor && <Link to={`/social?tab=stories&author=${encodeURIComponent(blogAuthor)}`} className="block rounded-xl border border-border bg-card px-4 py-3 text-center text-sm text-primary underline">Read the creator’s blog</Link>}
           <CampaignFollowButton campaignId={campaign.id} status={campaign.status} />
         </div>
       </div>

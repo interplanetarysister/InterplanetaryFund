@@ -54,8 +54,10 @@ test("the feed page wires the ?tag= filter and the list linkifies hashtags", () 
   assert.match(list, /splitHashtags\(post\.body\)/);
   assert.match(list, /\/social\?tag=\$\{encodeURIComponent\(segment\.tag\)\}/);
   const feed = pageSource("src/lib/publicSocialFeed.js");
-  // B0 interim: p_tag must never be sent until the tag migration is
-  // applied live; filtering happens client-side instead.
-  assert.doesNotMatch(feed, /p_tag:/);
-  assert.match(feed, /filterPostsByTag/);
+  // The tag migration (20261202000000) is applied live (verified
+  // 2026-12-14): the RPC filters by p_tag server-side. The tag must be
+  // normalized (no "#", lowercase, null when absent) because "" and
+  // "#ifund" match nothing server-side.
+  assert.match(feed, /p_tag: normalizeTag\(tag\)/);
+  assert.match(feed, /buildFeedArgs\(\{ before, author, tag \}\)/);
 });

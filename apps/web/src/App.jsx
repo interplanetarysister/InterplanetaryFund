@@ -296,9 +296,9 @@ function AppRoutes() {
       {/* Sprint 8 (2026-11-25): /blogs and /news fold into IFund Social
           (40-page list, page 24) as the Stories and News tabs. Detail routes
           /blogs/:id and /publications/:id stay standalone. */}
-      <Route path="/blogs" element={<Navigate to="/social?tab=stories" replace />} />
+      <Route path="/blogs" element={<LegacyRedirect to="/social?tab=stories" />} />
       <Route path="/blog" element={<Navigate to="/social" replace />} />
-      <Route path="/news" element={<Navigate to="/social?tab=news" replace />} />
+      <Route path="/news" element={<LegacyRedirect to="/social?tab=news" />} />
       <Route path="/blogs/:id" element={<BlogArticle />} />
       <Route path="/publications/:id" element={<PublicationArticle />} />
       <Route path="/publication" element={<MemberAccess><MyPublication /></MemberAccess>} />
@@ -312,6 +312,7 @@ function AppRoutes() {
       <Route path="/donate" element={<Donate />} />
       <Route path="/help" element={<Help />} />
       <Route path="/fundraising-tips" element={<FundraisingTips />} />
+      <Route path="/help/legal" element={<LegacyRedirect to="/legal" />} />
       <Route path="/help/:slug" element={<HelpArticle />} />
       {/* B1 (2026-12-12): safe legacy/dead-route redirects. Destinations
           are live routes; editorial-policy destinations are owner-content

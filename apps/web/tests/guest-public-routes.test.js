@@ -10,7 +10,7 @@ test("guest users can browse public campaigns, social posts, blogs, publications
     ["/social", "SocialRoute"], ["/community", "SocialFeedPage"],
     // Sprint 8 (2026-11-25): /blogs and /news fold into IFund Social as the
     // Stories and News tabs; the routes stay public redirects.
-    ["/blogs", "Navigate"], ["/news", "Navigate"], ["/u/:id", "PublicMemberProfile"], ["/blogs/:id", "BlogArticle"],
+    ["/blogs", "LegacyRedirect"], ["/news", "LegacyRedirect"], ["/u/:id", "PublicMemberProfile"], ["/blogs/:id", "BlogArticle"],
     ["/publications/:id", "PublicationArticle"],
     ["/help", "Help"], ["/help/:slug", "HelpArticle"],
     ["/about", "About"], ["/terms", "Terms"], ["/privacy", "Privacy"],

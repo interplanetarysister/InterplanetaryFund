@@ -38,8 +38,8 @@ test("OrbitShorts card and empty headings sit below the panel h2", () => {
 });
 
 test("social panel routes stay redirects into the Social tabs", () => {
-  assert.match(app, /path="\/blogs" element=\{<Navigate to="\/social\?tab=stories" replace \/>\}/);
-  assert.match(app, /path="\/news" element=\{<Navigate to="\/social\?tab=news" replace \/>\}/);
+  assert.match(app, /path="\/blogs" element=\{<LegacyRedirect to="\/social\?tab=stories" \/>\}/);
+  assert.match(app, /path="\/news" element=\{<LegacyRedirect to="\/social\?tab=news" \/>\}/);
   assert.match(app, /path="\/shorts" element=\{<Navigate to="\/social\?tab=shorts" replace \/>\}/);
   // Article pages stay standalone.
   assert.match(app, /path="\/blogs\/:id" element=\{<BlogArticle \/>\}/);

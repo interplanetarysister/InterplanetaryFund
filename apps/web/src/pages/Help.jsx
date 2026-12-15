@@ -11,7 +11,7 @@ import { parsePublicHelpIndex } from "@/lib/studioHelpContent.mjs";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import SupportTickets from "./SupportTickets";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
-import { useEnumParam } from "@/hooks/useUrlState";
+import { useEnumParam, useSearchParamInput } from "@/hooks/useUrlState";
 
 const CATEGORY_ICONS = { Rocket, Megaphone, HeartHandshake, Link2, Wallet, ShieldCheck, CreditCard, Bot, Users };
 
@@ -37,7 +37,9 @@ export default function Help() {
   // ?request= and the hash, normalize invalid ?tab= away with replace.
   const [tab, setTab] = useEnumParam({ param: "tab", allowed: HELP_TABS, fallback: "help" });
   const { user, status: authStatus } = useAuthSession();
-  const query = params.get("q") || "";
+  // Local state mirrored into ?q= — binding the input to the URL param
+  // ate characters when typing outran the router (see useUrlState).
+  const [query, setQuery, syncQueryLocal] = useSearchParamInput("q");
   const category = params.get("category") || "";
   const [publishedAnswers, setPublishedAnswers] = useState({});
   const [updates, setUpdates] = useState("loading");
@@ -57,10 +59,12 @@ export default function Help() {
     [query, category, publishedAnswers]);
 
   function updateFilter(key, value) {
-    const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    setParams(next, { replace: true });
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value) next.set(key, value);
+      else next.delete(key);
+      return next;
+    }, { replace: true });
   }
 
   // The tickets panel used to sit behind the Member gate on /support, and
@@ -89,7 +93,7 @@ export default function Help() {
         <div className="relative mt-7 max-w-2xl mx-auto">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" aria-hidden="true" />
           <Input id="help-search" type="search" value={query}
-            onChange={(event) => updateFilter("q", event.target.value)}
+            onChange={(event) => setQuery(event.target.value)}
             placeholder="Search for answers…"
             className="min-h-12 pl-12 bg-white text-slate-950 placeholder:text-slate-500 border-slate-300" />
         </div>
@@ -175,7 +179,7 @@ export default function Help() {
           <BookOpen className="w-7 h-7 text-cyan-600 mx-auto mb-3" aria-hidden="true" />
           <p className="font-semibold">No articles match that search.</p>
           <button type="button" className="mt-3 text-sm underline text-cyan-700"
-            onClick={() => setParams({}, { replace: true })}>Clear search and filters</button>
+            onClick={() => { syncQueryLocal(""); setParams({}, { replace: true }); }}>Clear search and filters</button>
         </div>}
       </section>
 

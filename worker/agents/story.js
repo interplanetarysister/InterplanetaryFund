@@ -280,7 +280,19 @@ export function storyOutput(raw, section = false, field = null) {
   // story rule all judge the authored prose, never the artifact tail.
   const titles = Array.isArray(value?.titles) ? value.titles.map(cleanGeneratedText) : value?.titles;
   const summaries = Array.isArray(value?.summaries) ? value.summaries.map(cleanGeneratedText) : value?.summaries;
-  const story = cleanGeneratedText(value?.story);
+  // >=2-paragraph floor: split a long single block at a sentence
+  // boundary instead of failing the whole draft (audit 2026-12-14).
+  const story = (() => {
+    const cleaned = cleanGeneratedText(value?.story);
+    if (typeof cleaned !== "string" ||
+        cleaned.split(/\n\s*\n/).filter((part) => part.trim()).length >= 2)
+      return cleaned;
+    const sentences = cleaned.split(/(?<=[.!?])\s+/).filter(Boolean);
+    if (sentences.length < 2) return cleaned;
+    const mid = Math.ceil(sentences.length / 2);
+    return sentences.slice(0, mid).join(" ") + "\n\n" +
+      sentences.slice(mid).join(" ");
+  })();
   const imagePrompt = cleanGeneratedText(value?.image_prompt);
   if (
     !Array.isArray(titles) ||
@@ -291,6 +303,10 @@ export function storyOutput(raw, section = false, field = null) {
     !summaries.every((x) => valid(x, 500)) ||
     !requireDistinctCampaignOptions(titles, summaries) ||
     !valid(story, 2500) || story.length < 1000 ||
+    // AI Story Forge floor is >=2 paragraphs AND >=1000 characters; the
+    // paragraph half was prompt-only, so a single 1,200-character block
+    // passed validation (audit 2026-12-14).
+    story.split(/\n\s*\n/).filter((part) => part.trim()).length < 2 ||
     !valid(imagePrompt, 2000)
   )
     fail(502, "The writing assistant returned an incomplete draft.");

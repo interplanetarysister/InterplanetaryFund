@@ -11,7 +11,7 @@ import PageError from "@/components/PageError";
 import PageTips from "@/components/coach/PageTips";
 import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
 import { campaignMatchesSearch, normalizeCategoryParam } from "@/lib/urlState.mjs";
-import { useEnumParam, useScrollRestoration } from "@/hooks/useUrlState";
+import { useEnumParam, useScrollRestoration, useSearchParamInput } from "@/hooks/useUrlState";
 import Atlas from "./Atlas";
 
 // Funding totals are not in the public preview data yet; show a neutral
@@ -62,20 +62,17 @@ export default function Discover() {
   useScrollRestoration({ ready: Boolean(campaigns) && tab === "discover" });
   // Category switches keep the current tab instead of wiping the query.
   const setCategory = (c) => {
-    const nextParams = new URLSearchParams(searchParams);
-    if (c === "all") nextParams.delete("category");
-    else nextParams.set("category", c);
-    setSearchParams(nextParams);
+    setSearchParams((current) => {
+      const nextParams = new URLSearchParams(current);
+      if (c === "all") nextParams.delete("category");
+      else nextParams.set("category", c);
+      return nextParams;
+    });
   };
-  // Search lives in the URL (?q=) so it survives reload/share and Back;
-  // typing replaces the current entry instead of stacking one per keystroke.
-  const search = searchParams.get("q") || "";
-  const setSearch = (value) => {
-    const nextParams = new URLSearchParams(searchParams);
-    if (value) nextParams.set("q", value);
-    else nextParams.delete("q");
-    setSearchParams(nextParams, { replace: true });
-  };
+  // Search text is local state mirrored into ?q= (useSearchParamInput):
+  // binding the input value to the URL param ate characters when typing
+  // outran the router's async replace navigation.
+  const [search, setSearch, syncSearchLocal] = useSearchParamInput("q");
   const [refreshKey, setRefreshKey] = useState(0);
   const [error, setError] = useState(null);
   const [compareIds, setCompareIds] = useState([]);
@@ -198,10 +195,13 @@ export default function Discover() {
     }
   };
   const clearSearchAndFilters = () => {
-    const nextParams = new URLSearchParams(searchParams);
-    nextParams.delete("q");
-    nextParams.delete("category");
-    setSearchParams(nextParams);
+    syncSearchLocal("");
+    setSearchParams((current) => {
+      const nextParams = new URLSearchParams(current);
+      nextParams.delete("q");
+      nextParams.delete("category");
+      return nextParams;
+    });
   };
 
   return (
@@ -222,13 +222,13 @@ export default function Discover() {
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search campaigns by name, cause, or organizer" placeholder="Search campaigns by name or cause…" className="pl-9 max-w-md" />
         </div>
-        <div className="flex gap-2 overflow-x-auto pb-2 mb-6 -mx-1 px-1">
+        <div className="flex flex-wrap gap-2 pb-2 mb-6" role="group" aria-label="Filter campaigns by category">
           {categories.map((c) => (
             <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)}
-              className={`ifund-interactive min-h-11 shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+              className={`ifund-interactive min-h-11 shrink-0 rounded-full px-4 py-1.5 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                 category === c
-                  ? "bg-primary text-primary-foreground shadow-md"
-                  : "bg-card border border-border text-muted-foreground hover:border-primary/40 hover:text-primary"
+                  ? "bg-primary font-semibold text-primary-foreground shadow-md ring-2 ring-primary/50"
+                  : "border border-border bg-transparent font-medium text-muted-foreground hover:border-primary/40 hover:text-primary"
               }`}>
               {c === "all" ? "All" : categoryLabels[c]}
             </button>
