@@ -21,7 +21,7 @@ export async function routeAgentPracticeTask(request,env,fetcher=fetch){
  const path=new URL(request.url).pathname;
  if(!["/api/agents/team/practice","/api/agents/team/research"].includes(path))
    return reply(404,{error:"Not found."});
- if(request.method!=="POST")return reply(405,{error:"Method not allowed."});
+ if(request.method!=="POST")return reply(405,{error:"Method not allowed.",code:"method_not_allowed"},{allow:"POST"});
  const kind=path.endsWith("/practice")?"practice":"research";
  if(kind==="research"&&env.IFUND_AGENT_PUBLIC_RESEARCH_ENABLED!=="enabled")
    return reply(503,{error:"Curated public research is not enabled here."});

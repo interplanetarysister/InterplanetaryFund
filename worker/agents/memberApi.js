@@ -1,16 +1,11 @@
 import { mayUseFutureInternalAI, mayUseFutureInternalAIByDefault } from "../../apps/web/src/lib/internalAIConsent.mjs";
 import { hasUnifiedAIConsent } from "../../apps/web/src/lib/unifiedAIConsent.mjs";
+import { workerJsonHeaders } from "./workerMeta.js";
 export const SUPABASE_ORIGIN = "https://ssibsfmtodgximseeqsv.supabase.co";
 export const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const reply = (status, body) =>
-  Response.json(body, {
-    status,
-    headers: {
-      "cache-control": "no-store",
-      "x-content-type-options": "nosniff",
-    },
-  });
+export const reply = (status, body, extraHeaders = {}) =>
+  Response.json(body, { status, headers: workerJsonHeaders(extraHeaders) });
 export const fail = (status, message, code) => {
   throw Object.assign(Error(message), { status, code });
 };
