@@ -101,7 +101,7 @@ export default function TeamConversationHistory(){
   }
   return <section className="rounded-2xl border border-border bg-card p-5" aria-label="Your shared team history">
     <h2 className="text-lg font-semibold">Your shared team history</h2>
-    <p className="mt-2 text-sm text-muted-foreground">This workspace is being connected to your private shared team context. Saved records will appear here once the service is verified and enabled. A missing entry does not prove a conversation never happened.</p>
+    <p className="mt-2 text-sm text-muted-foreground">Your private shared team context is on. Saved exchanges appear here; a missing entry does not prove a conversation never happened.</p>
     <button type="button" className="mt-3 min-h-11 rounded-xl border border-border px-4 text-sm font-semibold" onClick={refresh} disabled={state.status==="loading"}>Refresh history</button>
     {state.status==="loading"&&<p className="mt-3 text-sm" role="status">{state.message||"Loading private team records…"}</p>}
     {state.status==="error"&&<p className="mt-3 text-sm text-red-700" role="alert">{state.message}</p>}

@@ -1177,3 +1177,22 @@ html.dark body .ifund-cosmic-panel:not(.ifund-night-card) {
     radial-gradient(120% 100% at 0% 0%, hsl(262 83% 62% / .16), transparent 58%),
     radial-gradient(90% 120% at 100% 0%, hsl(189 94% 55% / .12), transparent 58%);
 }
+
+/* Entry-field boundary (WCAG 1.4.11): fields styled with the decorative
+   border-border token were 1.19:1 (light) / 1.50:1 (dark) against the
+   background — the field edge was effectively invisible. --input is
+   4.51:1 / 4.13:1 against background and 4.72:1 / 3.60:1 against card.
+   Unlayered so it wins over the border-border utility; cards, buttons and
+   other decorative borders keep --border. Focus ring (--ring) is 4.88:1
+   light / 13.52:1 dark against background. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="hidden"]).border-border,
+textarea.border-border,
+select.border-border {
+  border-color: hsl(var(--input));
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="hidden"]):focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
