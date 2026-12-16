@@ -153,29 +153,29 @@ function WithdrawalBalancePanel({ authUser }) {
     }catch(cause){if(ownerIsCurrent())setError(cause.message||"Unable to cancel the request.");}
     finally{if(ownerIsCurrent())setBusy(false);}
   }
-  return <section className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-6">
+  return <section className="ifund-stage ifund-stage-3 ifund-stage-outline ifund-stage-card space-y-5 rounded-2xl bg-card p-5 sm:p-6">
     <h2 className="text-xl font-bold">Step 3: Verified available funds</h2>
-    <p className="text-sm text-muted-foreground">
+    <details className="ifund-stage-card rounded-xl border border-border p-4 text-sm"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">What counts as available</summary><p className="mt-2 text-sm text-muted-foreground">
       A completed donation is not automatically cleared for payout. Only provider-cleared,
       unreversed live funds qualify. A withdrawal request reserves funds for review;
       it does not send a PayPal payout.
-    </p>
+    </p></details>
     {state.phase==="loading"&&<p role="status">Checking provider-cleared balances and existing holds…</p>}
-    {state.phase==="error"&&<p role="alert" className="text-red-600">{state.error} No new hold can be created.</p>}
+    {state.phase==="error"&&<p role="alert" className="text-red-600 dark:text-red-400">{state.error} No new hold can be created.</p>}
     {state.phase==="ready"&&<>
       <section className="rounded-xl border border-border p-4 space-y-3" aria-label="PayPal payout destination">
         <h3 className="font-bold">PayPal payout destination</h3>
         {state.destination?.payouts_enabled ? <>
           <p className="text-sm">Recipient: <strong>{state.destination.recipient_email}</strong></p>
-          <p className="text-xs text-muted-foreground">This is your confirmed IFund account email. PayPal controls recipient onboarding and identity verification. IFund marks a withdrawal paid only after PayPal reports SUCCESS.</p>
+          <details className="ifund-stage-card rounded-lg border border-border p-3"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">How the recipient is verified</summary><p className="mt-2 text-xs text-muted-foreground">This is your confirmed IFund account email. PayPal controls recipient onboarding and identity verification. IFund marks a withdrawal paid only after PayPal reports SUCCESS.</p></details>
           <button type="button" disabled={busy} onClick={disconnectDestination}
             className="min-h-11 rounded-lg border border-border px-4 font-semibold disabled:opacity-40">
             Disconnect payout destination
           </button>
         </> : <>
           <p className="text-sm text-muted-foreground">Use your confirmed IFund account email as the PayPal payout recipient. This never sends money by itself.</p>
-          <label className="flex gap-3 text-sm">
-            <input type="checkbox" checked={attest} onChange={e=>setAttest(e.target.checked)} disabled={busy}/>
+          <label className="flex min-h-11 items-start gap-3 text-sm">
+            <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={attest} onChange={e=>setAttest(e.target.checked)} disabled={busy}/>
             <span>I confirm <strong>{authUser?.email||"my verified account email"}</strong> is mine and I can receive PayPal payouts there. I understand PayPal may require sign-in or identity verification before funds can settle.</span>
           </label>
           <button type="button" disabled={busy||!attest} onClick={connectDestination}
@@ -228,8 +228,8 @@ function WithdrawalBalancePanel({ authUser }) {
         </div>)}
       </section>}
     </>}
-    {error&&<p role="alert" className="text-sm text-red-600">{error}</p>}
-    {notice&&<p role="status" className="text-sm font-semibold text-emerald-600">{notice}</p>}
+    {error&&<p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+    {notice&&<p role="status" className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">{notice}</p>}
   </section>;
 }
 
@@ -346,14 +346,14 @@ function WithdrawalMfaGate({ authUser }) {
       if(ownerIsCurrent()) { setCode(""); setError((cause.message || "The authenticator code was not accepted.") + " Check automatic device time and use the current code for this enrollment."); }
     } finally { if(ownerIsCurrent())setBusy(false); }
   }
-  return <section className="space-y-4 rounded-2xl border border-border bg-card p-6">
+  return <section className="ifund-stage ifund-stage-2 ifund-stage-outline ifund-stage-card space-y-4 rounded-2xl bg-card p-6">
     <h2 className="text-xl font-semibold">Step 2: Two-factor authentication</h2>
-    <p className="text-sm text-muted-foreground">
+    <details className="ifund-stage-card rounded-xl border border-border p-4 text-sm"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">Why a code is required</summary><p className="mt-2 text-sm text-muted-foreground">
       An authenticator code is required for withdrawals, not to register or
       create campaigns. A verified second factor alone does not authorize
       a payout. The payment service must also confirm financial identity,
       ownership, and available balance.
-    </p>
+    </p></details>
     {state === "loading" && <p role="status">Checking authenticator security…</p>}
     {state === "error" && <p role="alert">The authenticator service is unavailable. Withdrawals remain blocked.</p>}
     {state === "enroll" && <button type="button" disabled={busy} onClick={beginEnrollment}
@@ -382,7 +382,7 @@ function WithdrawalMfaGate({ authUser }) {
       </button>
     </form>}
     {state === "verified" && <WithdrawalBalancePanel authUser={authUser} />}
-    {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
+    {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
   </section>;
 }
 
@@ -395,17 +395,17 @@ export default function WithdrawalVerification() {
   }, []);
   return <main className="mx-auto max-w-2xl space-y-6 px-5 py-10 sm:px-8">
     <header className="space-y-3">
-      <p className="text-sm font-semibold uppercase tracking-widest text-cyan-500">Financial security</p>
+      <p className="text-sm font-semibold uppercase tracking-widest text-cyan-700 dark:text-cyan-300">Financial security</p>
       <h1 className="font-display text-3xl font-bold">Verify before your first withdrawal</h1>
-      <p className="text-muted-foreground">
+      <details className="ifund-stage-card rounded-xl border border-border bg-card p-4 text-sm"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">Why verification is separate</summary><p className="mt-2 text-muted-foreground">
         Registration and content creation need an email account, not
         two-factor authentication. MFA is only requested at your
         first withdrawal. Provider-cleared funds and payout review are separate.
-      </p>
+      </p></details>
     </header>
     {state.phase === "loading" && <p role="status">Checking your account…</p>}
     {state.phase === "error" && <p role="alert">Account verification is unavailable. No withdrawal can proceed.</p>}
-    {state.phase === "ready" && !payoutIdentity(state.user) && <section className="space-y-4 rounded-2xl border border-border bg-card p-6">
+    {state.phase === "ready" && !payoutIdentity(state.user) && <section className="ifund-stage ifund-stage-1 ifund-stage-outline ifund-stage-card space-y-4 rounded-2xl bg-card p-6">
       <h2 className="text-xl font-semibold">Step 1: Confirm your email account</h2>
       <p className="text-sm text-muted-foreground">
         Guests can browse freely. Sign up with an email account before creating
@@ -414,7 +414,7 @@ export default function WithdrawalVerification() {
       </p>
       <Link className="inline-flex min-h-11 items-center rounded-xl bg-cyan-600 px-5 py-3 font-semibold text-white"
         to="/register?returnTo=%2Fwithdrawals">Register an email account</Link>
-      <Link className="ml-4 underline" to="/login?returnTo=%2Fwithdrawals">Sign in</Link>
+      <Link className="ml-4 inline-flex min-h-11 items-center font-semibold underline" to="/login?returnTo=%2Fwithdrawals">Sign in</Link>
     </section>}
     {state.phase === "ready" && payoutIdentity(state.user) && <WithdrawalMfaGate key={state.user.id} authUser={state.user}/>}
     <p className="text-sm text-muted-foreground">The platform fee — 7% on Free, 3% on Premium, 1% on Unlimited — is deducted at withdrawal. No payout succeeds without verified funds, account ownership, approved payout details, and the required checks.</p>

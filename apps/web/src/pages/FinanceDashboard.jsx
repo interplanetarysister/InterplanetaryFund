@@ -15,7 +15,7 @@ import AgentDocumentReferences from "@/components/agents/AgentDocumentReferences
 
 const cents = value => value === null || value === undefined || value === "" ? "Unavailable" : formatUsdCents(value);
 function SummaryCard({ label, value }) {
-  return <div className="rounded-2xl border border-border bg-card p-5">
+  return <div className="ifund-stage-card rounded-2xl border border-border bg-card p-5">
     <p className="text-sm text-muted-foreground">{label}</p>
     <p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
   </div>;
@@ -65,14 +65,14 @@ export default function FinanceDashboard({ embedded = false }) {
       <Heading className="text-3xl font-bold">Financial center</Heading>
       <p className="mt-2 text-sm text-muted-foreground">Verified receipts + fundraising. Sandbox/pending excluded. Withdrawals need eligibility, cleared funds, provider confirmation.</p>
       <nav aria-label="Financial center sections" className="mt-4 flex flex-wrap gap-2 text-sm">
-        <a href="#campaign-finances" className="rounded-xl border border-border px-4 py-3 font-semibold">Campaign finances</a>
-        <a href="#giving-receipts" className="rounded-xl border border-border px-4 py-3 font-semibold">My giving</a>
-        <Link to="/withdrawals" className="rounded-xl border border-border px-4 py-3 font-semibold">Withdrawal verification</Link>
-        <Link to="/engagement" className="rounded-xl border border-border px-4 py-3 font-semibold">Supporter engagement</Link>
-        {adminStatus === "admin" && <a href="#platform-finance" className="rounded-xl border border-border px-4 py-3 font-semibold">Platform oversight</a>}
+        <a href="#campaign-finances" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 py-3 font-semibold">Campaign finances</a>
+        <a href="#giving-receipts" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 py-3 font-semibold">My giving</a>
+        <Link to="/withdrawals" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 py-3 font-semibold">Withdrawal verification</Link>
+        <Link to="/engagement" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 py-3 font-semibold">Supporter engagement</Link>
+        {adminStatus === "admin" && <a href="#platform-finance" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 py-3 font-semibold">Platform oversight</a>}
       </nav>
     </header>
-    <WithdrawalFeeEstimator />
+    <details className="ifund-stage-card rounded-2xl border border-border bg-card p-5"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">Estimate withdrawal fees</summary><div className="mt-3"><WithdrawalFeeEstimator /></div></details>
     {state.status==="loading" && <p role="status">Verifying your donation records…</p>}
     {state.status==="error" && <section role="alert" className="rounded-xl border border-red-500/40 p-5">
       <p>{state.error}</p><button type="button" onClick={()=>window.location.reload()} className="mt-3 min-h-11 rounded-xl border px-4">Retry</button>
@@ -84,25 +84,25 @@ export default function FinanceDashboard({ embedded = false }) {
       </div>
       <section id="campaign-finances" className="ifund-chart-card" aria-label="Owner verified campaign funding distribution">
         <p className="ifund-chart-eyebrow">AG Charts Community · verified captured donations only</p>
-        <h2>Fundraising by your campaigns</h2>
-        {state.owned.length===0 ? <p className="text-sm text-muted-foreground">No campaign funds to chart yet. <Link className="font-semibold text-primary underline" to="/create">Create a campaign</Link> to start receiving verified donations.</p> : <>
+        <h2>1. Fundraising by your campaigns</h2>
+        {state.owned.length===0 ? <p className="text-sm text-muted-foreground">No campaign funds to chart yet. <Link className="inline-flex min-h-11 items-center font-semibold text-primary underline" to="/create">Create a campaign</Link> to start receiving verified donations.</p> : <>
           <DonutChart data={state.owned
             .filter(row=>Number.isSafeInteger(Number(row.raised_cents)) && Number(row.raised_cents)>0)
             .map(row=>({name:row.campaign_title||"Campaign",value:Number(row.raised_cents),label:cents(row.raised_cents)}))}
             title="Verified campaign donations by owned campaign" valueText={cents(totalRaised)+" verified received"} />
-          <p className="text-sm text-muted-foreground">Verified received funds only. Sandbox, pledges, platform support excluded.</p>
+          <details className="ifund-stage-card rounded-xl border border-border p-4"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">Campaign data table</summary><p className="mt-2 text-sm text-muted-foreground">Verified received funds only. Sandbox, pledges, platform support excluded.</p>
           <FinanceDataGrid rows={state.owned} label="Owner campaigns sorted by verified captures"
             columns={[{field:"campaign_title",headerName:"Campaign",minWidth:230},
               {field:"campaign_status",headerName:"Status",minWidth:130},
               {field:"raised_cents",headerName:"Verified captured",minWidth:175,valueFormatter:({value})=>formatUsdCents(value)},
-              {field:"captured_payments",headerName:"Captures",minWidth:135}]} />
+              {field:"captured_payments",headerName:"Captures",minWidth:135}]} /></details>
         </>}
       </section>
       <section className="rounded-2xl border border-border bg-card p-5">
-        <h2 className="text-xl font-semibold">Campaign fundraising</h2>
-        {state.owned.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No owned campaigns with financial records yet. <Link className="font-semibold text-primary underline" to="/campaigns">Open My Campaigns</Link> to publish or manage a fundraiser.</p> :
+        <h2 className="text-xl font-semibold">2. Campaign fundraising</h2>
+        {state.owned.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No owned campaigns with financial records yet. <Link className="inline-flex min-h-11 items-center font-semibold text-primary underline" to="/campaigns">Open My Campaigns</Link> to publish or manage a fundraiser.</p> :
           <div className="mt-3 space-y-3">{state.owned.map(c => <div key={c.campaign_id} className="flex flex-wrap justify-between gap-3 border-b border-border py-3">
-            <div><Link className="font-medium underline" to={"/campaign/"+c.campaign_id}>{c.campaign_title}</Link>
+            <div><Link className="inline-flex min-h-11 items-center font-medium underline" to={"/campaign/"+c.campaign_id}>{c.campaign_title}</Link>
               <p className="text-xs text-muted-foreground">{c.campaign_status} · {plural(c.captured_payments, "verified payment")}</p></div>
             <div className="flex flex-col items-end gap-2">
               <strong className="tabular-nums">{cents(c.raised_cents)}</strong>
@@ -119,17 +119,17 @@ export default function FinanceDashboard({ embedded = false }) {
           </div>)}</div>}
       </section>
       <section id="giving-receipts" className="rounded-2xl border border-border bg-card p-5">
-        <h2 className="text-xl font-semibold">Your donation receipts</h2>
+        <h2 className="text-xl font-semibold">3. Your donation receipts</h2>
         <p className="mt-1 text-xs text-muted-foreground">Verified refunds stay visible; excluded from totals.</p>
-        {state.donated.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No verified donations recorded for your account yet. Receipts appear here after a donation is verified. <Link className="font-semibold text-primary underline" to="/discover">Discover campaigns to support</Link>.</p> :
+        {state.donated.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No verified donations recorded for your account yet. Receipts appear here after a donation is verified. <Link className="inline-flex min-h-11 items-center font-semibold text-primary underline" to="/discover">Discover campaigns to support</Link>.</p> :
           <div className="mt-3 space-y-3">{state.donated.map(r => <div key={r.donation_id} className="flex flex-wrap justify-between gap-3 border-b border-border py-3">
-            <div><Link to={"/campaign/"+r.campaign_id} className="underline">{r.campaign_title}</Link>
+            <div><Link to={"/campaign/"+r.campaign_id} className="inline-flex min-h-11 items-center underline">{r.campaign_title}</Link>
               <p className="text-xs text-muted-foreground">{r.receipt_status==="refunded"?"Refunded / reversed":"Captured"} · {new Date(r.captured_at).toLocaleDateString()}</p></div>
             <strong className={"tabular-nums "+(r.receipt_status==="refunded"?"text-muted-foreground line-through":"")}>{cents(r.amount_cents)}</strong>
           </div>)}</div>}
       </section>
     </>}
-    <OwnerRefundTrends />
+    <details className="ifund-stage-card rounded-2xl border border-border bg-card p-5"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">Refund trends</summary><div className="mt-3"><OwnerRefundTrends /></div></details>
     {adminStatus === "admin" && <section id="platform-finance" aria-label="Verified administrator finance oversight"><AdminFinance embedded /></section>}
   </Wrapper>;
 }

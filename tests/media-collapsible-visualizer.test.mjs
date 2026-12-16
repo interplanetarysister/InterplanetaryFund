@@ -41,7 +41,7 @@ test("Media Studio is colorful and its major sections collapse", () => {
   // Hazard yellow/black studio tabs replaced per-tab accent colors (owner directive 2026-12-12/13); the web declutter test forbids TAB_ACCENTS.
   assert.match(src, /ifund-studio-tab/);
   assert.doesNotMatch(src, /TAB_ACCENTS/);
-  for (const title of ["Audio for social posts", "Library", "Publish"]) {
+  for (const title of ["1. Tracks", "Library", "Publish"]) {
     assert.match(src, new RegExp(`<CollapsibleSection title="${title}"`));
   }
   const css = read("apps/web/src/styles-ifund-studio.css");

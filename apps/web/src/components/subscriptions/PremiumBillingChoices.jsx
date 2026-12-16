@@ -42,7 +42,7 @@ export default function PremiumBillingChoices({plan,status,statusLoad,busy,nativ
         {METHODS.map(m=><button type="button" key={m.id} aria-pressed={choice.method===m.id}
           onClick={()=>selectMethod(m.id)}
           className={"min-h-11 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition-colors "+
-            (choice.method===m.id?"border-cyan-500 bg-cyan-500/10 text-foreground":"border-border bg-background hover:border-cyan-500/50")}>
+            (choice.method===m.id?"border-cyan-600 bg-cyan-500/10 text-foreground":"border-border bg-background hover:border-cyan-500/50")}>
           {m.id==="card"&&<CreditCard className="mr-2 inline h-4 w-4"/>}{m.label}
         </button>)}
       </div>
@@ -50,16 +50,16 @@ export default function PremiumBillingChoices({plan,status,statusLoad,busy,nativ
     <fieldset className="space-y-2">
       <legend className="text-sm font-bold">When should we bill you?</legend>
       <label className={"flex cursor-pointer items-start gap-3 rounded-xl border p-3 "+
-        (recurring?"border-cyan-500 bg-cyan-500/10":"border-border")}>
-        <input type="radio" name="premium-billing-mode" className="mt-1 accent-cyan-600"
+        (recurring?"border-cyan-600 bg-cyan-500/10":"border-border")}>
+        <input type="radio" name="premium-billing-mode" className="mt-0.5 size-5 shrink-0 accent-cyan-600"
           checked={recurring} onChange={()=>selectMode("recurring")}/>
         <span className="text-sm"><strong>$4.99 every month</strong>
           <span className="block text-xs text-muted-foreground">{trialLabel}No setup fee and no upfront charge. Automatically renews until you cancel. You'll approve the recurring billing agreement before any charge.</span>
         </span>
       </label>
       <label className={"flex cursor-pointer items-start gap-3 rounded-xl border p-3 "+
-        (!recurring?"border-cyan-500 bg-cyan-500/10":"border-border")}>
-        <input type="radio" name="premium-billing-mode" className="mt-1 accent-cyan-600"
+        (!recurring?"border-cyan-600 bg-cyan-500/10":"border-border")}>
+        <input type="radio" name="premium-billing-mode" className="mt-0.5 size-5 shrink-0 accent-cyan-600"
           checked={!recurring} onChange={()=>selectMode("one_time")}/>
         <span className="text-sm"><strong>Pay $4.99 once</strong>
           <span className="block text-xs text-muted-foreground">Premium for one month. No automatic renewal or future payment agreement.</span>
@@ -68,7 +68,7 @@ export default function PremiumBillingChoices({plan,status,statusLoad,busy,nativ
     </fieldset>
     {recurring?<div className="space-y-3">
       <label className="flex items-start gap-2 text-xs">
-        <input type="checkbox" className="mt-0.5 accent-cyan-600" checked={renewalConsent}
+        <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-cyan-600" checked={renewalConsent}
           onChange={event=>setRenewalConsent(event.target.checked)}/>
         <span>I understand that this plan has no setup fee, {trialDays?"starts with a "+trialDays+"-day free trial, saves my payment method, then bills $4.99 USD each month until I cancel":"bills $4.99 USD each month until I cancel"}, and I will approve its recurring billing agreement. If a charge fails, Premium ends immediately.</span>
       </label>

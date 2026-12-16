@@ -60,13 +60,13 @@ export default function Donate() {
     </header>
 
     <div role="tablist" aria-label="Donate and invest sections" className="ifund-tabbar">
-      {DONATE_TABS.map((item) => <button key={item.id} type="button" role="tab"
+      {DONATE_TABS.map((item, index) => <button key={item.id} type="button" role="tab"
         id={`donate-tab-${item.id}`} aria-selected={tab === item.id}
         aria-controls={`donate-panel-${item.id}`} onClick={() => setTab(item.id)}
         className={"min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold " + (tab === item.id
           ? "border-primary bg-primary/10 text-primary"
           : "border-border bg-card hover:border-primary/50")}>
-        {item.label}
+        {index + 1}. {item.label}
       </button>)}
     </div>
 
@@ -74,7 +74,7 @@ export default function Donate() {
       aria-labelledby="donate-tab-donate" className="space-y-5">
       {paid === "campaign" && <p role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900">
         <CircleCheck className="mr-2 inline h-5 w-5" />Donation verified with PayPal and recorded. Thank you!
-        {" "}<Link to="/giving" className="font-semibold underline">View My Giving</Link>
+        {" "}<Link to="/giving" className="inline-flex min-h-11 items-center font-semibold underline">View My Giving</Link>
       </p>}
       {paid === "support" && <p role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900">
         <CircleCheck className="mr-2 inline h-5 w-5" />Support verified with PayPal and recorded. Thank you! This is platform support, not a campaign donation.
@@ -96,47 +96,48 @@ export default function Donate() {
           <button type="button" onClick={() => loadCampaign(mode.campaignId)}
             className="mt-4 min-h-11 rounded-xl border border-border px-4 py-2 text-sm font-semibold">Retry</button>
         </section>}
-        {campaignPhase === "ready" && campaign && <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
+        {campaignPhase === "ready" && campaign && <section className="ifund-stage-card space-y-4 rounded-2xl border border-border bg-card p-5">
           <div>
             <h2 className="text-xl font-bold">{campaign.title}</h2>
             {campaign.summary && <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{campaign.summary}</p>}
             <Link to={`/campaign/${campaign.id}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">View campaign details</Link>
           </div>
-          <div className="space-y-2 rounded-xl border border-border bg-background p-4 text-sm">
-            <h3 className="font-semibold">How your donation is allocated</h3>
+          <details className="ifund-stage-card space-y-2 rounded-xl border border-border bg-background p-4 text-sm">
+            <summary className="flex min-h-11 cursor-pointer items-center font-semibold">1. How your donation is allocated</summary>
             <p className="text-muted-foreground">Choose your amount in secure checkout. You may add an optional 10% support for Interplanetary Fund, separate from the campaign donation. PayPal charges fees on every PayPal payment, itemized at checkout as PayPal fees &amp; handling. You can optionally cover them so the full amount reaches the campaign; if you don&apos;t, the fee comes out of your donation. The platform fee (7% Free, 3% Premium, 1% Unlimited) is deducted once from the organizer&apos;s eligible withdrawal, not added to your checkout amount.</p>
-          </div>
+          </details>
+          <p className="text-sm text-muted-foreground">Optional 10% platform support and optional PayPal fee cover (2.89% + $0.29) are chosen in checkout.</p>
           <button type="button" onClick={() => setCampaignDialogOpen(true)}
             className="inline-flex min-h-12 items-center rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground">
             Donate securely
           </button>
           <p className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4" />Card, PayPal, or Google Pay — checkout and card fields securely provided by PayPal. Your payment details are never stored by IFund.</p>
         </section>}
-      </> : <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
+      </> : <section className="ifund-stage-card space-y-4 rounded-2xl border border-border bg-card p-5">
         <div>
           <h2 className="text-xl font-bold">Support Interplanetary Fund</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Optional support helps maintain the IFund platform. No portion of this payment is assigned to an individual fundraiser, and the 7% campaign-owner withdrawal fee does not apply to platform support.</p>
+          <details className="ifund-stage-card rounded-xl border border-border bg-background p-4 text-sm"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">1. What platform support does</summary><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Optional support helps maintain the IFund platform. No portion of this payment is assigned to an individual fundraiser, and the 7% campaign-owner withdrawal fee does not apply to platform support.</p></details>
         </div>
         <button type="button" onClick={() => setSupportDialogOpen(true)}
           className="inline-flex min-h-12 items-center rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground">
           Support Interplanetary Fund
         </button>
         <p className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4" />Card, PayPal, or Google Pay — checkout and card fields securely provided by PayPal. Your payment details are never stored by IFund.</p>
-        <p className="text-sm"><Link to="/discover" className="font-semibold text-primary underline">Donate to a campaign instead</Link></p>
+        <p className="text-sm"><Link to="/discover" className="inline-flex min-h-11 items-center font-semibold text-primary underline">Donate to a campaign instead</Link></p>
       </section>}
     </section>}
 
     {tab === "invest" && <section role="tabpanel" id="donate-panel-invest"
-      aria-labelledby="donate-tab-invest" className="space-y-4 rounded-2xl border border-border bg-card p-5">
+      aria-labelledby="donate-tab-invest" className="ifund-stage-card space-y-4 rounded-2xl border border-border bg-card p-5">
       <h2 className="flex items-center gap-2 text-xl font-bold">
         <TrendingUp aria-hidden="true" className="h-5 w-5 text-primary" />Invest
       </h2>
-      <p className="text-sm leading-relaxed text-muted-foreground">Investment is a different flow from donation checkout. An investment allocation shows how a commitment would be split across milestones — it is not a donation, and it does not fund a campaign.</p>
+      <details className="ifund-stage-card rounded-xl border border-border bg-background p-4 text-sm"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">1. How investing differs</summary><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Investment is a different flow from donation checkout. An investment allocation shows how a commitment would be split across milestones — it is not a donation, and it does not fund a campaign.</p></details>
       <p role="note" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm font-semibold">
         No investment is currently offered through this page. Investments carry risk. No returns are guaranteed.
       </p>
-      <div className="space-y-2 rounded-xl border border-border bg-background p-4 text-sm">
-        <h3 className="font-semibold">Illustrative example — not a live investment offer</h3>
+      <details className="ifund-stage-card space-y-2 rounded-xl border border-border bg-background p-4 text-sm">
+        <summary className="flex min-h-11 cursor-pointer items-center font-semibold">2. Illustrative example — not a live investment offer</summary>
         <p className="text-muted-foreground">An investment allocation would show the commitment, the milestone split, and the status of each portion. Example only:</p>
         <dl className="space-y-1">
           <div className="flex justify-between gap-4"><dt>Example commitment</dt><dd className="font-semibold tabular-nums">$1,000</dd></div>
@@ -145,8 +146,8 @@ export default function Donate() {
           <div className="flex justify-between gap-4"><dt>Reserve</dt><dd className="font-semibold tabular-nums">20%</dd></div>
         </dl>
         <p className="text-xs text-muted-foreground">Figures above are an illustrative example from the design review, not a real opportunity, price, or promise of any return.</p>
-      </div>
-      <p className="text-sm">To ask about future investment opportunities, <Link to="/contact" className="font-semibold text-primary underline">contact Interplanetary Fund</Link>. Nothing on this tab is an offer to sell securities.</p>
+      </details>
+      <p className="text-sm">To ask about future investment opportunities, <Link to="/contact" className="inline-flex min-h-11 items-center font-semibold text-primary underline">contact Interplanetary Fund</Link>. Nothing on this tab is an offer to sell securities.</p>
     </section>}
   </main>;
 
