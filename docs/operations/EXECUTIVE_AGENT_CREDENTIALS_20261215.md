@@ -91,3 +91,29 @@ create a TEST campaign draft from the promo pack
 an image (`media:generate`), queue a social draft (`social:draft`), and
 ask the agent team a question (`agent:chat`). Publishing anything live
 still needs Mikki's go-ahead.
+
+## Admin directive update (2026-12-15 20:53 PST)
+
+Owner directive: Hera is super admin for the Executive Agent repo and
+admin for IFund; all executive agents get admin access without
+expiration. Implemented IFund side in migration
+`20261215210000_ifund_executive_agent_admin_no_expiry.sql` + Worker:
+credential `role='admin'` (never super_admin), `expires_at` nullable
+(issuance omits `expires_in_days` = no expiration), `admin:access`
+scope maps `/api/executive/*`. Credential issuance, payout, payment,
+OAuth, and account routes remain unreachable with an executive token;
+payout execution is not enabled by admin access. Revocation, audit,
+and rate limits unchanged.
+
+Issuance for each of the 11 executive agents (Hera + 10 specialists),
+once each agent has an IFund profile handle: super_admin POSTs
+`/api/admin/executive-credentials` with that `agent_handle`, all ten
+scopes, no `expires_in_days`, `rate_limit_per_hour` 120; token shown
+once, saved straight to 1Password/secure storage, never chat.
+
+Executive Agent repo (`interplanetarysister/ExecutiveAgent`): no Hera
+GitHub identity exists in records or GitHub user search (2026-12-15).
+Needed from Mikki: Hera's GitHub username (or the email to invite) so
+she can be added as an admin collaborator. Personal repos have no
+super_admin tier; admin collaborator is the maximum grantable role.
+No account will be invented.

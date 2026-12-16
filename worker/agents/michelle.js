@@ -54,7 +54,7 @@ function errorResponse(code, message, status = 400) {
   return jsonResponse({ ok: false, error: code, message }, status);
 }
 
-export async function routeExecutiveRequest(request, env = {}, fetcher = fetch) {
+export async function routeExecutiveRequest(request, env = {}, fetcher = fetch, principal = null) {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method;
@@ -105,7 +105,11 @@ export async function routeExecutiveRequest(request, env = {}, fetcher = fetch) 
 
   // Every executive route below is administrator-only (see header note).
   let admin = null;
-  try { admin = await authenticatedAdminUser(request, env, fetcher); }
+  // Executive-agent credential with admin:access acts as IFund admin
+  // (never super_admin; payout/payment routes are not reachable here).
+  if (principal?.exec && principal.role === "admin")
+    admin = { uid: principal.uid, role: "admin", executiveAgent: principal.agentHandle };
+  else try { admin = await authenticatedAdminUser(request, env, fetcher); }
   catch { return errorResponse("admin_verification_unavailable", "Administrator verification is unavailable.", 503); }
   if (!admin) return errorResponse("sign_in_required", "Sign in with an administrator account.", 401);
   if (admin.role !== "admin")

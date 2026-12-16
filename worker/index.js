@@ -63,7 +63,7 @@ export default {
     }
     if (pathname === '/api/geocode/city') return routeGeocodeCity(request, env);
     if (pathname.startsWith('/api/executive/') || pathname.startsWith('/api/investor-meeting/')) {
-      return routeExecutiveRequest(request, env);
+      return routeExecutiveRequest(request, env, fetch, principal);
     }
     if (pathname === '/api/agents/ops/analyze') return routeAgentOperations(request, env);
     if (pathname === '/api/agents/team/status' || pathname === '/api/agents/team/question') {

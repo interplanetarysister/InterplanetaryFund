@@ -61,9 +61,9 @@ const allowed = (scopes) => ({
   subject_user_id: HERA, agent_handle: 'hera', scopes,
 });
 
-test('scope allowlist contains no admin, payout, or financial scope', () => {
+test('scope allowlist: admin:access yes, payout/financial/super_admin never', () => {
   assert.deepEqual([...EXECUTIVE_SCOPES].sort(), [
-    'agent:chat', 'agent:executor', 'campaign:create', 'campaign:draft',
+    'admin:access', 'agent:chat', 'agent:executor', 'campaign:create', 'campaign:draft',
     'media:generate', 'profile:avatar', 'social:draft', 'social:post',
     'story:generate',
   ]);
@@ -117,7 +117,7 @@ test('authorize sends only the hash and writes through the audit RPC', async () 
   assert.equal(sent.p_method, 'POST');
 });
 
-test('admin, payout, payment, and account routes are unreachable with an exec token', async () => {
+test('credential-issuance, payout, payment, and account routes are unreachable with an exec token', async () => {
   for (const [method, path] of [
     ['POST', '/api/admin/executive-credentials'],
     ['GET', '/api/admin/executive-credentials'],
@@ -125,7 +125,6 @@ test('admin, payout, payment, and account routes are unreachable with an exec to
     ['POST', '/api/publish'],
     ['GET', '/api/account/me'],
     ['POST', '/api/oauth/facebook/start'],
-    ['POST', '/api/executive/chat'],
     ['DELETE', '/api/campaigns/' + CAMPAIGN],
     ['POST', '/api/ai/images/improve'],
     ['GET', '/api/agents/team/status'],
@@ -176,7 +175,7 @@ test('issuance rejects forbidden scopes and non-super_admin callers', async () =
     agent_handle: 'hera', scopes: ['campaign:draft', 'admin'],
   })).status, 422);
   assert.equal((await issue({
-    agent_handle: 'hera', scopes: ['campaign:draft'], expires_in_days: 365,
+    agent_handle: 'hera', scopes: ['campaign:draft'], expires_in_days: 99999,
   })).status, 422);
 
   const notAdmin = async (url) => {
@@ -294,7 +293,8 @@ test('migration enforces allowlist, forced RLS, and service-role-only access', (
   const sql = readFileSync(new URL(
     '../supabase/migrations/20261215010000_ifund_executive_agent_credentials.sql',
     import.meta.url), 'utf8');
-  for (const scope of EXECUTIVE_SCOPES) assert.ok(sql.includes(`'${scope}'`), scope);
+  for (const scope of EXECUTIVE_SCOPES.filter(x => x !== 'admin:access'))
+    assert.ok(sql.includes(`'${scope}'`), scope);
   assert.ok(!/'(admin|super_admin|payout:[a-z]+|payments:[a-z]+)'/.test(
     sql.split('create table if not exists public.ifund_executive_credentials')[1]
       .split(');')[0]));
@@ -308,4 +308,17 @@ test('migration enforces allowlist, forced RLS, and service-role-only access', (
   assert.match(sql, /insert into public\.ifund_executive_credential_audit/);
   assert.match(sql, /rate_limit_per_hour/);
   assert.match(sql, /revoked_at is not null or v_cred\.expires_at <= now\(\)/);
+});
+
+test('admin directive: role admin, no expiration by default, executive routes mapped', async () => {
+  assert.equal(executiveScopeForRoute('GET', '/api/executive/status'), 'admin:access');
+  assert.equal(executiveScopeForRoute('POST', '/api/admin/executive-credentials'), null);
+  const sql = readFileSync(new URL(
+    '../supabase/migrations/20261215210000_ifund_executive_agent_admin_no_expiry.sql',
+    import.meta.url), 'utf8');
+  assert.match(sql, /role text not null default 'admin'/);
+  assert.match(sql, /alter column expires_at drop not null/);
+  assert.match(sql, /'admin:access'/);
+  assert.ok(!/payout:[a-z]+|super_admin'/.test(sql.split('scopes <@')[1].split(']')[0]));
+  assert.match(sql, /expires_at is not null and v_cred\.expires_at <= now\(\)/);
 });
