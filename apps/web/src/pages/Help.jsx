@@ -103,12 +103,12 @@ export default function Help() {
 
     <div className="max-w-5xl mx-auto px-4 sm:px-8 pt-6 sm:pt-8">
       <div role="tablist" aria-label="Help Center sections" className="flex flex-wrap gap-2">
-        {HELP_TABS.map((item) => (
+        {HELP_TABS.map((item, index) => (
           <button key={item.id} type="button" role="tab" id={`help-tab-${item.id}`}
             aria-selected={tab === item.id} aria-controls={`help-panel-${item.id}`}
             className={`ifund-interactive min-h-11 rounded-xl border px-4 py-2 font-semibold ${tab === item.id ? "bg-primary text-primary-foreground" : "bg-card"}`}
             onClick={() => setTab(item.id)}>
-            {item.label}
+            {index + 1}. {item.label}
           </button>
         ))}
       </div>
@@ -117,8 +117,8 @@ export default function Help() {
     {tab === "help" && <div role="tabpanel" id="help-panel-help" aria-labelledby="help-tab-help" className="max-w-5xl mx-auto px-4 sm:px-8 py-8 sm:py-10 space-y-8">
       <section aria-labelledby="help-topics-heading">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <h2 id="help-topics-heading" className="font-display text-xl sm:text-2xl text-foreground">Browse by topic</h2>
-          {category && <button type="button" className="text-sm font-semibold text-cyan-700 underline underline-offset-4"
+          <h2 id="help-topics-heading" className="font-display text-xl sm:text-2xl text-foreground">1. Browse by topic</h2>
+          {category && <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-cyan-700 dark:text-cyan-300 underline underline-offset-4"
             onClick={() => updateFilter("category", "")}>Show all topics</button>}
         </div>
         <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -137,7 +137,7 @@ export default function Help() {
         </div>
       </section>
 
-      <CollapsibleSection title="Legal documents &amp; rights" accent="cyan" headingId="help-legal-heading" defaultOpen={false} storageKey="help-legal"
+      <CollapsibleSection title="2. Legal documents &amp; rights" accent="cyan" headingId="help-legal-heading" defaultOpen={false} storageKey="help-legal"
         description="Public IFund agreements and privacy information. No sign-in required.">
         <ul className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
           {[["/terms", "Terms of Service"], ["/privacy", "Privacy Policy"]].map(([path, label]) =>
@@ -148,7 +148,7 @@ export default function Help() {
         </ul>
       </CollapsibleSection>
 
-      <CollapsibleSection title="Using connections and AI" accent="violet" headingId="help-connections-heading"
+      <CollapsibleSection title="3. Using connections and AI" accent="violet" headingId="help-connections-heading" defaultOpen={false} storageKey="help-connections"
         description="Find the original connection and AI-permissions guidance, with current migration availability clearly identified.">
         <div className="space-y-2">
           {helpArticles.filter(a => ["Connections & Publishing", "AI Assistance"].includes(a.category)).map((article) =>
@@ -161,7 +161,7 @@ export default function Help() {
 
       <section aria-labelledby="help-articles-heading">
         <h2 id="help-articles-heading" className="font-display text-xl sm:text-2xl text-foreground mb-4">
-          {query || category ? "Matching articles" : "Help articles"}
+          4. {query || category ? "Matching articles" : "Help articles"}
         </h2>
         {filtered.length > 0 ? <ul className="space-y-3">
           {filtered.map((article) => <li key={article.slug}>
@@ -178,16 +178,19 @@ export default function Help() {
         </ul> : <div className="rounded-2xl bg-card border border-border px-5 py-8 text-center text-foreground">
           <BookOpen className="w-7 h-7 text-cyan-600 mx-auto mb-3" aria-hidden="true" />
           <p className="font-semibold">No articles match that search.</p>
-          <button type="button" className="mt-3 text-sm underline text-cyan-700"
+          <button type="button" className="mt-3 inline-flex min-h-11 items-center text-sm underline text-cyan-700 dark:text-cyan-300"
             onClick={() => { syncQueryLocal(""); setParams({}, { replace: true }); }}>Clear search and filters</button>
         </div>}
       </section>
 
-      <section aria-labelledby="connection-assistance" className="rounded-2xl border border-cyan-400/40 bg-cyan-50 p-5 text-slate-950">
+      <section aria-labelledby="connection-assistance" className="ifund-stage ifund-stage-4 ifund-stage-outline rounded-2xl bg-cyan-50 p-5 text-slate-950">
         <h2 id="connection-assistance" className="flex gap-2 items-center text-lg font-semibold">
-          <Link2 className="h-5 w-5 shrink-0" aria-hidden="true" />Need help connecting an account?
+          <Link2 className="h-5 w-5 shrink-0" aria-hidden="true" />5. Need help connecting an account?
         </h2>
-        <p className="mt-2 text-sm text-slate-800">Secure sign-in, saved links, and guides allow different things. See what each connection can and cannot do before publishing.</p>
+        <details className="mt-2">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold underline underline-offset-4">What each connection can and cannot do</summary>
+          <p className="mt-1 text-sm text-slate-800">Secure sign-in, saved links, and guides allow different things. See what each connection can and cannot do before publishing.</p>
+        </details>
         <Link to="/help/connect-another-platform"
           className="inline-flex min-h-11 items-center mt-3 rounded-xl bg-blue-800 text-white font-semibold px-4 py-2 text-sm hover:bg-blue-900">
           Read connection guide <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
@@ -195,7 +198,7 @@ export default function Help() {
       </section>
 
       <section aria-labelledby="help-contact-heading" className="rounded-2xl border border-border bg-card p-5 sm:p-7">
-        <h2 id="help-contact-heading" className="text-xl font-semibold text-foreground">Still need help?</h2>
+        <h2 id="help-contact-heading" className="text-xl font-semibold text-foreground">6. Still need help?</h2>
         <p className="text-muted-foreground text-sm mt-1">
           Signed-in members can open a support ticket and track its status. Public email contact remains available; never include passwords, authentication codes, or card details.
         </p>

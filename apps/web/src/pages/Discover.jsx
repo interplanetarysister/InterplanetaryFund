@@ -126,7 +126,7 @@ export default function Discover() {
 
   const tabList = (
     <div role="tablist" aria-label="Discover sections" className="ifund-tabbar mb-6" onKeyDown={(e)=>handleTablistKeyDown(e,setTab)}>
-      {DISCOVER_TABS.map((item) => (
+      {DISCOVER_TABS.map((item, index) => (
         <button key={item.id} type="button" role="tab" id={`discover-tab-${item.id}`} data-tab-id={item.id} tabIndex={tab === item.id ? 0 : -1}
           aria-selected={tab === item.id} aria-controls={`discover-panel-${item.id}`}
           onClick={() => setTab(item.id)}
@@ -135,7 +135,7 @@ export default function Discover() {
               ? "border-transparent bg-primary text-primary-foreground shadow-md"
               : "border-border bg-card text-foreground hover:border-primary/40 hover:text-primary"
           }`}>
-          {item.label}
+          {index + 1}. {item.label}
         </button>
       ))}
     </div>
@@ -247,7 +247,9 @@ export default function Discover() {
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search campaigns by name, cause, or organizer" placeholder="Search campaigns by name or cause…" className="pl-9 max-w-md" />
         </div>
-        <div className="flex flex-wrap gap-2 pb-2 mb-6" role="group" aria-label="Filter campaigns by category">
+        <details className="ifund-stage ifund-stage-1 ifund-stage-outline ifund-stage-card mb-6 rounded-2xl bg-card px-4 py-2" open={category !== "all"}>
+          <summary className="text-sm font-semibold text-foreground">1. Filter by category{category !== "all" ? `: ${categoryLabels[category]}` : ""}</summary>
+        <div className="mt-3 flex flex-wrap gap-2 pb-2 mb-6" role="group" aria-label="Filter campaigns by category">
           {categories.map((c) => (
             <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)}
               className={`ifund-interactive min-h-11 shrink-0 rounded-full px-4 py-1.5 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
@@ -259,6 +261,7 @@ export default function Discover() {
             </button>
           ))}
         </div>
+        </details>
 
         <p ref={compareStatusRef} tabIndex={-1} role="status" aria-live="polite" className={compareNotice || compareIds.length ? "mb-4 text-sm text-muted-foreground" : "sr-only"}>{compareNotice || (compareIds.length ? `${compareIds.length} of 3 selected for comparison${compareIds.length >= 3 ? " — comparison limit reached" : ""}.` : "")}</p>
         {compared.length > 0 && (
@@ -269,8 +272,8 @@ export default function Discover() {
         )}
 
         {editorialCampaigns.length > 0 && !search && category === "all" && (
-          <section className="mb-6 rounded-2xl border border-cyan-500/40 bg-cyan-500/5 p-4 sm:p-5" aria-label="Editorial picks">
-            <h2 className="font-display text-xl text-foreground">Editorial picks</h2>
+          <section className="ifund-stage ifund-stage-4 ifund-stage-outline mb-6 rounded-2xl bg-card p-4 sm:p-5" aria-label="Editorial picks">
+            <h2 className="font-display text-xl text-foreground">2. Editorial picks</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Paid Premium campaigns chosen by IFund editors. Featuring does not guarantee donations.
             </p>
@@ -286,11 +289,13 @@ export default function Discover() {
         )}
 
         {reliefCampaigns.length > 0 && (
-          <section className="mb-6 rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4 sm:p-5" aria-label="Disaster relief campaigns">
-            <h2 className="font-display text-xl text-foreground">Disaster relief — verified area</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              These campaigns are in areas with a verified disaster alert. Their owners say they need emergency help. They appear first below. The area is verified. The need is each owner&rsquo;s own statement, not independently verified.
-            </p>
+          <section className="ifund-stage ifund-stage-2 ifund-stage-outline mb-6 rounded-2xl bg-card p-4 sm:p-5" aria-label="Disaster relief campaigns">
+            <h2 className="font-display text-xl text-foreground">3. Disaster relief — verified area</h2>
+            <p className="mt-1 text-sm text-muted-foreground">The area is verified. The need is each owner&rsquo;s own statement, not independently verified.</p>
+            <details className="mt-2">
+              <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-primary underline underline-offset-4">What &ldquo;verified area&rdquo; means</summary>
+              <p className="mt-1 text-sm text-muted-foreground">These campaigns are in areas with a verified disaster alert. Their owners say they need emergency help. They appear first below.</p>
+            </details>
             <ul className="mt-3 space-y-1">
               {reliefCampaigns.map((c) => (
                 <li key={c.id}>

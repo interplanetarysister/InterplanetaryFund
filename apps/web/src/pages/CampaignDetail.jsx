@@ -165,7 +165,7 @@ export default function CampaignDetail() {
           </div>
           {displayed.story && (
             <div id="campaign-story" tabIndex={-1} className="scroll-mt-24 bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm">
-              <h3 className={`font-display text-xl mb-3 ${cardAccent}`}>The story</h3>
+              <h3 className={`font-display text-xl mb-3 ${cardAccent}`}>1. The story</h3>
               <p dir={textDirection} className="text-stone-600 leading-relaxed whitespace-pre-wrap">{displayed.story}</p>
             </div>
           )}
@@ -210,18 +210,21 @@ export default function CampaignDetail() {
         </div>
       </div>
 
-      <section className="mt-9 grid gap-5 lg:grid-cols-2" aria-label="Campaign analytics">
-        <CampaignFundingDonut campaign={campaign} />
-        <CampaignAgentFocus campaignId={campaign.id} />
-      </section>
+      <details className="ifund-stage ifund-stage-5 ifund-stage-outline ifund-stage-card mt-9 rounded-2xl bg-card px-5 py-4">
+        <summary className="font-display text-xl text-foreground">2. Campaign analytics</summary>
+        <section className="mt-4 grid gap-5 lg:grid-cols-2" aria-label="Campaign analytics">
+          <CampaignFundingDonut campaign={campaign} />
+          <CampaignAgentFocus campaignId={campaign.id} />
+        </section>
+      </details>
 
       {related.length > 0 && (
-        <section className="mt-10">
-          <h2 className="font-display text-2xl text-stone-900 mb-4">Related campaigns</h2>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <details className="ifund-stage ifund-stage-6 ifund-stage-outline ifund-stage-card mt-10 rounded-2xl bg-card px-5 py-4">
+          <summary className="font-display text-xl text-foreground">3. Related campaigns</summary>
+          <div className="mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {related.map((c) => <CampaignCard key={c.id} campaign={c} />)}
           </div>
-        </section>
+        </details>
       )}
 
       <CampaignDonationDialog campaign={campaign} open={donationOpen} onOpenChange={setDonationOpen}

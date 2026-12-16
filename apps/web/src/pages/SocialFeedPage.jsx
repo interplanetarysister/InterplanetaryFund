@@ -108,12 +108,12 @@ export default function SocialFeedPage({ community = false }) {
   // (bg-primary/text-primary-foreground vs bg-card) for contrast.
   const socialTabList = (
     <div role="tablist" aria-label="Social feed views" className="ifund-tabbar" onKeyDown={(e)=>handleTablistKeyDown(e,setTab)}>
-      {SOCIAL_FEED_TABS.map((item) => (
+      {SOCIAL_FEED_TABS.map((item, index) => (
         <button key={item.id} type="button" role="tab" id={`social-tab-${item.id}`} data-tab-id={item.id} tabIndex={tab === item.id ? 0 : -1}
           aria-selected={tab === item.id} aria-controls={`social-panel-${item.id}`}
           className={`ifund-interactive ifund-hub-tab min-h-11 rounded-xl border px-4 py-2 font-semibold ${tab === item.id ? "bg-primary text-primary-foreground" : "bg-card"}`}
           onClick={() => setTab(item.id)}>
-          {item.label}
+          {index + 1}. {item.label}
         </button>
       ))}
     </div>
@@ -348,12 +348,12 @@ export default function SocialFeedPage({ community = false }) {
       <p className="mt-2 text-muted-foreground">Share updates and discover community conversations.</p>
     </header>
     {!community && socialTabList}
-    <nav aria-label="Community pages" className="flex flex-wrap gap-x-5 gap-y-2 border-b border-border pb-3 text-primary underline">
-      <Link to="/social" aria-current={community ? undefined : "page"}>Social Feed</Link>
-      <Link to="/community" aria-current={community ? "page" : undefined}>Community</Link>
-      <Link to="/social?tab=shorts">Orbit Shorts</Link>
-      <Link to="/social?tab=stories">Stories &amp; Blogs</Link>
-      <Link to="/social?tab=news">IFund Newscaster</Link>
+    <nav aria-label="Community pages" className="flex flex-wrap gap-2 border-b border-border pb-3">
+      <Link to="/social" aria-current={community ? undefined : "page"} className={`ifund-interactive inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${!community ? "bg-primary text-primary-foreground" : "border-border bg-card text-primary"}`}>1. Social Feed</Link>
+      <Link to="/community" aria-current={community ? "page" : undefined} className={`ifund-interactive inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${community ? "bg-primary text-primary-foreground" : "border-border bg-card text-primary"}`}>2. Community</Link>
+      <Link to="/social?tab=shorts" className="ifund-interactive inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-sm font-semibold text-primary">3. Orbit Shorts</Link>
+      <Link to="/social?tab=stories" className="ifund-interactive inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-sm font-semibold text-primary">4. Stories &amp; Blogs</Link>
+      <Link to="/social?tab=news" className="ifund-interactive inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-sm font-semibold text-primary">5. IFund Newscaster</Link>
     </nav>
     {community && <section className="rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-card to-cyan-500/5 p-5" aria-label="Fund your Mission community opportunities">
       <p className="text-xs font-semibold uppercase tracking-widest text-primary">Make progress on your goals</p>
@@ -375,7 +375,12 @@ export default function SocialFeedPage({ community = false }) {
         <button type="button" className="mt-2 min-h-11 text-primary underline disabled:opacity-50" disabled={body.trim().length + 2 + shareSuggestion.length > MAX_POST_LENGTH} onClick={() => setBody(current => `${current.trim()}\n\n${shareSuggestion}`)}>Add campaign reference to draft</button>
       </div>}
       <label htmlFor="ifund-post" className="font-semibold">Share a post or video</label>
-      <p className="text-xs text-muted-foreground">Attach your own uploaded video or image and it plays right here and in Shorts after publishing. You can also paste a public YouTube or Vimeo video link into your post. Media from connected external accounts is not imported without permission.</p>
+      <details>
+        <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-primary underline underline-offset-4">How posting and media work</summary>
+        <p className="mt-1 text-xs text-muted-foreground">Attach your own uploaded video or image and it plays right here and in Shorts after publishing. You can also paste a public YouTube or Vimeo video link into your post. Media from connected external accounts is not imported without permission.</p>
+        <p className="mt-2 text-xs text-muted-foreground">External compose links open a review screen in your own network account. Nothing is submitted until you publish there.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Drafts sync privately to your IFund account when available; otherwise they stay on this device. Manage external accounts under <Link className="underline" to="/connections">Connections</Link>; publishing here does not automatically post elsewhere.</p>
+      </details>
       <textarea id="ifund-post" required maxLength={MAX_POST_LENGTH} rows={4} value={body}
         onChange={e => setBody(e.target.value)} className="w-full rounded-xl border border-input bg-background p-3" />
       <p className="text-xs text-muted-foreground">Add #ifund to your post so it shows in the IFund tag feed.</p>
@@ -422,8 +427,6 @@ export default function SocialFeedPage({ community = false }) {
         {body.trim() && socialComposeTargets(body).length === 0 &&
           <p className="text-xs text-muted-foreground">This draft exceeds X and Bluesky's short-post limits. Use Share to another app or shorten the draft without losing your text.</p>}
       </div>
-      <p className="text-xs text-muted-foreground">External compose links open a review screen in your own network account. Nothing is submitted until you publish there.</p>
-      <p className="text-xs text-muted-foreground">Drafts sync privately to your IFund account when available; otherwise they stay on this device. Manage external accounts under <Link className="underline" to="/connections">Connections</Link>; publishing here does not automatically post elsewhere.</p>
     </form> : status !== "loading" && <div className="rounded-xl border border-border p-4">
       {discussContext && <p className="mb-2">You came here to discuss <Link className="font-semibold text-primary underline" to={discussContext.href}>{discussContext.title}</Link>. Discussion happens in a public post that links back to it — there is no separate comment thread on the article.</p>}
       <p>{user ? "Posting requires a verified, active account." : <><Link className="text-primary underline" to={`/login?returnTo=${encodeURIComponent(`/social?${params.toString()}`)}`}>Sign in</Link> {discussContext ? "to start the discussion — you will return here with the story link ready to post." : "to share a post."}</>}</p>
@@ -438,7 +441,7 @@ export default function SocialFeedPage({ community = false }) {
     </div>}
     {feedMode === "following" && !user && <p className="text-sm text-muted-foreground"><Link className="text-primary underline" to="/login?returnTo=%2Fsocial%3Ffeed%3Dfollowing">Sign in</Link> to see people you follow.</p>}
     <section aria-labelledby="recent-posts" className="space-y-4">
-      <h2 id="recent-posts" className="text-xl font-semibold">{community ? "Recent updates" : "Public timeline"}</h2>
+      <h2 id="recent-posts" className="text-xl font-semibold">{community ? "1. Recent updates" : "1. Public timeline"}</h2>
       {!community && <p className="text-sm text-muted-foreground">Posts, images, updates, video. External content only via approved sources.</p>}
       {tag
         ? <p role="status" className="flex flex-wrap items-center gap-2 text-sm">

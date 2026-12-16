@@ -59,8 +59,8 @@ test("B8 collapsible rollout reaches workspace, agents, admin and help", () => {
     ["pages/AgentsTeam.jsx", "5. Campaign writing studio"],
     ["pages/AgentsTeam.jsx", "Recommendations"],
     ["pages/AdminHub.jsx", "Administrative destinations"],
-    ["pages/Help.jsx", "Legal documents &amp; rights"],
-    ["pages/Help.jsx", "Using connections and AI"],
+    ["pages/Help.jsx", "2. Legal documents &amp; rights"],
+    ["pages/Help.jsx", "3. Using connections and AI"],
     ["pages/HelpArticle.jsx", "Still need help?"],
   ]) {
     const body = src(path);
