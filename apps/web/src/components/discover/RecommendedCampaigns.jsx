@@ -9,8 +9,13 @@ import { rankTrendingCampaigns } from "@/lib/urlState.mjs";
 // id) with same-id duplicates collapsed — a refetch of the same data can
 // never re-rank cards between render and click, and each card links by
 // campaign id to the detail page whose H1 is that campaign's title.
-export default function RecommendedCampaigns({ allCampaigns }) {
-  const recs = useMemo(() => rankTrendingCampaigns(allCampaigns, 3), [allCampaigns]);
+export default function RecommendedCampaigns({ allCampaigns, campaigns }) {
+  // Discover passes the already-ranked trending list so it can exclude
+  // those ids from the grid below (no duplicate cards); allCampaigns
+  // remains for standalone use.
+  const recs = useMemo(
+    () => campaigns ?? rankTrendingCampaigns(allCampaigns, 3),
+    [campaigns, allCampaigns]);
 
   if (!recs || recs.length === 0) return null;
 

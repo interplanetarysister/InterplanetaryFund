@@ -31,7 +31,7 @@ test('Default (no ?tab=) and ?tab=discover show the Discover grid', () => {
   // and the discover panel is gated on tab === "discover".
   assert.match(discover, /return found \? found\.id : "discover"/, 'missing ?tab= defaults to discover');
   assert.match(discover, /role="tabpanel" id="discover-panel-discover" aria-labelledby="discover-tab-discover"/, 'discover panel exists');
-  assert.match(discover, /<RecommendedCampaigns allCampaigns=\{campaigns\} \/>/, 'discover panel keeps recommendations');
+  assert.match(discover, /<RecommendedCampaigns campaigns=\{trendingCampaigns\} \/>/, 'discover panel keeps recommendations');
   assert.match(discover, /placeholder="Search campaigns by name or cause…"/, 'discover panel keeps search');
   assert.match(discover, /<div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">/, 'discover panel keeps the campaign grid');
   assert.match(discover, /<CampaignCard campaign=\{c\} \/>/, 'grid still renders CampaignCard');

@@ -123,7 +123,7 @@ test("B6 Discover empty state, compare names/count, trending filter gate", () =>
   assert.match(discover, /comparison limit reached/);
   assert.match(discover, /campaignMatchesSearch\(c, search, categoryLabels\)/);
   // Trending does not render over a filtered/searched grid.
-  assert.match(discover, /\{!search && category === "all" && <RecommendedCampaigns allCampaigns=\{campaigns\} \/>\}/);
+  assert.match(discover, /\{unfiltered && <RecommendedCampaigns campaigns=\{trendingCampaigns\} \/>\}/);
   const trending = src("components/discover/RecommendedCampaigns.jsx");
   assert.match(trending, /rankTrendingCampaigns\(allCampaigns, 3\)/);
   assert.match(trending, /key=\{c\.id\}/);

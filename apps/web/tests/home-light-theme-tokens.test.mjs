@@ -34,7 +34,7 @@ test('Home "How IFund helps" section uses theme tokens, not hardcoded dark class
 });
 
 test('Home hero keeps its dark treatment and copy', () => {
-  assert.match(home, /ifund-public min-h-dvh bg-\[#080c18\] text-white/, 'wrapper keeps the dark hero treatment');
+  assert.match(home, /ifund-public relative min-h-dvh bg-\[#080c18\] text-white/, 'wrapper keeps the dark hero treatment');
   assert.match(home, /linear-gradient\(180deg,#080c18,#0e1529 65%,#080c18\)/, 'hero keeps its own dark gradient');
   assert.match(home, /What if <span className="brand-gradient-text">anything<\/span> were possible\?/, 'hero headline is preserved');
   assert.match(home, /Start with an idea/, 'section heading copy is preserved');

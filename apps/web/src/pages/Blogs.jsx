@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { BookOpen, Newspaper, Radio } from "lucide-react";
 import { listFinalPublications, listPublishedStories } from "@/lib/editorial";
 import { Image } from "@/components/ui/image";
@@ -7,6 +7,7 @@ import PlanetButton from "@/components/planets/PlanetButton";
 
 export default function Blogs({ news = false }) {
   const [params] = useSearchParams();
+  const { hash } = useLocation();
   const author = news ? "" : params.get("author") || "";
   const [result, setResult] = useState({ loading: true });
   const [revision, retry] = useState(0);
@@ -25,6 +26,17 @@ export default function Blogs({ news = false }) {
     load().then(data => { if (active) setResult(data); });
     return () => { active = false; };
   }, [load, revision]);
+
+  // Deep link /social?tab=publications -> /social?tab=news#publications:
+  // the section only exists after the async load, long after ScrollToTop's
+  // hash timer fires, so scroll to it here once loading settles.
+  useEffect(() => {
+    if (!news || hash !== "#publications" || result.loading) return;
+    const target = document.getElementById("publications");
+    if (!target) return;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
+    target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  }, [news, hash, result.loading]);
 
   const stories = result.stories?.value || [];
   const reporter = stories.filter(entry => entry.blog.type === "official");
@@ -63,7 +75,7 @@ export default function Blogs({ news = false }) {
       {!news && <StorySection title="Community Blogs" icon={BookOpen}
         entries={community} empty="No published member stories yet." />}
     </>}
-    {news && result.publications?.status === "fulfilled" && <section aria-labelledby="publications-heading" className="space-y-3">
+    {news && result.publications?.status === "fulfilled" && <section id="publications" aria-labelledby="publications-heading" className="scroll-mt-24 space-y-3">
       <h3 id="publications-heading" className="flex items-center gap-2 text-xl font-semibold"><Radio aria-hidden="true" /> Official publications</h3>
       {publications.length ? <div className="grid gap-4 sm:grid-cols-2">{publications.map(item =>
         <Link className="block rounded-2xl border border-border bg-card p-5 hover:border-primary" key={item.id} to={`/publications/${encodeURIComponent(item.id)}`}>

@@ -41,8 +41,8 @@ test("parameterized public routes use the verified shared page components", () =
   has(institutionEntry, '<Route path="/institutions/:id" element={<Institutions />} />');
   has(route("/institutions"), '<Route path="/institutions" element={<Institutions />} />');
   assert.doesNotMatch(institutionEntry, /ComingSoon|MemberAccess/);
-  assert.match(app, /function SocialRoute\(\) \{[\s\S]*?get\("tab"\) === "publications"[\s\S]*?<Navigate to="\/social\?tab=news" replace \/>/,
-    "the social publications tab must redirect to the Social news tab");
+  assert.match(app, /function SocialRoute\(\) \{[\s\S]*?get\("tab"\) === "publications"[\s\S]*?<Navigate to="\/social\?tab=news#publications" replace \/>/,
+    "the social publications tab must redirect to the Social news tab publications section");
   has(route("/social"), "<SocialRoute />");
 });
 
