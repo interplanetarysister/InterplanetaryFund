@@ -1,9 +1,10 @@
 import { Link } from "react-router-dom";
 import BuilderOperationalReview from "@/components/agents/BuilderOperationalReview";
+import AdminBuilderPanel from "@/components/agents/AdminBuilderPanel";
 import WorkflowRegistry from "@/components/agents/WorkflowRegistry";
 
 /**
- * Super-admin read-only operational overview. Never turns an incident
+ * Super-admin operational overview. Never turns an incident
  * dashboard into a deployment console or claims provider health without
  * validated runtime evidence.
  */
@@ -18,9 +19,10 @@ export default function OperationsHub({ platform = false }) {
   return <section className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
     <header className="space-y-2">
       <h2 className="text-3xl font-bold">{platform ? "Platform operations" : "Operations center"}</h2>
-      <p className="text-sm text-muted-foreground">Verified super-administrator workspace. Live deployment, payout, media and provider actions require their own authorized and independently verified workflows; this page is read-only.</p>
+      <p className="text-sm text-muted-foreground">Verified super-administrator workspace. Live deployment, payout, media and provider actions require their own authorized and independently verified workflows; diagnostics are read-only; the builder panel only queues audited tasks for handoff.</p>
     </header>
     <BuilderOperationalReview />
+    <AdminBuilderPanel />
     <WorkflowRegistry />
     <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
       <h3 className="text-xl font-semibold">Administration workspaces</h3>
