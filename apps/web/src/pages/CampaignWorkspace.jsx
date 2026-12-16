@@ -24,6 +24,7 @@ import { useAuthSession } from "@/hooks/useAuthSession";
 import WritingDraftReview from "@/components/campaigns/WritingDraftReview";
 import PrepublicationGate from "@/components/campaigns/PrepublicationGate";
 import CampaignReadinessScore from "@/components/campaigns/CampaignReadinessScore";
+import AnalyzeButton from "@/components/campaigns/AnalyzeButton";
 import CampaignLocationFields from "@/components/atlas/CampaignLocationFields";
 import CampaignDocuments from "@/components/campaigns/CampaignDocuments";
 import { useEnumParam } from "@/hooks/useUrlState";
@@ -420,6 +421,7 @@ export default function CampaignWorkspace() {
         <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${campaignStatusTone(status)}`}>
           {campaignStatusLabel(status)}
         </span>
+        <AnalyzeButton id={id} label="Analyze campaign" />
       </div>
       <p className="text-muted-foreground">Changes stay private until you publish. {donationsEnabled ? "Published, active campaigns can accept verified PayPal donations." : "Live donation checkout is temporarily unavailable."}</p>
     </header>
