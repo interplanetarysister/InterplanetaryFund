@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { authClient } from "@/api/auth";
 import BuilderOperationalReview from "@/components/agents/BuilderOperationalReview";
+import AdminBuilderPanel from "@/components/agents/AdminBuilderPanel";
 
 const TYPES = [
   { type: "hero", label: "Hero" },
@@ -246,6 +247,7 @@ export default function AdminStudio() {
       </div>
 
       <BuilderOperationalReview />
+      <AdminBuilderPanel />
       <Notice error={Boolean(error)}>{error}</Notice>
       <Notice>{notice}</Notice>
 

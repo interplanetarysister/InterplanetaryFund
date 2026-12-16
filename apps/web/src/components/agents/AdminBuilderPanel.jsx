@@ -1,0 +1,188 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { authClient } from "@/api/auth";
+
+/**
+ * Admin Builder Coordinator panel — super-admin only (mounted inside the
+ * super-admin-gated Operations/Studio tabs; the /api/admin/builder/*
+ * endpoints re-verify verified super_admin server-side on every call).
+ * Advisory chat + explicit audited task queue. It does not edit source
+ * code, dispatch a builder job, approve, release or deploy anything.
+ */
+const STAGES = [
+  { n: 1, label: "Ask", chip: "bg-cyan-700 text-white dark:bg-cyan-300 dark:text-slate-950" },
+  { n: 2, label: "Review", chip: "bg-violet-700 text-white dark:bg-violet-300 dark:text-slate-950" },
+  { n: 3, label: "Queue", chip: "bg-amber-700 text-white dark:bg-amber-300 dark:text-slate-950" },
+];
+
+async function builderFetch(path, { method = "GET", body } = {}) {
+  const { data, error } = await authClient().auth.getSession();
+  if (error || !data?.session?.access_token)
+    throw new Error("Sign in as the super administrator.");
+  const response = await fetch(path, {
+    method,
+    headers: {
+      Authorization: "Bearer " + data.session.access_token,
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok)
+    throw new Error(typeof result?.error === "string"
+      ? result.error.slice(0, 300) : "Admin Builder unavailable.");
+  return result;
+}
+
+export default function AdminBuilderPanel() {
+  const [live, setLive] = useState(null); // null=checking, true, false
+  const [tasks, setTasks] = useState([]);
+  const [entry, setEntry] = useState("");
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [queued, setQueued] = useState(null);
+  const [messages, setMessages] = useState([{
+    role: "builder",
+    text: "I'm the Admin Builder Coordinator, a disclosed AI agent. Ask about build work or queue a task — queueing records it for handoff, it does not implement or deploy anything.",
+  }]);
+  const scrollRef = useRef(null);
+  const pinnedRef = useRef(true);
+
+  const refreshStatus = useCallback(async () => {
+    try {
+      const result = await builderFetch("/api/admin/builder/status");
+      setLive(result?.live === true);
+      setTasks(Array.isArray(result?.tasks) ? result.tasks.slice(0, 5) : []);
+    } catch {
+      setLive(false);
+    }
+  }, []);
+
+  useEffect(() => { refreshStatus(); }, [refreshStatus]);
+
+  // Chat starts at the bottom (newest) and follows new messages while
+  // pinned; scrolling up unpins so reading history is not interrupted.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el && pinnedRef.current) el.scrollTop = el.scrollHeight;
+  }, [messages, busy]);
+
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (el) pinnedRef.current =
+      el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+  };
+
+  const stage = queued ? 3
+    : messages.some((m) => m.role === "builder" && m.answered) ? 2 : 1;
+
+  async function ask() {
+    const message = entry.trim();
+    if (!message || busy) return;
+    setBusy("ask"); setError(""); pinnedRef.current = true;
+    setMessages((m) => [...m, { role: "you", text: message }]);
+    try {
+      const result = await builderFetch("/api/admin/builder/chat", {
+        method: "POST",
+        body: { message, request_id: crypto.randomUUID() },
+      });
+      if (typeof result?.answer !== "string" || !result.answer.trim())
+        throw new Error("Admin Builder did not return a usable answer.");
+      setLive(true);
+      setMessages((m) => [...m,
+        { role: "builder", text: result.answer.trim(), answered: true }]);
+    } catch (e) {
+      setError(e.message || "Admin Builder unavailable.");
+    } finally { setBusy(""); }
+  }
+
+  async function queue() {
+    const task = entry.trim();
+    if (!task || busy) return;
+    setBusy("queue"); setError(""); pinnedRef.current = true;
+    try {
+      const result = await builderFetch("/api/admin/builder/tasks", {
+        method: "POST",
+        body: { task, request_id: crypto.randomUUID() },
+      });
+      if (!result?.task?.builder_task_id)
+        throw new Error("Builder task could not be queued.");
+      setQueued(result.task);
+      setMessages((m) => [...m, {
+        role: "builder",
+        text: `Queued task ${result.task.builder_task_id} · state: ${result.task.builder_execution_state || "queued"}. Recorded for handoff — not implemented or deployed.`,
+      }]);
+      refreshStatus();
+    } catch (e) {
+      setError(e.message || "Builder task could not be queued.");
+    } finally { setBusy(""); }
+  }
+
+  return <section className="rounded-xl border border-border bg-card p-5 text-card-foreground"
+    aria-label="Admin Builder Coordinator">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="text-xl font-semibold">Admin Builder Coordinator</h2>
+      <span role="status" className={"inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold " +
+        (live === true
+          ? "bg-emerald-700 text-white dark:bg-emerald-300 dark:text-slate-950"
+          : "bg-slate-700 text-white dark:bg-slate-300 dark:text-slate-950")}>
+        {live === null ? "Checking…" : live ? "Live" : "Unavailable"}
+      </span>
+    </div>
+    <ol className="mt-3 flex flex-wrap gap-2" aria-label="Builder stages">
+      {STAGES.map((s) => <li key={s.n} aria-current={stage === s.n ? "step" : undefined}
+        className={"inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold " +
+          (stage === s.n ? s.chip : "bg-muted text-muted-foreground")}>
+        <span aria-hidden="true">{s.n}</span> {s.label}
+      </li>)}
+    </ol>
+    <div ref={scrollRef} onScroll={onScroll} tabIndex={0}
+      aria-label="Builder conversation"
+      className="mt-4 max-h-80 space-y-3 overflow-y-auto rounded-lg border border-border bg-background p-3">
+      {messages.map((m, i) => <div key={i}
+        className={m.role === "you" ? "flex justify-end" : "flex justify-start"}>
+        <p className={"max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm " +
+          (m.role === "you"
+            ? "bg-primary text-primary-foreground"
+            : "bg-muted text-foreground")}>
+          <span className="mb-1 block text-xs font-semibold">
+            {m.role === "you" ? "You" : "Builder (AI)"}
+          </span>
+          {m.text}
+        </p>
+      </div>)}
+      {busy === "ask" && <p role="status" className="text-sm text-muted-foreground">Builder is thinking…</p>}
+    </div>
+    {error && <p role="alert" className="mt-3 text-sm font-medium text-red-700 dark:text-red-300">{error}</p>}
+    <label htmlFor="admin-builder-entry" className="mt-4 block text-sm font-semibold">
+      Message or task
+    </label>
+    <textarea id="admin-builder-entry" rows={3} maxLength={2000} value={entry}
+      onChange={(e) => setEntry(e.target.value)}
+      placeholder="Describe the build task or ask about status…"
+      className="mt-2 min-h-11 w-full rounded-lg border-2 border-slate-500 bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary dark:border-slate-400" />
+    <div className="mt-3 flex flex-wrap gap-2">
+      <button type="button" onClick={ask} disabled={!entry.trim() || Boolean(busy)}
+        className="min-h-11 min-w-11 rounded-lg bg-primary px-5 font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50">
+        {busy === "ask" ? "Asking…" : "1 · Ask builder"}
+      </button>
+      <button type="button" onClick={queue} disabled={!entry.trim() || Boolean(busy)}
+        className="min-h-11 min-w-11 rounded-lg bg-amber-700 px-5 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-amber-300 dark:text-slate-950">
+        {busy === "queue" ? "Queueing…" : "3 · Queue task"}
+      </button>
+      <button type="button" onClick={refreshStatus} disabled={Boolean(busy)}
+        className="min-h-11 min-w-11 rounded-lg border-2 border-slate-500 bg-card px-5 font-semibold text-card-foreground disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-400">
+        Refresh status
+      </button>
+    </div>
+    <h3 className="mt-5 text-sm font-semibold">Recent builder tasks</h3>
+    {tasks.length === 0
+      ? <p className="mt-1 text-sm text-muted-foreground">No queued builder tasks yet.</p>
+      : <ul className="mt-2 space-y-2">
+          {tasks.map((t) => <li key={t.id}
+            className="rounded-lg border border-border bg-background p-3 text-sm text-foreground">
+            <span className="font-semibold">{t.builder_execution_state || t.status || "recorded"}</span>
+            {" · "}{t.summary || t.builder_task_id || t.id}
+          </li>)}
+        </ul>}
+  </section>;
+}

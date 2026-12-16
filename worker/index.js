@@ -22,6 +22,7 @@ import { routePublishRequest } from './publish.js';
 import { routeExecutiveRequest } from './agents/michelle.js';
 import { guardExecutiveToken, routeExecutiveCredentialAdmin } from './executiveCredentials.js';
 import { routeExecutiveExecutor } from './executiveAgentActions.js';
+import { routeAdminBuilder } from './adminBuilder.js';
 import { routeStudioRequest, routePublicStudioPage, routeStudioGenerateRequest, routeStudioStatusRequest, routeStudioVersionRequest, routePublicHelpIndex } from './studioRoutes.js';
 
 /** Independent migration API. No Base44 proxy or payment functionality. */
@@ -38,6 +39,14 @@ export default {
     if (pathname === '/api/admin/executive-credentials' ||
         pathname.startsWith('/api/admin/executive-credentials/')) {
       return routeExecutiveCredentialAdmin(request, env);
+    }
+    if (pathname === '/api/admin/builder/status' ||
+        pathname === '/api/admin/builder/chat' ||
+        pathname === '/api/admin/builder/tasks') {
+      // Private Admin Builder Coordinator (super_admin only, verified
+      // server-side in adminBuilder.js). Executive tokens never reach
+      // here: /api/admin/* is unmapped in the executive scope guard.
+      return routeAdminBuilder(request, env);
     }
     if (pathname === '/api/executive-agent/executor') {
       return routeExecutiveExecutor(request, env, fetch, principal);
