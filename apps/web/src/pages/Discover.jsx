@@ -11,7 +11,7 @@ import { CampaignGridSkeleton } from "@/components/mobile/Skeletons";
 import PageError from "@/components/PageError";
 import PageTips from "@/components/coach/PageTips";
 import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
-import { campaignMatchesSearch, normalizeCategoryParam } from "@/lib/urlState.mjs";
+import { campaignMatchesSearch, normalizeCategoryParam, rankTrendingCampaigns } from "@/lib/urlState.mjs";
 import { useEnumParam, useScrollRestoration, useSearchParamInput } from "@/hooks/useUrlState";
 import Atlas from "./Atlas";
 
@@ -191,6 +191,15 @@ export default function Discover() {
   const reliefCampaigns = filtered.filter((c) => c.disaster_relief === true);
   const editorialCampaigns = editorialIds
     .map((id) => campaigns.find((c) => c.id === id)).filter(Boolean);
+  // Audit repair 2026-12-15: trending/editorial highlights must not repeat
+  // as cards in the grid below. On the unfiltered view the grid excludes
+  // highlighted ids (search/category views show every match, highlights
+  // hidden). Relief list is text links, not cards, so it stays.
+  const unfiltered = !search && category === "all";
+  const trendingCampaigns = unfiltered ? rankTrendingCampaigns(campaigns, 3) : [];
+  const highlightedIds = new Set(unfiltered
+    ? [...trendingCampaigns, ...editorialCampaigns].map((c) => c.id) : []);
+  const gridCampaigns = filtered.filter((c) => !highlightedIds.has(c.id));
   const categories = ["all", ...Object.keys(categoryLabels)];
   const compared = compareIds.map((id) => campaigns.find((campaign) => campaign.id === id)).filter(Boolean);
   // B6/B5: every compare change announces the campaign and the N-of-3
@@ -232,7 +241,7 @@ export default function Discover() {
       {tabList}
 
       <div role="tabpanel" id="discover-panel-discover" aria-labelledby="discover-tab-discover">
-        {!search && category === "all" && <RecommendedCampaigns allCampaigns={campaigns} />}
+        {unfiltered && <RecommendedCampaigns campaigns={trendingCampaigns} />}
 
         <div className="relative mb-6">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -293,7 +302,7 @@ export default function Discover() {
           </section>
         )}
 
-        {filtered.length === 0 ? (
+        {gridCampaigns.length === 0 && highlightedIds.size === 0 ? (
           <div role="status" aria-live="polite" className="py-16 text-center">
             <p className="text-muted-foreground text-sm">
               {search || category !== "all"
@@ -311,9 +320,9 @@ export default function Discover() {
               </Link>
             </div>
           </div>
-        ) : (
+        ) : gridCampaigns.length === 0 ? null : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filtered.map((c) => <div key={c.id} className="min-w-0"><CampaignCard campaign={c} /><button type="button" onClick={() => toggleCompare(c)} disabled={!compareIds.includes(c.id) && compareIds.length >= 3} aria-pressed={compareIds.includes(c.id)} aria-label={compareIds.includes(c.id) ? `Remove ${c.title} from comparison` : `Compare ${c.title}`} className="ifund-interactive mt-2 min-h-11 w-full rounded-xl border border-cyan-400/40 bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60">{compareIds.includes(c.id) ? "Remove from comparison" : "Compare campaign"}</button></div>)}
+            {gridCampaigns.map((c) => <div key={c.id} className="min-w-0"><CampaignCard campaign={c} /><button type="button" onClick={() => toggleCompare(c)} disabled={!compareIds.includes(c.id) && compareIds.length >= 3} aria-pressed={compareIds.includes(c.id)} aria-label={compareIds.includes(c.id) ? `Remove ${c.title} from comparison` : `Compare ${c.title}`} className="ifund-interactive mt-2 min-h-11 w-full rounded-xl border border-cyan-400/40 bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60">{compareIds.includes(c.id) ? "Remove from comparison" : "Compare campaign"}</button></div>)}
           </div>
         )}
       </div>

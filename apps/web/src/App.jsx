@@ -41,10 +41,12 @@ const FinanceDashboard = lazy(() => import("./pages/FinanceDashboard"));
 function SocialRoute() {
   const { search } = useLocation();
   // Sprint 8 (2026-11-25): the legacy ?tab=publications deep link folds into
-  // the IFund Social news tab (40-page list, page 24) instead of the retired
-  // standalone /news route.
+  // the IFund Social news tab instead of the retired standalone /news route.
+  // Audit repair 2026-12-15: keep the publications anchor so the link lands
+  // on the "Official publications" section, not buried under Reporter
+  // stories at the top of News. Blogs scrolls to it once data loads.
   return new URLSearchParams(search).get("tab") === "publications"
-    ? <Navigate to="/social?tab=news" replace />
+    ? <Navigate to="/social?tab=news#publications" replace />
     : <SocialFeedPage />;
 }
 const SocialFeedPage = lazy(() => import("./pages/SocialFeedPage"));
