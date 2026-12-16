@@ -49,7 +49,7 @@ export default function MarketingPreferences() {
       <p>{state.error}</p><button type="button" onClick={()=>setRetry(x=>x+1)} className="mt-3 min-h-11 rounded-lg border px-4">Retry</button>
     </section>}
     {state.phase==="ready"&&<form onSubmit={save} className="space-y-5 rounded-xl border border-border bg-card p-6">
-      <label className="flex items-start gap-3">
+      <label className="flex min-h-11 items-start gap-3">
         <input type="checkbox" className="mt-1 h-5 w-5" checked={state.optIn}
           onChange={e=>setState(s=>({...s,optIn:e.target.checked,error:""}))} />
         <span><strong className="block">Allow optional fundraising outreach</strong>
@@ -59,14 +59,14 @@ export default function MarketingPreferences() {
           </span>
         </span>
       </label>
-      {state.error&&<p role="alert" className="text-sm text-red-600">{state.error}</p>}
-      {notice&&<p role="status" className="text-sm text-cyan-700">{notice}</p>}
+      {state.error&&<p role="alert" className="text-sm text-red-700 dark:text-red-300">{state.error}</p>}
+      {notice&&<p role="status" className="text-sm text-cyan-700 dark:text-cyan-300">{notice}</p>}
       <p className="text-xs text-muted-foreground">
         Saved choice: {state.original?"Opted in":"Not opted in"}.
         {state.updatedAt?" Last updated "+new Date(state.updatedAt).toLocaleString()+".":""}
       </p>
       <button type="submit" disabled={busy||state.optIn===state.original}
-        className="min-h-11 rounded-lg bg-cyan-600 px-5 py-2 font-semibold text-white disabled:opacity-40">
+        className="min-h-11 rounded-lg bg-cyan-700 px-5 py-2 font-semibold text-white disabled:opacity-40">
         {busy?"Saving…":"Save preferences"}
       </button>
     </form>}

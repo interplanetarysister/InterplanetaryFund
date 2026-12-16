@@ -54,7 +54,7 @@
 .ifund-agents-console .ifund-agents-muted { color:#b3c5db; }
 .ifund-agents-console label { color:#ddeafa; }
 .ifund-agents-console textarea,.ifund-agents-console select {
-  background:rgba(8,18,33,.78); color:#f3f8ff; border:1px solid #38506a;
+  background:rgba(8,18,33,.78); color:#f3f8ff; border:2px solid #64748b;
   border-radius:15px; transition:border-color .2s ease,box-shadow .2s ease;
 }
 .ifund-agents-console textarea::placeholder {
@@ -65,7 +65,7 @@
   color:#f3f8ff !important; -webkit-text-fill-color:#f3f8ff;
 }
 .ifund-agents-hero-link { display:inline-flex; align-items:center; gap:.65rem; margin-top:1.15rem;
-  min-height:42px; padding:.55rem 1rem; border-radius:13px;
+  min-height:44px; padding:.55rem 1rem; border-radius:13px;
   background:linear-gradient(110deg,#80f6eb,#99aeff); color:#071529; font-weight:800;
   box-shadow:0 10px 28px rgba(71,205,220,.18); text-decoration:none; }
 .ifund-agents-hero-link:hover { filter:brightness(1.07); }

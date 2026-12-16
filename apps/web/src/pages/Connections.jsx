@@ -66,7 +66,7 @@ export default function Connections() {
     <section className="mx-auto max-w-6xl space-y-7 px-4 pb-36 pt-8 sm:px-6 sm:pt-10 md:pb-28">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.17em] text-cyan-600 dark:text-cyan-300">Your accounts</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.17em] text-cyan-700 dark:text-cyan-300">Your accounts</p>
           <h2 className="font-display text-3xl font-bold">Connections</h2>
           <p className="max-w-2xl text-sm text-muted-foreground">Your fundraising pages and accounts, together. Pick a platform for its steps.</p>
         </div>
@@ -75,7 +75,7 @@ export default function Connections() {
         </Link>
       </header>
 
-      <section aria-label="IFund campaign email identity" className="rounded-2xl border border-cyan-500/30 bg-gradient-to-br from-cyan-500/5 to-violet-500/5 p-5 sm:p-6">
+      <details className="ifund-stage-card rounded-2xl border border-cyan-700/40 bg-card p-5 sm:p-6"><summary className="font-semibold">Campaign email identity</summary><section aria-label="IFund campaign email identity" className="mt-3">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl space-y-2">
             <h3 className="text-lg font-bold">Connect using your IFund campaign email</h3>
@@ -87,7 +87,7 @@ export default function Connections() {
             Manage email option
           </Link>
         </div>
-      </section>
+      </section></details>
       <section className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3" aria-label="Connection overview">
         <div className="min-w-0 rounded-2xl border border-border bg-card p-4"><p className="break-words text-xs text-muted-foreground">Actively connected</p>
           <p className="mt-1 text-3xl font-bold tabular-nums">{connected.length}</p>
@@ -102,7 +102,7 @@ export default function Connections() {
 
       {knownConnections.length > 0 && (
         <section className="space-y-2" aria-label="Active connected platforms">
-          <h3 className="text-lg font-semibold">Your connected accounts</h3>
+          <h3 className="text-lg font-semibold">1. Your connected accounts</h3>
           <div className="flex flex-wrap gap-2">
             {knownConnections.map(({ provider, row }) => (
               <button
@@ -125,7 +125,7 @@ export default function Connections() {
       <section className="space-y-4" aria-label="Choose a platform">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h3 className="text-xl font-semibold">Choose a platform</h3>
+            <h3 className="text-xl font-semibold">2. Choose a platform</h3>
             <p className="text-sm text-muted-foreground">Select an icon to see the connection options and account instructions.</p>
           </div>
           <button type="button" disabled={loading} onClick={() => refresh()} className={BUTTON}>
@@ -189,8 +189,7 @@ export default function Connections() {
 
       <ConnectionDetailPanel workspace={workspace} />
 
-      <section className="space-y-4 rounded-2xl border border-border bg-card p-5" aria-label="Optional IFund connection guidance">
-        <h3 className="text-xl font-semibold">IFund connection help</h3>
+      <details className="ifund-stage-card rounded-2xl border border-border bg-card p-5"><summary className="font-semibold">3. IFund connection help</summary><section className="mt-3 space-y-4" aria-label="Optional IFund connection guidance">
         <p className="text-sm text-muted-foreground">
           Choose whether IFund can help you prepare platform connection steps and drafts when you ask. You can change this choice at any time. This never signs in to your outside accounts, sends messages, or publishes posts for you.
         </p>
@@ -203,11 +202,10 @@ export default function Connections() {
             Open the IFund team
           </Link>
         </div>
-      </section>
-      <CampaignShareConnections campaigns={campaigns} />
-      <PublishComposer connected={connected} providerReady={providerReady} campaigns={campaigns} user={user}/>
-      <section className="space-y-3 rounded-2xl border border-border bg-card p-5" aria-label="Your connection activity">
-        <h3 className="text-xl font-semibold">Recent connection activity</h3>
+      </section></details>
+      <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="font-semibold">4. Share a campaign</summary><div className="mt-3"><CampaignShareConnections campaigns={campaigns} /></div></details>
+      <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="font-semibold">5. Post to a connected platform</summary><div className="mt-3"><PublishComposer connected={connected} providerReady={providerReady} campaigns={campaigns} user={user}/></div></details>
+      <details className="ifund-stage-card rounded-2xl border border-border bg-card p-5"><summary className="font-semibold">6. Recent connection activity</summary><section className="mt-3 space-y-3" aria-label="Your connection activity">
         {activity.length === 0 ? (
           <p className="text-sm text-muted-foreground">Your connected accounts and saved pages will appear here after you add them.</p>
         ) : (
@@ -222,7 +220,7 @@ export default function Connections() {
             ))}
           </ol>
         )}
-      </section>
+      </section></details>
       {recordError && (
         <div role="alert" className="rounded-xl border border-amber-500/30 p-4 text-sm">
           {recordError}

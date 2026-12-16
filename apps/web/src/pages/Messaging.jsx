@@ -36,11 +36,11 @@ export default function Messaging() {
       <p className="text-sm text-muted-foreground">
         Chat with NEXUS, your single IFund agent. Drafts and saves are finished here with a receipt;
         publishing, payments, account changes, and external messages always stop for your go-ahead.{" "}
-        <Link to="/help" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 underline">Help</Link>
+        <Link to="/help" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline">Help</Link>
         {" · "}
-        <Link to="/mail" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 underline">Mail</Link>
+        <Link to="/mail" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline">Mail</Link>
         {" · "}
-        <Link to="/communications" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 underline">ECHO Outreach</Link>
+        <Link to="/communications" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline">ECHO Outreach</Link>
       </p>
     </header>
 
@@ -51,14 +51,14 @@ export default function Messaging() {
         <Link to="/login?returnTo=%2Fmessaging" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-cyan-700 px-4 font-semibold text-white">Sign in</Link>
       </section> :
       <MemberAgentChat key={user.id} user={user} agent="nexus" campaignId={requestedCampaign}/>}
-    {user && adminStatus==="admin" && <details className="rounded-2xl border border-slate-600/50 bg-card p-4">
+    {user && adminStatus==="admin" && <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4">
       <summary className="min-h-11 cursor-pointer text-base font-semibold">Private administrator operations room</summary>
       <p className="my-3 text-sm text-muted-foreground">Administrative agent discussions are separate from member AI conversations.</p>
       <AgentOperationsRoom key={user.id} user={user}/>
     </details>}
     <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
-      <MessageSquare className="size-4 text-cyan-800"/>
-      <Link to={`/agents?agent=${encodeURIComponent(requestedAgent || "nexus")}${requestedCampaign ? `&campaign=${encodeURIComponent(requestedCampaign)}` : ""}`} className="inline-flex min-h-11 items-center text-sm font-medium text-cyan-800 underline">Explore optional specialist workspaces</Link>
+      <MessageSquare className="size-4 text-cyan-800 dark:text-cyan-300"/>
+      <Link to={`/agents?agent=${encodeURIComponent(requestedAgent || "nexus")}${requestedCampaign ? `&campaign=${encodeURIComponent(requestedCampaign)}` : ""}`} className="inline-flex min-h-11 items-center text-sm font-medium text-cyan-800 dark:text-cyan-300 underline">Explore optional specialist workspaces</Link>
     </div>
   </main>;
 }

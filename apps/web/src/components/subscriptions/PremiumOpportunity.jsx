@@ -179,7 +179,7 @@ export default function PremiumOpportunity({ context = "general", compact = fals
         </div>
         <button type="button" onClick={() => setOpen(true)}
           className={compact
-            ? "ifund-interactive inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-lg px-3 font-semibold text-cyan-600 underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 sm:w-auto"
+            ? "ifund-interactive inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-lg px-3 font-semibold text-cyan-700 dark:text-cyan-300 underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 sm:w-auto"
             : "ifund-interactive inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-xl bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500 sm:w-auto"}>
           View premium plans
         </button>

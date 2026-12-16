@@ -84,7 +84,7 @@ export default function Devices() {
     </section>}
     {state.phase === "ready" && <>
       <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
-        <h3 className="text-xl font-semibold">This browser</h3>
+        <h3 className="text-xl font-semibold">1. This browser</h3>
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div><dt className="text-muted-foreground">Signed in as</dt><dd className="break-all font-medium">{state.email || "Verified member"}</dd></div>
           <div><dt className="text-muted-foreground">Access-token expiration</dt><dd className="font-medium">{Number.isFinite(Number(state.expires)) && Number(state.expires) > 0 ? new Date(Number(state.expires) * 1000).toLocaleString() : "Not available"}</dd></div>
@@ -95,7 +95,7 @@ export default function Devices() {
         </button>
       </section>
       <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
-        <h3 className="text-xl font-semibold">Other sessions</h3>
+        <h3 className="text-xl font-semibold">2. Other sessions</h3>
         <p className="text-sm text-muted-foreground">Revoking other sessions prevents reuse of their refresh tokens. Already issued access tokens can remain valid until they expire. This does not disconnect accounts you authorized on other platforms.</p>
         <button type="button" disabled={Boolean(busy)} onClick={() => signOut("others")}
           className="min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-60">
