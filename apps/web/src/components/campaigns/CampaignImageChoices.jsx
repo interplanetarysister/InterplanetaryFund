@@ -5,6 +5,7 @@ import {overlayExactArtworkCaption} from "@/lib/exactArtworkCaption.mjs";
 import {uploadCampaignCover} from "@/api/campaignCovers";
 import {suggestCaption} from "@/api/captionSuggestions";
 import {autoSaveGeneratedImage} from "@/lib/generatedImageLibrary.mjs";
+import MediaLibraryLink from "@/components/media/MediaLibraryLink";
 
 const STYLES=[["interstellar","Interstellar"],["futuristic","Futuristic"],["cyberpunk","Cyberpunk"],["comic","Comic illustration"]];
 export default function CampaignImageChoices({title,description,onApply,disabled=false,initialStyle="interstellar",initialCaption="",onSettingsChange}){
@@ -115,7 +116,9 @@ export default function CampaignImageChoices({title,description,onApply,disabled
  }
  return <details className="space-y-3 rounded-xl border border-cyan-400/30 p-4" aria-label="Generate optional iFund cover art">
    <summary className="cursor-pointer font-semibold">Or create your own original iFund illustration</summary>
-   <p className="mt-3 text-sm text-muted-foreground">Make original campaign art. Eligible signup and referral-bonus trials give time-limited access. Shared provider capacity and fair-use pacing still apply. Review each illustration before using it.</p>
+   <p className="mt-3 text-sm text-muted-foreground">Make original campaign art. Generated art auto-saves to your media library, so it is never lost.</p>
+   <div className="mt-3"><MediaLibraryLink/></div>
+   <p className="mt-3 text-sm text-muted-foreground"> Eligible signup and referral-bonus trials give time-limited access. Shared provider capacity and fair-use pacing still apply. Review each illustration before using it.</p>
    <label className="mt-3 block text-sm font-medium">Illustration style
     <select value={style} disabled={disabled||status!=="idle"} onChange={e=>updateStyle(e.target.value)} className="mt-2 min-h-11 w-full rounded-lg border border-input bg-background px-3">
       {STYLES.map(([value,label])=><option key={value} value={value}>{label}</option>)}
@@ -134,7 +137,7 @@ export default function CampaignImageChoices({title,description,onApply,disabled
    {message&&<p role="status" className="mt-2 text-sm text-muted-foreground">{message}</p>}
    {preview&&<div className="mt-3 space-y-3">
      <img src={preview} alt="Preview of AI-generated illustrative campaign artwork" className="max-h-64 w-full rounded-xl object-contain" />
-     {librarySaved&&<p role="status" className="text-sm font-semibold text-emerald-700">Saved to your media library.</p>}
+     {librarySaved&&<div className="space-y-2"><p role="status" className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">Saved to your media library.</p><MediaLibraryLink label="Open it in your media library"/></div>}
      {libraryError&&<p role="alert" className="mt-2 text-sm text-destructive">{libraryError}</p>}
      <button type="button" onClick={apply} disabled={disabled||status!=="idle"} className="min-h-11 rounded-xl border border-cyan-400/60 px-4 font-semibold disabled:opacity-50">
        {status==="uploading"?"Saving illustration…":"Use this illustration"}

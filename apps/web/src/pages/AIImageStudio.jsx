@@ -10,6 +10,7 @@ import { overlayExactArtworkCaption, validateArtworkCaption } from "@/lib/exactA
 import { suggestCaption } from "@/api/captionSuggestions";
 import { autoSaveGeneratedImage } from "@/lib/generatedImageLibrary.mjs";
 import { hapticSuccess, hapticWarn } from "@/lib/haptics";
+import MediaLibraryLink from "@/components/media/MediaLibraryLink";
 
 const STYLES = [
   ["interstellar", "Interstellar"],
@@ -225,7 +226,8 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
     <header className="space-y-2">
       <p className="text-xs font-semibold uppercase tracking-widest text-cyan-600">IFund Campaign Studio</p>
       <h2 className="text-3xl font-bold">AI Image Studio</h2>
-      <p className="text-sm text-muted-foreground">AI artwork for your campaign. Nothing publishes automatically.</p>
+      <p className="text-sm text-muted-foreground">AI artwork for your campaign. Nothing publishes automatically. Generated art auto-saves to your media library.</p>
+      <MediaLibraryLink />
       <details className="text-xs text-muted-foreground">
         <summary className="min-h-11 cursor-pointer py-2 font-semibold">Trial &amp; limits</summary>
         <p>Premium members, including the 14-day trial, can generate artwork within their allowance. Referrals earn 24 hours of unlimited AI use each, with no cap. All requests are subject to the shared provider budget, 10-second pacing, and service availability. Nothing is purchased or published automatically.</p>
@@ -306,7 +308,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
     {imageUrl && <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
       <h3 className="text-xl font-semibold">Review {artworkKind === "improved" ? "improved" : "generated"} illustration</h3>
       <img src={imageUrl} alt={"AI illustration for " + title} className="max-h-[550px] w-full rounded-xl object-contain" />
-      {librarySaved && <p role="status" className="text-sm font-semibold text-emerald-700">Saved to your media library.</p>}
+      {librarySaved && <div className="space-y-2"><p role="status" className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">Saved to your media library.</p><MediaLibraryLink label="Open it in your media library" /></div>}
       {librarySaveError && <p role="alert" className="ifund-feedback-error">{librarySaveError}</p>}
       <div className="flex flex-wrap gap-3">
         <button type="button" onClick={save} className={button} disabled={Boolean(busy)}>

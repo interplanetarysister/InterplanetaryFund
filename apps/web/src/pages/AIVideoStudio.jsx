@@ -7,6 +7,7 @@ import TrialCreationBalance from "@/components/subscriptions/TrialCreationBalanc
 import VideoWithSoundtrack from "@/components/media/VideoWithSoundtrack";
 import SoundtrackPicker from "@/components/media/SoundtrackPicker";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
+import MediaLibraryLink from "@/components/media/MediaLibraryLink";
 
 const field = "mt-2 w-full min-h-11 rounded-xl border border-input bg-background px-4 py-2";
 const button = "ifund-interactive min-h-11 rounded-xl border border-border px-4 py-2 font-semibold disabled:opacity-60";
@@ -125,7 +126,7 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
   async function showStoredVideo(finished) {
     const rows = await listMyMedia(authClient());
     const row = rows.find((item) => item.id === finished.media_id);
-    if (!row) throw new Error("The video was saved, but it is not in your media library yet. Check Saved media below in a moment.");
+    if (!row) throw new Error("The video was saved, but it is not in your media library yet. Open your media library (Stage 4 · Library) in a moment.");
     const blob = await downloadMyMedia(authClient(), row);
     if (!mounted.current) return;
     if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
@@ -208,7 +209,7 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
           .catch(() => {});
         setMessage("Your video is queued with the executive concierge — an outside agent " +
           "prepares it by hand from your campaign or plan, so it takes a little while, not seconds. " +
-          "When ready, it will be saved to your private media library below, like an upload.");
+          "When ready, it will be saved to your private media library, like an upload — open it from the library link here.");
       }
       else if (finished.state === "provider_completed")
         setError(finished.error || "Your video was generated but could not be saved yet. Retry saving — the generation will not be repeated.");
@@ -273,6 +274,7 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
             ? <>Short campaign video, prepared for you. Queued — lands in your private library.</>
             : <>Short AI campaign video. Saved to your private library.</>}
         </p>
+        <MediaLibraryLink />
       </div>
       <TrialCreationBalance />
       <PremiumOpportunity context="video" />
@@ -383,7 +385,8 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
               ? " Yours is next in the queue."
               : ` There ${queueDepth - 1 === 1 ? "is 1 video" : `are ${queueDepth - 1} videos`} ahead of yours in the queue.`}{" "}
           When ready, the finished video will be saved
-          to your private media library below, like an upload.
+          to your private media library, like an upload.
+          <span className="mt-3 block"><MediaLibraryLink label="Open your media library" hint="Your finished video will appear here" /></span>
         </p>
       )}
       {job?.state === "provider_completed" && (
@@ -401,7 +404,8 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
       {previewUrl && (
         <div className="space-y-3">
           <VideoWithSoundtrack videoSrc={previewUrl} videoMediaId={job?.media_id} label="Generated video preview" />
-          <p role="status" className="text-sm text-muted-foreground">Saved to private media library.</p>
+          <p role="status" className="text-sm font-semibold">Saved to your private media library.</p>
+          <MediaLibraryLink label="Open it in your media library" />
           <div className="flex flex-wrap gap-3">
             <button type="button" className={button} onClick={retrySave} disabled={Boolean(busy)}>
               {busy === "save" ? "Saving…" : "Save again to private media library"}

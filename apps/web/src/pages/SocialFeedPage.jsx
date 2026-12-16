@@ -17,6 +17,7 @@ import OrbitShorts from "@/pages/OrbitShorts";
 import Blogs from "@/pages/Blogs";
 import { loadServerSocialDraft, saveServerSocialDraft, clearServerSocialDraft } from "@/lib/socialCommunity";
 import { listMyMedia, uploadMyMedia, validateLibraryFile } from "@/api/memberMedia";
+import MediaLibraryLink, { MediaKindIcon } from "@/components/media/MediaLibraryLink";
 import { socialComposeTargets } from "@/lib/socialComposeTargets.mjs";
 import PlanetLeaderboard from "@/components/planets/PlanetLeaderboard";
 import { getActiveFeatured, getPlanetCounts, planetTargetForEntry } from "@/lib/planetApi";
@@ -403,10 +404,10 @@ export default function SocialFeedPage({ community = false }) {
         {libraryOpen && !attachment && (libraryItems === null
           ? <p role="status" className="text-sm text-muted-foreground">Loading your library…</p>
           : libraryItems.length === 0
-            ? <p className="text-sm text-muted-foreground">No videos or images in your library yet. Upload one above to attach it.</p>
+            ? <div className="space-y-2"><p className="text-sm text-muted-foreground">No videos or images in your library yet. Upload one above, or generate media — it auto-saves to your library.</p><MediaLibraryLink /></div>
             : <ul className="space-y-2">
                 {libraryItems.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2">
-                  <span className="min-w-0 break-words text-sm">{item.content_kind === "video" ? "Video" : "Image"} · {item.file_name}</span>
+                  <span className="flex min-w-0 items-center gap-2 text-sm"><MediaKindIcon kind={item.content_kind} className="size-8 [&>svg]:size-4" /><span className="min-w-0 break-words">{item.content_kind === "video" ? "Video" : "Image"} · {item.file_name}</span></span>
                   <button type="button" disabled={busy} onClick={() => { setAttachment({ id: item.id, name: item.file_name, kind: item.content_kind }); setLibraryOpen(false); }} className="min-h-11 rounded-lg bg-primary px-4 text-primary-foreground disabled:opacity-50">Attach</button>
                 </li>)}
               </ul>)}

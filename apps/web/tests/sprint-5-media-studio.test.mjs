@@ -178,7 +178,8 @@ test("Audio tab mixes real uploaded layers with the Web Audio API", () => {
 
 test("Library shows real Studio items with an honest empty state; Publish links to the social composer", () => {
   const page = read("src/pages/MediaStudio.jsx");
-  assert.match(page, /No media yet\. Generate artwork in the Generator tab or upload a file above\./);
+  assert.match(page, /No media on this device yet\. Generate artwork or upload a file above/);
+  assert.match(page, /Next: 1\. Generator/);
   // The previous session-only warning was replaced by a persistent owner-scoped R2 library.
   assert.match(page, /<PrivateMediaLibrary/);
   assert.match(page, /<StoredCoverLibrary/);

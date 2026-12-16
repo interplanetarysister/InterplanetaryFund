@@ -19,6 +19,28 @@ export function tabFromParam(value) {
   return found ? found.id : "generator";
 }
 
+// The member's real saved-media library: Media Studio Stage 4 (Library),
+// which lists the private R2 library, saved public covers, and this
+// device's studio items. Every creation surface links here so a saved
+// video/image/audio clip is never stranded behind an unnamed tab.
+export const MEDIA_LIBRARY_HREF = "/media-studio?tab=library";
+export const MEDIA_GENERATOR_HREF = "/media-studio?tab=generator";
+
+// Small color-coded type identity for each saved item, shared by every
+// library list. Chip colors are light fills with near-black text so the
+// icon passes AA contrast on both light and dark card surfaces.
+export const MEDIA_KIND_META = Object.freeze({
+  video: Object.freeze({ label: "Video", chip: "bg-fuchsia-200 text-fuchsia-950" }),
+  image: Object.freeze({ label: "Image", chip: "bg-cyan-200 text-cyan-950" }),
+  audio: Object.freeze({ label: "Audio", chip: "bg-amber-200 text-amber-950" }),
+  document: Object.freeze({ label: "Document", chip: "bg-emerald-200 text-emerald-950" }),
+  file: Object.freeze({ label: "File", chip: "bg-slate-200 text-slate-950" }),
+});
+
+export function mediaKindMeta(kind) {
+  return MEDIA_KIND_META[String(kind || "").toLowerCase()] || MEDIA_KIND_META.file;
+}
+
 // Platform framing for the Editor preview. The aspect ratio reframes the
 // preview container; the same ratio sizes a downloaded frame still.
 export const FRAME_OPTIONS = Object.freeze([
