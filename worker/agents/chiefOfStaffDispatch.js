@@ -90,6 +90,12 @@ export const SPECIALIST_TOOL_MATRIX = Object.freeze({
 
 export const RECEIPT_ORIGIN = "https://interplanetaryfund.com";
 
+/** Direct receipt path to one saved team-history entry (the draft itself). */
+export function savedWorkReceiptPath(savedRecordId) {
+  return UUID.test(savedRecordId || "")
+    ? `/agents?saved=${savedRecordId}#saved-work` : null;
+}
+
 const ACTION_VERBS = [
   "draft", "write", "rewrite", "create", "prepare", "make", "build",
   "compose", "generate", "plan", "start", "set up", "setup", "fix",
@@ -301,7 +307,12 @@ export async function executeDispatchDraft({ dispatch, question, history = [], g
   }
   const draftText = cleanDraftText(generated, { dispatch, question, history });
   if (!draftText) return null;
-  const receiptPath = SPECIALIST_WORKSPACES[dispatch.specialist].path;
+  // The stored record is the saved work itself, so it carries no receipt
+  // path of its own: the direct receipt URL can only name the record id
+  // the verified save returns. Pointing the receipt at the specialist
+  // workspace ("/agents?agent=story") left the member hunting for the
+  // draft; the receipt now opens that exact saved entry in shared team
+  // history (Agents page honors ?saved=<id>#saved-work).
   const record = {
     ...dispatch,
     status: "completed",
@@ -309,8 +320,8 @@ export async function executeDispatchDraft({ dispatch, question, history = [], g
     actions_performed: true,
     deliverable: plan.deliverable,
     checkpoint: checkpointNote || plan.checkpoint,
-    receipt_path: receiptPath,
-    receipt_url: RECEIPT_ORIGIN + receiptPath,
+    receipt_path: null,
+    receipt_url: null,
     result: { deliverable: plan.deliverable, draft_text: draftText },
   };
   let saved = null;
@@ -318,7 +329,9 @@ export async function executeDispatchDraft({ dispatch, question, history = [], g
     saved = await saveDraft(JSON.stringify({ chief_of_staff_dispatch: record }));
   } catch { saved = null; }
   if (!saved || saved.state !== "saved" || !UUID.test(saved.id || "")) return null;
-  const completed = { ...record, context_saved: true, saved_record_id: saved.id };
+  const receiptPath = savedWorkReceiptPath(saved.id);
+  const completed = { ...record, context_saved: true, saved_record_id: saved.id,
+    receipt_path: receiptPath, receipt_url: RECEIPT_ORIGIN + receiptPath };
   const name = dispatch.specialist.toUpperCase();
   const receipt = `Done — ${name} drafted and saved your ${plan.deliverable}, and NEXUS verified the save: ${completed.receipt_url}. ${completed.checkpoint}`;
   const answer = dispatch.specialist === "story"

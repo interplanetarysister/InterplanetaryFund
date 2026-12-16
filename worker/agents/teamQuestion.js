@@ -433,7 +433,14 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
         ["write_story","save_message_draft","update_campaign","create_campaign"]
           .includes(detectedAction.kind);
       if (dispatchClaimable && outcome.actions_performed) {
-        const receiptPath = outcome.action?.campaign_path || dispatch.workspace_path;
+        // Direct receipt: the campaign workspace for campaign saves, the
+        // campaign's own Communications workspace for a saved message
+        // draft — never the generic specialist workspace when the saved
+        // work has a specific home.
+        const receiptPath = outcome.action?.campaign_path ||
+          (outcome.action?.message_id && outcome.action?.campaign_id
+            ? `/communications?campaign=${encodeURIComponent(outcome.action.campaign_id)}`
+            : dispatch.workspace_path);
         const record = await recordDispatch(
           completeDispatchFromAction(dispatch,{receiptPath}));
         let answer = outcome.answer;

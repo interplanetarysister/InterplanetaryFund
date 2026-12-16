@@ -77,6 +77,11 @@ export default function AgentsTeam() {
   useHashScroll([tab]);
   useScrollRestoration();
   function setSelected(identity,{replace=false}={}){const next=new URLSearchParams();if(identity)next.set("agent",identity);if(selection.campaignId)next.set("campaign",selection.campaignId);if(tab!=="overview")next.set("tab",tab);setParams(next,{replace});}
+  // NEXUS saved-work receipt (/agents?saved=<record id>#saved-work):
+  // open shared team history straight at that exact saved draft.
+  const savedParam=params.get("saved");
+  const savedWorkId=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(savedParam||"")
+    ? savedParam : null;
   const [showWriting, setShowWriting] = useState(selection.identity === "story");
   const [showService, setShowService] = useState(false);
   const [agentQuestion, setAgentQuestion] = useState("");
@@ -338,7 +343,12 @@ export default function AgentsTeam() {
       <button type="button" className="mt-4 min-h-11 rounded-xl border border-border px-4 text-sm font-semibold" onClick={() => {setSelected(null);setShowService(false);}}>Return to team</button>
     </section>}
     {user && <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="font-semibold">3. Prepublication review queue</summary><div className="mt-3"><EditorialAgentQueue /></div></details>}
-    {user && <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="font-semibold">4. Shared team history</summary><div className="mt-3"><TeamConversationHistory /></div></details>}
+    {savedWorkId && !user && authStatus!=="loading" && <section id="saved-work" className="rounded-2xl border border-border bg-card p-5" aria-label="Sign in to view your saved work">
+      <h2 className="text-lg font-semibold">Your saved work is private</h2>
+      <p className="mt-2 text-sm text-muted-foreground">Sign in to open the exact draft NEXUS saved for you.</p>
+      <Link className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-primary px-5 font-semibold text-primary-foreground" to={`/login?returnTo=${encodeURIComponent(`/agents?saved=${savedWorkId}#saved-work`)}`}>Sign in to open saved work</Link>
+    </section>}
+    {user && <details id="saved-work" open={Boolean(savedWorkId)} className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="font-semibold">4. Shared team history</summary><div className="mt-3"><TeamConversationHistory highlightId={savedWorkId} /></div></details>}
     <CollapsibleSection title="5. Campaign writing studio" accent="fuchsia" ariaLabel="Campaign writing studio" defaultOpen={false}>
       <p className="mt-2 text-sm text-muted-foreground">The Story Agent can prepare private campaign writing suggestions. NEXUS and STORY require sign-in and the one team AI permission; a paid plan is not required.</p>
       <button type="button" disabled={!user} className="mt-3 min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50" aria-expanded={showWriting} onClick={() => setShowWriting(v => !v)}>{showWriting ? "Close writing workspace" : "Open writing workspace"}</button>

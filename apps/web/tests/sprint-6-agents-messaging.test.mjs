@@ -67,7 +67,7 @@ test("tab panels reuse the existing pages — reorganisation, not rebuilds", () 
   assert.match(page, /filter\(agent => !agent\.consolidatedInto\)/);
   assert.match(page, /Ask Mission Control/);
   assert.match(page, /\{user && <details[\s\S]*?3\. Prepublication review queue<\/summary>[\s\S]*?<EditorialAgentQueue \/>/); // folded card, Slice 4d
-  assert.match(page, /\{user && <details[\s\S]*?4\. Shared team history<\/summary>[\s\S]*?<TeamConversationHistory \/>/); // folded card, Slice 4d
+  assert.match(page, /\{user && <details id=\"saved-work\" open=\{Boolean\(savedWorkId\)\}[\s\S]*?4\. Shared team history[\s\S]*?<TeamConversationHistory highlightId=\{savedWorkId\} \/>/); // folded card, Slice 4d
   assert.match(page, /\{user && showWriting &&/);
   // Panels that used to sit behind MemberAccess keep their route-level gate:
   // signed-out visitors get a sign-in card instead of the panel.
@@ -181,7 +181,7 @@ test("chat is labeled live only from the gateway status check", () => {
 
 test("shared team context is not restricted to STORY/ORBIT", () => {
   const page = read("src/pages/AgentsTeam.jsx");
-  assert.match(page, /\{user && <details[\s\S]*?4\. Shared team history<\/summary>[\s\S]*?<TeamConversationHistory \/>/); // folded card, Slice 4d
+  assert.match(page, /\{user && <details id=\"saved-work\" open=\{Boolean\(savedWorkId\)\}[\s\S]*?4\. Shared team history[\s\S]*?<TeamConversationHistory highlightId=\{savedWorkId\} \/>/); // folded card, Slice 4d
   const history = read("src/components/agents/TeamConversationHistory.jsx");
   assert.match(history, /loadTeamHistory\(authClient\(\)\)/);
   const context = read("src/api/teamContext.js");
