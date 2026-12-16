@@ -13,9 +13,12 @@
 //   Tokens are never logged, never written to files, never echoed in
 //   errors or audit rows.
 // - Scopes are an allowlist, enforced here AND by a database CHECK
-//   constraint. There is deliberately no admin, payout, payment, or
-//   financial scope, and issuance of anything outside the allowlist is
-//   rejected before any row is written.
+//   constraint. Owner directive 2026-12-15: every executive agent holds
+//   the IFund `admin` role (never super_admin) via the `admin:access`
+//   scope, with no credential expiration. There is still deliberately
+//   no payout, payment, or financial scope, and issuance of anything
+//   outside the allowlist is rejected before any row is written. Admin
+//   access does not enable payout execution.
 // - Authorization is fail-closed and atomic in the database
 //   (ifund_exec_credential_authorize): hash match, expiry, revocation,
 //   scope, and the per-credential rate limit are checked under a row
@@ -41,6 +44,7 @@ export const EXECUTIVE_SCOPES = Object.freeze([
   'profile:avatar',
   'agent:chat',
   'agent:executor',
+  'admin:access',
 ]);
 const SCOPE_SET = new Set(EXECUTIVE_SCOPES);
 
@@ -162,6 +166,7 @@ export async function authorizeExecutive(request, env, scope, fetcher = fetch) {
       exec: true,
       credentialId: verdict.credential_id,
       agentHandle: typeof verdict.agent_handle === 'string' ? verdict.agent_handle : null,
+      role: verdict.role === 'admin' ? 'admin' : null,
       scopes: Array.isArray(verdict.scopes) ? verdict.scopes : [scope],
     },
   };
@@ -188,6 +193,10 @@ export function executiveScopeForRoute(method, pathname) {
     return 'profile:avatar';
   if (method === 'POST' && pathname === '/api/agents/team/question') return 'agent:chat';
   if (method === 'POST' && pathname === '/api/executive-agent/executor') return 'agent:executor';
+  // Admin operations (owner directive 2026-12-15): executive agents are
+  // IFund admins. Credential issuance itself, payout, payment, OAuth,
+  // and account routes stay unmapped and therefore unreachable.
+  if (pathname.startsWith('/api/executive/')) return 'admin:access';
   return null;
 }
 
@@ -216,7 +225,7 @@ export async function guardExecutiveToken(request, env, fetcher = fetch) {
 // ---------------------------------------------------------------------------
 
 const CREDENTIAL_SELECT =
-  'id,agent_handle,subject_user_id,token_prefix,scopes,rate_limit_per_hour,' +
+  'id,agent_handle,subject_user_id,token_prefix,scopes,role,rate_limit_per_hour,' +
   'expires_at,revoked_at,revoke_reason,rotated_from_id,created_by,created_at,last_used_at';
 
 async function serviceRequest(env, fetcher, path, init = {}) {
@@ -251,8 +260,10 @@ function validateIssuance(body) {
   if (Object.keys(body).some((key) => !allowed.includes(key))) return null;
   const scopes = validateExecutiveScopes(body.scopes);
   if (!scopes) return null;
-  const days = body.expires_in_days ?? 30;
-  if (!Number.isInteger(days) || days < 1 || days > 90) return null;
+  // No expiration by default (owner directive 2026-12-15): omit
+  // expires_in_days or pass null for a non-expiring credential.
+  const days = body.expires_in_days ?? null;
+  if (days !== null && (!Number.isInteger(days) || days < 1 || days > 3650)) return null;
   const rate = body.rate_limit_per_hour ?? 120;
   if (!Number.isInteger(rate) || rate < 1 || rate > 1000) return null;
   return { scopes, days, rate };
@@ -271,7 +282,8 @@ async function insertCredential(env, fetcher, { subject, scopes, days, rate, cre
         token_hash: minted.tokenHash,
         scopes,
         rate_limit_per_hour: rate,
-        expires_at: new Date(Date.now() + days * 86_400_000).toISOString(),
+        expires_at: days === null ? null : new Date(Date.now() + days * 86_400_000).toISOString(),
+        role: 'admin',
         created_by: createdBy,
         rotated_from_id: rotatedFromId || null,
       }),
@@ -320,7 +332,7 @@ export async function routeExecutiveCredentialAdmin(request, env, fetcher = fetc
       const issuance = validateIssuance(body);
       if (!issuance)
         return response(422, {
-          error: 'Choose an agent, allowlisted scopes, an expiry of 1–90 days, and a rate limit of 1–1000 per hour. Admin, payout, and financial scopes do not exist.' });
+          error: 'Choose an agent, allowlisted scopes, an optional expiry in days (omit for no expiration), and a rate limit of 1–1000 per hour. Payout and financial scopes do not exist.' });
       const subject = await resolveSubject(env, fetcher, body);
       if (!subject?.id || !subject.handle)
         return response(422, { error: 'No member profile matches that agent handle or subject.' });
@@ -369,7 +381,7 @@ export async function routeExecutiveCredentialAdmin(request, env, fetcher = fetc
     // credential is revoked again so rotation never leaves two live.
     if (current.revoked_at)
       return response(409, { error: 'A revoked credential cannot be rotated. Issue a new one.' });
-    const days = Math.max(1, Math.min(90,
+    const days = current.expires_at === null ? null : Math.max(1, Math.min(3650,
       Math.ceil((Date.parse(current.expires_at) - Date.now()) / 86_400_000) || 30));
     const issued = await insertCredential(env, fetcher, {
       subject: { id: current.subject_user_id, handle: current.agent_handle },
