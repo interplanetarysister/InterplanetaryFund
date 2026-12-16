@@ -230,13 +230,13 @@ export default function AgentsTeam() {
         </button>
       ))}
     </div>
-    <p className="text-sm text-muted-foreground">History: <Link className="text-primary underline" to="/messaging">Messaging</Link> · <Link className="text-primary underline" to="/mail">Mail</Link> · Outreach drafts: Communications tab. Your history stays with your account, and every agent on your team can use the shared context.</p>
+    <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">History: <Link className="inline-flex min-h-11 items-center text-primary underline" to="/messaging">Messaging</Link> <Link className="inline-flex min-h-11 items-center text-primary underline" to="/mail">Mail</Link> <span>Outreach drafts: Communications tab. Your history stays with your account, and every agent on your team can use the shared context.</span></p>
     {tab === "overview" && (<div role="tabpanel" id="agents-panel-overview" aria-labelledby="agents-tab-overview" className="space-y-6">
     {user && <AgentOperationsRoom key={user.id} user={user}/>}
     <section aria-label="Agent specialties" className="space-y-4">
-      <div className="ifund-agents-section-heading"><h2>Your team behind NEXUS</h2><p>They do the work; you keep one chat</p></div>
+      <div className="ifund-agents-section-heading"><h2>1. Your team behind NEXUS</h2><p>They do the work; you keep one chat</p></div>
       <AgentTeamRoster/>
-      <div aria-label="IFund agents" className="ifund-agents-grid">
+      <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="font-semibold">Optional specialist workspaces</summary><div aria-label="IFund agents" className="ifund-agents-grid mt-3">
       {TEAM.map(id => { const agent = AGENT_IDENTITIES[id]; return <button key={id} type="button" aria-label={agent.name + ", " + agent.role + ", on your team behind NEXUS. View optional workspace."} aria-pressed={selected === id}
         onClick={() => { setSelected(id); setShowWriting(false); setShowService(false); }}
         className="ifund-agents-card" style={{"--agent-accent": agent.color}}>
@@ -244,11 +244,11 @@ export default function AgentsTeam() {
         <span className="ifund-agents-name">{agent.name}</span>
         <span className="ifund-agents-role">{agent.role}</span><span className="ifund-agents-arrow" aria-hidden="true">↗</span>
       </button>; })}
-      </div>
+      </div></details>
     </section>
     <section id="ask-mission-control" className="ifund-agents-console" aria-label="Ask the iFund agent team">
-      <div className="ifund-agents-section-heading"><h2>Ask NEXUS</h2><p>One chat. The right specialist does the work.</p></div>
-      <p className="ifund-agents-muted max-w-2xl text-sm leading-relaxed">Describe what you need — a question, or finished work like “draft my story and save it”. NEXUS routes it to the right specialist, they do the work, and NEXUS verifies it and returns the result with a receipt here. One AI permission covers NEXUS and the whole team; publishing, sending, submissions and money always stop for your go-ahead.</p>
+      <div className="ifund-agents-section-heading"><h2>2. Ask NEXUS</h2><p>One chat. The right specialist does the work.</p></div>
+      <details className="ifund-stage-card mt-2 rounded-xl border border-border p-4"><summary className="font-semibold">How NEXUS works</summary><p className="ifund-agents-muted mt-2 max-w-2xl text-sm leading-relaxed">Describe what you need — a question, or finished work like “draft my story and save it”. NEXUS routes it to the right specialist, they do the work, and NEXUS verifies it and returns the result with a receipt here. One AI permission covers NEXUS and the whole team; publishing, sending, submissions and money always stop for your go-ahead.</p></details>
       <form className="mt-4 space-y-3" onSubmit={submitAgentQuestion}>
         <label className="block text-sm font-medium" htmlFor="agent-specialist-question">What would you like help with?</label>
         <textarea id="agent-specialist-question" rows={3} minLength={1} maxLength={2000}
@@ -272,7 +272,7 @@ export default function AgentsTeam() {
           <p className="mt-1 text-xs text-muted-foreground">You do not need to choose — just send your message to NEXUS.</p>
           <button type="button" onClick={()=>{setSelected(recommendation.target);setShowWriting(false);setShowService(false);}} className="mt-3 min-h-11 rounded-lg border border-border px-4 text-sm font-semibold">View optional specialist workspace</button>
         </div>}
-        {authStatus!=="loading" && !user && <p className="text-sm"><Link className="text-primary underline" to="/login?returnTo=%2Fagents">Sign in</Link> to chat with NEXUS.</p>}
+        {authStatus!=="loading" && !user && <p className="text-sm"><Link className="inline-flex min-h-11 items-center text-primary underline" to="/login?returnTo=%2Fagents">Sign in</Link> to chat with NEXUS.</p>}
         {gateway.status==="loading"&&<p role="status" className="text-sm text-muted-foreground">Checking agent service availability…</p>}
         {gateway.status==="ready"&&<p role="status" className="text-sm text-muted-foreground">{AGENT_LIVE_LABELS[agentLiveState({configured:true,agents:gateway.agents},"nexus")]}. NEXUS and the specialist team behind it are ready.</p>}
         {gateway.status==="unknown"&&<p role="status" className="text-sm text-muted-foreground">{AGENT_LIVE_LABELS.unknown}. You can still submit; the service will report any delivery error.</p>}
@@ -283,7 +283,7 @@ export default function AgentsTeam() {
           <p role="status" className="text-sm">AI help is switched off for your account. Turn it on right here to chat with NEXUS — one permission covers the whole specialist team, and a subscription is not required.</p>
           <AIPermissionPreferences/>
         </div>}
-        {questionError && <p role="alert" className="text-sm text-red-600">{questionError}</p>}
+        {questionError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{questionError}</p>}
         {/* The permission gate is enforced in submitAgentQuestion, which
             explains itself. Keeping it out of the disabled condition means
             clicking Ask with help switched off surfaces that explanation
@@ -308,8 +308,8 @@ export default function AgentsTeam() {
         <button type="button" onClick={reviewAnswerInCampaign} className="ifund-agents-action">Review this answer in a campaign editor</button>
         <p className="text-xs text-muted-foreground">Nothing here sends messages, moves money or publishes content without your go-ahead; saved drafts carry their receipt above.</p>
       </article>}
-      <p className="mt-3 text-xs text-muted-foreground">Chat with NEXUS is available to signed-in members, including free accounts. One AI permission covers NEXUS and every specialist on your team; inside the team each specialist only gets the tools its job needs, and changing a preference never authorizes outside posting or financial actions.</p>
-      <div className="mt-2 flex flex-wrap gap-4 text-sm"><Link to="/subscriptions" className="text-primary underline">Optional premium features</Link><Link to="/permissions?section=ai" className="text-primary underline">Manage AI permission</Link><Link to="/connections" className="text-primary underline">Connect your accounts</Link></div>
+      <details className="ifund-stage-card mt-3 rounded-xl border border-border p-4"><summary className="font-semibold">About permission &amp; free access</summary><p className="mt-2 text-xs text-muted-foreground">Chat with NEXUS is available to signed-in members, including free accounts. One AI permission covers NEXUS and every specialist on your team; inside the team each specialist only gets the tools its job needs, and changing a preference never authorizes outside posting or financial actions.</p></details>
+      <div className="mt-2 flex flex-wrap gap-4 text-sm"><Link to="/subscriptions" className="inline-flex min-h-11 items-center text-primary underline">Optional premium features</Link><Link to="/permissions?section=ai" className="inline-flex min-h-11 items-center text-primary underline">Manage AI permission</Link><Link to="/connections" className="inline-flex min-h-11 items-center text-primary underline">Connect your accounts</Link></div>
       <p className="mt-2 text-xs text-muted-foreground">Specialty directory: {TRAINING_VERSION}.</p>
     </section>
     {selection.invalidCampaign&&<p role="alert">The campaign link is invalid. Choose a saved campaign in the workspace.</p>}
@@ -321,7 +321,7 @@ export default function AgentsTeam() {
       <p className="mt-3 text-sm font-medium">Specialty: {TRAINING_ROLES[selected]?.skill}</p>
       <p className="mt-1 text-sm text-muted-foreground">Can help with: {TRAINING_ROLES[selected]?.handles.join(", ")}. Consults: {TRAINING_ROLES[selected]?.consult.map(id => AGENT_IDENTITIES[id]?.name).join(", ")}.</p>
       <p role="status" className="ifund-agents-muted mt-4 text-sm">{workspace?.evidence} This workspace is an optional shortcut — asking NEXUS does the same work in one chat. Viewing it does not send a message or authorize financial or external actions.</p>
-      {!user && <p className="mt-3 text-sm"><Link className="text-primary underline" to="/login?returnTo=%2Fagents">Sign in</Link> to open private agent workspaces. Agent identities and specialties are public.</p>}
+      {!user && <p className="mt-3 text-sm"><Link className="inline-flex min-h-11 items-center text-primary underline" to="/login?returnTo=%2Fagents">Sign in</Link> to open private agent workspaces. Agent identities and specialties are public.</p>}
       {user && selected === "nexus" && <div className="mt-4"><NexusBrief /></div>}
       {user && ["polaris", "forge", "echo", "link"].includes(selected) && <div className="mt-4 space-y-4">
         <button type="button" className="min-h-11 rounded-xl border border-border px-4 font-semibold" aria-expanded={showService}
@@ -336,12 +336,12 @@ export default function AgentsTeam() {
       {user && <Link className="ifund-agents-action mt-3 inline-flex min-h-11 items-center" to={messagingHref(selected, selection.campaignId)}>Continue the conversation with NEXUS in Messaging</Link>}
       <button type="button" className="mt-4 min-h-11 rounded-xl border border-border px-4 text-sm font-semibold" onClick={() => {setSelected(null);setShowService(false);}}>Return to team</button>
     </section>}
-    {user && <EditorialAgentQueue />}
-    {user && <TeamConversationHistory />}
-    <CollapsibleSection title="Campaign writing studio" accent="fuchsia" ariaLabel="Campaign writing studio">
+    {user && <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="font-semibold">3. Prepublication review queue</summary><div className="mt-3"><EditorialAgentQueue /></div></details>}
+    {user && <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="font-semibold">4. Shared team history</summary><div className="mt-3"><TeamConversationHistory /></div></details>}
+    <CollapsibleSection title="5. Campaign writing studio" accent="fuchsia" ariaLabel="Campaign writing studio" defaultOpen={false}>
       <p className="mt-2 text-sm text-muted-foreground">The Story Agent can prepare private campaign writing suggestions. NEXUS and STORY require sign-in and the one team AI permission; a paid plan is not required.</p>
       <button type="button" disabled={!user} className="mt-3 min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50" aria-expanded={showWriting} onClick={() => setShowWriting(v => !v)}>{showWriting ? "Close writing workspace" : "Open writing workspace"}</button>
-      {!user && <p className="mt-2 text-sm"><Link className="text-primary underline" to="/login?returnTo=%2Fagents">Sign in</Link> to use private writing tools.</p>}
+      {!user && <p className="mt-2 text-sm"><Link className="inline-flex min-h-11 items-center text-primary underline" to="/login?returnTo=%2Fagents">Sign in</Link> to use private writing tools.</p>}
       {user && showWriting && <div className="mt-4"><StoryAgent key={selection.campaignId||"account"} initialCampaignId={selection.campaignId}/></div>}
     </CollapsibleSection>
     </div>)}
@@ -357,7 +357,7 @@ export default function AgentsTeam() {
     )}
     {tab === "recommendations" && (
       <div role="tabpanel" id="agents-panel-recommendations" aria-labelledby="agents-tab-recommendations" className="space-y-5">
-        <CollapsibleSection title="Recommendations" accent="violet" ariaLabel="Agent recommendations">
+        <CollapsibleSection title="Recommendations" accent="violet" ariaLabel="Agent recommendations" defaultOpen={false}>
           <p className="text-sm text-muted-foreground">Agent analysis and recommendations, built only from your own saved campaigns and verified records. Nothing here is invented: where a capability is not yet verified, this page says so instead of showing a fabricated result.</p>
           <p className="text-sm text-muted-foreground">Chat with NEXUS is live on the Overview tab and in Messaging; the specialist team works behind NEXUS. The NEXUS brief below is a read-only checklist from your verified campaign records; the detailed checks live in the Strategy and Analytics tabs.</p>
           <div className="flex flex-wrap gap-3">

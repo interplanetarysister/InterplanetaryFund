@@ -56,7 +56,7 @@ test("B7 copy truth: social video attachments and read-only mail", () => {
 test("B8 collapsible rollout reaches workspace, agents, admin and help", () => {
   for (const [path, title] of [
     ["pages/CampaignWorkspace.jsx", "Ways to help"],
-    ["pages/AgentsTeam.jsx", "Campaign writing studio"],
+    ["pages/AgentsTeam.jsx", "5. Campaign writing studio"],
     ["pages/AgentsTeam.jsx", "Recommendations"],
     ["pages/AdminHub.jsx", "Administrative destinations"],
     ["pages/Help.jsx", "Legal documents &amp; rights"],

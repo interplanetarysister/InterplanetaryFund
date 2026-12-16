@@ -141,7 +141,7 @@ export default function Profile() {
       <Link to={`/u/${profile.id}`} className={action}>View public profile</Link>
     </header>
     <div role="tablist" aria-label="Profile sections" className="flex flex-wrap gap-2">
-      {[["profile", "Profile"], ["referrals", "Referrals"]].map(([id, label]) => <button key={id} type="button" role="tab"
+      {[["profile", "1. Profile"], ["referrals", "2. Referrals"]].map(([id, label]) => <button key={id} type="button" role="tab"
         id={`profile-tab-${id}`} aria-selected={tab === id} aria-controls={`profile-panel-${id}`}
         onClick={() => setTab(id)}
         className={"min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold " + (tab === id
@@ -150,25 +150,24 @@ export default function Profile() {
     </div>
     {tab === "profile" && <div role="tabpanel" id="profile-panel-profile"
       aria-labelledby="profile-tab-profile" className="space-y-6">
-    <section className={panel} aria-label="Permissions and connected accounts"><h2 className="text-xl font-semibold">iFund AI & account permissions</h2><p className="text-sm text-muted-foreground">Control AI assistance, platform connections, and optional communications from one place.</p><Link to="/permissions" className={action}>Manage iFund Permissions</Link></section>
-    <section className={panel} aria-label="Your media library">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-xl font-semibold">Your media library</h2>
+    <section className={panel} aria-label="Permissions and connected accounts"><h2 className="text-xl font-semibold">1. iFund AI & account permissions</h2><p className="text-sm text-muted-foreground">Control AI assistance, platform connections, and optional communications from one place.</p><Link to="/permissions" className={action}>Manage iFund Permissions</Link></section>
+    <section className={panel} aria-label="Your media library"><details className="ifund-stage-card rounded-xl border border-border p-4"><summary className="font-semibold">2. Your media library</summary>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
         <span className="flex gap-1.5" aria-hidden="true">
           <MediaKindIcon kind="video" className="size-8 [&>svg]:size-4" />
           <MediaKindIcon kind="image" className="size-8 [&>svg]:size-4" />
           <MediaKindIcon kind="audio" className="size-8 [&>svg]:size-4" />
         </span>
       </div>
-      <p className="text-sm text-muted-foreground">Generated videos, artwork, and audio auto-save here — private until you publish.</p>
-      <div className="flex flex-wrap gap-3">
+      <p className="mt-2 text-sm text-muted-foreground">Generated videos, artwork, and audio auto-save here — private until you publish.</p>
+      <div className="mt-3 flex flex-wrap gap-3">
         <MediaLibraryLink />
         <Link to="/media-studio?tab=generator" className={action}>Make media in the Studio</Link>
       </div>
-    </section>
-    <section className={panel} aria-label="Optional campaign email"><h2 className="text-xl font-semibold">Campaign email address</h2><p className="text-sm text-muted-foreground">Paid iFund subscribers can request a personal @interplanetaryfund.com campaign email address. Basic plans require an optional additional $1 per month. The address stays inactive until separate recurring payment and mail routing are verified.</p><Link to="/subscriptions#campaign-email" className={action}>Manage campaign email add-on</Link></section>
+    </details></section>
+    <section className={panel} aria-label="Optional campaign email"><details className="ifund-stage-card rounded-xl border border-border p-4"><summary className="font-semibold">3. Campaign email address</summary><p className="mt-2 text-sm text-muted-foreground">Paid iFund subscribers can request a personal @interplanetaryfund.com campaign email address. Basic plans require an optional additional $1 per month. The address stays inactive until separate recurring payment and mail routing are verified.</p><Link to="/subscriptions#campaign-email" className={action + " mt-3"}>Manage campaign email add-on</Link></details></section>
     <section className={panel} aria-labelledby="profile-account">
-      <h2 id="profile-account" className="text-xl font-semibold">Account</h2>
+      <h2 id="profile-account" className="text-xl font-semibold">4. Account</h2>
       <p className="break-all text-sm text-muted-foreground">{profile.email}</p>
       <div className="flex flex-wrap items-center gap-4">
         {photo ? <img src={photo} alt="Your profile photo" className="size-16 rounded-full object-cover" /> :
@@ -197,7 +196,7 @@ export default function Profile() {
         setNotice("Profile saved.");
       });
     }}>
-      <h2 className="text-xl font-semibold">Public profile</h2>
+      <h2 className="text-xl font-semibold">5. Public profile</h2>
       <fieldset disabled={Boolean(busy)} className="space-y-4 disabled:opacity-75">
         <legend className="sr-only">Profile details</legend>
         <label className="block font-medium">Display name
@@ -218,10 +217,10 @@ export default function Profile() {
           <input type="checkbox" checked={profile.show_posts} onChange={e => change("show_posts", e.target.checked)} />
           Show my posts on my profile
         </label>
-        <fieldset className="space-y-1">
-          <legend className="font-medium">Featured campaigns</legend>
+        <details className="ifund-stage-card rounded-xl border border-border p-4"><summary className="font-semibold">Featured campaigns</summary><fieldset className="mt-2 space-y-1">
+          <legend className="sr-only">Featured campaigns</legend>
           <p className="text-sm text-muted-foreground">Choose up to six active campaigns you own or follow. Your first selection appears first.</p>
-          {profile.campaigns.length === 0 ? <Link to="/discover" className="text-primary underline">Discover campaigns</Link> :
+          {profile.campaigns.length === 0 ? <Link to="/discover" className="inline-flex min-h-11 items-center text-primary underline">Discover campaigns</Link> :
             <div className="max-h-56 overflow-y-auto rounded-xl border border-border px-3">
               {profile.campaigns.map(campaign => {
                 const selected = profile.featured_campaign_ids;
@@ -233,56 +232,51 @@ export default function Profile() {
                 </label>;
               })}
             </div>}
-        </fieldset>
+        </fieldset></details>
         <button type="submit" className="min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground">{busy === "profile" ? "Saving…" : "Save profile"}</button>
       </fieldset>
     </form>
     {error && <p role="alert" className="rounded-xl border border-destructive p-3">{error}</p>}
     {(notice || busy === "photo") && <p role="status" className="text-primary">{notice || "Updating your photo…"}</p>}
-    <section className={panel} aria-label="Friends">
-      <h2 className="text-xl font-semibold">Friends</h2>
+    <section className={panel} aria-label="Friends and friend requests"><details open={requests.length > 0} className="ifund-stage-card rounded-xl border border-border p-4"><summary className="font-semibold">6. Friends &amp; requests{requests.length > 0 ? ` (${requests.length} pending)` : ""}</summary><h2 className="mt-3 text-xl font-semibold">Friends</h2>
       {friends.length === 0 && <p className="text-sm text-muted-foreground">Your accepted friends appear here.</p>}
       <div className="grid gap-2 sm:grid-cols-2">
         {friends.map(friend => <Link key={friend.member_id} to={`/u/${friend.member_id}`}
-          className="rounded-xl border border-border bg-background p-3 text-primary underline">
+          className="inline-flex min-h-11 items-center rounded-xl border border-border bg-background p-3 text-primary underline">
           {friend.display_name}{friend.handle ? ` · @${friend.handle}` : ""}
         </Link>)}
       </div>
-    </section>
-    <section className={panel} aria-label="Friend requests">
+    <section aria-label="Friend requests" className="mt-4">
       <h2 className="text-xl font-semibold">Friend requests</h2>
       {requests.length === 0 && <p className="text-sm text-muted-foreground">No pending friend requests.</p>}
       {requests.map(item => <div className="flex flex-wrap items-center gap-3" key={item.member_id}>
-        <Link to={`/u/${item.member_id}`} className="flex-1 text-primary underline">{item.display_name}</Link>
+        <Link to={`/u/${item.member_id}`} className="inline-flex min-h-11 flex-1 items-center text-primary underline">{item.display_name}</Link>
         <button disabled={!!friendBusy} className={action} onClick={() => decideFriend(item.member_id, "accept")}>Accept</button>
         <button disabled={!!friendBusy} className={action} onClick={() => decideFriend(item.member_id, "decline")}>Decline</button>
       </div>)}
-      {friendError && <p role="alert" className="text-sm text-destructive">{friendError}</p>}
-    </section>
+      {friendError && <p role="alert" className="text-sm text-destructive">{friendError}</p>}</section></details></section>
     <section className={panel} aria-label="Account deletion">
       <h2 className="text-xl font-semibold">Close or delete your account</h2>
-      <p className="text-sm text-muted-foreground">
+      <details className="ifund-stage-card rounded-xl border border-border p-4"><summary className="font-semibold">What deletion does</summary><p className="mt-2 text-sm text-muted-foreground">
         You can initiate an account deletion request here. IFund will verify ownership,
         review active campaigns and payouts, and explain any records that must be
         retained for legal or financial obligations. Requesting deletion does not
         immediately erase confirmed financial records.
-      </p>
+      </p></details>
       <Link to="/delete-account"
         className="inline-flex min-h-11 items-center rounded-xl border border-red-600/50 px-4 py-2 text-sm font-semibold text-red-700 dark:text-red-300">
         Request account deletion
       </Link>
     </section>
-    <section className={panel}>
-      <h2 className="text-xl font-semibold">Your workspace</h2>
-      <div className="flex flex-wrap gap-2">
+    <section className={panel}><details className="ifund-stage-card rounded-xl border border-border p-4"><summary className="font-semibold">7. Your workspace</summary>
+      <div className="mt-3 flex flex-wrap gap-2">
         {[
           ["/campaigns", "My Campaigns"], ["/following", "Following"], ["/my-blog", "My Blog"],
           ["/permissions", "Manage iFund Permissions"], ["/delete-account", "Delete account & data"], ["/notifications", "Notifications"], ["/help", "Help Center"],
         ].map(([to, label]) => <Link key={to} to={to} className={action}>{label}</Link>)}
-      </div>
-    </section>
+      </div></details></section>
     <section className={panel} aria-label="Session">
-      <h2 className="text-xl font-semibold">Session</h2>
+      <h2 className="text-xl font-semibold">8. Session</h2>
       <p className="text-sm text-muted-foreground">You are signed in as {profile.email}. Signing out ends your session on this browser.</p>
       <button type="button" className="inline-flex min-h-11 items-center rounded-xl bg-primary text-primary-foreground px-5 font-semibold shadow hover:bg-primary/90 disabled:opacity-50" disabled={Boolean(busy)} onClick={() => act("sign-out", async () => {
         const { error: signOutError } = await authClient().auth.signOut();

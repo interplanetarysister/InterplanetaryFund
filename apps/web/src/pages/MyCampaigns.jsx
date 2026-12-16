@@ -129,6 +129,9 @@ export default function MyCampaigns() {
     </header>
 
     {!donationsEnabled && <PrelaunchNotice compact />}
+    <ol aria-label="Campaign steps" className="flex flex-wrap gap-2 text-sm font-semibold">
+      {["Pick a campaign","Edit or Analyze","Publish, pause or share"].map((label,index)=><li key={label} className={`ifund-stage ifund-stage-${index+1} ifund-stage-outline inline-flex min-h-11 items-center rounded-full bg-card px-4`}>{index+1}. {label}</li>)}
+    </ol>
 
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       <div className="rounded-2xl border border-border bg-card p-4">
@@ -150,7 +153,7 @@ export default function MyCampaigns() {
 
     {rows.length === 0 ? (
       <section role="status" className="rounded-2xl border border-border bg-card p-6 text-center">
-        <h2 className="text-xl font-semibold">No campaigns yet</h2>
+        <h2 className="text-xl font-semibold">1. No campaigns yet</h2>
         <p className="mt-2 text-muted-foreground">Start with a draft. You can publish when your story is ready.</p>
         <div className="mt-5 flex flex-wrap justify-center gap-3">
           <Link to="/create" className="ifund-interactive inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 font-semibold text-primary-foreground">
@@ -162,7 +165,7 @@ export default function MyCampaigns() {
         </div>
       </section>
     ) : (
-      <ul className="space-y-4">
+      <section aria-label="Your campaigns" className="space-y-4"><h2 className="text-xl font-semibold">Your campaigns</h2><ul className="space-y-4">
         {rows.map((campaign) => {
           const readiness = publishReadiness(campaign);
           const busy = busyId === campaign.id;
@@ -184,7 +187,7 @@ export default function MyCampaigns() {
                   Goal {money(campaign.goal_amount)} · Raised totals are not shown until independently reconciled
                 </p>
                 {campaign.status === "draft" && !readiness.ready && (
-                  <p className="mt-2 text-sm text-amber-700">
+                  <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">
                     Not ready to publish: {readiness.missing[0]}
                   </p>
                 )}
@@ -265,7 +268,7 @@ export default function MyCampaigns() {
             </div>}
           </li>;
         })}
-      </ul>
+      </ul></section>
     )}
   </main>;
 }
