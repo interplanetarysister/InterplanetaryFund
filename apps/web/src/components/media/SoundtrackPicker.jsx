@@ -12,6 +12,7 @@ import { authClient } from "@/api/auth";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { uploadMyMedia, validateLibraryFile } from "@/api/memberMedia";
+import MediaLibraryLink from "@/components/media/MediaLibraryLink";
 import {
   listSoundClips, registerSoundClip, narrateSoundClip, shareSoundClip, unshareSoundClip,
   clipAudioBlobUrl, getVideoSoundtrack, setVideoSoundtrack, audioSessionToken,
@@ -343,6 +344,7 @@ export default function SoundtrackPicker({ videoMediaId, videoTitle = "this vide
             }} />
         </label>
         <p className="text-xs text-muted-foreground">Only upload audio you have the right to use. Uploaded clips are stored in your private media library and count toward its limits.</p>
+        <MediaLibraryLink label="Open your media library" hint="Your uploaded clips live here" />
       </section>
 
       <form onSubmit={generateNarration} className="space-y-3 rounded-xl border border-border p-4" aria-label="Generate narration">

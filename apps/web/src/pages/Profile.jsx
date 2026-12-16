@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { UserRound } from "lucide-react";
 import DriveImageButton from "@/components/DriveImageButton";
+import MediaLibraryLink, { MediaKindIcon } from "@/components/media/MediaLibraryLink";
 import ReferralRewards from "@/components/referrals/ReferralRewards";
 import { authClient } from "@/api/auth";
 import { avatarUrl, loadMyProfile, profilePhotoRequest, saveMyProfile } from "@/lib/memberProfile";
@@ -150,6 +151,21 @@ export default function Profile() {
     {tab === "profile" && <div role="tabpanel" id="profile-panel-profile"
       aria-labelledby="profile-tab-profile" className="space-y-6">
     <section className={panel} aria-label="Permissions and connected accounts"><h2 className="text-xl font-semibold">iFund AI & account permissions</h2><p className="text-sm text-muted-foreground">Control AI assistance, platform connections, and optional communications from one place.</p><Link to="/permissions" className={action}>Manage iFund Permissions</Link></section>
+    <section className={panel} aria-label="Your media library">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-xl font-semibold">Your media library</h2>
+        <span className="flex gap-1.5" aria-hidden="true">
+          <MediaKindIcon kind="video" className="size-8 [&>svg]:size-4" />
+          <MediaKindIcon kind="image" className="size-8 [&>svg]:size-4" />
+          <MediaKindIcon kind="audio" className="size-8 [&>svg]:size-4" />
+        </span>
+      </div>
+      <p className="text-sm text-muted-foreground">Generated videos, artwork, and audio auto-save here — private until you publish.</p>
+      <div className="flex flex-wrap gap-3">
+        <MediaLibraryLink />
+        <Link to="/media-studio?tab=generator" className={action}>Make media in the Studio</Link>
+      </div>
+    </section>
     <section className={panel} aria-label="Optional campaign email"><h2 className="text-xl font-semibold">Campaign email address</h2><p className="text-sm text-muted-foreground">Paid iFund subscribers can request a personal @interplanetaryfund.com campaign email address. Basic plans require an optional additional $1 per month. The address stays inactive until separate recurring payment and mail routing are verified.</p><Link to="/subscriptions#campaign-email" className={action}>Manage campaign email add-on</Link></section>
     <section className={panel} aria-labelledby="profile-account">
       <h2 id="profile-account" className="text-xl font-semibold">Account</h2>

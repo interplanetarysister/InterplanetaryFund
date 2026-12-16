@@ -5,6 +5,7 @@ import { uploadCampaignCover } from "@/api/campaignCovers";
 import {deleteCampaignCover} from "@/api/campaignMedia.js";
 import PrivateMediaLibrary from "@/components/media/PrivateMediaLibrary";
 import StoredCoverLibrary from "@/components/media/StoredCoverLibrary";
+import MediaLibraryLink, { MediaItemThumb } from "@/components/media/MediaLibraryLink";
 import AIImageStudio from "./AIImageStudio";
 import AIVideoStudio from "./AIVideoStudio";
 import VideoSoundtrackSection from "@/components/media/VideoSoundtrackSection";
@@ -947,6 +948,7 @@ export default function MediaStudio() {
         <p className="text-xs font-semibold uppercase tracking-widest text-cyan-700 dark:text-cyan-300">IFund Creative Studio</p>
         <h1 className="text-3xl font-bold">Media Studio</h1>
         <p className="text-sm text-muted-foreground">Images, video, audio — one studio. Real files, real settings, no invented results.</p>
+        {tab !== "library" && <div className="pt-1"><MediaLibraryLink /></div>}
       </header>
 
       <div className={hazardStripe} style={hazardStyle} aria-hidden="true" />
@@ -1426,14 +1428,18 @@ export default function MediaStudio() {
                 }} />
             </label>
             {items.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">
-                No media yet. Generate artwork in the Generator tab or upload a file above.
-              </p>
+              <div className="space-y-3 rounded-xl border border-dashed border-border p-5">
+                <p className="text-sm text-muted-foreground">
+                  No media on this device yet. Generate artwork or upload a file above — saved cloud media is in the sections above.
+                </p>
+                <button type="button" className={button} onClick={() => setTab("generator")}>Next: 1. Generator</button>
+              </div>
             ) : (
               <ul className="space-y-3">
                 {items.map((item) => (
                   <li key={item.id} className="flex flex-col gap-3 rounded-xl border border-border p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-                    <div className="min-w-0">
+                    <MediaItemThumb kind={item.kind} url={item.embed ? "" : item.url} name={item.name} />
+                    <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{item.name}</p>
                       <p className="text-xs text-muted-foreground">
                         {item.kind} · {item.source === "generated" ? "Generated here" : item.source === "saved" ? "Saved on this device" : "Uploaded"} · {item.sessionOnly ? "This session only" : "Saved on this device"}
@@ -1524,6 +1530,7 @@ export default function MediaStudio() {
                     <div className="flex flex-wrap gap-3">
                       <button type="button" className={button} onClick={() => sendToEditor(selected)}>Edit</button>
                       <button type="button" className={button} onClick={() => downloadOriginal(selected)}>Download {selected.kind} file</button>
+                      <MediaLibraryLink label="Open your media library" hint="" />
                     </div>
                   </div>
                 )}
