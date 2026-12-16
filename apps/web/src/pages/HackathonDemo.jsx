@@ -105,7 +105,7 @@ export default function HackathonDemo() {
       </nav>
       <p className="text-xs font-semibold uppercase tracking-[.22em] text-cyan-400">PayPal AI Hackathon · 2026</p>
       <h1 className="mt-3 text-3xl font-bold text-foreground">The complete IFund guided demo</h1>
-      <p className="mt-3 text-muted-foreground">One guided experience: campaign discovery, AI story planning, social promotion, PayPal sandbox checkout, financial reporting, and the AI agent ecosystem. No real money is collected on preview.</p>
+      <p className="mt-3 text-muted-foreground">One guided experience: campaign discovery, AI story planning, social promotion, financial reporting, and the AI agent ecosystem. PayPal sandbox checkout runs only on the linked sandbox preview — no real money is collected there, and this production page never takes a sandbox payment.</p>
     </header>
     <section className="rounded-2xl border-2 border-cyan-400/60 bg-gradient-to-br from-cyan-950/40 to-violet-950/40 p-5 sm:p-7" aria-label="Live AI campaign Studio hero">
       <p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Start here · Actual Workers AI generation</p>

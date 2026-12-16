@@ -76,13 +76,21 @@ test('scope allowlist: admin:access yes, payout/financial/super_admin never', ()
 });
 
 test('tokens are hash-only: stored hash never equals or contains the plaintext', async () => {
-  const { token, prefix, tokenHash } = await mintExecutiveToken();
-  assert.match(token, /^ifund_exec_[A-Za-z0-9]{12}_[A-Za-z0-9_-]{43}$/);
-  assert.equal(token.split('_')[2], prefix);
-  assert.match(tokenHash, /^[a-f0-9]{64}$/);
-  assert.notEqual(tokenHash, token);
-  assert.ok(!tokenHash.includes(token.split('_')[3]));
-  assert.equal(await hashExecutiveToken(token), tokenHash);
+  // Loop: the 43-char base64url secret may itself contain '_', so parsing
+  // must use the anchored regex, never split('_') — split[3] is only the
+  // fragment before the secret's first '_', which a hex hash can contain
+  // by chance (~2% of mints), flaking this assertion.
+  for (let i = 0; i < 25; i++) {
+    const { token, prefix, tokenHash } = await mintExecutiveToken();
+    const parsed = token.match(/^ifund_exec_([A-Za-z0-9]{12})_([A-Za-z0-9_-]{43})$/);
+    assert.ok(parsed, token.slice(0, 11));
+    assert.equal(parsed[1], prefix);
+    assert.equal(parsed[2].length, 43);
+    assert.match(tokenHash, /^[a-f0-9]{64}$/);
+    assert.notEqual(tokenHash, token);
+    assert.ok(!tokenHash.includes(parsed[2]));
+    assert.equal(await hashExecutiveToken(token), tokenHash);
+  }
 });
 
 test('missing scope is 403, expired/revoked/invalid is 401, rate limit is 429', async () => {

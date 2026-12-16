@@ -1591,6 +1591,32 @@
       "redirect_target": "/help"
     },
     {
+      "route": "/opportunities",
+      "role": "public",
+      "component": "LegacyRedirect",
+      "source_status": "not_verified",
+      "source_evidence": "",
+      "behavior_evidence": "",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 29,
+      "disposition": "folded",
+      "redirect_target": "/institutions?tab=opportunities"
+    },
+    {
+      "route": "/directory",
+      "role": "public",
+      "component": "LegacyRedirect",
+      "source_status": "not_verified",
+      "source_evidence": "",
+      "behavior_evidence": "",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 29,
+      "disposition": "folded",
+      "redirect_target": "/institutions"
+    },
+    {
       "route": "/help/legal",
       "role": "public",
       "component": "LegacyRedirect",

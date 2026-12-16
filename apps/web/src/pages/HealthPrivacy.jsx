@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import LegalFooter from "@/components/LegalFooter";
 import useDocumentTitle from "@/hooks/useDocumentTitle";
-import { LEGAL_CONTACT, LEGAL_EFFECTIVE_DATE } from "@/lib/legalPolicy";
+import { LEGAL_EFFECTIVE_DATE } from "@/lib/legalPolicy";
 import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
 
 // Separate notice for Washington consumer health data. Do not use this
@@ -47,7 +47,7 @@ export default function HealthPrivacy({ embedded = false }) {
           {section.paragraphs.map((paragraph, i) => <p key={i} className="text-sm leading-7">{paragraph}</p>)}
         </section>)}
         <p className="border-t border-border pt-4 text-sm">
-          Requests and questions: <a className="underline" href={`mailto:${LEGAL_CONTACT}`}>{LEGAL_CONTACT}</a>. Read our <Link className="underline" to="/terms">Terms of Service</Link>.
+          Requests and questions: <a className="underline" href="mailto:support@interplanetaryfund.com">support@interplanetaryfund.com</a>. Read our <Link className="underline" to="/terms">Terms of Service</Link>.
         </p>
       </article>
       <LegalFooter />
