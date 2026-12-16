@@ -286,7 +286,7 @@ function AppRoutes() {
       <Route path="/missions/:id" element={<MemberAccess><MissionWorkspace/></MemberAccess>} />
       <Route path="/missions/:id/analysis" element={<MemberAccess><CampaignAnalysis kind="mission" /></MemberAccess>} />
       <Route path="/create" element={<MemberAccess><CreateCampaign /></MemberAccess>} />
-      <Route path="/templates" element={<MemberAccess><CampaignTemplates /></MemberAccess>} />
+      <Route path="/templates" element={<CampaignTemplates />} />
       <Route path="/campaigns" element={<MemberAccess><MyCampaigns /></MemberAccess>} />
       <Route path="/campaigns/:id/edit" element={<MemberAccess><EditCampaign /></MemberAccess>} />
       <Route path="/campaigns/:id/analysis" element={<MemberAccess><CampaignAnalysis /></MemberAccess>} />
@@ -351,6 +351,8 @@ function AppRoutes() {
       <Route path="/ai-use-disclosure" element={<AiUseDisclosure />} />
       <Route path="/explore" element={<LegacyRedirect to="/discover" />} />
       <Route path="/help-and-legal" element={<LegacyRedirect to="/help" />} />
+      <Route path="/opportunities" element={<LegacyRedirect to="/institutions?tab=opportunities" />} />
+      <Route path="/directory" element={<LegacyRedirect to="/institutions" />} />
       <Route path="/admin/*" element={<AdminLegacyRedirect />} />
 
     </Route>

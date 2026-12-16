@@ -37,6 +37,11 @@ export const SAFE_REDIRECTS = Object.freeze({
   "/explore": "/discover",
   "/help-and-legal": "/help",
   "/help/legal": "/legal",
+  // Guessed/legacy URLs verified 404ing signed-out 2026-12-16: the
+  // canonical Grants & Opportunities page (opportunity research
+  // directory) is /institutions, Opportunities tab by default.
+  "/opportunities": "/institutions?tab=opportunities",
+  "/directory": "/institutions",
 });
 
 // Merge an incoming legacy URL into its redirect destination: destination

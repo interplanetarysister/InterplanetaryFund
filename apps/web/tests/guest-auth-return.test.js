@@ -9,7 +9,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 test("content creation is gated by an email account while public browsing stays open", () => {
   const app = read("../src/App.jsx");
   assert.match(app, /path="\/create" element=\{<MemberAccess><CreateCampaign \/>/);
-  assert.match(app, /path="\/templates" element=\{<MemberAccess><CampaignTemplates \/>/);
+  assert.match(app, /path="\/templates" element=\{<CampaignTemplates \/>/);
   assert.match(app, /path="\/what-if" element=\{<MemberAccess><WhatIfStart\/>/);
   assert.doesNotMatch(app, /path="\/discover" element=\{<MemberAccess>/);
 });

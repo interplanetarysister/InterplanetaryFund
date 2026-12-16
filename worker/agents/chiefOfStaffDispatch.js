@@ -106,6 +106,11 @@ const normalize = value => String(value || "").normalize("NFKC").toLocaleLowerCa
   .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 export function detectDispatchIntent(question) {
+  // Advice-seeking language never dispatches, even when it names an action
+  // it explicitly does NOT want ("Advice only, please don't create or
+  // change anything: what is one simple tip…?"). The member gets a direct
+  // answer, not a Prepared card.
+  if (isAdviceQuestion(question)) return null;
   const text = " " + normalize(question) + " ";
   if (QUESTION_OPENERS.some(opener => text.startsWith(" " + opener + " "))) return null;
   const hasAction = ACTION_VERBS.some(verb => text.includes(" " + verb + " "));

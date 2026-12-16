@@ -206,6 +206,17 @@ test("advice and money asks never produce a completed dispatch", async () => {
   assert.equal(advice.dispatch, undefined);
   assert.equal(h.calls.some(([, method]) => method === "PATCH"), false);
 
+  // Live flaw 2026-12-16: negated action verbs in an advice request
+  // ("don't create or change anything") produced a Prepared-for-POLARIS
+  // card instead of a direct answer.
+  const h3 = harness({ campaigns: [ownCampaign] });
+  const tip = await (await routeTeamQuestion(
+    request("Advice only, please don't create or change anything: what is one simple tip for choosing a clear campaign goal amount?"),
+    h3.env, h3.fetcher)).json();
+  assert.equal(tip.actions_performed, false);
+  assert.equal(tip.dispatch, undefined, "advice never produces a dispatch card");
+  assert.ok(countParagraphs(tip.answer) <= 2);
+
   const h2 = harness({ campaigns: [ownCampaign] });
   const money = await (await routeTeamQuestion(
     request("Withdraw my funds to my bank"), h2.env, h2.fetcher)).json();

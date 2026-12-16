@@ -137,9 +137,13 @@ export function Volunteer() {
       <Hero
         title="Volunteer"
         line="Connect campaign needs with independent funding, procurement, and volunteer directories."
-        ctaTo="/institutions"
-        ctaLabel="Browse volunteer directories"
+        ctaTo="/register?returnTo=%2Fvolunteer"
+        ctaLabel="Create a free account to volunteer"
       />
+      <p className="text-sm leading-6 text-muted-foreground">
+        Already have an account? <Link className="font-semibold underline" to="/login?returnTo=%2Fvolunteer">Sign in</Link>,
+        then browse the directories below and apply with the official provider.
+      </p>
       <CollapsibleSection
         title="Volunteer research"
         accent="emerald"
