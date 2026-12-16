@@ -29,7 +29,7 @@ test("my campaigns: numbered color steps, publish honesty preserved", () => {
 
 test("profile: numbered sections, email/friends/workspace folded, deletion+session visible", () => {
   const s = read("src/pages/Profile.jsx");
-  for (const t of ["1. Profile","2. Referrals","1. iFund AI & account permissions",
+  for (const t of ["1. Profile","2. Referrals","1. IFund AI & account permissions",
     "2. Your media library</summary>","3. Campaign email address</summary>","optional additional $1 per month",
     "4. Account","5. Public profile","Featured campaigns</summary>",
     "6. Friends","open={requests.length > 0}","What deletion does</summary>",
@@ -44,10 +44,10 @@ test("settings/connections: numbered color tabs, revocation+help folded not dele
   assert.ok(s.includes("ifund-stage-${index+1}"));
   assert.ok(s.includes("About revoking access</summary>"));
   assert.ok(s.includes("cannot revoke permissions you granted directly at an external provider"));
-  assert.ok(s.includes("Connecting an account does not give iFund permission to publish for you"));
+  assert.ok(s.includes("Connecting an account does not give IFund permission to publish for you"));
   const c = read("src/pages/Connections.jsx");
   for (const t of ["Campaign email identity</summary>","1. Your connected accounts",
-    "2. Choose a platform","3. iFund connection help</summary>",
+    "2. Choose a platform","3. IFund connection help</summary>",
     "never signs in to your outside accounts","4. Share a campaign</summary>",
     "5. Post to a connected platform</summary>","6. Recent connection activity</summary>",
     "text-cyan-700 dark:text-cyan-300"])

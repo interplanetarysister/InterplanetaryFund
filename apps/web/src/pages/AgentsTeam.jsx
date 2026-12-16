@@ -176,7 +176,8 @@ export default function AgentsTeam() {
     setQuestionBusy(true);setQuestionError("");setAgentReply(null);
     try{
       const result=await askIFundAgent(authClient(),{
-        question:submittedQuestion,agent:submittedAgent,ownerId:owner,signal:controller.signal,
+        question:submittedQuestion,agent:submittedAgent,ownerId:owner,
+        campaignId:selection.campaignId,signal:controller.signal,
       });
       if(generation!==requestRef.current.generation || controller.signal.aborted) return;
       setSelected(result.agent,{replace:true});setAgentReply({question:submittedQuestion,...result});
@@ -246,7 +247,7 @@ export default function AgentsTeam() {
       </button>; })}
       </div></details>
     </section>
-    <section id="ask-mission-control" className="ifund-agents-console" aria-label="Ask the iFund agent team">
+    <section id="ask-mission-control" className="ifund-agents-console" aria-label="Ask the IFund agent team">
       <div className="ifund-agents-section-heading"><h2>2. Ask NEXUS</h2><p>One chat. The right specialist does the work.</p></div>
       <details className="ifund-stage-card mt-2 rounded-xl border border-border p-4"><summary className="font-semibold">How NEXUS works</summary><p className="ifund-agents-muted mt-2 max-w-2xl text-sm leading-relaxed">Describe what you need — a question, or finished work like “draft my story and save it”. NEXUS routes it to the right specialist, they do the work, and NEXUS verifies it and returns the result with a receipt here. One AI permission covers NEXUS and the whole team; publishing, sending, submissions and money always stop for your go-ahead.</p></details>
       <form className="mt-4 space-y-3" onSubmit={submitAgentQuestion}>

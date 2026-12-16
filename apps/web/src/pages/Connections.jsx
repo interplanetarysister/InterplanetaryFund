@@ -46,7 +46,14 @@ export default function Connections() {
   );
 
   function choosePlatform(platform) {
-    setParams({connect:platform.id});
+    // Merge into existing params: this panel is embedded in
+    // /permissions?section=platforms, and replacing the whole query
+    // string would drop section= and bounce the member to AI settings.
+    setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.set("connect", platform.id);
+      return next;
+    });
   }
 
   // Bottom padding clears the fixed Account / Ask IFund pills (mobile pill
@@ -68,12 +75,12 @@ export default function Connections() {
         </Link>
       </header>
 
-      <details className="ifund-stage-card rounded-2xl border border-cyan-700/40 bg-card p-5 sm:p-6"><summary className="font-semibold">Campaign email identity</summary><section aria-label="iFund campaign email identity" className="mt-3">
+      <details className="ifund-stage-card rounded-2xl border border-cyan-700/40 bg-card p-5 sm:p-6"><summary className="font-semibold">Campaign email identity</summary><section aria-label="IFund campaign email identity" className="mt-3">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl space-y-2">
-            <h3 className="text-lg font-bold">Connect using your iFund campaign email</h3>
+            <h3 className="text-lg font-bold">Connect using your IFund campaign email</h3>
             <p className="text-sm text-muted-foreground">
-              A unique @interplanetaryfund.com address is an optional account identity for paid iFund subscribers. Basic members must explicitly select the additional $1/month email option. A reserved address cannot be used until recurring payment and incoming mail routing are verified; it is not a separate sign-in.
+              A unique @interplanetaryfund.com address is an optional account identity for paid IFund subscribers. Premium members must explicitly select the additional $1/month email option. A reserved address cannot be used until recurring payment and incoming mail routing are verified; it is not a separate sign-in.
             </p>
           </div>
           <Link to="/subscriptions#campaign-email" className={PRIMARY}>
@@ -182,9 +189,9 @@ export default function Connections() {
 
       <ConnectionDetailPanel workspace={workspace} />
 
-      <details className="ifund-stage-card rounded-2xl border border-border bg-card p-5"><summary className="font-semibold">3. iFund connection help</summary><section className="mt-3 space-y-4" aria-label="Optional iFund connection guidance">
+      <details className="ifund-stage-card rounded-2xl border border-border bg-card p-5"><summary className="font-semibold">3. IFund connection help</summary><section className="mt-3 space-y-4" aria-label="Optional IFund connection guidance">
         <p className="text-sm text-muted-foreground">
-          Choose whether iFund can help you prepare platform connection steps and drafts when you ask. You can change this choice at any time. This never signs in to your outside accounts, sends messages, or publishes posts for you.
+          Choose whether IFund can help you prepare platform connection steps and drafts when you ask. You can change this choice at any time. This never signs in to your outside accounts, sends messages, or publishes posts for you.
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm font-semibold">{helpConsent?.enabled === true ? "Help is on" : "Help is off"}</span>
@@ -192,7 +199,7 @@ export default function Connections() {
             {busy === "help" ? "Saving…" : helpConsent?.enabled === true ? "Turn off help" : "Turn on help"}
           </button>
           <Link className="inline-flex min-h-11 items-center text-sm text-primary underline" to="/agents">
-            Open the iFund team
+            Open the IFund team
           </Link>
         </div>
       </section></details>
@@ -229,13 +236,13 @@ export default function Connections() {
         <div className="rounded-2xl border border-border p-4 text-sm">
           <p>Sign in to save links + sharing preferences.</p>
           <Link className="mt-2 inline-flex min-h-11 items-center text-primary underline" to="/login?returnTo=%2Fconnections">
-            Sign in to iFund
+            Sign in to IFund
           </Link>
         </div>
       )}
       <section className="flex flex-wrap gap-3 border-t border-border pt-5 text-sm">
         <Link to="/agents" className={BUTTON}>
-          Ask the iFund team for help
+          Ask the IFund team for help
         </Link>
         <Link to="/social" className={BUTTON}>
           Social Feed

@@ -25,7 +25,7 @@ export default function ManagePermissions() {
     <PublishingWorkflowNav current="connections"/>
     <header className="space-y-2">
       <p className="text-sm font-semibold text-primary">My Account / My Profile</p>
-      <h1 className="font-display text-3xl font-bold">Manage iFund Permissions</h1>
+      <h1 className="font-display text-3xl font-bold">Manage IFund Permissions</h1>
       <p className="text-muted-foreground">AI help, connected accounts, notifications. Change anytime.</p>
       <Link className="inline-flex min-h-11 items-center underline" to="/profile">Back to My Profile</Link>
     </header>
@@ -36,13 +36,13 @@ export default function ManagePermissions() {
     </div>
     {open==="ai" && <AIPermissionPreferences />}
     {open==="platforms" && <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">Connect your accounts and manage their permissions here. Connecting an account does not give iFund permission to publish for you.</p>
+      <p className="text-sm text-muted-foreground">Connect your accounts and manage their permissions here. Connecting an account does not give IFund permission to publish for you.</p>
       <Connections/>
     </div>}
     {open==="marketing" && <MarketingPreferences/>}
     {open==="supporter-updates" && <CommunicationPreferences/>}
     {open==="documents" && <CampaignDocumentPermissions/>}
     {open==="devices" && <Devices/>}
-    <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="font-semibold">About revoking access</summary><p className="mt-2 text-sm text-muted-foreground">Revoking an iFund preference cannot revoke permissions you granted directly at an external provider; disconnect the account here and check the provider's settings to revoke its authorization.</p></details>
+    <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="font-semibold">About revoking access</summary><p className="mt-2 text-sm text-muted-foreground">Revoking an IFund preference cannot revoke permissions you granted directly at an external provider; disconnect the account here and check the provider's settings to revoke its authorization.</p></details>
   </main>;
 }

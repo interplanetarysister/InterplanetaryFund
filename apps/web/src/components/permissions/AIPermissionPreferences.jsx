@@ -107,7 +107,7 @@ export default function AIPermissionPreferences() {
     {(phase === "ready" || phase === "saving") && <form onSubmit={save} className="space-y-5">
       <label className="flex min-h-28 cursor-pointer items-center justify-between gap-4 rounded-2xl border border-border bg-background/70 p-4 transition hover:border-cyan-400/60 sm:p-5">
         <span className="space-y-1">
-          <strong className="block text-lg">Let iFund AI help me</strong>
+          <strong className="block text-lg">Let IFund AI help me</strong>
           <span className="block text-sm text-muted-foreground">{enabled ? "AI help is on" : "AI help is off"}</span>
         </span>
         <span className="relative flex shrink-0 items-center">

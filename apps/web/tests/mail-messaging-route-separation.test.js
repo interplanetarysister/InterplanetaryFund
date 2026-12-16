@@ -38,7 +38,7 @@ test("Messaging is the single NEXUS chat with separate guarded operations room",
  const room=read("apps/web/src/components/agents/AgentOperationsRoom.jsx");
  assert.match(page,/agent="nexus"/);
  assert.match(page,/AgentOperationsRoom key=\{user.id\} user=\{user\}/);
- assert.ok(page.includes('<MemberAgentChat key={user.id} user={user} agent="nexus"/>'));
+ assert.ok(page.includes('<MemberAgentChat key={user.id} user={user} agent="nexus" campaignId={requestedCampaign}/>'));
  assert.match(page,/adminStatus==="admin"/);
  assert.ok(page.includes("useAdminAccess(user)"));
  assert.ok(!page.includes("window.dispatchEvent(new CustomEvent"));
@@ -47,7 +47,7 @@ test("Messaging is the single NEXUS chat with separate guarded operations room",
  assert.match(room,/ifund_agent_operations_messages/);
  assert.doesNotMatch(page,/ifund_inbox_items/);
 });
-test("Messaging actions use readable iFund wording and touch-sized links",()=>{
+test("Messaging actions use readable IFund wording and touch-sized links",()=>{
  const page=read("apps/web/src/pages/Messaging.jsx");
  assert.match(page,/Chat with NEXUS, your single IFund agent/);
  assert.match(page,/inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline/);
