@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Megaphone, Heart, LayoutDashboard, Sparkles, LogIn, LogOut, X } from "lucide-react";
+import { authClient } from "@/api/auth";
 
 export default function QuickActions({user}) {
-  const [open,setOpen]=useState(false),[signingOut,setSigningOut]=useState(false);
+  const [open,setOpen]=useState(false),[signingOut,setSigningOut]=useState(false),[logoutError,setLogoutError]=useState(false);
   const rootRef=useRef(null), triggerRef=useRef(null), menuRef=useRef(null);
   const loggedIn=!!user?.id;
   const gate=path=>path === "/dashboard" ? path : loggedIn ? path : `/register?returnTo=${encodeURIComponent(path)}`;
@@ -14,7 +15,13 @@ export default function QuickActions({user}) {
     {to:gate("/mission"),label:"Campaign command center",icon:Sparkles},
   ];
   // Public browsing is open. Campaign creation is email-registered member-only.
-  const logout=()=>{if(signingOut)return;setSigningOut(true);setOpen(false);window.location.assign("/login");};
+  // Actually clear the session (like Profile/Dashboard/Devices) — navigating
+  // to /login alone left the member signed in. Full-page assign after a
+  // verified sign-out drops in-memory auth state; on failure stay put and
+  // offer a retry instead of pretending to be logged out.
+  const logout=async()=>{if(signingOut)return;setSigningOut(true);setLogoutError(false);
+    try{const {error}=await authClient().auth.signOut();if(error)throw error;setOpen(false);window.location.assign("/login");}
+    catch{setSigningOut(false);setLogoutError(true);}};
   const closeAndReturnFocus=()=>{setOpen(false);triggerRef.current?.focus();};
   // Menu dismissal/focus pattern: opening moves focus to the first item,
   // Escape closes and returns focus to the trigger, Tab closes (focus then
@@ -49,7 +56,7 @@ export default function QuickActions({user}) {
       </Link>)}
       {loggedIn?<button type="button" role="menuitem" disabled={signingOut} onClick={logout}
         className="flex items-center gap-2 min-h-11">
-        <span className="text-xs font-semibold text-white bg-slate-900 rounded-lg px-3 py-2 shadow-xl">{signingOut?"Signing out…":"Log out"}</span>
+        <span className="text-xs font-semibold text-white bg-slate-900 rounded-lg px-3 py-2 shadow-xl">{signingOut?"Signing out…":logoutError?"Log out failed — tap to retry":"Log out"}</span>
         <span className="w-10 h-10 rounded-full bg-slate-900 border border-white/30 flex items-center justify-center text-white"><LogOut className="w-4 h-4"/></span>
       </button>:<Link role="menuitem" to="/login" onClick={()=>setOpen(false)} className="flex items-center gap-2 min-h-11">
         <span className="text-xs font-semibold text-white bg-slate-900 rounded-lg px-3 py-2 shadow-xl">Log in</span>
