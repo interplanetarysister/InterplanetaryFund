@@ -110,10 +110,10 @@ export default function Home() {
     <HomeCampaignCards campaigns={generalCampaigns} />
     <section className="mx-auto grid max-w-6xl gap-4 px-5 py-12 sm:grid-cols-3 sm:px-8" aria-label="How IFund helps">
       {[
-        ["01", "Start with an idea", "Tell us what matters."],
-        ["02", "Make it your own", "Adjust it. Choose what to share."],
-        ["03", "Grow with support", "Connections, outreach, guidance."]
-      ].map(([number,title,description])=><div key={number} className="ifund-night-card rounded-2xl border border-border bg-card p-6"><span className="text-xs font-bold tracking-widest text-primary">{number}</span><h2 className="mt-3 text-lg font-semibold text-foreground">{title}</h2><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{description}</p></div>)}
+        [1, "Start with an idea", "Tell us what matters."],
+        [2, "Make it your own", "Adjust it. Choose what to share."],
+        [3, "Grow with support", "Connections, outreach, guidance."]
+      ].map(([number,title,description])=><div key={number} className={`ifund-stage ifund-stage-${number} ifund-stage-outline ifund-night-card rounded-2xl border border-border bg-card p-6`}><span aria-hidden="true" className="ifund-stage-badge inline-flex size-11 items-center justify-center rounded-full text-lg font-bold">{number}</span><h2 className="mt-3 text-lg font-semibold text-foreground">{number}. {title}</h2><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{description}</p></div>)}
     </section>
     <div className="mx-auto flex max-w-6xl flex-wrap justify-center gap-5 px-5 pb-12 text-sm"><Link to="/our-story" className="inline-flex min-h-11 items-center gap-2 text-primary underline underline-offset-4">Our story <ArrowRight className="h-4 w-4" /></Link><Link to="/fundraising-partners" className="inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-4">Fundraising partners</Link><Link to="/templates" className="inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-4">Templates</Link><Link to="/plans" className="inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-4">Plans</Link></div>
     </main>

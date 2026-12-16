@@ -28,7 +28,7 @@ test("tablist follows the MediaStudio/AgentsTeam pattern: useSearchParams, role 
   const page = read("src/pages/SocialFeedPage.jsx");
   assert.match(page, /const \[params, setParams\] = useSearchParams\(\);/);
   assert.match(page, /role="tablist" aria-label="Social feed views"/);
-  assert.match(page, /SOCIAL_FEED_TABS\.map\(\(item\) => \(/);
+  assert.match(page, /SOCIAL_FEED_TABS\.map\(\(item, index\) => \(/);
   assert.match(page, /role="tab" id=\{`social-tab-\$\{item\.id\}`\}/);
   assert.match(page, /aria-selected=\{tab === item\.id\} aria-controls=\{`social-panel-\$\{item\.id\}`\}/);
   assert.match(page, /onClick=\{\(\) => setTab\(item\.id\)\}/);
@@ -94,8 +94,8 @@ test("community variant, compose params and tab switching are preserved", () => 
   // the shared useEnumParam pattern (invalid ?tab= normalized away).
   assert.match(page, /useEnumParam\(\{ param: "tab", allowed: SOCIAL_FEED_TABS, fallback: "posts" \}\)/);
   // The community nav now points at the tabs instead of standalone routes.
-  assert.match(page, /<Link to="\/social\?tab=stories">Stories &amp; Blogs<\/Link>/);
-  assert.match(page, /<Link to="\/social\?tab=news">IFund Newscaster<\/Link>/);
+  assert.match(page, /<Link to="\/social\?tab=stories"[^>]*>4\. Stories &amp; Blogs<\/Link>/); // UX 4c numbered pill
+  assert.match(page, /<Link to="\/social\?tab=news"[^>]*>5\. IFund Newscaster<\/Link>/);
   assert.doesNotMatch(page, /to="\/blogs"/);
   assert.doesNotMatch(page, /to="\/news"/);
 });
