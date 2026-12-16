@@ -62,6 +62,10 @@ export default function Layout() {
   // Session-aware navigation. The status is a client hint only; every
   // protected read and write is still enforced by Supabase row level security.
   const { status: sessionStatus, user } = useAuthSession();
+  // Until the session resolves, render the public nav: member items must
+  // never flash in (or swap out) while auth state is still loading.
+  const sessionResolved = sessionStatus !== "loading";
+  const showMemberNav = sessionResolved && !!user;
   const isAdmin = useAdminAccess(user) === "admin";
   const isSuperAdmin = useSuperAdminAccess(user) === "super-admin";
   // The Story writing workspace is implemented; do not hide it behind an
@@ -133,39 +137,43 @@ export default function Layout() {
       </Link>
     );
   };
-  const renderCollapsible = (key, label, items, railMode) => {
+  // instance ("desktop" | "drawer") namespaces every collapsible id and
+  // its open-state, so the two mounted navs never duplicate an id and
+  // aria-controls always points at the section in the same nav.
+  const renderCollapsible = (instance, key, label, items, railMode) => {
     if (!items.length) return null;
-    const expanded = railMode || openSections[key] || sectionHasActive(items, pathname, search, hash);
+    const sectionKey = `${instance}-${key}`;
+    const expanded = railMode || openSections[sectionKey] || sectionHasActive(items, pathname, search, hash);
     return (
       <div key={key} data-ifund-nav-group={label}>
         {!railMode && (
-          <button type="button" aria-expanded={expanded} aria-controls={`ifund-nav-${key}`}
-            onClick={() => toggleSection(key)}
+          <button type="button" aria-expanded={expanded} aria-controls={`ifund-nav-${sectionKey}`}
+            onClick={() => toggleSection(sectionKey)}
             className="ifund-nav-section-toggle flex min-h-11 items-center gap-2.5 px-3 py-2.5 text-sm font-bold whitespace-nowrap">
             <span className="ifund-nav-label">{label}</span>
             <ChevronDown className="ifund-nav-section-chevron ifund-nav-chevron h-4 w-4" aria-hidden="true" />
           </button>
         )}
         {expanded && (
-          <div id={`ifund-nav-${key}`} className="flex flex-col gap-1.5 pt-1.5">
+          <div id={`ifund-nav-${sectionKey}`} className="flex flex-col gap-1.5 pt-1.5">
             {items.map(renderNavLink)}
           </div>
         )}
       </div>
     );
   };
-  const renderNav = (railMode) => (
+  const renderNav = (instance, railMode) => (
     <ScrollableNav>
-      {!user ? (
-        <div className="flex flex-col gap-1.5 px-1">
+      {!showMemberNav ? (
+        <div className="flex flex-col gap-1.5 px-1" data-session-status={sessionStatus} aria-busy={!sessionResolved || undefined}>
           {publicNavItems.map(renderNavLink)}
-          {renderCollapsible("more", "More", publicMoreNavItems, railMode)}
+          {renderCollapsible(instance, "more", "More", publicMoreNavItems, railMode)}
         </div>
       ) : (
         <div className="flex flex-col gap-1.5 px-1">
           {primaryNavItems.filter(({ to }) => to !== "/agents" || hasAiAgents).map(renderNavLink)}
-          {renderCollapsible("more", "More", moreNavItems, railMode)}
-          {(isAdmin || isSuperAdmin) && renderCollapsible("administration", "Administration", visibleAdminItems, railMode)}
+          {renderCollapsible(instance, "more", "More", moreNavItems, railMode)}
+          {(isAdmin || isSuperAdmin) && renderCollapsible(instance, "administration", "Administration", visibleAdminItems, railMode)}
         </div>
       )}
     </ScrollableNav>
@@ -176,7 +184,7 @@ export default function Layout() {
       <aside data-rail={rail ? "true" : "false"} className={`ifund-sidebar ifund-glass-sidebar ifund-desktop-sidebar hidden md:flex relative self-stretch shrink-0 w-max flex-col py-6 z-40 ${rail ? "ifund-rail" : ""}`}>
         <div className="px-3 mb-5">
           <div className="flex items-center justify-between gap-2">
-            <Link to={user ? "/dashboard" : "/"} className="min-h-11 min-w-0 flex items-center gap-2 cursor-pointer" aria-label={user ? "Go to dashboard" : "Go home"}>
+            <Link to={showMemberNav ? "/dashboard" : "/"} className="min-h-11 min-w-0 flex items-center gap-2 cursor-pointer" aria-label={showMemberNav ? "Go to dashboard" : "Go home"}>
               <BrandLogo size="sm" showName={false} />
               <span className="ifund-nav-label font-display text-sm font-bold text-foreground">IFund</span>
             </Link>
@@ -185,7 +193,7 @@ export default function Layout() {
           <p className="ifund-nav-label mt-3 font-display text-base brand-gradient-text">{SLOGAN}</p>
           <button type="button" onClick={toggleRail} aria-expanded={!rail} aria-label={rail ? "Expand sidebar" : "Collapse sidebar to icons"} className="ifund-tap mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-current/15 px-3 text-sm font-semibold"><ChevronLeft className={`h-4 w-4 transition-transform duration-200 ${rail ? "rotate-180" : ""}`} aria-hidden="true" /><span className="ifund-nav-label">Collapse</span></button>
         </div>
-        {renderNav(rail)}
+        {renderNav("desktop", rail)}
       </aside>
 
       <header className="ifund-mobile-header md:hidden sticky top-0 z-40 flex items-center justify-between gap-2 px-3 py-3 pt-safe">
@@ -198,7 +206,7 @@ export default function Layout() {
               <ChevronLeft className="w-6 h-6" />
             </button>
           )}
-          <Link to={user ? "/dashboard" : "/"} className="min-h-11 min-w-0 flex items-center cursor-pointer" aria-label={user ? "Go to dashboard" : "Go home"}>
+          <Link to={showMemberNav ? "/dashboard" : "/"} className="min-h-11 min-w-0 flex items-center cursor-pointer" aria-label={showMemberNav ? "Go to dashboard" : "Go home"}>
             <BrandLogo size="sm" showName={isRoot} nameClassName="ifund-brand-title text-[15px] truncate" />
           </Link>
           {!isRoot && <span className="font-display ifund-mobile-title text-lg truncate">{pageTitle(pathname, search)}</span>}
@@ -218,12 +226,12 @@ export default function Layout() {
               <span className="font-display text-base font-bold">Explore IFund</span>
               <button type="button" ref={drawerCloseRef} onClick={() => setOpen(false)} className="ifund-sidebar-theme rounded-xl p-3" aria-label="Close navigation"><X className="w-5 h-5" /></button>
             </div>
-            {renderNav(false)}
+            {renderNav("drawer", false)}
           </div>
         </>
       )}
 
-      <MobileBottomNav user={user} onNavigate={() => setOpen(false)} />
+      <MobileBottomNav user={showMemberNav ? user : null} onNavigate={() => setOpen(false)} />
 
       {/* Scroll container only: each routed page owns the single main
           landmark, and LegalFooter below is its sibling so it renders as
@@ -243,7 +251,7 @@ export default function Layout() {
               <LifeBuoy className="h-4 w-4" />
               <span className="hidden sm:inline">Help Center</span>
             </Link>
-            {user && (
+            {showMemberNav && (
               <Link to="/create" className="hidden lg:inline-flex min-h-11 items-center gap-2 rounded-full bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800" aria-label="Create a campaign">
                 New campaign <ArrowUpRight className="h-4 w-4" />
               </Link>
@@ -264,7 +272,7 @@ export default function Layout() {
             </ErrorBoundary>
           </motion.div>
         </AnimatePresence>
-        <QuickActions user={user} />
+        <QuickActions user={showMemberNav ? user : null} />
         <BackToTop />
         {!pathname.startsWith("/campaign/") && !pathname.startsWith("/campaigns/") && !pathname.startsWith("/workspace/campaign/") && <PlatformSupportHostedButton />}
         <LegalFooter />

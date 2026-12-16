@@ -91,9 +91,21 @@ export const BOTTOM_TABS = Object.freeze([
   { to: "/profile", label: "Profile", icon: "user" },
 ]);
 
+// Signed-out bottom bar: public labels only. AI Team goes to the public
+// /agents page (never forced through register), Help is public, and the
+// account slot is an honest "Log in". No member labels (My Campaigns /
+// Profile) are shown to visitors.
+export const PUBLIC_BOTTOM_TABS = Object.freeze([
+  { to: "/discover", label: "Discover", icon: "compass" },
+  { to: "/create", label: "Create", icon: "plus" },
+  { to: "/agents", label: "AI Team", icon: "bot" },
+  { to: "/help", label: "Help", icon: "help" },
+  { to: "/login", label: "Log in", icon: "user" },
+]);
+
 export const ALL_NAV_ITEMS = Object.freeze([
   ...PRIMARY_NAV, ...MORE_NAV, ...ADMIN_NAV,
-  ...PUBLIC_PRIMARY_NAV, ...PUBLIC_MORE_NAV, ...BOTTOM_TABS,
+  ...PUBLIC_PRIMARY_NAV, ...PUBLIC_MORE_NAV, ...BOTTOM_TABS, ...PUBLIC_BOTTOM_TABS,
 ]);
 
 function parseTo(to) {

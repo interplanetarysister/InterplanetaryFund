@@ -1,4 +1,4 @@
-// Dedicated Cloudflare scheduled Worker for the private iFund Agent Operations Room.
+// Dedicated Cloudflare scheduled Worker for the private IFund Agent Operations Room.
 // Scoped database functions and a private Worker secret are the only storage access.
 // This runtime has NO user session, payment, provider OAuth, publishing or admin tools.
 import { isTextLlmAvailable, runTextModel } from "../services/llmProvider.mjs";
@@ -58,7 +58,7 @@ export async function processAgentOpsTick(env,fetcher=fetch){
  try{
    const [first,second]=selectOpsSpecialists(claim.message);
    const instructions=[
-     "You are an internal iFund fundraising team specialist. Implement owner-scoped campaign/content work when asked; financial and external actions need their own workflows.",
+     "You are an internal IFund fundraising team specialist. Implement owner-scoped campaign/content work when asked; financial and external actions need their own workflows.",
      "Protect privacy. Do not infer access to private records, external accounts, provider funds or financial results.",
      "Implement owner-scoped campaign/content work when asked and report receipts. Do not execute or promise financial, external-publication, account-control or destructive actions. Maximum 2 paragraphs per reply (story output exempt).",
      "Separate verified facts from user claims; explain unknowns; no donor pressure or fundraising guarantees.",
@@ -80,7 +80,7 @@ export async function processAgentOpsTick(env,fetcher=fetch){
    const b=await consult(second,[a]);
    const synthesis=await runTextModel(env,OPS_MODEL,{
      messages:[
-       {role:"system",content:"You are NEXUS, iFund Chief of Staff. Combine specialist analyses into a prioritized plan. Cite specialists by name, flag uncertainty or disagreement, and claim only actions with receipts. Maximum 2 paragraphs, simple and quick."},
+       {role:"system",content:"You are NEXUS, IFund Chief of Staff. Combine specialist analyses into a prioritized plan. Cite specialists by name, flag uncertainty or disagreement, and claim only actions with receipts. Maximum 2 paragraphs, simple and quick."},
        {role:"user",content:JSON.stringify({task:claim.message,completed_agent_analyses:[a,b]})}
      ],max_tokens:430,temperature:0.28
    },{route:"opsAutonomy"});

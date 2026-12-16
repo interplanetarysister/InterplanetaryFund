@@ -13,7 +13,7 @@ const ai = read("../src/components/permissions/AIPermissionPreferences.jsx");
 const sql = read("../../../supabase/migrations/20261115010000_ifund_ai_permission_preferences.sql");
 
 test("account navigation consolidates user-facing permissions", () => {
-  assert.match(profile, /Manage iFund Permissions/);
+  assert.match(profile, /Manage IFund Permissions/);
   assert.match(onboarding, /to="\/permissions"/);
   assert.match(app, /path="\/permissions" element={<MemberAccess><ManagePermissions/);
   assert.match(app, /path="\/connections" element={<MemberAccess><ManagePermissions/);
@@ -25,12 +25,12 @@ test("account navigation consolidates user-facing permissions", () => {
 
 test("signup offers one AI Assistance switch without allowing outside actions", () => {
   assert.match(signupChoices, /ifund-signup-ai-interest-v1/);
-  assert.match(signup, /Let iFund AI help me/);
+  assert.match(signup, /Let IFund AI help me/);
   assert.match(signup, /role="switch"/);
   assert.match(signup, /allow_ai_campaign_drafts:event.target.checked/);
   assert.match(signup, /allow_ai_outreach_drafts:event.target.checked/);
   assert.match(signup, /allow_future_internal_ai_assistance:event.target.checked/);
-  assert.match(onboarding, /turn iFund AI help on or off anytime/);
+  assert.match(onboarding, /turn IFund AI help on or off anytime/);
   assert.match(ai, /What does this include\?/);
   // Owner directive 2026-11-27: managing AI Assistance does not require a
   // confirmed email (verification is a withdrawals/payouts requirement).
@@ -55,7 +55,7 @@ test("onboarding offers connections after the AI Assistance choice, before fundr
   const fundraisingIndex = onboarding.indexOf('<StageHeader n={4} name="Start fundraising"');
   assert.ok(aiIndex > -1 && connectionsIndex > aiIndex && fundraisingIndex > connectionsIndex);
   assert.match(onboarding, /<AIPermissionPreferences \/>/);
-  assert.match(onboarding, /turn iFund AI help on or off anytime/);
+  assert.match(onboarding, /turn IFund AI help on or off anytime/);
   assert.match(onboarding, /<OnboardingConnections onExit=\{finishOnboarding\} \/>/);
   assert.match(onboarding, /markOnboardingSeen\(authClient\(\), profile\.id\)/);
   assert.match(onboarding, /navigate\("\/dashboard", \{ replace: true \}\)/);

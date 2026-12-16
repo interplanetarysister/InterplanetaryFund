@@ -12,7 +12,7 @@ const appConfig = (name, bundleId) => [
   "};",
 ].join("\n");
 
-test("iOS signing config adds Associated Domains only to independent iFund app", () => {
+test("iOS signing config adds Associated Domains only to independent IFund app", () => {
   const project = "/* Begin XCBuildConfiguration section */\n" +
     appConfig("Debug", "com.vendor.other") + "\n" +
     appConfig("Debug", "com.interplanetaryfund.app") + "\n" +

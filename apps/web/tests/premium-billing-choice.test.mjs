@@ -32,7 +32,7 @@ test("No automatic enrollment from method selection; provider and account readin
   assert.equal(canBeginBilling({...base,native:true}),false);
   assert.match(choice,/renewalConsent/);
   assert.match(choice,/no setup fee/);
-  assert.match(choice,/trialDays\+"-day free trial — payment method saved/);
+  assert.match(choice,/trialDays\+"-day free trial for new users — payment method saved/);
   assert.match(choice,/then bills \$4\.99 USD each month until I cancel/);
   assert.match(choice,/If a charge fails, Premium ends immediately/);
   assert.match(choice,/Google Pay recurring billing is not yet authorized/);

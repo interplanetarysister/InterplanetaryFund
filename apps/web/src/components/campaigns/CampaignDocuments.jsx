@@ -194,7 +194,7 @@ function EnabledCampaignDocuments({campaignId,ownerId}) {
       <h2 className="text-xl font-semibold">Campaign documents</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Keep budgets, planning notes, reports, evidence, and outreach references together.
-        Files stay private to your account. Choose which documents the iFund agent team may reference.
+        Files stay private to your account. Choose which documents the IFund agent team may reference.
       </p>
     </div>
     {!campaignId||!ownerId ?
@@ -236,7 +236,7 @@ function EnabledCampaignDocuments({campaignId,ownerId}) {
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" checked={teamAccess} onChange={e=>setTeamAccess(e.target.checked)} disabled={busy||accountLocked}
               className="mt-1" />
-            <span>Allow my iFund agent team to use this document's description and text excerpts when preparing campaign materials. This does not publish the file or approve outreach.</span>
+            <span>Allow my IFund agent team to use this document's description and text excerpts when preparing campaign materials. This does not publish the file or approve outreach.</span>
           </label>
           <button type="submit" disabled={!file||busy||loading||accountLocked||visibleRecords.length>=15||(teamAccess&&summary.trim().length<20)}
             className="min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">

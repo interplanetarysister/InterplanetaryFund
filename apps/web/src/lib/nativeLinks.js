@@ -1,4 +1,4 @@
-// Public deep-link handling for independently bundled iFund native apps.
+// Public deep-link handling for independently bundled IFund native apps.
 // Universal/App Links require signed store identities and domain association
 // before they can launch these handlers; this file never configures a domain.
 import { Capacitor, registerPlugin } from "@capacitor/core";

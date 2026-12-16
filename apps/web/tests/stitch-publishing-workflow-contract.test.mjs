@@ -33,7 +33,7 @@ test("publishing remains consent- and ownership-gated", () => {
   assert.match(messages, /campaignFromOwnedList/);
   assert.match(messages, /EchoApprovedMessaging/);
   assert.match(messages, /run|Prepare local draft/);
-  assert.match(connections, /Connecting an account does not give iFund permission to publish/);
+  assert.match(connections, /Connecting an account does not give IFund permission to publish/);
   assert.match(nav, /never authorize publishing/);
   assert.doesNotMatch(nav, /fetch\(|\.rpc\(/);
 });

@@ -82,7 +82,7 @@ export default function CommunicationsWorkspace() {
     if(!message.trim()){setStatus("Prepare a message first.");return}
     try{
       await navigator.clipboard.writeText(message);
-      setStatus("Copied for your manual review and sharing. Nothing was posted or emailed by iFund.");
+      setStatus("Copied for your manual review and sharing. Nothing was posted or emailed by IFund.");
     }catch{
       setStatus("Automatic copy is unavailable. Select the text above to copy it manually.");
     }

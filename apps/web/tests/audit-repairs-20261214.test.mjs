@@ -123,11 +123,11 @@ test("Discover category chips wrap (no scrollbar / cut-off chip) with clear pres
   assert.match(src, /bg-primary font-semibold text-primary-foreground shadow-md ring-2/);
 });
 
-test("Log in pill hides while the Agents panel owns the right edge", () => {
+test("Pill rail hides while the Agents panel owns the right edge", () => {
   const companion = read("src/components/agents/GlobalAgentCompanion.jsx");
-  assert.match(companion, /activeAgent != null \? "is-panel-open"/);
+  assert.match(companion, /activeAgent != null \? " is-panel-open"/);
   const css = read("src/styles/agent-companion.css");
-  assert.match(css, /\.ifund-global-account-launcher\.is-panel-open \{ display:none; \}/);
+  assert.match(css, /\.ifund-global-pill-rail\.is-panel-open \{ display:none; \}/);
 });
 
 test("theme toggle pressed state names the state it controls", () => {

@@ -75,7 +75,7 @@ test("fundraising events are reachable from the Discover bottom tab (Slice 3 bot
   // Profile. Events stays a primary sidebar item and its pages light
   // the Discover tab; the /events route itself is unchanged.
   assert.deepEqual([...AUTH_TABS], ["/discover", "/create", "/campaigns", "/agents", "/profile"]);
-  assert.deepEqual([...PUBLIC_TABS], [...AUTH_TABS]);
+  assert.deepEqual([...PUBLIC_TABS], ["/discover", "/create", "/agents", "/help", "/login"]);
   assert.equal(owningNavigationTab("/events", true), "/discover");
   assert.equal(owningNavigationTab("/events/123", false), "/discover");
 });

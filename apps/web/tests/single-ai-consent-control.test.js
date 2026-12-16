@@ -6,7 +6,7 @@ const source = readFileSync(new URL("../src/components/permissions/AIPermissionP
 const contract = readFileSync(new URL("../src/lib/unifiedAIConsent.mjs", import.meta.url), "utf8");
 
 test("one visible AI switch replaces the old permission matrix", () => {
-  assert.match(source, /Let iFund AI help me/);
+  assert.match(source, /Let IFund AI help me/);
   assert.match(source, /role="switch"/);
   assert.match(source, /What does this include\?/);
   assert.equal((source.match(/type="checkbox"/g) || []).length, 1);

@@ -1,5 +1,5 @@
 // Michelle Rogers Executive Intelligence Service
-// Organization: Interplanetary Fund (iFund)
+// Organization: Interplanetary Fund (IFund)
 // Director of Strategic Partnerships & Capital Development
 
 export const EXECUTIVE_SLUG = "michelle-rogers";
@@ -64,7 +64,7 @@ export function calculateInvestorFitScore(profile = {}) {
     timing: 0
   };
 
-  // Stage fit (15%): seed/pre-seed matches iFund stage
+  // Stage fit (15%): seed/pre-seed matches IFund stage
   const stages = Array.isArray(profile.stage_preferences) ? profile.stage_preferences.map(s => String(s).toLowerCase()) : [];
   if (stages.includes("pre_seed") || stages.includes("seed")) {
     breakdown.stage_fit = 15;

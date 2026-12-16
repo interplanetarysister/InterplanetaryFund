@@ -72,7 +72,7 @@ export default function SupportConversation({ ticketId, ticketStatus }) {
         : <div className="relative">
           <ol ref={chat.scrollRef} {...chat.scrollProps} aria-label="Support replies, oldest first"
             className="max-h-96 space-y-2 overflow-y-auto rounded-xl border border-border bg-background/70 p-3">{state.replies.map(row => <li key={row.reply_id} className="rounded-lg bg-muted/50 p-3">
-            <strong className="text-sm">{row.author_role === "super_admin" ? "iFund support" : "Member"}</strong>
+            <strong className="text-sm">{row.author_role === "super_admin" ? "IFund support" : "Member"}</strong>
             <p className="mt-1 whitespace-pre-wrap break-words text-sm">{row.reply_body}</p>
             <p className="mt-1 text-xs text-muted-foreground">{new Date(row.posted_at).toLocaleString()}</p>
           </li>)}</ol>

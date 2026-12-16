@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "iFund · PayPal Sandbox API · Safe Postman Tests",
+    "name": "IFund · PayPal Sandbox API · Safe Postman Tests",
     "description": "Read-only PayPal AI Hackathon API smoke tests; none create transactions or persist financial records. Running this collection is not evidence of a captured PayPal payment.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },

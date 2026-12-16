@@ -1,4 +1,4 @@
-// Scoped, authenticated execution of iFund's built-in advisory skills.
+// Scoped, authenticated execution of IFund's built-in advisory skills.
 // No browser or LLM-supplied owner identifiers, money, publishing or provider actions.
 import {memberApi,reply,fail} from "./memberApi.js";
 import {readJsonBody,BodyError} from "../bodyLimit.js";

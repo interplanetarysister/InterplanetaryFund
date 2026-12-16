@@ -1,4 +1,4 @@
-// Convert server-confirmed, same-owner iFund team records into the single
+// Convert server-confirmed, same-owner IFund team records into the single
 // NEXUS chat history (owner directive 2026-12-15). Specialist attribution
 // stays on each item so receipts still name who did the work; there are
 // no per-agent threads for the member to choose between.

@@ -9,6 +9,7 @@ import SavedPaymentMethods from "@/components/subscriptions/SavedPaymentMethods"
 import PremiumBillingChoices from "@/components/subscriptions/PremiumBillingChoices";
 import EditorialFeaturing from "@/components/subscriptions/EditorialFeaturing";
 import { trackSaasFunnel } from "@/lib/saasFunnel.mjs";
+import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
 
 async function token(){
   const {data,error}=await authClient().auth.getSession();
@@ -48,11 +49,38 @@ function AnnualPremiumCard({plan,status,statusLoad,busy,native,onSubscribe,headi
     </label>
     <button type="button" disabled={!canBegin||!renewalConsent}
       onClick={()=>onSubscribe(plan)}
-      className="mt-4 min-h-11 w-full rounded-xl bg-cyan-600 px-4 py-2 font-semibold text-white disabled:bg-muted disabled:text-muted-foreground">
+      className="mt-4 min-h-11 w-full rounded-xl bg-cyan-700 px-4 py-2 font-semibold text-white disabled:bg-muted disabled:text-muted-foreground">
       {busy===plan.tier+":"+plan.interval?<span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin"/>Opening PayPal…</span>:
         native?"Unavailable in the mobile app":!available?"Provider verification pending":statusLoad!=="ready"?"Verify account status first":canBegin?"Subscribe with PayPal — $49.99/year":"Subscription already pending or active"}
     </button>
     {canBegin&&!renewalConsent&&<p role="status" className="mt-2 text-xs text-muted-foreground">Acknowledge the annual renewal terms to continue.</p>}
+  </article>;
+}
+
+// Unlimited gets the same renewal-consent gating as Premium: no
+// subscribe button until the member acknowledges recurring billing.
+function UnlimitedCard({plan,status,statusLoad,busy,native,onSubscribe}){
+  const [renewalConsent,setRenewalConsent]=useState(false);
+  const available=plan.available===true&&plan.verified===true;
+  const canBegin=canStartVerifiedSubscription({plan,status,statusLoad,busy,native});
+  const period=plan.interval==="annual"?"year":"month";
+  return <article className="rounded-2xl border border-border bg-card p-5">
+    <h2 className="text-lg font-semibold">{PLAN_NAMES[plan.tier]||plan.tier}</h2>
+    <p className="mt-1 text-sm capitalize text-muted-foreground">{plan.interval}</p>
+    <p className="mt-4 text-3xl font-bold">{verifiedSubscriptionPrice(plan)}<span className="text-sm font-normal text-muted-foreground">/{period}</span></p>
+    <div className="mt-4 space-y-1 text-sm"><p>Unlimited AI creations (200/day fair use), inbox included, editorial priority, 1% withdrawal fee.</p><p className="text-muted-foreground">{available?"Verified payment required before access begins.":"Not yet available — enrollment opens once PayPal billing is verified."}</p></div>
+    <label className="mt-4 flex min-h-11 items-start gap-2 text-xs">
+      <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-cyan-600" checked={renewalConsent}
+        onChange={event=>setRenewalConsent(event.target.checked)}/>
+      <span>I understand that this plan bills {verifiedSubscriptionPrice(plan)} USD each {period} until canceled, with no setup fee, and I will approve its recurring billing agreement.</span>
+    </label>
+    <button type="button" disabled={!canBegin||!renewalConsent}
+      onClick={()=>onSubscribe(plan)}
+      className="mt-4 min-h-11 w-full rounded-xl bg-cyan-700 px-4 py-2 font-semibold text-white disabled:bg-muted disabled:text-muted-foreground">
+      {busy===plan.tier+":"+plan.interval?<span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin"/>Opening PayPal…</span>:
+        native?"Unavailable in the mobile app":!available?"Not yet available":statusLoad!=="ready"?"Verify account status first":canBegin?"Subscribe with PayPal":"Subscription already pending or active"}
+    </button>
+    {canBegin&&!renewalConsent&&<p role="status" className="mt-2 text-xs text-muted-foreground">Acknowledge the {period}ly renewal terms to continue.</p>}
   </article>;
 }
 
@@ -203,9 +231,10 @@ export default function Subscriptions(){
     {status?.status==="past_due"&&<section role="alert" className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm"><strong>Payment needs attention.</strong><p className="mt-1">PayPal could not collect your Premium payment, so Premium has ended. Your campaigns and data stay live on Free. Update your payment method in PayPal and subscribe again when you are ready — no new setup fee.</p></section>}
     {error&&<p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm">{error}</p>}
 
-    <div role="tablist" aria-label="Subscription sections" className="flex flex-wrap gap-2">
+    <div role="tablist" aria-label="Subscription sections" className="flex flex-wrap gap-2" onKeyDown={(e)=>handleTablistKeyDown(e,setTab)}>
       {[["plans","Plans"],["premium","Premium"]].map(([id,label])=><button key={id} type="button" role="tab"
-        id={`subscriptions-tab-${id}`} aria-selected={tab===id} aria-controls={`subscriptions-panel-${id}`}
+        id={`subscriptions-tab-${id}`} data-tab-id={id} tabIndex={tab===id?0:-1}
+        aria-selected={tab===id} aria-controls={`subscriptions-panel-${id}`}
         onClick={()=>setTab(id)}
         className={"min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold "+(tab===id
           ?"border-primary bg-primary/10 text-primary"
@@ -231,10 +260,10 @@ export default function Subscriptions(){
           {status.last_payment_at&&<p>Last verified payment: {new Date(status.last_payment_at).toLocaleString()}</p>}
           {status.next_billing_time&&<p>Next PayPal billing time: {new Date(status.next_billing_time).toLocaleString()}</p>}
           <p className="text-muted-foreground">{providerVerified?"Status refreshed directly from PayPal.":"Stored status shown; PayPal refresh was temporarily unavailable."}</p>
-          {["active","pending","past_due","approval_pending"].includes(status.status)&&!cancelStep&&
+          {["active","trialing","pending","past_due","approval_pending"].includes(status.status)&&!cancelStep&&
             <button type="button" disabled={busy!==""} onClick={()=>{setCancelStep(true);trackSaasFunnel("cancel_save_view");}} className="min-h-11 rounded-xl border px-4 py-2 text-red-700 disabled:opacity-50">Cancel PayPal subscription</button>}
           {cancelStep&&<div className="space-y-3 rounded-xl border border-border p-4">
-            <p><strong>Before you cancel:</strong> your campaigns and data stay on Free. Premium access continues through the paid period.</p>
+            <p><strong>Before you cancel:</strong> your campaigns and data stay on Free. {status?.status==="trialing"?"Canceling during the trial ends the trial and your saved payment method is not charged.":"Premium access continues through the paid period."}</p>
             <p className="text-muted-foreground">Campaign finished? Switch to Free, or pay $4.99 once for a single month later — no renewal.</p>
             <div className="flex flex-wrap gap-2">
               <button type="button" disabled={busy!==""} onClick={cancel} className="min-h-11 rounded-xl border px-4 py-2 font-semibold text-red-700 disabled:opacity-50">{busy==="cancel"?"Canceling…":"Continue cancelling"}</button>
@@ -256,6 +285,9 @@ export default function Subscriptions(){
         if(plan.tier==="basic"&&plan.interval==="annual")
           return <AnnualPremiumCard key={plan.tier+plan.interval} plan={plan} status={status}
             statusLoad={statusLoad} busy={busy} native={native} onSubscribe={subscribe}/>;
+        if(plan.tier==="unlimited")
+          return <UnlimitedCard key={plan.tier+plan.interval} plan={plan} status={status}
+            statusLoad={statusLoad} busy={busy} native={native} onSubscribe={subscribe}/>;
         return <article key={plan.tier+plan.interval} className="rounded-2xl border border-border bg-card p-5">
           <h2 className="text-lg font-semibold">{name}</h2>
           <p className="mt-1 text-sm capitalize text-muted-foreground">{plan.interval}</p>
@@ -269,7 +301,7 @@ export default function Subscriptions(){
           <>
           <button type="button" disabled={!canBegin}
             onClick={()=>subscribe(plan)}
-            className="mt-5 min-h-11 w-full rounded-xl bg-cyan-600 px-4 py-2 font-semibold text-white disabled:bg-muted disabled:text-muted-foreground">
+            className="mt-5 min-h-11 w-full rounded-xl bg-cyan-700 px-4 py-2 font-semibold text-white disabled:bg-muted disabled:text-muted-foreground">
             {busy===plan.tier+":"+plan.interval?<span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin"/>Opening PayPal…</span>:
               native?"Unavailable in the mobile app":!available?(plan.tier==="unlimited"?"Not yet available":"Provider verification pending"):statusLoad!=="ready"?"Verify account status first":canBegin?"Subscribe with PayPal":"Subscription already pending or active"}
           </button>
@@ -282,7 +314,7 @@ export default function Subscriptions(){
       aria-labelledby="subscriptions-tab-premium" className="space-y-5">
       <section className="rounded-2xl border border-border bg-card p-5">
         <h2 className="text-lg font-semibold">Premium</h2>
-        <p className="mt-2 text-sm text-muted-foreground">Premium is $4.99 for one month with no automatic renewal, $4.99 every month until you cancel, or $49.99/year until you cancel — no setup fee.{trialDays?` The monthly plan starts with a ${trialDays}-day free trial; your saved payment method is charged when it ends.`:""} Unlimited is $9.99/month or $99.99/year with a 1% withdrawal fee and inbox included.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Premium is $4.99 for one month with no automatic renewal, $4.99 every month until you cancel, or $49.99/year until you cancel — no setup fee.{trialDays?` The monthly plan starts with a ${trialDays}-day free trial for new users; your saved payment method is charged when it ends.`:""} Unlimited is $9.99/month or $99.99/year with a 1% withdrawal fee and inbox included.</p>
         <details className="ifund-stage-card mt-3 rounded-xl border border-border p-4 text-sm"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">{trialDays?`${trialDays}-day free Premium trial — card saved, no setup fee`:"Premium trial — card saved, no setup fee"}</summary><p className="mt-2 text-muted-foreground">{premiumTrialCopy(trialDays)}</p></details>
         <details className="ifund-stage-card mt-4 rounded-lg border border-border p-3"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">What Premium includes</summary>
         <ul className="mt-2 space-y-2 text-sm">
@@ -299,19 +331,20 @@ export default function Subscriptions(){
           <span className="mt-1 block">Access expires {new Date(oneTimePurchase.valid_until).toLocaleString()}.</span>
           <span className="mt-1 block text-muted-foreground">Paid once. No automatic renewal or recurring payment agreement.</span>
         </p>}
-        {!oneTimeActive&&status&&["active","pending","past_due","approval_pending"].includes(status.status)&&
+        {!oneTimeActive&&status&&["active","trialing","pending","past_due","approval_pending"].includes(status.status)&&
           <p className="mt-3 text-sm"><strong>{PLAN_NAMES[status.tier]||status.tier}</strong> · {status.interval} · <span className="capitalize">{status.status}</span></p>}
         {!oneTimeActive&&!status&&statusLoad==="ready"&&
           <p className="mt-3 text-sm text-muted-foreground">No Premium access is recorded for this account.</p>}
       </section>
-      {basicMonthly?<article className="rounded-2xl border border-border bg-card p-5">
+      {adminEntitlement?<p role="status" className="rounded-2xl border border-border bg-card p-5 text-sm">Administrator access already includes Premium-level features — no subscription checkout is needed or shown for this account.</p>:
+      basicMonthly?<article className="rounded-2xl border border-border bg-card p-5">
         <h2 className="text-lg font-semibold">{PLAN_NAMES[basicMonthly.tier]||basicMonthly.tier}</h2>
         <p className="mt-1 text-sm capitalize text-muted-foreground">{basicMonthly.interval}</p>
         <p className="mt-4 text-3xl font-bold">{verifiedSubscriptionPrice(basicMonthly)}<span className="text-sm font-normal text-muted-foreground">/month</span></p>
         <PremiumBillingChoices plan={basicMonthly} status={status} statusLoad={statusLoad}
           busy={busy} native={native} oneTimeActive={oneTimeActive} initialMode={initialBillingMode} onSubscribe={subscribe}/>
       </article>:<p role="status" className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">Premium checkout is temporarily unavailable — the subscription plans could not be loaded. Please retry.</p>}
-      {basicAnnual&&<AnnualPremiumCard plan={basicAnnual} status={status} statusLoad={statusLoad}
+      {!adminEntitlement&&basicAnnual&&<AnnualPremiumCard plan={basicAnnual} status={status} statusLoad={statusLoad}
         busy={busy} native={native} onSubscribe={subscribe}/>}
       <EditorialFeaturing/>
       <p className="text-sm"><button type="button" onClick={()=>setTab("plans")} className="inline-flex min-h-11 items-center font-semibold text-primary underline">View all plans</button></p>

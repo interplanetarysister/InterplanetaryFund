@@ -14,7 +14,7 @@ const fund = read("../src/pages/FundYourMission.jsx");
 const help = read("../src/pages/Help.jsx");
 const tips = read("../src/pages/FundraisingTips.jsx");
 
-test("dashboard uses consistent iFund branding and plain AI/finance wording", () => {
+test("dashboard uses consistent IFund branding and plain AI/finance wording", () => {
   assert.match(dashboard, /Your workspace/);
   assert.match(dashboard, /Private by default\. Turn on AI assistance in Permissions if you want suggestions\./);
   assert.match(dashboard, /Open What If/);
@@ -36,7 +36,7 @@ test("What If and Mission workspace use owner-facing language without weakening 
 test("Command Center, campaign detail and public browsing copy is clearer", () => {
   assert.match(analytics, />Campaign Command Center</);
   assert.match(analytics, /\["atlas", "Campaign Atlas"\]/);
-  assert.match(detail, /Share this campaign on iFund Social/);
+  assert.match(detail, /Share this campaign on IFund Social/);
   assert.match(detail, /Donations are unavailable\. Show funding details/);
   assert.match(home, /Start a campaign/);
   assert.match(home, /Get the IFund app/);
@@ -48,10 +48,10 @@ test("earnings, help and guide copy stay truthful while using current brand casi
   assert.match(fund, /Earning and marketplace ideas are future research — not income today\./);
   assert.match(fund, /not yet verified IFund partners/);
   assert.match(fund, /Sponsor submissions, offer enrollment, commissions, and payouts are not enabled\./);
-  assert.match(help, /Search iFund help articles/);
-  assert.match(help, /Public iFund agreements and privacy information\. No sign-in required\./);
+  assert.match(help, /Search IFund help articles/);
+  assert.match(help, /Public IFund agreements and privacy information\. No sign-in required\./);
   assert.match(help, /Email IFund support/);
-  assert.match(tips, /iFund \/ Fundraising Guide/);
+  assert.match(tips, /IFund \/ Fundraising Guide/);
 });
 
 test("payout, media and finance copy keeps its full meaning after simplification", () => {

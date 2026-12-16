@@ -89,7 +89,7 @@ export default function Help() {
         <h1 className="font-display text-3xl sm:text-4xl text-center text-white">How can we help?</h1>
         <p className="text-slate-300 mt-2 text-center">The Interplanetary Fund Help Center</p>
         {tab === "help" && <>
-        <label htmlFor="help-search" className="sr-only">Search iFund help articles</label>
+        <label htmlFor="help-search" className="sr-only">Search IFund help articles</label>
         <div className="relative mt-7 max-w-2xl mx-auto">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" aria-hidden="true" />
           <Input id="help-search" type="search" value={query}
@@ -138,7 +138,7 @@ export default function Help() {
       </section>
 
       <CollapsibleSection title="Legal documents &amp; rights" accent="cyan" headingId="help-legal-heading" defaultOpen={false} storageKey="help-legal"
-        description="Public iFund agreements and privacy information. No sign-in required.">
+        description="Public IFund agreements and privacy information. No sign-in required.">
         <ul className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
           {[["/terms", "Terms of Service"], ["/privacy", "Privacy Policy"]].map(([path, label]) =>
             <li key={path}><Link to={path}

@@ -46,7 +46,7 @@ test("public URL validation rejects credentials, HTTP, private hosts, fake provi
   assert.equal(validatePublicConnectionLink("gmail","https://mail.google.com/mail/u/0").ok,false);
 });
 
-test("revocable iFund help consent is explicit, member-scoped and cannot publish elsewhere",()=>{
+test("revocable IFund help consent is explicit, member-scoped and cannot publish elsewhere",()=>{
  assert.match(hook,/ifund_my_connection_assistance/);
  assert.match(hook,/ifund_set_connection_assistance/);
  assert.match(page,/Turn on help/);

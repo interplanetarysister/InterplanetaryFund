@@ -222,7 +222,7 @@ export default function CampaignTemplates() {
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Fundraising somewhere else? <Link to="/fundraising-partners" className="inline-flex min-h-11 items-center underline">See how iFund works alongside other platforms</Link>.
+        Fundraising somewhere else? <Link to="/fundraising-partners" className="inline-flex min-h-11 items-center underline">See how IFund works alongside other platforms</Link>.
       </p>
     </main>
   );

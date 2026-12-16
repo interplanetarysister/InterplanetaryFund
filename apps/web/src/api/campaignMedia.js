@@ -45,7 +45,7 @@ export async function deleteCampaignCover(client,storedUrl,{
   const url=new URL(String(storedUrl||""),base);
   if(base.protocol!=="https:"||url.origin!==base.origin||url.search||url.hash||url.username||url.password||
     !/^\/api\/media\/campaign\/file\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|webp|gif|avif)$/i.test(url.pathname))
-    throw Error("Select a verified iFund stored cover link.");
+    throw Error("Select a verified IFund stored cover link.");
   const before=await client.auth.getUser(),user=before.data?.user;
   if(before.error||!isVerifiedEmailUser(user)||!UUID.test(user.id))
     throw Error("Sign in with a confirmed account to delete an image.");

@@ -1,4 +1,4 @@
-/* iFund design system / geometry replacement: balanced, fluorescent, and accessible.
+/* IFund design system / geometry replacement: balanced, fluorescent, and accessible.
  * Scoped below the global companion. The dashboard retains its Earth treatment. */
 .ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-shell [data-page-scroll] {
   background-image:

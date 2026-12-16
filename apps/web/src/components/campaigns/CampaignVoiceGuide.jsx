@@ -9,7 +9,7 @@ import {nextMissingFieldQuestion} from "@/lib/storyFieldAdjust.mjs";
 import {Mic,Volume2} from "lucide-react";
 
 const QUESTIONS={
- mode:"Welcome. I am NEXUS, your iFund Chief of Staff. Would you like a quick setup, or to go through each detail together?",
+ mode:"Welcome. I am NEXUS, your IFund Chief of Staff. Would you like a quick setup, or to go through each detail together?",
  details:"Tell me what you would like to make possible.",
  beneficiary:"Who or what will benefit from this goal? You can say skip.",
  need:"What funding, supplies, connections, or help would help most? You can say skip.",
@@ -19,7 +19,7 @@ const QUESTIONS={
  audience:"Who should hear about this campaign first — who is it for? You can say skip.",
  deadline:"Is there a date this needs to happen by? Say a month and day, like December 15, or say skip.",
  location:"Where is this happening — a city or place supporters would recognize? You can say skip.",
- image:"Finally, upload your own photo, or generate an original iFund illustration?"
+ image:"Finally, upload your own photo, or generate an original IFund illustration?"
 };
 // Voice steps are question ids; "goal" is the voice name for the
 // goalAmount parameter the missing-fields logic uses.
@@ -95,7 +95,7 @@ export default function CampaignVoiceGuide({supportType,values={},targetField="s
      /\b(generate|create|illustration|art|ai image)\b/i.test(text)?"generate":"review";
    setStep("done");
    const nextMessage=imageAction==="upload"?"Choose Upload your cover below to select a photo you own.":
-     imageAction==="generate"?"Open the iFund illustration option under the cover image to choose a style and generate it.":
+     imageAction==="generate"?"Open the IFund illustration option under the cover image to choose a style and generate it.":
      "Choose a cover option when you are ready. Your answers remain editable.";
    say(nextMessage+" Nothing is published until you review and confirm it.");
    document.getElementById("campaign-cover")?.scrollIntoView({behavior:"smooth",block:"center"});

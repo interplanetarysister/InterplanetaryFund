@@ -11,7 +11,7 @@ const AREA_LABELS = {
   benchmarks: "Realistic amounts & timelines",
   story_and_influence: "Story & influence angles",
   marketing_and_social: "Marketing & social techniques",
-  ifund_services_fit: "How iFund's services fit",
+  ifund_services_fit: "How IFund's services fit",
   alternatives_and_grants: "Grants & alternatives",
   risks_and_claims: "Risks & claims to avoid",
 };
@@ -22,16 +22,20 @@ const AREA_LABELS = {
  * brief through shared team context. A prepared plan is never presented as
  * completed research.
  */
-export default function GoalKnowledgeCard({ goalKnowledge }) {
+export default function GoalKnowledgeCard({ goalKnowledge, onDark = false }) {
+  // onDark (always-dark AgentSidePanel): explicit slate text instead of
+  // theme tokens, which resolve light and vanish on the dark panel.
+  const heading = "text-sm font-semibold" + (onDark ? " text-slate-100" : "");
+  const body = "mt-1 text-sm " + (onDark ? "text-slate-300" : "text-muted-foreground");
   if (!goalKnowledge || goalKnowledge.kind !== "goal_knowledge_refinement") return null;
   if (goalKnowledge.status === "subscriber_required") {
     return (
       <div className="mt-2 rounded-xl border border-amber-300/30 bg-amber-300/5 p-3">
         <div className="flex items-center gap-2">
           <AgentIdentityIcon identity="nexus" size={28} />
-          <p className="text-sm font-semibold">{goalKnowledge.label || "Refine Knowledge About Your Goal"} — subscriber advantage</p>
+          <p className={heading}>{goalKnowledge.label || "Refine Knowledge About Your Goal"} — subscriber advantage</p>
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className={body}>
           In-depth research into the fastest, easiest way to achieve your kind of goal is included with a
           subscription (and for admins). Your team can still help with general guidance on the free tier.
         </p>
@@ -49,9 +53,9 @@ export default function GoalKnowledgeCard({ goalKnowledge }) {
     <div className="mt-2 rounded-xl border border-emerald-300/30 bg-emerald-300/5 p-3">
       <div className="flex items-center gap-2">
         <AgentIdentityIcon identity="nexus" size={28} />
-        <p className="text-sm font-semibold">{goalKnowledge.label || "Refine Knowledge About Your Goal"}</p>
+        <p className={heading}>{goalKnowledge.label || "Refine Knowledge About Your Goal"}</p>
       </div>
-      <p className="mt-1 text-sm text-muted-foreground">
+      <p className={body}>
         Research plan prepared for your kind of goal. The team gets about{" "}
         {plural(goalKnowledge.estimated_minutes || 2, "minute")} to research the fastest and easiest paths and the
         best practices for this category, then every agent you talk to works from what it finds
@@ -61,7 +65,7 @@ export default function GoalKnowledgeCard({ goalKnowledge }) {
       {areas.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-1.5">
           {areas.map(area => (
-            <li key={area} className="rounded-full border border-emerald-300/30 px-2 py-0.5 text-xs">
+            <li key={area} className={"rounded-full border border-emerald-300/30 px-2 py-0.5 text-xs" + (onDark ? " text-slate-200" : "")}>
               {AREA_LABELS[area] || area.replace(/_/g, " ")}
             </li>
           ))}

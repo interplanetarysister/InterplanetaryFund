@@ -100,7 +100,7 @@ function OpportunityCard({opportunity,campaign,watched,onWatch,watchBusy,watchSt
       </button> : <p className="text-xs text-muted-foreground">
         {watchStatus==="sign-in" ? "Sign in to opt in to deadline-change alerts." : "Deadline watch status is currently unavailable."}
       </p>}
-      <p className="mt-1 text-xs text-muted-foreground">Alerts occur only when the verified iFund opportunity record is updated; this does not continuously monitor the provider website.</p>
+      <p className="mt-1 text-xs text-muted-foreground">Alerts occur only when the verified IFund opportunity record is updated; this does not continuously monitor the provider website.</p>
     </div>
     <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
       <a href={opportunity.url} target="_blank" rel="noopener noreferrer"

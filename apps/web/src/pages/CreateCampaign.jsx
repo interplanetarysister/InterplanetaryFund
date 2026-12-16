@@ -978,7 +978,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
                         })}
                       </div>
                     ))}
-                    <p className="mt-2 text-xs text-slate-300">“Not sure yet” clears the other choices. Crypto and investment are labels only — crypto is not currently accepted, and no investment is promised or arranged by iFund.</p>
+                    <p className="mt-2 text-xs text-slate-300">“Not sure yet” clears the other choices. Crypto and investment are labels only — crypto is not currently accepted, and no investment is promised or arranged by IFund.</p>
                   </fieldset>
                   {supportTypes.includes("groceries")&&<label className="block text-sm">Grocery list (optional)<textarea rows={3} maxLength={GROCERY_LIST_MAX} value={templateParamsValue.grocery_list||""} onChange={e=>changeTemplateParam("grocery_list",e.target.value)} placeholder="List the groceries that would help, one per line" className={fld}/><span className="text-xs text-slate-300">Shown exactly as you type it, as “Requested items”. No quantities or prices needed.</span></label>}
                   {!supportTypes.includes("money")&&<p className="text-xs text-slate-300">For noncash help, <Link to="/what-if" className="underline">create a private Mission</Link> without a cash goal.</p>}
@@ -1043,7 +1043,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
                 <div id="campaign-cover" className="mt-3 space-y-3">
                   <label className="block text-sm">Upload your photo<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" disabled={disabled} onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value="";if(file)void handleCoverUpload(file);}} className="mt-2 block w-full rounded-xl border-2 border-white/50 p-3 text-sm"/></label>
                   {coverUploading&&<p role="status">Uploading photo…</p>}{coverUploadMessage&&<p role="status">{coverUploadMessage}</p>}
-                  <div className="text-slate-900 dark:text-white"><CampaignImageChoices title={form.title} description={(form.summary||form.story||draftDetails).slice(0,900)} onApply={(url,provenance)=>{applyCampaignFields({cover_image_url:coverImageUrl(url),cover_image_is_ai:provenance?.cover_image_is_ai===true});setCoverUploadMessage("Your iFund illustration is selected. Save your draft to keep the cover.");}} disabled={disabled}/></div>
+                  <div className="text-slate-900 dark:text-white"><CampaignImageChoices title={form.title} description={(form.summary||form.story||draftDetails).slice(0,900)} onApply={(url,provenance)=>{applyCampaignFields({cover_image_url:coverImageUrl(url),cover_image_is_ai:provenance?.cover_image_is_ai===true});setCoverUploadMessage("Your IFund illustration is selected. Save your draft to keep the cover.");}} disabled={disabled}/></div>
                   {form.cover_image_url&&<img src={form.cover_image_url} alt="Campaign cover preview" className="max-h-44 w-full rounded-xl object-contain"/>}
                   <details><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-cyan-100">Use an image URL instead</summary><input id="campaign-cover-url" type="url" maxLength={COVER_URL_MAX} value={form.cover_image_url} onChange={e=>{const url=e.target.value;applyCampaignFields({cover_image_url:coverImageUrl(url),cover_image_is_ai:coverIsAI(url)});setCoverUploadMessage("");}} className={fld}/></details>
                 </div>

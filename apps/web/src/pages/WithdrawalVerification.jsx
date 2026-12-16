@@ -179,7 +179,7 @@ function WithdrawalBalancePanel({ authUser }) {
             <span>I confirm <strong>{authUser?.email||"my verified account email"}</strong> is mine and I can receive PayPal payouts there. I understand PayPal may require sign-in or identity verification before funds can settle.</span>
           </label>
           <button type="button" disabled={busy||!attest} onClick={connectDestination}
-            className="min-h-11 rounded-lg bg-cyan-600 px-4 font-semibold text-white disabled:opacity-40">
+            className="min-h-11 rounded-lg bg-cyan-700 px-4 font-semibold text-white disabled:opacity-40">
             Connect verified email for PayPal payouts
           </button>
         </>}
@@ -203,7 +203,7 @@ function WithdrawalBalancePanel({ authUser }) {
           </label>
           <button type="button" disabled={busy||!amounts[item.campaign_id]}
             onClick={()=>requestWithdrawal(item)}
-            className="min-h-11 rounded-lg bg-cyan-600 px-4 font-semibold text-white disabled:opacity-40">
+            className="min-h-11 rounded-lg bg-cyan-700 px-4 font-semibold text-white disabled:opacity-40">
             Reserve for payout review
           </button>
         </div>}
@@ -219,7 +219,7 @@ function WithdrawalBalancePanel({ authUser }) {
         <h3 className="text-lg font-bold">Your withdrawal requests</h3>
         {state.requests.map(row=><div key={row.withdrawal_id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3 text-sm">
           <div><strong className="tabular-nums">{usd(row.gross_cents)}</strong>
-            <p className="text-muted-foreground">{row.fee_rate_bps===100?"1% Unlimited":row.fee_rate_bps===300?"3% Premium":"7% Free"} fee {usd(row.fee_cents)} · estimated net {usd(row.net_cents)}</p>
+            <p className="text-muted-foreground">{({100:"1% Unlimited",300:"3% Premium",700:"7% Free"})[row.fee_rate_bps]||"fee rate unavailable"} fee {usd(row.fee_cents)} · estimated net {usd(row.net_cents)}</p>
             <p className="text-muted-foreground">Status: {row.request_status.replace(/_/g," ")}</p></div>
           {row.request_status==="under_review"&&<button type="button" disabled={busy}
             onClick={()=>cancel(row.withdrawal_id)} className="min-h-11 rounded-lg border border-border px-4 font-semibold disabled:opacity-40">
@@ -357,7 +357,7 @@ function WithdrawalMfaGate({ authUser }) {
     {state === "loading" && <p role="status">Checking authenticator security…</p>}
     {state === "error" && <p role="alert">The authenticator service is unavailable. Withdrawals remain blocked.</p>}
     {state === "enroll" && <button type="button" disabled={busy} onClick={beginEnrollment}
-      className="min-h-12 rounded-xl bg-cyan-600 px-5 py-3 font-semibold text-white disabled:opacity-50">
+      className="min-h-12 rounded-xl bg-cyan-700 px-5 py-3 font-semibold text-white disabled:opacity-50">
       {busy ? "Preparing…" : "Set up authenticator for first withdrawal"}
     </button>}
     {state === "confirm-enrollment" && enrollment && <div className="space-y-3">
@@ -377,7 +377,7 @@ function WithdrawalMfaGate({ authUser }) {
           value={code} disabled={busy} onChange={e=>setCode(e.target.value.replace(/\D/g,"").slice(0,6))}
           className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-4"/>
       </label>
-      <button disabled={busy || code.length !== 6} className="min-h-12 rounded-xl bg-cyan-600 px-5 py-3 font-semibold text-white disabled:opacity-50">
+      <button disabled={busy || code.length !== 6} className="min-h-12 rounded-xl bg-cyan-700 px-5 py-3 font-semibold text-white disabled:opacity-50">
         {busy ? "Verifying…" : "Verify second factor"}
       </button>
     </form>}
@@ -412,7 +412,7 @@ export default function WithdrawalVerification() {
         content or requesting a withdrawal. If you already registered,
         confirm your email address and sign in.
       </p>
-      <Link className="inline-flex min-h-11 items-center rounded-xl bg-cyan-600 px-5 py-3 font-semibold text-white"
+      <Link className="inline-flex min-h-11 items-center rounded-xl bg-cyan-700 px-5 py-3 font-semibold text-white"
         to="/register?returnTo=%2Fwithdrawals">Register an email account</Link>
       <Link className="ml-4 inline-flex min-h-11 items-center font-semibold underline" to="/login?returnTo=%2Fwithdrawals">Sign in</Link>
     </section>}

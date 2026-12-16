@@ -93,7 +93,7 @@ export async function appendTeamContext({env,jwt,eventKey,agentId,content,campai
   if(typeof content!=="string") throw Object.assign(new Error("Invalid team conversation event."),{status:400});
   const args=validateTeamContextEvent({eventKey,agentId,content:redactTeamCredentials(content),campaignId,speaker});
   if(!["user","agent"].includes(speaker)) throw Error("Invalid team context speaker.");
-  // Both user and agent event provenance must be attested by a real iFund Worker.
+  // Both user and agent event provenance must be attested by a real IFund Worker.
   if(!/^[a-f0-9]{64}$/.test(env.IFUND_WORKFORCE_EXECUTOR_KEY||""))
     throw Error("Trusted agent executor is not configured.");
   const response=await fetcher(env.SUPABASE_URL+"/rest/v1/rpc/ifund_team_record_"+speaker,{
@@ -150,7 +150,7 @@ export async function readTeamContext({env,jwt,campaignId=null,limit=12,before=n
 }
 
 /**
- * Reusable, owner-scoped fundraising evidence for every real iFund agent
+ * Reusable, owner-scoped fundraising evidence for every real IFund agent
  * service. This is deliberately separate from public campaign media and
  * external provider claims. File bytes never leave private Storage.
  */

@@ -21,11 +21,11 @@ export function buildExternalCampaignKit(form = {}) {
     "",
     "FUNDRAISING GOAL", goal || "(choose amount and currency on the host)",
     "",
-    "COVER IMAGE", clean(form.cover_image_url) ? "Review and upload your image directly to the host; no image file is transferred by iFund." : "(add an image directly on the host)",
+    "COVER IMAGE", clean(form.cover_image_url) ? "Review and upload your image directly to the host; no image file is transferred by IFund." : "(add an image directly on the host)",
     "",
     "BEFORE PUBLISHING",
     "Verify each fact, obtain permission for names/photos, check host rules and fees, and use the host's own campaign creation and donation checkout.",
-    "iFund has not verified your ownership of any external campaign and does not handle donations made to that host."
+    "IFund has not verified your ownership of any external campaign and does not handle donations made to that host."
   ];
   return parts.join("\n");
 }

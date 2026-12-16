@@ -47,7 +47,7 @@ test("member analytics is discoverable without exposing administrator links", ()
   const administration = model.split("ADMIN_NAV")[1]?.split("PUBLIC_PRIMARY_NAV")[0];
   assert.match(more || "", /to: "\/agents\?tab=analytics", label: "Analytics"/);
   assert.doesNotMatch(administration || "", /tab=analytics/);
-  assert.match(layout, /\(isAdmin \|\| isSuperAdmin\) && renderCollapsible\("administration"/);
+  assert.match(layout, /\(isAdmin \|\| isSuperAdmin\) && renderCollapsible\(instance, "administration"/);
   // Sprint 6 (2026-11-25): /analytics folds into the tabbed Agents page;
   // the legacy route stays a MemberAccess-guarded redirect, not an admin route.
   assert.ok(route("/analytics")?.includes('<MemberAccess><LegacyAgentsRedirect tab="analytics"'),
@@ -309,5 +309,5 @@ test("planetary impact is guest-accessible while admin sustainability remains pr
   assert.match(impact, /31,000 metric tons CO₂e/);
   assert.match(impact, /company-wide disclosures, not independently measured carbon savings/);
   assert.match(impact, /https:\/\/www\.cloudflare\.com\/impact\//);
-  assert.doesNotMatch(impact, /iFund is carbon neutral|iFund has saved [0-9]+ tons/i);
+  assert.doesNotMatch(impact, /IFund is carbon neutral|IFund has saved [0-9]+ tons/i);
 });

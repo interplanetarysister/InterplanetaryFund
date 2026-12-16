@@ -47,6 +47,6 @@ export default function ExternalCampaignHandoff({ form, disabled = false }) {
     <div className="flex flex-wrap gap-3">
       {destinations.map(item => <a key={item.name} href={item.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 font-semibold">Visit {item.name} (new tab)</a>)}
     </div>
-    <p className="text-sm text-muted-foreground">These are independent destinations, not confirmed iFund partners. Paste your content and upload images manually. Donations, receipts, and fees stay entirely with your host. iFund does not collect the host's gifts or apply its first-party withdrawal fee.</p>
+    <p className="text-sm text-muted-foreground">These are independent destinations, not confirmed IFund partners. Paste your content and upload images manually. Donations, receipts, and fees stay entirely with your host. IFund does not collect the host's gifts or apply its first-party withdrawal fee.</p>
   </section>;
 }

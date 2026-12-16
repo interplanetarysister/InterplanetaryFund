@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { interpretVoiceSiteCommand, voiceSiteGuidance, goalPromptFromVoice } from "@/lib/voiceSiteIntents.mjs";
 import { X, Send, ExternalLink, Mic, MicOff, Volume2, VolumeX } from "lucide-react";
 import { useAuthSession } from "@/hooks/useAuthSession";
@@ -26,6 +26,7 @@ import ChatNewMessagePill from "@/components/chat/ChatNewMessagePill";
 export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggestion }) {
   const { user } = useAuthSession();
   const navigate=useNavigate();
+  const location=useLocation();
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState([]);
   const [availability, setAvailability] = useState({ loading: true, enabled: false, reason: "" });
@@ -203,7 +204,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
       try {
         const client = authClient();
         // Advisory status and paid subscriptions are not chat entitlements.
-        // A verified member with saved AI consent can send on every iFund page.
+        // A verified member with saved AI consent can send on every IFund page.
         const [preferences, identityResponse] = await Promise.all([
           client.from("ifund_ai_permission_preferences").select("owner_id,allow_ai_campaign_drafts,allow_ai_outreach_drafts,allow_future_internal_ai_assistance").eq("owner_id", owner).maybeSingle(),
           client.auth.getUser(),
@@ -239,11 +240,11 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
     active.current = controller;
     setBusy(true);
     chat.pinToBottom();
-    setMessages(items => [...items, { agent: identity, kind: "user", text }]);
+    setMessages(items => [...items, { id: crypto.randomUUID(), agent: identity, kind: "user", text }]);
     try {
       const response = await askIFundAgent(authClient(), { question: text, agent: identity, ownerId: user.id, signal: controller.signal });
       if (!controller.signal.aborted) {
-        setMessages(items => [...items, { agent: response.agent, kind: "answer", text: response.answer, consultations:response.consultations, dispatch:response.dispatch, goalKnowledge:response.goal_knowledge, action:response.action }]);
+        setMessages(items => [...items, { id: crypto.randomUUID(), agent: response.agent, kind: "answer", text: response.answer, consultations:response.consultations, dispatch:response.dispatch, goalKnowledge:response.goal_knowledge, action:response.action }]);
         if (voiceEnabled && speakAgent(response.answer, response.agent, {onEnd: () => setSpeaking(false)})) setSpeaking(true);
       }
     } catch (cause) {
@@ -268,20 +269,20 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
     </header>
     <p className="px-4 pb-2 text-sm text-slate-300">One chat with NEXUS while you browse — the specialist team works behind NEXUS and finished drafts come back here with a receipt.</p>
     <p role="status" className="px-4 pb-2 text-xs text-slate-400">{serviceStatus===undefined?"Checking agent connection…":AGENT_LIVE_LABELS[liveState]}</p>
-    <div className="px-4 pb-2"><AgentTeamRoster compact/></div>
+    <div className="px-4 pb-2"><AgentTeamRoster compact onDark/></div>
     <div className="relative flex min-h-0 flex-1 flex-col">
     <div ref={chat.scrollRef} {...chat.scrollProps} className="ifund-agent-panel-messages" role="log" aria-label="Agent messages" aria-live="polite">
       {messages.length === 0 && <div className="ifund-agent-panel-welcome">
         Ask NEXUS anything — or request finished work like “draft my story and save it”. The right specialist does it; NEXUS verifies and returns the receipt.
       </div>}
-      {messages.map((message, index) => <div key={index} className={"ifund-agent-message " + message.kind}>
+      {messages.map((message) => <div key={message.id} className={"ifund-agent-message " + message.kind}>
         {message.kind === "answer" && <div className="mb-1 flex min-w-0 items-center gap-2">
           <AgentIdentityIcon identity={message.agent} size={24}/>
           <strong className="min-w-0 break-words">{AGENT_IDENTITIES[message.agent]?.name || "Agent"}</strong>
         </div>}
         {message.kind==="answer" && <AgentConsultationTrail consultations={message.consultations}/>}
-        {message.kind==="answer" && <AgentDispatchCard dispatch={message.dispatch}/>}
-        {message.kind==="answer" && <GoalKnowledgeCard goalKnowledge={message.goalKnowledge}/>}
+        {message.kind==="answer" && <AgentDispatchCard dispatch={message.dispatch} onDark/>}
+        {message.kind==="answer" && <GoalKnowledgeCard goalKnowledge={message.goalKnowledge} onDark/>}
         <p className="whitespace-pre-wrap break-words">{message.text}</p>
         {message.kind==="answer" && <AgentActionReceiptCard action={message.action}/>}
       </div>)}
@@ -300,8 +301,8 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
       </nav>
 
       {!availability.enabled && <p role="status" className="mb-2 text-sm text-slate-200">{availability.loading ? "Checking agent access…" : availability.reason}{" "}
-        {!user ? <Link className="underline" to="/login?returnTo=%2Fagents">Sign in</Link> :
-          <Link className="underline" to="/subscriptions">Agent plans and permissions</Link>}
+        {!user ? <Link className="underline" to={"/login?returnTo=" + encodeURIComponent(location.pathname)}>Sign in</Link> :
+          <Link className="underline" to="/permissions?section=ai">Turn on AI assistance in Permissions</Link>}
       </p>}
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <button type="button" aria-label={listening ? "Stop dictation" : "Dictate a message"} aria-pressed={listening}

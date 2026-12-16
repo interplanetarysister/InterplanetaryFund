@@ -104,7 +104,7 @@ export default function HackathonDemo() {
         <Link to="/hackathon/tracker" className="inline-flex min-h-11 items-center rounded-xl border border-cyan-400/40 px-4 font-semibold text-cyan-300">Organizer demo tracker</Link>
       </nav>
       <p className="text-xs font-semibold uppercase tracking-[.22em] text-cyan-400">PayPal AI Hackathon · 2026</p>
-      <h1 className="mt-3 text-3xl font-bold text-foreground">The complete iFund guided demo</h1>
+      <h1 className="mt-3 text-3xl font-bold text-foreground">The complete IFund guided demo</h1>
       <p className="mt-3 text-muted-foreground">One guided experience: campaign discovery, AI story planning, social promotion, PayPal sandbox checkout, financial reporting, and the AI agent ecosystem. No real money is collected on preview.</p>
     </header>
     <section className="rounded-2xl border-2 border-cyan-400/60 bg-gradient-to-br from-cyan-950/40 to-violet-950/40 p-5 sm:p-7" aria-label="Live AI campaign Studio hero">
@@ -208,7 +208,7 @@ export default function HackathonDemo() {
       <div>
         <p className="text-xs font-bold uppercase tracking-widest text-cyan-300">Sponsor technology · AG Grid Community</p>
         <h2 className="mt-2 text-xl font-bold">Step 5 · Interactive financial dashboard</h2>
-        <p className="mt-2 text-sm text-slate-300">Sort, filter, page through records, or export the example CSV. This grid runs inside iFund at no extra backend cost.</p>
+        <p className="mt-2 text-sm text-slate-300">Sort, filter, page through records, or export the example CSV. This grid runs inside IFund at no extra backend cost.</p>
       </div>
       <p role="note" className="rounded-xl border border-amber-400/50 bg-amber-400/10 p-3 text-sm font-semibold text-amber-100">
         FICTIONAL EXAMPLE DATA ONLY — not PayPal transactions, sandbox captures, donor receipts, real fundraising totals, or withdrawable balances. The real sandbox receipt appears only in the verified checkout section above.
@@ -231,10 +231,10 @@ export default function HackathonDemo() {
         href="/docs/postman/ifund-paypal-sandbox-readonly.postman_collection.json"
         target="_blank" rel="noopener noreferrer">View Postman PayPal sandbox test collection</a>
     </section>
-    <section id="mission-control" className="space-y-4 rounded-2xl border border-cyan-400/40 bg-[#09132c] p-5 text-slate-100 sm:p-6" aria-label="Connected iFund tools and AI agents">
+    <section id="mission-control" className="space-y-4 rounded-2xl border border-cyan-400/40 bg-[#09132c] p-5 text-slate-100 sm:p-6" aria-label="Connected IFund tools and AI agents">
       <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-300">Step 6 · Mission Control & developer evidence</p>
       <h2 className="text-xl font-bold">One platform, connected services</h2>
-      <p className="text-sm text-slate-300">Explore the actual iFund features below. Protected features need sign-in; provider status varies. These links open separately, so this page stays your entry point.</p>
+      <p className="text-sm text-slate-300">Explore the actual IFund features below. Protected features need sign-in; provider status varies. These links open separately, so this page stays your entry point.</p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {[
           ["/agents","AI Story Agent & specialist identities","Story writing requires an eligible account; specialist chat is not fully connected"],
@@ -250,10 +250,10 @@ export default function HackathonDemo() {
         </Link>)}
       </div>
       <div className="rounded-xl border border-cyan-400/40 bg-slate-950/70 p-4">
-        <h3 className="font-semibold">Original Base44 iFund integration</h3>
+        <h3 className="font-semibold">Original Base44 IFund integration</h3>
         <p className="mt-2 text-sm text-slate-300">The original Base44 app has a matching six-stage hackathon companion with AG Grid Community and links to its real campaign creator, AI agents, social controls, interactive campaign globe, and protected ledger. The companion and this demo share example content, not donation ledgers or sign-in sessions.</p>
         <a href="https://interplanetaryfund.base44.app/hackathon" target="_blank" rel="noopener noreferrer"
-          className="mt-3 inline-flex min-h-11 items-center rounded-xl border border-cyan-300/50 px-4 text-sm font-semibold text-cyan-200">Explore Base44 iFund companion</a>
+          className="mt-3 inline-flex min-h-11 items-center rounded-xl border border-cyan-300/50 px-4 text-sm font-semibold text-cyan-200">Explore Base44 IFund companion</a>
       </div>
       <div className="rounded-xl border border-slate-700 bg-slate-950/70 p-4">
         <h3 className="font-semibold">Hackathon sponsor tools</h3>

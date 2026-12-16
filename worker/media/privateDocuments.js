@@ -68,7 +68,7 @@ export async function member(request,env,fetcher){
    fail(401,"A verified member account is required.");
  const profiles=await supabase(env,fetcher,"/rest/v1/ifund_profiles?select=account_status,account_deletion_pending&id=eq."+user.id,{jwt});
  if(!Array.isArray(profiles)||profiles.length!==1||profiles[0].account_status!=="active"||profiles[0].account_deletion_pending!==false)
-   fail(403,"Your iFund account must be active.");
+   fail(403,"Your IFund account must be active.");
  return {id:user.id,jwt};
 }
 /** Verified admin/super_admin accounts are unlimited: storage caps and
@@ -287,7 +287,7 @@ export async function routePrivateDocuments(request,env,fetcher=fetch){
     !env.IFUND_CAMPAIGN_MEDIA?.delete||!env.IFUND_CAMPAIGN_MEDIA?.list)
    return json(503,{error:"Private media storage is not connected."});
  if(["POST","DELETE"].includes(request.method)&&request.headers.get("origin")!==new URL(request.url).origin)
-   return json(403,{error:"Use the iFund media controls on this site."});
+   return json(403,{error:"Use the IFund media controls on this site."});
  try{
   const actor=await member(request,env,fetcher),bucket=env.IFUND_CAMPAIGN_MEDIA;
   if(parts.length===4&&request.method==="POST")return await upload(request,env,fetcher,bucket,actor,campaign);

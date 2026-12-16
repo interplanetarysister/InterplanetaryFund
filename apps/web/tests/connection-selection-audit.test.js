@@ -20,16 +20,20 @@ test("LINK shows connection totals and selected-provider instructions",()=>{
   assert.match(source,/selectedConnectionPlatform\(requested\)/);
   assert.match(source,/aria-pressed=\{active\}/);
   assert.match(source,/onClick=\{\(\)=>choosePlatform\(platform\)\}/);
-  assert.match(source,/setParams\(\{connect:platform\.id\}\)/);
+  // choosePlatform merges into existing params so embedding in
+  // /permissions?section=platforms does not drop the section.
+  assert.match(source,/new URLSearchParams\(previous\)/);
+  assert.match(source,/next\.set\("connect", platform\.id\)/);
+  assert.doesNotMatch(source,/setParams\(\{connect:platform\.id\}\)/);
   assert.match(panel,/id="connection-details"/);
 });
-test("connection state never implies permission to publish outside iFund",()=>{
+test("connection state never implies permission to publish outside IFund",()=>{
   assert.match(hook,/row\.status==="connected" && Boolean\(row\.verified_at\)/);
   assert.match(panel,/connectionCapabilityReadiness\(\{record:account,authorizationEnabled:canStart\}\)/);
   assert.match(source,/chooseHelp\(helpConsent\?\.enabled!==true\)/);
   assert.match(panel,/you approve and post each one/);
   assert.match(panel,/Auto-post agent drafts \(Premium\)/);
-  assert.match(panel,/Review each share before posting outside iFund/);
+  assert.match(panel,/Review each share before posting outside IFund/);
   assert.match(hook,/providerReady\[selectedOAuth\]===true/);
   assert.match(panel,/adminStatus==="admin"/);
 });

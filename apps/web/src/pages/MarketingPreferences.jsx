@@ -40,7 +40,7 @@ export default function MarketingPreferences() {
   return <section className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-8">
     <h2 className="text-3xl font-bold">Communication preferences</h2>
     <p className="text-sm text-muted-foreground">
-      Choose whether iFund may send optional fundraising outreach and campaign marketing messages.
+      Choose whether IFund may send optional fundraising outreach and campaign marketing messages.
       This is separate from account security notices, receipts, case replies, and campaign follows.
       No marketing permission is inferred from existing notification settings.
     </p>

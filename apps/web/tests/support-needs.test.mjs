@@ -43,7 +43,7 @@ test("the new Cash/Financial, Social and Material options exist with honest labe
   assert.match(byId.get("crypto").examples, /not currently accepted/);
   assert.doesNotMatch(byId.get("crypto").examples, /existing donation flow/);
   assert.equal(byId.get("crypto").group, "cash");
-  assert.match(byId.get("investment").examples, /No investment is promised or arranged by iFund/);
+  assert.match(byId.get("investment").examples, /No investment is promised or arranged by IFund/);
   assert.equal(byId.get("vehicle").label, "A car / vehicle");
   assert.equal(byId.get("groceries").label, "Groceries (with list)");
   // The old home option is narrowed: furniture moved to its own option.

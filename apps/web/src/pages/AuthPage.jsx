@@ -32,6 +32,7 @@ export default function AuthPage({ mode = "login", embedded = false }) {
   const [recoveryCode, setRecoveryCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [recoveryCodeSent, setRecoveryCodeSent] = useState(false);
+  const [resendHint, setResendHint] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState(() =>
@@ -306,7 +307,7 @@ export default function AuthPage({ mode = "login", embedded = false }) {
             {isRegister ? "Step 2 of 2 · Email signup is required to create content. Two-factor authentication is only needed at your first withdrawal." : "Sign in securely to Interplanetary Fund."}
           </p>
           <div className="mt-3 rounded-xl border border-cyan-500/25 bg-cyan-500/10 p-3">
-            <p className="text-sm text-slate-200">iFund helps people reach goals with donations, grants, work, donated essentials, equipment, volunteers, and trusted connections — not fundraising alone.</p>
+            <p className="text-sm text-slate-200">IFund helps people reach goals with donations, grants, work, donated essentials, equipment, volunteers, and trusted connections — not fundraising alone.</p>
             <button type="button" className="mt-2 min-h-11 rounded-lg border border-cyan-400/50 px-4 text-sm font-semibold text-cyan-100"
               onClick={()=>window.dispatchEvent(new CustomEvent("ifund-open-agent",{detail:{agent:"nexus"}}))}>
               Use NEXUS voice navigation
@@ -317,9 +318,9 @@ export default function AuthPage({ mode = "login", embedded = false }) {
             <button type="button" onClick={() => { setLegalReviewed(false); setLegalAgreed(false); }} className="mt-3 inline-flex min-h-11 items-center text-sm text-cyan-200 underline">Review the policies again</button>
           )}
           {isRegister && !confirmationPending && <section className="mt-6 rounded-2xl border border-cyan-400/40 bg-cyan-500/10 p-4">
-            <h2 className="text-lg font-semibold">Browse iFund as a guest</h2>
+            <h2 className="text-lg font-semibold">Browse IFund as a guest</h2>
             <p className="mt-2 text-sm text-slate-300">Browse campaigns without an email. To write, save, or publish content, create an email account below. A second factor is only needed at your first withdrawal.</p>
-            <button type="button" onClick={continueAsGuest} disabled={guestBusy || busy} className="mt-4 min-h-12 w-full rounded-xl bg-cyan-400 px-4 font-semibold text-slate-950 disabled:opacity-60">{guestBusy ? "Opening iFund…" : "Browse without an account"}</button>
+            <button type="button" onClick={continueAsGuest} disabled={guestBusy || busy} className="mt-4 min-h-12 w-full rounded-xl bg-cyan-400 px-4 font-semibold text-slate-950 disabled:opacity-60">{guestBusy ? "Opening IFund…" : "Browse without an account"}</button>
             {guestError && <p role="alert" className="mt-3 text-sm text-red-200">{guestError}</p>}
           </section>}
           {isRegister && !confirmationPending && <p className="mt-6 text-sm font-semibold text-slate-200">Create your email account to post or fundraise</p>}
@@ -377,7 +378,7 @@ export default function AuthPage({ mode = "login", embedded = false }) {
               <legend className="px-1 font-semibold">AI Assistance</legend>
               <label className="flex min-h-24 cursor-pointer items-center justify-between gap-4 rounded-xl border border-white/15 bg-white/5 p-4">
                 <span className="space-y-1">
-                  <strong className="block text-base text-white">Let iFund AI help me</strong>
+                  <strong className="block text-base text-white">Let IFund AI help me</strong>
                   <span className="block text-xs text-slate-300">Get help with campaigns, ideas, and planning. Change this anytime.</span>
                 </span>
                 <span className="relative shrink-0">
@@ -406,7 +407,7 @@ export default function AuthPage({ mode = "login", embedded = false }) {
                 {isNativeApp ? (
                    <p className="mt-2">Open the latest confirmation link for {email}. With verified app links the confirmation returns to this app. If it opens in a browser instead, come back here and sign in once the email is confirmed. If your email also has a one-time code, enter it below.</p>
                  ) : (
-                   <p className="mt-2">Open the latest message sent to {email} and click <strong>Confirm email address</strong>. The link returns you to iFund and completes verification. No code is required.</p>
+                   <p className="mt-2">Open the latest message sent to {email} and click <strong>Confirm email address</strong>. The link returns you to IFund and completes verification. No code is required.</p>
                  )}
                 {isNativeApp ? (
                    <Link to={"/login?returnTo=" + encodeURIComponent(afterLogin)} className="mt-3 inline-flex min-h-11 items-center text-cyan-200 underline">Sign in after email verification</Link>
@@ -487,13 +488,25 @@ export default function AuthPage({ mode = "login", embedded = false }) {
           {isRegister && confirmationPending && <Link to="/discover" className="mt-4 inline-flex min-h-11 items-center text-cyan-200 underline">Browse campaigns while your email is being confirmed</Link>}
           {isRegister && <p className="mt-3 text-sm text-slate-300">Already registered? <Link className="text-cyan-200 underline" to={"/login?returnTo=" + encodeURIComponent(afterLogin)}>Sign in</Link> or <Link className="text-cyan-200 underline" to={"/forgot-password?returnTo=" + encodeURIComponent(afterLogin)}>reset your password</Link>.</p>}
           {!isReset && (
-            <button
-              disabled={busy || !email.trim()}
-              onClick={resendConfirmation}
-              className="mt-4 min-h-11 text-sm text-cyan-200 underline disabled:opacity-50"
-            >
-              Resend confirmation link
-            </button>
+            <>
+              {/* Never dimmed or disabled-looking: with no email entered a
+                  tap unfolds the inline hint instead of doing nothing. */}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  if (!email.trim()) { setResendHint(true); return; }
+                  setResendHint(false);
+                  resendConfirmation();
+                }}
+                className="mt-4 min-h-11 text-sm font-semibold text-cyan-200 underline underline-offset-4"
+              >
+                Resend confirmation link
+              </button>
+              {resendHint && !email.trim() && (
+                <p role="status" className="mt-1 text-sm text-slate-200">Enter your email first</p>
+              )}
+            </>
           )}
           {/* Reset mode is email-only: a provider round-trip cannot set a new password. */}
           {!isReset && (

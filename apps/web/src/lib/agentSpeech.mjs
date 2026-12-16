@@ -18,7 +18,7 @@ export const AGENT_VOICE_PROFILES = Object.freeze({
 const SPEAK_AFTER_CANCEL_MS = 120;
 let pendingSpeak = null;
 
-// Prefer the warm, clear female narration style used for the public iFund
+// Prefer the warm, clear female narration style used for the public IFund
 // companion when the visitor's browser provides a named voice for it. Voice
 // inventories are device-specific, so this remains a browser-local choice
 // rather than uploading audio or claiming an exact voice clone.

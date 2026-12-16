@@ -24,9 +24,10 @@ const navStageCss = read('../src/styles/nav-stage.css');
      Review 2026-11-27: the footer also renders on Home, whose root is a
      hardcoded dark #080c18 — foreground/80 is 1.23:1 there in light mode, so
      Home uses a dark footer tone instead (slate-300 links 13.14:1, slate-400
-     body 7.61:1 on #080c18). Review 2026-11-27: the 390px pill block must
-     come AFTER the 767px account rule in agent-companion.css — equal
-     specificity, later wins — or right:151px would override right:92px.
+     body 7.61:1 on #080c18). Signed-out audit 2026-12-16: the magic-offset
+     pills and the <=390px icon-only collapse are gone — one fixed flex rail
+     holds both labelled pills and stacks vertically when tight, so the
+     Log in label is never hidden.
    - Bottom-nav effective colours (were only in the studio stylesheet):
      inactive #60677B on #F9F9FF = 5.38:1, active #6844C4 = 6.23:1;
      dark #B5C1D2 on #101B34 = 9.38:1, active #72E0F3 = 11.13:1.
@@ -86,27 +87,44 @@ test('Mobile bottom nav carries its real contrast colours (Slice 3 stylesheet)',
   assert.match(navStageCss, /\.dark \.ifund-mobile-nav a\.ifund-bottom-tab\[aria-current="page"\] \{[^}]*background: #c4b5fd;[^}]*color: #080c19 !important;/s);
 });
 
-test('Floating pills collapse to icon-only at 320-390px so they cannot jam', () => {
-  // The narrow pill block is the LAST @media(max-width:390px) in the file
-  // (an unrelated dashboard 390px block precedes it).
-  const narrowAt = companionCss.lastIndexOf('@media(max-width:390px)');
-  assert.notEqual(narrowAt, -1, 'narrow pill rule exists');
-  const narrow = companionCss.slice(narrowAt);
-  assert.match(narrow, /\.ifund-global-agent-launcher span, \.ifund-global-account-launcher span \{ display:none; \}/,
-    'pill labels hide at <=390px (aria-labels stay on the controls)');
-  assert.match(narrow, /\.ifund-global-account-launcher \{ right:92px;/,
-    'account pill moves left of the collapsed Ask pill at <=390px');
-  assert.match(narrow, /\.ifund-global-account-launcher\.is-home \{ right:12px; \}/,
-    'on Home (no Ask pill) the account pill keeps the right edge');
+test('One flex rail holds both labelled pills; no magic offsets, no icon-only collapse', () => {
+  assert.match(companionCss, /\.ifund-global-pill-rail \{[^}]*position:fixed;[^}]*display:flex;[^}]*gap:10px;/s,
+    'a single fixed flex rail owns pill position and gap');
+  assert.match(companionCss, /\.ifund-global-pill-rail \{[^}]*right:max\(18px,env\(safe-area-inset-right\)\);[^}]*bottom:max\(26px,env\(safe-area-inset-bottom\)\);/s,
+    'rail anchors bottom/right with safe-area insets');
+  assert.doesNotMatch(companionCss, /right:(177|151|92)px/,
+    'magic pill offsets are deleted');
+  assert.doesNotMatch(companionCss, /\.ifund-global-(agent|account)-launcher span[^}]*display:none/,
+    'pill labels are never hidden (Log in stays visible at 320-390px)');
+  assert.doesNotMatch(companionCss, /\.ifund-global-agent-launcher \{[^}]*position:fixed/s);
+  assert.doesNotMatch(companionCss, /\.ifund-global-account-launcher \{[^}]*position:fixed/s);
+  assert.match(companionCss, /\.ifund-global-agent-launcher \{[^}]*background:#101b37; color:#e9faff;/s);
+  assert.match(companionCss, /\.ifund-global-account-launcher \{[^}]*background:#121c32; color:#f0f8ff;/s);
 });
 
-test('Narrow pill rule comes after the mobile account rule so right:92px wins', () => {
-  const accountMobileAt = companionCss.indexOf('right:151px;');
-  const narrowAt = companionCss.lastIndexOf('@media(max-width:390px)');
-  assert.notEqual(accountMobileAt, -1, 'mobile account rule exists');
-  assert.notEqual(narrowAt, -1, 'narrow pill rule exists');
-  assert.ok(narrowAt > accountMobileAt,
-    'the 390px block must follow the 767px account rule: equal specificity, later wins, otherwise right:151px would override right:92px at <=390px');
+test('Tight widths stack the rail vertically with labels and 46px targets intact', () => {
+  const narrowAt = companionCss.indexOf('@media(max-width:480px)');
+  assert.notEqual(narrowAt, -1, 'stacking rule exists');
+  const narrow = companionCss.slice(narrowAt);
+  assert.match(narrow, /\.ifund-global-pill-rail \{ flex-direction:column; align-items:flex-end; \}/,
+    'rail stacks vertically instead of hiding labels');
+  assert.match(companionCss, /\.ifund-global-agent-launcher \{ min-height:46px;/,
+    'Ask NEXUS keeps a 46px target on mobile');
+  assert.match(companionCss, /\.ifund-global-account-launcher \{ min-height:46px;/,
+    'Log in/Account keeps a 46px target on mobile');
+});
+
+test('QuickActions trigger is a labelled glass pill; Our Story mounts it signed-in only', () => {
+  const quick = read('../src/components/QuickActions.jsx');
+  assert.match(quick, /<span>Create<\/span>/, 'visible "+ Create" text, never icon-only');
+  assert.match(quick, /aria-label=\{open\?"Close quick actions":"Create — open quick actions"\}/,
+    'accessible name contains the visible label');
+  assert.match(quick, /min-h-12[^"]*bg-cyan-400\/90 backdrop-blur/,
+    'glass pill, 48px target');
+  assert.doesNotMatch(quick, /w-12 h-12 rounded-full/, 'old icon-only circle is gone');
+  const story = read('../src/pages/OurStory.jsx');
+  assert.match(story, /\{isAuthenticated && <QuickActions user=\{user\} \/>\}/,
+    'Our Story does not mount QuickActions signed-out (its own CTAs stand)');
 });
 
 test('Back to top sits above the pill rail, not under Ask IFund', () => {

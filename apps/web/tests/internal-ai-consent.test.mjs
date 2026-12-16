@@ -34,14 +34,14 @@ test("signup offers one AI choice while high-impact actions remain separately au
   const signupService=read("../src/lib/signupAIPreferences.js");
   const sql=read("../../../supabase/migrations/20261119110000_ifund_future_internal_ai_assistance_preference.sql");
   assert.match(signup,/allow_future_internal_ai_assistance:true/);
-  assert.match(signup,/Let iFund AI help me/);
+  assert.match(signup,/Let IFund AI help me/);
   assert.match(signup,/allow_future_internal_ai_assistance:event.target.checked/);
   assert.match(signup,/move money without separate approval/);
   assert.match(setting,/Save AI setting/);
   assert.match(setting,/does not automatically post to other websites/);
   assert.match(setting,/never grant access agent by agent/);
   assert.match(setting,/AI_FIELDS\.map\(field => \[field, enabled\]\)/);
-  assert.match(onboarding,/turn iFund AI help on or off anytime/);
+  assert.match(onboarding,/turn IFund AI help on or off anytime/);
   assert.match(signupService,/"allow_future_internal_ai_assistance"/);
   assert.match(sql,/add column if not exists allow_future_internal_ai_assistance boolean not null default false/);
   assert.doesNotMatch(sql,/update\s+public\.ifund_ai_permission_preferences\s+set\s+allow_future_internal_ai_assistance\s*=\s*true/i);

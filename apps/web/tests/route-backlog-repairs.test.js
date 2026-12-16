@@ -86,7 +86,7 @@ test("fundraising partner catalog makes the direct-checkout boundary explicit", 
   assert.doesNotMatch(route("/fundraising-partners"), /MemberAccess/);
   has(source, "not confirmed IFund partners");
   has(source, "Your donations stay with your chosen platform");
-  has(source, "iFund does not collect, transfer or reconcile those donations");
+  has(source, "IFund does not collect, transfer or reconcile those donations");
   has(source, "provider-approved access and your permission");
   has(source, 'target="_blank"');
   has(source, 'rel="noopener noreferrer"');

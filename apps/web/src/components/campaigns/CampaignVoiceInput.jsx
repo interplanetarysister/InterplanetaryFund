@@ -41,7 +41,7 @@ export default function CampaignVoiceInput({ value, onChange, disabled = false }
       <button type="button" disabled={disabled} onClick={start} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-cyan-400/40 px-4 text-sm font-semibold disabled:opacity-50" aria-label={listening ? "Stop voice input" : "Dictate your campaign idea"}>{listening?<MicOff size={17}/>:<Mic size={17}/>} {listening?"Stop listening":"Talk instead"}</button>
       <button type="button" disabled={disabled} onClick={()=>{
         window.dispatchEvent(new CustomEvent("ifund-open-agent",{detail:{agent:"nexus",
-          prefill:"Please help me build an accurate, compelling iFund campaign or Mission about: "+(latestValue.current.trim()||"my goal")+
+          prefill:"Please help me build an accurate, compelling IFund campaign or Mission about: "+(latestValue.current.trim()||"my goal")+
           ". I may need money, supplies, skills, volunteers or other support. Guide me one step at a time."}}));
       }} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-400/50 bg-violet-500/10 px-4 text-sm font-semibold disabled:opacity-50">
         <Sparkles size={17}/> Ask NEXUS

@@ -22,7 +22,7 @@ export function validateOutreachCandidate(row){
 export async function fetchOfficialOutreachCandidates(client){
   const {data:user,error}=await client.auth.getUser();
   if(error||!user?.user?.id||!user.user.email_confirmed_at||user.user.is_anonymous===true)
-    throw new Error("A verified iFund administrator session is required.");
+    throw new Error("A verified IFund administrator session is required.");
   const result=await client.rpc("ifund_admin_outreach_candidates");
   if(result.error||!Array.isArray(result.data))
     throw new Error("The private outreach inventory could not be verified.");
@@ -33,7 +33,7 @@ export async function reviewOfficialOutreachCandidate(client,{provider,status,no
     throw new Error("Invalid recovery review.");
   const {data:user,error}=await client.auth.getUser();
   if(error||!user?.user?.id||!user.user.email_confirmed_at||user.user.is_anonymous===true)
-    throw new Error("A verified iFund administrator session is required.");
+    throw new Error("A verified IFund administrator session is required.");
   const {data,error:writeError}=await client.rpc("ifund_admin_review_outreach_candidate",{
     p_provider:provider,p_review_status:status,p_notes:notes
   });

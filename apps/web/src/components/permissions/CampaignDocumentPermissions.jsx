@@ -78,7 +78,7 @@ function EnabledCampaignDocumentPermissions(){
     finally{setBusy(false);}
   }
   async function revokeAll(){
-    if(busy||!window.confirm("Turn off iFund agent access to all uploaded campaign documents? Your private files will be kept."))return;
+    if(busy||!window.confirm("Turn off IFund agent access to all uploaded campaign documents? Your private files will be kept."))return;
     setBusy(true);setError("");setMessage("");
     const client=authClient(),expected=ownerRef.current,epoch=authEpoch.current;
     try{
@@ -107,7 +107,7 @@ function EnabledCampaignDocumentPermissions(){
   return <section className="space-y-4 rounded-2xl border border-border bg-card p-5" aria-label="Campaign document agent permissions">
     <header className="space-y-2">
       <h2 className="text-lg font-semibold">Campaign document permissions</h2>
-      <p className="text-sm text-muted-foreground">Review which private fundraising references your iFund agent team may use. Permission is per document and does not authorize outreach, publication, or payment.</p>
+      <p className="text-sm text-muted-foreground">Review which private fundraising references your IFund agent team may use. Permission is per document and does not authorize outreach, publication, or payment.</p>
       <p className="text-sm">{records.length} documents loaded · {authorized} enabled for agents in this view</p>
       <button type="button" disabled={busy||loading} onClick={revokeAll}
         className="min-h-11 rounded-lg border border-border px-4 text-sm font-semibold">

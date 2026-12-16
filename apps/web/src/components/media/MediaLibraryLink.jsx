@@ -59,7 +59,8 @@ export function MediaItemThumb({ kind, url, name = "" }) {
           muted
           playsInline
           preload="metadata"
-          aria-label={name ? `Video thumbnail: ${name}` : "Video thumbnail"}
+          aria-hidden="true"
+          tabIndex={-1}
           className="size-full object-cover"
         />
       )}

@@ -9,7 +9,7 @@ export default function CampaignBudgetPlanner() {
   function change(id,key,value){setItems(list=>list.map(row=>row.id===id?{...row,[key]:value}:row))}
   return <section className="space-y-3 rounded-xl border border-border bg-card p-5" aria-label="POLARIS campaign budget planner">
     <h2 className="text-lg font-semibold">POLARIS · Campaign budget planner</h2>
-    <p className="text-sm text-muted-foreground">Estimate expenses and a target that accounts for iFund's withdrawal fee (7% Free, 3% Premium, 1% Unlimited; estimated here at the Free rate). No payment is made, and this does not verify donor or processor fees.</p>
+    <p className="text-sm text-muted-foreground">Estimate expenses and a target that accounts for IFund's withdrawal fee (7% Free, 3% Premium, 1% Unlimited; estimated here at the Free rate). No payment is made, and this does not verify donor or processor fees.</p>
     {items.map((row,index)=><div key={row.id} className="grid gap-2 sm:grid-cols-[1fr_9rem_auto]">
       <label className="text-sm">Expense {index+1}
         <input value={row.label} maxLength={100} onChange={e=>change(row.id,"label",e.target.value)}
@@ -28,7 +28,7 @@ export default function CampaignBudgetPlanner() {
     {plan.ready ? <dl className="grid grid-cols-2 gap-3 rounded-lg border border-border p-4">
       <div><dt className="text-xs text-muted-foreground">Total documented needs</dt><dd className="text-xl font-semibold">{usd(plan.targetCents)}</dd></div>
       <div><dt className="text-xs text-muted-foreground">Suggested gross target</dt><dd className="text-xl font-semibold">{usd(plan.suggestedGrossCents)}</dd></div>
-      <div><dt className="text-xs text-muted-foreground">Estimated iFund fee</dt><dd className="font-semibold">{usd(plan.platformFeeEstimateCents)}</dd></div>
+      <div><dt className="text-xs text-muted-foreground">Estimated IFund fee</dt><dd className="font-semibold">{usd(plan.platformFeeEstimateCents)}</dd></div>
       <div><dt className="text-xs text-muted-foreground">Calculation only</dt><dd className="text-sm">Not an available balance</dd></div>
       <p className="col-span-2 text-xs text-muted-foreground">{plan.disclaimer}</p>
     </dl> : <p role="status" className="text-sm text-amber-700">{plan.error}</p>}

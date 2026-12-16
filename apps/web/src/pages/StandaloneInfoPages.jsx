@@ -32,7 +32,7 @@ function Hero({ title, line, ctaTo, ctaLabel }) {
 export function LegalHub() {
   usePageMeta({
     title: "Legal",
-    description: "Public iFund agreements and privacy information. No sign-in required.",
+    description: "Public IFund agreements and privacy information. No sign-in required.",
     url: "https://interplanetaryfund.com/legal",
   });
   const documents = [
@@ -49,7 +49,7 @@ export function LegalHub() {
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
       <Hero
         title="Legal"
-        line="Public iFund agreements and privacy information. No sign-in required."
+        line="Public IFund agreements and privacy information. No sign-in required."
         ctaTo="/terms"
         ctaLabel="Read the Terms of Service"
       />

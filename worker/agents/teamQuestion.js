@@ -1,4 +1,4 @@
-// Server-authorized question entrypoint for iFund's user-facing agent team.
+// Server-authorized question entrypoint for IFund's user-facing agent team.
 // Owner directive 2026-12-13: agents IMPLEMENT work on the member's own
 // campaigns, content and profile when asked (see agentActions.js), instead
 // of refusing or only explaining. Money movement and external publishing
@@ -118,7 +118,7 @@ export function reachMessages({question, history = []}) {
   ).join("\n");
   const system = [
     IFUND_MEMBER_FIRST_AGENT_POLICY,
-    "You are REACH, the member's single front door at iFund for outreach, connections and growth. Behind you, specialist teammates handle communications, outreach, connections and growth analysis; the member talks only to you, so never tell them to go ask a different agent — handle it here, or give the one concrete workspace step yourself.",
+    "You are REACH, the member's single front door at IFund for outreach, connections and growth. Behind you, specialist teammates handle communications, outreach, connections and growth analysis; the member talks only to you, so never tell them to go ask a different agent — handle it here, or give the one concrete workspace step yourself.",
     IFUND_COMMUNICATION_STYLE,
     "Your combined specialist knowledge:\n" + lessons,
     "Use only supplied verified facts, user-provided context, or clearly identified general guidance. Do not invent donation totals, live features, external partnerships, verified campaigns, user balances, legal status, provider access, published actions or research citations.",
@@ -254,7 +254,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     const quota=await api.rpc("ifund_reserve_agent_question",{
       p_request_id:input.requestId,p_input_sha256:sha,p_agent_id:contextAgentId,
     });
-    if(quota?.state==="daily_limit") fail(429,"Daily AI question allowance reached. Your free iFund tools remain available.");
+    if(quota?.state==="daily_limit") fail(429,"Daily AI question allowance reached. Your free IFund tools remain available.");
     if(quota?.state==="already_reserved") fail(409,"This question was already submitted. Start a new request to ask again.");
     if(quota?.allowed!==true || quota?.state!=="reserved")
       fail(503,"Your AI question allowance could not be verified.");

@@ -102,8 +102,12 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
             .eq("owner_id", state.ownerId).order("created_at", { ascending: false }),
         ]);
         const memberships = {};
+        // Prefetch the first page only; the filter effect below verifies
+        // membership for whatever filtered set is actually displayed, so
+        // a community beyond this slice never shows a false "Join" state.
+        // A failed check is null (unverified), never false (not a member).
         await Promise.all(communities.slice(0, 12).map(async c => {
-          try { memberships[c.id] = await getMyMembership(c.id); } catch { memberships[c.id] = false; }
+          try { memberships[c.id] = await getMyMembership(c.id); } catch { memberships[c.id] = null; }
         }));
         if (alive.current) setGroups({
           phase: "ready", communities, memberships,
@@ -116,7 +120,33 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
     })();
   }, [state.subject, state.ownerId]);
 
+  // Verify membership for the displayed (filtered) communities that the
+  // initial prefetch did not cover.
+  const membershipFetchInFlight = useRef(new Set());
+  useEffect(() => {
+    if (groups.phase !== "ready") return;
+    const needle = filter.trim().toLowerCase();
+    const displayed = groups.communities
+      .filter(c => !needle || (c.name + " " + (c.description || "")).toLowerCase().includes(needle))
+      .slice(0, 6);
+    const missing = displayed.filter(c =>
+      !(c.id in groups.memberships) && !membershipFetchInFlight.current.has(c.id));
+    if (missing.length === 0) return;
+    missing.forEach(c => membershipFetchInFlight.current.add(c.id));
+    (async () => {
+      const fetched = {};
+      await Promise.all(missing.map(async c => {
+        try { fetched[c.id] = await getMyMembership(c.id); }
+        catch { fetched[c.id] = null; }
+        finally { membershipFetchInFlight.current.delete(c.id); }
+      }));
+      if (alive.current)
+        setGroups(g => ({ ...g, memberships: { ...g.memberships, ...fetched } }));
+    })();
+  }, [groups.phase, groups.communities, groups.memberships, filter]);
+
   async function toggleJoin(community) {
+    if (typeof groups.memberships[community.id] !== "boolean") return;
     const joining = !groups.memberships[community.id];
     setJoinBusy(community.id); setJoinError("");
     try {
@@ -283,9 +313,13 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
               <p className="font-semibold">{community.name}</p>
               {community.description && <p className="line-clamp-2 text-sm text-muted-foreground">{community.description}</p>}
               <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={joinBusy === community.id} onClick={() => toggleJoin(community)}
+                <button type="button" disabled={joinBusy === community.id || typeof groups.memberships[community.id] !== "boolean"} onClick={() => toggleJoin(community)}
                   className="ifund-stage-button min-h-11 rounded-xl px-4 text-sm font-semibold disabled:opacity-50">
-                  {joinBusy === community.id ? "Working…" : groups.memberships[community.id] ? "Leave community" : "Join community"}</button>
+                  {joinBusy === community.id ? "Working…"
+                    : groups.memberships[community.id] === true ? "Leave community"
+                    : groups.memberships[community.id] === false ? "Join community"
+                    : groups.memberships[community.id] === null ? "Membership unverified"
+                    : "Checking membership…"}</button>
                 <Link to={"/community/" + encodeURIComponent(community.id)} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold">View</Link>
               </div>
             </li>)}</ul>)}

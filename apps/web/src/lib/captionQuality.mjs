@@ -1,6 +1,6 @@
 // Caption coherence guard for AI-generated wording on generated media.
 //
-// The image/video models never draw lettering; iFund renders the approved
+// The image/video models never draw lettering; IFund renders the approved
 // caption text itself. AI may now DRAFT that wording, but a draft is only
 // usable if it is made of real words in coherent phrasing. This module is
 // the deterministic check that enforces it, shared by the caption Worker
