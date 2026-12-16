@@ -69,6 +69,15 @@ test("help articles state 7%/3%/1% fee, held withdrawals, annual and trial", () 
   assert.doesNotMatch(subs.answer, /\bBasic\b/);
 });
 
+test("native flag is declared before trialCtaReady reads it (TDZ crash regression)", () => {
+  // 2026-12-16: const native sat below trialCtaReady, so every /plans
+  // render threw a temporal-dead-zone ReferenceError into the error boundary.
+  const declared = plans.indexOf("const native = isNativeBundle();");
+  const firstUse = plans.indexOf("!native");
+  assert.ok(declared !== -1 && firstUse !== -1 && declared < firstUse,
+    "native must be declared before its first use");
+});
+
 test("Unlimited FAQ is dynamic on verified availability, never stale", () => {
   assert.match(plans, /const unlimitedAvailable = state\.plans\.some\(plan=>plan\.tier==="unlimited"&&plan\.available===true&&plan\.verified===true\)/);
   assert.match(plans, /unlimitedAvailable\?"Can I buy Unlimited now\?":"When can I buy Unlimited\?"/);

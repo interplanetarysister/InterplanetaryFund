@@ -47,6 +47,7 @@ export default function PublicSubscriptionPlans() {
   }, [retry]);
   const monthlyPlan = state.plans.find(plan=>plan.tier==="basic"&&plan.interval==="monthly");
   const trialDays = planTrialDays(monthlyPlan);
+  const native = isNativeBundle();
   // Header trial CTA only when enrollment can actually start: catalog
   // loaded, monthly plan available + provider-verified, not in the
   // native app (store billing unverified). Otherwise the header shows
@@ -58,7 +59,6 @@ export default function PublicSubscriptionPlans() {
   // Monthly Subscribe / trial intent: land on /subscriptions with the
   // recurring monthly radio preselected instead of the one-time default.
   const recurringReturnTo = encodeURIComponent("/subscriptions?billing=recurring");
-  const native = isNativeBundle();
   return <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-8">
     <CosmicEventBackground event="pulsar" />
     <header className="space-y-2">
