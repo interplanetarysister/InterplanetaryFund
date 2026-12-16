@@ -8,6 +8,7 @@ import { STORY_FIELDS, isStoryField, isStoryAdjustAction, IFUND_CONTENT_RULES, N
 import { readJsonBody, BodyError } from "../bodyLimit.js";
 import { IFUND_MEMBER_FIRST_AGENT_POLICY } from "./memberFirstPolicy.js";
 import { normalizeWritingPreferences } from "./writingPreferences.js";
+import { IFUND_WORKER_RELEASE, workerJsonHeaders, errorCode, errorStatus, logWorkerError, retryAfterSeconds } from "./workerMeta.js";
 import { appendTeamContext, readTeamContext, readCampaignDocumentContext, replyEventKey, redactTeamCredentials } from "./teamContext.js";
 import { selectGoalKnowledgeForDiscussion, goalKnowledgeApplicationSummary } from "./goalKnowledge.js";
 import {
@@ -22,16 +23,10 @@ import {
 
 const ORIGIN = "https://ssibsfmtodgximseeqsv.supabase.co";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const json = (status, body) =>
-  Response.json(body, {
-    status,
-    headers: {
-      "cache-control": "no-store",
-      "x-content-type-options": "nosniff",
-    },
-  });
-const fail = (status, message) => {
-  throw Object.assign(new Error(message), { status });
+const json = (status, body, extraHeaders = {}) =>
+  Response.json(body, { status, headers: workerJsonHeaders(extraHeaders) });
+const fail = (status, message, code) => {
+  throw Object.assign(new Error(message), { status, code });
 };
 
 export function storyInput(raw) {
@@ -631,12 +626,24 @@ export function enforceNonprofitDescriptor(suggestion, input) {
 
 export async function storyRoute(request, env, fetcher = fetch, principal = null) {
   const path = new URL(request.url).pathname;
-  if (path === "/health")
+  if (path === "/health") {
+    if (!["GET", "HEAD"].includes(request.method))
+      return json(405, { error: "Method not allowed.", code: "method_not_allowed" },
+        { allow: "GET, HEAD" });
+    const enabled = env.IFUND_STORY_ENABLED === "enabled";
     return json(200, {
+      ok: true,
       service: "ifund-story-agent",
-      enabled: env.IFUND_STORY_ENABLED === "enabled",
+      release: IFUND_WORKER_RELEASE,
+      enabled,
+      ai_enabled: env.IFUND_STORY_AI_ENABLED === "enabled",
+      team_context: env.IFUND_TEAM_CONTEXT_ENABLED === "enabled",
+      campaign_documents: env.IFUND_CAMPAIGN_DOCUMENTS_ENABLED === "enabled",
+      workforce_environment: env.IFUND_WORKFORCE_ENVIRONMENT || "production",
+      requires_membership: true,
       publishing: false,
-    });
+    }, { "cache-control": "public, max-age=30" });
+  }
   if (
     (env.IFUND_STORY_ENABLED !== "enabled" &&
       !["/clear-preferences", "/cancel-queued", "/queued-requests"].some(
@@ -680,7 +687,8 @@ export async function storyRoute(request, env, fetcher = fetch, principal = null
     ].some((suffix) => path.endsWith(suffix)) &&
       request.method !== "GET")
   )
-    return json(405, { error: "Method not allowed." });
+    return json(405, { error: "Method not allowed.", code: "method_not_allowed" },
+      { allow: "GET, POST" });
   try {
     // Executive-agent principal (story:generate): generate a suggestion
     // for the credential's subject account without member quota, team
@@ -1080,14 +1088,16 @@ export async function storyRoute(request, env, fetcher = fetch, principal = null
         replayed: true,
       });
     }
-    if (claim.state === "queued")
+    if (claim.state === "queued") {
+      const retrySeconds = retryAfterSeconds(claim.retry_after);
       return json(202, {
         state: "queued",
         request_id,
         retry_after: claim.retry_after,
         message:
           "Your request is saved. Free writing capacity is busy. You can resume it here when capacity is available.",
-      });
+      }, retrySeconds ? { "retry-after": String(retrySeconds) } : {});
+    }
     if (claim.state === "unavailable")
       return json(503, {
         error:
@@ -1095,11 +1105,13 @@ export async function storyRoute(request, env, fetcher = fetch, principal = null
       });
     if (claim.state === "conflict")
       return json(409, {
+        code: "request_conflict",
         error:
           "This request reference belongs to different text. Start a new request.",
       });
     if (claim.state === "limited")
       return json(429, {
+        code: "daily_limit",
         error:
           "The writing assistant has reached its daily allowance. Your text is safe; try again tomorrow.",
       });
@@ -1213,9 +1225,10 @@ export async function storyRoute(request, env, fetcher = fetch, principal = null
     }
     return json(201, { draft, replayed: false });
   } catch (error) {
-    const status =
-      error instanceof BodyError ? error.status : error.status || 503;
+    const status = errorStatus(error);
+    logWorkerError("ifund-story-agent", path, error);
     return json(status, {
+      ...(errorCode(error) ? { code: errorCode(error) } : {}),
       error: error.status
         ? error.message
         : "The writing assistant is temporarily unavailable. Your saved campaign has not changed.",

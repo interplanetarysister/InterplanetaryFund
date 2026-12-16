@@ -46,3 +46,20 @@ Signed-out checks are necessary but not sufficient. Completion requires the
 signed-in owner flow: Story generation, exact draft creation with a working
 receipt link and authored fields, advice-editor opening, and advice answers
 without false action claims.
+
+## 2026-12-16 Worker update (release `2026.12.16-1`)
+
+Both isolated Workers report the shared release marker from
+`worker/agents/workerMeta.js`: `GET /health` on each Worker returns
+`service`, `release`, enabled/configured flags, team-context state and
+membership/publishing truth (public, `max-age=30`); every JSON response
+carries `x-ifund-worker-release`. Mission Control previously had no
+`/health` (404) — it now mirrors Story. Error bodies carry
+machine-readable `code` values (`daily_limit`, `already_reserved`,
+`request_conflict`, `method_not_allowed`, `not_found`), 405s carry
+`Allow`, queued Story replies carry `Retry-After`, and 5xx errors log a
+content-free structured event (service/path/status/code/release only).
+Deploy both Workers from the same merged main commit with existing
+bindings preserved (`keep_bindings: ["secret_text"]`); verify `/health`
+release matches the merged marker and signed-out question/draft calls
+still return 401.

@@ -22,6 +22,7 @@ import { routeAgentPracticeTask } from "./teamPracticeTask.mjs";
 import { runSpecialistPractice } from "./agentPracticalSkills.mjs";
 import { detectAgentAction, executeAgentAction, isStoryGenerationRequest, limitParagraphs, stripFalseActionClaims, stripUngroundedContext, AGENT_GROUNDING_RULE } from "./agentActions.js";
 import { isTextLlmAvailable, runTextModel } from "../services/llmProvider.mjs";
+import { IFUND_WORKER_RELEASE, errorCode, errorStatus, logWorkerError } from "./workerMeta.js";
 
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const SPECIALISTS = Object.freeze({
@@ -35,7 +36,7 @@ const SPECIALISTS = Object.freeze({
 const validQuestion = value => typeof value === "string" &&
   value.trim().length >= 1 && value.trim().length <= 2000 &&
   !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value);
-const noStore = (status, body) => reply(status, body);
+const noStore = (status, body, extraHeaders) => reply(status, body, extraHeaders);
 
 const validGoalTitle = value => typeof value === "string" &&
   value.trim().length >= 1 && value.trim().length <= 120 &&
@@ -161,17 +162,25 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
   const path = new URL(request.url).pathname;
   if (path === "/api/agents/team/practice" || path === "/api/agents/team/research")
     return routeAgentPracticeTask(request,env,fetcher);
-  if (path === "/api/agents/team/status") {
-    if (request.method !== "GET") return noStore(405,{error:"Method not allowed."});
+  if (path === "/health" || path === "/api/agents/team/status") {
+    if (!["GET","HEAD"].includes(request.method))
+      return noStore(405,{error:"Method not allowed.",code:"method_not_allowed"},{allow:"GET, HEAD"});
     const configured=env.IFUND_TEAM_QUESTIONS_ENABLED === "enabled" &&
       isTextLlmAvailable(env);
-    return noStore(200,{configured,chat:configured?"live":"unavailable",
+    const body={ok:true,service:"ifund-agent-question",release:IFUND_WORKER_RELEASE,
+      configured,chat:configured?"live":"unavailable",
       agents:configured?Object.keys(SPECIALISTS):[],
-      requires_membership:false,
-      external_publishing:false,provider_actions:false,owner_actions:true});
+      team_context:env.IFUND_TEAM_CONTEXT_ENABLED === "enabled",
+      // The status read itself is public; asking a question is not.
+      requires_membership:false,question_requires_membership:true,
+      external_publishing:false,provider_actions:false,owner_actions:true};
+    return path === "/health"
+      ? noStore(200,body,{"cache-control":"public, max-age=30"})
+      : noStore(200,body);
   }
-  if (path !== "/api/agents/team/question") return noStore(404,{error:"Not found."});
-  if (request.method !== "POST") return noStore(405,{error:"Method not allowed."});
+  if (path !== "/api/agents/team/question") return noStore(404,{error:"Not found.",code:"not_found"});
+  if (request.method !== "POST")
+    return noStore(405,{error:"Method not allowed.",code:"method_not_allowed"},{allow:"POST"});
   if (env.IFUND_TEAM_QUESTIONS_ENABLED !== "enabled" ||
       !isTextLlmAvailable(env))
     return noStore(503,{error:"Direct agent questions are not enabled on this deployment yet."});
@@ -190,8 +199,10 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
       const answer=validateTeamAnswer(result,input.selected,{storyExempt,question:input.question});
       return noStore(200,{...answer,request_id:input.requestId,executive_agent:principal.agentHandle});
     } catch (error) {
-      if (error instanceof BodyError) return noStore(error.status,{error:error.message});
-      return noStore(error?.status || 503,{error:error?.status ? error.message : "The agent team is temporarily unavailable."});
+      logWorkerError("ifund-agent-question",path,error);
+      if (error instanceof BodyError) return noStore(errorStatus(error,400),{error:error.message});
+      return noStore(errorStatus(error),{...(errorCode(error)?{code:errorCode(error)}:{}),
+        error:error?.status ? error.message : "The agent team is temporarily unavailable."});
     }
   }
   let api = null;
@@ -254,8 +265,8 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     const quota=await api.rpc("ifund_reserve_agent_question",{
       p_request_id:input.requestId,p_input_sha256:sha,p_agent_id:contextAgentId,
     });
-    if(quota?.state==="daily_limit") fail(429,"Daily AI question allowance reached. Your free IFund tools remain available.");
-    if(quota?.state==="already_reserved") fail(409,"This question was already submitted. Start a new request to ask again.");
+    if(quota?.state==="daily_limit") fail(429,"Daily AI question allowance reached. Your free IFund tools remain available.","daily_limit");
+    if(quota?.state==="already_reserved") fail(409,"This question was already submitted. Start a new request to ask again.","already_reserved");
     if(quota?.allowed!==true || quota?.state!=="reserved")
       fail(503,"Your AI question allowance could not be verified.");
     quotaReservation = {
@@ -596,9 +607,10 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     }
     if (error instanceof BodyError)
       return noStore(error.status || 400,{error:"The question could not be read."});
-    const status=Number.isInteger(error?.status) && error.status>=400 && error.status<=503
-      ?error.status:503;
-    return noStore(status,{error:status===503 && !error?.status ?
+    const status=errorStatus(error);
+    logWorkerError("ifund-agent-question",path,error);
+    return noStore(status,{...(errorCode(error)?{code:errorCode(error)}:{}),
+      error:status===503 && !error?.status ?
       "Your agent is temporarily unavailable. Nothing was submitted externally." :
       String(error.message||"Your question could not be answered.").slice(0,350)});
   }
