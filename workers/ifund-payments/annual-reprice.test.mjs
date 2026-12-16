@@ -6,10 +6,14 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('./worker.js',import.meta.url),'utf8');
-const MONTHLY_ID='P-6PL39489G7497582WNMPTOAQ';
+const MONTHLY_ID='P-FLIPPED14DAYPLAN123456'; // replacement 14-day plan, configured via env
 const ANNUAL_ID='P-77828359FT9590437NMFTFLI';
+// Monthly contract after the flip (2026-12-14/15): $0 14-day trial, then
+// $4.99/mo, registered via IFUND_PREMIUM_MONTHLY_14DAY_PLAN_ID.
 const plan=(overrides={})=>({id:MONTHLY_ID,status:'ACTIVE',product_id:'subscription-002',
-  billing_cycles:[{tenure_type:'REGULAR',frequency:{interval_unit:'MONTH',interval_count:1},total_cycles:0,
+  billing_cycles:[{tenure_type:'TRIAL',sequence:1,frequency:{interval_unit:'DAY',interval_count:14},total_cycles:1,
+    pricing_scheme:{fixed_price:{currency_code:'USD',value:'0.00'}}},
+    {tenure_type:'REGULAR',sequence:2,frequency:{interval_unit:'MONTH',interval_count:1},total_cycles:0,
     pricing_scheme:{fixed_price:{currency_code:'USD',value:'4.99'}}}],...overrides});
 const annualPlan=(overrides={})=>({id:ANNUAL_ID,status:'ACTIVE',product_id:'subscription-002',
   billing_cycles:[{tenure_type:'REGULAR',frequency:{interval_unit:'YEAR',interval_count:1},total_cycles:0,
@@ -48,10 +52,11 @@ function harness({monthly=plan(),annual=annualPlan(),hook=webhook(),catalog=null
     throw Error('Unexpected ledger op '+op);
   };
   vm.runInContext('paypal=__paypal;signLedger=__ledger;',context);
-  const env={IFUND_SUBSCRIPTION_ATOMIC_ENABLED:'true',IFUND_PAYPAL_MODE:'live',PAYPAL_WEBHOOK_ID:'WH-ANNUAL-TEST-12345678'};
+  const env={IFUND_SUBSCRIPTION_ATOMIC_ENABLED:'true',IFUND_PAYPAL_MODE:'live',PAYPAL_WEBHOOK_ID:'WH-ANNUAL-TEST-12345678',IFUND_PREMIUM_MONTHLY_14DAY_PLAN_ID:MONTHLY_ID};
   const fn=name=>vm.runInContext(name,context);
   return {calls,creates,env,
-    exactAnnual:fn('exactBasicAnnualPlan'),exactMonthly:fn('exactBasicPlan'),
+    exactAnnual:fn('exactBasicAnnualPlan'),
+    exactMonthly:plan=>fn('basicPlanContract')(plan,{tier:'basic',interval:'monthly',amount_cents:499,plan_id:MONTHLY_ID,trial_days:14}).ready,
     plans:fn('subscriptionPlans'),start:fn('startSubscription'),
     async startFor(tier,interval){
       const req=new Request('https://example.invalid/api/payments/subscriptions/start',{method:'POST',
@@ -82,7 +87,7 @@ test('exactBasicAnnualPlan accepts a YEAR/1/$49.99/ACTIVE plan and rejects anyth
   assert.equal(h.exactAnnual(annualPlan({product_id:'short'})),false);
   assert.equal(h.exactAnnual(null),false);
   assert.equal(h.exactMonthly(annualPlan()),false,'annual plan must not pass as monthly');
-  assert.equal(h.exactMonthly(plan()),true,'monthly exact check is unchanged');
+  assert.equal(h.exactMonthly(plan()),true,'monthly exact check accepts the 14-day trial contract');
 });
 
 test('subscriptionPlans marks annual available only on an exact catalog match',async()=>{
@@ -118,7 +123,8 @@ test('subscriptionPlans keeps annual unavailable when the catalog row does not m
   }
   const h=harness({catalog:[catalogRow(),annualRow(),{tier:'outreach',interval:'monthly',amount_cents:4900,currency:'USD',paypal_plan_id:'P-OUTREACH12345678901234',active:true,verified_at:'2026-11-22T00:00:00.000Z'}]});
   const result=await h.plans(h.env);
-  assert.equal(result.plans.find(p=>p.tier==='outreach').available,false,'other tiers stay unavailable');
+  assert.equal(result.plans.find(p=>p.tier==='outreach'),undefined,
+    'legacy tiers are hidden from the catalog (owner decision 2026-12-14)');
 });
 
 test('availability is per-plan: a broken annual plan does not kill monthly',async()=>{

@@ -81,7 +81,7 @@
   padding:.7rem 1.25rem; background:linear-gradient(110deg,#5be6dc,#83a3ff); color:#061327; font-weight:800;
   box-shadow:0 9px 24px rgba(28,168,201,.21); transition:transform .18s ease,filter .18s ease; }
 .ifund-agents-submit:enabled:hover { transform:translateY(-2px); filter:brightness(1.07); }
-.ifund-agents-submit:disabled { opacity:.51; box-shadow:none; cursor:not-allowed; }
+.ifund-agents-submit:disabled { opacity:.78; filter:saturate(.55); box-shadow:none; cursor:not-allowed; }
 .ifund-agents-console a { color:#82e7f6; text-underline-offset:3px; }
 .ifund-agents-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.85rem; }
 .ifund-agents-card {

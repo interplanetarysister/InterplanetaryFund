@@ -9,15 +9,39 @@ const EDGE_FUNCTION = "/functions/v1/ifund-payment-ledger";
 const SUBSCRIPTION_ID = /^I-[A-Z0-9]{10,30}$/;
 const PAYPAL_PLAN_ID = /^P-[A-Z0-9]{20,32}$/;
 const PAYPAL_EVENT_ID = /^WH-[A-Z0-9-]{8,90}$/;
-const BASIC_MONTHLY_PLAN = Object.freeze({tier:"basic",interval:"monthly",amount_cents:499,plan_id:"P-6PL39489G7497582WNMPTOAQ"});
-// Owner decision 2026-11-28: Basic annual is $49.99/yr. The PayPal plan is
-// already created live ("Interplanetary Fund Basic Annual", status On) under
-// product "Interplanetary Fund Premium" (subscription-002). Never invent a
-// plan ID. Monthly replacement verified in the PayPal dashboard 2026-12-13:
-// setup fee $0.00, trial $0 1 day x1, then $4.99/mo unlimited, no tax, On,
-// Fixed pricing. The previous monthly plan carried a $0.49 setup fee and
-// stays On in PayPal with zero subscribers; nothing enrolls on it.
-const BASIC_ANNUAL_PLAN = Object.freeze({tier:"basic",interval:"annual",amount_cents:4999,plan_id:"P-77828359FT9590437NMFTFLI"});
+// ENROLLMENT SAFETY (tier-final 2026-12-15): deploying this code must never
+// close enrollment that is purchasable today. The current monthly plan
+// (1-day $0 trial, verified live 2026-12-13) stays the default and stays
+// purchasable until a replacement 14-day-trial plan actually exists at
+// PayPal AND its ID is configured in IFUND_PREMIUM_MONTHLY_14DAY_PLAN_ID.
+// Only then does the monthly contract require the 14-day trial, and the
+// readiness writer stamps the replacement into the catalog (the ledger
+// allows that one provider-verified plan replacement). Unlimited plans do
+// not exist yet: they enter the registry only when their plan IDs are
+// configured (IFUND_UNLIMITED_MONTHLY_PLAN_ID /
+// IFUND_UNLIMITED_ANNUAL_PLAN_ID) and then still must pass the exact
+// provider contract before anyone can enroll. Absent or malformed env IDs
+// mean "not registered yet" -- never a guessed ID, never a closed shop.
+const CURRENT_BASIC_MONTHLY_PLAN = Object.freeze({tier:"basic",interval:"monthly",amount_cents:499,plan_id:"P-6PL39489G7497582WNMPTOAQ",trial_days:1});
+const BASIC_ANNUAL_PLAN = Object.freeze({tier:"basic",interval:"annual",amount_cents:4999,plan_id:"P-77828359FT9590437NMFTFLI",trial_days:null});
+function configuredPlanId(env,name){
+  const value=typeof env?.[name]==="string"?env[name].trim():"";
+  return PAYPAL_PLAN_ID.test(value)?value:null;
+}
+function subscriptionPlanRegistry(env){
+  const replacement=configuredPlanId(env,"IFUND_PREMIUM_MONTHLY_14DAY_PLAN_ID");
+  const monthly=replacement&&replacement!==CURRENT_BASIC_MONTHLY_PLAN.plan_id
+    ?Object.freeze({tier:"basic",interval:"monthly",amount_cents:499,plan_id:replacement,trial_days:14})
+    :CURRENT_BASIC_MONTHLY_PLAN;
+  const plans=[monthly,BASIC_ANNUAL_PLAN];
+  const unlimitedMonthly=configuredPlanId(env,"IFUND_UNLIMITED_MONTHLY_PLAN_ID");
+  if(unlimitedMonthly)plans.push(Object.freeze({tier:"unlimited",interval:"monthly",amount_cents:999,plan_id:unlimitedMonthly,trial_days:null}));
+  const unlimitedAnnual=configuredPlanId(env,"IFUND_UNLIMITED_ANNUAL_PLAN_ID");
+  if(unlimitedAnnual)plans.push(Object.freeze({tier:"unlimited",interval:"annual",amount_cents:9999,plan_id:unlimitedAnnual,trial_days:null}));
+  return plans;
+}
+// Back-compat aliases for the currently purchasable contracts.
+const BASIC_MONTHLY_PLAN = CURRENT_BASIC_MONTHLY_PLAN;
 const BASIC_PLANS = [BASIC_MONTHLY_PLAN,BASIC_ANNUAL_PLAN];
 // Standalone platform support: one PayPal purchase unit, never a campaign
 // gift. Amount bounds match the campaign gift bounds (min $1.00).
@@ -211,14 +235,12 @@ function memberToken(req) {
   if(!/^Bearer [A-Za-z0-9._-]{40,8192}$/.test(header)) return "";
   return header.slice(7);
 }
-// Full plan contract (owner decision 2026-12-13): trial for any user, no
-// setup fee, no upfront charge. Monthly = optional $0 TRIAL cycle(s) then a
-// single REGULAR $4.99/month cycle; annual = single REGULAR $49.99/year, no
-// trial unless $0. A plan carrying any setup fee fails readiness, so users
-// are never enrolled on a plan that charges one while a replacement plan is
-// created in the PayPal dashboard. Mirrors the email add-on worker's
-// exactPlan style: exact cycle count, exact price string value via cents,
-// setup fee absent or exactly $0.00 USD.
+// Full plan contract (owner decisions 2026-12-13/14, enrollment-safety
+// revision 2026-12-15): exact amount/interval, no setup fee, and the trial
+// must match the registered plan's trial_days exactly -- 1 day for the
+// current monthly plan (still purchasable), 14 days once the replacement
+// plan ID is configured, no trial for annual/Unlimited. A plan that does
+// not match its registered contract fails readiness for that plan only.
 function basicPlanContract(plan,known) {
   const fail={ready:false,trial:null};
   const cycles=plan?.billing_cycles;
@@ -256,6 +278,10 @@ function basicPlanContract(plan,known) {
       interval_count:Number(t.frequency.interval_count),
       total_cycles:Number(t.total_cycles)};
   }
+  if(known.trial_days==null){
+    if(trial)return fail;
+  }else if(!(trial&&trial.interval_unit==="DAY"&&
+      trial.interval_count===known.trial_days&&trial.total_cycles===1))return fail;
   return {ready:true,trial};
 }
 function exactBasicPlan(plan) {
@@ -398,7 +424,7 @@ async function executePayout(req,env) {
       amount:{currency:"USD",value:usd(Number(payout.net_cents))},
       receiver:payout.receiver_email,
       sender_item_id:payout.sender_item_id,
-      note:"Interplanetary Fund campaign withdrawal after the 7% platform fee.",
+      note:"Interplanetary Fund campaign withdrawal after the platform fee.",
       purpose:"DONATIONS"
     }]
   });
@@ -473,32 +499,29 @@ async function subscriptionAtomicReadiness(env) {
 // scheduled refresh) — GET routes never mutate catalog readiness.
 
 async function subscriptionReadiness(env,{write=false}={}) {
+  const registry=subscriptionPlanRegistry(env);
+  const blank={ready:false,plan_ready:false,monthly_plan_ready:false,annual_plan_ready:false,monthly_ready:false,annual_ready:false,unlimited_monthly_ready:false,unlimited_annual_ready:false,webhook_ready:false,atomic_ready:false,monthly_trial:null,annual_trial:null,monthly_trial_days:registry[0].trial_days};
   const atomic=await subscriptionAtomicReadiness(env);
-  if(!atomic.ready)return {ready:false,plan_ready:false,monthly_plan_ready:false,annual_plan_ready:false,monthly_ready:false,annual_ready:false,webhook_ready:false,atomic_ready:false,monthly_trial:null,annual_trial:null};
+  if(!atomic.ready)return blank;
   const webhookId=await getSecret(env.PAYPAL_WEBHOOK_ID);
-  const [monthlyPlan,annualPlan,hook]=await Promise.all([
-    paypal(env,"/v1/billing/plans/"+encodeURIComponent(BASIC_MONTHLY_PLAN.plan_id)).catch(()=>null),
-    paypal(env,"/v1/billing/plans/"+encodeURIComponent(BASIC_ANNUAL_PLAN.plan_id)).catch(()=>null),
+  const [providerPlans,hook]=await Promise.all([
+    Promise.all(registry.map(known=>
+      paypal(env,"/v1/billing/plans/"+encodeURIComponent(known.plan_id)).catch(()=>null))),
     paypal(env,"/v1/notifications/webhooks/"+encodeURIComponent(webhookId)).catch(()=>null),
   ]);
-  const monthlyContract=basicPlanContract(monthlyPlan,BASIC_MONTHLY_PLAN);
-  const annualContract=basicPlanContract(annualPlan,BASIC_ANNUAL_PLAN);
-  const monthlyReady=monthlyContract.ready;
-  const annualReady=annualContract.ready;
-  const planReady=monthlyReady&&annualReady;
+  const evaluated=registry.map((known,index)=>({known,providerPlan:providerPlans[index],
+    contract:basicPlanContract(providerPlans[index],known)}));
   const names=new Set(Array.isArray(hook?.event_types)?hook.event_types.map(x=>x?.name):[]);
   const webhookReady=Boolean(webhookId&&hook?.id===webhookId&&typeof hook?.url==="string"&&
     [...SUBSCRIPTION_EVENTS].every(name=>names.has(name)||names.has("*")));
   if(write){
-    // The webhook is per-merchant, not per-plan, so the same webhook id is
-    // recorded for both plans. Each plan is verified against the live
-    // provider independently; a staged-but-unverified annual plan never
-    // activates, and a plan that stops matching is recorded not-ready so a
-    // stale verified label cannot keep selling it.
-    for(const [known,providerPlan,contract] of [
-      [BASIC_MONTHLY_PLAN,monthlyPlan,monthlyContract],
-      [BASIC_ANNUAL_PLAN,annualPlan,annualContract],
-    ]){
+    // The webhook is per-merchant, not per-plan. Each registered plan is
+    // verified against the live provider independently; a staged-but-
+    // unverified plan never activates, and a plan that stops matching is
+    // recorded not-ready so a stale verified label cannot keep selling it.
+    // Unregistered plans (no configured ID) are never written, so their
+    // catalog rows stay inactive and unpurchasable.
+    for(const {known,providerPlan,contract} of evaluated){
       if(!contract.ready&&!providerPlan)continue;
       const write=signLedger(env,"subscription_plan_readiness",{
         tier:known.tier,interval:known.interval,
@@ -513,10 +536,25 @@ async function subscriptionReadiness(env,{write=false}={}) {
       if(contract.ready)await write; else await write.catch(()=>null);
     }
   }
-  const monthlyAvailable=monthlyReady&&webhookReady;
-  const annualAvailable=annualReady&&webhookReady;
-  return {ready:monthlyAvailable||annualAvailable,plan_ready:planReady,monthly_plan_ready:monthlyReady,annual_plan_ready:annualReady,monthly_ready:monthlyAvailable,annual_ready:annualAvailable,webhook_ready:webhookReady,atomic_ready:true,
-    monthly_trial:monthlyContract.trial,annual_trial:annualContract.trial};
+  const available=(tier,interval)=>{
+    const row=evaluated.find(e=>e.known.tier===tier&&e.known.interval===interval);
+    return Boolean(row&&row.contract.ready&&webhookReady);
+  };
+  const monthly=evaluated.find(e=>e.known.tier==="basic"&&e.known.interval==="monthly");
+  const annual=evaluated.find(e=>e.known.tier==="basic"&&e.known.interval==="annual");
+  const monthlyAvailable=available("basic","monthly");
+  const annualAvailable=available("basic","annual");
+  const unlimitedMonthlyAvailable=available("unlimited","monthly");
+  const unlimitedAnnualAvailable=available("unlimited","annual");
+  return {ready:monthlyAvailable||annualAvailable||unlimitedMonthlyAvailable||unlimitedAnnualAvailable,
+    plan_ready:monthly.contract.ready&&annual.contract.ready,
+    monthly_plan_ready:monthly.contract.ready,annual_plan_ready:annual.contract.ready,
+    monthly_ready:monthlyAvailable,annual_ready:annualAvailable,
+    unlimited_monthly_ready:unlimitedMonthlyAvailable,
+    unlimited_annual_ready:unlimitedAnnualAvailable,
+    webhook_ready:webhookReady,atomic_ready:true,
+    monthly_trial:monthly.contract.trial,annual_trial:annual.contract.trial,
+    monthly_trial_days:monthly.known.trial_days};
 }
 async function reconcileSubscription(env,subscriptionReference,token="",financial=null) {
   const atomic=await subscriptionAtomicReadiness(env);
@@ -542,7 +580,8 @@ async function reconcileSubscription(env,subscriptionReference,token="",financia
   if(!financial&&String(subscription.status||"").toUpperCase()==="ACTIVE"&&
     !intent.last_payment_at&&nextBillingAt&&Number.isFinite(nextBillingAt.getTime())&&
     nextBillingAt.getTime()>Date.now()){
-    const known=BASIC_PLANS.find(k=>k.tier===intent.tier&&k.interval===intent.interval&&k.plan_id===intent.paypal_plan_id);
+    const known=[...subscriptionPlanRegistry(env),...BASIC_PLANS]
+      .find(k=>k.tier===intent.tier&&k.interval===intent.interval&&k.plan_id===intent.paypal_plan_id);
     if(known){
       const providerPlan=await paypal(env,"/v1/billing/plans/"+encodeURIComponent(known.plan_id)).catch(()=>null);
       if(basicPlanContract(providerPlan,known).trial)trialEnd=nextBillingAt.toISOString();
@@ -556,8 +595,21 @@ async function reconcileSubscription(env,subscriptionReference,token="",financia
     next_billing_time:nextBillingAt&&Number.isFinite(nextBillingAt.getTime())?nextBillingAt.toISOString():null,
     trial_end:trialEnd
   }});
+  // Mandatory browser-claim reconciliation bookkeeping: a provider-confirmed
+  // trialing/active outcome reconciles the provisional grant; anything else
+  // (approval never completed, suspended, cancelled, charge failed) revokes
+  // it immediately -- no grace. The atomic event above already moved the
+  // intent/entitlement; these calls only settle the claim record, and the
+  // scheduled sweep retries any that fail here.
+  if(intent.browser_claim_at&&!intent.browser_claim_reconciled_at&&!intent.browser_claim_revoked_at){
+    const claimOp=["trialing","active"].includes(result.status)
+      ?"subscription_browser_claim_reconciled":"subscription_browser_claim_revoke";
+    await signLedger(env,claimOp,{intent_id:intent.id,
+      paypal_subscription_id:subscriptionReference}).catch(()=>null);
+  }
   return {ok:true,status:result.status,tier:intent.tier,interval:intent.interval,
-    subscription_id:subscriptionReference,next_billing_time:subscription?.billing_info?.next_billing_time||null};
+    subscription_id:subscriptionReference,next_billing_time:subscription?.billing_info?.next_billing_time||null,
+    trial_end:trialEnd};
 }
 // GET /subscriptions/plans is READ-ONLY: it serves the catalog plus the
 // cached readiness stamped by the last explicit verification (start or
@@ -567,24 +619,38 @@ async function reconcileSubscription(env,subscriptionReference,token="",financia
 async function subscriptionPlans(env) {
   const catalog=await signLedger(env,"subscription_plans",{});
   const rows=catalog.plans||[];
-  const cached=interval=>{
-    const row=rows.find(r=>r.tier==="basic"&&r.interval===interval);
-    const known=BASIC_PLANS.find(k=>k.interval===interval);
-    return Boolean(row&&row.active&&row.verified_at&&row.webhook_verified_at&&
+  const registry=subscriptionPlanRegistry(env);
+  const cached=(tier,interval)=>{
+    const row=rows.find(r=>r.tier===tier&&r.interval===interval);
+    const known=registry.find(k=>k.tier===tier&&k.interval===interval);
+    return Boolean(known&&row&&row.active&&row.verified_at&&row.webhook_verified_at&&
       row.currency==="USD"&&row.paypal_plan_id===known.plan_id&&
       Number(row.amount_cents)===known.amount_cents);
   };
-  const monthlyReady=cached("monthly"),annualReady=cached("annual");
-  const readiness={ready:monthlyReady||annualReady,plan_ready:monthlyReady&&annualReady,
+  const monthlyReady=cached("basic","monthly"),annualReady=cached("basic","annual");
+  const unlimitedMonthlyReady=cached("unlimited","monthly");
+  const unlimitedAnnualReady=cached("unlimited","annual");
+  const readiness={ready:monthlyReady||annualReady||unlimitedMonthlyReady||unlimitedAnnualReady,
+    plan_ready:monthlyReady&&annualReady,
     monthly_plan_ready:monthlyReady,annual_plan_ready:annualReady,
     monthly_ready:monthlyReady,annual_ready:annualReady,
-    webhook_ready:monthlyReady||annualReady,cached:true};
-  return {ok:true,readiness,plans:rows.map(row=>({
+    unlimited_monthly_ready:unlimitedMonthlyReady,
+    unlimited_annual_ready:unlimitedAnnualReady,
+    monthly_trial_days:registry[0].trial_days,
+    webhook_ready:monthlyReady||annualReady||unlimitedMonthlyReady||unlimitedAnnualReady,cached:true};
+  // Legacy tiers (outreach/professional/enterprise/nonprofit) are retired:
+  // inactive catalog rows server-side, hidden from every catalog surface.
+  // Free, Premium, Unlimited and the $1 email add-on are the whole story.
+  // Unlimited rows display as not-yet-available until a configured plan ID
+  // has been provider-verified and stamped; they are never buyable before.
+  return {ok:true,readiness,plans:rows.filter(row=>["basic","unlimited"].includes(row.tier)).map(row=>({
     tier:row.tier,interval:row.interval,amount_cents:row.amount_cents,currency:row.currency,
     available:Boolean(row.active&&row.verified_at&&row.webhook_verified_at&&row.currency==="USD"&&
-      BASIC_PLANS.some(known=>row.tier===known.tier&&row.interval===known.interval&&
+      registry.some(known=>row.tier===known.tier&&row.interval===known.interval&&
         row.paypal_plan_id===known.plan_id&&Number(row.amount_cents)===known.amount_cents)),
-    verified:Boolean(row.active&&row.verified_at),
+    verified:Boolean(row.active&&row.verified_at&&
+      registry.some(known=>row.tier===known.tier&&row.interval===known.interval&&
+        row.paypal_plan_id===known.plan_id)),
     trial:row.trial_interval_unit?{interval_unit:row.trial_interval_unit,
       interval_count:row.trial_interval_count,total_cycles:row.trial_total_cycles}:null
   }))};
@@ -593,13 +659,16 @@ async function startSubscription(req,env,origin) {
   const token=memberToken(req);
   if(!token)return asError("sign_in_required",401);
   const body=await readBody(req);
-  // Only the two provider-verified Basic contracts are enrollable: $4.99/mo
-  // and $49.99/yr. Every other tier/interval stays unavailable until its own
-  // provider-backed pricing and webhook acceptance exist.
-  const knownPlan=BASIC_PLANS.some(known=>body.tier===known.tier&&body.interval===known.interval);
+  // Only registered, provider-verified contracts are enrollable: Premium
+  // $4.99/mo + $49.99/yr today; Unlimited $9.99/mo + $99.99/yr only once
+  // its plan IDs are configured and verified. Legacy tiers never enroll.
+  const knownPlan=subscriptionPlanRegistry(env)
+    .some(known=>body.tier===known.tier&&body.interval===known.interval);
   if(!knownPlan)return asError("subscription_plan_unavailable",409);
   const readiness=await subscriptionReadiness(env,{write:true});
-  const planAvailable=body.interval==="annual"?readiness.annual_ready:readiness.monthly_ready;
+  const planAvailable=body.tier==="unlimited"
+    ?(body.interval==="annual"?readiness.unlimited_annual_ready:readiness.unlimited_monthly_ready)
+    :(body.interval==="annual"?readiness.annual_ready:readiness.monthly_ready);
   if(!planAvailable)return asError("subscription_billing_not_ready",503);
   const intent=await signLedger(env,"subscription_begin",{
     member_access_token:token,tier:body.tier,interval:body.interval
@@ -627,7 +696,45 @@ async function confirmSubscription(req,env) {
   if(!token)return asError("sign_in_required",401);
   const body=await readBody(req);
   if(!SUBSCRIPTION_ID.test(body.subscription_id||""))return asError("invalid_subscription_reference");
-  return asJson(await reconcileSubscription(env,body.subscription_id,token));
+  // Browser-claim instant grant (owner override 2026-12-14): returning from
+  // PayPal approval grants the trialing Premium immediately through
+  // the signed ledger, bound to the server-created intent. Reconciliation
+  // runs in the same request and revokes the provisional grant at once if
+  // PayPal does not confirm an active trial; the scheduled sweep covers
+  // claims whose confirm never arrives. Annual has no trial and no claim.
+  let claim=null;
+  try{
+    claim=await signLedger(env,"subscription_browser_claim",{
+      paypal_subscription_id:body.subscription_id,member_access_token:token});
+  }catch(_){claim=null;}
+  try{
+    const reconciled=await reconcileSubscription(env,body.subscription_id,token);
+    return asJson({...reconciled,
+      browser_claim_granted:claim?.granted===true,
+      trial_end:reconciled.trial_end||claim?.trial_end||null});
+  }catch(error){
+    if(claim?.granted===true&&claim.intent_id){
+      await signLedger(env,"subscription_browser_claim_revoke",{
+        intent_id:claim.intent_id,paypal_subscription_id:body.subscription_id
+      }).catch(()=>null);
+    }
+    throw error;
+  }
+}
+async function reconcilePendingBrowserClaims(env) {
+  if(env.IFUND_PAYMENTS_ENABLED!=="true"||env.IFUND_PAYPAL_MODE!=="live")return;
+  let pending;
+  try{pending=await signLedger(env,"subscription_browser_claim_pending",{});}
+  catch(_){return;}
+  for(const claim of (pending.claims||[]).slice(0,25)){
+    try{
+      await reconcileSubscription(env,claim.paypal_subscription_id);
+    }catch(_){
+      await signLedger(env,"subscription_browser_claim_revoke",{
+        intent_id:claim.intent_id,paypal_subscription_id:claim.paypal_subscription_id
+      }).catch(()=>null);
+    }
+  }
 }
 async function subscriptionStatus(req,env) {
   const token=memberToken(req);
@@ -820,6 +927,23 @@ async function subscriptionWebhook(payload,env) {
       parent_resource_id:parentId,event_id:payload.id,amount_cents:cents(amount.total),occurred_at:occurred.toISOString()
     });
     return asJson({ok:true,subscription_status:result.status});
+  }
+  if(kind==="BILLING.SUBSCRIPTION.PAYMENT.FAILED"){
+    // No grace (owner decision 2026-12-14): a failed charge ends Premium
+    // immediately, even if PayPal keeps the subscription ACTIVE for retry.
+    // Identity is verified against PayPal first; the signed ledger then
+    // records past_due and the entitlement cancels in the same transaction.
+    const lookup=await signLedger(env,"subscription_lookup",{paypal_subscription_id:id});
+    const intent=lookup.intent;
+    const subscription=await paypal(env,"/v1/billing/subscriptions/"+encodeURIComponent(id));
+    if(subscription?.id!==id||subscription?.plan_id!==intent.paypal_plan_id||
+      subscription?.custom_id!==intent.custom_id)
+      return asError("subscription_provider_identity_mismatch",409);
+    const failed=await signLedger(env,"subscription_payment_failed",{event:{
+      intent_id:intent.id,member_id:intent.member_id,subscription_id:id,
+      plan_id:intent.paypal_plan_id,custom_id:intent.custom_id,
+      merchant_id:atomic.merchant_id,event_id:payload.id}});
+    return asJson({ok:true,subscription_status:failed.status});
   }
   const reconciled=await reconcileSubscription(env,id);
   return asJson({ok:true,subscription_status:reconciled.status});
@@ -1831,18 +1955,26 @@ export default {
         return asJson({ok:true,live:false,plan_ready:false,webhook_ready:false,atomic_ready:false},200,cors);
       try{
         const webhookId=await getSecret(env.PAYPAL_WEBHOOK_ID);
-        const [monthlyPlan,annualPlan,hook,atomic]=await Promise.all([
-          paypal(env,"/v1/billing/plans/"+encodeURIComponent(BASIC_MONTHLY_PLAN.plan_id)).catch(()=>null),
-          paypal(env,"/v1/billing/plans/"+encodeURIComponent(BASIC_ANNUAL_PLAN.plan_id)).catch(()=>null),
+        const registry=subscriptionPlanRegistry(env);
+        const [providerPlans,hook,atomic]=await Promise.all([
+          Promise.all(registry.map(known=>
+            paypal(env,"/v1/billing/plans/"+encodeURIComponent(known.plan_id)).catch(()=>null))),
           webhookId?paypal(env,"/v1/notifications/webhooks/"+encodeURIComponent(webhookId)).catch(()=>null):null,
           subscriptionAtomicReadiness(env)
         ]);
+        const contractFor=(tier,interval)=>{
+          const index=registry.findIndex(k=>k.tier===tier&&k.interval===interval);
+          return index<0?{ready:false,trial:null}:basicPlanContract(providerPlans[index],registry[index]);
+        };
+        const monthlyPlan=providerPlans[0],annualPlan=providerPlans[1];
         const names=new Set(Array.isArray(hook?.event_types)?hook.event_types.map(x=>x?.name):[]);
         const webhookReady=Boolean(webhookId&&hook?.id===webhookId&&
           typeof hook?.url==="string"&&
           [...SUBSCRIPTION_EVENTS].every(name=>names.has(name)||names.has("*")));
-        const monthlyContract=basicPlanContract(monthlyPlan,BASIC_MONTHLY_PLAN);
-        const annualContract=basicPlanContract(annualPlan,BASIC_ANNUAL_PLAN);
+        const monthlyContract=contractFor("basic","monthly");
+        const annualContract=contractFor("basic","annual");
+        const unlimitedMonthlyContract=contractFor("unlimited","monthly");
+        const unlimitedAnnualContract=contractFor("unlimited","annual");
         const monthlyPlanReady=monthlyContract.ready;
         const annualPlanReady=annualContract.ready;
         const planReady=monthlyPlanReady&&annualPlanReady;
@@ -1851,6 +1983,11 @@ export default {
         return asJson({ok:true,live:true,plan_ready:planReady,
           monthly_plan_ready:monthlyPlanReady,annual_plan_ready:annualPlanReady,
           monthly_trial:monthlyContract.trial,annual_trial:annualContract.trial,
+          monthly_trial_days:registry[0].trial_days,
+          unlimited_monthly_plan_ready:unlimitedMonthlyContract.ready,
+          unlimited_annual_plan_ready:unlimitedAnnualContract.ready,
+          unlimited_monthly_purchase_ready:unlimitedMonthlyContract.ready&&webhookReady&&atomic.ready===true,
+          unlimited_annual_purchase_ready:unlimitedAnnualContract.ready&&webhookReady&&atomic.ready===true,
           webhook_ready:webhookReady,atomic_ready:atomic.ready===true,
           monthly_purchase_ready:monthlyPurchaseReady,
           annual_purchase_ready:annualPurchaseReady,
@@ -1947,5 +2084,7 @@ export default {
     // Explicit verification path that stamps catalog readiness (GET routes
     // are read-only). Never enrolls or charges anyone.
     ctx.waitUntil(subscriptionReadiness(env,{write:true}).catch(()=>null));
+    // Mandatory reconciliation of provisional browser-claim grants.
+    ctx.waitUntil(reconcilePendingBrowserClaims(env).catch(()=>null));
   },
 };

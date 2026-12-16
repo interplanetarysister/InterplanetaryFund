@@ -91,7 +91,7 @@ Deno.serve(async req=>{
     // Provider reconciliation is signed and DB-gated; an explicitly false
     // Edge environment flag remains an emergency shutdown, while a missing
     // optional flag never overrides the verified merchant database control.
-    if(["subscription_begin","subscription_bind","subscription_plan_readiness"].includes(body.op)){
+    if(["subscription_begin","subscription_bind","subscription_plan_readiness","subscription_browser_claim"].includes(body.op)){
       if(Deno.env.get("IFUND_SUBSCRIPTION_ATOMIC_ENABLED")==="false")return fail("Atomic subscription accounting is disabled",503);
       const ready=await db("rpc/ifund_subscription_atomic_readiness","POST",{});
       if(ready?.enabled!==true||ready?.version!==1)return fail("Atomic subscription accounting is not ready",503);
@@ -222,7 +222,7 @@ Deno.serve(async req=>{
         &&["DAY","WEEK","MONTH","YEAR"].includes(trial.interval_unit)
         &&Number.isSafeInteger(trial.interval_count)&&trial.interval_count>=1&&trial.interval_count<=366
         &&Number.isSafeInteger(trial.total_cycles)&&trial.total_cycles>=1&&trial.total_cycles<=12);
-      if(!["basic","outreach","professional","enterprise","nonprofit"].includes(p.tier)
+      if(!["basic","unlimited"].includes(p.tier)
         ||!["monthly","annual"].includes(p.interval)||!planId.test(p.paypal_plan_id||"")
         ||!trialValid
         ||(p.plan_ready===true&&(typeof p.paypal_product_id!=="string"||p.paypal_product_id.length<6))
@@ -238,7 +238,14 @@ Deno.serve(async req=>{
         +"&interval=eq."+encodeURIComponent(p.interval));
       if(!row||row.amount_cents!==p.amount_cents||row.currency!=="USD")
         return fail("Subscription catalog mismatch",409);
-      if(row.paypal_plan_id&&row.paypal_plan_id!==p.paypal_plan_id)
+      // Plan replacement is allowed only on a provider-verified stamp
+      // (plan_ready true: the signed worker just verified the exact
+      // contract at PayPal). This is the enrollment-safe flip path: the
+      // current monthly plan stays purchasable until the replacement
+      // 14-day plan exists, is configured, and verifies -- then this stamp
+      // swaps the catalog row atomically. An unverified stamp can never
+      // replace a plan ID.
+      if(row.paypal_plan_id&&row.paypal_plan_id!==p.paypal_plan_id&&p.plan_ready!==true)
         return fail("Subscription provider plan conflict",409);
       const now=new Date().toISOString();
       const verified=p.plan_ready&&p.webhook_ready;
@@ -768,19 +775,23 @@ Deno.serve(async req=>{
       const p=body.data||{};
       const memberId=await resolveVerifiedDonor(p.member_access_token);
       if(!memberId)return fail("Verified member session required",401);
-      // Only the independently price-checked Basic contracts are supported
-      // here: $4.99/mo and $49.99/yr. Other tiers must remain unavailable
-      // until their own provider-backed pricing and webhook acceptance exist.
-      // The amount is checked against the catalog row for that tier/interval,
-      // never assumed: monthly must be 499 cents, annual must be 4999.
+      // Only the independently price-checked contracts are supported here:
+      // Premium $4.99/mo and $49.99/yr, Unlimited $9.99/mo and $99.99/yr.
+      // Legacy tiers never enroll. The amount is checked against the
+      // catalog row for that tier/interval, never assumed, and the catalog
+      // row must be active + provider/webhook verified -- so an
+      // unregistered Unlimited plan (inactive row, no plan ID) fails closed
+      // while current Premium enrollment is untouched.
       const expectedAmount=(p.tier==="basic"&&p.interval==="monthly")?499
-        :(p.tier==="basic"&&p.interval==="annual")?4999:null;
+        :(p.tier==="basic"&&p.interval==="annual")?4999
+        :(p.tier==="unlimited"&&p.interval==="monthly")?999
+        :(p.tier==="unlimited"&&p.interval==="annual")?9999:null;
       if(expectedAmount===null)return fail("Subscription tier is not provider-verified",409);
       const plan=await findOne("ifund_subscription_plans?select=*&tier=eq."+encodeURIComponent(p.tier)
         +"&interval=eq."+encodeURIComponent(p.interval));
       if(!plan||plan.active!==true||plan.currency!=="USD"||plan.amount_cents!==expectedAmount||
         !plan.verified_at||!plan.webhook_verified_at||!planId.test(plan.paypal_plan_id||""))
-        return fail("The selected Basic plan requires matching PayPal and webhook verification",409);
+        return fail("The selected plan requires matching PayPal and webhook verification",409);
       const current=await db("ifund_subscription_intents?select=id,status,paypal_subscription_id&member_id=eq."+memberId
         +"&status=in.(initiated,approval_pending,pending,trialing,active,past_due)&order=created_at.desc&limit=1");
       if(current.length)return fail("Manage the existing subscription before starting another",409);
@@ -820,16 +831,73 @@ Deno.serve(async req=>{
         currency:row.currency,paypal_plan_id:row.paypal_plan_id,custom_id:row.custom_id,
         paypal_subscription_id:row.paypal_subscription_id,status:row.status,last_payment_cents:row.last_payment_cents,
         last_payment_at:row.last_payment_at,next_billing_time:row.next_billing_time,last_reversal_at:row.last_reversal_at,
-        created_at:row.created_at
+        created_at:row.created_at,browser_claim_at:row.browser_claim_at||null,
+        browser_claim_reconciled_at:row.browser_claim_reconciled_at||null,
+        browser_claim_revoked_at:row.browser_claim_revoked_at||null
       }});
     }
     if(body.op==="subscription_status"){
       const p=body.data||{};
       const memberId=await resolveVerifiedDonor(p.member_access_token);
       if(!memberId)return fail("Verified member session required",401);
-      const rows=await db("ifund_subscription_intents?select=id,tier,interval,amount_cents,currency,paypal_plan_id,paypal_subscription_id,status,last_payment_cents,last_payment_at,next_billing_time,trial_end,last_reversal_at,created_at,updated_at&member_id=eq."
+      const rows=await db("ifund_subscription_intents?select=id,tier,interval,amount_cents,currency,paypal_plan_id,paypal_subscription_id,status,last_payment_cents,last_payment_at,next_billing_time,trial_end,last_reversal_at,browser_claim_at,browser_claim_reconciled_at,browser_claim_revoked_at,created_at,updated_at&member_id=eq."
         +memberId+"&order=created_at.desc&limit=1");
       return Response.json({ok:true,subscription:rows[0]||null});
+    }
+    if(body.op==="subscription_browser_claim"){
+      const p=body.data||{};
+      if(!subscriptionId.test(p.paypal_subscription_id||""))return fail("Invalid subscription reference");
+      const memberId=await resolveVerifiedDonor(p.member_access_token);
+      if(!memberId)return fail("Verified member session required",401);
+      const row=await findOne("ifund_subscription_intents?select=*&paypal_subscription_id=eq."+encodeURIComponent(p.paypal_subscription_id));
+      if(!row||row.member_id!==memberId)return fail("Subscription is not owned by this member",403);
+      // Annual has no trial and no browser claim; monthly claim only.
+      if(row.tier!=="basic"||row.interval!=="monthly")
+        return Response.json({ok:true,granted:false,reason:"no_trial_for_interval"});
+      const ready=await db("rpc/ifund_subscription_atomic_readiness","POST",{});
+      if(ready?.enabled!==true||ready?.version!==1||!ready?.merchant_id)
+        return fail("Atomic subscription accounting is not ready",503);
+      try{
+        const result=await db("rpc/ifund_apply_browser_claim_grant","POST",{p_event:{
+          intent_id:row.id,member_id:memberId,subscription_id:row.paypal_subscription_id,
+          plan_id:row.paypal_plan_id,merchant_id:ready.merchant_id}});
+        if(result?.ok!==true)return fail("Browser claim unavailable",503);
+        return Response.json({...result,intent_id:row.id});
+      }catch(error){
+        if(["22023","40901"].includes(error.code))
+          return Response.json({ok:true,granted:false,reason:"claim_not_eligible",intent_id:row.id});
+        return fail("Browser claim unavailable",503);
+      }
+    }
+    if(body.op==="subscription_browser_claim_revoke"||body.op==="subscription_browser_claim_reconciled"){
+      const p=body.data||{};
+      if(!patternId.test(p.intent_id||"")||!subscriptionId.test(p.paypal_subscription_id||""))
+        return fail("Invalid browser claim reference");
+      const rpc=body.op==="subscription_browser_claim_revoke"
+        ?"rpc/ifund_revoke_browser_claim":"rpc/ifund_mark_browser_claim_reconciled";
+      const result=await db(rpc,"POST",{p_event:{
+        intent_id:p.intent_id,subscription_id:p.paypal_subscription_id}});
+      if(result?.ok!==true)return fail("Browser claim reconciliation unavailable",503);
+      return Response.json(result);
+    }
+    if(body.op==="subscription_browser_claim_pending"){
+      const result=await db("rpc/ifund_pending_browser_claims","POST",{});
+      if(result?.ok!==true)return fail("Browser claim reconciliation unavailable",503);
+      return Response.json(result);
+    }
+    if(body.op==="subscription_payment_failed"){
+      if(Deno.env.get("IFUND_SUBSCRIPTION_ATOMIC_ENABLED")==="false")
+        return fail("Atomic subscription accounting is disabled",503);
+      const event=body.data?.event;
+      if(!event||typeof event!=="object"||Array.isArray(event))return fail("Invalid payment failure event");
+      try{
+        const result=await db("rpc/ifund_apply_subscription_payment_failure","POST",{p_event:event});
+        if(result?.ok!==true)return fail("Payment failure accounting unavailable",503);
+        return Response.json(result);
+      }catch(error){
+        if(["22023","23505"].includes(error.code))return fail("Payment failure identity conflicts",409);
+        return fail("Payment failure accounting unavailable",503);
+      }
     }
     if(body.op==="subscription_atomic_readiness"){
       if(Deno.env.get("IFUND_SUBSCRIPTION_ATOMIC_ENABLED")==="false")

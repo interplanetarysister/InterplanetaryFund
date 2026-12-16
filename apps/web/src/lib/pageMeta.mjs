@@ -17,12 +17,10 @@ export const DEFAULT_DESCRIPTION =
 export const DEFAULT_OG_IMAGE = `${CANONICAL_ORIGIN}/ifund-logo.jpg`;
 
 // Safe legacy/dead-route redirects (B1). Every destination is a live route
-// verified in App.jsx. Editorial policy pages and other content-decision
-// routes are deliberately absent: they need owner content, not a guess.
-// /community-guidelines lands on the Community page, which is where
-// community conduct is actually presented today; no guidelines page is
-// fabricated. /faq, /legal, /volunteer and /support/new became standalone
-// pages 2026-12-12 (40-page cap removed) and left this map.
+// verified in App.jsx. /faq, /legal, /volunteer and /support/new became
+// standalone pages 2026-12-12 (40-page cap removed) and left this map;
+// /community-guidelines, /editorial-standards, /corrections and
+// /ai-use-disclosure became standalone policy pages 2026-12-14.
 export const SAFE_REDIRECTS = Object.freeze({
   "/signup": "/register",
   "/messages": "/messaging",
@@ -32,7 +30,6 @@ export const SAFE_REDIRECTS = Object.freeze({
   "/donations": "/finances#giving-receipts",
   "/billing": "/subscriptions",
   "/stories": "/social?tab=stories",
-  "/community-guidelines": "/community",
   // Guessed/legacy URLs verified 404ing signed-out 2026-12-12: the
   // canonical explore route is /discover. The footer's "Help & Legal"
   // link hrefs /legal (2026-12-14 audit: /help/legal matched the
@@ -79,6 +76,7 @@ export const PAGE_TITLES = {
   "/admin/deletions": "Deletion Queue", "/admin/social-moderation": "Community Moderation",
   "/fundraising-partners": "Fundraising Partners", "/fundraising-hub": "Fundraising Hub", "/publication": "My Publication",
   "/legal": "Legal", "/faq": "Frequently Asked Questions", "/volunteer": "Volunteer", "/support/new": "New Support Request",
+  "/community-guidelines": "Community Guidelines", "/editorial-standards": "Editorial Standards", "/corrections": "Corrections", "/ai-use-disclosure": "AI Use Disclosure",
 };
 
 // Per-tab titles for tabbed pages whose tab lives in the URL. Labels mirror

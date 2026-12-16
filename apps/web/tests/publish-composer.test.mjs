@@ -113,7 +113,7 @@ test("the publish worker exposes exactly one adapter and no scheduling", () => {
   assert.doesNotMatch(publishWorker, /setInterval|setTimeout\(.*schedul|scheduled\(/i);
   assert.match(publishWorker, /No scheduling/);
   assert.match(publishWorker, /classifyMemberAccess/);
-  assert.match(publishWorker, /ifund_story_subscription/);
+  assert.match(publishWorker, /ifund_resolve_access/);
   assert.match(publishWorker, /export async function routePublishRequest/);
   assert.match(publishWorker, /ifund_publish_claim/);
   assert.match(publishWorker, /ifund_publish_complete/);

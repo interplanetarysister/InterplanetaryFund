@@ -131,7 +131,7 @@ test("page gates access and routes images into existing verified cover storage",
   // in AIImageStudio, now embedded in MediaStudio.jsx.
   assert.ok(app.includes('path="/ai-images" element={<MemberAccess><Navigate to="/media-studio?tab=generator"'));
   assert.ok(app.includes('path="/media-studio" element={<MemberAccess><MediaStudio'));
-  assert.ok(worker.includes("routeImageStudio(request, env)"));
+  assert.ok(worker.includes("routeImageStudio(request, env, fetch, principal)"));
   assert.match(page, /uploadCampaignCover\(authClient\(\), file\)/);
   assert.match(page, /paste this link into the cover URL field/i);
   assert.doesNotMatch(page, /base44/i, "independent image studio must not depend on Base44");

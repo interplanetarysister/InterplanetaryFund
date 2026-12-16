@@ -150,6 +150,7 @@ export default function MissionWorkspace(){
    <Link to="/missions" className="underline-offset-4 hover:underline">My Missions</Link><ArrowRight size={15} aria-hidden="true"/><span className="truncate">Private workspace</span>
   </nav>
   <header className="rounded-3xl border border-cyan-500/20 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-6 text-white sm:p-9">
+    <h1 className="sr-only">{mission.title || "Private Mission workspace"}</h1>
     <p className="mb-4 inline-flex items-center gap-2 text-xs uppercase tracking-[.18em] text-cyan-200"><Orbit size={18}/> Private Mission workspace · <LockKeyhole size={14}/> Private</p>
     <label htmlFor="mission-title" className="block text-sm font-medium text-slate-200">Mission title</label>
     <div className="mt-2 flex flex-wrap items-center gap-2">

@@ -46,7 +46,7 @@ test("money facts match implemented behavior", () => {
   const withdrawals = bySlug("payment-holding-and-withdrawals").answer;
   assert.match(withdrawals, /Withdrawals are not yet enabled/);
   assert.match(withdrawals, /minimum withdrawal request is \$10/);
-  assert.match(withdrawals, /7% of the amount withdrawn/);
+  assert.match(withdrawals, /7% of the amount withdrawn on Free, 3% on Premium \(trial included\), and 1% on Unlimited/);
   assert.match(withdrawals, /\$93\.00 net/);
   assert.match(withdrawals, /does not send money/);
   assert.doesNotMatch(withdrawals, /within \d+ (business )?days|guaranteed.*\d+ days/i);
@@ -54,14 +54,14 @@ test("money facts match implemented behavior", () => {
 
 test("premium facts: trial, prices, paused monthly, no pause feature", () => {
   const subs = bySlug("subscriptions").answer;
-  assert.match(subs, /24 hours/);
-  assert.match(subs, /no card and no setup fee/);
+  assert.match(subs, /14 days/);
+  assert.match(subs, /payment method is saved/);
   assert.match(subs, /\$4\.99\/month/);
   assert.match(subs, /\$49\.99\/year/);
   assert.match(subs, /\$4\.99 one time for one month, with no renewal/);
   assert.match(subs, /which options are currently open for enrollment/);
   assert.match(subs, /There is no pause option/);
-  assert.match(subs, /Payment needs attention/);
+  assert.match(subs, /Premium ends immediately/);
 });
 
 test("AI allowances distinguish creations from questions and trial limits", () => {

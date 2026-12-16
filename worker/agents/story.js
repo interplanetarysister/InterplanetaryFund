@@ -629,7 +629,7 @@ export function enforceNonprofitDescriptor(suggestion, input) {
   };
 }
 
-export async function storyRoute(request, env, fetcher = fetch) {
+export async function storyRoute(request, env, fetcher = fetch, principal = null) {
   const path = new URL(request.url).pathname;
   if (path === "/health")
     return json(200, {
@@ -682,6 +682,41 @@ export async function storyRoute(request, env, fetcher = fetch) {
   )
     return json(405, { error: "Method not allowed." });
   try {
+    // Executive-agent principal (story:generate): generate a suggestion
+    // for the credential's subject account without member quota, team
+    // context, or draft persistence RPCs. The same input validation,
+    // public-facing discretion, and nonprofit-descriptor enforcement
+    // apply; saving the result is a separate campaign:draft action.
+    if (principal?.exec) {
+      if (path !== "/api/agents/story/drafts" || request.method !== "POST")
+        return json(403, { error: "Executive credentials can generate story drafts only." });
+      if (!isTextLlmAvailable(env))
+        return json(503, { error: "The writing assistant is not available yet." });
+      const input = storyInput(await readJsonBody(request, 32768));
+      const messages = storyMessages(input, {});
+      const implementation = localStoryImplementation(env) || legacyStoryImplementation;
+      const sampling = input.section || (input.field && input.adjust && input.adjust !== "regenerate")
+        ? { temperature: 0.5, top_p: 0.9 }
+        : { temperature: 0.85, top_p: 0.95 };
+      const result = await invokeImplementation(implementation, env, {
+        messages,
+        ...sampling,
+        max_tokens: 2200,
+        response_format: storyResponseFormat(Boolean(input.section), input.field || null),
+      });
+      let suggestion = storyOutput(result, Boolean(input.section), input.field || null);
+      suggestion = await enforcePublicFacingDiscretion({
+        suggestion, section: Boolean(input.section), input,
+        implementation, env, messages, sampling,
+      });
+      suggestion = enforceNonprofitDescriptor(suggestion, input);
+      return json(200, {
+        suggestion,
+        request_id: input.request_id,
+        executive_agent: principal.agentHandle,
+        saved: false,
+      });
+    }
     const bearer = request.headers.get("authorization") || "";
     if (!/^Bearer [A-Za-z0-9._~-]+$/.test(bearer))
       fail(401, "Sign in to use the writing assistant.");

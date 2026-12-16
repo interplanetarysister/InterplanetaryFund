@@ -1,5 +1,5 @@
 import { readJsonBody, BodyError } from './bodyLimit.js';
-import { authenticatedUser, migrationReady, response } from './reads.js';
+import { authenticatedUser, migrationReady, response, executiveServiceHeaders } from './reads.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_POST_BYTES = 4_096;
@@ -15,11 +15,17 @@ const ATTACHABLE_MEDIA = Object.freeze({
   'video/webm': ['video', 'webm', 41943040],
 });
 
-function jsonHeaders(env, jwt) {
+function jsonHeaders(env, account) {
+  // Executive-agent principal (social:post): service-role transport with
+  // author forced to the credential's subject account; same body/media
+  // validation as the member path.
+  if (account?.exec) return executiveServiceHeaders(env, {
+    Prefer: 'return=representation',
+  });
   // Do not substitute a modern Supabase publishable key for an Auth bearer.
   return {
     apikey: env.SUPABASE_PUBLISHABLE_KEY,
-    Authorization: 'Bearer ' + jwt,
+    Authorization: 'Bearer ' + account.jwt,
     'Content-Type': 'application/json',
     Accept: 'application/json',
     Prefer: 'return=representation',
@@ -56,7 +62,7 @@ async function verifyAttachedMedia(env, fetcher, account, mediaId) {
   });
   const upstream = await fetcher(env.SUPABASE_URL + '/rest/v1/ifund_member_media?' + query, {
     method: 'GET',
-    headers: jsonHeaders(env, account.jwt),
+    headers: jsonHeaders(env, account),
   });
   if (!upstream.ok) throw new Error('Attached media lookup unavailable.');
   const rows = await upstream.json();
@@ -74,7 +80,7 @@ async function verifyAttachedMedia(env, fetcher, account, mediaId) {
 }
 
 /** Independently owned community post writes, gated until Supabase/Auth parity. */
-export async function routeCommunityWrite(request, env, fetcher = fetch) {
+export async function routeCommunityWrite(request, env, fetcher = fetch, principal = null) {
   const pathname = new URL(request.url).pathname;
   const isCreate = pathname === '/api/community/posts' && request.method === 'POST';
   const target = /^\/api\/community\/posts\/([^/]+)$/.exec(pathname);
@@ -100,8 +106,10 @@ export async function routeCommunityWrite(request, env, fetcher = fetch) {
   }
 
   try {
-    const account = await authenticatedUser(request, env, fetcher);
+    const account = principal || await authenticatedUser(request, env, fetcher);
     if (!account) return response(401, { error: 'Sign in to update the community.' });
+    if (account.exec && !isCreate)
+      return response(403, { error: 'Executive credentials can create community posts, not delete them.' });
 
     let url = env.SUPABASE_URL + '/rest/v1/ifund_posts?';
     let body;
@@ -125,7 +133,7 @@ export async function routeCommunityWrite(request, env, fetcher = fetch) {
 
     const upstream = await fetcher(url, {
       method: isCreate ? 'POST' : 'DELETE',
-      headers: jsonHeaders(env, account.jwt),
+      headers: jsonHeaders(env, account),
       ...(isCreate ? { body } : {}),
     });
     if (!upstream.ok) {

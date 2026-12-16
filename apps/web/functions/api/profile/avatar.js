@@ -1,3 +1,9 @@
+import {
+  hasExecutiveToken,
+  authorizeExecutive,
+  executiveServiceHeaders,
+} from "../../../../../worker/executiveCredentials.js";
+
 const FILE_LIMIT = 2 * 1024 * 1024;
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 
@@ -43,7 +49,64 @@ async function boundedImage(request) {
   }
 }
 
+// Executive-agent principal (profile:avatar): the credential's subject
+// account is the only profile it can touch; avatar_key moves through the
+// service-role transport with the same previous-key compare-and-swap the
+// member RPC performs.
+async function executiveProfile(env, principal) {
+  const result = await fetch(
+    new URL("/rest/v1/ifund_profiles?select=id,handle,avatar_key&id=eq." +
+      principal.uid + "&limit=1", env.SUPABASE_URL || env.VITE_SUPABASE_URL),
+    { headers: executiveServiceHeaders(env) });
+  const rows = result.ok ? await result.json().catch(() => null) : null;
+  return Array.isArray(rows) && rows.length === 1 && rows[0].id === principal.uid
+    ? rows[0] : null;
+}
+
+async function executiveSetAvatar(env, principal, key, previousKey) {
+  const filter = previousKey
+    ? "&avatar_key=eq." + encodeURIComponent(previousKey)
+    : "&avatar_key=is.null";
+  const result = await fetch(
+    new URL("/rest/v1/ifund_profiles?select=id&id=eq." + principal.uid + filter,
+      env.SUPABASE_URL || env.VITE_SUPABASE_URL),
+    {
+      method: "PATCH",
+      headers: executiveServiceHeaders(env, { Prefer: "return=representation" }),
+      body: JSON.stringify({ avatar_key: key }),
+    });
+  const rows = result.ok ? await result.json().catch(() => null) : null;
+  return Array.isArray(rows) && rows.length === 1;
+}
+
 export async function onRequestPut({ request, env }) {
+  if (hasExecutiveToken(request)) {
+    const verdict = await authorizeExecutive(request, env, "profile:avatar");
+    if (verdict.response) return verdict.response;
+    const principal = verdict.principal;
+    try {
+      const profile = await executiveProfile(env, principal);
+      if (!profile) return jsonError("Executive agent profile could not be verified.", 403);
+      const bytes = await boundedImage(request);
+      if (!bytes) return jsonError("Choose an image under 2 MB.", 413);
+      const contentType = imageType(bytes);
+      if (!contentType) return jsonError("Choose a JPEG, PNG, or WebP image.", 415);
+      const key = crypto.randomUUID();
+      const path = `profile-avatar/${profile.id}/${key}`;
+      await env.IFUND_CAMPAIGN_MEDIA.put(path, bytes, { httpMetadata: { contentType } });
+      if (!(await executiveSetAvatar(env, principal, key, profile.avatar_key || null))) {
+        await env.IFUND_CAMPAIGN_MEDIA.delete(path).catch(() => {});
+        return jsonError("Your photo changed. Reload and try again.", 409);
+      }
+      if (UUID.test(profile.avatar_key || "")) {
+        await env.IFUND_CAMPAIGN_MEDIA.delete(
+          `profile-avatar/${profile.id}/${profile.avatar_key}`).catch(() => {});
+      }
+      return Response.json({ key });
+    } catch {
+      return jsonError("Your profile photo could not be uploaded.", 503);
+    }
+  }
   const token = request.headers.get("authorization");
   if (!/^Bearer [\w.-]+$/i.test(token || "")) return jsonError("Sign in to upload a profile photo.", 401);
   try {
@@ -100,6 +163,25 @@ export async function onRequestGet({ request, env }) {
 }
 
 export async function onRequestDelete({ request, env }) {
+  if (hasExecutiveToken(request)) {
+    const verdict = await authorizeExecutive(request, env, "profile:avatar");
+    if (verdict.response) return verdict.response;
+    const principal = verdict.principal;
+    try {
+      const profile = await executiveProfile(env, principal);
+      if (!profile) return jsonError("Executive agent profile could not be verified.", 403);
+      const key = profile.avatar_key;
+      if (UUID.test(key || "")) {
+        if (!(await executiveSetAvatar(env, principal, null, key)))
+          return jsonError("Your photo changed. Reload and try again.", 409);
+        await env.IFUND_CAMPAIGN_MEDIA.delete(
+          `profile-avatar/${profile.id}/${key}`).catch(() => {});
+      }
+      return new Response(null, { status: 204 });
+    } catch {
+      return jsonError("Your profile photo could not be removed.", 503);
+    }
+  }
   const token = request.headers.get("authorization");
   if (!/^Bearer [\w.-]+$/i.test(token || "")) return jsonError("Sign in to remove your profile photo.", 401);
   try {

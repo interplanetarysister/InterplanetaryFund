@@ -41,23 +41,28 @@ test("annual Premium shows /year, explicit $49.99/year and monthly-renewing allo
   assert.match(enrollment, /basic: "Interplanetary Fund Premium"/);
 });
 
-test("trial disclosure is IFund-framed, any user, no card, no setup fee", () => {
-  assert.match(plans, /24-hour free Premium trial — no card, no setup fee/);
+test("trial disclosure follows the verified catalog stamp, card saved, no setup fee", () => {
+  assert.match(plans, /planTrialDays\(monthlyPlan\)/);
+  assert.match(plans, /free Premium trial — card saved, no setup fee/);
   assert.match(plans, /<details/);
-  assert.match(enrollment, /Try Premium free for 24 hours — any user, no card and no setup fee/);
-  assert.match(enrollment, /\$4\.99\/month or \$49\.99\/year/);
-  assert.match(enrollment, /Cancel anytime/);
+  assert.match(enrollment, /premiumTrialCopy\(14\)/);
+  assert.match(enrollment, /never promise 14 days before that plan is actually purchasable/);
+  assert.match(enrollment, /payment method/);
+  assert.match(enrollment, /charged/);
+  assert.match(plans, /\$4\.99\/month, \$49\.99\/year/);
+  assert.match(plans, /cancel anytime/);
 });
 
-test("help articles state current 7% fee, held withdrawals, annual and trial", () => {
+test("help articles state 7%/3%/1% fee, held withdrawals, annual and trial", () => {
   const withdrawals = helpArticles.find(a => a.slug === "payment-holding-and-withdrawals");
   assert.match(withdrawals.answer, /Withdrawals are not yet enabled/);
   assert.match(withdrawals.answer, /held for their designated campaigns/);
-  assert.match(withdrawals.answer, /platform fee is 7% of the amount withdrawn, deducted once at withdrawal/);
+  assert.match(withdrawals.answer, /platform fee is 7% of the amount withdrawn on Free, 3% on Premium \(trial included\), and 1% on Unlimited/);
   assert.doesNotMatch(withdrawals.answer, /planned 7%/);
   const subs = helpArticles.find(a => a.slug === "subscriptions");
-  assert.match(subs.answer, /24 hours/);
-  assert.match(subs.answer, /no card and no setup fee/);
+  assert.match(subs.answer, /14 days/);
+  assert.match(subs.answer, /payment method is saved/);
+  assert.match(subs.answer, /no grace period/);
   assert.match(subs.answer, /\$4\.99\/month/);
   assert.match(subs.answer, /\$49\.99\/year/);
   assert.match(subs.answer, /cancel anytime/i);

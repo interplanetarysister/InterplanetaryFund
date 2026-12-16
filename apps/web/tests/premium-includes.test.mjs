@@ -77,7 +77,8 @@ test("Premium tab and Plans tab offer annual with renewal-consent gating", () =>
   // Annual allowance renews monthly through the paid year, no rollover.
   assert.match(page, /renewed monthly through your paid year/);
   // Trial disclosure, collapsible for mobile.
-  assert.match(page, /24-hour free Premium trial — no card, no setup fee/);
+  assert.match(page, /free Premium trial — card saved, no setup fee/);
+  assert.match(page, /premiumTrialCopy\(trialDays\)/);
   assert.match(page, /<details/);
   assert.doesNotMatch(page, /\bBasic\b/);
 });
@@ -85,7 +86,7 @@ test("Premium tab and Plans tab offer annual with renewal-consent gating", () =>
 test("Verified Premium payment line is gated to the Premium (basic) tier", () => {
   const page = read("apps/web/src/pages/Subscriptions.jsx");
   assert.match(page, /plan\.tier==="basic"\s*\n?\s*\?<div[^>]*>.*Verified Premium payment/s);
-  assert.match(page, /Enrollment unavailable — provider verification pending/);
+  assert.match(page, /Not yet available — enrollment opens once PayPal billing is verified/);
   // Exactly the basic card + annual card carry the line, not every tier.
   assert.equal((page.match(/Verified Premium payment/g) || []).length, 2);
 });

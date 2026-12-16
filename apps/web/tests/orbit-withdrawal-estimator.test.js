@@ -17,10 +17,13 @@ test("ORBIT rejects missing, negative, imprecise and malformed quotes",()=>{
    assert.equal(quoteWithdrawalFee(bad),null);
  }
  assert.equal(quoteWithdrawalFee("100.00").platform_fee_cents,700);
+ assert.equal(quoteWithdrawalFee("100.00",300).platform_fee_cents,300);
+ assert.equal(quoteWithdrawalFee("100.00",300).rate_bps,300);
 });
 test("ORBIT is a read-only financial education widget with no provider action",()=>{
  assert.match(finance,/<WithdrawalFeeEstimator \/>/);
  assert.match(ui,/does not create a withdrawal or charge/);
  assert.match(ui,/does not verify cleared balance/);
- assert.doesNotMatch(ui,/fetch\(|\.rpc\(|create-order|capture-order|payouts\/execute/);
+ assert.match(ui,/ifund_resolve_access/);
+ assert.doesNotMatch(ui,/fetch\(|create-order|capture-order|payouts\/execute/);
 });

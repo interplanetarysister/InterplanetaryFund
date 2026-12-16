@@ -1,7 +1,9 @@
 // POLARIS: local budget math in integer cents; no payment or payout operations.
-// The platform currently assesses a 7% fee at withdrawal; the provider's
+// Withdrawal fee is 7% on Free, 3% on Premium, 1% on Unlimited; planning defaults to
+// the Free rate unless the caller passes the Premium rate. The provider's
 // processing fees and available cleared balance are not inferred here.
 export const PLATFORM_WITHDRAWAL_FEE_RATE=0.07;
+export const PREMIUM_WITHDRAWAL_FEE_RATE=0.03;
 export function moneyToCents(value) {
   if(typeof value!=="string"&&typeof value!=="number")return null;
   const t=String(value).trim();
@@ -10,7 +12,7 @@ export function moneyToCents(value) {
   const cents=Number(whole)*100+Number(fraction.padEnd(2,"0"));
   return Number.isSafeInteger(cents)&&cents>=0?cents:null;
 }
-export function planCampaignBudget(items) {
+export function planCampaignBudget(items, feeRate=PLATFORM_WITHDRAWAL_FEE_RATE) {
   if(!Array.isArray(items)||items.length>50)return {ready:false,error:"Too many budget items.",items:[]};
   const normalized=[];
   let target=0;
@@ -23,9 +25,9 @@ export function planCampaignBudget(items) {
     target+=cents;
   }
   if(target===0)return {ready:false,error:"Add at least one positive cost.",items:normalized};
-  // 93% of gross is available after the 7% platform fee, before other fees.
-  const suggestedGrossCents=Math.ceil(target/0.93);
-  const platformFeeEstimateCents=Math.round(suggestedGrossCents*PLATFORM_WITHDRAWAL_FEE_RATE);
+  const rate=feeRate===PREMIUM_WITHDRAWAL_FEE_RATE?PREMIUM_WITHDRAWAL_FEE_RATE:PLATFORM_WITHDRAWAL_FEE_RATE;
+  const suggestedGrossCents=Math.ceil(target/(1-rate));
+  const platformFeeEstimateCents=Math.round(suggestedGrossCents*rate);
   return {ready:true,items:normalized,targetCents:target,suggestedGrossCents,platformFeeEstimateCents,
     disclaimer:"Planning estimate only; processor fees, refunds, withheld funds and payout eligibility can change the actual available amount."};
 }

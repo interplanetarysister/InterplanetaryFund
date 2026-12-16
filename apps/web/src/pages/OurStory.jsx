@@ -77,7 +77,8 @@ export default function OurStory() {
       {/* The full story, on the page — not hidden behind an expander. */}
       <article className="mx-auto max-w-3xl px-5 sm:px-8 py-14 sm:py-20">
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary mb-3">Who is Interplanetary Fund?</p>
-        <h2 className="font-display text-3xl sm:text-4xl text-foreground mb-8 leading-tight">Shape a cause. Find your people.</h2>
+        <h2 className="font-display text-3xl sm:text-4xl text-foreground mb-3 leading-tight">Shape a cause. Find your people.</h2>
+        <p className="text-sm text-muted-foreground mb-8">By <span className="font-semibold text-foreground">Michelle Rogers</span>, founder of Interplanetary Fund</p>
 
         <div className="space-y-5">
           {OPENING.map((p, i) => <p key={i} className="text-muted-foreground leading-relaxed">{p}</p>)}

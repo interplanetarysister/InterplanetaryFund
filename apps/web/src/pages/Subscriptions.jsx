@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { authClient } from "@/api/auth";
 import { isNativeBundle } from "@/lib/nativeApi";
-import { canStartVerifiedSubscription, verifiedSubscriptionPrice, PLAN_NAMES, PREMIUM_TRIAL_COPY } from "@/lib/subscriptionEnrollment.mjs";
+import { canStartVerifiedSubscription, verifiedSubscriptionPrice, PLAN_NAMES, premiumTrialCopy, planTrialDays } from "@/lib/subscriptionEnrollment.mjs";
 import { Check, Loader2, ShieldCheck, RefreshCw } from "lucide-react";
 import CampaignEmailAddon from "@/components/subscriptions/CampaignEmailAddon";
 import SavedPaymentMethods from "@/components/subscriptions/SavedPaymentMethods";
 import PremiumBillingChoices from "@/components/subscriptions/PremiumBillingChoices";
+import EditorialFeaturing from "@/components/subscriptions/EditorialFeaturing";
 import { trackSaasFunnel } from "@/lib/saasFunnel.mjs";
 
 async function token(){
@@ -83,6 +84,7 @@ export default function Subscriptions(){
     setTabParams(nextParams,{replace:true});
   }
   const basicMonthly=plans.find((plan)=>plan.tier==="basic"&&plan.interval==="monthly");
+  const trialDays=planTrialDays(basicMonthly);
   const basicAnnual=plans.find((plan)=>plan.tier==="basic"&&plan.interval==="annual");
   const native=isNativeBundle();
   const oneTimeActive=oneTimePurchase?.status==="captured"&&
@@ -142,7 +144,9 @@ export default function Subscriptions(){
         if(!active)return;
         setNotice(result.status==="active"
           ?"PayPal verified the recurring payment and IFund recorded it in the subscription ledger."
-          :"PayPal approval is recorded. Access remains pending until a provider-confirmed payment is verified.");
+          :result.status==="trialing"
+          ?"Your Premium trial is active. Your saved payment method is charged $4.99/month when the trial ends — cancel before then to pay nothing."
+          :"PayPal approval is recorded. Access remains pending until PayPal confirms your subscription.");
         await refresh();
       })
       .catch(e=>{if(active)setError(e.message);})
@@ -179,8 +183,8 @@ export default function Subscriptions(){
   return <main className="mx-auto max-w-5xl space-y-7 px-4 py-8 sm:px-8">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div><h1 className="ifund-page-heading font-bold">Plans & subscriptions</h1>
-      <p className="mt-2 text-muted-foreground">Choose $4.99/month, $49.99/year, or pay once for a month of Premium — no setup fee. Every payment is verified before paid access begins.</p>
-      <details className="mt-3 rounded-xl border border-border bg-card p-4 text-sm"><summary className="min-h-11 cursor-pointer font-semibold">24-hour free Premium trial — no card, no setup fee</summary><p className="mt-2 text-muted-foreground">{PREMIUM_TRIAL_COPY}</p></details></div>
+      <p className="mt-2 text-muted-foreground">Premium $4.99/month, $49.99/year, or $4.99 once. Unlimited $9.99/month or $99.99/year. No setup fee. Withdrawal fee: 7% on Free, 3% on Premium, 1% on Unlimited.</p>
+      <details className="mt-3 rounded-xl border border-border bg-card p-4 text-sm"><summary className="min-h-11 cursor-pointer font-semibold">{trialDays?`${trialDays}-day free Premium trial — card saved, no setup fee`:"Premium trial — card saved, no setup fee"}</summary><p className="mt-2 text-muted-foreground">{premiumTrialCopy(trialDays)}</p></details></div>
       <button type="button" disabled={refreshing || busy!==""} onClick={()=>refresh({manual:true}).catch(e=>setError(e.message))}
         className="ifund-interactive inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm font-semibold disabled:opacity-50">
         <RefreshCw size={17} className={refreshing?"animate-spin":""} aria-hidden="true"/>
@@ -188,15 +192,15 @@ export default function Subscriptions(){
       </button>
     </header>
     {adminEntitlement && <section role="status" className="rounded-2xl border border-cyan-400/35 bg-cyan-400/10 p-4 text-sm">
-      <strong>Administrator access · Enterprise tier</strong>
-      <p className="mt-1">Your verified administrator account receives the highest feature tier with no per-account AI generation or agent question quota. Shared provider availability, abuse controls, and permissions still apply. No subscription purchase is required for this access.</p>
+      <strong>Administrator access · Premium-level</strong>
+      <p className="mt-1">Your verified administrator account receives Premium-level features with no per-account AI generation or agent question quota. Shared provider availability, abuse controls, and permissions still apply. No subscription purchase is required for this access.</p>
     </section>}
 
     {native&&<p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm">
       New paid subscriptions are unavailable in the iPhone and Android apps while mobile billing rules are reviewed. Existing status and cancellation remain available.
     </p>}
     {notice&&<p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">{notice}</p>}
-    {status?.status==="past_due"&&<section role="alert" className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm"><strong>Payment needs attention.</strong><p className="mt-1">PayPal could not collect your Premium payment. Your campaigns stay live. Update your payment method in PayPal, then refresh here — Premium resumes after a verified payment. No new setup fee.</p></section>}
+    {status?.status==="past_due"&&<section role="alert" className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm"><strong>Payment needs attention.</strong><p className="mt-1">PayPal could not collect your Premium payment, so Premium has ended. Your campaigns and data stay live on Free. Update your payment method in PayPal and subscribe again when you are ready — no new setup fee.</p></section>}
     {error&&<p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm">{error}</p>}
 
     <div role="tablist" aria-label="Subscription sections" className="flex flex-wrap gap-2">
@@ -245,7 +249,7 @@ export default function Subscriptions(){
     <SavedPaymentMethods />
 
     {!adminEntitlement && <section className="grid gap-4 sm:grid-cols-2">
-      {plans.map(plan=>{
+      {plans.filter(plan=>["basic","unlimited"].includes(plan.tier)).map(plan=>{
         const name=PLAN_NAMES[plan.tier]||plan.tier;
         const available=plan.available===true&&plan.verified===true;
         const canBegin=canStartVerifiedSubscription({plan,status,statusLoad,busy,native});
@@ -258,7 +262,7 @@ export default function Subscriptions(){
           <p className="mt-4 text-3xl font-bold">{verifiedSubscriptionPrice(plan)}<span className="text-sm font-normal text-muted-foreground">/{plan.interval==="annual"?"year":"month"}</span></p>
           {plan.tier==="basic"
             ?<div className="mt-4 flex items-center gap-2 text-sm"><Check className="h-4 w-4"/>Verified Premium payment</div>
-            :<p className="mt-4 text-sm text-muted-foreground">{available?"Verified payment required before access begins.":"Enrollment unavailable — provider verification pending."}</p>}
+            :<div className="mt-4 space-y-1 text-sm"><p>Unlimited AI creations (200/day fair use), inbox included, editorial priority, 1% withdrawal fee.</p><p className="text-muted-foreground">{available?"Verified payment required before access begins.":"Not yet available — enrollment opens once PayPal billing is verified."}</p></div>}
           {plan.tier==="basic"&&plan.interval==="monthly"?
             <PremiumBillingChoices plan={plan} status={status} statusLoad={statusLoad}
               busy={busy} native={native} oneTimeActive={oneTimeActive} initialMode={initialBillingMode} onSubscribe={subscribe}/>:
@@ -267,7 +271,7 @@ export default function Subscriptions(){
             onClick={()=>subscribe(plan)}
             className="mt-5 min-h-11 w-full rounded-xl bg-cyan-600 px-4 py-2 font-semibold text-white disabled:bg-muted disabled:text-muted-foreground">
             {busy===plan.tier+":"+plan.interval?<span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin"/>Opening PayPal…</span>:
-              native?"Unavailable in the mobile app":!available?"Provider verification pending":statusLoad!=="ready"?"Verify account status first":canBegin?"Subscribe with PayPal":"Subscription already pending or active"}
+              native?"Unavailable in the mobile app":!available?(plan.tier==="unlimited"?"Not yet available":"Provider verification pending"):statusLoad!=="ready"?"Verify account status first":canBegin?"Subscribe with PayPal":"Subscription already pending or active"}
           </button>
           </>}
         </article>;
@@ -278,14 +282,16 @@ export default function Subscriptions(){
       aria-labelledby="subscriptions-tab-premium" className="space-y-5">
       <section className="rounded-2xl border border-border bg-card p-5">
         <h2 className="text-lg font-semibold">Premium</h2>
-        <p className="mt-2 text-sm text-muted-foreground">Premium is $4.99 for one month with no automatic renewal, $4.99 every month until you cancel, or $49.99/year until you cancel — no setup fee. Every payment is verified before paid access begins.</p>
-        <details className="mt-3 rounded-xl border border-border p-4 text-sm"><summary className="min-h-11 cursor-pointer font-semibold">24-hour free Premium trial — no card, no setup fee</summary><p className="mt-2 text-muted-foreground">{PREMIUM_TRIAL_COPY}</p></details>
+        <p className="mt-2 text-sm text-muted-foreground">Premium is $4.99 for one month with no automatic renewal, $4.99 every month until you cancel, or $49.99/year until you cancel — no setup fee.{trialDays?` The monthly plan starts with a ${trialDays}-day free trial; your saved payment method is charged when it ends.`:""} Unlimited is $9.99/month or $99.99/year with a 1% withdrawal fee and inbox included.</p>
+        <details className="mt-3 rounded-xl border border-border p-4 text-sm"><summary className="min-h-11 cursor-pointer font-semibold">{trialDays?`${trialDays}-day free Premium trial — card saved, no setup fee`:"Premium trial — card saved, no setup fee"}</summary><p className="mt-2 text-muted-foreground">{premiumTrialCopy(trialDays)}</p></details>
         <h3 className="mt-4 text-sm font-semibold">What Premium includes</h3>
         <ul className="mt-2 space-y-2 text-sm">
           <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/><span><strong>50 AI creations a month</strong> — AI writing, artwork and image improvements share one allowance, renewed with each verified monthly payment; on the annual plan, renewed monthly through your paid year. Unused credits do not roll over.</span></li>
           <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/><span><strong>Unlimited agent questions</strong> — no daily cap while Premium is active.</span></li>
           <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/><span><strong>AI image generation and improvement</strong> in the AI Image Studio, charged against your 50 monthly creations.</span></li>
-          <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/><span><strong>Agent auto-posting</strong> — opt in per connected platform and agent post drafts publish on submit, with no per-post approval. Without Premium, agents still prepare drafts for free and you approve and post each one yourself. Auto-posting activates per platform once that platform is approved and connected; you can turn it off any time, and it pauses if your subscription lapses.</span></li>
+          <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/><span><strong>Agent auto-posting</strong> — opt in per connected platform and agent post drafts publish on submit, with no per-post approval. Without paid Premium, agents still prepare drafts for free and you approve and post each one yourself. Auto-posting activates per platform once that platform is approved and connected; you can turn it off any time, and it stops if Premium ends.</span></li>
+          <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/><span><strong>Editorial featuring</strong> — submit your campaign for IFund editorial picks and featured placement on Discover. Featuring never guarantees donations.</span></li>
+          <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/><span><strong>3% withdrawal fee</strong> — instead of the Free 7%, including during the trial.</span></li>
         </ul>
         <p className="mt-3 text-sm text-muted-foreground">Manual campaign tools — writing, uploading, editing, saving and publishing — remain free for every member.</p>
         {oneTimeActive&&<p role="status" className="mt-3 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-4 text-sm">
@@ -307,6 +313,7 @@ export default function Subscriptions(){
       </article>:<p role="status" className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">Premium checkout is temporarily unavailable — the subscription plans could not be loaded. Please retry.</p>}
       {basicAnnual&&<AnnualPremiumCard plan={basicAnnual} status={status} statusLoad={statusLoad}
         busy={busy} native={native} onSubscribe={subscribe}/>}
+      <EditorialFeaturing/>
       <p className="text-sm"><button type="button" onClick={()=>setTab("plans")} className="font-semibold text-primary underline">View all plans</button></p>
     </div>}
     <p className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4"/>IFund records recurring-payment evidence only after a live PayPal status check. Subscription events are idempotently stored and member-scoped.</p>

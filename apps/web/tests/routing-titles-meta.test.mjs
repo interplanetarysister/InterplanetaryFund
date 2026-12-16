@@ -35,7 +35,7 @@ test("safe legacy redirects are routed in App.jsx to live destinations", () => {
     assert.ok(declared.has(destPath), `${to} destination is a live route`);
   }
   // Content-decision routes are not guessed.
-  for (const absent of ["/volunteer", "/editorial-standards", "/corrections-policy"]) {
+  for (const absent of ["/volunteer", "/editorial-standards", "/corrections", "/ai-use-disclosure", "/community-guidelines", "/corrections-policy"]) {
     assert.ok(!(absent in SAFE_REDIRECTS), `${absent} is not redirected without owner content`);
   }
 });

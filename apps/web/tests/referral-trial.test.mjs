@@ -21,7 +21,7 @@ test("dashboard offers real referral link without claiming premium checkout is l
  assert.match(dashboard,/<ReferralRewards ownerId=\{user\?\.id\} \/>/);
  assert.match(card,/https:\/\/interplanetaryfund\.com\/register\?ref=/);
  assert.match(card,/publishes their first campaign/);
- assert.match(card,/referral hours are saved for launch/);
+ assert.match(card,/unlimited AI creations and agent questions/);
  assert.match(card,/One code per new account/);
  assert.doesNotMatch(card,/startSubscription|BILLING.SUBSCRIPTION|PayPal checkout/);
 });
@@ -38,11 +38,11 @@ test("a passed trial expiry reads as ended, not as current access",()=>{
  assert.equal(trialAccessState(true, "not-a-date"), "inactive");
  const card=read("../src/components/referrals/ReferralRewards.jsx");
  assert.match(card,/trialAccessState\(/);
- assert.match(card,/trialState === "expired"/);
  assert.match(card,/trialState === "active"/);
- assert.match(card,/free 24-hour agent trial ended/);
- assert.match(card,/Refer members to earn more hours, or choose a plan to continue/);
- assert.match(card,/Agent access through/);
+ assert.match(card,/earn unlimited AI days/);
+ assert.match(card,/24 hours of unlimited AI creations and agent questions/);
+ assert.match(card,/No cap — rewards stack/);
+ assert.doesNotMatch(card,/free 24-hour agent trial/);
 });
 test("referral credit is a single provider-independent, published campaign grant",()=>{
  const sql=read("../../../supabase/migrations/20261120194050_ifund_agent_trial_referrals_20261120.sql");

@@ -6,19 +6,44 @@ const ACTIVE_OR_PENDING = new Set(["active","trialing","pending","past_due","app
 // user-facing copy says "Premium", never "Basic".
 export const PLAN_NAMES = Object.freeze({
   basic: "Interplanetary Fund Premium",
+  unlimited: "Interplanetary Fund Unlimited",
   outreach: "AI Outreach Agent",
   professional: "Professional Outreach",
   enterprise: "Enterprise",
   nonprofit: "Nonprofit",
 });
 
-// IFund's own trial offer (not a PayPal plan trial, whose duration is not
-// claimed here): any user, no card, no setup fee. Paid Premium only starts
-// if the user then subscribes and a payment is verified.
-export const PREMIUM_TRIAL_COPY =
-  "Try Premium free for 24 hours — any user, no card and no setup fee. " +
-  "After the trial, subscribe for $4.99/month or $49.99/year if you want " +
-  "to continue. Cancel anytime.";
+// One trial story (owner decision 2026-12-14): Premium trial on the
+// monthly plan, payment method saved at PayPal approval, charged
+// $4.99/month when the trial ends; cancel before then to avoid the charge.
+// No setup fee. A failed charge ends Premium immediately, with no grace;
+// campaigns and data stay on Free. ENROLLMENT SAFETY: the trial length
+// shown to a member always comes from the provider-verified catalog stamp
+// (1 day on the current plan, 14 days once the replacement plan flips) --
+// never promise 14 days before that plan is actually purchasable.
+export function planTrialDays(plan) {
+  const trial = plan?.trial;
+  if (!trial || trial.interval_unit !== "DAY") return null;
+  const days = Number(trial.interval_count) * Number(trial.total_cycles);
+  return Number.isSafeInteger(days) && days >= 1 && days <= 31 ? days : null;
+}
+export function premiumTrialCopy(days) {
+  if (!Number.isSafeInteger(days) || days < 1)
+    return "Premium monthly billing starts when PayPal confirms your " +
+      "subscription. No setup fee. If a charge ever fails, Premium ends " +
+      "right away and your campaigns and data stay on Free.";
+  const length = days === 1 ? "1 day" : days + " days";
+  return "Try Premium free for " + length + " on the monthly plan. Your " +
+    "payment method is saved when you approve at PayPal and charged " +
+    "$4.99/month when the trial ends — cancel before then and you pay " +
+    "nothing. No setup fee. If a charge ever fails, Premium ends right " +
+    "away and your campaigns and data stay on Free.";
+}
+// Target-state copy once the 14-day plan is flipped; surfaces must render
+// premiumTrialCopy(planTrialDays(monthlyPlan)) instead of this constant.
+export const PREMIUM_TRIAL_COPY = premiumTrialCopy(14);
+export const WITHDRAWAL_FEE_COPY = "7% on Free, 3% on Premium, 1% on Unlimited, 1% on Unlimited";
+export const UNLIMITED_FAIR_USE_DAILY_CEILING = 200;
 
 export function canStartVerifiedSubscription({ plan, status, statusLoad, busy, native } = {}) {
   return statusLoad === "ready" &&

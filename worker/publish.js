@@ -43,7 +43,7 @@
 // when expired) and are never returned to the browser, never logged, and
 // never stored anywhere except the existing encrypted vault.
 
-import { response } from './reads.js';
+import { response, executiveServiceHeaders } from './reads.js';
 import { classifyMemberAccess } from './agents/goalKnowledge.js';
 import {
   CANONICAL_SUPABASE_URL,
@@ -357,17 +357,26 @@ async function memberRpc(env, account, rpc, body, fetcher) {
   return { ok: res.ok, status: res.status, data };
 }
 
-// Authoritative paid-subscriber check, reusing the premium gating pattern
-// (worker/agents/goalKnowledge.js): the server-side ifund_story_subscription()
-// RPC read with the member's own JWT, classified by classifyMemberAccess —
-// a paying subscriber is active with level>=1, a verified admin/super-admin
-// is admin_granted, everything else (including any read failure) fails
-// CLOSED to free. A client-supplied tier/subscriber claim is never read.
+// Authoritative paid-subscriber check through the single tier resolver:
+// ifund_resolve_access() read with the member's own JWT. Auto-posting is a
+// paid Premium feature (trial excluded); admin is eligible. Any read
+// failure -- including the resolver not being deployed yet -- fails CLOSED
+// to free, so drafts queue for review instead of posting. A
+// client-supplied tier/subscriber claim is never read.
 async function loadSubscriptionAccess(env, account, fetcher) {
   try {
-    const result = await memberRpc(env, account, 'ifund_story_subscription', {}, fetcher);
-    if (!result.ok) return classifyMemberAccess(null);
-    return classifyMemberAccess(result.data);
+    const result = await memberRpc(env, account, 'ifund_resolve_access', {}, fetcher);
+    if (!result.ok || !result.data || typeof result.data !== 'object')
+      return classifyMemberAccess(null);
+    const access = result.data;
+    return {
+      kind: access.admin_granted === true ? 'admin'
+        : access.features?.auto_post === true ? 'subscriber' : 'free',
+      eligible: access.features?.auto_post === true,
+      tier: typeof access.internal_tier === 'string' ? access.internal_tier : 'free',
+      level: Number.isInteger(access.level) ? access.level : 0,
+      verified: true,
+    };
   } catch {
     return classifyMemberAccess(null);
   }
@@ -576,7 +585,7 @@ async function executePublish(env, account, input, fetcher) {
   });
 }
 
-export async function routePublishRequest(request, env, fetcher = fetch) {
+export async function routePublishRequest(request, env, fetcher = fetch, principal = null) {
   const url = new URL(request.url);
   const path = url.pathname;
 
@@ -645,6 +654,46 @@ export async function routePublishRequest(request, env, fetcher = fetch) {
 
   if (path === '/api/publish/drafts') {
     if (request.method !== 'POST') return response(405, { error: 'Method not allowed.' });
+    // Executive-agent principal (social:draft): queue a review draft for
+    // the credential's subject account via the service-role twin RPC.
+    // Never auto-posts and never publishes externally — the human
+    // go-ahead in the review queue remains the publishing step, whatever
+    // share choice or auto flag the request carries.
+    if (principal?.exec) {
+      if (!publishEnabled(env)) return response(503, { error: 'Posting from iFund is not enabled yet.' });
+      let input;
+      try {
+        input = validateDraftInput(await readJsonBody(request));
+      } catch (e) {
+        return response(400, { error: e.message });
+      }
+      if (input.scheduled_at != null)
+        return response(501, { error: 'Scheduling is not available yet. Nothing was queued or posted for a later time.' });
+      const res = await fetcher(
+        env.SUPABASE_URL + '/rest/v1/rpc/ifund_exec_submit_post_draft', {
+          method: 'POST',
+          signal: AbortSignal.timeout(10000),
+          headers: executiveServiceHeaders(env),
+          body: JSON.stringify({
+            p_owner_id: principal.uid,
+            p_campaign_id: input.campaign_id,
+            p_provider: input.provider,
+            p_text: input.text,
+            p_link: input.link,
+            p_lead_agent: input.lead_agent,
+          }),
+        }).catch(() => null);
+      const data = res ? await res.json().catch(() => null) : null;
+      if (!res?.ok || !Array.isArray(data) || data.length !== 1) {
+        const message = typeof data?.message === 'string' ? data.message : '';
+        if (message.includes('Agent drafting')) return response(409, { error: message });
+        return response(400, { error: message || 'This draft could not be queued for review.' });
+      }
+      return response(200, {
+        ...data[0],
+        auto_post: { attempted: false, status: 'queued_for_review' },
+      });
+    }
     if (!postOriginAllowed(request)) return response(403, { error: 'Origin not allowed.' });
     if (!publishEnabled(env)) return response(503, { error: 'Posting from iFund is not enabled yet.' });
     const account = await activeOAuthAccount(request, env, fetcher);

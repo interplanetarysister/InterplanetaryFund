@@ -104,7 +104,7 @@ test("checkout UI shows processing charges before provider approval", () => {
   assert.match(src, /Cover PayPal fees &amp; handling \(optional\)/);
   assert.match(src, /cover_tip_cents:coverCents/);
   assert.match(src, /data\.fee_cents!==coverCents/);
-  assert.match(src, /7% IFund platform fee is deducted from the organizer/);
+  assert.match(src, /IFund platform fee \(7% Free, 3% Premium, 1% Unlimited\) is deducted from the organizer/);
   assert.match(src, /data\.amount_cents!==gift\+tip\+data\.fee_cents/);
   assert.match(src, /The payment charge changed/);
   assert.doesNotMatch(src, /IFund covers payment processing costs/);

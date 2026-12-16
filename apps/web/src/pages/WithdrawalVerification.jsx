@@ -138,7 +138,7 @@ function WithdrawalBalancePanel({ authUser }) {
       await refresh();
       assertOwnerCurrent();
       pendingRequestKeys.current.delete(requestIdentity);
-      setNotice("Withdrawal reserved for review. The 7% platform fee is calculated server-side; no payout has been sent yet.");
+      setNotice("Withdrawal reserved for review. Your platform fee (7% Free, 3% Premium, 1% Unlimited) is calculated server-side; no payout has been sent yet.");
     }catch(cause){if(ownerIsCurrent())setError(cause.message||"Unable to reserve the withdrawal.");}
     finally{if(ownerIsCurrent())setBusy(false);}
   }
@@ -219,7 +219,7 @@ function WithdrawalBalancePanel({ authUser }) {
         <h3 className="text-lg font-bold">Your withdrawal requests</h3>
         {state.requests.map(row=><div key={row.withdrawal_id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3 text-sm">
           <div><strong className="tabular-nums">{usd(row.gross_cents)}</strong>
-            <p className="text-muted-foreground">7% fee {usd(row.fee_cents)} · estimated net {usd(row.net_cents)}</p>
+            <p className="text-muted-foreground">{row.fee_rate_bps===100?"1% Unlimited":row.fee_rate_bps===300?"3% Premium":"7% Free"} fee {usd(row.fee_cents)} · estimated net {usd(row.net_cents)}</p>
             <p className="text-muted-foreground">Status: {row.request_status.replace(/_/g," ")}</p></div>
           {row.request_status==="under_review"&&<button type="button" disabled={busy}
             onClick={()=>cancel(row.withdrawal_id)} className="min-h-11 rounded-lg border border-border px-4 font-semibold disabled:opacity-40">
@@ -417,6 +417,6 @@ export default function WithdrawalVerification() {
       <Link className="ml-4 underline" to="/login?returnTo=%2Fwithdrawals">Sign in</Link>
     </section>}
     {state.phase === "ready" && payoutIdentity(state.user) && <WithdrawalMfaGate key={state.user.id} authUser={state.user}/>}
-    <p className="text-sm text-muted-foreground">The 7% platform fee is deducted at withdrawal. No payout succeeds without verified funds, account ownership, approved payout details, and the required checks.</p>
+    <p className="text-sm text-muted-foreground">The platform fee — 7% on Free, 3% on Premium, 1% on Unlimited — is deducted at withdrawal. No payout succeeds without verified funds, account ownership, approved payout details, and the required checks.</p>
   </main>;
 }

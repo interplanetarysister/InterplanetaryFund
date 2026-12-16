@@ -20,12 +20,28 @@ import { communicationsRoute } from './agents/communications.js';
 import { handleManagedConnections } from './agents/managedConnections.js';
 import { routePublishRequest } from './publish.js';
 import { routeExecutiveRequest } from './agents/michelle.js';
+import { guardExecutiveToken, routeExecutiveCredentialAdmin } from './executiveCredentials.js';
+import { routeExecutiveExecutor } from './executiveAgentActions.js';
 import { routeStudioRequest, routePublicStudioPage, routeStudioGenerateRequest, routeStudioStatusRequest, routeStudioVersionRequest, routePublicHelpIndex } from './studioRoutes.js';
 
 /** Independent migration API. No Base44 proxy or payment functionality. */
 export default {
   async fetch(request, env = {}) {
     const pathname = new URL(request.url).pathname;
+    // Executive-agent credentials: authorized here, once, against the
+    // route->scope map. Unmapped routes (admin, payout, payment, OAuth,
+    // account, studio, executive) are 403 before any dispatch. Requests
+    // without an executive token take the unchanged member paths below.
+    const executive = await guardExecutiveToken(request, env);
+    if (executive?.response) return executive.response;
+    const principal = executive?.principal || null;
+    if (pathname === '/api/admin/executive-credentials' ||
+        pathname.startsWith('/api/admin/executive-credentials/')) {
+      return routeExecutiveCredentialAdmin(request, env);
+    }
+    if (pathname === '/api/executive-agent/executor') {
+      return routeExecutiveExecutor(request, env, fetch, principal);
+    }
     if (pathname === '/api/payments/email-addon/status' ||
         pathname === '/api/payments/email-addon/start' ||
         pathname === '/api/payments/email-addon/webhook') {
@@ -53,10 +69,10 @@ export default {
     if (pathname === '/api/agents/team/status' || pathname === '/api/agents/team/question') {
       // Prefer the isolated Workers AI service when Cloudflare Pages binds it.
       // The local route remains fail-closed when inference is not configured.
-      if (typeof env.IFUND_AGENT_SERVICE?.fetch === 'function') {
+      if (!principal && typeof env.IFUND_AGENT_SERVICE?.fetch === 'function') {
         return env.IFUND_AGENT_SERVICE.fetch(request);
       }
-      return routeTeamQuestion(request, env);
+      return routeTeamQuestion(request, env, fetch, principal);
     }
     if (pathname.startsWith('/api/agents/strategy/')) {
       // Production Pages binds the isolated Strategy Worker. Direct local
@@ -88,7 +104,7 @@ export default {
         return env.IFUND_CONNECTIONS_AGENT.fetch(request);
       return handleManagedConnections(request, env);
     }
-    if (pathname.startsWith('/api/publish/') || pathname === '/api/publish') return routePublishRequest(request, env);
+    if (pathname.startsWith('/api/publish/') || pathname === '/api/publish') return routePublishRequest(request, env, fetch, principal);
     if (pathname.startsWith('/api/oauth/')) {
       const origin = oauthCorsOrigin(request, env);
       if (request.method === 'OPTIONS' && !origin) return response(403, { error: 'Origin not allowed.' });
@@ -104,7 +120,7 @@ export default {
       return new Response(result.body, { status: result.status, headers });
     }
     if (pathname === '/api/public/help/index') return routePublicHelpIndex(request, env);
-    if (pathname === '/api/ai/images/generate') return env.IFUND_IMAGE_STUDIO?.fetch ? env.IFUND_IMAGE_STUDIO.fetch(request) : routeImageStudio(request, env);
+    if (pathname === '/api/ai/images/generate') return (!principal && env.IFUND_IMAGE_STUDIO?.fetch) ? env.IFUND_IMAGE_STUDIO.fetch(request) : routeImageStudio(request, env, fetch, principal);
     if (pathname === '/api/ai/images/improve') return env.IFUND_IMAGE_STUDIO?.fetch ? env.IFUND_IMAGE_STUDIO.fetch(request) : routeImageImprove(request, env);
     if (pathname === '/api/ai/videos/status' || pathname === '/api/ai/videos/generate' || pathname.startsWith('/api/ai/videos/jobs/') || pathname.startsWith('/api/ai/videos/concierge/')) return routeVideoGeneration(request, env);
     if (pathname === '/api/ai/audio/status' || pathname === '/api/ai/audio/clips' || pathname === '/api/ai/audio/narrate' || pathname.startsWith('/api/ai/audio/clips/') || /^\/api\/ai\/videos\/[0-9a-f-]{36}\/soundtrack$/i.test(pathname)) return routeAudioClips(request, env);
@@ -123,10 +139,10 @@ export default {
         pathname === '/api/campaigns/public' ||
         pathname === '/api/campaigns/mine' ||
         /^\/api\/campaigns\/[a-f0-9-]+\/draft$/i.test(pathname)) {
-      return routeReadRequest(request, env);
+      return routeReadRequest(request, env, fetch, principal);
     }
     if (request.method === 'GET' && /^\/api\/campaigns\/[^/]+$/.test(pathname)) {
-      return routeReadRequest(request, env);
+      return routeReadRequest(request, env, fetch, principal);
     }
     if (pathname === '/api/account/me' ||
         pathname === '/api/account/profile' ||
@@ -135,10 +151,10 @@ export default {
     }
     if (pathname === '/api/community/posts' ||
         /^\/api\/community\/posts\/[^/]+$/.test(pathname)) {
-      return routeCommunityWrite(request, env);
+      return routeCommunityWrite(request, env, fetch, principal);
     }
     if (pathname === '/api/campaigns' || /^\/api\/campaigns\/[^/]+$/.test(pathname)) {
-      return routeCampaignWrite(request, env);
+      return routeCampaignWrite(request, env, fetch, principal);
     }
     return response(404, { error: 'Not found.' });
   },

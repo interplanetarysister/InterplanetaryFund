@@ -7,6 +7,7 @@ import { safeNoticeDestination } from "@/lib/notifications";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { moderationQueue } from "@/lib/socialCommunity";
+import { readMemberMailAccess, loadMemberMail, setMemberMailRead, composeMemberMail } from "@/lib/memberMail.mjs";
 
 function localDestination(value) {
   const safe = safeNoticeDestination(value);
@@ -33,6 +34,50 @@ export default function Inbox() {
   const [businessMailStatus, setBusinessMailStatus] = useState("loading");
   const [businessMailError, setBusinessMailError] = useState("");
   const [businessMailBusy, setBusinessMailBusy] = useState("");
+  const [memberMail, setMemberMail] = useState(null);
+  const [memberMailStatus, setMemberMailStatus] = useState("loading");
+  const [memberMailError, setMemberMailError] = useState("");
+  const [compose, setCompose] = useState({ to: "", subject: "", body: "", inReplyTo: null });
+  const [composeBusy, setComposeBusy] = useState(false);
+  const [composeNotice, setComposeNotice] = useState("");
+
+  const loadMemberMailbox = useCallback(async () => {
+    try {
+      const access = await readMemberMailAccess(authClient());
+      if (!access.allowed) { setMemberMail(null); setMemberMailStatus("not-active"); return; }
+      setMemberMail(await loadMemberMail(authClient()));
+      setMemberMailStatus("ready");
+    } catch {
+      setMemberMail(null); setMemberMailStatus("unavailable");
+    }
+  }, []);
+  useEffect(() => { void loadMemberMailbox(); }, [loadMemberMailbox]);
+
+  async function toggleMemberMailRead(message) {
+    setMemberMailError("");
+    try {
+      await setMemberMailRead(authClient(), message.id, !message.is_read);
+      setMemberMail(current => current && { ...current,
+        messages: current.messages.map(m => m.id === message.id ? { ...m, is_read: !m.is_read } : m) });
+    } catch (err) { setMemberMailError(err?.message || "Could not update this message."); }
+  }
+
+  async function submitCompose(event) {
+    event.preventDefault();
+    if (composeBusy) return;
+    setComposeBusy(true); setMemberMailError(""); setComposeNotice("");
+    try {
+      const queued = await composeMemberMail(authClient(), {
+        ...compose, idempotencyKey: crypto.randomUUID(),
+      });
+      setComposeNotice(queued.status === "sent"
+        ? "Message sent."
+        : "Message queued. Sending opens once outbound mail is verified — it has not been sent yet.");
+      setCompose({ to: "", subject: "", body: "", inReplyTo: null });
+      await loadMemberMailbox();
+    } catch (err) { setMemberMailError(err?.message || "Your message could not be queued."); }
+    finally { setComposeBusy(false); }
+  }
 
   const loadBusinessMail = useCallback(async () => {
     setBusinessMailStatus("loading");
@@ -180,6 +225,68 @@ export default function Inbox() {
           </article>
         ))}
       </section>}
+      <section aria-label="Your IFund mailbox" className="space-y-3 rounded-2xl border border-cyan-700/30 bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-semibold">Your @interplanetaryfund.com mailbox</h2>
+            <p className="text-xs text-muted-foreground">Included with Unlimited, or +$1/month with Premium. Read and reply here.</p>
+          </div>
+          <button type="button" className="min-h-10 rounded-xl border border-border px-3 text-sm"
+            onClick={loadMemberMailbox} disabled={memberMailStatus === "loading"}>Refresh mailbox</button>
+        </div>
+        {memberMailError && <p role="alert" className="text-sm text-red-700">{memberMailError}</p>}
+        {composeNotice && <p role="status" className="text-sm text-emerald-700">{composeNotice}</p>}
+        {memberMailStatus === "loading" && <p role="status" className="text-sm text-muted-foreground">Checking your mailbox…</p>}
+        {memberMailStatus === "unavailable" && <p className="text-sm text-muted-foreground">Mailbox status could not be verified right now.</p>}
+        {memberMailStatus === "not-active" && <p className="text-sm text-muted-foreground">No active mailbox on this account yet. <Link className="font-semibold text-cyan-600 underline" to="/subscriptions">See Premium email and Unlimited</Link> — an address activates only after payment (where required) and routing are verified.</p>}
+        {memberMailStatus === "ready" && memberMail && <>
+          <p className="text-sm">Address: <strong>{memberMail.address}</strong></p>
+          {!memberMail.messages.length && <p className="text-sm text-muted-foreground">No mail received yet.</p>}
+          {memberMail.messages.map(message => (
+            <article key={message.id} className="space-y-2 rounded-xl border border-border bg-background p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="break-all text-sm font-semibold">From: {message.sender_address}</p>
+                  <p className="text-xs text-muted-foreground">{message.received_at ? new Date(message.received_at).toLocaleString() : "Date unavailable"}{message.is_read ? "" : " · unread"}</p>
+                </div>
+                <div className="flex gap-2">
+                  <button type="button" className="min-h-9 rounded-lg border border-border px-3 text-xs"
+                    onClick={() => toggleMemberMailRead(message)}>{message.is_read ? "Mark unread" : "Mark read"}</button>
+                  <button type="button" className="min-h-9 rounded-lg border border-border px-3 text-xs"
+                    onClick={() => setCompose({ to: message.sender_address || "", subject: "", body: "", inReplyTo: message.id })}>Reply</button>
+                </div>
+              </div>
+              <p className="whitespace-pre-wrap break-words text-sm">{message.content || "(No text body)"}</p>
+            </article>
+          ))}
+          {memberMail.outbox.length > 0 && <div className="space-y-2">
+            <h3 className="text-sm font-semibold">Outbox</h3>
+            {memberMail.outbox.map(message => (
+              <p key={message.id} className="break-words rounded-xl border border-border bg-background p-3 text-sm">
+                To {message.to_address} — {message.subject || "(No subject)"} · <span className="capitalize">{message.status}</span>
+                {message.status === "queued" && <span className="text-muted-foreground"> (not sent yet — outbound mail is being verified)</span>}
+              </p>
+            ))}
+          </div>}
+          <form onSubmit={submitCompose} className="space-y-2" aria-label="Compose mail">
+            <h3 className="text-sm font-semibold">{compose.inReplyTo ? "Reply" : "Compose"}</h3>
+            <input required type="email" value={compose.to} aria-label="Recipient"
+              onChange={e => setCompose(c => ({ ...c, to: e.target.value }))}
+              placeholder="Recipient email" className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" />
+            <input value={compose.subject} aria-label="Subject" maxLength={240}
+              onChange={e => setCompose(c => ({ ...c, subject: e.target.value }))}
+              placeholder="Subject" className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" />
+            <textarea required value={compose.body} aria-label="Message" maxLength={12000} rows={5}
+              onChange={e => setCompose(c => ({ ...c, body: e.target.value }))}
+              placeholder="Write your message…" className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" />
+            <button type="submit" disabled={composeBusy}
+              className="min-h-11 rounded-xl bg-cyan-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              {composeBusy ? "Queueing…" : "Queue message"}
+            </button>
+            <p className="text-xs text-muted-foreground">Messages queue safely and send once outbound mail is verified. A queued message has not been sent.</p>
+          </form>
+        </>}
+      </section>
       <p className="text-sm text-muted-foreground">To talk to an IFund agent, open <Link to="/messaging" className="font-semibold text-cyan-600 underline">Messaging</Link>. Mail does not show private agent conversations.</p>
       <section className="flex flex-wrap gap-2" aria-label="Mail filters">
         {["open", "done", "all"].map(value => (

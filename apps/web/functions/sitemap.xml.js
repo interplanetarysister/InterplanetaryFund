@@ -12,6 +12,8 @@ const STATIC_PATHS = [
   "/terms", "/privacy", "/health-privacy", "/templates", "/events",
   "/download", "/fundraising-partners", "/plans",
   "/legal", "/faq", "/volunteer",
+  "/community-guidelines", "/editorial-standards", "/corrections",
+  "/ai-use-disclosure",
 ];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const xmlEscape = (v) => String(v).replace(/[&<>"']/g, (c) => ({

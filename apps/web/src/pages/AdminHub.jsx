@@ -14,6 +14,7 @@ import AdminStudio from "./AdminStudio";
 import AdminHelpEditor from "./AdminHelpEditor";
 import AdminSponsorInquiries from "./AdminSponsorInquiries";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
+import { EditorialFeaturingAdmin } from "@/components/subscriptions/EditorialFeaturing";
 
 // /admin is a functional navigation hub, not an elevated data endpoint.
 // Actual route guards and backend RLS remain authoritative for every tool.
@@ -143,6 +144,7 @@ export default function AdminHub() {
           </CollapsibleSection>
           {elevated === "loading" && <p role="status" className="text-sm text-muted-foreground">Checking additional administrator tools…</p>}
           {elevated === "unavailable" && <p role="status" className="text-sm text-muted-foreground">Additional administrator privileges could not be verified. Restricted tools are hidden.</p>}
+          <EditorialFeaturingAdmin />
         </div>
       )}
 

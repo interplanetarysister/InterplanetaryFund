@@ -46,18 +46,17 @@ test("public standalone pages are in both sitemaps; member page is not", () => {
   assert.ok(!xml.includes("/support/new") && !fn.includes("/support/new"));
 });
 
-test("pure aliases keep redirects; policy pages without copy stay unbuilt", () => {
+test("pure aliases keep redirects; policy pages are standalone since 2026-12-14", () => {
   for (const [from, to] of Object.entries({
     "/pricing": "/plans", "/partners": "/fundraising-partners",
     "/impact": "/planetary-impact", "/signup": "/register",
     "/messages": "/messaging", "/donations": "/finances#giving-receipts",
     "/billing": "/subscriptions", "/stories": "/social?tab=stories",
-    "/community-guidelines": "/community",
   })) assert.equal(SAFE_REDIRECTS[from], to, from);
-  for (const absent of ["/editorial-standards", "/corrections", "/ai-use-disclosure"]) {
-    assert.ok(!(absent in SAFE_REDIRECTS), absent);
-    assert.ok(!app.includes(`path="${absent}"`), absent + " needs owner copy first");
-    assert.equal(isKnownSpaPath(absent), false, absent);
+  for (const route of ["/community-guidelines", "/editorial-standards", "/corrections", "/ai-use-disclosure"]) {
+    assert.ok(!(route in SAFE_REDIRECTS), route + " is a standalone policy page, not a redirect");
+    assert.ok(app.includes(`path="${route}"`), route);
+    assert.equal(isKnownSpaPath(route), true, route);
   }
 });
 

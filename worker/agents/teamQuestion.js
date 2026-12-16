@@ -156,7 +156,7 @@ export function validateTeamAnswer(raw,selected,{storyExempt=false,question="",h
   return {agent:selected,agent_name:SPECIALISTS[selected],answer:redactTeamCredentials(bounded.text).slice(0,MAX_TEAM_ANSWER_CHARS),type:"advisory",actions_performed:false};
 }
 
-export async function routeTeamQuestion(request, env, fetcher=fetch) {
+export async function routeTeamQuestion(request, env, fetcher=fetch, principal=null) {
   const path = new URL(request.url).pathname;
   if (path === "/api/agents/team/practice" || path === "/api/agents/team/research")
     return routeAgentPracticeTask(request,env,fetcher);
@@ -174,6 +174,25 @@ export async function routeTeamQuestion(request, env, fetcher=fetch) {
   if (env.IFUND_TEAM_QUESTIONS_ENABLED !== "enabled" ||
       !isTextLlmAvailable(env))
     return noStore(503,{error:"Direct agent questions are not enabled on this deployment yet."});
+  // Executive-agent principal (agent:chat): advisory chat only. No member
+  // quota, team-context, or executor side effects — actions go through
+  // the scoped campaign/social endpoints or the executor endpoint, each
+  // with its own scope, rate limit, and audit row.
+  if (principal?.exec) {
+    try {
+      const input=validateTeamQuestion(await readJsonBody(request,8000));
+      const messages=isFrontDeskAgent(input.selected)
+        ? reachMessages({question:input.question})
+        : teamQuestionMessages({question:input.question,selected:input.selected,recommendation:input.recommendation});
+      const storyExempt=isStoryGenerationRequest(input.question,input.selected);
+      const result=await runTextModel(env,MODEL,{messages,max_tokens:storyExempt?1100:450,temperature:0.6},{route:"teamQuestion"});
+      const answer=validateTeamAnswer(result,input.selected,{storyExempt,question:input.question});
+      return noStore(200,{...answer,request_id:input.requestId,executive_agent:principal.agentHandle});
+    } catch (error) {
+      if (error instanceof BodyError) return noStore(error.status,{error:error.message});
+      return noStore(error?.status || 503,{error:error?.status ? error.message : "The agent team is temporarily unavailable."});
+    }
+  }
   let api = null;
   let quotaReservation = null;
   let quotaCompleted = false;

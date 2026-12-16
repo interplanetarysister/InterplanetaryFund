@@ -1,5 +1,6 @@
 import { readJsonBody, BodyError } from './bodyLimit.js';
 import { authenticatedUser, migrationReady, response } from './reads.js';
+import { executiveServiceHeaders } from './executiveCredentials.js';
 
 // Only campaign content may be written. Never accept ownership, balances,
 // provider receipts, withdrawal metadata or other privileged fields.
@@ -136,10 +137,16 @@ function validatePayload(raw, isCreate) {
       !data.goal_amount || data.goal_amount <= 0)) return null;
   return data;
 }
-function apiHeaders(env, jwt) {
+function apiHeaders(env, account) {
+  // Executive-agent principal: service-role transport, but ownership is
+  // forced to the credential's subject account below and the same field
+  // allowlist applies. Member path keeps the user's own JWT + RLS.
+  if (account.exec) return executiveServiceHeaders(env, {
+    Prefer: 'return=representation',
+  });
   return {
     apikey: env.SUPABASE_PUBLISHABLE_KEY,
-    Authorization: 'Bearer ' + jwt,
+    Authorization: 'Bearer ' + account.jwt,
     Accept: 'application/json',
     'Content-Type': 'application/json',
     Prefer: 'return=representation',
@@ -147,7 +154,7 @@ function apiHeaders(env, jwt) {
 }
 
 /** Write as verified user through Supabase RLS; never use service_role. */
-export async function routeCampaignWrite(request, env, fetcher = fetch) {
+export async function routeCampaignWrite(request, env, fetcher = fetch, principal = null) {
   if (!['POST', 'PATCH', 'DELETE'].includes(request.method))
     return response(405, { error: 'Method not allowed.' });
   if (!migrationReady(env))
@@ -166,13 +173,18 @@ export async function routeCampaignWrite(request, env, fetcher = fetch) {
   if (request.method !== 'DELETE' && Number(request.headers.get('content-length')) > MAX_BYTES)
     return response(413, { error: 'Request too large.' });
   try {
-    const account = await authenticatedUser(request, env, fetcher);
+    const account = principal || await authenticatedUser(request, env, fetcher);
     if (!account) return response(401, { error: 'Sign in to save a campaign.' });
+    // Executive credentials draft only: no deletion, and no publish
+    // transition — going live stays a human go-ahead.
+    if (account.exec && request.method === 'DELETE') return response(403, { error: 'Executive credentials cannot delete campaigns.' });
     const deleting = request.method === 'DELETE';
     let campaign;
     if (!deleting) {
       const body = await readJsonBody(request, MAX_BYTES);
       campaign = validatePayload(body, create);
+      if (account.exec && campaign?.status === 'active')
+        return response(403, { error: 'Executive credentials save drafts only; publishing needs a human go-ahead.' });
       if (!campaign)
         return response(422, { error: 'Invalid or incomplete campaign fields.' });
       if (create) campaign.owner_id = account.uid;
@@ -181,13 +193,15 @@ export async function routeCampaignWrite(request, env, fetcher = fetch) {
     if (updateMatch) {
       query.set('id', 'eq.' + updateMatch[1]);
       query.set('owner_id', 'eq.' + account.uid);
+      // Executive credentials edit drafts only, never a live campaign.
+      if (account.exec && !deleting) query.set('status', 'eq.draft');
       // Deletion is restricted to empty/draft records; published campaigns
       // can have donors and must enter a separate audited archive workflow.
       if (deleting) query.set('status', 'eq.draft');
     }
     const upstream = await fetcher(env.SUPABASE_URL + '/rest/v1/ifund_campaigns?' + query, {
       method: create ? 'POST' : deleting ? 'DELETE' : 'PATCH',
-      headers: apiHeaders(env, account.jwt),
+      headers: apiHeaders(env, account),
       ...(deleting ? {} : { body: JSON.stringify(campaign) }),
     });
     if (!upstream.ok) return response(503, { error: 'Campaign save unavailable.' });
