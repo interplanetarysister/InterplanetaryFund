@@ -114,20 +114,20 @@ export default function AIPermissionPreferences() {
           <input type="checkbox" role="switch" aria-label="AI Assistance" disabled={phase === "saving"}
             checked={enabled} onChange={event => {setEnabled(event.target.checked); setMessage("");setError("");}}
             className="peer sr-only"/>
-          <span aria-hidden="true" className="relative h-9 w-16 rounded-full border-2 border-border bg-muted transition-colors peer-checked:border-cyan-500 peer-checked:bg-cyan-500 peer-focus-visible:outline peer-focus-visible:outline-4 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-cyan-400 peer-disabled:opacity-50">
+          <span aria-hidden="true" className="relative h-9 w-16 rounded-full border-2 border-border bg-muted transition-colors peer-checked:border-cyan-500 peer-checked:bg-cyan-500 peer-focus-visible:outline peer-focus-visible:outline-4 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-cyan-700 dark:peer-focus-visible:outline-cyan-300 peer-disabled:opacity-50">
             <span className={"absolute left-1 top-1 h-6 w-6 rounded-full bg-white shadow transition-transform " + (enabled ? "translate-x-7" : "")}/>
           </span>
         </span>
       </label>
-      <details className="rounded-xl border border-border p-4 text-sm">
-        <summary className="cursor-pointer font-medium">What does this include?</summary>
+      <details className="ifund-stage-card rounded-xl border border-border p-4 text-sm">
+        <summary className="font-semibold">What does this include?</summary>
         <p className="mt-3 text-muted-foreground">When on, NEXUS and every specialist on your team (writing, strategy, finance checks, outreach, growth, connections) can help under this single permission — you never grant access agent by agent. Some tools may need a qualifying plan.</p>
         <p className="mt-2 text-muted-foreground">Inside the team each specialist only gets the tools its job needs. This permission does not automatically post to other websites, send messages, access connected accounts, spend money, or withdraw funds — those always stop for your go-ahead.</p>
         <p className="mt-2 text-muted-foreground">Turn it off whenever you choose. This does not remove content you already saved or disconnect outside accounts.</p>
       </details>
-      {dirty && <p className="text-sm text-amber-600 dark:text-amber-300">Change not saved yet.</p>}
+      {dirty && <p className="text-sm text-amber-700 dark:text-amber-300">Change not saved yet.</p>}
       <button type="submit" disabled={phase === "saving"} className="min-h-12 rounded-xl bg-primary px-6 py-3 font-semibold text-primary-foreground disabled:opacity-60">{phase === "saving" ? "Saving…" : "Save AI setting"}</button>
-      {message && <p role="status" className="text-sm text-emerald-600 dark:text-emerald-300">{message}</p>}
+      {message && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{message}</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     </form>}
   </section>;

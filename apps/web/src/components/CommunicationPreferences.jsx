@@ -79,7 +79,7 @@ export default function CommunicationPreferences() {
   return (
     <section
       aria-label="Supporter update preferences"
-      className="space-y-3 rounded-xl border p-5"
+      className="space-y-3 rounded-xl border border-border bg-card p-5"
     >
       <h2 className="text-xl font-semibold">Supporter updates</h2>
       <p className="text-sm text-muted-foreground">

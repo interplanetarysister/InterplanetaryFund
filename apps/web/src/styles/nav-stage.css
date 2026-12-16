@@ -180,7 +180,7 @@
 }
 .ifund-stage-card[open] > summary::after { transform: rotate(180deg); }
 .ifund-stage-card > summary:focus-visible {
-  outline: 3px solid #67e8f9;
+  outline: 3px solid #0e7490;
   outline-offset: 2px;
   border-radius: .5rem;
 }
@@ -195,6 +195,8 @@
   .ifund-stage-card, .ifund-stage-card > summary::after { transition: none; }
   .ifund-stage-card:hover, .ifund-stage-card > summary:active { transform: none; }
 }
+
+.dark .ifund-stage-card > summary:focus-visible { outline-color: #67e8f9; }
 
 /* UX Slice 4b: money-page folded cards — summary is the tap target. */
 .ifund-stage-card > summary {

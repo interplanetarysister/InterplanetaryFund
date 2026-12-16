@@ -60,7 +60,7 @@ test("existing sections still render with their buttons and components", () => {
   // pairs, aria-pressed, min-h-11 touch target.
   assert.match(hub, /role="group" aria-label="Permission categories"/);
   assert.match(hub, /aria-pressed=\{open===id\}/);
-  assert.match(hub, /min-h-11 rounded-xl border px-4 font-semibold/);
+  assert.match(hub, /ifund-stage-\$\{index\+1\} ifund-stage-outline ifund-interactive min-h-11 rounded-xl px-4 font-semibold/); // numbered+color-coded, Slice 4d
 });
 
 test("default section is unchanged and unknown sections fall back to it", () => {

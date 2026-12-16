@@ -50,7 +50,7 @@ test("Messaging is the single NEXUS chat with separate guarded operations room",
 test("Messaging actions use readable IFund wording and touch-sized links",()=>{
  const page=read("apps/web/src/pages/Messaging.jsx");
  assert.match(page,/Chat with NEXUS, your single IFund agent/);
- assert.match(page,/inline-flex min-h-11 items-center font-semibold text-cyan-800 underline/);
+ assert.match(page,/inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline/);
  assert.match(page,/text-sm text-muted-foreground/);
  assert.doesNotMatch(page,/Choose an agent/);
 });
