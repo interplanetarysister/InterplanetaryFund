@@ -8,7 +8,7 @@ import { groupMemberAgentHistory } from "../src/lib/memberAgentHistory.mjs";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
-test("every listed chat agent is reachable as itself in every chat surface", () => {
+test("single NEXUS chat with the specialist roster visible as the team behind it", () => {
   assert.deepEqual([...CHAT_AGENT_IDS], [
     "nexus", "reach", "story", "polaris", "orbit",
     "echo", "pulse", "forge", "link", "discover",
@@ -19,20 +19,23 @@ test("every listed chat agent is reachable as itself in every chat surface", () 
     assert.equal(messagingHref(id), `/messaging?agent=${id}`);
     assert.ok(TRAINING_ROLES[id]?.skill, `${id} needs a training role`);
   }
-  // REACH history threads group under REACH, not a backend specialist.
+  // History is the single NEXUS thread; attribution stays on the item.
   const grouped = groupMemberAgentHistory([{
     agent_id: "reach", speaker: "agent", content: "Hello",
     event_key: "11111111-1111-4111-8111-111111111111",
   }]);
-  assert.equal(grouped.reach?.length, 1);
+  assert.equal(grouped.nexus?.length, 1);
+  assert.equal(grouped.nexus[0].agent, "reach");
 
   const panel = read("../src/components/agents/AgentSidePanel.jsx");
-  assert.match(panel, /const choices = CHAT_AGENT_IDS/);
-  assert.doesNotMatch(panel, /frontAgentForSpecialist/);
+  assert.match(panel, /const identity = "nexus"/);
+  assert.doesNotMatch(panel, /Switch agent/);
   const messaging = read("../src/pages/Messaging.jsx");
-  assert.match(messaging, /const AGENT_ORDER = CHAT_AGENT_IDS/);
+  assert.match(messaging, /agent="nexus"/);
+  assert.doesNotMatch(messaging, /Choose an agent/);
   const board = read("../src/pages/AgentsTeam.jsx");
-  assert.match(board, /CHAT_AGENT_IDS\.map\(id=><option/);
+  assert.doesNotMatch(board, /Who should answer/);
+  assert.match(board, /Your team behind NEXUS/);
 });
 
 test("live state is honest: live only when configured and named", () => {

@@ -12,21 +12,21 @@ test("agent source comments do not claim the obsolete seven-identity team", () =
   assert.doesNotMatch(board, /seven[- ](?:agent|specialist)/i);
   assert.doesNotMatch(layout, /seven[- ](?:agent|specialist)/i);
   assert.match(identities, /nexus:[\s\S]*discover:/);
-  assert.match(board, /registered specialist identity answers directly/);
+  assert.match(board, /specialists are the functioning team behind NEXUS/);
 });
 
-test("visible agent copy describes advisory questions, not persistent chat", () => {
+test("visible agent copy describes the single NEXUS chat and its team", () => {
   const board = read("../src/pages/AgentsTeam.jsx");
   const panel = read("../src/components/agents/AgentSidePanel.jsx");
 
-  assert.match(board, /Pick a specialist; ask anywhere\./); // B15 shortened lede
-  assert.match(board, /Every answer is advisory; external actions always require separate authorization\./);
+  assert.match(board, /one chat with NEXUS, a whole specialist team behind it/);
+  assert.match(board, /publishing, sending, submissions and money always stop for your go-ahead/);
+  assert.doesNotMatch(board, /Pick a specialist|Who should answer/);
   assert.doesNotMatch(board, /open a conversation that stays visible/);
   assert.doesNotMatch(board, /chat in a side panel/);
 
-  assert.match(panel, /aria-label="Agent advisory panel"/);
-  assert.match(panel, /this advisory panel stays open/);
-  assert.match(panel, /aria-label=\{"Ask " \+ AGENT_IDENTITIES\[id\]\.name\}/);
-  assert.doesNotMatch(panel, /aria-label="Agent conversation"/);
+  assert.match(panel, /aria-label="Chat with NEXUS"/);
+  assert.match(panel, /specialist team works behind NEXUS/);
+  assert.doesNotMatch(panel, /Switch agent/);
   assert.doesNotMatch(panel, /Talk to " \+/);
 });

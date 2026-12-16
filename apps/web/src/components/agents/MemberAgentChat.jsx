@@ -13,6 +13,7 @@ import AgentActionReceiptCard from "@/components/agents/AgentActionReceiptCard";
 import GoalKnowledgeCard from "@/components/agents/GoalKnowledgeCard";
 import { AGENT_IDENTITIES, AgentIdentityIcon } from "@/components/agents/AgentIdentityIcon";
 import { agentLiveState, fetchAgentServiceStatus, AGENT_LIVE_LABELS } from "@/lib/agentRoster.mjs";
+import AgentTeamRoster from "@/components/agents/AgentTeamRoster";
 import { useChatScroll } from "@/hooks/useChatScroll";
 import ChatNewMessagePill from "@/components/chat/ChatNewMessagePill";
 
@@ -33,7 +34,10 @@ export default function MemberAgentChat({ user, agent }) {
   const ownerGuard = useRef(ownerId);
   ownerGuard.current = ownerId;
 
-  const selected = Object.hasOwn(AGENT_IDENTITIES, agent) ? agent : "nexus";
+  // Single-agent chat (owner directive 2026-12-15): NEXUS is the chat,
+  // whatever legacy ?agent= link brought the member here. Specialists
+  // work behind NEXUS and are named in receipts, never selected.
+  const selected = "nexus";
   const [serviceStatus,setServiceStatus]=useState(undefined);
   useEffect(()=>{const c=new AbortController();
     fetchAgentServiceStatus(fetch,c.signal).then(s=>{if(!c.signal.aborted)setServiceStatus(s);});
@@ -179,12 +183,13 @@ export default function MemberAgentChat({ user, agent }) {
     <header className="flex items-center gap-3">
       <AgentIdentityIcon identity={selected} size={44}/>
       <div className="min-w-0">
-        <h2 className="text-xl font-semibold">Chat with {AGENT_IDENTITIES[selected].name}</h2>
-        <p className="text-sm text-muted-foreground">Personal AI guidance and analysis · available to free and subscribed members</p>
+        <h2 className="text-xl font-semibold">Chat with NEXUS</h2>
+        <p className="text-sm text-muted-foreground">One chat for your whole IFund team · available to free and subscribed members</p>
         <p role="status" className="text-xs text-muted-foreground">{serviceStatus===undefined?"Checking agent connection…":AGENT_LIVE_LABELS[liveState]}</p>
       </div>
     </header>
 
+    <AgentTeamRoster/>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-xs text-muted-foreground">Your recent saved exchanges load from your private iFund team history.</p>
       <button type="button" disabled={busy || historyState.status==="loading"}
@@ -198,12 +203,12 @@ export default function MemberAgentChat({ user, agent }) {
     </p>}
 
     <div className="relative">
-    <div ref={chat.scrollRef} {...chat.scrollProps} role="log" aria-label="Your conversation with the selected agent"
+    <div ref={chat.scrollRef} {...chat.scrollProps} role="log" aria-label="Your conversation with NEXUS"
       aria-live="polite" className="max-h-[32rem] min-h-56 space-y-3 overflow-y-auto rounded-xl border border-border bg-background/70 p-4">
       {messages.length===0&&<div className="space-y-2 py-6 text-center text-muted-foreground">
         <Sparkles className="mx-auto size-7 text-cyan-500"/>
         <p className="font-semibold">Ask a question or request an analysis.</p>
-        <p className="text-sm">Describe your goal, campaign, challenge, or idea. {AGENT_IDENTITIES[selected].name} can help you think it through.</p>
+        <p className="text-sm">Describe your goal, campaign, challenge, or idea — or ask for finished work, like “draft my story and save it”. NEXUS brings in the right specialist and returns the result here.</p>
       </div>}
       {messages.map(message => <article key={message.id}
         className={"max-w-full space-y-2 rounded-xl p-3 text-sm "+
@@ -218,7 +223,7 @@ export default function MemberAgentChat({ user, agent }) {
         {message.kind==="answer"&&<GoalKnowledgeCard goalKnowledge={message.goalKnowledge}/>}
         {message.kind==="answer"&&<AgentActionReceiptCard action={message.action}/>}
       </article>)}
-      {busy&&<p role="status" className="text-sm text-muted-foreground">Your agent is preparing a response…</p>}
+      {busy&&<p role="status" className="text-sm text-muted-foreground">NEXUS and your team are working on it…</p>}
     </div>
     <ChatNewMessagePill show={chat.showNew} onClick={chat.jumpToBottom}/>
     </div>
@@ -230,14 +235,14 @@ export default function MemberAgentChat({ user, agent }) {
         onClick={() => setConsentRevision(value => value+1)}>Retry permission check</button>
     </div>}
     {permission.status==="ready"&&!permission.allowed&&<div className="space-y-3">
-      <p role="status" className="text-sm">Enable AI Assistance to use private agent chat and analysis. A subscription is not required.</p>
+      <p role="status" className="text-sm">Enable AI Assistance to chat with NEXUS. One permission covers NEXUS and the whole specialist team — a subscription is not required.</p>
       <AIPermissionPreferences/>
     </div>}
     {error&&<p role="alert" className="rounded-xl border border-red-500/40 p-3 text-sm text-red-600 dark:text-red-300">{error}</p>}
 
     <form onSubmit={event=>submit(event,false)} className="space-y-3">
       <label htmlFor="ifund-member-agent-message" className="block text-sm font-semibold">
-        Your message to {AGENT_IDENTITIES[selected].name}
+        Your message to NEXUS
       </label>
       <textarea id="ifund-member-agent-message" rows={4} required maxLength={MAX_MESSAGE_LENGTH}
         value={draft} onChange={event => setDrafts(previous => ({...previous,[selected]:event.target.value}))}
@@ -247,11 +252,11 @@ export default function MemberAgentChat({ user, agent }) {
             if (draft.trim() && permission.allowed && !busy) void submit(null,false);
           }
         }}
-        placeholder="Ask a question, describe your goal, or request help with your campaign…"
+        placeholder="Ask anything, or request finished work — “draft my story and save it”, “check my budget”, “prepare a thank-you email”…"
         className="w-full resize-y rounded-xl border border-input bg-background p-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-describedby="ifund-member-ai-help"/>
       <p id="ifund-member-ai-help" className="text-xs text-muted-foreground">
-        Enter to send · Shift+Enter for a new line · Private advisory answers, not automatic actions.
+        Enter to send · Shift+Enter for a new line · Drafts and saves happen here with a receipt; publishing, sending and money always stop for your go-ahead.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={!permission.allowed || busy || liveState==="unavailable" || !draft.trim()}
@@ -266,7 +271,7 @@ export default function MemberAgentChat({ user, agent }) {
         <span className="text-xs text-muted-foreground">{draft.length}/{MAX_MESSAGE_LENGTH}</span>
       </div>
     </form>
-    <p className="text-xs text-muted-foreground">Agent replies may contain mistakes. Nothing is published, paid, or sent outside iFund by this chat.</p>
+    <p className="text-xs text-muted-foreground">Replies may contain mistakes. Nothing is published, paid, or sent outside iFund without your go-ahead.</p>
     <Link className="inline-flex min-h-11 items-center text-sm font-medium text-cyan-800 underline" to="/agents?tab=recommendations">
       View your analysis and recommendations tools
     </Link>

@@ -31,7 +31,7 @@ test("Story opens existing authenticated AI workspace instead of fake specialist
   assert.match(cards, /selected === "story"/);
   assert.match(cards, /setShowWriting\(true\)/);
   assert.match(cards, /<StoryAgent[^>]*initialCampaignId=\{selection\.campaignId\}/);
-  assert.match(cards, /Selecting this role does not send a message/);
+  assert.match(cards, /optional shortcut — asking NEXUS does the same work in one chat/);
 });
 
 test("misleading 'builder' and 'financial growth' member labels are corrected", () => {

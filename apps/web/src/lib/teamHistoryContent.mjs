@@ -55,11 +55,30 @@ function dispatchHistoryText(dispatch) {
       : "";
   if (!specialist && !tool && !brief) return null;
   const name = specialist ? specialist.toUpperCase() : "a specialist";
+  if (dispatch.status === "completed") {
+    const deliverable = typeof dispatch.deliverable === "string"
+      ? dispatch.deliverable.trim() : "";
+    const draftText = cleanHistoryText(dispatch.result?.draft_text);
+    const receiptPath = typeof dispatch.receipt_path === "string"
+      ? dispatch.receipt_path.trim() : "";
+    const parts = [`Done by ${name}${deliverable ? ` — ${deliverable}` : ""}`];
+    if (hasMeaningfulText(draftText)) parts.push(draftText);
+    if (typeof dispatch.checkpoint === "string" && dispatch.checkpoint.trim())
+      parts.push(dispatch.checkpoint.trim());
+    if (receiptPath.startsWith("/")) parts.push(`Saved work: ${receiptPath}`);
+    return parts.join("\n\n");
+  }
   const parts = [`Prepared for ${name}${tool ? ` — ${tool}` : ""}`];
   if (brief) parts.push(`Brief: ${brief}`);
   if (dispatch.status === "prepared") {
     parts.push(
       "Prepared request — launch it in the specialist workspace when you're ready; nothing has been sent or published.",
+    );
+  } else if (dispatch.status === "needs_input") {
+    parts.push(
+      typeof dispatch.checkpoint === "string" && dispatch.checkpoint.trim()
+        ? dispatch.checkpoint.trim()
+        : "One step needs you before this can finish; nothing has been sent or published.",
     );
   } else if (typeof dispatch.status === "string" && dispatch.status.trim()) {
     parts.push(`Status: ${dispatch.status.trim()}`);

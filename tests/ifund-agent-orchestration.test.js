@@ -142,7 +142,7 @@ test("agent interfaces render genuine service receipts with their governed icons
  assert.match(trail,/call.status!=="completed"/);
  assert.match(panel,/AgentConsultationTrail consultations=\{message.consultations\}/);
  assert.match(page,/AgentConsultationTrail consultations=\{agentReply.consultations\}/);
- assert.match(page,/Proposed specialist calls:/);
+ assert.match(page,/Specialists NEXUS will consult:/);
 });
 
 test("REACH front desk consults only its own backend specialists", async () => {

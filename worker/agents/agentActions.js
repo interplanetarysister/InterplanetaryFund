@@ -474,12 +474,19 @@ export function authoredStory(purpose, goal, title) {
   // failed generation saved a story below the floor it claimed to meet.
   // The added paragraphs are generic supporter guidance only — no
   // invented names, amounts, deadlines, or outcomes.
-  return [
+  const paragraphs = [
     opening,
     "Supporters are invited to be part of this effort. Giving, sharing the page, and sending encouragement all help, and updates will be posted here so everyone who supports the campaign can see how it is going. Every share puts this page in front of someone new, and every contribution, whatever its size, is a real step toward the goal described above.",
     "If you are able to give, thank you. If giving is not possible right now, sharing this campaign with people who care about causes like this one helps just as much, and a kind word of encouragement means more than it might seem. Supporters who follow along will see updates here as the campaign grows, so the difference your help makes stays visible to everyone who took part.",
     `${goalLine} Thank you for reading, for caring, and for any help you can give.`,
-  ].join("\n\n").slice(0, 15000);
+  ];
+  let story = paragraphs.join("\n\n");
+  // The floor is a floor: short subjects used to land under 1,000
+  // characters (982 for a generic subject). Generic supporter guidance
+  // only — still no invented names, amounts, deadlines, or outcomes.
+  if (story.length < 1000)
+    story += "\n\nUpdates will be shared here as the campaign grows, so supporters can see progress, celebrate milestones together, and know exactly how their generosity is helping. Thank you for standing with this campaign and for believing that small acts of kindness, added together, change what is possible.";
+  return story.slice(0, 15000);
 }
 
 function authoredTitle(purpose) {

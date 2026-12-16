@@ -46,7 +46,7 @@ test("material layer adds contrast, print and 320px guards without hijacking ver
   assert.doesNotMatch(surface, /https?:\/\//u);
 });
 
-test("Ask IFund, Account and QuickActions occupy disjoint horizontal zones on mobile and desktop", () => {
+test("Ask NEXUS, Account and QuickActions occupy disjoint horizontal zones on mobile and desktop", () => {
   const quick = read("apps/web/src/components/QuickActions.jsx");
   const css = read("apps/web/src/styles/agent-companion.css");
   const companion = read("apps/web/src/components/agents/GlobalAgentCompanion.jsx");
@@ -61,7 +61,7 @@ test("Ask IFund, Account and QuickActions occupy disjoint horizontal zones on mo
   assert.match(css, /outside the QuickActions plus-button lane/u);
   // Launcher is reachable, labelled and focus-visible; it renders off the home page only.
   assert.match(companion, /ifund-global-agent-launcher/u);
-  assert.match(companion, /aria-label="Ask IFund for guidance or help navigating this page"/u);
+  assert.match(companion, /aria-label="Chat with NEXUS, your IFund agent"/u);
   assert.match(css, /\.ifund-global-agent-launcher:focus-visible/u);
 });
 

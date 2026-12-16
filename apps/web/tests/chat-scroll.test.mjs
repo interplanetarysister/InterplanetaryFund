@@ -123,12 +123,12 @@ test("pill is an obviously clickable 44px target", () => {
   assert.match(pill, /focus-visible:ring-2/);
 });
 
-test("messaging shell keeps the advisory disclosure in one compact line", () => {
+test("messaging shell keeps the checkpoint disclosure in one compact line", () => {
   const page = src("pages/Messaging.jsx");
-  assert.match(page, /Advisory only — answers never authorize publishing,\s+payments, account changes, or external messages\./);
+  assert.match(page, /publishing, payments, account changes, and external messages always stop for your go-ahead\./);
   assert.match(page, /to="\/help"/);
   assert.doesNotMatch(page, /min-h-32/); // picker cards are gone
-  assert.match(page, /inline-flex min-h-11 items-center gap-2 rounded-full border/);
+  assert.doesNotMatch(page, /Choose an agent/);
 });
 
 /* WCAG contrast regression (computed 2026-12-15, UX Slice 1).

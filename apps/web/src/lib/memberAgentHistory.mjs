@@ -1,4 +1,7 @@
-// Convert server-confirmed, same-owner iFund team records into per-agent chat histories.
+// Convert server-confirmed, same-owner iFund team records into the single
+// NEXUS chat history (owner directive 2026-12-15). Specialist attribution
+// stays on each item so receipts still name who did the work; there are
+// no per-agent threads for the member to choose between.
 // The canonical loadTeamHistory() adapter verifies authentication and owner scope.
 import { displayTeamHistoryContent } from "./teamHistoryContent.mjs";
 const AGENTS=new Set(["nexus","reach","story","orbit","polaris","forge","echo","pulse","link","discover"]);
@@ -21,7 +24,7 @@ export function groupMemberAgentHistory(rows){
       agent:row.agent_id,text,analysis,consultations:[],saved:true,
       recordedAt:row.recorded_at||null
     };
-    (threads[row.agent_id]??=[]).push(item);
+    (threads.nexus??=[]).push(item);
   }
   return threads;
 }

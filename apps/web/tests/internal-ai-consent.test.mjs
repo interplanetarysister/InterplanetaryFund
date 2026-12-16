@@ -38,7 +38,8 @@ test("signup offers one AI choice while high-impact actions remain separately au
   assert.match(signup,/allow_future_internal_ai_assistance:event.target.checked/);
   assert.match(signup,/move money without separate approval/);
   assert.match(setting,/Save AI setting/);
-  assert.match(setting,/It does not automatically post to other websites/);
+  assert.match(setting,/does not automatically post to other websites/);
+  assert.match(setting,/never grant access agent by agent/);
   assert.match(setting,/AI_FIELDS\.map\(field => \[field, enabled\]\)/);
   assert.match(onboarding,/turn iFund AI help on or off anytime/);
   assert.match(signupService,/"allow_future_internal_ai_assistance"/);

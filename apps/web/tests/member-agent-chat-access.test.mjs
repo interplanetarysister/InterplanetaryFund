@@ -12,7 +12,7 @@ test("Messaging provides a real member chatbox and strictly separates admin room
   const chat=read("components/agents/MemberAgentChat.jsx");
   assert.match(page,/useAdminAccess\(user\)/);
   assert.match(page,/adminStatus==="admin"/);
-  assert.match(page,/<MemberAgentChat key=\{user.id\} user=\{user\} agent=\{active\}\/>/);
+  assert.match(page,/<MemberAgentChat key=\{user.id\} user=\{user\} agent="nexus"\/>/);
   assert.doesNotMatch(page,/window\.dispatchEvent\(new CustomEvent/);
   assert.match(chat,/aria-label="Member AI chat"/);
   assert.match(chat,/Send message/);

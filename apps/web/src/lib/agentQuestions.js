@@ -56,14 +56,40 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
   // never rendered. Dropping these fields here previously made both cards
   // unreachable in every chat surface.
   const d=result.dispatch;
-  const dispatch=d && d.kind==="chief_of_staff_dispatch" && d.status==="prepared" &&
+  // Completed dispatch receipts (Phase 1) may only link to a known
+  // specialist workspace or the member's own campaign paths — never an
+  // arbitrary URL. The receipt URL is rebuilt from the validated path.
+  const receiptPaths=new Set(["/agents?agent=story","/strategy","/finances",
+    "/engagement","/communications","/institutions","/connections"]);
+  const receiptPath=d && typeof d.receipt_path==="string" &&
+    (receiptPaths.has(d.receipt_path) ||
+     /^\/(workspace\/campaign|campaign)\/[A-Za-z0-9-]+$/.test(d.receipt_path))
+    ? d.receipt_path : null;
+  const dispatchShape=d && d.kind==="chief_of_staff_dispatch" &&
     ["story","orbit","polaris","forge","echo","pulse","link","discover"].includes(d.specialist) &&
-    typeof d.workspace_path==="string" && d.workspace_path.startsWith("/") && d.workspace_path.length<=200 &&
-    typeof d.tool==="string" && d.tool.length>0 && d.tool.length<=120 &&
-    d.actions_performed===false
-    ? {kind:d.kind,status:d.status,specialist:d.specialist,tool:d.tool,
-       workspace_path:d.workspace_path,context_saved:d.context_saved===true,
-       requires_member_launch:true,actions_performed:false}
+    typeof d.workspace_path==="string" && d.workspace_path.startsWith("/") &&
+    !d.workspace_path.startsWith("//") && d.workspace_path.length<=200 &&
+    typeof d.tool==="string" && d.tool.length>0 && d.tool.length<=120;
+  const dispatch=!dispatchShape ? null
+    : d.status==="prepared" && d.actions_performed===false
+      ? {kind:d.kind,status:d.status,specialist:d.specialist,tool:d.tool,
+         workspace_path:d.workspace_path,context_saved:d.context_saved===true,
+         requires_member_launch:true,actions_performed:false}
+    : d.status==="completed" && d.actions_performed===true && receiptPath &&
+        d.requires_member_launch===false
+      ? {kind:d.kind,status:d.status,specialist:d.specialist,tool:d.tool,
+         workspace_path:d.workspace_path,context_saved:d.context_saved===true,
+         requires_member_launch:false,actions_performed:true,
+         receipt_path:receiptPath,
+         receipt_url:"https://interplanetaryfund.com"+receiptPath,
+         deliverable:typeof d.deliverable==="string"?d.deliverable.slice(0,80):"draft",
+         checkpoint:typeof d.checkpoint==="string"?d.checkpoint.slice(0,300):""}
+    : d.status==="needs_input" && d.actions_performed===false &&
+        d.requires_member_launch===false
+      ? {kind:d.kind,status:d.status,specialist:d.specialist,tool:d.tool,
+         workspace_path:d.workspace_path,context_saved:d.context_saved===true,
+         requires_member_launch:false,actions_performed:false,
+         checkpoint:typeof d.checkpoint==="string"?d.checkpoint.slice(0,300):""}
     : null;
   const g=result.goal_knowledge;
   const goalKnowledge=g && g.kind==="goal_knowledge_refinement" &&
@@ -96,7 +122,8 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
        ...(typeof a.post_id==="string"?{post_id:a.post_id.slice(0,64)}:{}),
        ...(typeof a.message_id==="string"?{message_id:a.message_id.slice(0,64)}:{}),
        ...(typeof a.status==="string"?{status:a.status.slice(0,40)}:{}),
-       ...(typeof a.title==="string"?{title:a.title.slice(0,160)}:{})}
+       ...(typeof a.title==="string"?{title:a.title.slice(0,160)}:{}),
+       ...(typeof a.specialist==="string"&&/^[a-z]{3,20}$/.test(a.specialist)?{specialist:a.specialist}:{})}
     : null;
   return {agent:result.agent,answer:result.answer.trim(),live:true,
     actions_performed:result.actions_performed===true,action,

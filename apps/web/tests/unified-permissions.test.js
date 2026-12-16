@@ -37,7 +37,8 @@ test("signup offers one AI Assistance switch without allowing outside actions", 
   assert.doesNotMatch(ai, /email_confirmed_at/);
   assert.match(ai, /identity\?\.user/);
   assert.match(ai, /upsert\(payload/);
-  assert.match(ai, /It does not automatically post to other websites/);
+  assert.match(ai, /does not automatically post to other websites/);
+  assert.match(ai, /never grant access agent by agent/);
   assert.doesNotMatch(sql, /grant\s+all\s+on\s+public\.ifund_ai_permission_preferences\s+to\s+anon/i);
   assert.match(sql, /owner_id = \(select auth\.uid\(\)\)/);
   assert.match(sql, /default 'ask'/);
