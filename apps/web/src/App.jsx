@@ -63,6 +63,7 @@ const MissionWorkspace = lazy(() => import("./pages/MissionWorkspace"));
 const MyCampaigns = lazy(() => import("./pages/MyCampaigns"));
 const EditCampaign = lazy(() => import("./pages/EditCampaign"));
 const CampaignWorkspace = lazy(() => import("./pages/CampaignWorkspace"));
+const CampaignAnalysis = lazy(() => import("./pages/CampaignAnalysis"));
 const PublicMemberProfile = lazy(() => import("./pages/PublicMemberProfile"));
 const Profile = lazy(() => import("./pages/Profile"));
 const OAuthCallback = lazy(() => import("./pages/OAuthCallback"));
@@ -281,10 +282,12 @@ function AppRoutes() {
       <Route path="/what-if" element={<MemberAccess><WhatIfStart/></MemberAccess>} />
       <Route path="/missions" element={<MemberAccess><MyMissions/></MemberAccess>} />
       <Route path="/missions/:id" element={<MemberAccess><MissionWorkspace/></MemberAccess>} />
+      <Route path="/missions/:id/analysis" element={<MemberAccess><CampaignAnalysis kind="mission" /></MemberAccess>} />
       <Route path="/create" element={<MemberAccess><CreateCampaign /></MemberAccess>} />
       <Route path="/templates" element={<MemberAccess><CampaignTemplates /></MemberAccess>} />
       <Route path="/campaigns" element={<MemberAccess><MyCampaigns /></MemberAccess>} />
       <Route path="/campaigns/:id/edit" element={<MemberAccess><EditCampaign /></MemberAccess>} />
+      <Route path="/campaigns/:id/analysis" element={<MemberAccess><CampaignAnalysis /></MemberAccess>} />
       <Route path="/workspace/campaign/:id" element={<MemberAccess><CampaignWorkspace /></MemberAccess>} />
       <Route path="/profile" element={<MemberAccess><Profile /></MemberAccess>} />
       <Route path="/my-profile" element={<Navigate to="/profile" replace />} />

@@ -1,0 +1,56 @@
+/* UX Slice 2 — one-click analysis report.
+   Stage colors are theme-paired: light uses deep hues with white text,
+   dark uses light hues with Midnight Orbit text. Every pair is >=4.5:1
+   for badge/button text and >=3:1 for the stage outline against the card
+   surface in its theme (ratios computed and recorded in the slice report).
+   Number + name always accompany color, so color is never the only cue. */
+.analysis-stage { --stage: #1d4ed8; --stage-text: #ffffff; border: 2px solid var(--stage); }
+.analysis-stage-1 { --stage: #1d4ed8; }
+.analysis-stage-2 { --stage: #c2410c; }
+.analysis-stage-3 { --stage: #047857; }
+.analysis-stage-4 { --stage: #6d28d9; }
+.analysis-stage-5 { --stage: #be185d; }
+.analysis-stage-6 { --stage: #0f766e; }
+.dark .analysis-stage { --stage-text: #080c19; }
+.dark .analysis-stage-1 { --stage: #93c5fd; }
+.dark .analysis-stage-2 { --stage: #fdba74; }
+.dark .analysis-stage-3 { --stage: #6ee7b7; }
+.dark .analysis-stage-4 { --stage: #c4b5fd; }
+.dark .analysis-stage-5 { --stage: #f9a8d4; }
+.dark .analysis-stage-6 { --stage: #5eead4; }
+
+.analysis-stage-badge,
+.analysis-stage-button {
+  background: var(--stage);
+  color: var(--stage-text);
+}
+.analysis-stage-button:focus-visible,
+.analysis-jump:focus-visible {
+  outline: 3px solid var(--stage);
+  outline-offset: 2px;
+}
+.analysis-jump { border: 2px solid var(--stage); color: hsl(var(--foreground)); }
+.analysis-jump[aria-current="step"] { background: var(--stage); color: var(--stage-text); }
+
+.analysis-bar-track { background: hsl(var(--muted)); }
+.analysis-bar-fill { background: var(--stage); }
+
+/* Entry button (My Campaigns / Workspace / Dashboard / Mission): violet,
+   obviously clickable, 44px via min-h-11 at call sites. */
+.analysis-analyze-button { background: #6d28d9; color: #ffffff; }
+.dark .analysis-analyze-button { background: #c4b5fd; color: #080c19; }
+.analysis-analyze-button:focus-visible { outline: 3px solid #6d28d9; outline-offset: 2px; }
+.dark .analysis-analyze-button:focus-visible { outline-color: #c4b5fd; }
+
+/* Entry fields (community filter, Ask NEXUS box): strengthened --input
+   boundary from Slice 1, theme text/placeholder tokens, visible focus. */
+.analysis-field {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  border: 2px solid hsl(var(--input));
+}
+.analysis-field::placeholder { color: hsl(var(--muted-foreground)); opacity: 1; }
+.analysis-field:focus-visible {
+  outline: 3px solid hsl(var(--ring));
+  outline-offset: 1px;
+}

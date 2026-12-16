@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowRight, BrainCircuit, CheckCircle2, Circle, LockKeyhole, Orbit, Plus, RefreshCcw, Save, Sparkles } from "lucide-react";
 import { authClient } from "@/api/auth";
 import MissionBudget from "@/components/missions/MissionBudget";
+import AnalyzeButton from "@/components/campaigns/AnalyzeButton";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import {
  loadMission,listMissionPlans,listMissionTasks,listMissionCampaignLinks,
@@ -159,7 +160,7 @@ export default function MissionWorkspace(){
      <button className="min-h-12 rounded-xl bg-cyan-400 px-4 font-semibold text-slate-950 disabled:opacity-50" type="button" disabled={!!busy||!titleDraft.trim()||titleDraft===mission.title} onClick={updateTitle}><Save size={17} className="mr-2 inline"/> Save</button>
     </div>
     <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200">{mission.original_prompt}</p>
-    <div className="mt-5 flex flex-wrap items-center gap-3 text-xs text-slate-300"><span className="rounded-full border border-white/20 px-3 py-1 capitalize">{mission.status.replaceAll("_"," ")}</span><span>{done} of {tasks.length} tasks completed</span><span>Saved plan</span></div>
+    <div className="mt-5 flex flex-wrap items-center gap-3 text-xs text-slate-300"><span className="rounded-full border border-white/20 px-3 py-1 capitalize">{mission.status.replaceAll("_"," ")}</span><span>{done} of {tasks.length} tasks completed</span><span>Saved plan</span><AnalyzeButton kind="mission" id={mission.id} label="Analyze goal" /></div>
   </header>
   {error&&<div role="alert" className="rounded-xl border border-rose-400/40 bg-rose-950/10 p-4 text-sm text-rose-600 dark:text-rose-200">{error}</div>}
   {notice&&<p role="status" className="rounded-xl border border-cyan-400/30 bg-cyan-500/5 p-4 text-sm">{notice}</p>}

@@ -9,6 +9,7 @@ import CampaignBudgetPlanner from "@/components/agents/CampaignBudgetPlanner";
 import CampaignPickerRow from "@/components/campaigns/CampaignPickerRow";
 import AgentDocumentReferences from "@/components/agents/AgentDocumentReferences";
 import GoalSuccessAnalysis from "@/components/agents/GoalSuccessAnalysis";
+import AnalyzeButton from "@/components/campaigns/AnalyzeButton";
 
 const fieldId = finding => finding.field === "title" || finding.id === "title_repetition" ? "campaign-title"
   : finding.field === "summary" || finding.id === "summary_repeated" ? "campaign-summary"
@@ -124,6 +125,7 @@ export default function CampaignStrategy() {
             </li>)}</ul>
           </section>}
           <div className="flex flex-wrap gap-3">
+            <AnalyzeButton id={item.campaign_id} label="Open full analysis report" />
             <Link to={"/campaigns/" + encodeURIComponent(item.campaign_id) + "/edit#campaign-story"}
               className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 font-semibold">
               Edit campaign

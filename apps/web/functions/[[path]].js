@@ -85,7 +85,8 @@ export function normalizePathname(pathname) {
 export function isKnownSpaPath(pathname) {
   const path = normalizePathname(pathname);
   if (KNOWN_PATHS.has(path)) return true;
-  if (/^\/campaigns\/[^/]+\/edit$/.test(path)) return true;
+  if (/^\/campaigns\/[^/]+\/(edit|analysis)$/.test(path)) return true;
+  if (/^\/missions\/[^/]+\/analysis$/.test(path)) return true;
   if (/^\/workspace\/campaign\/[^/]+$/.test(path)) return true;
   if (path.startsWith("/admin/")) {
     return ADMIN_TABS.has(path.slice("/admin/".length).split("/")[0].toLowerCase());

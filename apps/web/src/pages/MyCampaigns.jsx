@@ -6,6 +6,7 @@ import { campaignStatusLabel, campaignStatusTone, publishReadiness } from "@/lib
 import { categoryLabels } from "@/components/campaigns/CampaignCard";
 import CampaignShareButton from "@/components/campaigns/CampaignShareButton";
 import CampaignPickerRow from "@/components/campaigns/CampaignPickerRow";
+import AnalyzeButton from "@/components/campaigns/AnalyzeButton";
 import CampaignDocuments from "@/components/campaigns/CampaignDocuments";
 import PageError from "@/components/PageError";
 import PrelaunchNotice from "@/components/prelaunch/PrelaunchNotice";
@@ -189,6 +190,7 @@ export default function MyCampaigns() {
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <AnalyzeButton id={campaign.id} />
                 <Link to={`/campaigns/${campaign.id}/edit`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 font-semibold">
                   <Pencil className="h-4 w-4" aria-hidden="true" /> Edit
                 </Link>

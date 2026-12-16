@@ -182,6 +182,7 @@ export function pageTitle(pathname, search = "") {
     if (SETTINGS_SECTION_TITLES[section]) return SETTINGS_SECTION_TITLES[section];
     return "Settings — Permissions";
   }
+  if (/^\/(campaigns|missions)\/[^/]+\/analysis$/.test(path)) return "Analysis Report";
   if (PAGE_TITLES[path]) return PAGE_TITLES[path];
   for (const [prefix, title] of PREFIX_TITLES) {
     if (path.startsWith(prefix)) return title;

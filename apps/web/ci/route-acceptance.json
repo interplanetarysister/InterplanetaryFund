@@ -382,6 +382,19 @@
       "redirect_target": "/workspace/campaign/:id"
     },
     {
+      "route": "/campaigns/:id/analysis",
+      "role": "member",
+      "component": "CampaignAnalysis",
+      "source_status": "not_verified",
+      "source_evidence": "apps/web/src/pages/CampaignAnalysis.jsx; apps/web/src/lib/campaignAnalysisReport.mjs; apps/web/tests/campaign-analysis-report.test.mjs",
+      "behavior_evidence": "local web suite + production build; signed-in browser acceptance pending (parent checklist)",
+      "backend_evidence": "owner-scoped loadOwnerCampaign/loadMission + strategy RPC; MemberAccess gate; non-owner fails closed",
+      "owner": "frontend",
+      "page": 19,
+      "disposition": "kept",
+      "redirect_target": null
+    },
+    {
       "route": "/workspace/campaign/:id",
       "role": "member",
       "component": "CampaignWorkspace",
@@ -962,6 +975,19 @@
       "behavior_evidence": "",
       "backend_evidence": "",
       "owner": "frontend+backend+qa",
+      "page": 19,
+      "disposition": "kept",
+      "redirect_target": null
+    },
+    {
+      "route": "/missions/:id/analysis",
+      "role": "member",
+      "component": "CampaignAnalysis",
+      "source_status": "not_verified",
+      "source_evidence": "apps/web/src/pages/CampaignAnalysis.jsx; apps/web/src/lib/campaignAnalysisReport.mjs; apps/web/tests/campaign-analysis-report.test.mjs",
+      "behavior_evidence": "local web suite + production build; signed-in browser acceptance pending (parent checklist)",
+      "backend_evidence": "owner-scoped loadOwnerCampaign/loadMission + strategy RPC; MemberAccess gate; non-owner fails closed",
+      "owner": "frontend",
       "page": 19,
       "disposition": "kept",
       "redirect_target": null
