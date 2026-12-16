@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { authClient } from "@/api/auth";
+import { useChatScroll } from "@/hooks/useChatScroll";
+import ChatNewMessagePill from "@/components/chat/ChatNewMessagePill";
 
 /** Server authorization is enforced independently for every read and reply RPC. */
 export default function SupportConversation({ ticketId, ticketStatus }) {
@@ -9,6 +11,12 @@ export default function SupportConversation({ ticketId, ticketStatus }) {
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  // Bounded thread that opens at the newest reply; a reply the member
+  // just sent (sequence bump) lands instantly at the bottom.
+  const chat = useChatScroll({
+    resetKey: ticketId + ":" + expanded + ":" + sequence,
+    itemCount: state.replies.length,
+  });
 
   useEffect(() => {
     if (!expanded) return;
@@ -35,7 +43,7 @@ export default function SupportConversation({ ticketId, ticketStatus }) {
       setState(s => ({ ...s, error: "Replies must be 2–4000 characters." }));
       return;
     }
-    setBusy(true); setNotice("");
+    setBusy(true); setNotice(""); chat.pinToBottom();
     try {
       const { data, error } = await authClient().rpc("ifund_add_support_reply", {
         p_ticket_id: ticketId, p_message: body,
@@ -57,22 +65,26 @@ export default function SupportConversation({ ticketId, ticketStatus }) {
     </button>
     {expanded && <section aria-label="Support conversation" className="mt-3 space-y-3">
       {state.phase === "loading" && <p role="status" className="text-sm">Loading verified conversation…</p>}
-      {state.error && <p role="alert" className="text-sm text-red-600">{state.error}</p>}
-      {notice && <p role="status" className="text-sm text-cyan-700">{notice}</p>}
+      {state.error && <p role="alert" className="text-sm text-red-700">{state.error}</p>}
+      {notice && <p role="status" className="text-sm text-cyan-800">{notice}</p>}
       {state.phase === "ready" && (state.replies.length === 0
         ? <p className="text-sm text-muted-foreground">No replies yet.</p>
-        : <ol className="space-y-2">{state.replies.map(row => <li key={row.reply_id} className="rounded-lg bg-muted/50 p-3">
+        : <div className="relative">
+          <ol ref={chat.scrollRef} {...chat.scrollProps} aria-label="Support replies, oldest first"
+            className="max-h-96 space-y-2 overflow-y-auto rounded-xl border border-border bg-background/70 p-3">{state.replies.map(row => <li key={row.reply_id} className="rounded-lg bg-muted/50 p-3">
             <strong className="text-sm">{row.author_role === "super_admin" ? "iFund support" : "Member"}</strong>
             <p className="mt-1 whitespace-pre-wrap break-words text-sm">{row.reply_body}</p>
             <p className="mt-1 text-xs text-muted-foreground">{new Date(row.posted_at).toLocaleString()}</p>
-          </li>)}</ol>)}
+          </li>)}</ol>
+          <ChatNewMessagePill show={chat.showNew} onClick={chat.jumpToBottom}/>
+          </div>)}
       {ticketStatus === "open" ? <form onSubmit={submit} className="space-y-2">
         <label className="block text-sm font-semibold" htmlFor={"support-reply-" + ticketId}>Add a reply</label>
         <textarea id={"support-reply-" + ticketId} value={reply} maxLength={4000} required
           onChange={event => setReply(event.target.value)}
-          className="w-full min-h-28 rounded-lg border border-border bg-background p-3" />
+          className="w-full min-h-28 rounded-lg border border-input bg-background p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
         <p className="text-xs text-muted-foreground">Messages are stored in your private ticket thread. Never include passwords or payment card data.</p>
-        <button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-cyan-600 px-4 py-2 font-semibold text-white disabled:opacity-50">
+        <button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-cyan-700 px-4 py-2 font-semibold text-white disabled:opacity-50">
           {busy ? "Saving reply…" : "Send reply"}
         </button>
       </form> : <p className="text-sm text-muted-foreground">This ticket is closed and cannot receive more replies.</p>}

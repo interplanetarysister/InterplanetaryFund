@@ -46,7 +46,11 @@
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
     --border: 214 32% 91%;
-    --input: 214 32% 91%;
+    /* Entry-field boundary must be identifiable (WCAG 1.4.11, >=3:1):
+       the old 91% value was 1.19:1 against background / 1.24:1 against
+       card. Slate-500 (#64748B) is 4.55:1 / 4.76:1. Decorative --border
+       is unchanged; only fields using border-input get the stronger edge. */
+    --input: 215 16% 47%;
     --ring: 228 100% 60%;
     --chart-1: 228 100% 60%;
     --chart-2: 185 84% 70%;
@@ -138,7 +142,10 @@
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
     --border: 220 37% 21.8%;
-    --input: 220 37% 21.8%;
+    /* Same entry-field boundary fix as light: the old value was 1.50:1
+       against background / 1.31:1 against card; slate-500 (#64748B) is
+       4.10:1 / 3.57:1. Decorative --border is unchanged. */
+    --input: 215 16% 47%;
     --ring: 185 84% 70%;
     --chart-1: 185 84% 70%;
     --chart-2: 228 100% 66.5%;
