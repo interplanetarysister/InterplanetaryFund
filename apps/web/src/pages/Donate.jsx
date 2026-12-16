@@ -15,7 +15,7 @@ import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
 // infrastructure — CampaignDonationDialog (3-field hosted Card Fields:
 // number, expiry, CVV only) and PlatformSupportDonationDialog — backed by
 // PayPal Orders v2 and the signed ledger. No new payment engine, no new
-// provider, no simulated payment. The Invest tab is informational only:
+// provider, no simulated payment. The About investing tab is informational only:
 // no investment is offered through this page and no returns are guaranteed.
 export default function Donate() {
   const [params] = useSearchParams();
@@ -60,7 +60,7 @@ export default function Donate() {
       <p className="text-sm text-muted-foreground">Secure checkout by PayPal. Donations are live; withdrawals for campaign owners will be enabled shortly. You do not need an IFund account, and you can donate as a guest.</p>
     </header>
 
-    <div role="tablist" aria-label="Donate and invest sections" className="ifund-tabbar" onKeyDown={(e) => handleTablistKeyDown(e, setTab)}>
+    <div role="tablist" aria-label="Donate sections" className="ifund-tabbar" onKeyDown={(e) => handleTablistKeyDown(e, setTab)}>
       {DONATE_TABS.map((item, index) => <button key={item.id} type="button" role="tab"
         id={`donate-tab-${item.id}`} data-tab-id={item.id} tabIndex={tab === item.id ? 0 : -1}
         aria-selected={tab === item.id}
@@ -132,7 +132,7 @@ export default function Donate() {
     {tab === "invest" && <section role="tabpanel" id="donate-panel-invest"
       aria-labelledby="donate-tab-invest" className="ifund-stage-card space-y-4 rounded-2xl border border-border bg-card p-5">
       <h2 className="flex items-center gap-2 text-xl font-bold">
-        <TrendingUp aria-hidden="true" className="h-5 w-5 text-primary" />Invest
+        <TrendingUp aria-hidden="true" className="h-5 w-5 text-primary" />About investing
       </h2>
       <details className="ifund-stage-card rounded-xl border border-border bg-background p-4 text-sm"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">1. How investing differs</summary><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Investment is a different flow from donation checkout. An investment allocation shows how a commitment would be split across milestones — it is not a donation, and it does not fund a campaign.</p></details>
       <p role="note" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm font-semibold">

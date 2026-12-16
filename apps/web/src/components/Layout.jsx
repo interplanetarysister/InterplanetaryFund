@@ -274,7 +274,9 @@ export default function Layout() {
         </AnimatePresence>
         <QuickActions user={showMemberNav ? user : null} />
         <BackToTop />
-        {!pathname.startsWith("/campaign/") && !pathname.startsWith("/campaigns/") && !pathname.startsWith("/workspace/campaign/") && <PlatformSupportHostedButton />}
+        {/* /donate renders its own platform-support card in-page; the
+            footer card there duplicated it (audit 2026-12-16). */}
+        {!pathname.startsWith("/campaign/") && !pathname.startsWith("/campaigns/") && !pathname.startsWith("/workspace/campaign/") && pathname !== "/donate" && pathname !== "/donate/" && <PlatformSupportHostedButton />}
         <LegalFooter />
       </div>
     </div>

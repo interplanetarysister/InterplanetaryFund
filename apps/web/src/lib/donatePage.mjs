@@ -7,7 +7,10 @@
 // campaign identifier, exactly as PlatformSupportDonationDialog requires.
 export const DONATE_TABS = Object.freeze([
   { id: "donate", label: "Donate" },
-  { id: "invest", label: "Invest" },
+  // Label is informational: no investment is offered on /donate, so the
+  // tab must not read as an action ("Invest"). Id stays "invest" so
+  // existing ?tab=invest deep links keep working.
+  { id: "invest", label: "About investing" },
 ]);
 
 // Tab state lives in the URL (?tab=invest) so tabs are deep-linkable.

@@ -19,10 +19,10 @@ const read = (path) => readFileSync(resolve(root, path), "utf8");
 // donation summary exactly as they are — the standalone page is an
 // additional destination, not a replacement.
 
-test("donate tabs are exactly Donate / Invest, deep-linked by ?tab=", () => {
+test("donate tabs are exactly Donate / About investing, deep-linked by ?tab=", () => {
   assert.deepEqual(
     DONATE_TABS.map((tab) => tab.label),
-    ["Donate", "Invest"],
+    ["Donate", "About investing"],
   );
   assert.deepEqual(
     DONATE_TABS.map((tab) => tab.id),
@@ -39,7 +39,7 @@ test("donate tabs are exactly Donate / Invest, deep-linked by ?tab=", () => {
     assert.ok(page.includes(`aria-labelledby="donate-tab-${tab.id}"`), `missing tab button ${tab.id}`);
   }
   assert.match(page, /role="tablist"/);
-  assert.match(page, /aria-label="Donate and invest sections"/);
+  assert.match(page, /aria-label="Donate sections"/);
   assert.match(page, /useEnumParam\(\{ param: "tab", allowed: DONATE_TABS, fallback: "donate" \}\)/); // B4 shared URL-state
 });
 
@@ -95,7 +95,7 @@ test("standalone checkout reuses the #382 embedded flows — no new payment engi
   assert.match(page, /platform fee \(7% Free, 3% Premium, 1% Unlimited\) is deducted once/);
 });
 
-test("Invest tab is clearly labeled and never implies guaranteed returns", () => {
+test("About investing tab is clearly labeled and never implies guaranteed returns", () => {
   const page = read("src/pages/Donate.jsx");
   assert.match(page, /No investment is currently offered through this page/);
   assert.match(page, /No returns are guaranteed/);
