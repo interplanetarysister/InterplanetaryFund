@@ -82,9 +82,9 @@ test("Messaging history reshapes agent JSON rows but not the member's words", ()
       recorded_at: "2026-12-13T00:00:00Z",
     },
   ]);
-  assert.equal(grouped.story[0].text, '{"story":"my own pasted json"}');
-  assert.ok(!grouped.story[1].text.includes('{"'));
-  assert.match(grouped.story[1].text, /forever home\./);
+  assert.equal(grouped.nexus[0].text, '{"story":"my own pasted json"}');
+  assert.ok(!grouped.nexus[1].text.includes('{"'));
+  assert.match(grouped.nexus[1].text, /forever home\./);
 });
 
 test("punctuation-only visual direction is omitted, never a dangling label", () => {

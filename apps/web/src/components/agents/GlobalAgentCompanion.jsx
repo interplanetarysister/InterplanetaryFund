@@ -22,7 +22,9 @@ export default function GlobalAgentCompanion({ children }) {
   const signedIn = Boolean(user?.id && !user.is_anonymous);
   useEffect(() => {
     const openAgent = event => { if (window.location.pathname !== "/") {
-      setActiveAgent(event.detail?.agent || "nexus");
+      // Single-agent chat: every open request lands in the NEXUS chat,
+      // whatever specialist a legacy link named. Prefill is preserved.
+      setActiveAgent("nexus");
       if(typeof event.detail?.prefill==="string" && event.detail.prefill.trim())setVoiceSuggestion({id:Date.now(),text:event.detail.prefill.slice(0,1600)});
     }};
     window.addEventListener("ifund-open-agent", openAgent);
@@ -40,10 +42,10 @@ export default function GlobalAgentCompanion({ children }) {
     </Link>
     {!isHome && activeAgent == null && <button type="button"
       className="ifund-global-agent-launcher"
-      aria-label="Ask IFund for guidance or help navigating this page"
+      aria-label="Chat with NEXUS, your IFund agent"
       onClick={() => setActiveAgent("nexus")}>
       <Bot size={21} aria-hidden="true" />
-      <span>Ask IFund</span>
+      <span>Ask NEXUS</span>
       <Compass size={15} aria-hidden="true" />
     </button>}
     {!isHome && <AgentSidePanel agent={activeAgent} voiceSuggestion={voiceSuggestion} onSelect={setActiveAgent} onClose={() => setActiveAgent(null)} />}

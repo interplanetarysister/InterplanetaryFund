@@ -94,8 +94,8 @@ test("Our Story names Michelle Rogers as founder", () => {
 
 test("agents panel bottom links have a real gap", () => {
   const panel = read("../src/components/agents/AgentSidePanel.jsx");
-  assert.match(panel, /flex flex-wrap items-center gap-x-5[^"]*">\s*<Link to=\{"\/agents\?agent="/);
-  assert.match(panel, /Open full workspace/);
+  assert.match(panel, /flex flex-wrap items-center gap-x-5[^"]*">\s*<Link to="\/agents"/);
+  assert.match(panel, /Meet the team/);
   assert.match(panel, /Open in Messaging/);
 });
 

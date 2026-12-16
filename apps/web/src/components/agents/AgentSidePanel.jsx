@@ -13,14 +13,15 @@ import AgentDispatchCard from "@/components/agents/AgentDispatchCard";
 import AgentActionReceiptCard from "@/components/agents/AgentActionReceiptCard";
 import GoalKnowledgeCard from "@/components/agents/GoalKnowledgeCard";
 
-import { CHAT_AGENT_IDS, agentLiveState, fetchAgentServiceStatus, AGENT_LIVE_LABELS } from "@/lib/agentRoster.mjs";
+import { agentLiveState, fetchAgentServiceStatus, AGENT_LIVE_LABELS } from "@/lib/agentRoster.mjs";
+import AgentTeamRoster from "@/components/agents/AgentTeamRoster";
 import { useChatScroll } from "@/hooks/useChatScroll";
 import ChatNewMessagePill from "@/components/chat/ChatNewMessagePill";
 
-// Every registered agent is listed and answers as itself (owner directive
-// 2026-12-12). Backend specialists behind REACH (ECHO, PULSE, LINK, FORGE)
-// and DISCOVER are directly selectable here, never silently remapped.
-const choices = CHAT_AGENT_IDS;
+// Single-agent chat (owner directive 2026-12-15): this panel is always
+// NEXUS. Specialists are the team behind NEXUS, shown in the roster and
+// named in receipts; there is no agent switcher. Their workspaces stay
+// reachable from the roster as optional shortcuts.
 /** A non-modal workspace companion: route changes must never reset a conversation. */
 export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggestion }) {
   const { user } = useAuthSession();
@@ -46,7 +47,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
   const previousOwner = useRef(user?.id || null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-  const identity = choices.includes(agent) ? agent : "nexus";
+  const identity = "nexus";
   const [serviceStatus,setServiceStatus]=useState(undefined);
   useEffect(()=>{const c=new AbortController();
     fetchAgentServiceStatus(fetch,c.signal).then(s=>{if(!c.signal.aborted)setServiceStatus(s);});
@@ -195,7 +196,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
     const owner = user?.id;
     setAvailability({ loading: true, enabled: false, reason: "" });
     if (!owner) {
-      setAvailability({ loading: false, enabled: false, reason: "Sign in to ask an agent." });
+      setAvailability({ loading: false, enabled: false, reason: "Sign in to chat with NEXUS." });
       return () => controller.abort();
     }
     (async () => {
@@ -212,7 +213,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
         if (controller.signal.aborted) return;
         setAvailability({
           loading: false, enabled: permitted && verified?.id === owner,
-          reason: !permitted ? "Enable private AI assistance in your permissions to ask an agent." : "",
+          reason: !permitted ? "Enable AI assistance in your permissions to chat with NEXUS. One permission covers the whole team." : "",
         });
       } catch {
         if (!controller.signal.aborted) setAvailability({ loading: false, enabled: false, reason: "Agent access could not be verified." });
@@ -257,7 +258,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
 
   function submit(event){event.preventDefault();void sendAgentQuestion(question);}
   if (!agent) return null;
-  return <aside ref={panel} className="ifund-agent-side-panel" aria-label="Agent advisory panel" aria-live="off"
+  return <aside ref={panel} className="ifund-agent-side-panel" aria-label="Chat with NEXUS" aria-live="off"
     role={compact ? "dialog" : undefined} aria-modal={compact ? "true" : undefined} tabIndex={compact ? -1 : undefined}>
     <header className="ifund-agent-panel-header">
       <div className="flex items-center gap-3 min-w-0"><AgentIdentityIcon identity={identity} size={42}/>
@@ -265,18 +266,13 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
       </div>
       <button type="button" onClick={() => { stopListening(); stopAudio(); onClose(); }} className="ifund-agent-panel-close inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-white/10" aria-label="Close agent panel"><X size={22}/></button>
     </header>
-    <p className="px-4 pb-2 text-sm text-slate-300">Keep browsing iFund while this advisory panel stays open.</p>
+    <p className="px-4 pb-2 text-sm text-slate-300">One chat with NEXUS while you browse — the specialist team works behind NEXUS and finished drafts come back here with a receipt.</p>
     <p role="status" className="px-4 pb-2 text-xs text-slate-400">{serviceStatus===undefined?"Checking agent connection…":AGENT_LIVE_LABELS[liveState]}</p>
-    <div className="ifund-agent-panel-choices" aria-label="Switch agent">
-      {choices.map(id => <button type="button" key={id} title={AGENT_IDENTITIES[id].name}
-        aria-label={"Ask " + AGENT_IDENTITIES[id].name} aria-pressed={identity === id}
-        onClick={() => { active.current?.abort(); stopListening(); stopAudio(); setBusy(false); onSelect(id); }}>
-        <AgentIdentityIcon identity={id} size={35}/><span>{AGENT_IDENTITIES[id].name}</span></button>)}
-    </div>
+    <div className="px-4 pb-2"><AgentTeamRoster compact/></div>
     <div className="relative flex min-h-0 flex-1 flex-col">
     <div ref={chat.scrollRef} {...chat.scrollProps} className="ifund-agent-panel-messages" role="log" aria-label="Agent messages" aria-live="polite">
       {messages.length === 0 && <div className="ifund-agent-panel-welcome">
-        {AGENT_IDENTITIES[identity].name} can help with {AGENT_IDENTITIES[identity].role.toLowerCase()}. Ask a question below.
+        Ask NEXUS anything — or request finished work like “draft my story and save it”. The right specialist does it; NEXUS verifies and returns the receipt.
       </div>}
       {messages.map((message, index) => <div key={index} className={"ifund-agent-message " + message.kind}>
         {message.kind === "answer" && <div className="mb-1 flex min-w-0 items-center gap-2">
@@ -330,16 +326,16 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
         {listening && <span role="status" className="text-xs text-cyan-300">Listening… you can say “open signup”, “create a campaign”, or “publish my update”.</span>}
       </div>
       <form onSubmit={submit} className="flex gap-2">
-        <label htmlFor="ifund-side-agent-question" className="sr-only">Ask the selected agent</label>
+        <label htmlFor="ifund-side-agent-question" className="sr-only">Message NEXUS</label>
         <textarea id="ifund-side-agent-question" rows={2} maxLength={2000}
-          value={question} onChange={event => setQuestion(event.target.value)} placeholder="Ask your agent…"
+          value={question} onChange={event => setQuestion(event.target.value)} placeholder="Message NEXUS…"
           className="min-w-0 flex-1 resize-none rounded-xl border border-slate-500 bg-slate-950 p-3 text-sm text-white placeholder:text-slate-400"/>
-        <button type="submit" aria-label="Send agent question" disabled={!availability.enabled || busy || liveState==="unavailable" || question.trim().length < 1}
+        <button type="submit" aria-label="Send message to NEXUS" disabled={!availability.enabled || busy || liveState==="unavailable" || question.trim().length < 1}
           className="ifund-agent-panel-send inline-flex min-h-11 min-w-11 items-center justify-center self-end rounded-xl bg-cyan-700 p-3 text-white disabled:opacity-40"><Send size={18}/></button>
       </form>
       <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
-        <Link to={"/agents?agent=" + encodeURIComponent(identity)} className="ifund-agent-panel-tool inline-flex min-h-11 items-center gap-1 text-sm text-cyan-300">Open full workspace <ExternalLink size={12}/></Link>
-        <Link to={"/messaging?agent=" + encodeURIComponent(identity)} className="ifund-agent-panel-tool inline-flex min-h-11 items-center gap-1 text-sm text-cyan-300">Open in Messaging <ExternalLink size={12}/></Link>
+        <Link to="/agents" className="ifund-agent-panel-tool inline-flex min-h-11 items-center gap-1 text-sm text-cyan-300">Meet the team <ExternalLink size={12}/></Link>
+        <Link to="/messaging" className="ifund-agent-panel-tool inline-flex min-h-11 items-center gap-1 text-sm text-cyan-300">Open in Messaging <ExternalLink size={12}/></Link>
       </div>
     </div>
   </aside>;

@@ -2,8 +2,11 @@ import { useEffect, useState } from "react";
 import { authClient } from "@/api/auth";
 import { AI_CONSENT_FIELDS, hasUnifiedAIConsent, hasMixedLegacyAIConsent } from "@/lib/unifiedAIConsent.mjs";
 
-// The product exposes one choice; the existing backend columns remain for compatibility
-// with the separate campaign, outreach, and internal-agent authorization checks.
+// One permission for the whole team (owner directive 2026-12-15): a grant
+// for NEXUS is a grant for every IFund specialist behind NEXUS, and vice
+// versa. The existing backend columns remain for compatibility and are
+// always saved together as that single choice; internal least-privilege
+// tool limits and money/publish checkpoints still apply per specialist.
 const AI_FIELDS = AI_CONSENT_FIELDS;
 const COLUMNS = ["owner_id", "default_action", ...AI_FIELDS].join(",");
 
@@ -85,7 +88,7 @@ export default function AIPermissionPreferences() {
       // Refresh any open agent workspace only after the account setting is verified.
       window.dispatchEvent(new CustomEvent("ifund-ai-consent-changed", {detail:{ownerId:user.id,enabled}}));
       try { sessionStorage.removeItem("ifund-signup-ai-interest-v1"); } catch { /* Optional */ }
-      setMessage(enabled ? "AI assistance is on for your account." : "AI assistance is off for your account.");
+      setMessage(enabled ? "AI assistance is on for NEXUS and your whole specialist team." : "AI assistance is off for NEXUS and your whole specialist team.");
     } catch (cause) {
       setError(cause?.message || "Could not save your setting.");
     } finally {
@@ -97,7 +100,7 @@ export default function AIPermissionPreferences() {
   return <section className="space-y-5 rounded-3xl border border-cyan-500/25 bg-card p-5 sm:p-7" aria-labelledby="ai-permission-heading">
     <header className="space-y-2">
       <h2 id="ai-permission-heading" className="text-2xl font-semibold">AI Assistance</h2>
-      <p className="text-sm text-muted-foreground">Choose whether iFund AI can help you with your campaigns, ideas, and planning.</p>
+      <p className="text-sm text-muted-foreground">One choice covers NEXUS and your whole IFund specialist team. You chat with NEXUS; specialists do the work behind it.</p>
     </header>
     {phase === "loading" && <p role="status">Loading your AI setting…</p>}
     {phase === "error" && <p role="alert" className="text-sm text-destructive">{error} <button type="button" className="inline-flex min-h-11 items-center underline" onClick={() => setRetry(value => value + 1)}>Try again</button></p>}
@@ -118,8 +121,8 @@ export default function AIPermissionPreferences() {
       </label>
       <details className="rounded-xl border border-border p-4 text-sm">
         <summary className="cursor-pointer font-medium">What does this include?</summary>
-        <p className="mt-3 text-muted-foreground">When on, iFund AI can help write and improve campaigns, prepare outreach drafts, answer questions, and suggest ideas. Some tools may need a qualifying plan.</p>
-        <p className="mt-2 text-muted-foreground">It does not automatically post to other websites, send messages, access connected accounts, spend money, or withdraw funds. Those activities require their own permissions and confirmation.</p>
+        <p className="mt-3 text-muted-foreground">When on, NEXUS and every specialist on your team (writing, strategy, finance checks, outreach, growth, connections) can help under this single permission — you never grant access agent by agent. Some tools may need a qualifying plan.</p>
+        <p className="mt-2 text-muted-foreground">Inside the team each specialist only gets the tools its job needs. This permission does not automatically post to other websites, send messages, access connected accounts, spend money, or withdraw funds — those always stop for your go-ahead.</p>
         <p className="mt-2 text-muted-foreground">Turn it off whenever you choose. This does not remove content you already saved or disconnect outside accounts.</p>
       </details>
       {dirty && <p className="text-sm text-amber-600 dark:text-amber-300">Change not saved yet.</p>}

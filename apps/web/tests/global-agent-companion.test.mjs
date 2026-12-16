@@ -9,7 +9,7 @@ test("one persistent agent panel spans both public and member routes",()=>{
  const panel=read("../src/components/agents/AgentSidePanel.jsx");
  assert.match(app,/<GlobalAgentCompanion><AppRoutes \/><\/GlobalAgentCompanion>/);
  assert.match(dock,/ifund-open-agent/);
- assert.match(dock,/Ask IFund/);
+ assert.match(dock,/Ask NEXUS/);
  assert.match(dock,/<AgentSidePanel/);
  assert.doesNotMatch(layout,/<AgentSidePanel/);
  assert.match(panel,/enabled: permitted && verified\?\.id === owner/);

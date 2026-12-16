@@ -24,7 +24,7 @@ test("shared team history shows icons for participating agents", () => {
 
 test("team recommendations show the target specialist icon", () => {
   assert.match(team, /<AgentIdentityIcon identity=\{recommendation\.target\}/);
-  assert.match(team, /Proposed specialist calls:/);
+  assert.match(team, /Specialists NEXUS will consult:/);
 });
 
 test("campaign agent launcher shows each original agent icon", () => {
@@ -53,14 +53,14 @@ test("mobile agent panel manages focus, Escape and background scroll", () => {
   assert.match(companion, /ifund-agent-panel-close,\.ifund-agent-panel-tool,\.ifund-agent-panel-send/);
 });
 
-test("agent messaging changes remain advisory and do not add external actions", () => {
-  assert.match(panel, /Keep browsing iFund while this advisory panel stays open\./);
+test("agent messaging keeps external-action checkpoints", () => {
+  assert.match(panel, /One chat with NEXUS while you browse/);
   assert.match(team, /aria-label="Ask the iFund agent team"/);
   assert.doesNotMatch(panel, /Hands-free questions send the completed dictation/);
   assert.match(panel, /interpretVoiceSiteCommand\(final,/);
   assert.match(panel, /!availability\.enabled \|\| busy/);
   assert.match(panel, /do not speak passwords or account codes/);
-  assert.match(team, /This answer does not send messages, change campaigns, move money or publish content\./);
+  assert.match(team, /Nothing here sends messages, moves money or publishes content without your go-ahead/);
   assert.doesNotMatch(launcher, /fetch\(/);
   assert.doesNotMatch(editorial, /fetch\(/);
   assert.doesNotMatch(nexusBrief, /fetch\(/);

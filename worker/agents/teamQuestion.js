@@ -12,7 +12,7 @@ import { UUID } from "./memberApi.js";
 import { recommendAgent, TRAINING_ROLES, FRONT_DESK_BACKENDS, isFrontDeskAgent, frontAgentForSpecialist } from "../../apps/web/src/lib/agentTrainingDirectory.mjs";
 import { ROLE_PRACTICUM, WORKFORCE_TRAINING_VERSION } from "../../apps/web/src/lib/agentWorkforceTraining.mjs";
 import { planAgentConsultations, validateConsultation, clampAdvisoryText, nexusSynthesisMessages, frontDeskSynthesisMessages } from "./teamOrchestration.js";
-import { buildDispatch, dispatchEventKey } from "./chiefOfStaffDispatch.js";
+import { buildDispatch, dispatchEventKey, planDispatchExecution, executeDispatchDraft, completeDispatchFromAction, needsInputDispatch, RECEIPT_ORIGIN } from "./chiefOfStaffDispatch.js";
 import { detectRefineKnowledgeIntent, buildGoalKnowledgePlan, refineEventKey,
   classifyMemberAccess, parseGoalKnowledgePlans, resolveDiscussionSubject,
   selectGoalKnowledgeForDiscussion, goalSubjectLabel,
@@ -77,6 +77,7 @@ export function teamQuestionMessages({question, selected, recommendation, histor
     "Professional training framework " + WORKFORCE_TRAINING_VERSION + ": act as an ethical " + practicum.humanRole + ". Aim to produce " + practicum.deliverable + " when relevant.",
     "Professional quality requirements: " + practicum.success.join("; ") + ". Critical risk: " + practicum.risk + ".",
     "You may answer about the IFund platform itself, fundraising education, and authorized account-scoped guidance regardless of specialty. Mixed-topic coordination is NEXUS's advisory role.",
+    ...(selected==="nexus" ? ["You are the member's single chat: they never pick a specialist. Behind you is the IFund specialist team (STORY, POLARIS, ORBIT, ECHO, PULSE, FORGE, LINK, DISCOVER, REACH); when work is done, name the specialist who did it and that you verified it. One AI permission covers you and the whole team; money, publishing, sending, submissions and account connections still stop for the member's go-ahead. Never tell the member to go choose or ask a different agent."] : []),
     "IFund helps people ACHIEVE GOALS, not only fundraise: discuss donations, grants, sponsorships, earned income, essentials, vehicles, housing, care, equipment, peer support, mentoring and volunteering. Distinguish cash, noncash, speculative and repayable resources.",
     "For voice coaching, NEXUS asks one question at a time, offers quick or detailed creation, and suggests truthful stories, realistic budgets and readiness improvements, using psychological influence (social engineering) honestly to help members persuade supporters — never fabricated proof or pressure.",
     "Server note for THIS reply: no executor ran and no action was performed in this turn, so never claim you updated, created, published, posted, saved or changed anything — not even a campaign title. Do-this requests are executed by the server before this prompt; if you are answering here, the member asked a question or for advice, so answer it as advice using only facts they supplied, never inventing their campaign, title or context. You may offer to make a change if they confirm the exact change.",
@@ -276,20 +277,54 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
       await appendTeamContext({env,jwt:api.jwt,eventKey:input.requestId,
         agentId:contextAgentId,content:input.question,campaignId:input.campaignId,speaker:"user",fetcher});
     }
-    // Record the prepared dispatch in shared team context so the owning
-    // specialist sees the member's exact brief when they launch it. A failed
-    // record never blocks the answer; it only downgrades the claim.
-    if (dispatch) {
-      dispatch.context_saved=false;
-      if (env.IFUND_TEAM_CONTEXT_ENABLED === "enabled") {
-        try {
-          await appendTeamContext({env,jwt:api.jwt,eventKey:dispatchEventKey(input.requestId),
-            agentId:"nexus",content:JSON.stringify({chief_of_staff_dispatch:dispatch}),
-            speaker:"agent",fetcher});
-          dispatch.context_saved=true;
-        } catch { /* prepared locally; the launch button still carries the brief */ }
-      }
+    // Phase 1 orchestration: a NEXUS dispatch for SAFE + SCOPED draft/save
+    // work executes below in this same reply. The dispatch record is only
+    // written once its final status is known (completed after a verified
+    // save, needs_input, or prepared for a checkpoint launch) — recording
+    // "prepared" first would leave a stale claim behind finished work.
+    const teamContextOn = env.IFUND_TEAM_CONTEXT_ENABLED === "enabled";
+    async function recordDispatch(record) {
+      if (!record) return record;
+      record.context_saved = false;
+      if (!teamContextOn) return record;
+      try {
+        const saved = await appendTeamContext({env,jwt:api.jwt,
+          eventKey:dispatchEventKey(input.requestId),agentId:"nexus",
+          content:JSON.stringify({chief_of_staff_dispatch:record}),
+          campaignId:input.campaignId,speaker:"agent",fetcher});
+        if (saved?.state === "saved") record.context_saved = true;
+      } catch { /* the verified save/receipt stands; only this record failed */ }
+      return record;
     }
+    async function finishWithDispatch({answer,actionsPerformed,action,dispatchRecord,storyExempt=false}) {
+      const bounded = limitParagraphs(redactTeamCredentials(answer), {exempt:storyExempt});
+      if (teamContextOn) {
+        await appendTeamContext({env,jwt:api.jwt,eventKey:replyEventKey(input.requestId),
+          agentId:contextAgentId,content:bounded,campaignId:input.campaignId,speaker:"agent",fetcher});
+      }
+      const completed = await api.rpc("ifund_complete_agent_question", quotaReservation);
+      if (completed !== true)
+        fail(503,"Your request was handled, but the daily allowance could not be finalized.");
+      quotaCompleted = true;
+      return noStore(200,{agent:input.selected,agent_name:SPECIALISTS[input.selected],
+        answer:bounded,type:actionsPerformed?"action":"advisory",
+        actions_performed:actionsPerformed===true,
+        ...(action?{action}:{}),
+        ...(dispatchRecord?{dispatch:dispatchRecord}:{}),
+        consultations:[],context_saved:teamContextOn,
+        suggested_agent:frontAgentForSpecialist(input.recommendation.target),
+        coordination_needed:false,questions_remaining_today:quota.remaining,
+        inference_completed:true});
+    }
+    const generateDispatchDraft = async (messages) => {
+      const result = await runTextModel(env,MODEL,
+        {messages,max_tokens:dispatch?.specialist==="story"?1100:450,temperature:0.55},
+        {route:"teamQuestion"});
+      return typeof result === "string" ? result : result?.response;
+    };
+    const saveDispatchDraft = (content) => appendTeamContext({env,jwt:api.jwt,
+      eventKey:dispatchEventKey(input.requestId),agentId:"nexus",content,
+      campaignId:input.campaignId,speaker:"agent",fetcher});
     if (goalKnowledge) {
       goalKnowledge.context_saved=false;
       // Only a prepared (tier-eligible) plan becomes team knowledge. A
@@ -353,6 +388,23 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     // here with the member's verified JWT (RLS authoritative) and returns
     // a receipt, instead of advisory text telling the member to do it.
     const detectedAction=detectAgentAction(input.question);
+    // Phase 1: NEXUS executes a planned specialist draft/save dispatch in
+    // this reply. A goal-knowledge plan keeps the advisory path so its
+    // tier notice is never swallowed by a draft receipt.
+    const dispatchPlan = dispatch && !goalKnowledge
+      ? planDispatchExecution(dispatch, input.question) : null;
+    if (dispatchPlan && !detectedAction && teamContextOn) {
+      const executed = await executeDispatchDraft({dispatch,question:input.question,
+        history,generate:generateDispatchDraft,saveDraft:saveDispatchDraft});
+      if (executed) {
+        return finishWithDispatch({answer:executed.answer,actionsPerformed:true,
+          action:{kind:"specialist_draft",specialist:dispatch.specialist},
+          dispatchRecord:executed.dispatch,
+          storyExempt:dispatch.specialist==="story"});
+      }
+      // Save could not be verified: fall through to the honest prepared
+      // dispatch below instead of claiming finished work.
+    }
     if (detectedAction) {
       let outcome;
       try {
@@ -363,25 +415,54 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
       }
       const storyExempt=detectedAction.kind==="write_story" ||
         (detectedAction.kind==="update_campaign" && detectedAction.field==="story");
-      const answer=limitParagraphs(redactTeamCredentials(outcome.answer),
-        {exempt:storyExempt});
-      if (env.IFUND_TEAM_CONTEXT_ENABLED === "enabled") {
-        await appendTeamContext({env,jwt:api.jwt,eventKey:replyEventKey(input.requestId),
-          agentId:contextAgentId,content:answer,campaignId:input.campaignId,speaker:"agent",fetcher});
+      // Draft/save kinds a specialist dispatch may claim as its verified
+      // result. Publish/pause/delete/profile/social actions keep their
+      // existing receipts and are never relabelled as Phase 1 dispatch.
+      const dispatchClaimable = dispatchPlan &&
+        ["write_story","save_message_draft","update_campaign","create_campaign"]
+          .includes(detectedAction.kind);
+      if (dispatchClaimable && outcome.actions_performed) {
+        const receiptPath = outcome.action?.campaign_path || dispatch.workspace_path;
+        const record = await recordDispatch(
+          completeDispatchFromAction(dispatch,{receiptPath}));
+        let answer = outcome.answer;
+        const receiptUrl = RECEIPT_ORIGIN + receiptPath;
+        if (!answer.includes(receiptUrl))
+          answer = answer.replace(/\s+$/, "") + " Open it here: " + receiptUrl + ".";
+        if (!storyExempt)
+          answer += " " + dispatch.specialist.toUpperCase() +
+            " did this work; NEXUS verified the save.";
+        return finishWithDispatch({answer,actionsPerformed:true,
+          action:outcome.action,dispatchRecord:record,storyExempt});
       }
-      const completedAction = await api.rpc("ifund_complete_agent_question", quotaReservation);
-      if (completedAction !== true)
-        fail(503,"Your request was handled, but the daily allowance could not be finalized.");
-      quotaCompleted = true;
-      return noStore(200,{agent:input.selected,agent_name:SPECIALISTS[input.selected],
-        answer,type:outcome.actions_performed?"action":"advisory",
-        actions_performed:outcome.actions_performed===true,
-        ...(outcome.action?{action:outcome.action}:{}),
-        consultations:[],context_saved:env.IFUND_TEAM_CONTEXT_ENABLED === "enabled",
-        suggested_agent:frontAgentForSpecialist(input.recommendation.target),
-        coordination_needed:false,questions_remaining_today:quota.remaining,
-        inference_completed:true});
+      if (dispatchClaimable && !outcome.actions_performed &&
+          ["write_story","save_message_draft"].includes(detectedAction.kind)) {
+        // The executor could not attach the work to a campaign (none yet,
+        // a choice is needed, or the member agreement step is pending).
+        // The private draft itself is SAFE to save now; attaching it
+        // stays the member's checkpoint, said plainly in the receipt.
+        if (teamContextOn) {
+          const executed = await executeDispatchDraft({dispatch,
+            question:input.question,history,generate:generateDispatchDraft,
+            saveDraft:saveDispatchDraft,
+            checkpointNote:"Saved as your private draft — attaching it to a campaign still needs the step only you can do (choose the campaign or accept the member agreement in its workspace), and publishing or sending still needs your go-ahead."});
+          if (executed) {
+            return finishWithDispatch({answer:executed.answer,actionsPerformed:true,
+              action:{kind:"specialist_draft",specialist:dispatch.specialist},
+              dispatchRecord:executed.dispatch,
+              storyExempt:dispatch.specialist==="story"});
+          }
+        }
+        const record = await recordDispatch(needsInputDispatch(dispatch,
+          "One step needs you before this can be saved to a campaign."));
+        return finishWithDispatch({answer:outcome.answer,actionsPerformed:false,
+          action:outcome.action,dispatchRecord:record,storyExempt});
+      }
+      return finishWithDispatch({answer:outcome.answer,
+        actionsPerformed:outcome.actions_performed===true,
+        action:outcome.action,dispatchRecord:null,storyExempt});
     }
+    if (dispatch) await recordDispatch(dispatch);
     // Each specialist entry below is an actual bounded model invocation, not
     // a visual simulation or a permission to use an external account/tool.
     const consulted=planAgentConsultations(input);

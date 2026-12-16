@@ -33,12 +33,12 @@ test("Mail is owner-scoped and does not accidentally expose the admin agent room
  assert.doesNotMatch(page,/AgentOperationsRoom/);
  assert.match(service,/\.eq\("owner_id", owner\)/);
 });
-test("Messaging uses real existing agent icons and separate guarded operations room",()=>{
+test("Messaging is the single NEXUS chat with separate guarded operations room",()=>{
  const page=read("apps/web/src/pages/Messaging.jsx");
  const room=read("apps/web/src/components/agents/AgentOperationsRoom.jsx");
- assert.match(page,/AgentIdentityIcon identity=\{id\}/);
+ assert.match(page,/agent="nexus"/);
  assert.match(page,/AgentOperationsRoom key=\{user.id\} user=\{user\}/);
- assert.ok(page.includes("<MemberAgentChat key={user.id} user={user} agent={active}/>"));
+ assert.ok(page.includes('<MemberAgentChat key={user.id} user={user} agent="nexus"/>'));
  assert.match(page,/adminStatus==="admin"/);
  assert.ok(page.includes("useAdminAccess(user)"));
  assert.ok(!page.includes("window.dispatchEvent(new CustomEvent"));
@@ -49,8 +49,8 @@ test("Messaging uses real existing agent icons and separate guarded operations r
 });
 test("Messaging actions use readable iFund wording and touch-sized links",()=>{
  const page=read("apps/web/src/pages/Messaging.jsx");
- assert.match(page,/Talk with your iFund agents/);
+ assert.match(page,/Chat with NEXUS, your single IFund agent/);
  assert.match(page,/inline-flex min-h-11 items-center font-semibold text-cyan-800 underline/);
  assert.match(page,/text-sm text-muted-foreground/);
- assert.doesNotMatch(page,/Talk with your IFund agents/);
+ assert.doesNotMatch(page,/Choose an agent/);
 });

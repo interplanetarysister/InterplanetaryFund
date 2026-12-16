@@ -87,7 +87,7 @@ test("Recommendations surfaces real analysis and honest unverified states", () =
   assert.match(page, /tab === "recommendations"[\s\S]*?<NexusBrief \/>/);
   assert.match(page, /built only from your own saved campaigns and verified records/);
   assert.match(page, /Nothing here is invented/);
-  assert.match(page, /Direct specialist advisory chat is live/);
+  assert.match(page, /Chat with NEXUS is live/);
   assert.match(page, /See campaign readiness in Strategy/);
   assert.match(page, /See AI analysis in Analytics/);
   assert.match(page, /onClick=\{\(\) => setTab\("strategy"\)\}/);
@@ -129,12 +129,12 @@ test("/messaging stays a standalone route, not a redirect into the tabbed page",
   const messagingLine = app.split("\n").find((line) => line.includes('path="/messaging"'));
   assert.doesNotMatch(messagingLine, /Navigate|LegacyAgentsRedirect/);
   const messaging = read("src/pages/Messaging.jsx");
-  assert.match(messaging, /Agent messaging, not user mail, CRM outreach, email, or social DMs/);
+  assert.match(messaging, /Not user mail, CRM outreach, email, or social DMs/);
   assert.match(messaging, /to="\/mail"/);
   assert.match(messaging, /to="\/communications"/);
 });
 
-test("per-agent conversation links preserve agent and campaign context", () => {
+test("legacy per-agent links preserve campaign context and land in the NEXUS chat", () => {
   assert.deepEqual([...AGENT_MESSAGING_IDS],
     ["nexus", "reach", "story", "polaris", "orbit", "echo", "pulse", "forge", "link", "discover"]);
   assert.equal(agentFromParam("reach"), "reach");
@@ -153,31 +153,30 @@ test("per-agent conversation links preserve agent and campaign context", () => {
   assert.equal(messagingHref(null), "/messaging");
   const page = read("src/pages/AgentsTeam.jsx");
   assert.match(page, /to=\{messagingHref\(selected, selection\.campaignId\)\}/);
-  assert.match(page, /Continue the conversation in Messaging/);
+  assert.match(page, /Continue the conversation with NEXUS in Messaging/);
   assert.match(page, /to="\/messaging">Messaging<\/Link>/);
   const messaging = read("src/pages/Messaging.jsx");
   assert.match(messaging, /agentFromParam\(params\.get\("agent"\)\)/);
-  assert.ok(messaging.includes("if (requestedAgent) setActive(requestedAgent)"));
-  assert.ok(messaging.includes("<MemberAgentChat key={user.id} user={user} agent={active}/>"));
+  // Single-agent chat: legacy ?agent= links land in the NEXUS chat.
+  assert.ok(messaging.includes('<MemberAgentChat key={user.id} user={user} agent="nexus"/>'));
   assert.ok(!messaging.includes("window.dispatchEvent(new CustomEvent"));
-  assert.match(messaging, /`\/agents\?agent=\$\{encodeURIComponent\(active\)\}/);
-  // The floating agent-chat sidebar opens the dedicated route, keeping the agent.
+  assert.doesNotMatch(messaging, /Choose an agent/);
   const panel = read("src/components/agents/AgentSidePanel.jsx");
-  assert.match(panel, /to=\{"\/messaging\?agent=" \+ encodeURIComponent\(identity\)\}/);
+  assert.match(panel, /to="\/messaging"/);
   assert.match(panel, /Open in Messaging/);
-  assert.match(panel, /to=\{"\/agents\?agent=" \+ encodeURIComponent\(identity\)\}/);
+  assert.match(panel, /to="\/agents"/);
 });
 
 test("chat is labeled live only from the gateway status check", () => {
   const page = read("src/pages/AgentsTeam.jsx");
-  assert.match(page, /Every registered specialist identity answers directly/);
+  assert.match(page, /specialists are the functioning team behind NEXUS/);
   assert.match(page, /AGENT_LIVE_LABELS\.unavailable/);
   assert.match(page, /a paid plan is not required/);
   assert.doesNotMatch(page,/membershipActive/);
   const lib = read("src/lib/agentsPage.mjs");
   assert.match(lib, /Messaging is NOT a tab here/);
   assert.doesNotMatch(lib, /verified (direct |specialist )?chat is (available|live|enabled)/i);
-  assert.match(page, /Direct specialist advisory chat is live/);
+  assert.match(page, /Chat with NEXUS is live/);
 });
 
 test("shared team context is not restricted to STORY/ORBIT", () => {
