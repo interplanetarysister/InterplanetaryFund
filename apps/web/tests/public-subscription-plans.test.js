@@ -68,3 +68,12 @@ test("help articles state 7%/3%/1% fee, held withdrawals, annual and trial", () 
   assert.match(subs.answer, /cancel anytime/i);
   assert.doesNotMatch(subs.answer, /\bBasic\b/);
 });
+
+test("Unlimited FAQ is dynamic on verified availability, never stale", () => {
+  assert.match(plans, /const unlimitedAvailable = state\.plans\.some\(plan=>plan\.tier==="unlimited"&&plan\.available===true&&plan\.verified===true\)/);
+  assert.match(plans, /unlimitedAvailable\?"Can I buy Unlimited now\?":"When can I buy Unlimited\?"/);
+  assert.match(plans, /Unlimited is open for enrollment and can be purchased now through PayPal/);
+  const subs = helpArticles.find(a => a.slug === "subscriptions");
+  assert.doesNotMatch(subs.answer, /enrollment opens only once|14 days once/);
+  assert.match(subs.answer, /Unlimited can be purchased through PayPal/);
+});
