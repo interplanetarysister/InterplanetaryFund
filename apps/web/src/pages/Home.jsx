@@ -10,6 +10,8 @@ import QuickActions from "@/components/QuickActions";
 import { listActiveCampaigns } from "@/api/publicData";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
+import HomeCampaignCards from "@/components/home/HomeCampaignCards";
+import { splitHomeCampaigns } from "@/lib/homeCampaigns.mjs";
 
 // Public entry is deliberately focused. The full story lives at /our-story
 // as a standalone page, while the established three-step creator remains at /create.
@@ -22,14 +24,17 @@ export default function Home() {
   // the section renders only when flagged campaigns exist, and a failed or
   // unconfigured public-data read must never break or shift the homepage,
   // so failures resolve silently to an empty section.
-  const [reliefCampaigns, setReliefCampaigns] = useState([]);
+  const [homeCampaigns, setHomeCampaigns] = useState([]);
   useEffect(() => {
     let active = true;
     listActiveCampaigns({ limit: 100 })
-      .then((items) => { if (active) setReliefCampaigns(items.filter((c) => c.disaster_relief === true).slice(0, 5)); })
-      .catch(() => { if (active) setReliefCampaigns([]); });
+      .then((items) => { if (active) setHomeCampaigns(items); })
+      .catch(() => { if (active) setHomeCampaigns([]); });
     return () => { active = false; };
   }, []);
+  // Relief keeps its own section; general campaigns render as cards below
+  // it (splitHomeCampaigns excludes relief rows so nothing shows twice).
+  const { relief: reliefCampaigns, general: generalCampaigns } = splitHomeCampaigns(homeCampaigns);
   function begin(prompt) {
     navigate("/create?manual=1", { state: { prompt, source: "home-what-if" } });
   }
@@ -97,6 +102,7 @@ export default function Home() {
         </div>
       </section>
     )}
+    <HomeCampaignCards campaigns={generalCampaigns} />
     <section className="mx-auto grid max-w-6xl gap-4 px-5 py-12 sm:grid-cols-3 sm:px-8" aria-label="How IFund helps">
       {[
         ["01", "Start with an idea", "Tell us what matters."],

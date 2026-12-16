@@ -1,13 +1,23 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { authClient } from "@/api/auth";
 import { quoteWithdrawalFee } from "@/lib/withdrawalFeeQuote.mjs";
 const usd=cents=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
 export default function WithdrawalFeeEstimator(){
   const [amount,setAmount]=useState("");
-  const quote=quoteWithdrawalFee(amount);
+  const [rateBps,setRateBps]=useState(700);
+  useEffect(()=>{let active=true;
+    authClient().rpc("ifund_resolve_access").then(({data,error})=>{
+      if(active&&!error&&[100,300,700].includes(data?.withdrawal_fee_rate_bps))
+        setRateBps(data.withdrawal_fee_rate_bps);
+    }).catch(()=>{});
+    return ()=>{active=false};
+  },[]);
+  const quote=quoteWithdrawalFee(amount,rateBps);
+  const rateLabel=rateBps===300?"3% (Premium)":"7% (Free)";
   return <section className="rounded-2xl border border-border bg-card p-5" aria-label="ORBIT estimated withdrawal fee">
-    <h2 className="text-xl font-semibold">ORBIT · 7% withdrawal fee estimator</h2>
+    <h2 className="text-xl font-semibold">ORBIT · withdrawal fee estimator</h2>
     <p className="mt-2 text-sm text-muted-foreground">
-      Free, informational estimate of iFund's platform fee applied at withdrawal.
+      Informational estimate of iFund's withdrawal fee: 7% on Free, 3% on Premium, 1% on Unlimited (trial included). Your rate is resolved again when you request a withdrawal.
       This does not verify cleared balance, owner identity, MFA, provider availability, or additional PayPal transfer fees.
       It does not create a withdrawal or charge.
     </p>
@@ -21,7 +31,7 @@ export default function WithdrawalFeeEstimator(){
     {quote && <dl className="mt-4 grid gap-3 sm:grid-cols-3">
       {[
         ["Illustrative gross",quote.gross_cents],
-        ["iFund 7% platform fee",quote.platform_fee_cents],
+        [`iFund ${rateLabel} platform fee`,quote.platform_fee_cents],
         ["Estimated owner amount, before any additional provider charges",quote.estimated_owner_cents],
       ].map(([label,cents])=><div key={label} className="rounded-lg border border-border p-3">
         <dt className="text-xs text-muted-foreground">{label}</dt>

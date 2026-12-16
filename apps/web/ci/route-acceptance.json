@@ -1528,15 +1528,15 @@
     {
       "route": "/community-guidelines",
       "role": "public",
-      "component": "LegacyRedirect",
-      "source_status": "not_verified",
-      "source_evidence": "",
-      "behavior_evidence": "",
+      "component": "CommunityGuidelines",
+      "source_status": "source_ready",
+      "source_evidence": "apps/web/src/pages/PolicyPages.jsx; apps/web/src/lib/policyPages.mjs; apps/web/src/App.jsx",
+      "behavior_evidence": "apps/web/tests/policy-pages-home-cards.test.mjs checks route, title/meta, sitemap, inventory, and copy facts",
       "backend_evidence": "",
       "owner": "frontend",
-      "page": 25,
-      "disposition": "folded",
-      "redirect_target": "/community"
+      "page": 44,
+      "disposition": "standalone",
+      "redirect_target": null
     },
     {
       "route": "/explore",
@@ -1576,6 +1576,45 @@
       "page": 41,
       "disposition": "folded",
       "redirect_target": "/legal"
+    },
+    {
+      "route": "/editorial-standards",
+      "role": "public",
+      "component": "EditorialStandards",
+      "source_status": "source_ready",
+      "source_evidence": "apps/web/src/pages/PolicyPages.jsx; apps/web/src/lib/policyPages.mjs; apps/web/src/App.jsx",
+      "behavior_evidence": "apps/web/tests/policy-pages-home-cards.test.mjs checks route, title/meta, sitemap, inventory, and copy facts",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 45,
+      "disposition": "standalone",
+      "redirect_target": null
+    },
+    {
+      "route": "/corrections",
+      "role": "public",
+      "component": "Corrections",
+      "source_status": "source_ready",
+      "source_evidence": "apps/web/src/pages/PolicyPages.jsx; apps/web/src/lib/policyPages.mjs; apps/web/src/App.jsx",
+      "behavior_evidence": "apps/web/tests/policy-pages-home-cards.test.mjs checks route, title/meta, sitemap, inventory, and copy facts",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 46,
+      "disposition": "standalone",
+      "redirect_target": null
+    },
+    {
+      "route": "/ai-use-disclosure",
+      "role": "public",
+      "component": "AiUseDisclosure",
+      "source_status": "source_ready",
+      "source_evidence": "apps/web/src/pages/PolicyPages.jsx; apps/web/src/lib/policyPages.mjs; apps/web/src/App.jsx",
+      "behavior_evidence": "apps/web/tests/policy-pages-home-cards.test.mjs checks route, title/meta, sitemap, inventory, and copy facts",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 47,
+      "disposition": "standalone",
+      "redirect_target": null
     }
   ],
   "target_pages": [
@@ -2513,6 +2552,58 @@
       "role": "member",
       "source_files": [
         "src/pages/SupportTickets.jsx"
+      ],
+      "tabs": []
+    },
+    {
+      "page": 44,
+      "name": "Community Guidelines",
+      "canonical_route": "/community-guidelines",
+      "canonical_tab": null,
+      "tab_param": "none",
+      "role": "public",
+      "source_files": [
+        "src/pages/PolicyPages.jsx",
+        "src/lib/policyPages.mjs"
+      ],
+      "tabs": []
+    },
+    {
+      "page": 45,
+      "name": "Editorial Standards",
+      "canonical_route": "/editorial-standards",
+      "canonical_tab": null,
+      "tab_param": "none",
+      "role": "public",
+      "source_files": [
+        "src/pages/PolicyPages.jsx",
+        "src/lib/policyPages.mjs"
+      ],
+      "tabs": []
+    },
+    {
+      "page": 46,
+      "name": "Corrections",
+      "canonical_route": "/corrections",
+      "canonical_tab": null,
+      "tab_param": "none",
+      "role": "public",
+      "source_files": [
+        "src/pages/PolicyPages.jsx",
+        "src/lib/policyPages.mjs"
+      ],
+      "tabs": []
+    },
+    {
+      "page": 47,
+      "name": "AI Use Disclosure",
+      "canonical_route": "/ai-use-disclosure",
+      "canonical_tab": null,
+      "tab_param": "none",
+      "role": "public",
+      "source_files": [
+        "src/pages/PolicyPages.jsx",
+        "src/lib/policyPages.mjs"
       ],
       "tabs": []
     }

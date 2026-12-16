@@ -228,7 +228,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       <p className="text-sm text-muted-foreground">AI artwork for your campaign. Nothing publishes automatically.</p>
       <details className="text-xs text-muted-foreground">
         <summary className="min-h-11 cursor-pointer py-2 font-semibold">Trial &amp; limits</summary>
-        <p>Eligible verified members can generate artwork during a 24-hour signup trial, plus earned 24-hour referral extensions. All requests are subject to the shared provider budget, 10-second pacing, and service availability. Nothing is purchased or published automatically.</p>
+        <p>Premium members, including the 14-day trial, can generate artwork within their allowance. Referrals earn 24 hours of unlimited AI use each, with no cap. All requests are subject to the shared provider budget, 10-second pacing, and service availability. Nothing is purchased or published automatically.</p>
       </details>
       {access&&<p role="status" className="text-sm text-muted-foreground">{access.admin_granted?"Administrator access: unlimited AI creations, no quota or pacing limits.":"Membership: "+(access.entitled?"Eligible":"Not currently eligible")+(access.trial_enabled&&access.trial_expires_at?" · Trial through "+new Date(access.trial_expires_at).toLocaleString():"")+(access.ai_creations_limit===50?" · Paid AI creations: "+access.ai_creations_remaining+" of 50 left this billing cycle":"")+(!access.trial_enabled?" · Signup trial not activated on this deployment":"")}</p>}
     </header>

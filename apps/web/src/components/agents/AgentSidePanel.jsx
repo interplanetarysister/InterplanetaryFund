@@ -332,8 +332,10 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
         <button type="submit" aria-label="Send agent question" disabled={!availability.enabled || busy || liveState==="unavailable" || question.trim().length < 1}
           className="ifund-agent-panel-send inline-flex min-h-11 min-w-11 items-center justify-center self-end rounded-xl bg-cyan-600 p-3 text-white disabled:opacity-40"><Send size={18}/></button>
       </form>
-      <Link to={"/agents?agent=" + encodeURIComponent(identity)} className="ifund-agent-panel-tool mt-2 inline-flex min-h-11 items-center gap-1 text-sm text-cyan-300">Open full workspace <ExternalLink size={12}/></Link>
-      <Link to={"/messaging?agent=" + encodeURIComponent(identity)} className="ifund-agent-panel-tool mt-2 inline-flex min-h-11 items-center gap-1 text-sm text-cyan-300">Open in Messaging <ExternalLink size={12}/></Link>
+      <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
+        <Link to={"/agents?agent=" + encodeURIComponent(identity)} className="ifund-agent-panel-tool inline-flex min-h-11 items-center gap-1 text-sm text-cyan-300">Open full workspace <ExternalLink size={12}/></Link>
+        <Link to={"/messaging?agent=" + encodeURIComponent(identity)} className="ifund-agent-panel-tool inline-flex min-h-11 items-center gap-1 text-sm text-cyan-300">Open in Messaging <ExternalLink size={12}/></Link>
+      </div>
     </div>
   </aside>;
 }

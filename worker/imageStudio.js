@@ -91,7 +91,7 @@ export function validImageBase64(value) {
   return (value.length * 3 / 4 - padding) <= MAX_IMAGE_BYTES;
 }
 
-export async function routeImageStudio(request, env, fetcher = fetch) {
+export async function routeImageStudio(request, env, fetcher = fetch, principal = null) {
   if (new URL(request.url).pathname !== '/api/ai/images/generate')
     return response(404, { error: 'Not found.' });
   if (request.method !== 'POST')
@@ -105,9 +105,14 @@ export async function routeImageStudio(request, env, fetcher = fetch) {
   try {
     const input = await readJsonBody(request, 3000);
     const { style, prompt } = validateImageRequest(input);
-    const account = await authenticatedUser(request, env, fetcher);
+    const account = principal || await authenticatedUser(request, env, fetcher);
     if (!account) return response(401, { error: 'Sign in with a verified account to generate artwork.' });
     trialJwt = account.jwt;
+    // Executive-agent principal (media:generate): issuance by the
+    // super_admin is the consent record, and the credential's own rate
+    // limit + audit log replace the member trial/quota metering. The
+    // lettering verification below still applies unchanged.
+    if (!account.exec) {
     const aiConsent = await verifyOwnerAIConsent(env, account, fetcher);
     if (!aiConsent.allowed) return response(aiConsent.status, {error: aiConsent.status === 403 ? "Turn on AI Assistance in My Account to use AI artwork." : "AI permission could not be verified."});
 
@@ -123,6 +128,7 @@ export async function routeImageStudio(request, env, fetcher = fetch) {
         :"Your AI generation allowance is unavailable. Manual uploads and editing remain available."});
     const quotaError = await consumeImageQuota(env, account, fetcher);
     if (quotaError) return response(quotaError.status, { error: quotaError.error });
+    }
 
     // Cloudflare returns a JPEG base64 image. The inference call is not proof
     // of a saved campaign cover. Saving is a separate authenticated action.

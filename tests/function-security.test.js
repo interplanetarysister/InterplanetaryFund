@@ -44,6 +44,15 @@ export function calledIfundFunctions(text) {
 // narrow and explicit: it never exempts a migration, schema, pinned search path
 // or PUBLIC-execute revocation. Source review is not production acceptance.
 const MUTATING_DEFINER_FUNCTIONS = new Set([
+  // Executive-agent credentials (2026-12-15, migration 20261215010000):
+  // service-role-only execute (revoked from public/anon/authenticated in
+  // the same migration), pinned search_path. authorize checks hash/expiry/
+  // revocation/scope/rate-limit and writes only its audit row + last_used;
+  // exec_submit_post_draft mirrors ifund_submit_post_draft and only queues
+  // a human-review draft. Neither grants admin, payout, or financial
+  // authority; scopes are allowlist-constrained in the table CHECK.
+  "public.ifund_exec_credential_authorize",
+  "public.ifund_exec_submit_post_draft",
   // Owner JWT plus private Worker key; no direct table or financial authority.
   "ifund_workforce_runtime.begin_story",
   "ifund_workforce_runtime.started",
@@ -366,6 +375,27 @@ const MUTATING_DEFINER_FUNCTIONS = new Set([
   "public.ifund_set_post_accessibility",
   "public.ifund_remove_post_accessibility",
   "public.ifund_clear_changed_post_accessibility",
+  // Editorial featuring (owner decision 2026-12-14, migration
+  // 20261214230000): submit derives the caller from auth.uid(), requires an
+  // active verified account, own active campaign, and paid Premium via
+  // resolve_access; pick requires a verified admin and a paid-Premium (or
+  // explicitly grandfathered) campaign owner; end is owner-or-admin scoped.
+  // Writes touch only ifund_editorial_features; no financial, external
+  // publication, or cross-owner campaign authority. Covered by
+  // tests/tier-access-db.test.js denial paths.
+  "public.ifund_editorial_feature_submit",
+  "public.ifund_editorial_feature_pick",
+  "public.ifund_editorial_feature_end",
+  // Member mailbox (tier-final 2026-12-15, migration 20261215010000):
+  // caller derived from auth.uid(); both require an ACTIVE mailbox
+  // (Premium + verified $1 add-on, or Unlimited included) via
+  // ifund_member_mail_access; set_read updates only the caller's own
+  // iFund Email inbox rows; compose inserts only into the caller's own
+  // queued outbox with idempotency -- it sends nothing externally and
+  // grants no financial or cross-owner authority. Covered by
+  // tests/tier-access-db.test.js denial paths.
+  "public.ifund_member_mail_set_read",
+  "public.ifund_member_mail_compose",
 ]);
 
 /** Every create [or replace] function header, with its body terminator. */

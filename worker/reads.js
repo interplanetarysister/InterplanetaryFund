@@ -98,10 +98,12 @@ export async function authenticatedStudioUser(request, env, fetcher = fetch) {
 }
 
 /** Shared read-only PostgREST request, with user JWT for user-scoped RLS. */
-async function readOnly(env, relative, jwt, fetcher) {
+async function readOnly(env, relative, jwt, fetcher, principal = null) {
   const upstream = await fetcher(env.SUPABASE_URL + '/rest/v1/' + relative, {
     method: 'GET',
-    headers: providerHeaders(env, jwt),
+    headers: principal?.exec
+      ? executiveServiceHeaders(env)
+      : providerHeaders(env, jwt),
   });
   if (!upstream.ok) return response(503, { error: 'Migration data source unavailable.' });
   return response(200, await upstream.json());
@@ -111,7 +113,7 @@ async function readOnly(env, relative, jwt, fetcher) {
  * Ported read subset from Base44 getCommunityFeed, getCampaignDraft and
  * campaign discovery. The preview flag defaults disabled. No financial writes.
  */
-export async function routeReadRequest(request, env, fetcher = fetch) {
+export async function routeReadRequest(request, env, fetcher = fetch, principal = null) {
   if (request.method !== 'GET') return response(405, { error: 'Method not allowed.' });
   if (!migrationReady(env)) return response(503, { error: 'Independent migration API not enabled.' });
 
@@ -141,7 +143,7 @@ export async function routeReadRequest(request, env, fetcher = fetch) {
     }
 
     if (path === '/api/campaigns/mine') {
-      const member = await authenticatedUser(request, env, fetcher);
+      const member = principal || await authenticatedUser(request, env, fetcher);
       if (!member) return response(401, { error: 'Sign in to view your campaigns.' });
       const params = new URLSearchParams({
         select: 'id,title,summary,category,goal_amount,cover_image_url,support_types,template_style,template_params,status,created_at,updated_at',
@@ -149,7 +151,7 @@ export async function routeReadRequest(request, env, fetcher = fetch) {
         order: 'created_at.desc',
         limit: '50',
       });
-      return await readOnly(env, 'ifund_campaigns?' + params.toString(), member.jwt, fetcher);
+      return await readOnly(env, 'ifund_campaigns?' + params.toString(), member.jwt, fetcher, member);
     }
     const publicMatch = /^\/api\/campaigns\/([a-f0-9-]+)$/i.exec(path);
     if (publicMatch) {
@@ -163,7 +165,7 @@ export async function routeReadRequest(request, env, fetcher = fetch) {
     const match = /^\/api\/campaigns\/([a-f0-9-]+)\/draft$/i.exec(path);
     if (match) {
       if (!uuid.test(match[1])) return response(400, { error: 'Invalid campaign ID.' });
-      const member = await authenticatedUser(request, env, fetcher);
+      const member = principal || await authenticatedUser(request, env, fetcher);
       if (!member) return response(401, { error: 'Sign in to view this draft.' });
       const params = new URLSearchParams({
         select: 'id,title,summary,story,category,goal_amount,cover_image_url,support_types,template_style,template_params,status',
@@ -171,10 +173,36 @@ export async function routeReadRequest(request, env, fetcher = fetch) {
         owner_id: 'eq.' + member.uid,
         limit: '1',
       });
-      return await readOnly(env, 'ifund_campaigns?' + params.toString(), member.jwt, fetcher);
+      return await readOnly(env, 'ifund_campaigns?' + params.toString(), member.jwt, fetcher, member);
     }
     return response(404, { error: 'Not found.' });
   } catch {
     return response(503, { error: 'Migration data source unavailable.' });
   }
+}
+
+/** Server-side Supabase secret/service key, or null. Never client-visible. */
+export function executiveServiceKey(env) {
+  const key = env?.SUPABASE_SECRET_KEY || env?.SUPABASE_SERVICE_ROLE_KEY;
+  return typeof key === 'string' && key.length >= 10 ? key : null;
+}
+
+export function executiveReady(env) {
+  return /^https:\/\/[a-z0-9.-]+\.supabase\.co$/i.test(env?.SUPABASE_URL || '') &&
+    executiveServiceKey(env) !== null;
+}
+
+/** Service-role PostgREST headers. Server-side only; never sent to clients. */
+export function executiveServiceHeaders(env, extra = {}) {
+  const key = executiveServiceKey(env);
+  const headers = {
+    apikey: key,
+    Accept: 'application/json',
+    'Content-Type': 'application/json',
+    ...extra,
+  };
+  // Modern sb_secret_* keys are opaque API keys, not JWTs; legacy
+  // service_role JWTs must also be supplied as the bearer.
+  if (key && !key.startsWith('sb_secret_')) headers.Authorization = 'Bearer ' + key;
+  return headers;
 }

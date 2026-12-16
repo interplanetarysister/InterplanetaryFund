@@ -3,7 +3,7 @@ import { selectedConnectionPlatform } from "./connectionCatalog.mjs";
 // Public links are private bookmarks, not remote account credentials or
 // proof of platform-authorized campaign totals.
 const ALTERNATE_DOMAINS = Object.freeze({
-  x:["twitter.com"],threads:["threads.com"],bluesky:["bsky.social"],
+  x:["twitter.com"],threads:["threads.net"],bluesky:["bsky.social"],
   kofi:["ko-fi.com"],discord:["discord.gg"],mastodon:["mastodon.social"]
 });
 export function validatePublicConnectionLink(providerId,raw) {

@@ -127,7 +127,7 @@ export default function Profile() {
     });
   }
 
-  if (loading) return <div role="status" className="mx-auto max-w-3xl p-8">Loading your profile…</div>;
+  if (loading) return <div className="mx-auto max-w-3xl p-8"><h1 role="status" className="text-3xl font-semibold">Loading your profile…</h1></div>;
   if (!profile) return <div className="mx-auto max-w-3xl space-y-3 p-8">
     <h1 className="text-3xl font-semibold">My Profile</h1>
     <p role="alert">{error}</p>

@@ -76,7 +76,7 @@ export default function CampaignEmailAddon(){
        ?"Email add-on disabled. Your reserved address cannot receive campaign messages."
        :latest.active
          ?"Your provider-verified campaign email identity is active."
-         :"Your address preference is reserved. Email delivery is NOT active. The separately billed $1/month add-on and address routing must be verified before use.");
+         :"Your address preference is reserved. Email delivery is NOT active until payment (where required) and address routing are verified.");
    }catch(e){if(alive.current)setError(e?.message||"Email add-on selection was not saved.");}
    finally{if(alive.current)setBusy(false);}
  }
@@ -114,6 +114,7 @@ export default function CampaignEmailAddon(){
  const eligible=status?.eligible===true;
  const active=status?.active===true && status?.can_receive_email===true;
  const basic=status?.paid_tier==="basic";
+ const included=status?.email_included===true||status?.paid_tier==="unlimited";
  const saved=status?.opted_in===true;
  return <section aria-label="Campaign email add-on" className="relative overflow-hidden rounded-2xl border border-cyan-500/30 bg-card p-5 sm:p-7">
    <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 size-64 rounded-full border border-cyan-400/20 shadow-[0_0_0_35px_rgba(53,213,219,0.04),0_0_0_70px_rgba(131,98,225,0.04)]"/>
@@ -140,7 +141,7 @@ export default function CampaignEmailAddon(){
            <input type="checkbox" className="mt-1 size-5 accent-cyan-600" checked={optIn}
              onChange={e=>{setOptIn(e.target.checked);setNotice("");}} disabled={busy}/>
            <span><strong className="block">Add an iFund campaign email address</strong>
-             <span className="mt-1 block text-sm text-muted-foreground">{basic?"Additional $1 per month, with separate recurring PayPal approval required.":"Email pricing or inclusion for this plan is not configured yet."} Deselecting suspends the feature without canceling a separate provider subscription.</span></span>
+             <span className="mt-1 block text-sm text-muted-foreground">{included?"Included with Unlimited — no extra charge. Address activates once routing is verified.":basic?"Additional $1 per month, with separate recurring PayPal approval required.":"Email pricing or inclusion for this plan is not configured yet."} Deselecting suspends the feature without canceling a separate provider subscription.</span></span>
          </label>
          {optIn&&<div className="space-y-2">
            <label htmlFor="ifund-email-name" className="block text-sm font-semibold">Choose your personal address</label>

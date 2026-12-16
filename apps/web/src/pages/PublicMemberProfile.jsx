@@ -56,8 +56,8 @@ export default function PublicMemberProfile() {
 
   // B2: member name as title + profile OG/canonical once loaded.
   usePageMeta(profile ? profileMeta({ ...profile, avatar_image_url: profile.avatar_key ? avatarUrl(profile.id, profile.avatar_key) : "" }) : null);
-  if (error) return <p role="alert" className="p-8">{error}</p>;
-  if (profile === undefined) return <p role="status" className="ifund-feedback-loading mx-auto my-8 max-w-3xl">Loading member profile…</p>;
+  if (error) return <div className="mx-auto max-w-3xl space-y-4 p-8"><h1 role="alert" className="text-2xl font-bold">{error}</h1></div>;
+  if (profile === undefined) return <div className="mx-auto my-8 max-w-3xl px-8"><h1 role="status" className="ifund-feedback-loading text-2xl font-bold">Loading member profile…</h1></div>;
   if (!profile) return <div className="mx-auto max-w-3xl space-y-4 p-8">
     <h1 className="text-2xl font-bold">Profile unavailable</h1>
     <p>This profile may be private.</p>

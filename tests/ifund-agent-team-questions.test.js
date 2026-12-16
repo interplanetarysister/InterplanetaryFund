@@ -134,7 +134,7 @@ test("source wiring exposes account-safe question UI without pretending external
   const app=readFileSync(new URL("../apps/web/src/pages/AgentsTeam.jsx",import.meta.url),"utf8");
   const worker=readFileSync(new URL("../worker/index.js",import.meta.url),"utf8");
   const quota=readFileSync(new URL("../supabase/migrations/20261118190000_ifund_agent_question_quota.sql",import.meta.url),"utf8");
-  assert.match(worker,/routeTeamQuestion\(request, env\)/);
+  assert.match(worker,/routeTeamQuestion\(request, env, fetch, principal\)/);
   assert.match(app,/askIFundAgent\(authClient\(\)/);
   assert.match(app,/requestRef\.current\.controller\?\.abort\(\)/);
   assert.match(app,/including free accounts/);

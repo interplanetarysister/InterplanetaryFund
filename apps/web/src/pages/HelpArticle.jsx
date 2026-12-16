@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { helpArticleBySlug } from "@/lib/helpArticles";
+import { helpArticleBySlug, splitHelpAnswer } from "@/lib/helpArticles";
 import { helpStudioAnswer, helpStudioSlug } from "@/lib/studioHelpContent.mjs";
 import usePageMeta from "@/hooks/usePageMeta";
 import { articleMeta } from "@/lib/pageMeta.mjs";
@@ -45,7 +45,21 @@ export default function HelpArticle() {
       <div className="border-t border-border my-7" />
       {state.phase === "loading" && <p role="status" className="text-sm text-muted-foreground">Checking the latest published answer…</p>}
       {state.phase === "unavailable" && <p role="status" className="mb-4 rounded-lg border border-amber-500/30 p-3 text-sm">The current online Help Center revision could not be checked. Showing the bundled guidance.</p>}
-      <div className="whitespace-pre-wrap leading-8 break-words">{state.answer || article.answer}</div>
+      {(() => {
+        const { body, relatedSlugs } = splitHelpAnswer(state.answer || article.answer);
+        const related = relatedSlugs.map((relatedSlug) => helpArticleBySlug(relatedSlug)).filter(Boolean);
+        return <>
+          <div className="whitespace-pre-wrap leading-8 break-words">{body}</div>
+          {related.length > 0 && <nav aria-label="Related articles" className="mt-8">
+            <h2 className="font-display text-xl">Related articles</h2>
+            <ul className="mt-3 space-y-2">
+              {related.map((relatedArticle) => <li key={relatedArticle.slug}>
+                <Link to={`/help/${relatedArticle.slug}`} className="font-semibold text-cyan-700 underline">{relatedArticle.question}</Link>
+              </li>)}
+            </ul>
+          </nav>}
+        </>;
+      })()}
       <CollapsibleSection title="Still need help?" accent="amber" className="mt-8">
         <Link to="/support" className="inline-block mt-3 font-semibold text-cyan-700 underline">
           Open a support request

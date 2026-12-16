@@ -195,7 +195,7 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "name": "Threads",
     "kind": "social",
     "method": "link",
-    "site": "https://www.threads.net",
+    "site": "https://www.threads.com",
     "accent": "#101010",
     "icon": "threads"
   },
@@ -386,7 +386,7 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "name": "Notion",
     "kind": "app",
     "method": "guide",
-    "site": "https://www.notion.so",
+    "site": "https://www.notion.com",
     "accent": "#64748b",
     "brand": "#000000",
     "icon": "notion"

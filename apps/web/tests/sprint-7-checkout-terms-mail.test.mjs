@@ -92,7 +92,7 @@ test("standalone checkout reuses the #382 embedded flows — no new payment engi
   // Allocation is explained, not invented: optional 10% platform support
   // and the 7% fee deducted once at withdrawal.
   assert.match(page, /optional 10% support for Interplanetary Fund/);
-  assert.match(page, /7% platform fee is deducted once/);
+  assert.match(page, /platform fee \(7% Free, 3% Premium, 1% Unlimited\) is deducted once/);
 });
 
 test("Invest tab is clearly labeled and never implies guaranteed returns", () => {
@@ -124,7 +124,7 @@ test("Terms copy states donations live and withdrawals coming shortly", () => {
   assert.match(policy, /When legally permitted and operational, IFund aims to make a verified campaign donation allocation available for withdrawal/);
   // Sprint 7 deliberately keeps the version: a bump needs a companion
   // Supabase migration adding the new version to the accepted-terms set.
-  assert.match(policy, /export const TERMS_VERSION = "2026-11-10-v4"/);
+  assert.match(policy, /export const TERMS_VERSION = "2026-12-15-v5"/);
 });
 
 test("Notifications Mail tab links to /mail and never renders Mail inline", () => {
@@ -169,7 +169,7 @@ test("Subscriptions Premium tab reuses the one-time Premium checkout; Dashboard 
   assert.match(page, /Premium is \$4\.99 for one month with no automatic renewal/);
   // The Plans tab keeps the full catalog and the campaign-email add-on.
   assert.match(page, /<CampaignEmailAddon \/>/);
-  assert.match(page, /\{plans\.map\(plan=>/);
+  assert.match(page, /\{plans\.filter\(plan=>\["basic","unlimited"\]\.includes\(plan\.tier\)\)\.map\(plan=>/);
   const opportunity = read("src/components/subscriptions/PremiumOpportunity.jsx");
   assert.match(opportunity, /to="\/subscriptions\?tab=premium"/);
   assert.match(read("src/pages/Dashboard.jsx"), /<PremiumOpportunity context="dashboard" \/>/);

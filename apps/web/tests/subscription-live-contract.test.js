@@ -37,7 +37,7 @@ test("subscription ledger is durable, idempotent, and member scoped",()=>{
   assert.match(edge,/subscription_event/);
 });
 
-test("only the owner supplied basic monthly and annual plans are initially eligible",()=>{
+test("current Premium plans stay eligible; new plans only via configured env IDs",()=>{
   assert.match(worker,/P-6PL39489G7497582WNMPTOAQ/);
   assert.match(worker,/P-77828359FT9590437NMFTFLI/);
   assert.match(worker,/amount_cents:499/);
@@ -46,8 +46,11 @@ test("only the owner supplied basic monthly and annual plans are initially eligi
   assert.match(worker,/exactBasicPlan/);
   assert.match(worker,/exactBasicAnnualPlan/);
   assert.match(worker,/subscription_plan_readiness/);
-  assert.match(worker,/plan_ready:planReady,monthly_plan_ready:monthlyReady,annual_plan_ready:annualReady,monthly_ready:monthlyAvailable/);
-  assert.match(worker,/ready:monthlyAvailable\|\|annualAvailable/);
+  assert.match(worker,/plan_ready:monthly\.contract\.ready&&annual\.contract\.ready/);
+  assert.match(worker,/IFUND_PREMIUM_MONTHLY_14DAY_PLAN_ID/);
+  assert.match(worker,/IFUND_UNLIMITED_MONTHLY_PLAN_ID/);
+  assert.match(worker,/trial_days:1/);
+  assert.match(worker,/ready:monthlyAvailable\|\|annualAvailable\|\|unlimitedMonthlyAvailable/);
   assert.match(edge,/subscription_plan_readiness/);
   assert.match(edge,/const verified=p\.plan_ready&&p\.webhook_ready/);
   assert.match(edge,/catalog_version:now\.slice\(0,10\)/);
@@ -72,5 +75,5 @@ test("subscriptions are accessible from the signed-in application",()=>{
   assert.match(page,/Plans & subscriptions/);
   assert.match(page,/Subscribe with PayPal/);
   assert.match(page,/Cancel PayPal subscription/);
-  assert.match(page,/provider-confirmed payment/);
+  assert.match(page,/live PayPal status check/);
 });

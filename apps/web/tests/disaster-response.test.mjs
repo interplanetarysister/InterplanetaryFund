@@ -106,7 +106,10 @@ test("Discover renders a disaster section naming the flagged campaigns", () => {
 
 test("Home renders a disaster section naming the flagged campaigns, only when any exist", () => {
   assert.match(homePage, /import \{ listActiveCampaigns \} from "@\/api\/publicData"/, "Home fetches public campaigns");
-  assert.match(homePage, /items\.filter\(\(c\) => c\.disaster_relief === true\)\.slice\(0, 5\)/, "Home keeps only flagged campaigns, capped at five");
+  // 2026-12-14: the flagged-only cap lives in splitHomeCampaigns (relief
+  // limit 5); Home also renders general cards from the same fetch.
+  assert.match(homePage, /splitHomeCampaigns\(homeCampaigns\)/, "Home splits relief from general campaigns");
+  assert.match(read("../src/lib/homeCampaigns.mjs"), /c\.disaster_relief === true\)\.slice\(0, reliefLimit\)/, "relief keeps only flagged campaigns, capped at five by default");
   assert.match(homePage, /reliefCampaigns\.length > 0 && \(/, "the section renders only when flagged campaigns exist");
   assert.match(homePage, /aria-label="Disaster relief campaigns"/, "disaster section is labelled");
   assert.match(homePage, /Disaster relief — verified area/, "section uses the badge copy");
@@ -119,7 +122,7 @@ test("Home renders a disaster section naming the flagged campaigns, only when an
 test("Home disaster fetch fails silently so the homepage never breaks", () => {
   // listActiveCampaigns throws when Supabase is unconfigured and when the
   // funding RPC fails; the homepage must still render its hero either way.
-  assert.match(homePage, /\.catch\(\(\) => \{ if \(active\) setReliefCampaigns\(\[\]\); \}\)/, "a failed fetch resolves to an empty section, not an error state");
+  assert.match(homePage, /\.catch\(\(\) => \{ if \(active\) setHomeCampaigns\(\[\]\); \}\)/, "a failed fetch resolves to an empty section, not an error state");
   assert.doesNotMatch(homePage, /setReliefError|reliefError|We couldn't load disaster/, "no disaster error UI exists on the homepage");
 });
 

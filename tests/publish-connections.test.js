@@ -80,7 +80,7 @@ function makeFetcher(scenario = {}) {
         finding_id: 'post_draft_facebook_pages_abc', review_status: 'queued',
       }] : scenario.draftRow);
     }
-    if (s.includes('/rpc/ifund_story_subscription')) {
+    if (s.includes('/rpc/ifund_resolve_access')) {
       calls.rpc.subscription = (calls.rpc.subscription || 0) + 1;
       if (scenario.subscriptionError) {
         return new Response(JSON.stringify({ message: 'Member access required' }), {
@@ -88,7 +88,8 @@ function makeFetcher(scenario = {}) {
         });
       }
       return Response.json(scenario.subscription === undefined
-        ? { tier: 'free', level: 0, status: 'inactive', active: false, admin_granted: false }
+        ? { tier: 'free', internal_tier: 'free', level: 0, status: 'inactive',
+            paid_premium: false, admin_granted: false, features: { auto_post: false } }
         : scenario.subscription);
     }
     if (s.includes('/rpc/ifund_my_share_choices')) {
@@ -429,7 +430,10 @@ test('the publish registry has exactly one adapter', () => {
 });
 
 
-const subscriber = { tier: 'basic', level: 1, status: 'active', active: true, admin_granted: false };
+const subscriber = { tier: 'premium', internal_tier: 'basic', level: 1, status: 'active',
+  paid_premium: true, admin_granted: false, features: { auto_post: true } };
+const trialMember = { tier: 'premium', internal_tier: 'basic', level: 1, status: 'trialing',
+  paid_premium: false, admin_granted: false, features: { auto_post: false } };
 const autoChoice = [{ provider: 'facebook', choice: 'auto' }];
 function draftBody(overrides = {}) {
   return {
@@ -607,14 +611,22 @@ test('the publish migration records receipts and gates agent drafts on share cho
   assert.match(migration, /No auto-post/);
 });
 
+test('trial Premium does not auto-post; drafts queue for review', async () => {
+  const { fetcher, calls } = makeFetcher({ subscription: trialMember, shareChoices: autoChoice });
+  const result = await routePublishRequest(
+    publishRequest(draftBody(), '/api/publish/drafts'), env, fetcher);
+  assert.equal(result.status, 200);
+  const payload = await json(result);
+  assert.equal(payload.auto_post.status, 'queued_for_review');
+  assert.equal(calls.graph.filter((call) => call.url.includes('/feed')).length, 0);
+});
+
 test('the auto-post migration gates opt-in on premium entitlement', () => {
   const migration = readFileSync(
-    new URL('../supabase/migrations/20261213120000_ifund_auto_post_share_choice.sql', import.meta.url), 'utf8');
-  assert.match(migration, /check \(choice in \('manual', 'draft', 'review', 'off', 'auto'\)\)/);
-  assert.match(migration, /ifund_story_subscription\(\)/);
+    new URL('../supabase/migrations/20261214230000_ifund_tier_access_14day_trial.sql', import.meta.url), 'utf8');
+  assert.match(migration, /ifund_resolve_access\(\)/);
   assert.match(migration, /Auto-posting is a Premium feature for paid subscribers/);
-  assert.match(migration, /provider in \(p_provider, 'facebook'\)/);
-  assert.match(migration, /v_choice not in \('draft', 'review', 'auto'\)/);
+  assert.match(migration, /p_provider not in \('facebook','facebook_pages'\)/);
+  assert.match(migration, /p_choice not in \('manual','draft','review','off','auto'\)/);
   assert.match(migration, /grant execute on function public\.ifund_set_share_choice\(text,text\) to authenticated/);
-  assert.match(migration, /SOURCE ONLY/);
 });

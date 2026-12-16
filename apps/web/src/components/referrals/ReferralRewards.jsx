@@ -43,7 +43,7 @@ export default function ReferralRewards({ ownerId }) {
       const { data, error } = await authClient().rpc("ifund_claim_campaign_referral", { p_code:entry.trim().toUpperCase() });
       if (error) throw error;
       setNote(data?.accepted === true
-        ? "Referral recorded. The referring member earns 24 hours after you publish your first campaign."
+        ? "Referral recorded. The referring member earns 24 hours of unlimited AI use after you publish your first campaign."
         : data?.reason === "already_claimed" ? "A referral has already been recorded for this account."
         : data?.reason === "campaign_already_started" ? "Referral codes need to be used before creating your first campaign."
         : "That referral code is not eligible for this account.");
@@ -56,8 +56,8 @@ export default function ReferralRewards({ ownerId }) {
   return <section className="ifund-dashboard-card space-y-4" aria-labelledby="ifund-referral-heading">
     <div className="flex items-center gap-3">
       <span className="rounded-xl border border-cyan-400/30 p-3 text-cyan-600"><Gift size={23} aria-hidden="true"/></span>
-      <div><h2 id="ifund-referral-heading" className="text-xl font-bold">Share IFund, earn more agent time</h2>
-        <p className="text-sm text-muted-foreground">Each new member who uses your code and publishes their first campaign earns you another 24 hours of premium access.</p></div>
+      <div><h2 id="ifund-referral-heading" className="text-xl font-bold">Share IFund, earn unlimited AI days</h2>
+        <p className="text-sm text-muted-foreground">Each new member who uses your code and publishes their first campaign earns you 24 hours of unlimited AI creations and agent questions. No cap — rewards stack.</p></div>
     </div>
     {phase === "loading" && <p role="status" className="text-sm">Checking your referral code…</p>}
     {phase === "unavailable" && <p role="status" className="text-sm text-muted-foreground">Referral codes aren't available on this deployment yet. <button type="button" onClick={() => { setPhase("loading"); refresh(); }} className="min-h-11 font-semibold text-primary underline">Try again</button></p>}
@@ -72,15 +72,12 @@ export default function ReferralRewards({ ownerId }) {
         </button>
       </div>
       <p className="text-sm"><CheckCircle2 className="mr-1 inline h-4 w-4 text-cyan-600" aria-hidden="true"/>
-        {plural(Number(info.successful_referrals || 0), "qualifying referral")} · {plural(Number(info.pending_hours || 0), "saved bonus hour")}
+        {plural(Number(info.successful_referrals || 0), "qualifying referral")}
+        {info.unlimited_ai_active ? ` · Unlimited AI until ${new Date(info.unlimited_ai_until).toLocaleString()}` : ""}
       </p>
       {trialState === "active"
-        ? <p className="text-sm text-muted-foreground">Agent access through {new Date(info.trial_expires_at).toLocaleString()} (unless a verified paid plan grants longer access).</p>
-        : trialState === "expired"
-          ? <p className="text-sm text-muted-foreground">Your free 24-hour agent trial ended {new Date(info.trial_expires_at).toLocaleString()}. Refer members to earn more hours, or choose a plan to continue. Free accounts still include 15 AI creations per week.</p>
-          : info.trial_enabled
-            ? <p className="text-sm text-muted-foreground">Your free 24-hour agent trial hasn't started yet. Every verified member gets it once, with no card and no charge; it starts automatically when your account is checked here. Qualifying referral hours add 24 hours each.</p>
-            : <p className="text-sm text-muted-foreground">The trial service isn't activated yet. Qualifying referral hours are saved for launch; no card is charged.</p>}
+        ? <p className="text-sm text-muted-foreground">Earlier agent trial access runs through {new Date(info.trial_expires_at).toLocaleString()}.</p>
+        : <p className="text-sm text-muted-foreground">Premium starts with a 14-day free trial on the monthly plan — payment method saved, charged after the trial. Referral rewards are unlimited-AI days and stack with no cap.</p>}
     </div>}
     <form onSubmit={applyCode} className="flex flex-wrap items-end gap-2">
       <label className="min-w-0 flex-1 text-sm font-semibold">Have a referral code?

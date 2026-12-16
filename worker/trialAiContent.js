@@ -45,7 +45,7 @@ export async function reserveTrialContent(env,jwt,kind,requestId,fetcher=fetch) 
     return {allowed:true,tracked:false,kind,requestId,
       remaining:data.remaining??null,already_completed:true};
   if (data?.allowed!==true ||
-      !["reserved","admin_exempt","paid_or_admin_exempt"].includes(data.state))
+      !["reserved","admin_exempt","paid_or_admin_exempt","referral_unlimited"].includes(data.state))
     return {allowed:false,code:"unavailable"};
   return {allowed:true,tracked:data.state==="reserved",kind,requestId,remaining:data.remaining??null};
 }

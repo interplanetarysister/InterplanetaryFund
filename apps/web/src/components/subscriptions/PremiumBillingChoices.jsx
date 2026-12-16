@@ -17,12 +17,14 @@ export default function PremiumBillingChoices({plan,status,statusLoad,busy,nativ
     ["active","trialing","pending","past_due","approval_pending"].includes(status.status));
   // Trial wording is rendered only from the provider-verified plan contract
   // stamped into the catalog; never claim a trial duration PayPal has not
-  // confirmed. No setup fee and no upfront charge (owner decision
-  // 2026-12-13).
+  // confirmed (1 day on the current plan; 14 days once the replacement
+  // plan flips). Card saved, charged at trial end, no setup fee.
   const trial=plan?.trial;
-  const trialLabel=trial&&Number.isSafeInteger(trial.interval_count)&&trial.interval_count>0
-    ?`Free trial: ${trial.interval_count*trial.total_cycles} ${String(trial.interval_unit||"").toLowerCase()}${trial.interval_count*trial.total_cycles===1?"":"s"}, then $4.99/month. `
-    :"Free trial if shown at PayPal checkout, then $4.99/month. ";
+  const trialDays=trial&&trial.interval_unit==="DAY"
+    ?trial.interval_count*trial.total_cycles:null;
+  const trialLabel=trialDays
+    ?trialDays+"-day free trial — payment method saved, then $4.99/month. Cancel before the trial ends to pay nothing. "
+    :"Monthly billing starts when PayPal confirms your subscription. ";
   const canRecurring=!oneTimeActive&&canStartVerifiedSubscription({plan,status,statusLoad,busy,native});
   const recurring=choice.mode==="recurring";
   function selectMethod(method){
@@ -68,7 +70,7 @@ export default function PremiumBillingChoices({plan,status,statusLoad,busy,nativ
       <label className="flex items-start gap-2 text-xs">
         <input type="checkbox" className="mt-0.5 accent-cyan-600" checked={renewalConsent}
           onChange={event=>setRenewalConsent(event.target.checked)}/>
-        <span>I understand that this plan has no setup fee, {trial?"starts with the free trial above, ":"may start with a free trial if shown at PayPal checkout, "}then bills $4.99 USD each month until I cancel, and I will approve its recurring billing agreement.</span>
+        <span>I understand that this plan has no setup fee, {trialDays?"starts with a "+trialDays+"-day free trial, saves my payment method, then bills $4.99 USD each month until I cancel":"bills $4.99 USD each month until I cancel"}, and I will approve its recurring billing agreement. If a charge fails, Premium ends immediately.</span>
       </label>
       {choice.method==="googlepay"?<div className="space-y-2">
         <button type="button" disabled aria-disabled="true"

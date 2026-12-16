@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import CampaignCard, { categoryLabels, sortDisasterReliefFirst } from "@/components/campaigns/CampaignCard";
 import { listActiveCampaigns } from "@/api/publicData";
+import { authClient } from "@/api/auth";
 import { Search, LifeBuoy, Globe2, Clapperboard } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import RecommendedCampaigns from "@/components/discover/RecommendedCampaigns";
@@ -74,6 +75,19 @@ export default function Discover() {
   // outran the router's async replace navigation.
   const [search, setSearch, syncSearchLocal] = useSearchParamInput("q");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [editorialIds, setEditorialIds] = useState([]);
+  useEffect(() => {
+    let active = true;
+    // Editorial picks are a paid-Premium entitlement, distinct from planet
+    // featuring. Failure here never blocks Discover.
+    authClient().rpc("ifund_editorial_featured_active")
+      .then(({ data, error }) => {
+        if (active && !error && Array.isArray(data))
+          setEditorialIds(data.map((row) => row.campaign_id).filter(Boolean));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [refreshKey]);
   const [error, setError] = useState(null);
   const [compareIds, setCompareIds] = useState([]);
   const [compareNotice, setCompareNotice] = useState("");
@@ -175,6 +189,8 @@ export default function Discover() {
   // sortDisasterReliefFirst); the section below names them so a visitor can
   // reach them directly, and the grid keeps them in the same order.
   const reliefCampaigns = filtered.filter((c) => c.disaster_relief === true);
+  const editorialCampaigns = editorialIds
+    .map((id) => campaigns.find((c) => c.id === id)).filter(Boolean);
   const categories = ["all", ...Object.keys(categoryLabels)];
   const compared = compareIds.map((id) => campaigns.find((campaign) => campaign.id === id)).filter(Boolean);
   // B6/B5: every compare change announces the campaign and the N-of-3
@@ -240,6 +256,23 @@ export default function Discover() {
           <section className="mb-6 rounded-2xl border border-border bg-card p-4 shadow-sm" aria-label="Campaign comparison">
             <div className="flex items-center justify-between gap-3 mb-3"><div><h2 className="font-display text-xl text-foreground">Compare campaigns</h2><p className="text-xs text-muted-foreground">Pick up to three to compare.</p></div><button type="button" onClick={clearCompare} className="ifund-interactive min-h-11 px-2 text-sm font-semibold text-primary underline underline-offset-4">Clear comparison</button></div>
             <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm"><thead><tr className="text-left text-muted-foreground"><th className="py-2 pr-3">Campaign</th><th className="py-2 px-3">Category</th><th className="py-2 px-3">Raised</th><th className="py-2 px-3">Goal</th><th className="py-2 pl-3">Supporters</th></tr></thead><tbody>{compared.map((campaign) => <tr key={campaign.id} className="border-t border-border"><td className="py-3 pr-3 font-medium text-foreground">{campaign.title}</td><td className="py-3 px-3">{categoryLabels[campaign.category] || "Other"}</td><td className="py-3 px-3">{money(campaign.raised_amount)}</td><td className="py-3 px-3">{money(campaign.goal_amount)}</td><td className="py-3 pl-3">{count(campaign.donor_count)}</td></tr>)}</tbody></table></div>
+          </section>
+        )}
+
+        {editorialCampaigns.length > 0 && !search && category === "all" && (
+          <section className="mb-6 rounded-2xl border border-cyan-500/40 bg-cyan-500/5 p-4 sm:p-5" aria-label="Editorial picks">
+            <h2 className="font-display text-xl text-foreground">Editorial picks</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Paid Premium campaigns chosen by IFund editors. Featuring does not guarantee donations.
+            </p>
+            <div className="mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {editorialCampaigns.map((c) => (
+                <div key={c.id} className="min-w-0">
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-cyan-700 dark:text-cyan-300">Editorial pick</p>
+                  <CampaignCard campaign={c} />
+                </div>
+              ))}
+            </div>
           </section>
         )}
 

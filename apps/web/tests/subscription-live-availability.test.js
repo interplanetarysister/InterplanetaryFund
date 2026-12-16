@@ -6,7 +6,7 @@ const worker = readFileSync(new URL("../../../workers/ifund-payments/worker.js",
 const plans = worker.slice(worker.indexOf("async function subscriptionPlans("),worker.indexOf("async function startSubscription("));
 test("public subscription catalog fails closed unless the exact provider plan and webhook are currently verified", () => {
   assert.match(plans, /available:Boolean\(row\.active&&row\.verified_at&&row\.webhook_verified_at/);
-  assert.match(plans, /BASIC_PLANS\.some\(known=>row\.tier===known\.tier&&row\.interval===known\.interval/);
+  assert.match(plans, /registry\.some\(known=>row\.tier===known\.tier&&row\.interval===known\.interval/);
   assert.match(plans, /row\.paypal_plan_id===known\.plan_id/);
   assert.match(plans, /Number\(row\.amount_cents\)===known\.amount_cents/);
   assert.match(plans, /row\.currency==="USD"/);
@@ -17,6 +17,7 @@ test("public subscription catalog fails closed unless the exact provider plan an
 });
 test("subscription creation independently checks provider readiness and rejects unsupported tiers", () => {
   const start = worker.slice(worker.indexOf("async function startSubscription("),worker.indexOf("async function confirmSubscription("));
-  assert.match(start, /BASIC_PLANS\.some\(known=>body\.tier===known\.tier&&body\.interval===known\.interval\)/);
+  assert.match(start, /subscriptionPlanRegistry\(env\)/);
+  assert.match(start, /known=>body\.tier===known\.tier&&body\.interval===known\.interval/);
   assert.match(start, /if\(!planAvailable\)return asError\("subscription_billing_not_ready",503\)/);
 });

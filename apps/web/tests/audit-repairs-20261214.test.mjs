@@ -138,10 +138,13 @@ test("theme toggle pressed state names the state it controls", () => {
 });
 
 // --- Home campaign cards: intended design, pinned -------------------------
-test("Home is deliberately focused; only disaster-relief campaigns render", () => {
+test("Home is deliberately focused; relief section plus general campaign cards render", () => {
   const home = read("src/pages/Home.jsx");
   assert.match(home, /Public entry is deliberately focused/);
   assert.match(home, /reliefCampaigns\.length > 0/);
-  assert.match(home, /c\.disaster_relief === true/);
+  // 2026-12-14: general cards added below relief via the shared split,
+  // which keeps relief rows out of the general grid (no duplicates).
+  assert.match(home, /splitHomeCampaigns\(homeCampaigns\)/);
+  assert.match(home, /<HomeCampaignCards campaigns=\{generalCampaigns\} \/>/);
   assert.match(home, /to="\/discover"[^>]*>.*Explore campaigns/s);
 });

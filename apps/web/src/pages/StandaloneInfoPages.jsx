@@ -40,6 +40,10 @@ export function LegalHub() {
     ["/privacy", "Privacy Policy"],
     ["/health-privacy", "Health Privacy"],
     ["/delete-account", "Delete Account"],
+    ["/community-guidelines", "Community Guidelines"],
+    ["/editorial-standards", "Editorial Standards"],
+    ["/corrections", "Corrections"],
+    ["/ai-use-disclosure", "AI Use Disclosure"],
   ];
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">

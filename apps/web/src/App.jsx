@@ -98,6 +98,10 @@ const SupportTickets = lazy(() => import("./pages/SupportTickets"));
 const LegalHub = lazy(() => import("./pages/StandaloneInfoPages").then(m => ({ default: m.LegalHub })));
 const Faq = lazy(() => import("./pages/StandaloneInfoPages").then(m => ({ default: m.Faq })));
 const Volunteer = lazy(() => import("./pages/StandaloneInfoPages").then(m => ({ default: m.Volunteer })));
+const CommunityGuidelines = lazy(() => import("./pages/PolicyPages").then(m => ({ default: m.CommunityGuidelines })));
+const EditorialStandards = lazy(() => import("./pages/PolicyPages").then(m => ({ default: m.EditorialStandards })));
+const Corrections = lazy(() => import("./pages/PolicyPages").then(m => ({ default: m.Corrections })));
+const AiUseDisclosure = lazy(() => import("./pages/PolicyPages").then(m => ({ default: m.AiUseDisclosure })));
 
 // These two legacy routes still need independent, authorized backend parity.
 // A release gate prevents preview publication while either is a placeholder.
@@ -333,7 +337,13 @@ function AppRoutes() {
       <Route path="/stories" element={<LegacyRedirect to="/social?tab=stories" />} />
       <Route path="/support/new" element={<MemberAccess><SupportTickets /></MemberAccess>} />
       <Route path="/legal" element={<LegalHub />} />
-      <Route path="/community-guidelines" element={<LegacyRedirect to="/community" />} />
+      {/* Policy pages (2026-12-14): real standalone pages with plain-language
+          copy grounded in the Terms + Help articles (lib/policyPages.mjs). /community-guidelines
+          was a redirect to /community; the other three were true 404s. */}
+      <Route path="/community-guidelines" element={<CommunityGuidelines />} />
+      <Route path="/editorial-standards" element={<EditorialStandards />} />
+      <Route path="/corrections" element={<Corrections />} />
+      <Route path="/ai-use-disclosure" element={<AiUseDisclosure />} />
       <Route path="/explore" element={<LegacyRedirect to="/discover" />} />
       <Route path="/help-and-legal" element={<LegacyRedirect to="/help" />} />
       <Route path="/admin/*" element={<AdminLegacyRedirect />} />
