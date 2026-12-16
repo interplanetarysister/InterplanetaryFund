@@ -1,37 +1,7 @@
-/* UX Slice 2 — one-click analysis report.
-   Stage colors are theme-paired: light uses deep hues with white text,
-   dark uses light hues with Midnight Orbit text. Every pair is >=4.5:1
-   for badge/button text and >=3:1 for the stage outline against the card
-   surface in its theme (ratios computed and recorded in the slice report).
-   Number + name always accompany color, so color is never the only cue. */
-.analysis-stage { --stage: #1d4ed8; --stage-text: #ffffff; border: 2px solid var(--stage); }
-.analysis-stage-1 { --stage: #1d4ed8; }
-.analysis-stage-2 { --stage: #c2410c; }
-.analysis-stage-3 { --stage: #047857; }
-.analysis-stage-4 { --stage: #6d28d9; }
-.analysis-stage-5 { --stage: #be185d; }
-.analysis-stage-6 { --stage: #0f766e; }
-.dark .analysis-stage { --stage-text: #080c19; }
-.dark .analysis-stage-1 { --stage: #93c5fd; }
-.dark .analysis-stage-2 { --stage: #fdba74; }
-.dark .analysis-stage-3 { --stage: #6ee7b7; }
-.dark .analysis-stage-4 { --stage: #c4b5fd; }
-.dark .analysis-stage-5 { --stage: #f9a8d4; }
-.dark .analysis-stage-6 { --stage: #5eead4; }
-
-.analysis-stage-badge,
-.analysis-stage-button {
-  background: var(--stage);
-  color: var(--stage-text);
-}
-.analysis-stage-button:focus-visible,
-.analysis-jump:focus-visible {
-  outline: 3px solid var(--stage);
-  outline-offset: 2px;
-}
-.analysis-jump { border: 2px solid var(--stage); color: hsl(var(--foreground)); }
-.analysis-jump[aria-current="step"] { background: var(--stage); color: var(--stage-text); }
-
+/* UX Slice 2 analysis report extras. Stage colors/badges/buttons/jump
+   pills moved to the Slice 3 stage kit (styles/nav-stage.css); the
+   --stage token is set by the kit's StepCard. What remains here: rating
+   bars, the Analyze entry button, and entry fields. */
 .analysis-bar-track { background: hsl(var(--muted)); }
 .analysis-bar-fill { background: var(--stage); }
 

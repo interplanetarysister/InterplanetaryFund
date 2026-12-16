@@ -21,7 +21,9 @@ test("private Mission and campaign editor surfaces use the shared cosmic panel",
   assert.match(missions, /ifund-night-card ifund-cosmic-panel space-y-4 rounded-2xl/);
   assert.match(missions, /ifund-night-card ifund-cosmic-panel group flex min-h-48/);
   assert.match(editor,/stepNames=\["Your idea","Your story","Ready to share"\]/);
-  assert.match(editor,/border border-cyan-300\/25 bg-slate-950 text-white shadow-2xl/);
+  // Slice 3: wizard card outline is the color-coded stage outline
+  // (2px, AA on slate-950) instead of the faint cyan-300/25 border.
+  assert.match(editor,/ifund-stage-outline relative mx-auto w-full max-w-2xl overflow-hidden rounded-\[2rem\] bg-slate-950 text-white shadow-2xl/);
   assert.equal((editor.match(/<section className=\{/g)||[]).length,1);
   assert.doesNotMatch(editor,/ifund-cosmic-panel space-y-5 rounded-2xl border border-border bg-card/);
   assert.match(templates, /details className="ifund-night-card ifund-cosmic-panel rounded-2xl border/);

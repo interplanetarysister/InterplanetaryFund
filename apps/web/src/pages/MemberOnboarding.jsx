@@ -5,6 +5,7 @@ import { markOnboardingSeen } from "@/lib/onboardingProgress";
 import { authClient } from "@/api/auth";
 import AIPermissionPreferences from "@/components/permissions/AIPermissionPreferences";
 import OnboardingConnections from "@/components/onboarding/OnboardingConnections";
+import { StageHeader, stageClass } from "@/components/ui/StageKit";
 
 const fieldClass = "mt-1 min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2";
 const buttonClass = "inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-4 py-2 font-semibold";
@@ -104,8 +105,8 @@ export default function MemberOnboarding({ embedded = false }) {
       <button type="button" className={buttonClass} onClick={() => setRevision(n => n + 1)}>Retry loading</button>
     </section>}
     {profile && (phase === "ready" || phase === "saving") && <>
-      <form onSubmit={save} className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-7">
-        <h2 className="text-xl font-semibold">1. Your profile</h2>
+      <form onSubmit={save} className={`${stageClass(1)} ifund-stage-outline space-y-5 rounded-2xl bg-card p-5 sm:p-7`}>
+        <StageHeader n={1} name="Your profile" />
         <p className="text-sm text-muted-foreground">Your changes are saved only to your verified account after you select Save.</p>
         <fieldset disabled={phase === "saving"} className="space-y-4 disabled:opacity-60">
           <label className="block text-sm font-medium">Display name
@@ -131,18 +132,18 @@ export default function MemberOnboarding({ embedded = false }) {
           <button type="submit" className="min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground" disabled={phase === "saving"}>{phase === "saving" ? "Saving…" : "Save profile"}</button>
         </fieldset>
       </form>
-      <section className="space-y-3 rounded-2xl border border-border bg-card p-5 sm:p-7">
-        <h2 className="text-xl font-semibold">2. AI Assistance</h2>
+      <section aria-label="Stage 2: AI Assistance" className={`${stageClass(2)} ifund-stage-outline space-y-3 rounded-2xl bg-card p-5 sm:p-7`}>
+        <StageHeader n={2} name="AI Assistance" />
         <p className="text-sm text-muted-foreground">You can turn iFund AI help on or off anytime from your account. It can help with campaigns and ideas, but posting, outside accounts, messages, and payments still require separate approval.</p>
         <AIPermissionPreferences />
         <Link className={buttonClass} to="/permissions">Manage iFund Permissions</Link>
       </section>
-      <section className="space-y-3 rounded-2xl border border-border bg-card p-5 sm:p-7">
-        <h2 className="text-xl font-semibold">3. Connect your accounts</h2>
+      <section aria-label="Stage 3: Connect your accounts" className={`${stageClass(3)} ifund-stage-outline space-y-3 rounded-2xl bg-card p-5 sm:p-7`}>
+        <StageHeader n={3} name="Connect your accounts" />
         <OnboardingConnections onExit={finishOnboarding} />
       </section>
-      <section className="space-y-3 rounded-2xl border border-border bg-card p-5 sm:p-7">
-        <h2 className="text-xl font-semibold">4. Start fundraising</h2>
+      <section aria-label="Stage 4: Start fundraising" className={`${stageClass(4)} ifund-stage-outline space-y-3 rounded-2xl bg-card p-5 sm:p-7`}>
+        <StageHeader n={4} name="Start fundraising" />
         <p className="text-sm text-muted-foreground">Explore campaigns or write a private draft. Saving or publishing requires your explicit action.</p>
         <div className="flex flex-wrap gap-3">
           <Link className={buttonClass} to="/create">Create a campaign</Link>

@@ -74,10 +74,10 @@ test("onboarding connections step renders after verification and the AI choice",
   // the step.
   assert.match(app, /path="\/onboarding" element={<MemberAccess><MemberOnboarding \/><\/MemberAccess>}/);
   assert.match(read("../src/lib/guestAccess.js"), /user\.email_confirmed_at/);
-  assert.match(onboarding, /3\. Connect your accounts/);
+  assert.match(onboarding, /<StageHeader n=\{3\} name="Connect your accounts" \/>/); // Slice 3 stage kit: numbered + named
   assert.match(onboarding, /<OnboardingConnections onExit=\{finishOnboarding\} \/>/);
   // The step is a real onboarding section, not a redirect to /permissions.
-  assert.doesNotMatch(onboarding, /3\. Connect your accounts[\s\S]{0,400}Navigate to="\/permissions"/);
+  assert.doesNotMatch(onboarding, /Connect your accounts[\s\S]{0,400}Navigate to="\/permissions"/);
 });
 
 test("first-run routing sends verified new users to onboarding, not the dashboard default", () => {

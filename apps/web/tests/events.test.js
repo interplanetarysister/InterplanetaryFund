@@ -70,11 +70,14 @@ test("event item normalizer validates ticket and auction item fields in integer 
 });
 
 
-test("fundraising events are a first-class public and member mobile navigation tab", () => {
-  assert.ok(AUTH_TABS.includes("/events"));
-  assert.ok(PUBLIC_TABS.includes("/events"));
-  assert.equal(owningNavigationTab("/events", true), "/events");
-  assert.equal(owningNavigationTab("/events/123", false), "/events");
+test("fundraising events are reachable from the Discover bottom tab (Slice 3 bottom bar)", () => {
+  // Owner plan bottom bar: Discover, Create, My Campaigns, AI Team,
+  // Profile. Events stays a primary sidebar item and its pages light
+  // the Discover tab; the /events route itself is unchanged.
+  assert.deepEqual([...AUTH_TABS], ["/discover", "/create", "/campaigns", "/agents", "/profile"]);
+  assert.deepEqual([...PUBLIC_TABS], [...AUTH_TABS]);
+  assert.equal(owningNavigationTab("/events", true), "/discover");
+  assert.equal(owningNavigationTab("/events/123", false), "/discover");
 });
 
 test("event page and dashboard connect owner creation, member account activity and truthful payment disclosure", async () => {

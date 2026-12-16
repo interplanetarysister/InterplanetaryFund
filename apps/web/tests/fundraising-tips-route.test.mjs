@@ -11,7 +11,7 @@ test("fundraising guide is publicly routed, navigable, and inventoried", () => {
   assert.match(app, /const FundraisingTips = lazy\(\(\) => import\("\.\/pages\/FundraisingTips"\)\)/);
   assert.match(app, /<Route path="\/fundraising-tips" element=\{<FundraisingTips \/>\} \/>/);
   assert.doesNotMatch(app, /<Route path="\/fundraising-tips" element=\{<MemberAccess>/);
-  assert.ok((layout.match(/to: "\/fundraising-tips"/g) || []).length >= 2);
+  assert.ok((read("../src/lib/navModel.mjs").match(/to: "\/fundraising-tips"/g) || []).length >= 2); // Slice 3: member More + public More
   assert.ok(manifest.routes.some(entry => entry.route === "/fundraising-tips" &&
     entry.role === "public" && entry.component === "FundraisingTips"));
 });

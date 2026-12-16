@@ -10,6 +10,7 @@ import { CONNECTION_PLATFORMS, OAUTH_PLATFORM_IDS, matchesStoredConnection } fro
 import { connectionCapabilityReadiness } from "@/lib/connectionCapabilityReadiness.mjs";
 import { askIFundAgent } from "@/lib/agentQuestions";
 import "@/styles/analysis-report.css";
+import { StepCard, StageJumpNav, NextBar } from "@/components/ui/StageKit";
 
 // UX Slice 2: one click ("Analyze") -> full report as named+numbered,
 // color-coded stage cards with jump nav + Next/Back (no scroll wall).
@@ -175,22 +176,9 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
       <p className="text-sm text-muted-foreground">6 stages. Tap a stage, or use Next.</p>
     </header>
 
-    <nav aria-label="Report stages" className="flex gap-2 overflow-x-auto pb-1">
-      {ANALYSIS_STAGES.map(s => <button key={s.id} type="button" onClick={() => setStage(s.n)}
-        aria-current={stage === s.n ? "step" : undefined}
-        className={`analysis-stage analysis-stage-${s.n} analysis-jump min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold`}>
-        {s.n}. {s.name}</button>)}
-    </nav>
+    <StageJumpNav label="Report stages" stages={ANALYSIS_STAGES} current={stage} onSelect={setStage} />
 
-    <section aria-label={`Stage ${current.n}: ${current.name}`}
-      className={`analysis-stage analysis-stage-${current.n} space-y-4 rounded-2xl bg-card p-4 sm:p-6`}>
-      <div className="flex items-center gap-3">
-        <span aria-hidden="true" className="analysis-stage-badge flex size-11 shrink-0 items-center justify-center rounded-full text-lg font-bold">{current.n}</span>
-        <div>
-          <h2 className="text-xl font-bold">{current.n}. {current.name}</h2>
-          <p className="text-sm text-muted-foreground">{current.hint}</p>
-        </div>
-      </div>
+    <StepCard n={current.n} name={current.name} hint={current.hint}>
 
       {stage === 1 && <>
         <p className="text-3xl font-bold tabular-nums">{report.ratings.total}<span className="text-lg text-muted-foreground">/{report.ratings.max}</span>
@@ -269,7 +257,7 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
       {stage === 4 && <>
         <ol className="space-y-3">
           {report.steps.map(step => <li key={step.id} className="flex gap-3 rounded-xl border border-border p-3 text-sm">
-            <span aria-hidden="true" className="analysis-stage-badge flex size-8 shrink-0 items-center justify-center rounded-full font-bold">{step.n}</span>
+            <span aria-hidden="true" className="ifund-stage-badge flex size-8 shrink-0 items-center justify-center rounded-full font-bold">{step.n}</span>
             <div>
               <p>{step.label}</p>
               {step.field && <Link className="inline-flex min-h-11 items-center font-semibold text-primary underline" to={editHref(step.field)}>Open field</Link>}
@@ -296,7 +284,7 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
               {community.description && <p className="line-clamp-2 text-sm text-muted-foreground">{community.description}</p>}
               <div className="flex flex-wrap gap-2">
                 <button type="button" disabled={joinBusy === community.id} onClick={() => toggleJoin(community)}
-                  className="analysis-stage-button min-h-11 rounded-xl px-4 text-sm font-semibold disabled:opacity-50">
+                  className="ifund-stage-button min-h-11 rounded-xl px-4 text-sm font-semibold disabled:opacity-50">
                   {joinBusy === community.id ? "Working…" : groups.memberships[community.id] ? "Leave community" : "Join community"}</button>
                 <Link to={"/community/" + encodeURIComponent(community.id)} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold">View</Link>
               </div>
@@ -325,7 +313,7 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
           maxLength={2000} rows={4} placeholder="Ask about your report"
           className="analysis-field w-full rounded-xl px-4 py-3 text-base" />
         <button type="button" disabled={nexus.phase === "loading" || !question.trim()} onClick={askNexus}
-          className="analysis-stage-button min-h-11 rounded-xl px-5 font-semibold disabled:opacity-50">
+          className="ifund-stage-button min-h-11 rounded-xl px-5 font-semibold disabled:opacity-50">
           {nexus.phase === "loading" ? "Asking NEXUS…" : "Ask NEXUS"}</button>
         {nexus.phase === "error" && <p role="alert" className="text-sm">{nexus.error}</p>}
         {nexus.phase === "ready" && <div className="space-y-2 rounded-xl border border-border p-4 text-sm" aria-live="polite">
@@ -333,17 +321,10 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
         </div>}
         <p className="text-xs text-muted-foreground">Prefer the full workspace? <Link className="font-semibold text-primary underline" to="/agents?tab=strategy">Open Strategy</Link> — it stays available.</p>
       </>}
-    </section>
+    </StepCard>
 
-    <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
-      <div className={`analysis-stage analysis-stage-${current.n} mx-auto flex max-w-3xl items-center justify-between gap-3 rounded-2xl bg-card px-3 py-2`}>
-        <button type="button" disabled={stage === 1} onClick={() => setStage(stage - 1)}
-          className="min-h-11 rounded-xl border border-border px-4 font-semibold disabled:opacity-50">Back</button>
-        <span className="text-sm font-semibold" aria-live="polite">Stage {stage} of 6 · {current.name}</span>
-        {stage < 6
-          ? <button type="button" onClick={() => setStage(stage + 1)} className="analysis-stage-button min-h-11 rounded-xl px-5 font-semibold">Next</button>
-          : <Link to={kind === "mission" ? "/missions/" + encodeURIComponent(id) : "/campaigns"} className="analysis-stage-button inline-flex min-h-11 items-center rounded-xl px-5 font-semibold">Done</Link>}
-      </div>
-    </div>
+    <NextBar n={stage} total={6} name={current.name}
+      onBack={() => setStage(stage - 1)} onNext={() => setStage(stage + 1)}
+      doneTo={stage === 6 ? (kind === "mission" ? "/missions/" + encodeURIComponent(id) : "/campaigns") : undefined} />
   </main>;
 }

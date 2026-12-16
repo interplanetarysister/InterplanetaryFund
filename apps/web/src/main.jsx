@@ -4,6 +4,7 @@ import App from "@/App.jsx";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import "@/index.css";
 import "@/styles/ifund-next-cosmic.css";
+import "@/styles/nav-stage.css";
 import { installNativeApiTransport } from "@/lib/nativeApi";
 import { installNativePublicLinks } from "@/lib/nativeLinks";
 import { installNativeAuthLinks } from "@/lib/nativeAuthLinks";

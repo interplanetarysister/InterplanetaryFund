@@ -48,9 +48,10 @@ test("onboarding offers connections after the AI Assistance choice, before fundr
   // choice (section 2) comes before the connections step (section 3), and
   // fundraising (section 4) comes last. The connections step reuses the
   // shared panel, so connecting there never authorizes posting.
-  const aiIndex = onboarding.indexOf("2. AI Assistance");
-  const connectionsIndex = onboarding.indexOf("3. Connect your accounts");
-  const fundraisingIndex = onboarding.indexOf("4. Start fundraising");
+  // Slice 3 stage kit renders "N. Name" via StageHeader props.
+  const aiIndex = onboarding.indexOf('<StageHeader n={2} name="AI Assistance"');
+  const connectionsIndex = onboarding.indexOf('<StageHeader n={3} name="Connect your accounts"');
+  const fundraisingIndex = onboarding.indexOf('<StageHeader n={4} name="Start fundraising"');
   assert.ok(aiIndex > -1 && connectionsIndex > aiIndex && fundraisingIndex > connectionsIndex);
   assert.match(onboarding, /<AIPermissionPreferences \/>/);
   assert.match(onboarding, /turn iFund AI help on or off anytime/);

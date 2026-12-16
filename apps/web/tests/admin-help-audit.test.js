@@ -62,7 +62,9 @@ test("admin routes enforce server-backed role checks and honest read-only proven
       path + " must require verified super-admin before loading private records");
   }
   assert.match(layout, /useSuperAdminAccess\(user\)/, "restricted nav must use server-verified super admin");
-  assert.match(layout, /superAdminOnly/, "restricted links must not be visible as an ordinary admin");
+  // Slice 3: access tiers live in lib/navModel.mjs (access: "super");
+  // Layout filters super-only items out for ordinary admins.
+  assert.match(layout, /item\.access === "super" \? isSuperAdmin/, "restricted links must not be visible as an ordinary admin");
   assert.match(page("AdminAudit"), /client\.rpc\("ifund_super_admin_audit_feed"/,
     "the audit source is the role-protected and bounded database RPC");
   assert.match(page("AdminHelpEditor"), /\/api\/studio\/pages/,

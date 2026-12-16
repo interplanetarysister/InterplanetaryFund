@@ -916,7 +916,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
   }
   const stepIcons = [Target, BookOpen, Rocket];
   const stepNames=["Your idea","Your story","Ready to share"];
-  const fld="mt-2 w-full min-h-12 rounded-2xl border border-white/20 bg-slate-950/60 px-4 py-3 text-base text-white placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300";
+  const fld="mt-2 w-full min-h-12 rounded-2xl border-2 border-slate-400 bg-slate-950/60 px-4 py-3 text-base text-white placeholder:text-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300";
   const btn="ifund-interactive min-h-12 rounded-xl border border-white/25 px-4 text-sm font-semibold text-white transition hover:bg-white/10 disabled:opacity-50";
   const primary="ifund-interactive min-h-12 rounded-xl bg-cyan-300 px-5 font-semibold text-slate-950 transition hover:bg-cyan-200 disabled:opacity-50";
   const next=(target)=>{
@@ -927,7 +927,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
   };
   return <main className="mx-auto w-full max-w-3xl px-3 py-4 pb-28 sm:px-6 sm:py-8" aria-label="Campaign creator">
     {busy === "active" && <CampaignLaunchProgress />}
-    <section className={"relative mx-auto w-full max-w-2xl overflow-hidden rounded-[2rem] border border-cyan-300/25 bg-slate-950 text-white shadow-2xl "+(step===2?"ifund-eclipse-moment":"")}
+    <section className={"ifund-stage ifund-stage-on-dark ifund-stage-"+(step+1)+" ifund-stage-outline relative mx-auto w-full max-w-2xl overflow-hidden rounded-[2rem] bg-slate-950 text-white shadow-2xl "+(step===2?"ifund-eclipse-moment":"")}
       style={{backgroundImage:step===2?undefined:"radial-gradient(ellipse at 16% 5%,rgba(23,204,226,.19),transparent 43%),radial-gradient(ellipse at 88% 78%,rgba(178,82,226,.19),transparent 46%),repeating-linear-gradient(110deg,transparent,transparent 74px,rgba(170,210,255,.025) 75px,transparent 76px)"}}>
       <div className="relative space-y-5 px-5 py-6 sm:px-10 sm:py-10">
         <header className="space-y-2">
@@ -936,7 +936,7 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
           <p className="text-sm text-slate-300">{["Tell us a little. We will help with the rest.","Your words are enough. Extras are optional.","Review it, then decide when to publish."][step]}</p>
           <nav aria-label="Campaign setup progress" className="pt-2"><ol className="grid grid-cols-3 gap-2">{WIZARD_STEPS.map((label,index)=>{const Icon=stepIcons[index];return <li key={label}><button type="button" title={label} aria-label={"Step "+(index+1)+": "+label}
             aria-current={step===index?"step":undefined} disabled={disabled||index>step} onClick={()=>next(index)}
-            className={"flex min-h-12 w-full items-center justify-center rounded-xl border disabled:opacity-50 "+(step===index?"border-cyan-300 bg-cyan-300/20 text-cyan-100":"border-white/20 bg-white/[.05] text-slate-300")}><Icon size={20}/></button></li>})}</ol></nav>
+            className={"ifund-stage ifund-stage-on-dark ifund-stage-"+(index+1)+" ifund-stage-jump flex min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-center disabled:opacity-50"}><span className="flex items-center gap-1.5 text-sm font-bold"><span aria-hidden="true" className="ifund-stage-badge flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold">{index+1}</span><Icon size={16} aria-hidden="true"/></span><span className="text-xs font-semibold leading-tight">{label}</span></button></li>})}</ol></nav>
         </header>
         {step<2&&<div className="text-slate-900 dark:text-white"><AgentAdviceReview ownerId={ownerId} campaignId={draftId||null} currentStory={form.story} disabled={disabled} onBusyChange={setHandoffBusy} onApply={text => change("story",text)}/></div>}
         {landingPrompt&&<p role="status" aria-label="Your starting idea" className="text-xs text-cyan-200">Your homepage idea is ready below.</p>}

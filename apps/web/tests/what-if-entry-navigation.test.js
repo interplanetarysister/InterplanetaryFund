@@ -11,8 +11,8 @@ test("What If launched: the prompt-first route is always live, with member gatin
   assert.match(dashboard, /to="\/what-if"/);
   assert.match(dashboard, /to="\/register\?returnTo=%2Fwhat-if"/);
   assert.doesNotMatch(dashboard, /whatIfEnabled/);
-  assert.match(layout, /to: "\/what-if", label: "What If\? Engine"/);
-  assert.match(layout, /to: "\/missions", label: "My Missions"/);
+  assert.match(readFileSync(new URL("../src/lib/navModel.mjs", import.meta.url), "utf8"), /to: "\/what-if", label: "What If\?"/); // Slice 3: plain label, nav model
+  assert.match(readFileSync(new URL("../src/lib/navModel.mjs", import.meta.url), "utf8"), /to: "\/missions", label: "My Missions"/); // Slice 3 nav model
   assert.doesNotMatch(layout, /WHAT_IF_LAUNCHED/);
   assert.match(app, /path="\/what-if" element=\{<MemberAccess><WhatIfStart\/><\/MemberAccess>\}/);
   assert.match(app, /path="\/missions" element=\{<MemberAccess><MyMissions\/><\/MemberAccess>\}/);

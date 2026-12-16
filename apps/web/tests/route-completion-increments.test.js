@@ -38,12 +38,16 @@ test("admin operations paths are guarded and do not silently grant privileges", 
 });
 
 test("member analytics is discoverable without exposing administrator links", () => {
+  // Slice 3: nav destinations live in lib/navModel.mjs and point at final
+  // routes — Analytics is the Agents analytics tab, in member "More",
+  // never in Administration; admin section is gated in Layout.
   const layout = readFileSync(new URL("../src/components/Layout.jsx", import.meta.url), "utf8");
-  const explore = layout.split('label: "Explore"')[1]?.split('label: "Campaigns & Giving"')[0];
-  const administration = layout.split('label: "Administration"')[1]?.split('const navItems')[0];
-  assert.match(explore || "", /to: "\/analytics", label: "Command Center"/);
-  assert.doesNotMatch(administration || "", /to: "\/analytics"/);
-  assert.match(layout, /navSections\.filter\(section => isAdmin \|\| isSuperAdmin \|\| section\.label !== "Administration"\)/);
+  const model = readFileSync(new URL("../src/lib/navModel.mjs", import.meta.url), "utf8");
+  const more = model.split("MORE_NAV")[1]?.split("ADMIN_NAV")[0];
+  const administration = model.split("ADMIN_NAV")[1]?.split("PUBLIC_PRIMARY_NAV")[0];
+  assert.match(more || "", /to: "\/agents\?tab=analytics", label: "Analytics"/);
+  assert.doesNotMatch(administration || "", /tab=analytics/);
+  assert.match(layout, /\(isAdmin \|\| isSuperAdmin\) && renderCollapsible\("administration"/);
   // Sprint 6 (2026-11-25): /analytics folds into the tabbed Agents page;
   // the legacy route stays a MemberAccess-guarded redirect, not an admin route.
   assert.ok(route("/analytics")?.includes('<MemberAccess><LegacyAgentsRedirect tab="analytics"'),
@@ -99,10 +103,12 @@ test("planet reporting is restricted to administrators and counts verified publi
 });
 
 test("guest navigation exposes campaign drafting without bypassing account protections", () => {
-  const layout = readFileSync(new URL("../src/components/Layout.jsx", import.meta.url), "utf8");
-  const publicNav = layout.split("const publicNavItems = [")[1]?.split("];")[0];
+  // Slice 3: public nav in lib/navModel.mjs; label is "New Campaign"
+  // (matches the /create page title), still a primary public item.
+  const model = readFileSync(new URL("../src/lib/navModel.mjs", import.meta.url), "utf8");
+  const publicNav = model.split("PUBLIC_PRIMARY_NAV")[1]?.split("PUBLIC_MORE_NAV")[0];
   assert.ok(publicNav, "public navigation must be declared");
-  assert.match(publicNav, /to: "\/create", label: "Create a campaign"/,
+  assert.match(publicNav, /to: "\/create", label: "New Campaign"/,
     "guests need a visible entry to the browser-only campaign composer");
   assert.ok(route("/create")?.includes("<CreateCampaign />"),
     "public creator must remain available without a member route gate");
@@ -218,16 +224,19 @@ test("studio requests bind to one administrator identity and reject stale auth c
 });
 
 test("admin moderation and platform finance links are visible only through authorized navigation", () => {
+  // Slice 3: final-route destinations in lib/navModel.mjs with access
+  // tiers; Layout filters by admin/super-admin exactly as before. The
+  // legacy /admin/* redirect routes stay gated in App.jsx (below).
   const layout = readFileSync(new URL("../src/components/Layout.jsx", import.meta.url), "utf8");
-  assert.match(layout, /to: "\/admin\/social-moderation", label: "Community Moderation"/);
-  assert.match(layout, /to: "\/admin\/finance", label: "Platform Finance"/);
-  assert.match(layout, /const adminOnly = \[[^\]]*"\/admin\/social-moderation"[^\]]*"\/admin\/finance"/);
-  assert.match(layout, /return !adminOnly \|\| isAdmin \|\| isSuperAdmin/);
+  const model = readFileSync(new URL("../src/lib/navModel.mjs", import.meta.url), "utf8");
+  assert.match(model, /to: "\/admin\?tab=social-moderation", label: "Community Moderation", icon: "radio", access: "admin"/);
+  assert.match(model, /to: "\/finances#platform-finance", label: "Platform Finance", icon: "wallet", access: "admin"/);
+  assert.match(layout, /item\.access === "super" \? isSuperAdmin : \(isAdmin \|\| isSuperAdmin\)/);
   for (const path of ["/admin/social-moderation", "/admin/finance"]) {
     const entry = route(path);
     assert.ok(entry?.includes("<AdminAccess>"), path + " must enforce the member/admin route gate");
   }
-  assert.match(layout, /to: "\/analytics", label: "Command Center"/,
+  assert.match(model, /to: "\/agents\?tab=analytics", label: "Analytics"/,
     "member analytics stays independent of admin-only finance");
 });
 
@@ -278,11 +287,13 @@ test("planetary impact is guest-accessible while admin sustainability remains pr
   assert.ok(adminEntry?.includes("<MemberAccess><AdminAccess>"),
     "the legacy admin route must not lose its authorization guard");
 
-  const layout = readFileSync(new URL("../src/components/Layout.jsx", import.meta.url), "utf8");
-  const guestNav = layout.split("const publicNavItems = [")[1]?.split("];")[0];
-  const explore = layout.split('label: "Explore"')[1]?.split('label: "Campaigns & Giving"')[0];
-  assert.match(guestNav || "", /to: "\/planetary-impact", label: "Planetary Impact"/);
-  assert.match(explore || "", /to: "\/planetary-impact", label: "Planetary Impact"/);
+  // Slice 3: Planetary Impact lives in member "More" and public "More"
+  // (lib/navModel.mjs) — still guest-accessible, one tap behind More.
+  const model = readFileSync(new URL("../src/lib/navModel.mjs", import.meta.url), "utf8");
+  const memberMore = model.split("MORE_NAV")[1]?.split("ADMIN_NAV")[0];
+  const guestMore = model.split("PUBLIC_MORE_NAV")[1]?.split("BOTTOM_TABS")[0];
+  assert.match(guestMore || "", /to: "\/planetary-impact", label: "Planetary Impact"/);
+  assert.match(memberMore || "", /to: "\/planetary-impact", label: "Planetary Impact"/);
 
   const about = page("About");
   assert.match(about, /to="\/planetary-impact"/);

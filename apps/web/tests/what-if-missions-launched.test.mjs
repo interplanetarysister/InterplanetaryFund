@@ -59,8 +59,8 @@ test("every in-app link into What If / Missions resolves to a declared live rout
   const creator = read("../src/pages/CreateCampaign.jsx");
   assert.match(creator, /to="\/what-if"/);
   const layout = read("../src/components/Layout.jsx");
-  assert.match(layout, /to: "\/what-if", label: "What If\? Engine"/);
-  assert.match(layout, /to: "\/missions", label: "My Missions"/);
+  assert.match(readFileSync(new URL("../src/lib/navModel.mjs", import.meta.url), "utf8"), /to: "\/what-if", label: "What If\?"/); // Slice 3: plain label, nav model
+  assert.match(readFileSync(new URL("../src/lib/navModel.mjs", import.meta.url), "utf8"), /to: "\/missions", label: "My Missions"/); // Slice 3 nav model
   const dashboard = read("../src/pages/Dashboard.jsx");
   assert.match(dashboard, /to="\/what-if"/);
   assert.match(dashboard, /to="\/missions"/);

@@ -231,7 +231,7 @@ test("routes, titles, navigation and acceptance entries wire the Studio in", () 
   assert.doesNotMatch(app, /AIImageStudio/);
   const layout = read("src/components/Layout.jsx");
   assert.match(read("src/lib/pageMeta.mjs"), /"\/media-studio": "Media Studio"/); // B2 titles in pageMeta
-  assert.match(layout, /\{ to: "\/media-studio", label: "Media Studio"/);
+  assert.match(read("src/lib/navModel.mjs"), /\{ to: "\/media-studio", label: "Media Studio"/); // Slice 3 nav model
   const nav = read("src/components/communications/PublishingWorkflowNav.jsx");
   assert.match(nav, /href: "\/media-studio\?tab=generator"/);
   const workspace = read("src/pages/CampaignWorkspace.jsx");
