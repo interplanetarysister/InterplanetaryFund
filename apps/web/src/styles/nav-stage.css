@@ -195,3 +195,11 @@
   .ifund-stage-card, .ifund-stage-card > summary::after { transition: none; }
   .ifund-stage-card:hover, .ifund-stage-card > summary:active { transform: none; }
 }
+
+/* UX Slice 4b: money-page folded cards — summary is the tap target. */
+.ifund-stage-card > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}

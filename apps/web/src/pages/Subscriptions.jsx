@@ -37,12 +37,12 @@ function AnnualPremiumCard({plan,status,statusLoad,busy,native,onSubscribe,headi
     <p className="mt-4 text-3xl font-bold">{verifiedSubscriptionPrice(plan)}<span className="text-sm font-normal text-muted-foreground">/year</span></p>
     <p className="mt-2 text-sm">Premium is <strong>$49.99/year</strong> — no setup fee. Cancel anytime.</p>
     <div className="mt-4 flex items-center gap-2 text-sm"><Check className="h-4 w-4"/>Verified Premium payment</div>
-    <ul className="mt-3 space-y-2 text-sm">
+    <details className="ifund-stage-card mt-3 rounded-lg border border-border p-3"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">What's included</summary><ul className="mt-2 space-y-2 text-sm">
       <li><strong>50 AI creations a month</strong> — renewed monthly through your paid year. Unused credits do not roll over.</li>
       <li><strong>Unlimited agent questions</strong> — no daily cap while Premium is active.</li>
-    </ul>
-    <label className="mt-4 flex items-start gap-2 text-xs">
-      <input type="checkbox" className="mt-0.5 accent-cyan-600" checked={renewalConsent}
+    </ul></details>
+    <label className="mt-4 flex min-h-11 items-start gap-2 text-xs">
+      <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-cyan-600" checked={renewalConsent}
         onChange={event=>setRenewalConsent(event.target.checked)}/>
       <span>I understand that this plan bills {verifiedSubscriptionPrice(plan)} USD each year until canceled, with no setup fee, and I will approve its recurring billing agreement.</span>
     </label>
@@ -184,7 +184,7 @@ export default function Subscriptions(){
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div><h1 className="ifund-page-heading font-bold">Plans & subscriptions</h1>
       <p className="mt-2 text-muted-foreground">Premium $4.99/month, $49.99/year, or $4.99 once. Unlimited $9.99/month or $99.99/year. No setup fee. Withdrawal fee: 7% on Free, 3% on Premium, 1% on Unlimited.</p>
-      <details className="mt-3 rounded-xl border border-border bg-card p-4 text-sm"><summary className="min-h-11 cursor-pointer font-semibold">{trialDays?`${trialDays}-day free Premium trial — card saved, no setup fee`:"Premium trial — card saved, no setup fee"}</summary><p className="mt-2 text-muted-foreground">{premiumTrialCopy(trialDays)}</p></details></div>
+      <details className="ifund-stage-card mt-3 rounded-xl border border-border bg-card p-4 text-sm"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">{trialDays?`${trialDays}-day free Premium trial — card saved, no setup fee`:"Premium trial — card saved, no setup fee"}</summary><p className="mt-2 text-muted-foreground">{premiumTrialCopy(trialDays)}</p></details></div>
       <button type="button" disabled={refreshing || busy!==""} onClick={()=>refresh({manual:true}).catch(e=>setError(e.message))}
         className="ifund-interactive inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm font-semibold disabled:opacity-50">
         <RefreshCw size={17} className={refreshing?"animate-spin":""} aria-hidden="true"/>
@@ -193,7 +193,7 @@ export default function Subscriptions(){
     </header>
     {adminEntitlement && <section role="status" className="rounded-2xl border border-cyan-400/35 bg-cyan-400/10 p-4 text-sm">
       <strong>Administrator access · Premium-level</strong>
-      <p className="mt-1">Your verified administrator account receives Premium-level features with no per-account AI generation or agent question quota. Shared provider availability, abuse controls, and permissions still apply. No subscription purchase is required for this access.</p>
+      <details className="ifund-stage-card mt-2 rounded-lg border border-border p-3"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">Details</summary><p className="mt-1">Your verified administrator account receives Premium-level features with no per-account AI generation or agent question quota. Shared provider availability, abuse controls, and permissions still apply. No subscription purchase is required for this access.</p></details>
     </section>}
 
     {native&&<p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm">
@@ -215,7 +215,7 @@ export default function Subscriptions(){
     {tab==="plans"&&<div role="tabpanel" id="subscriptions-panel-plans"
       aria-labelledby="subscriptions-tab-plans" className="space-y-7">
     <section className="rounded-2xl border border-border bg-card p-5">
-      <h2 className="text-lg font-semibold">Your subscription</h2>
+      <h2 className="text-lg font-semibold">1. Your subscription</h2>
       {oneTimeActive&&<div role="status" className="mt-3 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-4 text-sm">
         <p><strong>Premium · one-month purchase</strong></p>
         <p className="mt-1">Access expires {new Date(oneTimePurchase.valid_until).toLocaleString()}.</p>
@@ -224,7 +224,7 @@ export default function Subscriptions(){
       {oneTimePurchase?.status==="refunded"||oneTimePurchase?.status==="reversed"?
         <p className="mt-2 text-sm text-muted-foreground">Your previous one-month Premium payment was refunded or reversed; it no longer provides access.</p>:null}
       {statusLoad==="loading"?<p role="status" className="mt-2 text-sm text-muted-foreground">Checking verified subscription status…</p>:
-      statusLoad==="unavailable"?<div role="alert" className="mt-2 space-y-3 text-sm text-amber-600"><p>Your subscription status could not be verified. Existing paid access has not been changed. Checkout is paused until account status is confirmed.</p><button type="button" disabled={busy!==""} onClick={()=>refresh().catch(e=>setError(e.message))} className="min-h-11 rounded-xl border border-current px-4 py-2 font-semibold disabled:opacity-50">Retry subscription verification</button></div>:
+      statusLoad==="unavailable"?<div role="alert" className="mt-2 space-y-3 text-sm text-amber-700 dark:text-amber-400"><p>Your subscription status could not be verified. Existing paid access has not been changed. Checkout is paused until account status is confirmed.</p><button type="button" disabled={busy!==""} onClick={()=>refresh().catch(e=>setError(e.message))} className="min-h-11 rounded-xl border border-current px-4 py-2 font-semibold disabled:opacity-50">Retry subscription verification</button></div>:
       !status?<p className="mt-2 text-sm text-muted-foreground">{oneTimeActive?"No recurring subscription is scheduled.":"No paid subscription is recorded for this account."}</p>:
         <div className="mt-3 space-y-2 text-sm">
           <p><strong>{PLAN_NAMES[status.tier]||status.tier}</strong> · {status.interval} · <span className="capitalize">{status.status}</span></p>
@@ -283,8 +283,8 @@ export default function Subscriptions(){
       <section className="rounded-2xl border border-border bg-card p-5">
         <h2 className="text-lg font-semibold">Premium</h2>
         <p className="mt-2 text-sm text-muted-foreground">Premium is $4.99 for one month with no automatic renewal, $4.99 every month until you cancel, or $49.99/year until you cancel — no setup fee.{trialDays?` The monthly plan starts with a ${trialDays}-day free trial; your saved payment method is charged when it ends.`:""} Unlimited is $9.99/month or $99.99/year with a 1% withdrawal fee and inbox included.</p>
-        <details className="mt-3 rounded-xl border border-border p-4 text-sm"><summary className="min-h-11 cursor-pointer font-semibold">{trialDays?`${trialDays}-day free Premium trial — card saved, no setup fee`:"Premium trial — card saved, no setup fee"}</summary><p className="mt-2 text-muted-foreground">{premiumTrialCopy(trialDays)}</p></details>
-        <h3 className="mt-4 text-sm font-semibold">What Premium includes</h3>
+        <details className="ifund-stage-card mt-3 rounded-xl border border-border p-4 text-sm"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">{trialDays?`${trialDays}-day free Premium trial — card saved, no setup fee`:"Premium trial — card saved, no setup fee"}</summary><p className="mt-2 text-muted-foreground">{premiumTrialCopy(trialDays)}</p></details>
+        <details className="ifund-stage-card mt-4 rounded-lg border border-border p-3"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">What Premium includes</summary>
         <ul className="mt-2 space-y-2 text-sm">
           <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/><span><strong>50 AI creations a month</strong> — AI writing, artwork and image improvements share one allowance, renewed with each verified monthly payment; on the annual plan, renewed monthly through your paid year. Unused credits do not roll over.</span></li>
           <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/><span><strong>Unlimited agent questions</strong> — no daily cap while Premium is active.</span></li>
@@ -293,7 +293,7 @@ export default function Subscriptions(){
           <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/><span><strong>Editorial featuring</strong> — submit your campaign for IFund editorial picks and featured placement on Discover. Featuring never guarantees donations.</span></li>
           <li className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/><span><strong>3% withdrawal fee</strong> — instead of the Free 7%, including during the trial.</span></li>
         </ul>
-        <p className="mt-3 text-sm text-muted-foreground">Manual campaign tools — writing, uploading, editing, saving and publishing — remain free for every member.</p>
+        <p className="mt-3 text-sm text-muted-foreground">Manual campaign tools — writing, uploading, editing, saving and publishing — remain free for every member.</p></details>
         {oneTimeActive&&<p role="status" className="mt-3 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-4 text-sm">
           <strong>Premium · one-month purchase</strong>
           <span className="mt-1 block">Access expires {new Date(oneTimePurchase.valid_until).toLocaleString()}.</span>
@@ -314,8 +314,8 @@ export default function Subscriptions(){
       {basicAnnual&&<AnnualPremiumCard plan={basicAnnual} status={status} statusLoad={statusLoad}
         busy={busy} native={native} onSubscribe={subscribe}/>}
       <EditorialFeaturing/>
-      <p className="text-sm"><button type="button" onClick={()=>setTab("plans")} className="font-semibold text-primary underline">View all plans</button></p>
+      <p className="text-sm"><button type="button" onClick={()=>setTab("plans")} className="inline-flex min-h-11 items-center font-semibold text-primary underline">View all plans</button></p>
     </div>}
-    <p className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4"/>IFund records recurring-payment evidence only after a live PayPal status check. Subscription events are idempotently stored and member-scoped.</p>
+    <details className="ifund-stage-card rounded-xl border border-border bg-card p-4 text-sm"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">How payment evidence is recorded</summary><p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4 shrink-0"/>IFund records recurring-payment evidence only after a live PayPal status check. Subscription events are idempotently stored and member-scoped.</p></details>
   </main>;
 }
