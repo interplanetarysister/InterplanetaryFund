@@ -35,7 +35,7 @@ export function persistentLinkAgreement(providerName) {
   return (
     "I understand — keep " +
     providerName +
-    " connected to my iFund account until I disconnect it."
+    " connected to my IFund account until I disconnect it."
   );
 }
 

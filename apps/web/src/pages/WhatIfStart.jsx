@@ -65,7 +65,7 @@ export default function WhatIfStart(){
    const handoff={version:1,at:Date.now(),prompt};
    if(supportTypes.length){handoff.support_types=supportTypes;handoff.support_type=firstSupportType(supportTypes);}
    sessionStorage.setItem(PENDING_KEY,JSON.stringify(handoff));
-   setHandoffWarning("Idea kept in this browser tab for sign-in. Not saved to an iFund account yet.");
+   setHandoffWarning("Idea kept in this browser tab for sign-in. Not saved to an IFund account yet.");
   }catch{
    setHandoffWarning("Browser storage was unavailable. Copy your idea before signing in. It has not been saved.");
   }
@@ -139,7 +139,7 @@ export default function WhatIfStart(){
          {!prompt.trim()&&<p className="text-xs text-slate-300">Write your idea above first. Both buttons unlock once it has text.</p>}
        </form>
        {accountNeeded&&<div className="space-y-3 rounded-2xl border border-cyan-400/40 bg-slate-900 p-4" role="status">
-         <p className="text-sm">A verified iFund account is needed to save your Mission securely. Your idea has not been sent to your account.</p>
+         <p className="text-sm">A verified IFund account is needed to save your Mission securely. Your idea has not been sent to your account.</p>
          {handoffWarning&&<p className="text-xs text-slate-300">{handoffWarning}</p>}
          <div className="flex flex-wrap gap-3"><Link className="rounded-xl bg-cyan-400 px-4 py-3 text-sm font-semibold text-slate-950" to="/register?returnTo=%2Fwhat-if">Create free account</Link>
            <Link className="rounded-xl border border-white/20 px-4 py-3 text-sm" to="/login?returnTo=%2Fwhat-if">Sign in</Link></div>

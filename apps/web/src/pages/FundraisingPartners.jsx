@@ -26,7 +26,7 @@ export default function FundraisingPartners() {
       {[
         {icon:Lightbulb, title:"1. Prepare with AI",detail:"Improve your story, title and campaign presentation before choosing a fundraising home."},
         {icon:HeartHandshake,title:"2. Choose your host",detail:"Pick a platform that fits your cause. The host handles its own account, payments and donations."},
-        {icon:Share2,title:"3. Grow your reach",detail:"Use iFund to plan updates and outreach, then share your external campaign link with supporters."}
+        {icon:Share2,title:"3. Grow your reach",detail:"Use IFund to plan updates and outreach, then share your external campaign link with supporters."}
       ].map(({icon:Icon,title,detail})=><article key={title} className="rounded-2xl border border-border bg-card p-5">
         <Icon aria-hidden="true" className="mb-3 text-primary" size={26}/><h2 className="font-bold">{title}</h2><p className="mt-2 text-sm text-muted-foreground">{detail}</p>
       </article>)}
@@ -46,8 +46,8 @@ export default function FundraisingPartners() {
     </section>
     <section className="rounded-2xl border border-border bg-card p-6">
       <div className="flex items-center gap-2"><ShieldCheck aria-hidden="true" className="text-primary"/><h2 className="text-xl font-bold">Your donations stay with your chosen platform</h2></div>
-      <p className="mt-3 text-sm text-muted-foreground">If you host your fundraiser externally, donations are made on that provider's site under its own rules, terms and fees. iFund does not collect, transfer or reconcile those donations. Do not enter partner passwords into iFund. Future account integrations will require provider-approved access and your permission.</p>
-      <p className="mt-3 text-sm text-muted-foreground">The optional iFund-hosted fundraising experience remains separate. Its payment terms apply only when choosing to raise funds directly with iFund.</p>
+      <p className="mt-3 text-sm text-muted-foreground">If you host your fundraiser externally, donations are made on that provider's site under its own rules, terms and fees. IFund does not collect, transfer or reconcile those donations. Do not enter partner passwords into IFund. Future account integrations will require provider-approved access and your permission.</p>
+      <p className="mt-3 text-sm text-muted-foreground">The optional IFund-hosted fundraising experience remains separate. Its payment terms apply only when choosing to raise funds directly with IFund.</p>
     </section>
   </main>;
 }

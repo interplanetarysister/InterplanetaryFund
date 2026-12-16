@@ -1,4 +1,4 @@
-// Member-only image/audio/video library stored in the existing iFund R2 bucket.
+// Member-only image/audio/video library stored in the existing IFund R2 bucket.
 // No public URLs or client-side service credentials. Metadata cannot be edited
 // by users outside the controlled, owner-authenticated upload/deletion paths.
 import {UUID,fail,supabase,member,boundedBytes,hex,validName,verifiedAdmin} from "./privateDocuments.js";

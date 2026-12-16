@@ -182,7 +182,7 @@ export function useConnectionWorkspace(selected) {
         headers: { Authorization: "Bearer " + data.session.access_token },
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(typeof payload?.error === "string" && payload.error ? payload.error : "Please try connecting again from your iFund account.");
+      if (!response.ok) throw new Error(typeof payload?.error === "string" && payload.error ? payload.error : "Please try connecting again from your IFund account.");
       if (operation === "start") {
         if (!hostIsTrusted(selectedOAuth,payload.authorization_url)) throw new Error("The sign-in page could not be verified. Try connecting again.");
         window.location.assign(payload.authorization_url);
@@ -192,7 +192,7 @@ export function useConnectionWorkspace(selected) {
       const expected = operation === "disconnect" ? "disconnected" : "connected";
       if (payload.status !== expected || payload.provider!==selectedOAuth) throw new Error("Please refresh your connection status.");
       setConfirmDisconnect(false);
-      setNotice(operation === "disconnect" ? selected.name + " was disconnected from iFund." : selected.name + " connection updated.");
+      setNotice(operation === "disconnect" ? selected.name + " was disconnected from IFund." : selected.name + " connection updated.");
       setRefreshKey((i) => i + 1);
     } catch (cause) {
       setError(cause.message || "Choose Connect to try again.");
@@ -280,9 +280,9 @@ export function useConnectionWorkspace(selected) {
     setNotice("");
     try {
       const { data, error: issue } = await authClient().rpc("ifund_set_connection_assistance", { p_enabled: granted });
-      if (issue || data !== true) throw new Error("Please try saving your iFund help preference again.");
+      if (issue || data !== true) throw new Error("Please try saving your IFund help preference again.");
       setHelpConsent({ enabled: granted, decided_at: new Date().toISOString() });
-      setNotice(granted ? "iFund guidance and draft help is enabled." : "iFund guidance and draft help is turned off.");
+      setNotice(granted ? "IFund guidance and draft help is enabled." : "IFund guidance and draft help is turned off.");
     } catch (cause) {
       setError(cause.message);
     } finally {

@@ -4,7 +4,7 @@
 // the agents extra time to research that specific kind of goal: the easiest
 // and fastest way to achieve it, in line with the member's own requirements
 // and priorities, and the best-kept practices for that category — especially
-// as they relate to the services iFund itself offers.
+// as they relate to the services IFund itself offers.
 //
 // Design rules (owner directive 2026-11-26, second message):
 // - Do NOT limit the team's knowledge or capability. The plan is available
@@ -37,7 +37,7 @@ export const GOAL_KNOWLEDGE_AREAS = Object.freeze([
   "benchmarks",              // realistic amounts, timelines, milestones
   "story_and_influence",     // truthful psychological-influence angles
   "marketing_and_social",    // channels and social techniques that fit
-  "ifund_services_fit",      // how iFund's own tools serve this goal
+  "ifund_services_fit",      // how IFund's own tools serve this goal
   "alternatives_and_grants", // non-donation routes worth knowing about
   "risks_and_claims",        // failure patterns and claims to avoid
 ]);
@@ -188,7 +188,7 @@ export function buildGoalKnowledgePlan({ question = "", category = null, origin 
       `What are the best-kept practices for ${subject} — what do successful efforts do that struggling ones do not?`,
       `What amounts, timelines and milestones are realistic for ${subject}, and what proof builds supporter trust?`,
       `Which truthful story angles and psychological-influence techniques fit ${subject} and its audience?`,
-      `Which marketing and social-media techniques work best for ${subject}, and how do iFund's own services (campaign pages, Story, Shorts, donor matching, sharing) serve each step?`,
+      `Which marketing and social-media techniques work best for ${subject}, and how do IFund's own services (campaign pages, Story, Shorts, donor matching, sharing) serve each step?`,
       `What grants, sponsorships, earned-income or noncash alternatives exist for ${subject} beyond donations?`,
       `What are the common failure patterns, risks and claims to avoid for ${subject}?`,
     ],

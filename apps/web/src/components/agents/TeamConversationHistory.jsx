@@ -114,7 +114,7 @@ export default function TeamConversationHistory(){
         <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
           <strong className="inline-flex min-w-0 items-center gap-2">
             {Object.hasOwn(AGENT_IDENTITIES, item.agent_id) && <AgentIdentityIcon identity={item.agent_id} size={22}/>}
-            <span className="break-words">{AGENT_IDENTITIES[item.agent_id]?.name||"iFund agent"} · {item.speaker==="user"?"You":"Agent"}</span>
+            <span className="break-words">{AGENT_IDENTITIES[item.agent_id]?.name||"IFund agent"} · {item.speaker==="user"?"You":"Agent"}</span>
           </strong>
           <time dateTime={item.recorded_at}>{new Date(item.recorded_at).toLocaleString()}</time>
         </div>

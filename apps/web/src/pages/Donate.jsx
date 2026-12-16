@@ -6,6 +6,7 @@ import CampaignDonationDialog from "@/components/payments/CampaignDonationDialog
 import PlatformSupportDonationDialog from "@/components/payments/PlatformSupportDonationDialog";
 import { DONATE_TABS, donateModeFromParams } from "@/lib/donatePage.mjs";
 import { useEnumParam } from "@/hooks/useUrlState";
+import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
 
 // Sprint 7 (2026-11-25): standalone Donate / Checkout page (40-page list,
 // page 31). This page is an ADDITIONAL destination, not a replacement:
@@ -56,12 +57,13 @@ export default function Donate() {
       <h1 className="flex items-center gap-3 font-display text-3xl font-bold">
         <HandHeart aria-hidden="true" className="h-7 w-7 text-primary" />Donate / Checkout
       </h1>
-      <p className="text-sm text-muted-foreground">Secure checkout by PayPal. Donations are live; withdrawals for campaign owners will be enabled shortly. You do not need an iFund account, and you can donate as a guest.</p>
+      <p className="text-sm text-muted-foreground">Secure checkout by PayPal. Donations are live; withdrawals for campaign owners will be enabled shortly. You do not need an IFund account, and you can donate as a guest.</p>
     </header>
 
-    <div role="tablist" aria-label="Donate and invest sections" className="ifund-tabbar">
+    <div role="tablist" aria-label="Donate and invest sections" className="ifund-tabbar" onKeyDown={(e) => handleTablistKeyDown(e, setTab)}>
       {DONATE_TABS.map((item, index) => <button key={item.id} type="button" role="tab"
-        id={`donate-tab-${item.id}`} aria-selected={tab === item.id}
+        id={`donate-tab-${item.id}`} data-tab-id={item.id} tabIndex={tab === item.id ? 0 : -1}
+        aria-selected={tab === item.id}
         aria-controls={`donate-panel-${item.id}`} onClick={() => setTab(item.id)}
         className={"min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold " + (tab === item.id
           ? "border-primary bg-primary/10 text-primary"

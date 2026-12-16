@@ -1,5 +1,5 @@
 // Michelle Rogers Executive Agent Route Handler
-// Interplanetary Fund (iFund)
+// Interplanetary Fund (IFund)
 // Routes: /api/executive/* and /api/investor-meeting/*
 
 import {
@@ -227,7 +227,7 @@ export async function routeExecutiveRequest(request, env = {}, fetcher = fetch, 
         relationship_stage: "meeting_scheduled",
         lead_interest: false,
         introduction_type: "direct_introduction",
-        notes: "Interested in iFund's partner-first platform and verified donor attribution."
+        notes: "Interested in IFund's partner-first platform and verified donor attribution."
       },
       {
         id: "inv-002",
@@ -291,13 +291,13 @@ export async function routeExecutiveRequest(request, env = {}, fetcher = fetch, 
   // 7. Virtual Data Room (The 7 Institutional Folders)
   if (path === "/api/executive/dataroom" && method === "GET") {
     const documents = [
-      { id: "doc-01", folder: "00_Summary", title: "Executive One-Pager & Strategic Summary", file_name: "iFund_Executive_Summary_2026.pdf", confidentiality: "confidential", version: "v1.2", verification_status: "verified_uploaded" },
+      { id: "doc-01", folder: "00_Summary", title: "Executive One-Pager & Strategic Summary", file_name: "IFund_Executive_Summary_2026.pdf", confidentiality: "confidential", version: "v1.2", verification_status: "verified_uploaded" },
       { id: "doc-02", folder: "01_Governance", title: "Trade Name Registration & Corporate Charter", file_name: "WA_Trade_Name_Filing.pdf", confidentiality: "confidential", version: "v1.0", verification_status: "verified_uploaded" },
-      { id: "doc-03", folder: "02_Cap_Table_and_Securities", title: "Pro-Forma Capitalization & SAFE Dilution Model", file_name: "iFund_ProForma_CapTable_Model.xlsx", confidentiality: "restricted_investor", version: "v2.1", verification_status: "verified_uploaded" },
-      { id: "doc-04", folder: "03_Financials_and_Projections", title: "18-24 Month Operating Projections & Use of Funds", file_name: "iFund_Financial_Projections_3Yr.pdf", confidentiality: "restricted_investor", version: "v1.4", verification_status: "verified_uploaded" },
-      { id: "doc-05", folder: "04_Contracts_and_Partnerships", title: "Standard Partner-First Partnership Agreement Template", file_name: "iFund_Partner_MOU_Template.pdf", confidentiality: "confidential", version: "v1.0", verification_status: "verified_uploaded" },
-      { id: "doc-06", folder: "05_IP_and_Technology", title: "System Architecture & Security Posture Briefing", file_name: "iFund_Technical_Architecture_Security.pdf", confidentiality: "confidential", version: "v1.1", verification_status: "verified_uploaded" },
-      { id: "doc-07", folder: "06_HR_and_Advisors", title: "Advisory Board Charters & Organizational Roster", file_name: "iFund_Team_Advisors_Directory.pdf", confidentiality: "confidential", version: "v1.0", verification_status: "verified_uploaded" }
+      { id: "doc-03", folder: "02_Cap_Table_and_Securities", title: "Pro-Forma Capitalization & SAFE Dilution Model", file_name: "IFund_ProForma_CapTable_Model.xlsx", confidentiality: "restricted_investor", version: "v2.1", verification_status: "verified_uploaded" },
+      { id: "doc-04", folder: "03_Financials_and_Projections", title: "18-24 Month Operating Projections & Use of Funds", file_name: "IFund_Financial_Projections_3Yr.pdf", confidentiality: "restricted_investor", version: "v1.4", verification_status: "verified_uploaded" },
+      { id: "doc-05", folder: "04_Contracts_and_Partnerships", title: "Standard Partner-First Partnership Agreement Template", file_name: "IFund_Partner_MOU_Template.pdf", confidentiality: "confidential", version: "v1.0", verification_status: "verified_uploaded" },
+      { id: "doc-06", folder: "05_IP_and_Technology", title: "System Architecture & Security Posture Briefing", file_name: "IFund_Technical_Architecture_Security.pdf", confidentiality: "confidential", version: "v1.1", verification_status: "verified_uploaded" },
+      { id: "doc-07", folder: "06_HR_and_Advisors", title: "Advisory Board Charters & Organizational Roster", file_name: "IFund_Team_Advisors_Directory.pdf", confidentiality: "confidential", version: "v1.0", verification_status: "verified_uploaded" }
     ];
     return jsonResponse(sample({ ok: true, folders: DATA_ROOM_FOLDERS, documents }));
   }
@@ -338,7 +338,7 @@ export async function routeExecutiveRequest(request, env = {}, fetcher = fetch, 
         reply = formatDiplomaticDisagreement({
           concernAcknowledged: "Larger incumbent platforms or Big Tech can replicate individual software features rapidly.",
           clarificationAsked: "Are we comparing standalone feature deployment against our ecosystem partner-first trust architecture?",
-          verifiedEvidenceSupplied: "Incumbents operate on high-take-rate transactional extraction (up to 8-10%), whereas iFund provides donor agency, transparent attribution, and partner co-existence.",
+          verifiedEvidenceSupplied: "Incumbents operate on high-take-rate transactional extraction (up to 8-10%), whereas IFund provides donor agency, transparent attribution, and partner co-existence.",
           businessRedirect: "Our Hamilton Helmer 7 Powers moat is rooted in counter-positioning and switching costs through deep community trust, which large monolithic platforms cannot emulate without cannibalizing their core revenue models."
         });
       } else {

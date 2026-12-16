@@ -55,7 +55,7 @@ test("mobile agent panel manages focus, Escape and background scroll", () => {
 
 test("agent messaging keeps external-action checkpoints", () => {
   assert.match(panel, /One chat with NEXUS while you browse/);
-  assert.match(team, /aria-label="Ask the iFund agent team"/);
+  assert.match(team, /aria-label="Ask the IFund agent team"/);
   assert.doesNotMatch(panel, /Hands-free questions send the completed dictation/);
   assert.match(panel, /interpretVoiceSiteCommand\(final,/);
   assert.match(panel, /!availability\.enabled \|\| busy/);

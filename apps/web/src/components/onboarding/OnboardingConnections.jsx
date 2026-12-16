@@ -74,7 +74,7 @@ export default function OnboardingConnections({ onExit }) {
   return (
     <div className="space-y-5">
       <p className="text-sm text-muted-foreground">
-        Connect your accounts and manage their permissions here. Connecting an account does not give iFund permission to publish for you.
+        Connect your accounts and manage their permissions here. Connecting an account does not give IFund permission to publish for you.
       </p>
       {signedInWithGoogle && (
         <p role="status" className="rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-3 text-sm">

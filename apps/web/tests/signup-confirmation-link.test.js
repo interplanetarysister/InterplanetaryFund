@@ -45,3 +45,15 @@ test("expired signup callback directs members to supported link-based recovery",
   assert.match(callbackPage, /sign in and use password recovery/);
   assert.doesNotMatch(callbackPage, /enter the confirmation code on the signup page/);
 });
+
+test("resend link is never dimmed; empty-email tap unfolds an inline hint", () => {
+  assert.match(src, /Resend confirmation link/);
+  assert.match(src, /className="mt-4 min-h-11 text-sm font-semibold text-cyan-200 underline underline-offset-4"/);
+  const resendBlock = src.slice(src.indexOf("Resend confirmation link") - 900, src.indexOf("Resend confirmation link"));
+  assert.doesNotMatch(resendBlock, /disabled:opacity-50/, "no opacity dimming on the resend link");
+  assert.doesNotMatch(resendBlock, /disabled=\{busy \|\| !email\.trim\(\)\}/,
+    "resend stays enabled with an empty email so the hint can unfold");
+  assert.match(src, /if \(!email\.trim\(\)\) \{ setResendHint\(true\); return; \}/);
+  assert.match(src, /Enter your email first/);
+  assert.match(src, /auth\.resend\(\{/); // flow itself unchanged
+});

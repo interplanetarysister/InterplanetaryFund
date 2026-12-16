@@ -1,4 +1,4 @@
-// Optional native Supabase OAuth for the independent iFund app.
+// Optional native Supabase OAuth for the independent IFund app.
 // Must remain gated until signed app links, Supabase redirect allowlisting and
 // two-device PKCE return tests are independently verified.
 import { Capacitor, registerPlugin } from "@capacitor/core";

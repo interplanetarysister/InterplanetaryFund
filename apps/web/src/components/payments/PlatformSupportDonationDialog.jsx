@@ -9,7 +9,7 @@ import { authClient } from "@/api/auth";
 import { isNativeBundle } from "@/lib/nativeApi";
 
 // Embedded platform-support checkout (PayPal-hosted Card Fields, 3 fields
-// only; no card data touches iFund). Never a campaign gift: no campaign identifier is sent, stored, or
+// only; no card data touches IFund). Never a campaign gift: no campaign identifier is sent, stored, or
 // attributed, and no row ever enters campaign donations, campaign totals, or
 // owner withdrawals. The 7% withdrawal fee never applies: there is no
 // withdrawal of platform support.
@@ -332,7 +332,7 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c5d6ee] bg-white px-3 py-1 text-[11px] font-semibold text-[#003087]"><LockKeyhole className="h-3.5 w-3.5" /> Secure checkout by PayPal</span>
         </div>
         <DialogTitle className="pr-9 text-xl font-bold leading-snug text-[#11264b] sm:text-2xl">Support Interplanetary Fund</DialogTitle>
-        <DialogDescription className="text-sm text-slate-600">Optional support helps maintain the IFund platform. No portion of this payment is assigned to an individual fundraiser. You do not need an iFund account, and you can support as a guest.</DialogDescription>
+        <DialogDescription className="text-sm text-slate-600">Optional support helps maintain the IFund platform. No portion of this payment is assigned to an individual fundraiser. You do not need an IFund account, and you can support as a guest.</DialogDescription>
       </DialogHeader>
       {complete && receipt ? <div role="status" className="m-5 space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900">
         <p className="font-bold"><CircleCheck className="mr-2 inline h-5 w-5" />Support verified with PayPal and recorded. Thank you!</p>

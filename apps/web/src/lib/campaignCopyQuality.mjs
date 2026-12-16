@@ -72,7 +72,7 @@ function nearSame(a,b) {
 /**
  * Public-facing discretion (owner directive 2026-11-28): the organizer's
  * stated needs, goals and asks are INPUT INTELLIGENCE for the writer, never
- * public copy. A member saying "I need users for iFund", "I need money" or
+ * public copy. A member saying "I need users for IFund", "I need money" or
  * "buy myself a car" is telling the agent what the campaign must accomplish;
  * the public text must interpret that need — the obstacle behind it, the
  * change the campaign creates, the reader's role in that change — and never

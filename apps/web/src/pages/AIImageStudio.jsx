@@ -257,7 +257,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
         <p className="text-sm text-muted-foreground">Printed exactly as approved — you review first.</p>
         <details className="text-xs text-muted-foreground">
           <summary className="min-h-11 cursor-pointer py-2 font-semibold">How wording works</summary>
-          <p>Images are generated with no text requested. Every image is checked for stray lettering before you see it — if misspelled words appear, the image is refused and you can try again. iFund adds the wording afterward, spelled exactly as approved. AI suggestions are checked for real words and public-facing wording. You review and approve the exact text before anything is printed.</p>
+          <p>Images are generated with no text requested. Every image is checked for stray lettering before you see it — if misspelled words appear, the image is refused and you can try again. IFund adds the wording afterward, spelled exactly as approved. AI suggestions are checked for real words and public-facing wording. You review and approve the exact text before anything is printed.</p>
         </details>
         <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={Boolean(busy)} onClick={()=>{setExactCaption(title.slice(0,100));invalidateArtwork();}}>Use title exactly</button>
           <button type="button" className={button} disabled={Boolean(busy)} onClick={suggestCaptionWording}>{busy === "caption" ? "Asking AI…" : "Suggest wording with AI"}</button>

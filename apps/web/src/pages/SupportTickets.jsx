@@ -110,7 +110,7 @@ export default function SupportTickets() {
       <label className="block text-sm font-medium" htmlFor="ticket-message">Message</label>
       <textarea id="ticket-message" className="w-full min-h-36 rounded-lg border border-border bg-background p-3"
         value={message} onChange={e => setMessage(e.target.value)} maxLength={4000} required />
-      <p className="text-xs text-muted-foreground">Maximum three submissions per hour. Submitting stores your case in iFund; email delivery is not implied.</p>
+      <p className="text-xs text-muted-foreground">Maximum three submissions per hour. Submitting stores your case in IFund; email delivery is not implied.</p>
       <button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-cyan-600 px-5 py-2 font-semibold text-white disabled:opacity-50">
         {busy ? "Submitting…" : "Submit support request"}
       </button>

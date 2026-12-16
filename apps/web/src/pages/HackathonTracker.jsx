@@ -126,7 +126,7 @@ export default function HackathonTracker() {
       setRecords(old => ({ ...old, [checked.step_key]: data }));
       setDraft(recordFor(currentStep, data));
       setDirty(false);
-      setNotice("Saved to the existing iFund Supabase project. This is manual evidence tracking, not automatic provider certification.");
+      setNotice("Saved to the existing IFund Supabase project. This is manual evidence tracking, not automatic provider certification.");
     } catch (e) {
       setEditError((e?.code === "23505" || e?.code === "PGRST116")
         ? "Another update was saved first. Refresh and reconcile rather than overwriting it."
@@ -156,8 +156,8 @@ export default function HackathonTracker() {
         <div className="pointer-events-none absolute -right-28 -top-24 h-72 w-72 rounded-full bg-cyan-400/10 blur-3xl" />
         <div className="relative">
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.2em] text-cyan-300"><LockKeyhole size={14}/> Organizer-only · PayPal AI Hackathon 2026</p>
-          <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">iFund PayPal Hackathon Demo Tracker</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300">A guided evidence workspace for the existing iFund /hackathon experience. Check real results, preserve unknowns, and document what judges can actually test.</p>
+          <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">IFund PayPal Hackathon Demo Tracker</h1>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300">A guided evidence workspace for the existing IFund /hackathon experience. Check real results, preserve unknowns, and document what judges can actually test.</p>
           <p className="mt-4 text-xs font-semibold text-amber-200">Sandbox only · Never enables live payments · Final deadline: November 12, 2026, noon Pacific</p>
         </div>
       </header>
@@ -218,7 +218,7 @@ export default function HackathonTracker() {
           <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs font-bold uppercase tracking-widest text-cyan-300">Evidence record</p><StatusTag value={draft.status}/></div>
           <h2 className="mt-3 text-2xl font-bold">{currentStep.title}</h2>
           <p className="mt-2 text-sm leading-6 text-slate-300">{currentStep.check}</p>
-          {currentStep.action && (currentStep.action.startsWith("/api/") ? <a href={currentStep.action} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-cyan-200 underline">Inspect server status <ExternalLink size={14}/></a> : <Link to={currentStep.action} className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-cyan-200 underline">Open related iFund experience <ExternalLink size={14}/></Link>)}
+          {currentStep.action && (currentStep.action.startsWith("/api/") ? <a href={currentStep.action} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-cyan-200 underline">Inspect server status <ExternalLink size={14}/></a> : <Link to={currentStep.action} className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-cyan-200 underline">Open related IFund experience <ExternalLink size={14}/></Link>)}
           <div className="mt-5 space-y-4 border-t border-white/10 pt-5">
             <label className="block text-sm font-medium text-slate-200">Verification status
               <select className={fieldClass} style={fieldStyle} value={draft.status} onChange={e => change({ status: e.target.value })}>

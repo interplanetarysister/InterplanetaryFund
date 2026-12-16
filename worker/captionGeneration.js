@@ -1,5 +1,5 @@
 // AI caption wording for generated media (Media Studio artwork and
-// campaign cover art). The image model still draws NO lettering — iFund
+// campaign cover art). The image model still draws NO lettering — IFund
 // renders the approved caption itself — but the WORDING may now be drafted
 // by the AI at the member's request. Every draft must pass two
 // deterministic checks before it is returned:

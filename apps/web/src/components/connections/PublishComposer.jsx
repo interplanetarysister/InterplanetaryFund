@@ -50,7 +50,7 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
   // each piece truthfully in the readiness payload.
   const canAutoPost = ready?.enabled === true && publishable.length > 0 && selectedReady;
   const autoPostBlocker = ready?.enabled !== true
-    ? "posting from iFund isn't switched on yet"
+    ? "posting from IFund isn't switched on yet"
     : publishable.length === 0
       ? "no connected Facebook Page can post yet"
       : "Facebook Pages posting isn't live yet (Meta posting approval and app credentials are still pending)";
@@ -141,10 +141,10 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
             : "available with your subscription — turn it on in the sharing preference above."}
     </p>}
     {!user && <p className="text-sm text-muted-foreground">
-      <Link className="text-primary underline" to="/login?returnTo=%2Fconnections">Sign in to iFund</Link> to post from a connected account.
+      <Link className="text-primary underline" to="/login?returnTo=%2Fconnections">Sign in to IFund</Link> to post from a connected account.
     </p>}
     {user && ready && ready.enabled !== true && <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-900 dark:text-amber-200">
-      Posting from iFund isn&apos;t enabled yet. Connect a platform above; when posting is switched on for your account, this composer becomes available.
+      Posting from IFund isn&apos;t enabled yet. Connect a platform above; when posting is switched on for your account, this composer becomes available.
     </p>}
     {user && ready?.enabled === true && publishable.length === 0 && <p role="status" className="rounded-xl border border-border p-3 text-sm text-muted-foreground">
       No connected platform can post yet. Connect Facebook Pages above — it is the first platform
@@ -158,7 +158,7 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
       </label>
       {!selectedReady && <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-900 dark:text-amber-200">
         Facebook Pages posting isn&apos;t live yet — it activates after Meta app review for posting
-        permission and iFund&apos;s app credentials are connected. Manual sharing still works meanwhile.
+        permission and IFund&apos;s app credentials are connected. Manual sharing still works meanwhile.
       </p>}
       {selectedReady && <>
         <label className="block space-y-2 text-sm font-medium">Choose the Page to post to
@@ -180,7 +180,7 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
             <input type="url" className={INPUT} value={link} maxLength={2000}
               onChange={(event) => setLink(event.target.value)} placeholder="https://interplanetaryfund.com/campaign/…" />
           </label>
-          <label className="block space-y-2 text-sm font-medium">Pair with an iFund campaign (optional)
+          <label className="block space-y-2 text-sm font-medium">Pair with an IFund campaign (optional)
             <select className={INPUT} value={campaignId} onChange={(event) => setCampaignId(event.target.value)}>
               <option value="">No campaign</option>
               {campaigns.map((item) => <option key={item.id} value={item.id}>{item.title || "Untitled campaign"}</option>)}
@@ -200,7 +200,7 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
     </p>}
     {error && <p role="alert" className="rounded-xl border border-destructive/30 p-3 text-sm text-destructive">{error}</p>}
     {Array.isArray(receipts) && receipts.length > 0 && <div className="space-y-2">
-      <h3 className="font-semibold">Recent posts from iFund</h3>
+      <h3 className="font-semibold">Recent posts from IFund</h3>
       <ol className="space-y-2">{receipts.slice(0, 5).map((receipt) => {
         const url = postUrlFor(receipt.provider_post_id);
         return <li key={receipt.operation_id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2 text-sm">

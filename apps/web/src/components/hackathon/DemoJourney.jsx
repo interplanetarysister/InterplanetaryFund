@@ -63,7 +63,7 @@ export default function DemoJourney({ onFinanceFilter }) {
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-cyan-300">Step 2 · Campaign writing</p>
         <h2 className="mt-2 text-xl font-bold">Select a title, summary and full story</h2>
-        <p className="mt-2 text-sm text-slate-300">This interactive sample illustrates iFund's five-title, two-summary and story workflow. These example options are prewritten, <strong>not an AI inference call</strong>.</p>
+        <p className="mt-2 text-sm text-slate-300">This interactive sample illustrates IFund's five-title, two-summary and story workflow. These example options are prewritten, <strong>not an AI inference call</strong>.</p>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <fieldset className={detailStyle}>
@@ -116,7 +116,7 @@ export default function DemoJourney({ onFinanceFilter }) {
       <div className="flex flex-wrap gap-3">
         <button type="button" onClick={copyExample} className={linkStyle}>Copy fictional sample post</button>
         <Link to="/connections" target="_blank" rel="noopener noreferrer" className={linkStyle}>View real account connections</Link>
-        <Link to="/social" target="_blank" rel="noopener noreferrer" className={linkStyle}>Explore iFund Social</Link>
+        <Link to="/social" target="_blank" rel="noopener noreferrer" className={linkStyle}>Explore IFund Social</Link>
         <a href="#sandbox-checkout" className={linkStyle}>Continue to PayPal test</a>
       </div>
       {copyState&&<p role="status" className="text-xs text-cyan-200">{copyState}</p>}

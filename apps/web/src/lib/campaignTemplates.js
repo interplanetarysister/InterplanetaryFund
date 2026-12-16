@@ -5,7 +5,7 @@
  * writing outline and the live preview. They never invent donations, totals,
  * supporters, testimonials or achievements, and they never alter the campaign
  * ledger, owner authorization or financial calculations. A published campaign
- * keeps the canonical iFund campaign record and its verified data.
+ * keeps the canonical IFund campaign record and its verified data.
  *
  * Per-category signature designs (CATEGORY_DESIGNS) give every category one
  * default look built on its suggested style: a hero treatment, a section
@@ -57,7 +57,7 @@ export const TEMPLATE_STYLES = Object.freeze([
   {
     id: "cosmic",
     name: "Cosmic geometry",
-    short: "The iFund signature look.",
+    short: "The IFund signature look.",
     description:
       "Deep space surfaces, thin fluorescent linework and a sense of possibility. Good for bold ideas and new projects.",
     surface: "from-slate-900 via-slate-950 to-indigo-950",

@@ -91,12 +91,12 @@ export default function PrivateMediaLibrary({onOpenMedia}){
   },{refresh:false});
  }
  async function remove(item){
-  if(!window.confirm('Permanently delete "'+item.file_name+'" from your private iFund storage? This cannot be undone.'))return;
+  if(!window.confirm('Permanently delete "'+item.file_name+'" from your private IFund storage? This cannot be undone.'))return;
   await run("delete",()=>deleteMyMedia(authClient(),item));
  }
  async function deleteAll(){
   if(!rows.length||!verified||busy||loading)return;
-  if(!window.confirm("Delete ALL "+rows.length+" saved iFund cloud media files from this account? This permanently removes stored image, audio, and video objects. It cannot be undone."))return;
+  if(!window.confirm("Delete ALL "+rows.length+" saved IFund cloud media files from this account? This permanently removes stored image, audio, and video objects. It cannot be undone."))return;
   await run("delete-all",()=>deleteAllMyMedia(authClient()));
  }
  async function scan(){
@@ -115,7 +115,7 @@ export default function PrivateMediaLibrary({onOpenMedia}){
    <p className="text-sm text-muted-foreground">Your private library — images, video, and audio, on every device. Nothing here is public until you publish it.</p>
    <details className="text-sm text-muted-foreground">
     <summary className="min-h-11 cursor-pointer py-2 font-semibold text-foreground">Limits &amp; privacy</summary>
-    <p>Upload images, audio, and video to your own private iFund library. Files are accessible from your account on other devices,
+    <p>Upload images, audio, and video to your own private IFund library. Files are accessible from your account on other devices,
     but are not public posts or campaign images until you choose to publish them.
     Images: 5 MB; audio: 16 MB; video: 40 MB. Maximum 50 files or 256 MB total per account.
     Generated images and finished videos auto-save here.</p>

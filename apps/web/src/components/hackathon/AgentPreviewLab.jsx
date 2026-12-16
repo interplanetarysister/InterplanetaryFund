@@ -40,7 +40,7 @@ export default function AgentPreviewLab() {
     setHistory(items=>[...items.slice(-3),{question:message,reply:response(agent,campaign,message),agent:selected.name}]);
     setPrompt("");
   }
-  return <section id="agent-preview" className="space-y-5 rounded-2xl border-2 border-violet-400/50 bg-[#091126] p-5 text-slate-100 sm:p-7" aria-label="Interactive example of iFund AI agent conversations">
+  return <section id="agent-preview" className="space-y-5 rounded-2xl border-2 border-violet-400/50 bg-[#091126] p-5 text-slate-100 sm:p-7" aria-label="Interactive example of IFund AI agent conversations">
     <header className="flex flex-wrap items-start gap-4">
       <div className="rounded-xl bg-violet-400/15 p-3"><Bot className="h-7 w-7 text-violet-200" aria-hidden="true"/></div>
       <div className="min-w-0 flex-1">

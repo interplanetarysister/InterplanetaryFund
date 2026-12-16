@@ -158,7 +158,7 @@ test("legacy per-agent links preserve campaign context and land in the NEXUS cha
   const messaging = read("src/pages/Messaging.jsx");
   assert.match(messaging, /agentFromParam\(params\.get\("agent"\)\)/);
   // Single-agent chat: legacy ?agent= links land in the NEXUS chat.
-  assert.ok(messaging.includes('<MemberAgentChat key={user.id} user={user} agent="nexus"/>'));
+  assert.ok(messaging.includes('<MemberAgentChat key={user.id} user={user} agent="nexus" campaignId={requestedCampaign}/>'));
   assert.ok(!messaging.includes("window.dispatchEvent(new CustomEvent"));
   assert.doesNotMatch(messaging, /Choose an agent/);
   const panel = read("src/components/agents/AgentSidePanel.jsx");

@@ -1,4 +1,4 @@
-// Secure callback hand-off for independently bundled iFund iOS/Android apps.
+// Secure callback hand-off for independently bundled IFund iOS/Android apps.
 //
 // Supabase PKCE requires the auth code to be exchanged in the same local
 // context that initiated the flow. The app-link association must be verified

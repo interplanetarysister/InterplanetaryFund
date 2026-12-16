@@ -141,7 +141,7 @@ test("formatDiplomaticDisagreement executes 4-step diplomatic protocol", () => {
   const d = formatDiplomaticDisagreement({
     concernAcknowledged: "Feature replication risk exists.",
     clarificationAsked: "Are we discussing software widgets or network trust?",
-    verifiedEvidenceSupplied: "iFund platform take-rate is zero upfront with verified transparency.",
+    verifiedEvidenceSupplied: "IFund platform take-rate is zero upfront with verified transparency.",
     businessRedirect: "our community-driven network moat creates strong switching costs."
   });
   assert.match(d.step_1_acknowledge, /Feature replication risk/);

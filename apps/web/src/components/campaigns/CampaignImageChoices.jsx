@@ -77,11 +77,11 @@ export default function CampaignImageChoices({title,description,onApply,disabled
     await autoSaveGeneratedImage(client,candidate,savedShaRef.current);
     if(!alive.current||token!==id.current)return;
     setLibrarySaved(true);setLibraryError("");
-    setMessage("Original iFund illustration made and saved to your media library. Review it. It is not a documentary photo or an uploaded campaign cover.");
+    setMessage("Original IFund illustration made and saved to your media library. Review it. It is not a documentary photo or an uploaded campaign cover.");
    }catch(cause){
     if(!alive.current||token!==id.current)return;
     setLibraryError(cause?.message||"This illustration could not be saved to your media library automatically.");
-    setMessage("Original iFund illustration made. It could not be saved to your media library automatically. Use this illustration to keep it as your campaign cover. Review it. It is not a documentary photo or an uploaded campaign cover.");
+    setMessage("Original IFund illustration made. It could not be saved to your media library automatically. Use this illustration to keep it as your campaign cover. Review it. It is not a documentary photo or an uploaded campaign cover.");
    }
   }catch(cause){if(alive.current&&token===id.current)setError(cause?.message||"Could not generate artwork.");}
   finally{busy.current=false;if(alive.current)setStatus("idle");}
@@ -114,8 +114,8 @@ export default function CampaignImageChoices({title,description,onApply,disabled
   }catch(cause){if(alive.current&&token===id.current)setError(cause?.message||"Could not upload illustration.");}
   finally{busy.current=false;if(alive.current)setStatus("idle");}
  }
- return <details className="space-y-3 rounded-xl border border-cyan-400/30 p-4" aria-label="Generate optional iFund cover art">
-   <summary className="cursor-pointer font-semibold">Or create your own original iFund illustration</summary>
+ return <details className="space-y-3 rounded-xl border border-cyan-400/30 p-4" aria-label="Generate optional IFund cover art">
+   <summary className="cursor-pointer font-semibold">Or create your own original IFund illustration</summary>
    <p className="mt-3 text-sm text-muted-foreground">Make original campaign art. Generated art auto-saves to your media library, so it is never lost.</p>
    <div className="mt-3"><MediaLibraryLink/></div>
    <p className="mt-3 text-sm text-muted-foreground"> Eligible signup and referral-bonus trials give time-limited access. Shared provider capacity and fair-use pacing still apply. Review each illustration before using it.</p>
@@ -129,7 +129,7 @@ export default function CampaignImageChoices({title,description,onApply,disabled
    </label>
    <button type="button" disabled={disabled||status!=="idle"} onClick={()=>{const value=title.slice(0,100);updateCaption(value);clear();}} className="mt-2 min-h-11 rounded-lg border border-border px-3 text-sm">Use campaign title exactly</button>
    <button type="button" disabled={disabled||status!=="idle"} onClick={suggestWording} className="ml-2 mt-2 min-h-11 rounded-lg border border-border px-3 text-sm">{status==="caption"?"Asking AI…":"Suggest wording with AI"}</button>
-   <p className="mt-2 text-xs text-muted-foreground">The image model draws without lettering. iFund adds the approved words in a regular font after generation. Type your own phrase, use the title, or let AI draft wording. Every AI suggestion is checked for real words, and you approve the final phrase before creating your artwork.</p>
+   <p className="mt-2 text-xs text-muted-foreground">The image model draws without lettering. IFund adds the approved words in a regular font after generation. Type your own phrase, use the title, or let AI draft wording. Every AI suggestion is checked for real words, and you approve the final phrase before creating your artwork.</p>
    <button type="button" onClick={generate} disabled={disabled||status!=="idle"} className="mt-3 min-h-11 rounded-xl bg-cyan-600 px-4 font-semibold text-white disabled:opacity-50">
      {status==="generating"?"Creating illustration…":"Generate illustration"}
    </button>

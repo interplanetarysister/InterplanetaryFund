@@ -74,7 +74,7 @@ export default function OfficialOutreachRecovery(){
        <div className="flex flex-wrap gap-4 text-xs">
         {row.historical_url&&<a href={row.historical_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 font-semibold text-primary underline">Inspect historical link <ExternalLink size={13}/></a>}
         <a href={ORIGIN} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-primary underline">Legacy source</a>
-        {row.provider!=="whatsapp"&&<Link to={"/connections?platform="+encodeURIComponent(row.provider)} className="inline-flex min-h-11 items-center font-semibold text-primary underline">Open iFund connection flow</Link>}
+        {row.provider!=="whatsapp"&&<Link to={"/connections?platform="+encodeURIComponent(row.provider)} className="inline-flex min-h-11 items-center font-semibold text-primary underline">Open IFund connection flow</Link>}
        </div>
        <label className="block text-xs font-semibold" htmlFor={"outreach-review-"+row.provider}>Review stage</label>
        <select id={"outreach-review-"+row.provider} className="min-h-11 w-full rounded-xl border bg-background px-3 text-sm" value={statuses[row.provider]||"unverified"} onChange={e=>setStatuses(v=>({...v,[row.provider]:e.target.value}))}>
@@ -88,10 +88,10 @@ export default function OfficialOutreachRecovery(){
    {state==="ready"&&rows.length===0&&<p className="text-sm text-muted-foreground">No historical account leads available.</p>}
    <div className="space-y-3">
      <h3 className="text-lg font-bold">Official description and outreach copy</h3>
-     <p className="text-sm text-muted-foreground">Reviewed language for sharing iFund’s actual purpose. ECHO prepares educational posts, PULSE coordinates appropriate outreach, and NEXUS tracks review. These templates are not claims of live integrations, guaranteed donations or confirmed partnerships.</p>
+     <p className="text-sm text-muted-foreground">Reviewed language for sharing IFund’s actual purpose. ECHO prepares educational posts, PULSE coordinates appropriate outreach, and NEXUS tracks review. These templates are not claims of live integrations, guaranteed donations or confirmed partnerships.</p>
      {Object.entries(OFFICIAL_OUTREACH_COPY).map(([key,body])=><article key={key} className="space-y-3 rounded-xl border border-border p-4">
        <div className="flex flex-wrap items-center justify-between gap-3">
-        <h4 className="font-semibold capitalize">{key==="short"?"Short introduction":key==="about"?"What iFund does":"Partner / funder introduction"}</h4>
+        <h4 className="font-semibold capitalize">{key==="short"?"Short introduction":key==="about"?"What IFund does":"Partner / funder introduction"}</h4>
         <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-xs font-semibold" onClick={()=>copyText(body,key+" introduction")}><ClipboardCopy size={16}/>Copy for review</button>
        </div>
        <p className="whitespace-pre-wrap text-sm text-muted-foreground">{body}</p>

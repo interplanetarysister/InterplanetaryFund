@@ -1,18 +1,38 @@
 /* A single agent companion lives outside route transitions, including public pages. */
 .ifund-global-companion-shell { display:flex; width:100%; min-width:0; height:100dvh; overflow:hidden; }
 .ifund-global-companion-main { flex:1 1 auto; min-width:0; height:100dvh; overflow-y:auto; overscroll-behavior:contain; }
+/* One fixed flex rail holds both floating pills (account + Ask NEXUS).
+   The rail owns position/safe-area/gap; the pills themselves carry no
+   magic right offsets, so they can never overlap each other. Labels are
+   always visible: when the row would crowd the left-anchored QuickActions
+   pill the rail stacks vertically instead of collapsing to icon-only.
+   Both pills stay dark with light text in either theme (contrast pinned). */
+.ifund-global-pill-rail {
+  position:fixed; z-index:47;
+  right:max(18px,env(safe-area-inset-right));
+  bottom:max(26px,env(safe-area-inset-bottom));
+  display:flex; align-items:center; gap:10px;
+  max-width:calc(100vw - 24px);
+}
+/* While the agent side panel is open it owns the right edge (desktop flex
+   sibling, mobile overlay); hide the whole rail until the panel closes —
+   the panel itself carries a Sign in link for signed-out visitors. */
+.ifund-global-pill-rail.is-panel-open { display:none; }
 .ifund-global-agent-launcher {
-  position:fixed; bottom:max(26px,env(safe-area-inset-bottom)); right:18px;
-  z-index:44; display:inline-flex; align-items:center; justify-content:center; gap:9px;
+  display:inline-flex; align-items:center; justify-content:center; gap:9px;
+  flex:0 0 auto; white-space:nowrap;
   min-height:48px; padding:11px 16px; border-radius:999px; border:1px solid #6ce1f1;
   background:#101b37; color:#e9faff; font-size:14px; font-weight:750;
   box-shadow:0 8px 30px #0008;
 }
 .ifund-global-agent-launcher:focus-visible { outline:3px solid #67e8f9; outline-offset:3px; }
-@media(max-width:767px) { .ifund-global-agent-launcher {
-  bottom:calc(82px + env(safe-area-inset-bottom)); right:12px;
-  min-height:46px; padding:10px 13px;
-} }
+@media(max-width:767px) {
+  .ifund-global-pill-rail {
+    right:max(12px,env(safe-area-inset-right));
+    bottom:calc(82px + env(safe-area-inset-bottom));
+  }
+  .ifund-global-agent-launcher { min-height:46px; padding:10px 13px; }
+}
 
 /* Workspace companion and refined dashboard. Scoped, accessible, no page overlay on desktop. */
 .ifund-agent-side-panel {
@@ -88,22 +108,18 @@
  .ifund-dashboard-shortcut,.ifund-dashboard-mini-link{transition:none;}
 }
 
-/* Shared two-button rail; keep the member login adjacent to agent chat and
- * outside the QuickActions plus-button lane on every device. */
+/* Account pill: same dark glass treatment as Ask NEXUS, sized by the rail
+   (no fixed position or right offset of its own), outside the QuickActions plus-button lane on every device. */
 .ifund-global-account-launcher {
-  position:fixed; z-index:47; right:177px;
-  bottom:max(26px,env(safe-area-inset-bottom));
-  min-height:48px; display:inline-flex; gap:9px; align-items:center;
-  padding:11px 16px; border-radius:999px;
+  display:inline-flex; gap:9px; align-items:center; justify-content:center;
+  flex:0 0 auto; white-space:nowrap;
+  min-height:48px; padding:11px 16px; border-radius:999px;
   border:1px solid #8ab0d5; background:#121c32; color:#f0f8ff;
   font-size:14px; font-weight:750; box-shadow:0 8px 30px #0008;
 }
-.ifund-global-account-launcher.is-home { right:18px; }
-/* While the agent side panel is open it owns the right edge (desktop flex
-   sibling, mobile overlay); the fixed Log in pill at right:177px sat on
-   top of the panel's bottom links. Hide it until the panel closes — the
-   panel itself carries a Sign in link for signed-out visitors. */
-.ifund-global-account-launcher.is-panel-open { display:none; }
+/* Neutral loading placeholder: holds the account slot (no Log in/Account
+   flash) until the session status resolves. */
+.ifund-global-account-launcher.is-loading { min-width:104px; }
 .ifund-global-account-launcher:focus-visible { outline:3px solid #67e8f9; outline-offset:3px; }
 .ifund-tour-card {
   position:fixed; z-index:65; right:20px;
@@ -113,11 +129,7 @@
   background:#111d33; color:#f3f8ff; box-shadow:0 16px 50px #000a;
 }
 @media(max-width:767px) {
-  .ifund-global-account-launcher {
-    bottom:calc(82px + env(safe-area-inset-bottom));
-    right:151px; min-height:46px; padding:10px 12px;
-  }
-  .ifund-global-account-launcher.is-home { right:12px; }
+  .ifund-global-account-launcher { min-height:46px; padding:10px 12px; }
   .ifund-tour-card {
     right:12px; left:12px; width:auto;
     bottom:calc(146px + env(safe-area-inset-bottom));
@@ -125,18 +137,16 @@
   }
 }
 
-/* At the 320-390px minimum widths the three floating pills jam together:
-   Ask IFund (~140px wide), Account (~110px) and the QuickActions + (48px)
-   leave ~1px gaps at 320px and touch at 360px. Collapse the two right-hand
-   pills to icon-only so each stays a 44px+ touch target with real gaps.
-   Labels are hidden visually only — the buttons keep their aria-labels.
-   This block MUST stay after the 767px account-launcher rule above: both
-   rules have equal specificity, so the later one wins, and only this order
-   lets right:92px (not 151px) take effect at <=390px. */
-@media(max-width:390px) {
-  .ifund-global-agent-launcher span, .ifund-global-account-launcher span { display:none; }
-  .ifund-global-agent-launcher { padding:10px 12px; }
-  .ifund-global-account-launcher { right:92px; padding:10px 12px; }
-  /* Home has no Ask IFund pill, so the account pill keeps the right edge. */
-  .ifund-global-account-launcher.is-home { right:12px; }
+/* Tight widths (<=480px): the labelled row (Log in + Ask NEXUS) would crowd
+   the labelled QuickActions pill on the left, so the rail stacks vertically
+   at the right edge. Both labels stay visible; every pill keeps its 46px
+   target. Scroll content reserves extra bottom room for the taller stack,
+   and the tour card clears it. */
+@media(max-width:480px) {
+  .ifund-global-pill-rail { flex-direction:column; align-items:flex-end; }
+  .ifund-global-companion-shell [data-page-scroll],
+  .ifund-global-companion-shell .ifund-public {
+    padding-bottom:calc(12.5rem + env(safe-area-inset-bottom));
+  }
+  .ifund-tour-card { bottom:calc(196px + env(safe-area-inset-bottom)); }
 }

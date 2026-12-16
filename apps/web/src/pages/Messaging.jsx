@@ -6,6 +6,7 @@ import AgentOperationsRoom from "@/components/agents/AgentOperationsRoom";
 import MemberAgentChat from "@/components/agents/MemberAgentChat";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { agentFromParam } from "@/lib/agentsPage.mjs";
+import { validCampaignSelection } from "@/lib/agentFeatureRoutes.mjs";
 
 /**
  * Single-agent messaging (owner directive 2026-12-15): members chat with
@@ -25,7 +26,7 @@ export default function Messaging() {
   // optional workspace from the roster/footer.
   const [params] = useSearchParams();
   const requestedAgent = agentFromParam(params.get("agent"));
-  const requestedCampaign = params.get("campaign");
+  const requestedCampaign = validCampaignSelection(params.get("campaign"));
   return <main className="mx-auto max-w-5xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
     <header className="space-y-1">
       <div className="flex items-center gap-3">
@@ -49,7 +50,7 @@ export default function Messaging() {
         <p className="mt-2 text-sm text-muted-foreground">Free and subscribed members can ask questions, request analysis, and get drafts saved by the specialist team behind NEXUS.</p>
         <Link to="/login?returnTo=%2Fmessaging" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-cyan-700 px-4 font-semibold text-white">Sign in</Link>
       </section> :
-      <MemberAgentChat key={user.id} user={user} agent="nexus"/>}
+      <MemberAgentChat key={user.id} user={user} agent="nexus" campaignId={requestedCampaign}/>}
     {user && adminStatus==="admin" && <details className="rounded-2xl border border-slate-600/50 bg-card p-4">
       <summary className="min-h-11 cursor-pointer text-base font-semibold">Private administrator operations room</summary>
       <p className="my-3 text-sm text-muted-foreground">Administrative agent discussions are separate from member AI conversations.</p>

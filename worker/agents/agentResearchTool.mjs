@@ -1,4 +1,4 @@
-// Public allowlisted professional research; no user text or private records leave iFund.
+// Public allowlisted professional research; no user text or private records leave IFund.
 import {TEAM_CONTEXT_AGENTS,redactTeamCredentials} from "./teamContext.js";
 const REFS=Object.freeze({
  ethics:{url:"https://afpglobal.org/ethics/code-ethical-standards",agents:["nexus","story","orbit","echo","pulse"]},

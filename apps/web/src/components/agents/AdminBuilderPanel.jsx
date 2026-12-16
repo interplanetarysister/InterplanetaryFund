@@ -41,10 +41,14 @@ export default function AdminBuilderPanel() {
   const [error, setError] = useState("");
   const [queued, setQueued] = useState(null);
   const [messages, setMessages] = useState([{
+    id: crypto.randomUUID(),
     role: "builder",
     text: "I'm the Admin Builder Coordinator, a disclosed AI agent. Ask about build work or queue a task — queueing records it for handoff, it does not implement or deploy anything.",
   }]);
   const scrollRef = useRef(null);
+  // Synchronous duplicate-submit guard: busy state updates async, so a
+  // fast double-click could otherwise queue the same task twice.
+  const submittingRef = useRef(false);
   const pinnedRef = useRef(true);
 
   const refreshStatus = useCallback(async () => {
@@ -77,9 +81,10 @@ export default function AdminBuilderPanel() {
 
   async function ask() {
     const message = entry.trim();
-    if (!message || busy) return;
-    setBusy("ask"); setError(""); pinnedRef.current = true;
-    setMessages((m) => [...m, { role: "you", text: message }]);
+    if (!message || busy || submittingRef.current) return;
+    submittingRef.current = true;
+    setBusy("ask"); setError(""); setQueued(null); pinnedRef.current = true;
+    setMessages((m) => [...m, { id: crypto.randomUUID(), role: "you", text: message }]);
     try {
       const result = await builderFetch("/api/admin/builder/chat", {
         method: "POST",
@@ -89,15 +94,18 @@ export default function AdminBuilderPanel() {
         throw new Error("Admin Builder did not return a usable answer.");
       setLive(true);
       setMessages((m) => [...m,
-        { role: "builder", text: result.answer.trim(), answered: true }]);
+        { id: crypto.randomUUID(), role: "builder", text: result.answer.trim(), answered: true }]);
+      // Clear the entry on success (unless the admin already typed more).
+      setEntry((current) => current.trim() === message ? "" : current);
     } catch (e) {
       setError(e.message || "Admin Builder unavailable.");
-    } finally { setBusy(""); }
+    } finally { setBusy(""); submittingRef.current = false; }
   }
 
   async function queue() {
     const task = entry.trim();
-    if (!task || busy) return;
+    if (!task || busy || submittingRef.current) return;
+    submittingRef.current = true;
     setBusy("queue"); setError(""); pinnedRef.current = true;
     try {
       const result = await builderFetch("/api/admin/builder/tasks", {
@@ -107,14 +115,16 @@ export default function AdminBuilderPanel() {
       if (!result?.task?.builder_task_id)
         throw new Error("Builder task could not be queued.");
       setQueued(result.task);
+      setEntry((current) => current.trim() === task ? "" : current);
       setMessages((m) => [...m, {
+        id: crypto.randomUUID(),
         role: "builder",
         text: `Queued task ${result.task.builder_task_id} · state: ${result.task.builder_execution_state || "queued"}. Recorded for handoff — not implemented or deployed.`,
       }]);
       refreshStatus();
     } catch (e) {
       setError(e.message || "Builder task could not be queued.");
-    } finally { setBusy(""); }
+    } finally { setBusy(""); submittingRef.current = false; }
   }
 
   return <section className="rounded-xl border border-border bg-card p-5 text-card-foreground"
@@ -138,7 +148,7 @@ export default function AdminBuilderPanel() {
     <div ref={scrollRef} onScroll={onScroll} tabIndex={0}
       aria-label="Builder conversation"
       className="mt-4 max-h-80 space-y-3 overflow-y-auto rounded-lg border border-border bg-background p-3">
-      {messages.map((m, i) => <div key={i}
+      {messages.map((m) => <div key={m.id}
         className={m.role === "you" ? "flex justify-end" : "flex justify-start"}>
         <p className={"max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm " +
           (m.role === "you"
@@ -157,7 +167,7 @@ export default function AdminBuilderPanel() {
       Message or task
     </label>
     <textarea id="admin-builder-entry" rows={3} maxLength={2000} value={entry}
-      onChange={(e) => setEntry(e.target.value)}
+      onChange={(e) => { setEntry(e.target.value); if (queued) setQueued(null); }}
       placeholder="Describe the build task or ask about status…"
       className="mt-2 min-h-11 w-full rounded-lg border-2 border-slate-500 bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary dark:border-slate-400" />
     <div className="mt-3 flex flex-wrap gap-2">

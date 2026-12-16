@@ -175,7 +175,7 @@ export default function ConnectionDetailPanel({ workspace }) {
       </div>
       <p className="max-w-3xl text-sm text-muted-foreground">
         {selected.kind === "crowdfunding"
-          ? "Add an existing fundraiser from " + sourcePlatform + " so you can return to its public page and pair it with an iFund campaign."
+          ? "Add an existing fundraiser from " + sourcePlatform + " so you can return to its public page and pair it with an IFund campaign."
           : selected.kind === "social"
             ? "Keep your " + sourcePlatform + " profile close to your campaigns and choose how you want to prepare future updates."
             : "Access your " + sourcePlatform + " account through its official sign-in page."}
@@ -250,14 +250,14 @@ export default function ConnectionDetailPanel({ workspace }) {
       </p>}
       {isLinked && (
         <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 text-sm">
-          Your {selected.name} account is securely connected. Review each share before posting outside iFund.
+          Your {selected.name} account is securely connected. Review each share before posting outside IFund.
         </div>
       )}
       {account && (
         <div className="space-y-3 rounded-xl border border-border p-4">
           {confirmDisconnect ? (
             <>
-              <p className="text-sm">Disconnect {selected.name} from iFund? Your existing posts on {selected.name} will remain there.</p>
+              <p className="text-sm">Disconnect {selected.name} from IFund? Your existing posts on {selected.name} will remain there.</p>
               <div className="flex flex-wrap gap-3">
                 <button type="button" onClick={() => manage("disconnect")} disabled={Boolean(busy)} className={BUTTON + " text-destructive"}>
                   <Unplug size={16} /> {busy === "disconnect" ? "Disconnecting…" : "Confirm disconnect"}
@@ -299,7 +299,7 @@ export default function ConnectionDetailPanel({ workspace }) {
             <input type="text" value={linkLabel} maxLength={100} onChange={(event) => setLinkLabel(event.target.value)} className={INPUT} placeholder="My fundraising page" />
           </label>
           <label className="block space-y-1 text-sm font-medium">
-            Pair with an iFund campaign (optional)
+            Pair with an IFund campaign (optional)
             <select value={pairedCampaign} className={INPUT} onChange={(event) => setPairedCampaign(event.target.value)}>
               <option value="">Keep this page separate</option>
               {campaigns.map((item) => (
@@ -358,7 +358,7 @@ export default function ConnectionDetailPanel({ workspace }) {
       {selected.kind === "crowdfunding" && (
         <div className="flex flex-wrap gap-3">
           <Link to="/campaigns" className={BUTTON}>
-            <UsersRound size={16} /> Manage iFund campaigns
+            <UsersRound size={16} /> Manage IFund campaigns
           </Link>
           <Link to="/discover" className={BUTTON}>
             Explore campaigns

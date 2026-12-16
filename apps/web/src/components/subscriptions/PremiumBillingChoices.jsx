@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {useId,useState} from "react";
 import {CreditCard,ShieldCheck,Loader2} from "lucide-react";
 import {chooseBillingMethod,chooseBillingMode,initialBillingChoice} from "@/lib/premiumBillingChoice.mjs";
 import {canStartVerifiedSubscription} from "@/lib/subscriptionEnrollment.mjs";
@@ -11,6 +11,9 @@ const METHODS=[
   {id:"googlepay",label:"Google Pay"}
 ];
 export default function PremiumBillingChoices({plan,status,statusLoad,busy,native,oneTimeActive=false,initialMode=null,onSubscribe}){
+  // Unique radio group name per instance: Plans and Premium tabs can both
+  // mount this card, and a shared name would merge their radio groups.
+  const billingModeName=useId();
   const [choice,setChoice]=useState(()=>initialBillingChoice("card",initialMode));
   const [renewalConsent,setRenewalConsent]=useState(false);
   const existing=oneTimeActive||statusLoad!=="ready"||Boolean(status&&
@@ -23,7 +26,7 @@ export default function PremiumBillingChoices({plan,status,statusLoad,busy,nativ
   const trialDays=trial&&trial.interval_unit==="DAY"
     ?trial.interval_count*trial.total_cycles:null;
   const trialLabel=trialDays
-    ?trialDays+"-day free trial — payment method saved, then $4.99/month. Cancel before the trial ends to pay nothing. "
+    ?trialDays+"-day free trial for new users — payment method saved, then $4.99/month. Cancel before the trial ends to pay nothing. "
     :"Monthly billing starts when PayPal confirms your subscription. ";
   const canRecurring=!oneTimeActive&&canStartVerifiedSubscription({plan,status,statusLoad,busy,native});
   const recurring=choice.mode==="recurring";
@@ -51,7 +54,7 @@ export default function PremiumBillingChoices({plan,status,statusLoad,busy,nativ
       <legend className="text-sm font-bold">When should we bill you?</legend>
       <label className={"flex cursor-pointer items-start gap-3 rounded-xl border p-3 "+
         (recurring?"border-cyan-600 bg-cyan-500/10":"border-border")}>
-        <input type="radio" name="premium-billing-mode" className="mt-0.5 size-5 shrink-0 accent-cyan-600"
+        <input type="radio" name={billingModeName} className="mt-0.5 size-5 shrink-0 accent-cyan-600"
           checked={recurring} onChange={()=>selectMode("recurring")}/>
         <span className="text-sm"><strong>$4.99 every month</strong>
           <span className="block text-xs text-muted-foreground">{trialLabel}No setup fee and no upfront charge. Automatically renews until you cancel. You'll approve the recurring billing agreement before any charge.</span>
@@ -59,7 +62,7 @@ export default function PremiumBillingChoices({plan,status,statusLoad,busy,nativ
       </label>
       <label className={"flex cursor-pointer items-start gap-3 rounded-xl border p-3 "+
         (!recurring?"border-cyan-600 bg-cyan-500/10":"border-border")}>
-        <input type="radio" name="premium-billing-mode" className="mt-0.5 size-5 shrink-0 accent-cyan-600"
+        <input type="radio" name={billingModeName} className="mt-0.5 size-5 shrink-0 accent-cyan-600"
           checked={!recurring} onChange={()=>selectMode("one_time")}/>
         <span className="text-sm"><strong>Pay $4.99 once</strong>
           <span className="block text-xs text-muted-foreground">Premium for one month. No automatic renewal or future payment agreement.</span>
@@ -70,11 +73,11 @@ export default function PremiumBillingChoices({plan,status,statusLoad,busy,nativ
       <label className="flex items-start gap-2 text-xs">
         <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-cyan-600" checked={renewalConsent}
           onChange={event=>setRenewalConsent(event.target.checked)}/>
-        <span>I understand that this plan has no setup fee, {trialDays?"starts with a "+trialDays+"-day free trial, saves my payment method, then bills $4.99 USD each month until I cancel":"bills $4.99 USD each month until I cancel"}, and I will approve its recurring billing agreement. If a charge fails, Premium ends immediately.</span>
+        <span>I understand that this plan has no setup fee, {trialDays?"starts with a "+trialDays+"-day free trial for new users, saves my payment method, then bills $4.99 USD each month until I cancel":"bills $4.99 USD each month until I cancel"}, and I will approve its recurring billing agreement. If a charge fails, Premium ends immediately.</span>
       </label>
       {choice.method==="googlepay"?<div className="space-y-2">
         <button type="button" disabled aria-disabled="true"
-          className="min-h-11 w-full rounded-xl bg-cyan-600 px-4 py-2 font-semibold text-white opacity-50">
+          className="min-h-11 w-full rounded-xl bg-cyan-700 px-4 py-2 font-semibold text-white opacity-50">
           Subscribe $4.99/month with Google Pay
         </button>
         <p role="status" className="text-xs text-muted-foreground">
@@ -92,7 +95,7 @@ export default function PremiumBillingChoices({plan,status,statusLoad,busy,nativ
       </div>:<div className="space-y-2">
         <button type="button" disabled={!canRecurring||!renewalConsent}
           onClick={()=>onSubscribe(plan)}
-          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-cyan-600 px-4 py-2 font-semibold text-white disabled:opacity-50">
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-cyan-700 px-4 py-2 font-semibold text-white disabled:opacity-50">
           {busy?<Loader2 className="h-4 w-4 animate-spin"/>:null}
           Continue to PayPal — $4.99/month
         </button>
@@ -100,7 +103,7 @@ export default function PremiumBillingChoices({plan,status,statusLoad,busy,nativ
       </div>}
     </div>:choice.method==="googlepay"?<div className="mt-4 space-y-2">
       <button type="button" disabled aria-disabled="true"
-        className="min-h-11 w-full rounded-xl bg-cyan-600 px-4 py-2 font-semibold text-white opacity-50">
+        className="min-h-11 w-full rounded-xl bg-cyan-700 px-4 py-2 font-semibold text-white opacity-50">
         Pay $4.99 once with Google Pay
       </button>
       <p role="status" className="text-xs text-muted-foreground">

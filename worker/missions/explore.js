@@ -12,7 +12,7 @@ function describe(prompt){
  return {
   understood:"You would like help making this possible: "+intro,
   provisional:true,
-  privacy:"This response is not saved to an iFund account or published.",
+  privacy:"This response is not saved to an IFund account or published.",
   confidence:"user_prompt_only",
   assumptions:[],
   questions:[

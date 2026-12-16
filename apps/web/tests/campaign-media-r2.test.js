@@ -143,7 +143,7 @@ test("unauthorized deletion cannot erase another member's cover or bypass origin
 test("browser cover removal refuses forged URLs before calling any DELETE operation",async()=>{
  const client=browserClient();let calls=0;
  for(const url of ["https://evil.example/cover.png",origin+"/api/media/campaign/file/bad.png",origin+"/api/media/campaign/file/"+other+".png?x=1"]){
-  await assert.rejects(deleteCampaignCover(client,url,{origin,fetcher:async()=>{calls++;return new Response(null,{status:204})}}),/verified iFund/);
+  await assert.rejects(deleteCampaignCover(client,url,{origin,fetcher:async()=>{calls++;return new Response(null,{status:204})}}),/verified IFund/);
  }
  assert.equal(calls,0);
 });

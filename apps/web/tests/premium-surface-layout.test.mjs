@@ -53,11 +53,11 @@ test("Ask NEXUS, Account and QuickActions occupy disjoint horizontal zones on mo
   // QuickActions is left-anchored at every breakpoint; it never moves into the right rail.
   assert.match(quick, /left-3 md:left-6 right-auto/u);
   assert.doesNotMatch(quick, /md:right-6/u);
-  // Two-button rail on the right: Account sits left of Ask IFund, same baselines.
-  assert.match(css, /\.ifund-global-agent-launcher \{[^}]*right:18px/u);
-  assert.match(css, /\.ifund-global-account-launcher \{[^}]*right:177px/u);
-  assert.match(css, /@media\(max-width:767px\)\s*\{\s*\.ifund-global-agent-launcher \{[^}]*right:12px/u);
-  assert.match(css, /\.ifund-global-account-launcher \{\s*bottom:calc\(82px \+ env\(safe-area-inset-bottom\)\);\s*right:151px/u);
+  // One fixed flex rail on the right holds both pills; no magic offsets.
+  assert.match(css, /\.ifund-global-pill-rail \{[^}]*position:fixed;[^}]*display:flex;[^}]*gap:10px;/u);
+  assert.match(css, /\.ifund-global-pill-rail \{[^}]*right:max\(18px,env\(safe-area-inset-right\)\);/u);
+  assert.match(css, /@media\(max-width:767px\) \{[\s\S]*?\.ifund-global-pill-rail \{[\s\S]*?bottom:calc\(82px \+ env\(safe-area-inset-bottom\)\);/u);
+  assert.doesNotMatch(css, /right:(177|151|92)px/u);
   assert.match(css, /outside the QuickActions plus-button lane/u);
   // Launcher is reachable, labelled and focus-visible; it renders off the home page only.
   assert.match(companion, /ifund-global-agent-launcher/u);

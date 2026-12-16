@@ -27,3 +27,17 @@ test("free site navigation remains available without bypassing AI authorization"
  assert.match(css,/ifund-global-agent-launcher:focus-visible/);
  assert.match(css,/max-width:767px/);
 });
+test("signed-out rail shows labelled Log in beside public Ask NEXUS, neutral while loading",()=>{
+ const dock=read("../src/components/agents/GlobalAgentCompanion.jsx");
+ assert.match(dock,/const \{ status: sessionStatus, user \} = useAuthSession\(\);/);
+ assert.match(dock,/className=\{"ifund-global-pill-rail"/);
+ // Log in pill: visible text label, not icon-only, beside Ask NEXUS.
+ assert.match(dock,/<span>\{signedIn \? "Account" : "Log in"\}<\/span>/);
+ assert.match(dock,/aria-label=\{signedIn \? "Open my account profile" : "Log in to Interplanetary Fund"\}/);
+ assert.match(dock,/to=\{signedIn \? "\/profile" : "\/login"\}/);
+ // Loading: neutral placeholder holds the slot, no Log in/Account flash.
+ assert.match(dock,/sessionStatus === "loading" \? \(/);
+ assert.match(dock,/ifund-global-account-launcher is-loading/);
+ // Ask NEXUS stays public (signed-out included), off home only.
+ assert.match(dock,/\{!isHome && activeAgent == null && <button/);
+});

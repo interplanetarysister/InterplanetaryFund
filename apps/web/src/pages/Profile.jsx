@@ -7,6 +7,7 @@ import ReferralRewards from "@/components/referrals/ReferralRewards";
 import { authClient } from "@/api/auth";
 import { avatarUrl, loadMyProfile, profilePhotoRequest, saveMyProfile } from "@/lib/memberProfile";
 import { friendAction, friendRequests, myFriends } from "@/lib/socialCommunity";
+import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
 
 const panel = "space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6";
 const input = "mt-1 min-h-11 w-full rounded-xl border border-input bg-background px-3";
@@ -140,9 +141,10 @@ export default function Profile() {
       <h1 className="font-display text-3xl font-bold">My Profile</h1>
       <Link to={`/u/${profile.id}`} className={action}>View public profile</Link>
     </header>
-    <div role="tablist" aria-label="Profile sections" className="flex flex-wrap gap-2">
+    <div role="tablist" aria-label="Profile sections" className="flex flex-wrap gap-2" onKeyDown={(e) => handleTablistKeyDown(e, setTab)}>
       {[["profile", "Profile"], ["referrals", "Referrals"]].map(([id, label]) => <button key={id} type="button" role="tab"
-        id={`profile-tab-${id}`} aria-selected={tab === id} aria-controls={`profile-panel-${id}`}
+        id={`profile-tab-${id}`} data-tab-id={id} tabIndex={tab === id ? 0 : -1}
+        aria-selected={tab === id} aria-controls={`profile-panel-${id}`}
         onClick={() => setTab(id)}
         className={"min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold " + (tab === id
           ? "border-primary bg-primary/10 text-primary"
@@ -150,7 +152,7 @@ export default function Profile() {
     </div>
     {tab === "profile" && <div role="tabpanel" id="profile-panel-profile"
       aria-labelledby="profile-tab-profile" className="space-y-6">
-    <section className={panel} aria-label="Permissions and connected accounts"><h2 className="text-xl font-semibold">iFund AI & account permissions</h2><p className="text-sm text-muted-foreground">Control AI assistance, platform connections, and optional communications from one place.</p><Link to="/permissions" className={action}>Manage iFund Permissions</Link></section>
+    <section className={panel} aria-label="Permissions and connected accounts"><h2 className="text-xl font-semibold">IFund AI & account permissions</h2><p className="text-sm text-muted-foreground">Control AI assistance, platform connections, and optional communications from one place.</p><Link to="/permissions" className={action}>Manage IFund Permissions</Link></section>
     <section className={panel} aria-label="Your media library">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-xl font-semibold">Your media library</h2>
@@ -166,7 +168,7 @@ export default function Profile() {
         <Link to="/media-studio?tab=generator" className={action}>Make media in the Studio</Link>
       </div>
     </section>
-    <section className={panel} aria-label="Optional campaign email"><h2 className="text-xl font-semibold">Campaign email address</h2><p className="text-sm text-muted-foreground">Paid iFund subscribers can request a personal @interplanetaryfund.com campaign email address. Basic plans require an optional additional $1 per month. The address stays inactive until separate recurring payment and mail routing are verified.</p><Link to="/subscriptions#campaign-email" className={action}>Manage campaign email add-on</Link></section>
+    <section className={panel} aria-label="Optional campaign email"><h2 className="text-xl font-semibold">Campaign email address</h2><p className="text-sm text-muted-foreground">Paid IFund subscribers can request a personal @interplanetaryfund.com campaign email address. Premium plans require an optional additional $1 per month. The address stays inactive until separate recurring payment and mail routing are verified.</p><Link to="/subscriptions#campaign-email" className={action}>Manage campaign email add-on</Link></section>
     <section className={panel} aria-labelledby="profile-account">
       <h2 id="profile-account" className="text-xl font-semibold">Account</h2>
       <p className="break-all text-sm text-muted-foreground">{profile.email}</p>
@@ -277,7 +279,7 @@ export default function Profile() {
       <div className="flex flex-wrap gap-2">
         {[
           ["/campaigns", "My Campaigns"], ["/following", "Following"], ["/my-blog", "My Blog"],
-          ["/permissions", "Manage iFund Permissions"], ["/delete-account", "Delete account & data"], ["/notifications", "Notifications"], ["/help", "Help Center"],
+          ["/permissions", "Manage IFund Permissions"], ["/delete-account", "Delete account & data"], ["/notifications", "Notifications"], ["/help", "Help Center"],
         ].map(([to, label]) => <Link key={to} to={to} className={action}>{label}</Link>)}
       </div>
     </section>

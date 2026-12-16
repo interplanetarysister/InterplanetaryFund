@@ -157,7 +157,7 @@ test("the request states the persistent link, storage, no-publishing, and discon
 test("the persistent-link agreement names the provider and the exit", () => {
   assert.equal(
     persistentLinkAgreement("Google Account"),
-    "I understand — keep Google Account connected to my iFund account until I disconnect it.",
+    "I understand — keep Google Account connected to my IFund account until I disconnect it.",
   );
   assert.match(persistentLinkAgreement("TikTok"), /until I disconnect it/);
 });

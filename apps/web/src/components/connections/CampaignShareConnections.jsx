@@ -24,7 +24,7 @@ export default function CampaignShareConnections({ campaigns = [] }) {
  }
  return <section className="space-y-4 rounded-2xl border border-border bg-card p-5" aria-label="Share your published campaign">
    <h2 className="text-xl font-semibold">Share a campaign</h2>
-   <p className="text-sm text-muted-foreground">Choose a published iFund campaign. Each option opens a draft or share screen for you to review. Nothing is posted automatically.</p>
+   <p className="text-sm text-muted-foreground">Choose a published IFund campaign. Each option opens a draft or share screen for you to review. Nothing is posted automatically.</p>
    {!publicCampaigns.length ? <p className="text-sm text-muted-foreground">Publish a campaign first, then return here to share it. <Link className="text-primary underline" to="/campaigns">Manage campaigns</Link></p> :
     <>
       <label className="block space-y-2 text-sm font-medium">My published campaign

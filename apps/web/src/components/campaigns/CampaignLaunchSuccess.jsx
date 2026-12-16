@@ -64,7 +64,7 @@ export function CampaignLaunchProgress() {
       </div>
       <p className="ifund-launch-eyebrow">Launch in progress</p>
       <h2 className="font-display text-2xl font-bold">Publishing your campaign…</h2>
-      <p className="mt-3 text-sm leading-6 text-slate-200">Confirming your campaign with iFund. Keep this page open for the result.</p>
+      <p className="mt-3 text-sm leading-6 text-slate-200">Confirming your campaign with IFund. Keep this page open for the result.</p>
     </div>
   </div>;
 }

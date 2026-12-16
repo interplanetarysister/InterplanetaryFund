@@ -75,7 +75,7 @@ export default function InAppReminders(){
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h2 className="flex items-center gap-2 text-lg font-bold"><CalendarClock aria-hidden="true" className="h-5 w-5 text-cyan-500"/>Your scheduled inbox reminders</h2>
-        <p className="mt-1 max-w-xl text-sm text-muted-foreground">Write a note for your future self. iFund saves it now and places it in your private Notifications inbox after the scheduled time. Delivery runs about every five minutes. No email, push, social post or payment is sent.</p>
+        <p className="mt-1 max-w-xl text-sm text-muted-foreground">Write a note for your future self. IFund saves it now and places it in your private Notifications inbox after the scheduled time. Delivery runs about every five minutes. No email, push, social post or payment is sent.</p>
       </div>
       <button type="button" onClick={()=>{setError("");refresh().catch(()=>{});}}
         disabled={Boolean(busy)||phase==="loading"}

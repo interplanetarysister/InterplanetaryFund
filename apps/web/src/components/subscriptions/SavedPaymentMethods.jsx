@@ -5,8 +5,8 @@ import {isNativeBundle} from "@/lib/nativeApi";
 import {formatSavedCard,savedCardExpiry,savedMethodsFromResponse} from "@/lib/savedPaymentMethods.mjs";
 
 // Saved cards are PayPal Vault v3 payment tokens. Card details are typed
-// ONLY into PayPal-hosted card fields below; this page, the iFund API, and
-// iFund's database never receive or store a card number or CVV — only the
+// ONLY into PayPal-hosted card fields below; this page, the IFund API, and
+// IFund's database never receive or store a card number or CVV — only the
 // PayPal token reference (kept server-side) and display descriptors.
 const API="/api/payments/saved-methods";
 const VAULT_SDK_NAMESPACE="ifundVaultPayPal";

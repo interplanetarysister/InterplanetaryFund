@@ -59,7 +59,7 @@ export function readiness(records) {
 export function makeReport(records, generatedAt = new Date().toISOString()) {
   const { rows, counts, reviewed } = readiness(records);
   const lines = [
-    "# iFund PayPal Hackathon — manual submission-readiness report",
+    "# IFund PayPal Hackathon — manual submission-readiness report",
     "Generated: " + generatedAt,
     "Result: " + (reviewed ? "ALL CHECKS REPORTED COMPLETE — still requires independent provider/deployment review" : "NOT READY — outstanding demo checks"),
     "Manual status: " + counts.completed + "/" + rows.length + " completed; " + counts.pending + " pending; " + counts.blocked + " blocked; " + counts.unknown + " unknown.",

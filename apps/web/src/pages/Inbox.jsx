@@ -193,7 +193,7 @@ export default function Inbox() {
         {reports.slice(0, 3).map(report => <p className="line-clamp-2 text-sm" key={report.id}>{report.reason}</p>)}
         <Link to="/admin/social-moderation" className="inline-flex min-h-11 items-center text-primary underline">Review community post reports</Link>
       </section>}
-      {isAdmin && <section aria-label="Private iFund business mail" className="space-y-3 rounded-2xl border border-cyan-700/30 bg-card p-4">
+      {isAdmin && <section aria-label="Private IFund business mail" className="space-y-3 rounded-2xl border border-cyan-700/30 bg-card p-4">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="font-semibold">Business email inbox</h2>

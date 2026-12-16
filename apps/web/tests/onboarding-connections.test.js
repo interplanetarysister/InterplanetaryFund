@@ -47,7 +47,7 @@ test("onboarding connections reuses the shared connect flow and never claims to 
   // Honest copy: the member signs in on the provider's own page, where
   // their own device can fill in a saved login. IFund never retrieves
   // saved passwords from a Google account or a device store.
-  assert.match(step, /Connecting an account does not give iFund permission to publish for you/);
+  assert.match(step, /Connecting an account does not give IFund permission to publish for you/);
   assert.match(step, /You&apos;ll sign in on each provider&apos;s own page/);
   assert.match(step, /If your device has your login saved for that provider, it can fill it in there/);
   assert.doesNotMatch(step, /pull in your saved logins/i);

@@ -53,7 +53,9 @@ export default function OurStory() {
     <div className="ifund-public min-h-dvh bg-background pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
       <CosmicEventBackground event="nebula" />
       <MobileBottomNav user={isAuthenticated ? user : null} />
-      <QuickActions user={isAuthenticated ? user : null} />
+      {/* Signed-out, the story page carries its own CTAs; a floating
+          quick-actions pill would only duplicate them. */}
+      {isAuthenticated && <QuickActions user={user} />}
       <main>
       {platformOnlyMode && (
         <div className="max-w-5xl mx-auto px-4 sm:px-8 pt-4">

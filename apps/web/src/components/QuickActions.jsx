@@ -56,9 +56,11 @@ export default function QuickActions({user}) {
         <span className="w-10 h-10 rounded-full bg-slate-900 border border-white/30 flex items-center justify-center text-white"><LogIn className="w-4 h-4"/></span>
       </Link>}
     </div>}
+    {/* Labelled glass pill, never icon-only: "+ Create" is visible text
+        (the aria-label contains it) in both themes, 48px tall. */}
     <button type="button" ref={triggerRef} onClick={()=>open?closeAndReturnFocus():setOpen(true)}
-      className="w-12 h-12 rounded-full bg-cyan-400 text-slate-950 shadow-xl border-2 border-slate-950 flex items-center justify-center hover:bg-cyan-300"
-      aria-label={open?"Close quick actions":"Open quick actions"} aria-expanded={open}
-      aria-haspopup="menu" aria-controls="ifund-quick-actions-menu">{open?<X className="w-5 h-5"/>:<Plus className="w-5 h-5"/>}</button>
+      className="inline-flex min-h-12 items-center gap-1.5 rounded-full bg-cyan-400/90 backdrop-blur text-slate-950 shadow-xl border-2 border-slate-950 px-4 text-sm font-bold hover:bg-cyan-300"
+      aria-label={open?"Close quick actions":"Create — open quick actions"} aria-expanded={open}
+      aria-haspopup="menu" aria-controls="ifund-quick-actions-menu">{open?<><X className="w-5 h-5" aria-hidden="true"/><span>Close</span></>:<><Plus className="w-5 h-5" aria-hidden="true"/><span>Create</span></>}</button>
   </div>;
 }

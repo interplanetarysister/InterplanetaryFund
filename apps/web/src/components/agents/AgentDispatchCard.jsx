@@ -10,7 +10,11 @@ import { AGENT_IDENTITIES, AgentIdentityIcon } from "@/components/agents/AgentId
  * a needs-input card names the one step waiting on the member. The card
  * never upgrades a status the server did not verify.
  */
-export default function AgentDispatchCard({ dispatch }) {
+export default function AgentDispatchCard({ dispatch, onDark = false }) {
+  // onDark (always-dark AgentSidePanel): explicit slate text instead of
+  // theme tokens, which resolve light and vanish on the dark panel.
+  const heading = "text-sm font-semibold" + (onDark ? " text-slate-100" : "");
+  const body = "mt-1 text-sm " + (onDark ? "text-slate-300" : "text-muted-foreground");
   if (!dispatch || dispatch.kind !== "chief_of_staff_dispatch" || !dispatch.workspace_path)
     return null;
   const identity = AGENT_IDENTITIES[dispatch.specialist];
@@ -20,11 +24,11 @@ export default function AgentDispatchCard({ dispatch }) {
       <div className="mt-2 rounded-xl border border-emerald-300/30 bg-emerald-300/5 p-3">
         <div className="flex items-center gap-2">
           <AgentIdentityIcon identity={dispatch.specialist} size={28} />
-          <p className="text-sm font-semibold">
+          <p className={heading}>
             Done by {name} — {dispatch.deliverable || dispatch.tool}
           </p>
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className={body}>
           {name} drafted and saved this; NEXUS verified the save.
           {dispatch.checkpoint ? ` ${dispatch.checkpoint}` : ""}
         </p>
@@ -42,9 +46,9 @@ export default function AgentDispatchCard({ dispatch }) {
       <div className="mt-2 rounded-xl border border-amber-300/30 bg-amber-300/5 p-3">
         <div className="flex items-center gap-2">
           <AgentIdentityIcon identity={dispatch.specialist} size={28} />
-          <p className="text-sm font-semibold">Waiting on you — {dispatch.tool}</p>
+          <p className={heading}>Waiting on you — {dispatch.tool}</p>
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className={body}>
           {dispatch.checkpoint || "One step needs you before this can finish."}{" "}
           Nothing has been sent or published.
         </p>
@@ -62,9 +66,9 @@ export default function AgentDispatchCard({ dispatch }) {
     <div className="mt-2 rounded-xl border border-cyan-300/30 bg-cyan-300/5 p-3">
       <div className="flex items-center gap-2">
         <AgentIdentityIcon identity={dispatch.specialist} size={28} />
-        <p className="text-sm font-semibold">Prepared for {name} — {dispatch.tool}</p>
+        <p className={heading}>Prepared for {name} — {dispatch.tool}</p>
       </div>
-      <p className="mt-1 text-sm text-muted-foreground">
+      <p className={body}>
         NEXUS saved your request{dispatch.context_saved ? " to your team context" : ""}. Launch it in {name}&rsquo;s workspace when you&rsquo;re ready — nothing has been sent or published.
       </p>
       <Link

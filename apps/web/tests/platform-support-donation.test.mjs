@@ -25,7 +25,7 @@ test("platform support uses exactly three PayPal-hosted card fields, no raw card
   assert.doesNotMatch(dialog, /name="cardNumber"|name="card_number"|cardNumber/);
   assert.doesNotMatch(dialog, /type="password"/);
   assert.match(dialog, /PayPal-hosted Card Fields/);
-  assert.match(dialog, /no card data touches iFund/i);
+  assert.match(dialog, /no card data touches IFund/i);
 });
 
 test("platform support never sends, stores, or attributes a campaign", () => {

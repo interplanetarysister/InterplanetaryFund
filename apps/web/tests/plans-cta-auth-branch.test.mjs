@@ -11,7 +11,8 @@ const publicPlans = read("../src/pages/PublicSubscriptionPlans.jsx");
 test("plans page resolves the visitor session through the shared auth client", () => {
   assert.match(publicPlans, /import \{ authClient \} from "@\/api\/auth";/);
   assert.match(publicPlans, /authClient\(\)\.auth\.getSession\(\)/);
-  assert.match(publicPlans, /setSignedIn\(!error && Boolean\(data\?\.session\)\)/);
+  // Anonymous guest sessions cannot enroll, so they are not "signed in".
+  assert.match(publicPlans, /setSignedIn\(!error && Boolean\(data\?\.session\?\.user\?\.id\) && data\.session\.user\.is_anonymous !== true\)/);
 });
 
 test("signed-in members get a Subscribe link straight to /subscriptions", () => {

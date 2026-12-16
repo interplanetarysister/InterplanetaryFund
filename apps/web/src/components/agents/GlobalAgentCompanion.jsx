@@ -17,7 +17,7 @@ export default function GlobalAgentCompanion({ children }) {
   const [activeAgent, setActiveAgent] = useState(null);
   const [voiceSuggestion,setVoiceSuggestion]=useState(null);
   const { pathname } = useLocation();
-  const { user } = useAuthSession();
+  const { status: sessionStatus, user } = useAuthSession();
   const isHome = pathname === "/";
   const signedIn = Boolean(user?.id && !user.is_anonymous);
   useEffect(() => {
@@ -36,18 +36,29 @@ export default function GlobalAgentCompanion({ children }) {
     <ReferralTrialBootstrap />
     <div className="ifund-global-companion-main">{children}</div>
     <SiteTour />
-    <Link to={signedIn ? "/profile" : "/login"} className={"ifund-global-account-launcher " + (isHome ? "is-home " : "") + (activeAgent != null ? "is-panel-open" : "")} aria-label={signedIn ? "Open my account profile" : "Log in to Interplanetary Fund"}>
-      {signedIn ? <UserRound size={20} aria-hidden="true"/> : <LogIn size={20} aria-hidden="true"/>}
-      <span>{signedIn ? "Account" : "Log in"}</span>
-    </Link>
-    {!isHome && activeAgent == null && <button type="button"
-      className="ifund-global-agent-launcher"
-      aria-label="Chat with NEXUS, your IFund agent"
-      onClick={() => setActiveAgent("nexus")}>
-      <Bot size={21} aria-hidden="true" />
-      <span>Ask NEXUS</span>
-      <Compass size={15} aria-hidden="true" />
-    </button>}
+    {/* One fixed flex rail owns both pills: no magic right offsets, labels
+        always visible (the rail stacks vertically when tight instead of
+        collapsing to icon-only). While the session is still loading a
+        neutral placeholder holds the account slot so neither "Log in" nor
+        "Account" flashes before the session resolves. */}
+    <div className={"ifund-global-pill-rail" + (activeAgent != null ? " is-panel-open" : "")}>
+      {sessionStatus === "loading" ? (
+        <span className="ifund-global-account-launcher is-loading" aria-hidden="true"><span>…</span></span>
+      ) : (
+        <Link to={signedIn ? "/profile" : "/login"} className="ifund-global-account-launcher" aria-label={signedIn ? "Open my account profile" : "Log in to Interplanetary Fund"}>
+          {signedIn ? <UserRound size={20} aria-hidden="true"/> : <LogIn size={20} aria-hidden="true"/>}
+          <span>{signedIn ? "Account" : "Log in"}</span>
+        </Link>
+      )}
+      {!isHome && activeAgent == null && <button type="button"
+        className="ifund-global-agent-launcher"
+        aria-label="Chat with NEXUS, your IFund agent"
+        onClick={() => setActiveAgent("nexus")}>
+        <Bot size={21} aria-hidden="true" />
+        <span>Ask NEXUS</span>
+        <Compass size={15} aria-hidden="true" />
+      </button>}
+    </div>
     {!isHome && <AgentSidePanel agent={activeAgent} voiceSuggestion={voiceSuggestion} onSelect={setActiveAgent} onClose={() => setActiveAgent(null)} />}
   </div>;
 }

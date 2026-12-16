@@ -21,7 +21,7 @@ const MAX_MESSAGE_LENGTH = 2000;
 const ANALYSIS_PREFIX = "Please analyze my situation and suggest specific, realistic next steps, potential risks, and ways to measure progress. My request: ";
 const emptyThreads = () => ({});
 
-export default function MemberAgentChat({ user, agent }) {
+export default function MemberAgentChat({ user, agent, campaignId = null }) {
   const ownerId = user?.id || null;
   const [drafts, setDrafts] = useState({});
   const [threads, setThreads] = useState(emptyThreads);
@@ -153,7 +153,7 @@ export default function MemberAgentChat({ user, agent }) {
     }));
     try {
       const result = await askIFundAgent(authClient(), {
-        question, agent:requestAgent, ownerId:requestOwner, signal:controller.signal
+        question, agent:requestAgent, ownerId:requestOwner, campaignId, signal:controller.signal
       });
       if (controller.signal.aborted || ownerGuard.current !== requestOwner) return;
       setThreads(previous => ({
@@ -191,7 +191,7 @@ export default function MemberAgentChat({ user, agent }) {
 
     <AgentTeamRoster/>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <p className="text-xs text-muted-foreground">Your recent saved exchanges load from your private iFund team history.</p>
+      <p className="text-xs text-muted-foreground">Your recent saved exchanges load from your private IFund team history.</p>
       <button type="button" disabled={busy || historyState.status==="loading"}
         onClick={() => void refreshSavedHistory()}
         className="min-h-11 rounded-lg border border-border px-4 text-sm font-medium disabled:opacity-50">
@@ -271,7 +271,7 @@ export default function MemberAgentChat({ user, agent }) {
         <span className="text-xs text-muted-foreground">{draft.length}/{MAX_MESSAGE_LENGTH}</span>
       </div>
     </form>
-    <p className="text-xs text-muted-foreground">Replies may contain mistakes. Nothing is published, paid, or sent outside iFund without your go-ahead.</p>
+    <p className="text-xs text-muted-foreground">Replies may contain mistakes. Nothing is published, paid, or sent outside IFund without your go-ahead.</p>
     <Link className="inline-flex min-h-11 items-center text-sm font-medium text-cyan-800 underline" to="/agents?tab=recommendations">
       View your analysis and recommendations tools
     </Link>

@@ -49,7 +49,7 @@ export default function StoredCoverLibrary(){
   <div>
    <h2 className="text-xl font-semibold">Saved public covers</h2>
    <p className="mt-2 text-sm text-muted-foreground">Public campaign-cover images, separate from your private media.</p>
-  <details className="mt-1 text-sm text-muted-foreground"><summary className="min-h-11 cursor-pointer py-2 font-semibold text-foreground">About saved covers</summary><p>These are public campaign-cover images you uploaded to iFund, accessible from other devices. They are separate from your private media files. A cover still used by a campaign cannot be deleted until you remove or replace it there.</p></details>
+  <details className="mt-1 text-sm text-muted-foreground"><summary className="min-h-11 cursor-pointer py-2 font-semibold text-foreground">About saved covers</summary><p>These are public campaign-cover images you uploaded to IFund, accessible from other devices. They are separate from your private media files. A cover still used by a campaign cannot be deleted until you remove or replace it there.</p></details>
   </div>
   <button type="button" className={button} disabled={loading||busy} onClick={()=>void load(offset)}>Refresh covers</button>
   {loading&&<p role="status">Loading saved covers…</p>}

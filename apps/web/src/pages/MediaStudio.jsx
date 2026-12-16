@@ -43,6 +43,7 @@ import {
 } from "@/lib/mediaStudio.mjs";
 import { encodeWavPCM16 } from "@/lib/audioExport.mjs";
 import { useEnumParam } from "@/hooks/useUrlState";
+import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
 import { publicMediaDirectSources, videoFromUrl } from "@/lib/videoLinks.js";
 import { hapticSelect, hapticSuccess, hapticWarn } from "@/lib/haptics";
 
@@ -283,7 +284,7 @@ export default function MediaStudio() {
 
   async function deleteStoredCover(item){
     if(!item?.savedUrl||busy)return;
-    if(!window.confirm("Permanently delete this saved cover image from iFund storage? Campaigns using it must be updated first."))return;
+    if(!window.confirm("Permanently delete this saved cover image from IFund storage? Campaigns using it must be updated first."))return;
     setBusy("delete-cover");setError("");setNotice("");
     try{
       await deleteCampaignCover(authClient(),item.savedUrl);
@@ -953,9 +954,10 @@ export default function MediaStudio() {
 
       <div className={hazardStripe} style={hazardStyle} aria-hidden="true" />
 
-      <div role="tablist" aria-label="Media Studio sections" className="ifund-tabbar">
+      <div role="tablist" aria-label="Media Studio sections" className="ifund-tabbar" onKeyDown={(e) => handleTablistKeyDown(e, setTab)}>
         {MEDIA_STUDIO_TABS.map((item, index) => (
           <button key={item.id} type="button" role="tab" id={`studio-tab-${item.id}`}
+            data-tab-id={item.id} tabIndex={tab === item.id ? 0 : -1}
             aria-selected={tab === item.id} aria-controls={`studio-panel-${item.id}`} aria-label={`Stage ${index + 1}: ${item.label}`}
             className={`${tabButton} ifund-hub-tab ifund-studio-tab ${tab === item.id ? "" : "bg-card"}`}
             onClick={() => setTab(item.id)}>

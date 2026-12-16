@@ -134,9 +134,9 @@ export default function MemberOnboarding({ embedded = false }) {
       </form>
       <section aria-label="Stage 2: AI Assistance" className={`${stageClass(2)} ifund-stage-outline space-y-3 rounded-2xl bg-card p-5 sm:p-7`}>
         <StageHeader n={2} name="AI Assistance" />
-        <p className="text-sm text-muted-foreground">You can turn iFund AI help on or off anytime from your account. It can help with campaigns and ideas, but posting, outside accounts, messages, and payments still require separate approval.</p>
+        <p className="text-sm text-muted-foreground">You can turn IFund AI help on or off anytime from your account. It can help with campaigns and ideas, but posting, outside accounts, messages, and payments still require separate approval.</p>
         <AIPermissionPreferences />
-        <Link className={buttonClass} to="/permissions">Manage iFund Permissions</Link>
+        <Link className={buttonClass} to="/permissions">Manage IFund Permissions</Link>
       </section>
       <section aria-label="Stage 3: Connect your accounts" className={`${stageClass(3)} ifund-stage-outline space-y-3 rounded-2xl bg-card p-5 sm:p-7`}>
         <StageHeader n={3} name="Connect your accounts" />

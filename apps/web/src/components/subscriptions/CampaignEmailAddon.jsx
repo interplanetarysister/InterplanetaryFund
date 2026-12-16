@@ -91,7 +91,7 @@ export default function CampaignEmailAddon(){
        requestId:checkoutRequest.current
      });
      // This navigates to PayPal's agreement. It does NOT record a payment or
-     // activate iFund mail; only a verified provider sale and routing may do so.
+     // activate IFund mail; only a verified provider sale and routing may do so.
      window.location.assign(approved.approvalUrl);
    }catch(cause){
      if(alive.current)setError(cause?.message||"The recurring checkout is unavailable.");
@@ -122,14 +122,14 @@ export default function CampaignEmailAddon(){
      <div className="flex flex-wrap items-start justify-between gap-3">
        <div className="flex items-start gap-3">
          <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-cyan-400/30 bg-cyan-500/10"><AtSign aria-hidden="true" className="size-6 text-cyan-500"/></div>
-         <div><h2 className="text-xl font-bold">Your iFund campaign email</h2>
-           <p className="mt-1 max-w-xl text-sm text-muted-foreground">Request a unique @interplanetaryfund.com address to associate with your campaign connections and account inbox. This is an optional paid-plan feature, not a separate iFund login.</p></div>
+         <div><h2 className="text-xl font-bold">Your IFund campaign email</h2>
+           <p className="mt-1 max-w-xl text-sm text-muted-foreground">Request a unique @interplanetaryfund.com address to associate with your campaign connections and account inbox. This is an optional paid-plan feature, not a separate IFund login.</p></div>
        </div>
        <span className="rounded-full border border-border px-3 py-1.5 text-xs font-bold">{active?"Active":saved?"Awaiting activation":"Optional"}</span>
      </div>
      <div className="rounded-xl border border-border bg-background/70 p-4">
        <p className="font-semibold">Premium subscriber add-on <span className="text-xl text-cyan-600">+$1/month</span></p>
-       <p className="mt-1 text-xs text-muted-foreground">Requires an existing, provider-verified paid iFund subscription and your explicit opt-in. Premium subscribers are billed for the email option separately; selecting it never counts as payment.</p>
+       <p className="mt-1 text-xs text-muted-foreground">Requires an existing, provider-verified paid IFund subscription and your explicit opt-in. Premium subscribers are billed for the email option separately; selecting it never counts as payment.</p>
      </div>
      {phase==="loading"&&<p role="status" className="text-sm">Checking verified paid subscription…</p>}
      {phase==="unavailable"&&<div role="alert" className="space-y-2 text-sm"><p>Unable to verify the email add-on. No address has been activated.</p>
@@ -140,7 +140,7 @@ export default function CampaignEmailAddon(){
          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-background/60 p-4">
            <input type="checkbox" className="mt-1 size-5 accent-cyan-600" checked={optIn}
              onChange={e=>{setOptIn(e.target.checked);setNotice("");}} disabled={busy}/>
-           <span><strong className="block">Add an iFund campaign email address</strong>
+           <span><strong className="block">Add an IFund campaign email address</strong>
              <span className="mt-1 block text-sm text-muted-foreground">{included?"Included with Unlimited — no extra charge. Address activates once routing is verified.":basic?"Additional $1 per month, with separate recurring PayPal approval required.":"Email pricing or inclusion for this plan is not configured yet."} Deselecting suspends the feature without canceling a separate provider subscription.</span></span>
          </label>
          {optIn&&<div className="space-y-2">
@@ -166,7 +166,7 @@ export default function CampaignEmailAddon(){
        </form>}
        {saved&&basic&&<div className="rounded-xl border border-cyan-500/25 bg-background/70 p-4 text-sm" aria-label="Recurring email billing readiness">
          <p className="font-semibold">Separate PayPal email subscription · $1/month</p>
-         {checkoutReturn==="return"&&<p role="status" className="mt-2 rounded-lg border border-cyan-500/40 p-3">You returned from PayPal. Your email address stays inactive until iFund independently verifies a completed recurring payment and mailbox routing. An approval or return URL is not proof of payment.</p>}
+         {checkoutReturn==="return"&&<p role="status" className="mt-2 rounded-lg border border-cyan-500/40 p-3">You returned from PayPal. Your email address stays inactive until IFund independently verifies a completed recurring payment and mailbox routing. An approval or return URL is not proof of payment.</p>}
          {checkoutReturn==="cancel"&&<p role="status" className="mt-2 rounded-lg border border-border p-3">You returned without completing this checkout flow. Check your PayPal subscription activity if you approved anything separately.</p>}
          {checkoutStatus===null
            ?<p role="status" className="mt-2 text-amber-600">PayPal plan verification is unavailable. Checkout is disabled; no payment has been made.</p>
@@ -186,7 +186,7 @@ export default function CampaignEmailAddon(){
        </div>}
        {saved&&eligible&&<form onSubmit={connectCampaign} className="space-y-3 rounded-xl border border-cyan-500/25 bg-background/70 p-4">
          <div><h3 className="font-semibold">Connect your address to a campaign</h3>
-           <p className="mt-1 text-xs text-muted-foreground">Choose one of your own campaigns. This labels future incoming messages in your private iFund Inbox. Linking does not activate delivery or publish anything.</p></div>
+           <p className="mt-1 text-xs text-muted-foreground">Choose one of your own campaigns. This labels future incoming messages in your private IFund Inbox. Linking does not activate delivery or publish anything.</p></div>
          {campaignError&&<p role="alert" className="text-sm text-destructive">{campaignError}</p>}
          <label htmlFor="ifund-email-campaign" className="block text-sm font-semibold">Campaign</label>
          <select id="ifund-email-campaign" value={linkedCampaign} onChange={e=>{setLinkedCampaign(e.target.value);setNotice("");}}

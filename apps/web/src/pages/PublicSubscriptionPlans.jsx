@@ -23,7 +23,9 @@ export default function PublicSubscriptionPlans() {
   useEffect(() => {
     let cancelled = false;
     authClient().auth.getSession()
-      .then(({ data, error }) => { if (!cancelled) setSignedIn(!error && Boolean(data?.session)); })
+      // An anonymous guest session is not a signed-in member: it cannot
+      // enroll, so it gets the register/sign-in CTA like a signed-out visitor.
+      .then(({ data, error }) => { if (!cancelled) setSignedIn(!error && Boolean(data?.session?.user?.id) && data.session.user.is_anonymous !== true); })
       .catch(() => { if (!cancelled) setSignedIn(false); });
     return () => { cancelled = true; };
   }, []);
@@ -45,6 +47,12 @@ export default function PublicSubscriptionPlans() {
   }, [retry]);
   const monthlyPlan = state.plans.find(plan=>plan.tier==="basic"&&plan.interval==="monthly");
   const trialDays = planTrialDays(monthlyPlan);
+  // Header trial CTA only when enrollment can actually start: catalog
+  // loaded, monthly plan available + provider-verified, not in the
+  // native app (store billing unverified). Otherwise the header shows
+  // no trial promise the checkout cannot honor.
+  const trialCtaReady = state.phase === "ready" && !native &&
+    monthlyPlan?.available === true && monthlyPlan?.verified === true;
   const unlimitedAvailable = state.plans.some(plan=>plan.tier==="unlimited"&&plan.available===true&&plan.verified===true);
   const returnTo = encodeURIComponent("/subscriptions");
   // Monthly Subscribe / trial intent: land on /subscriptions with the
@@ -54,10 +62,10 @@ export default function PublicSubscriptionPlans() {
   return <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-8">
     <CosmicEventBackground event="pulsar" />
     <header className="space-y-2">
-      <h1 className="text-3xl font-bold">iFund plans</h1>
+      <h1 className="text-3xl font-bold">IFund plans</h1>
       <p className="text-muted-foreground">Start free. Premium is $4.99/month, $49.99/year, or $4.99 once for one month. Unlimited is $9.99/month or $99.99/year. No setup fee, cancel anytime. Withdrawal fee: 7% on Free, 3% on Premium, 1% on Unlimited. Paid access starts after verified PayPal payment.</p>
-      <div className="flex flex-wrap gap-2 pt-1"><Link className="inline-flex min-h-11 items-center rounded-lg bg-cyan-600 px-4 py-2 font-semibold text-white" to={signedIn?"/subscriptions?billing=recurring":"/register?returnTo="+recurringReturnTo} onClick={()=>trackSaasFunnel("trial_cta_click")}>{trialDays?`Start ${trialDays}-day free trial`:"Start Premium"}</Link><Link className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 py-2 font-semibold" to="/create">Create a free campaign</Link></div>
-      {trialDays&&<p className="text-sm text-muted-foreground">Payment method saved at PayPal, charged $4.99/month after {trialDays} {trialDays===1?"day":"days"}. Cancel before the trial ends to pay nothing.</p>}
+      <div className="flex flex-wrap gap-2 pt-1">{trialCtaReady&&<Link className="inline-flex min-h-11 items-center rounded-lg bg-cyan-700 px-4 py-2 font-semibold text-white" to={signedIn?"/subscriptions?billing=recurring":"/register?returnTo="+recurringReturnTo} onClick={()=>trackSaasFunnel("trial_cta_click")}>{trialDays?`Start ${trialDays}-day free trial for new users`:"Start Premium"}</Link>}<Link className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 py-2 font-semibold" to="/create">Create a free campaign</Link></div>
+      {trialCtaReady&&trialDays&&<p className="text-sm text-muted-foreground">For new users: payment method saved at PayPal, charged $4.99/month after {trialDays} {trialDays===1?"day":"days"}. Cancel before the trial ends to pay nothing.</p>}
       <details className="ifund-stage-card rounded-xl border border-border bg-card p-4 text-sm">
         <summary className="flex min-h-11 cursor-pointer items-center font-semibold">{trialDays?`${trialDays}-day free Premium trial — card saved, no setup fee`:"Premium trial — card saved, no setup fee"}</summary>
         <p className="mt-2 text-muted-foreground">{premiumTrialCopy(trialDays)}</p>
@@ -77,7 +85,7 @@ export default function PublicSubscriptionPlans() {
         {state.plans.filter(plan=>["basic","unlimited"].includes(plan.tier)).map((plan, index) => {
           const available = plan.available === true && plan.verified === true;
           return <article key={String(plan.tier) + ":" + String(plan.interval) + ":" + index} className="ifund-stage-card flex h-full flex-col gap-3 rounded-xl border border-border bg-card p-5">
-            <h2 className="text-xl font-semibold">{PLAN_NAMES[plan.tier] || "iFund plan"}</h2>
+            <h2 className="text-xl font-semibold">{PLAN_NAMES[plan.tier] || "IFund plan"}</h2>
             <p className="text-sm capitalize text-muted-foreground">{plan.interval === "annual" ? "Annual" : plan.interval === "monthly" ? "Monthly" : "Billing interval unavailable"}</p>
             <p className="text-2xl font-bold">{price(plan)}<span className="text-sm font-normal text-muted-foreground">{plan.interval === "annual" ? "/year" : plan.interval === "monthly" ? "/month" : ""}</span></p>
             {plan.tier==="basic"&&plan.interval==="annual"&&<p className="text-sm"><strong>Save $9.89 a year</strong> vs monthly — about 2 months free. No setup fee. Cancel anytime.</p>}
@@ -98,8 +106,8 @@ export default function PublicSubscriptionPlans() {
             </ul>}
             {plan.tier==="basic"&&<p className="rounded-lg border border-cyan-500/20 bg-cyan-500/5 p-3 text-sm">Optional campaign email: <strong>+$1/month</strong>. Requires a verified paid Premium subscription and a separate email add-on payment. Addresses are inactive until the provider and routing are verified.</p>}</details>
             {available && !native ? (signedIn
-              ? <Link className="mt-auto inline-flex min-h-11 items-center self-start rounded-lg bg-cyan-600 px-4 py-2 font-semibold text-white" to={plan.interval==="monthly"?"/subscriptions?billing=recurring":"/subscriptions"}>Subscribe</Link>
-              : <Link className="mt-auto inline-flex min-h-11 items-center self-start rounded-lg bg-cyan-600 px-4 py-2 font-semibold text-white" to={"/login?returnTo=" + (plan.interval==="monthly"?recurringReturnTo:returnTo)}>Sign in to subscribe</Link>)
+              ? <Link className="mt-auto inline-flex min-h-11 items-center self-start rounded-lg bg-cyan-700 px-4 py-2 font-semibold text-white" to={plan.interval==="monthly"?"/subscriptions?billing=recurring":"/subscriptions"}>Subscribe</Link>
+              : <Link className="mt-auto inline-flex min-h-11 items-center self-start rounded-lg bg-cyan-700 px-4 py-2 font-semibold text-white" to={"/login?returnTo=" + (plan.interval==="monthly"?recurringReturnTo:returnTo)}>Sign in to subscribe</Link>)
               : <span aria-disabled="true" className="mt-auto inline-flex min-h-11 items-center self-start rounded-lg border border-border px-4 py-2 text-sm text-muted-foreground">Not accepting enrollment</span>}
           </article>;
         })}
@@ -113,6 +121,6 @@ export default function PublicSubscriptionPlans() {
       {[["What happens after the trial?",trialDays?`Your saved payment method is charged $4.99/month and Premium continues until you cancel. Cancel before the ${trialDays} ${trialDays===1?"day ends":"days end"} and you pay nothing; you keep Free access and your campaigns either way.`:"Your saved payment method is charged $4.99/month and Premium continues until you cancel; you keep Free access and your campaigns either way."],["Can I cancel anytime?","Yes, online in Subscriptions. Access continues through the paid period. If a charge fails, paid access ends right away — no grace period — and your campaigns and data stay on Free."],["Are there other fees?","No setup fee. The withdrawal fee is 7% on Free, 3% on Premium, and 1% on Unlimited, deducted once at an authorized campaign withdrawal (minimum $10). Optional platform support is unchecked by default."],["Pay once instead?","Yes — $4.99 once gives one month of Premium with no automatic renewal."],[unlimitedAvailable?"Can I buy Unlimited now?":"When can I buy Unlimited?",unlimitedAvailable?"Yes — Unlimited is open for enrollment and can be purchased now through PayPal for $9.99/month or $99.99/year. Sign in and choose Subscribe on an Unlimited plan above.":"Unlimited enrollment opens once its PayPal plans are verified; until then it is shown for comparison and cannot be purchased."]].map(([q,a])=><details key={q} className="ifund-stage-card rounded-xl border border-border bg-card p-4 text-sm"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">{q}</summary><p className="mt-2 text-muted-foreground">{a}</p></details>)}
       <p className="text-sm"><Link className="inline-flex min-h-11 items-center font-semibold underline" to="/help">More in Help</Link></p>
     </section>
-    <p className="text-sm text-muted-foreground">New to iFund? <Link className="inline-flex min-h-11 items-center font-semibold underline" to={"/register?returnTo=" + returnTo}>Create an account</Link>. Existing members can <Link className="inline-flex min-h-11 items-center font-semibold underline" to="/subscriptions">manage their subscriptions</Link>.</p>
+    <p className="text-sm text-muted-foreground">New to IFund? <Link className="inline-flex min-h-11 items-center font-semibold underline" to={"/register?returnTo=" + returnTo}>Create an account</Link>. Existing members can <Link className="inline-flex min-h-11 items-center font-semibold underline" to="/subscriptions">manage their subscriptions</Link>.</p>
   </main>;
 }

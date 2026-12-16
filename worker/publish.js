@@ -630,7 +630,7 @@ export async function routePublishRequest(request, env, fetcher = fetch, princip
     if (request.method !== 'GET') return response(405, { error: 'Method not allowed.' });
     if (!getOriginAllowed(request)) return response(403, { error: 'Origin not allowed.' });
     if (!Object.hasOwn(PUBLISH_ADAPTERS, provider)) return response(404, { error: 'Provider not supported.' });
-    if (!publishEnabled(env)) return response(503, { error: 'Posting from iFund is not enabled yet.' });
+    if (!publishEnabled(env)) return response(503, { error: 'Posting from IFund is not enabled yet.' });
     const config = providerConfig(provider, env);
     if (!config) return response(503, { error: 'This provider is not set up yet. IFund still needs to register its app and connect it here.' });
     const account = await activeOAuthAccount(request, env, fetcher);
@@ -660,7 +660,7 @@ export async function routePublishRequest(request, env, fetcher = fetch, princip
     // go-ahead in the review queue remains the publishing step, whatever
     // share choice or auto flag the request carries.
     if (principal?.exec) {
-      if (!publishEnabled(env)) return response(503, { error: 'Posting from iFund is not enabled yet.' });
+      if (!publishEnabled(env)) return response(503, { error: 'Posting from IFund is not enabled yet.' });
       let input;
       try {
         input = validateDraftInput(await readJsonBody(request));
@@ -695,7 +695,7 @@ export async function routePublishRequest(request, env, fetcher = fetch, princip
       });
     }
     if (!postOriginAllowed(request)) return response(403, { error: 'Origin not allowed.' });
-    if (!publishEnabled(env)) return response(503, { error: 'Posting from iFund is not enabled yet.' });
+    if (!publishEnabled(env)) return response(503, { error: 'Posting from IFund is not enabled yet.' });
     const account = await activeOAuthAccount(request, env, fetcher);
     if (!account) return response(401, { error: 'Sign in before submitting a post draft.' });
     let input;
@@ -803,7 +803,7 @@ export async function routePublishRequest(request, env, fetcher = fetch, princip
   if (path !== '/api/publish') return response(404, { error: 'Not found.' });
   if (request.method !== 'POST') return response(405, { error: 'Method not allowed.' });
   if (!postOriginAllowed(request)) return response(403, { error: 'Origin not allowed.' });
-  if (!publishEnabled(env)) return response(503, { error: 'Posting from iFund is not enabled yet.' });
+  if (!publishEnabled(env)) return response(503, { error: 'Posting from IFund is not enabled yet.' });
   const account = await activeOAuthAccount(request, env, fetcher);
   if (!account) return response(401, { error: 'Sign in before posting.' });
   let input;

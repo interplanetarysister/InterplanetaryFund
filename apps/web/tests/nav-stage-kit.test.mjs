@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   PRIMARY_NAV, MORE_NAV, ADMIN_NAV, PUBLIC_PRIMARY_NAV, PUBLIC_MORE_NAV,
-  BOTTOM_TABS, isNavItemActive, sectionHasActive,
+  BOTTOM_TABS, PUBLIC_BOTTOM_TABS, isNavItemActive, sectionHasActive,
 } from "../src/lib/navModel.mjs";
 import { AUTH_TABS, PUBLIC_TABS, owningNavigationTab } from "../src/lib/navigation.js";
 
@@ -40,13 +40,13 @@ test("signed-in sidebar: 14 primary, rest behind More/Administration", () => {
   assert.equal(PRIMARY_NAV.length, 14);
   assert.ok(MORE_NAV.length >= 10);
   assert.equal(ADMIN_NAV.length, 11);
-  assert.match(layout, /renderCollapsible\("more", "More", moreNavItems/);
-  assert.match(layout, /renderCollapsible\("administration", "Administration", visibleAdminItems/);
+  assert.match(layout, /renderCollapsible\(instance, "more", "More", moreNavItems/);
+  assert.match(layout, /renderCollapsible\(instance, "administration", "Administration", visibleAdminItems/);
   assert.match(layout, /aria-expanded=\{expanded\}/);
   // A section containing the current page renders open; rail shows all.
-  assert.match(layout, /railMode \|\| openSections\[key\] \|\| sectionHasActive/);
-  assert.match(layout, /\{renderNav\(rail\)\}/);
-  assert.match(layout, /\{renderNav\(false\)\}/);
+  assert.match(layout, /railMode \|\| openSections\[sectionKey\] \|\| sectionHasActive/);
+  assert.match(layout, /\{renderNav\("desktop", rail\)\}/);
+  assert.match(layout, /\{renderNav\("drawer", false\)\}/);
 });
 
 test("every nav destination is a final non-redirect route, no duplicates", () => {
@@ -55,7 +55,7 @@ test("every nav destination is a final non-redirect route, no duplicates", () =>
     "redirect detection sanity");
   const sidebar = [...PRIMARY_NAV, ...MORE_NAV, ...ADMIN_NAV];
   const pub = [...PUBLIC_PRIMARY_NAV, ...PUBLIC_MORE_NAV];
-  for (const list of [sidebar, pub, BOTTOM_TABS]) {
+  for (const list of [sidebar, pub, BOTTOM_TABS, PUBLIC_BOTTOM_TABS]) {
     const tos = list.map((i) => i.to);
     assert.equal(new Set(tos).size, tos.length, `duplicate destination in ${tos}`);
     for (const item of list) {
@@ -90,11 +90,19 @@ test("bottom bar is Discover, Create, My Campaigns, AI Team, Profile", () => {
   assert.deepEqual(BOTTOM_TABS.map((t) => t.to),
     ["/discover", "/create", "/campaigns", "/agents", "/profile"]);
   assert.deepEqual([...AUTH_TABS], ["/discover", "/create", "/campaigns", "/agents", "/profile"]);
-  assert.deepEqual([...PUBLIC_TABS], [...AUTH_TABS]);
+  assert.deepEqual([...PUBLIC_TABS], ["/discover", "/create", "/agents", "/help", "/login"]);
   assert.match(bottomNav, /BOTTOM_TABS/);
-  // Signed-out: only Discover is public, rest go to register with returnTo.
-  assert.match(bottomNav, /PUBLIC_BOTTOM = \["\/discover"\]/);
-  assert.match(bottomNav, /register\?returnTo=/);
+  // Signed-out variant: public labels only, AI Team to the public /agents
+  // page, honest Log in tab; no member labels, no register forcing.
+  assert.deepEqual(PUBLIC_BOTTOM_TABS.map((t) => t.label),
+    ["Discover", "Create", "AI Team", "Help", "Log in"]);
+  assert.deepEqual(PUBLIC_BOTTOM_TABS.map((t) => t.to),
+    ["/discover", "/create", "/agents", "/help", "/login"]);
+  assert.match(bottomNav, /user \? IFUND_BOTTOM_TABS : IFUND_PUBLIC_BOTTOM_TABS/);
+  assert.doesNotMatch(bottomNav, /register\?returnTo=/);
+  assert.equal(owningNavigationTab("/agents", false), "/agents");
+  assert.equal(owningNavigationTab("/help/getting-started", false), "/help");
+  assert.equal(owningNavigationTab("/login", false), "/login");
   assert.equal(owningNavigationTab("/events/123", false), "/discover");
   assert.equal(owningNavigationTab("/campaigns/9/analysis", true), "/campaigns");
   assert.equal(owningNavigationTab("/messaging", true), "/agents");
@@ -136,7 +144,7 @@ test("admin gating preserved on final routes", () => {
     "Community Moderation", "Platform Finance"])
     assert.equal(byLabel[label].access, "admin", label);
   assert.match(layout, /item\.access === "super" \? isSuperAdmin : \(isAdmin \|\| isSuperAdmin\)/);
-  assert.match(layout, /\(isAdmin \|\| isSuperAdmin\) && renderCollapsible\("administration"/);
+  assert.match(layout, /\(isAdmin \|\| isSuperAdmin\) && renderCollapsible\(instance, "administration"/);
 });
 
 test("drawer/rail/help/workspace affordances preserved", () => {
@@ -265,4 +273,33 @@ test("contrast both themes: nav, bottom bar, stages, entry fields", () => {
   const failures = pairs.filter(([, r, min]) => r < min)
     .map(([label, r, min]) => `${label}: ${r.toFixed(2)} < ${min}`);
   assert.deepEqual(failures, []);
+});
+
+test("signed-out sidebar is public-only: no Dashboard/My Campaigns/Mail/Administration", () => {
+  const pub = [...PUBLIC_PRIMARY_NAV, ...PUBLIC_MORE_NAV];
+  const labels = pub.map((i) => i.label);
+  for (const memberOnly of ["Dashboard", "My Campaigns", "Mail", "Administration", "My Profile"])
+    assert.ok(!labels.includes(memberOnly), `${memberOnly} must not appear signed-out`);
+  for (const item of pub) {
+    assert.ok(!["/dashboard", "/campaigns", "/mail", "/profile"].includes(item.to), item.to);
+    assert.ok(!item.to.startsWith("/admin"), item.to);
+  }
+  // The !showMemberNav branch renders exactly the public lists.
+  assert.match(layout, /!showMemberNav \? \([\s\S]*?publicNavItems\.map\(renderNavLink\)[\s\S]*?renderCollapsible\(instance, "more", "More", publicMoreNavItems/);
+});
+
+test("nav waits for the session: public nav while loading, no member flash-swap", () => {
+  assert.match(layout, /const \{ status: sessionStatus, user \} = useAuthSession\(\);/);
+  assert.match(layout, /const sessionResolved = sessionStatus !== "loading";/);
+  assert.match(layout, /const showMemberNav = sessionResolved && !!user;/);
+  assert.match(layout, /data-session-status=\{sessionStatus\}/);
+  assert.match(layout, /<MobileBottomNav user=\{showMemberNav \? user : null\}/);
+});
+
+test("desktop and drawer navs namespace collapsible ids per instance", () => {
+  assert.match(layout, /const sectionKey = `\$\{instance\}-\$\{key\}`;/);
+  assert.match(layout, /aria-controls=\{`ifund-nav-\$\{sectionKey\}`\}/);
+  assert.match(layout, /id=\{`ifund-nav-\$\{sectionKey\}`\}/);
+  assert.doesNotMatch(layout, /`ifund-nav-\$\{key\}`/,
+    "bare ifund-nav-more/administration ids would duplicate across desktop+drawer");
 });

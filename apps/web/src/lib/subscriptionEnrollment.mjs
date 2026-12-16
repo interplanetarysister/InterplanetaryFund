@@ -33,7 +33,7 @@ export function premiumTrialCopy(days) {
       "subscription. No setup fee. If a charge ever fails, Premium ends " +
       "right away and your campaigns and data stay on Free.";
   const length = days === 1 ? "1 day" : days + " days";
-  return "Try Premium free for " + length + " on the monthly plan. Your " +
+  return "Try Premium free for " + length + " on the monthly plan (for new users). Your " +
     "payment method is saved when you approve at PayPal and charged " +
     "$4.99/month when the trial ends — cancel before then and you pay " +
     "nothing. No setup fee. If a charge ever fails, Premium ends right " +
@@ -42,7 +42,7 @@ export function premiumTrialCopy(days) {
 // Target-state copy once the 14-day plan is flipped; surfaces must render
 // premiumTrialCopy(planTrialDays(monthlyPlan)) instead of this constant.
 export const PREMIUM_TRIAL_COPY = premiumTrialCopy(14);
-export const WITHDRAWAL_FEE_COPY = "7% on Free, 3% on Premium, 1% on Unlimited, 1% on Unlimited";
+export const WITHDRAWAL_FEE_COPY = "7% on Free, 3% on Premium, 1% on Unlimited";
 export const UNLIMITED_FAIR_USE_DAILY_CEILING = 200;
 
 export function canStartVerifiedSubscription({ plan, status, statusLoad, busy, native } = {}) {
