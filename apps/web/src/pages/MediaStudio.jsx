@@ -46,7 +46,7 @@ import { publicMediaDirectSources, videoFromUrl } from "@/lib/videoLinks.js";
 import { hapticSelect, hapticSuccess, hapticWarn } from "@/lib/haptics";
 
 const field = "mt-2 w-full min-h-11 rounded-xl border border-input bg-background px-4 py-2";
-const button = "ifund-interactive min-h-11 rounded-xl border border-border px-4 py-2 font-semibold disabled:opacity-60";
+const button = "ifund-interactive min-h-11 rounded-xl border-2 border-input px-4 py-2 font-semibold disabled:opacity-60";
 const tabButton = "ifund-interactive min-h-11 rounded-xl border px-4 py-2 font-semibold";
 const hazardStripe = "h-2 w-full rounded-full";
 const hazardStyle = { background: "repeating-linear-gradient(-45deg,#facc15 0 12px,#0b0f1e 12px 24px)" };
@@ -318,6 +318,9 @@ export default function MediaStudio() {
   function focusFraming() {
     const fieldset = framingRef.current;
     if (!fieldset) return;
+    // Framing now lives in a folded stage card — open it before focusing.
+    const card = fieldset.closest("details");
+    if (card) card.open = true;
     fieldset.scrollIntoView({ behavior: "smooth", block: "nearest" });
     const first = fieldset.querySelector("button, input, select");
     if (first) first.focus();
@@ -941,7 +944,7 @@ export default function MediaStudio() {
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-8">
       <header className="ifund-studio-hero space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-widest text-cyan-300">IFund Creative Studio</p>
+        <p className="text-xs font-semibold uppercase tracking-widest text-cyan-700 dark:text-cyan-300">IFund Creative Studio</p>
         <h1 className="text-3xl font-bold">Media Studio</h1>
         <p className="text-sm text-muted-foreground">Images, video, audio — one studio. Real files, real settings, no invented results.</p>
       </header>
@@ -949,19 +952,19 @@ export default function MediaStudio() {
       <div className={hazardStripe} style={hazardStyle} aria-hidden="true" />
 
       <div role="tablist" aria-label="Media Studio sections" className="ifund-tabbar">
-        {MEDIA_STUDIO_TABS.map((item) => (
+        {MEDIA_STUDIO_TABS.map((item, index) => (
           <button key={item.id} type="button" role="tab" id={`studio-tab-${item.id}`}
-            aria-selected={tab === item.id} aria-controls={`studio-panel-${item.id}`}
+            aria-selected={tab === item.id} aria-controls={`studio-panel-${item.id}`} aria-label={`Stage ${index + 1}: ${item.label}`}
             className={`${tabButton} ifund-hub-tab ifund-studio-tab ${tab === item.id ? "" : "bg-card"}`}
             onClick={() => setTab(item.id)}>
-            {item.label}
+            {index + 1}. {item.label}
           </button>
         ))}
       </div>
 
       <div className="flex gap-2">
-        <button type="button" className="ifund-tap min-h-11 rounded-xl border border-border px-3 text-sm font-semibold" onClick={() => window.dispatchEvent(new CustomEvent("ifund-collapsible-all", { detail: { open: true } }))}>Expand all</button>
-        <button type="button" className="ifund-tap min-h-11 rounded-xl border border-border px-3 text-sm font-semibold" onClick={() => window.dispatchEvent(new CustomEvent("ifund-collapsible-all", { detail: { open: false } }))}>Collapse all</button>
+        <button type="button" className="ifund-tap min-h-11 rounded-xl border-2 border-input px-3 text-sm font-semibold" onClick={() => window.dispatchEvent(new CustomEvent("ifund-collapsible-all", { detail: { open: true } }))}>Expand all</button>
+        <button type="button" className="ifund-tap min-h-11 rounded-xl border-2 border-input px-3 text-sm font-semibold" onClick={() => window.dispatchEvent(new CustomEvent("ifund-collapsible-all", { detail: { open: false } }))}>Collapse all</button>
       </div>
 
       {error && <p role="alert" className="ifund-feedback-error">{error}</p>}
@@ -979,12 +982,15 @@ export default function MediaStudio() {
               sendToEditor(item);
             }}
           />
+          <CollapsibleSection title="Make a video" accent="hazard" ariaLabel="Make a video" defaultOpen={false} storageKey="studio-generator-video"
+            description="Optional — tap to open.">
           <AIVideoStudio
             onSendToEditor={({ file, url }) => {
               const item = addItem({ file, url, name: file?.name || "Generated video", kind: "video", source: "generated" });
               sendToEditor(item);
             }}
           />
+          </CollapsibleSection>
         </div>
       )}
 
@@ -1013,7 +1019,7 @@ export default function MediaStudio() {
               </label>
               {items.length > 0 && (
                 <label className="block text-sm font-medium">Open an item from the Library
-                  <select className="mt-2 min-h-11 w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2 text-slate-100 sm:w-auto"
+                  <select className="mt-2 min-h-11 w-full rounded-xl border border-slate-500 bg-slate-900 px-3 py-2 text-slate-100 sm:w-auto"
                     value={selectedId} onChange={(e) => { setSelectedId(e.target.value); setVideoMeta(null); }}>
                     <option value="">Choose media…</option>
                     {items.filter((item) => item.kind !== "audio").map((item) => (
@@ -1023,24 +1029,27 @@ export default function MediaStudio() {
                 </label>
               )}
             </div>
-            <div className="flex flex-wrap items-end gap-3">
+            <details className="rounded-xl border-2 border-slate-500 p-3">
+              <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-yellow-300">Import a video from a link (optional)</summary>
+            <div className="mt-2 flex flex-wrap items-end gap-3">
               <label className="block min-w-0 flex-1 text-sm font-medium">Import a video from a link
                 <input type="url" inputMode="url" value={linkUrl} disabled={busy === "import-link"}
                   onChange={(e) => setLinkUrl(e.target.value)}
                   placeholder="https://www.youtube.com/watch?v=… or a Vimeo or IFund public video link"
-                  className="mt-2 min-h-11 w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2 text-slate-100" />
+                  className="mt-2 min-h-11 w-full rounded-xl border border-slate-500 bg-slate-900 px-3 py-2 text-slate-100" />
               </label>
-              <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-slate-600 px-4 py-2 font-semibold text-slate-100 disabled:opacity-60"
+              <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-slate-500 px-4 py-2 font-semibold text-slate-100 disabled:opacity-60"
                 disabled={busy === "import-link" || !linkUrl.trim()} onClick={importVideoFromLink}>
                 {busy === "import-link" ? "Importing…" : "Import link"}
               </button>
             </div>
-            <p className="text-xs text-slate-400">
+            <p className="mt-2 text-xs text-slate-400">
               Linked videos stay in this session and cannot be frame-stilled or graded-exported. Upload to edit.
             </p>
+            </details>
 
             {!selected || selected.kind === "audio" ? (
-              <p className="rounded-xl border border-dashed border-slate-600 p-5 text-sm text-slate-300">
+              <p className="rounded-xl border border-dashed border-slate-500 p-5 text-sm text-slate-300">
                 {selected?.kind === "audio"
                   ? "Audio lives in the Audio tab."
                   : "Nothing here yet — generate, upload, or import media."}
@@ -1054,14 +1063,20 @@ export default function MediaStudio() {
                   </div>
                   <p className="text-sm text-slate-300">
                     <span className="font-semibold text-yellow-300">Edit — {selected.name}.</span>{" "}
-                    Framing and viewing changes apply to this preview and to a downloaded frame still only.
-                    They do not change the original file. Saving is optional — never required before
-                    downloading or publishing.
+                    Preview only — your original file never changes.
                   </p>
-                  <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-slate-600 px-4 py-2 font-semibold text-slate-100" onClick={focusFraming}>
+                  <details>
+                    <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-yellow-300">What editing changes</summary>
+                    <p className="text-sm text-slate-300">
+                      Framing and viewing changes apply to this preview and to a downloaded frame still only.
+                      They do not change the original file. Saving is optional — never required before
+                      downloading or publishing.
+                    </p>
+                  </details>
+                  <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-slate-500 px-4 py-2 font-semibold text-slate-100" onClick={focusFraming}>
                     Edit
                   </button>
-                  <div className="mx-auto w-full overflow-hidden rounded-xl border border-slate-700 bg-black"
+                  <div className="mx-auto w-full overflow-hidden rounded-xl border border-slate-500 bg-black"
                     style={{ aspectRatio: frame.aspect, maxWidth: frame.id === "16:9" ? "100%" : "540px" }}>
                     <div className="relative h-full w-full">
                       {selected.embed ? (
@@ -1093,7 +1108,9 @@ export default function MediaStudio() {
                   </p>
                 </div>
 
-                <fieldset ref={framingRef} className="space-y-3 rounded-xl border border-slate-700 p-4">
+                <details className="rounded-xl border-2 border-slate-500 p-3">
+                  <summary className="flex min-h-11 cursor-pointer items-center font-mono text-sm font-semibold text-yellow-300">1. Platform framing</summary>
+                <fieldset ref={framingRef} className="mt-2 space-y-3">
                   <legend className="px-2 font-mono text-sm font-semibold text-yellow-300">PLATFORM FRAMING</legend>
                   <div className="flex flex-wrap gap-2">
                     {FRAME_OPTIONS.map((option) => (
@@ -1112,8 +1129,11 @@ export default function MediaStudio() {
                     Show the safe-zone guide (where apps cover the edges with buttons and captions)
                   </label>
                 </fieldset>
+                </details>
 
-                <fieldset className="space-y-3 rounded-xl border border-slate-700 p-4">
+                <details className="rounded-xl border-2 border-slate-500 p-3">
+                  <summary className="flex min-h-11 cursor-pointer items-center font-mono text-sm font-semibold text-yellow-300">2. Subject in frame</summary>
+                <fieldset className="mt-2 space-y-3">
                   <legend className="px-2 font-mono text-sm font-semibold text-yellow-300">SUBJECT IN FRAME</legend>
                   <p className="text-sm text-slate-300">
                     Pick the edge your subject sits on — every crop keeps it there. No tracking and no score.
@@ -1137,8 +1157,11 @@ export default function MediaStudio() {
                     ))}
                   </div>
                 </fieldset>
+                </details>
 
-                <fieldset className="space-y-4 rounded-xl border border-slate-700 p-4">
+                <details className="rounded-xl border-2 border-slate-500 p-3">
+                  <summary className="flex min-h-11 cursor-pointer items-center font-mono text-sm font-semibold text-yellow-300">3. Viewing controls</summary>
+                <fieldset className="mt-2 space-y-4">
                   <legend className="px-2 font-mono text-sm font-semibold text-yellow-300">VIEWING CONTROLS — UNDER THE VIDEO, LIVE AS CHANGED</legend>
                   <p className="text-sm text-slate-300">
                     These controls change this preview the moment you move them. The original file is unchanged.
@@ -1165,6 +1188,7 @@ export default function MediaStudio() {
                     </button>
                   </div>
                 </fieldset>
+                </details>
 
                 <div className="flex flex-wrap gap-3">
                   {!selected.embed && (
@@ -1209,7 +1233,8 @@ export default function MediaStudio() {
 
       {tab === "audio" && (
         <div role="tabpanel" id="studio-panel-audio" aria-labelledby="studio-tab-audio" className="space-y-5">
-          <CollapsibleSection title="Audio for social posts" accent="hazard" ariaLabel="Audio for social posts" storageKey="studio-audio"
+          <h2 className="text-xl font-bold">Audio for social posts</h2>
+          <CollapsibleSection title="1. Tracks" accent="hazard" ariaLabel="Stage 1: Tracks" storageKey="studio-audio-tracks"
             description="Voice, music, effects.">
             <p className="text-sm text-muted-foreground">
               Three tracks: voice, music, effects. Mix stays in this browser, never claimed to be split into layers; sound clips attach below. Download WAV below.
@@ -1257,6 +1282,9 @@ export default function MediaStudio() {
               ))}
             </div>
 
+          </CollapsibleSection>
+          <CollapsibleSection title="2. Voice & presets" accent="hazard" ariaLabel="Stage 2: Voice and presets" defaultOpen={false} storageKey="studio-audio-voice"
+            description="Clarity, presets, balance.">
             <div className="space-y-2">
               <h3 className="font-semibold">Voice clarity</h3>
               <p className="text-sm text-muted-foreground">
@@ -1321,6 +1349,9 @@ export default function MediaStudio() {
               </label>
             </div>
 
+          </CollapsibleSection>
+          <CollapsibleSection title="3. Play & download" accent="hazard" ariaLabel="Stage 3: Play and download" defaultOpen={false} storageKey="studio-audio-play"
+            description="Listen, compare, save WAV.">
             <div className="flex flex-wrap gap-3">
               <button type="button" className="ifund-interactive min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-60"
                 disabled={playing} onClick={() => playMix()}>Play mix</button>
@@ -1336,6 +1367,9 @@ export default function MediaStudio() {
             </div>
             <p className="text-xs text-muted-foreground">A/B compare: save two mixes, then switch between them while listening. Only saved mixes can be compared — nothing is guessed. The downloaded WAV uses the current levels, balance, and voice clarity. Music-softening under voice is live playback only and is not baked into the file.</p>
 
+          </CollapsibleSection>
+          <CollapsibleSection title="4. Sound check" accent="hazard" ariaLabel="Stage 4: Sound check" defaultOpen={false} storageKey="studio-audio-check"
+            description="Measured live. Tone check inside.">
             <div className="space-y-2">
               <h3 className="font-semibold">Sound check — measured live from your mix</h3>
               <canvas ref={spectrumRef} width={640} height={120} className="w-full rounded-xl border border-border" aria-label="Live sound spectrum of the playing mix" />
@@ -1380,7 +1414,7 @@ export default function MediaStudio() {
             <p className="text-sm text-muted-foreground">
               Local items stay on this device. Deleting a local item does not delete a stored cover image or cloud file.
             </p>
-            <label className="ifund-interactive inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-border px-4 font-semibold">
+            <label className="ifund-interactive inline-flex min-h-11 cursor-pointer items-center rounded-xl border-2 border-input px-4 font-semibold">
               Upload media
               <input type="file" accept="video/*,image/*,audio/*" className="hidden"
                 onChange={async (e) => {
