@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { safeReturnTo } from "@/lib/safeReturnTo";
 import { useEnumParam, useSearchParamInput } from "@/hooks/useUrlState";
 import { campaignMatchesSearch } from "@/lib/urlState.mjs";
 import { categoryLabels } from "@/components/campaigns/CampaignCard";
@@ -16,6 +17,7 @@ import { mapAtlasCampaign, atlasLocationRows, atlasLocationSummary, isApprovedAt
 import "./Atlas.css";
 
 export default function Atlas() {
+  const location = useLocation();
   const { user, status: sessionStatus } = useAuthSession();
   // B4: Atlas legend/filter state lives in the URL with history push.
   // Params are namespaced (atlasScope/atlasView/atlasQ) because Atlas
@@ -152,7 +154,7 @@ export default function Atlas() {
       <button type="button" aria-pressed={scope==="mine"} onClick={()=>switchScope("mine")} className={`min-h-11 rounded-xl border px-4 text-sm font-semibold ${scope==="mine"?"border-emerald-400 bg-emerald-500/10":"border-border"}`}>My campaigns</button>
     </div>
     {status==="loading" && <p role="status">Loading verified campaign locations…</p>}
-    {status==="signed-out" && <p role="status" className="rounded-xl border p-5">Sign in with your verified campaign-owner account to view your own campaigns. <Link to="/login" className="underline font-semibold">Sign in</Link></p>}
+    {status==="signed-out" && <p role="status" className="rounded-xl border p-5">Sign in with your verified campaign-owner account to view your own campaigns. <Link to={"/login?returnTo=" + encodeURIComponent(safeReturnTo(location.pathname + location.search + location.hash))} className="underline font-semibold">Sign in</Link></p>}
     {status==="error" && <div role="alert" className="rounded-xl border border-red-500/40 p-5">{error}<button type="button" onClick={()=>setReload(v=>v+1)} className="ml-3 underline">Try again</button></div>}
     {status==="ready" && <>
       <div className="flex flex-wrap items-center justify-between gap-3">

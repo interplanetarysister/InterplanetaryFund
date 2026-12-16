@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { safeReturnTo } from "@/lib/safeReturnTo";
 import BrandLogo from "@/components/brand/BrandLogo";
 import { authClient } from "@/api/auth";
 import { resolveVerifiedEmailUser } from "@/lib/verifiedEmailUser";
@@ -12,6 +13,7 @@ import {
 const EMPTY = { id: "", title: "", summary: "", body: "", status: "draft" };
 
 export default function MyPublication() {
+  const location = useLocation();
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(true);
   const [workspace, setWorkspace] = useState(null);
@@ -115,7 +117,7 @@ export default function MyPublication() {
             Only the verified owner of a publication can write here.
           </p>
           <Link
-            to="/login"
+            to={"/login?returnTo=" + encodeURIComponent(safeReturnTo(location.pathname + location.search + location.hash))}
             className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-cyan-400 px-5 font-semibold text-slate-950"
           >
             Sign in
