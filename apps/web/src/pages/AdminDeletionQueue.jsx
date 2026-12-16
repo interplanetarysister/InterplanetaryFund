@@ -151,7 +151,7 @@ export default function AdminDeletionQueue(){
   }
   return <section className="mx-auto max-w-5xl space-y-6 px-4 py-10">
     <header className="space-y-3">
-      <Link to="/admin" className="text-sm text-primary underline">Administration</Link>
+      <Link to="/admin" className="inline-flex min-h-11 items-center text-sm text-primary underline">Administration</Link>
       <h2 className="flex items-center gap-3 text-3xl font-bold"><ShieldCheck aria-hidden="true" className="h-7 w-7"/> Account deletion requests</h2>
       <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
         Authorized account-erasure queue. Confirm a requester's eligibility, dependent content,

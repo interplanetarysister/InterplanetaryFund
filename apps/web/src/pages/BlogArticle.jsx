@@ -34,10 +34,10 @@ export default function BlogArticle(){
  if(loading)return <div role="status" className="flex justify-center gap-2 py-20">
   <Loader2 aria-hidden="true" className="animate-spin"/>Loading story…</div>;
  if(error||!data)return <p role="alert" className="max-w-3xl mx-auto p-8 text-red-700">
-  {error||"Article not available."} <Link to="/blogs" className="underline">All stories</Link></p>;
+  {error||"Article not available."} <Link to="/blogs" className="inline-flex min-h-11 items-center underline">All stories</Link></p>;
  const entry=data, blog=data.blog;
  return <main className="max-w-3xl mx-auto px-4 sm:px-6 py-8"><article>
-  <Link to="/blogs" className="text-sm text-blue-700 underline">All stories</Link>
+  <Link to="/blogs" className="inline-flex min-h-11 items-center text-sm text-blue-700 underline">All stories</Link>
   <div className="mt-4 bg-white border border-stone-200 rounded-2xl p-5 sm:p-8">
    <p className="text-xs font-bold uppercase tracking-wide text-cyan-800">
     {blog?.type==="official"?(entry.type==="newsletter"?"IFund Reporter · Newsletter":"IFund Reporter · Article"):"Community blog"}

@@ -65,7 +65,7 @@
 .studio-render h3 { font-size:clamp(1.15rem,2vw,1.6rem); font-weight:800; margin:0 0 .5rem; }
 .studio-render p { line-height:1.65; margin:.35rem 0; }
 .studio-render img { display:block; width:100%; max-height:440px; object-fit:cover; border-radius:.7rem; margin-bottom:.8rem; }
-.studio-preview-button { display:inline-flex; min-height:44px; align-items:center; justify-content:center; padding:.65rem 1rem; border-radius:.7rem; background:#0ea5c6; color:white; font-weight:750; margin-top:.5rem; }
+.studio-preview-button { display:inline-flex; min-height:44px; align-items:center; justify-content:center; padding:.65rem 1rem; border-radius:.7rem; background:#0e7490; color:white; font-weight:750; margin-top:.5rem; }
 .studio-footnote { margin:1rem .2rem; color:hsl(var(--muted-foreground)); font-size:.78rem; }
 .studio-public-shell { min-height:100dvh; background:hsl(var(--background)); color:hsl(var(--foreground)); padding:1.25rem; }
 .studio-public-header,.studio-public-footer { max-width:900px; margin:0 auto; display:flex; justify-content:space-between; gap:1rem; padding:1rem 0; color:hsl(var(--muted-foreground)); }

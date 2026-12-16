@@ -8,6 +8,7 @@ import DisasterCheckinCard from "@/components/notifications/DisasterCheckinCard"
 import { safeNoticeDestination } from "@/lib/notifications";
 import { Bell, CheckCheck, ChevronRight, ShieldCheck } from "lucide-react";
 import InAppReminders from "@/components/notifications/InAppReminders";
+import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
 
 export default function Notifications(){
   const navigate=useNavigate();
@@ -113,8 +114,8 @@ export default function Notifications(){
     </header>
     {deliveryResult&&<p role="status" className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm">{deliveryResult}</p>}
     {error&&<p role="alert" className="rounded-lg border border-destructive/40 p-3 text-destructive">{error}</p>}
-    <div role="tablist" aria-label="Notifications and mail" className="flex flex-wrap gap-2">
-      {[["notifications","Notifications"],["mail","Mail"]].map(([id,label])=><button key={id} type="button" role="tab"
+    <div role="tablist" aria-label="Notifications and mail" className="flex flex-wrap gap-2" onKeyDown={(e)=>handleTablistKeyDown(e,setTab)}>
+      {[["notifications","Notifications"],["mail","Mail"]].map(([id,label])=><button key={id} type="button" role="tab" data-tab-id={id} tabIndex={tab===id?0:-1}
         id={`notifications-tab-${id}`} aria-selected={tab===id} aria-controls={`notifications-panel-${id}`}
         onClick={()=>setTab(id)}
         className={"min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold "+(tab===id
@@ -134,12 +135,12 @@ export default function Notifications(){
     {phase==="loading"&&<p role="status">Loading notifications…</p>}
     {phase==="error"&&<section className="rounded-xl border border-border bg-card p-5">
       <p>The independent notification service is not available or your session could not be verified. No sample notices are displayed.</p>
-      <button type="button" onClick={load} className="mt-3 font-semibold underline">Retry</button>
+      <button type="button" onClick={load} className="mt-3 inline-flex min-h-11 items-center font-semibold underline">Retry</button>
     </section>}
     {phase==="ready"&&items.length===0&&<section className="rounded-xl border border-border bg-card p-6">
       <h2 className="font-semibold">You're all caught up</h2>
       <p className="mt-2 text-sm text-muted-foreground">New verified notices will appear here when an authorized IFund service produces them.</p>
-      <Link to="/following" className="mt-4 inline-block underline">Your followed campaigns</Link>
+      <Link to="/following" className="mt-4 inline-flex min-h-11 items-center underline">Your followed campaigns</Link>
     </section>}
     {phase==="ready"&&items.length>0&&<ul className="space-y-3">
       {items.map(item=>{
@@ -156,7 +157,7 @@ export default function Notifications(){
             </div>
             {(destination||!item.read)&&<button type="button" disabled={Boolean(busy)}
               onClick={()=>openNotice(item)}
-              className="mt-4 inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium disabled:opacity-50">
+              className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium disabled:opacity-50">
               {destination?"Open notice":"Mark read"}{destination&&<ChevronRight aria-hidden="true" className="h-4 w-4"/>}
             </button>}
           </article>

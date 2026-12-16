@@ -61,7 +61,7 @@ export default function PublicMemberProfile() {
   if (!profile) return <div className="mx-auto max-w-3xl space-y-4 p-8">
     <h1 className="text-2xl font-bold">Profile unavailable</h1>
     <p>This profile may be private.</p>
-    <Link className="text-primary underline" to="/social">Browse IFund Social</Link>
+    <Link className="inline-flex min-h-11 items-center text-primary underline" to="/social">Browse IFund Social</Link>
   </div>;
 
   return <main className="mx-auto max-w-3xl space-y-8 px-4 py-8">

@@ -217,7 +217,7 @@ export default function MissionWorkspace(){
      <h2 className="text-lg font-semibold">Fundraising is your choice</h2>
      <p className="text-sm text-muted-foreground">You don&rsquo;t need to raise money to complete a Mission. If you need funds later, you can create a separate campaign without sharing your private notes.</p>
      <Link to={"/create?manual=1&mission="+encodeURIComponent(mission.id)} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-center font-semibold text-primary-foreground">Create optional fundraiser <ArrowRight size={18}/></Link>
-     {links.length>0&&<div className="space-y-2 border-t border-border pt-4"><h3 className="text-sm font-semibold">Linked campaigns</h3>{links.map(l=><Link key={l.id} className="block rounded-xl border border-border px-3 py-2 text-sm text-primary underline-offset-2 hover:underline" to={"/campaigns/"+encodeURIComponent(l.campaign_id)+"/edit"}>Manage linked campaign</Link>)}</div>}
+     {links.length>0&&<div className="space-y-2 border-t border-border pt-4"><h3 className="text-sm font-semibold">Linked campaigns</h3>{links.map(l=><Link key={l.id} className="flex min-h-11 items-center rounded-xl border border-border px-3 py-2 text-sm text-primary underline-offset-2 hover:underline" to={"/campaigns/"+encodeURIComponent(l.campaign_id)+"/edit"}>Manage linked campaign</Link>)}</div>}
     </section>
     <section className="space-y-3 rounded-2xl border border-border bg-card p-5">
      <h2 className="text-lg font-semibold">Opportunities and connections</h2>
@@ -233,10 +233,10 @@ export default function MissionWorkspace(){
          <h4 className="mt-1 text-sm font-semibold">{item.title}</h4>
          <p className="mt-1 text-xs text-muted-foreground">{item.official_provider} · {item.geography}</p>
          <div className="mt-2 flex flex-wrap items-center gap-3">
-           <a href={item.official_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-primary underline">Review official website <ArrowRight size={14} aria-hidden="true"/></a>
+           <a href={item.official_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary underline">Review official website <ArrowRight size={14} aria-hidden="true"/></a>
            {integration?.opportunities?.some(x=>x.opportunity_id===item.id)
              ? <span className="text-xs font-medium text-cyan-600">Saved as a possible resource</span>
-             : <button type="button" disabled={!!busy} onClick={()=>bookmarkResource(item)} className="min-h-10 rounded-xl border border-border px-3 text-xs font-semibold disabled:opacity-50">Save to this Mission</button>}
+             : <button type="button" disabled={!!busy} onClick={()=>bookmarkResource(item)} className="min-h-11 rounded-xl border border-border px-3 text-xs font-semibold disabled:opacity-50">Save to this Mission</button>}
          </div>
        </article>)}
      </div>

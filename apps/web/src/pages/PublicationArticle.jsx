@@ -36,7 +36,7 @@ export default function PublicationArticle(){
  const pdf=approvedPdfUrl(item?.pdf_url);
  return <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
   <Link to="/social?tab=publications"
-    className="inline-flex items-center gap-2 text-blue-800 underline font-semibold">
+    className="inline-flex min-h-11 items-center gap-2 text-blue-800 underline font-semibold">
     <ArrowLeft aria-hidden="true" className="w-4 h-4"/>Back to publications
   </Link>
   {loading?<p role="status" className="flex items-center gap-2 mt-8 text-slate-700">
