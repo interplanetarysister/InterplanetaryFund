@@ -228,6 +228,21 @@ test("routeExecutiveRequest requires verified admin and labels sample data", asy
   assert.equal(dataroomJson.ok, true);
   assert.equal(dataroomJson.sample_data, true);
   assert.equal(dataroomJson.folders.length, 7);
+
+  // Facts are verified truth, not sample data (audit 2026-12-16):
+  // donations are live and tiers are Free/Premium/Unlimited.
+  const factsRes = await routeExecutiveRequest(
+    new Request("https://interplanetaryfund.com/api/executive/facts", { headers }),
+    env, adminFetcher);
+  const factsJson = await factsRes.json();
+  assert.equal(factsJson.ok, true);
+  assert.equal(factsJson.sample_data, undefined);
+  const byPredicate = Object.fromEntries(factsJson.facts.map((f) => [f.predicate, f.value]));
+  assert.match(byPredicate.payment_processing, /donations are active/i);
+  assert.doesNotMatch(byPredicate.payment_processing, /not yet active/i);
+  assert.match(byPredicate.subscription_price, /Free \$0; Premium \$4\.99\/mo/);
+  assert.match(byPredicate.subscription_price, /Unlimited \$9\.99\/mo/);
+  assert.doesNotMatch(byPredicate.subscription_price, /Basic/);
 });
 
 test("routeExecutiveRequest investor meeting fails closed without configured token", async () => {
