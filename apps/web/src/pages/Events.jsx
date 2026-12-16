@@ -104,7 +104,7 @@ function ProviderCheckout({url,provider,label="Continue to organizer checkout"})
   </a>;
 }
 function MoneyInput({value,onChange,label="Amount (optional)"}) {
-  return <Field label={label}><div className="flex min-h-11 items-center rounded-xl border border-border bg-background px-3"><span className="mr-2 text-muted-foreground">$</span><input inputMode="decimal" type="number" min="0" max="1000000" step="0.01" value={value} onChange={e=>onChange(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm outline-none"/></div></Field>;
+  return <Field label={label}><div className="flex min-h-11 items-center rounded-xl border border-input bg-background px-3"><span className="mr-2 text-muted-foreground">$</span><input inputMode="decimal" type="number" min="0" max="1000000" step="0.01" value={value} onChange={e=>onChange(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm outline-none"/></div></Field>;
 }
 
 export default function Events() {

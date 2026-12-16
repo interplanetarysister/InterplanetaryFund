@@ -24,7 +24,9 @@
     --destructive: 0 65% 44%;
     --destructive-foreground: 0 0% 100%;
     --border: 205 29% 26%;
-    --input: 207 29% 26%;
+    /* Entry-field boundary >=3:1 (WCAG 1.4.11): 46% is 3.88:1 against
+       background / 3.40:1 against card; the old 26% was 1.78:1 / 1.56:1. */
+    --input: 207 29% 46%;
     --ring: 160 70% 72%;
     --radius: .85rem;
     --sidebar-background: 207 51% 9%;
