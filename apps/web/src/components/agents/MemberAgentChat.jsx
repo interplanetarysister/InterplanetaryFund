@@ -13,6 +13,8 @@ import AgentActionReceiptCard from "@/components/agents/AgentActionReceiptCard";
 import GoalKnowledgeCard from "@/components/agents/GoalKnowledgeCard";
 import { AGENT_IDENTITIES, AgentIdentityIcon } from "@/components/agents/AgentIdentityIcon";
 import { agentLiveState, fetchAgentServiceStatus, AGENT_LIVE_LABELS } from "@/lib/agentRoster.mjs";
+import { useChatScroll } from "@/hooks/useChatScroll";
+import ChatNewMessagePill from "@/components/chat/ChatNewMessagePill";
 
 const MAX_MESSAGE_LENGTH = 2000;
 const ANALYSIS_PREFIX = "Please analyze my situation and suggest specific, realistic next steps, potential risks, and ways to measure progress. My request: ";
@@ -28,7 +30,6 @@ export default function MemberAgentChat({ user, agent }) {
   const [consentRevision, setConsentRevision] = useState(0);
   const [historyState, setHistoryState] = useState({status:"idle",error:""});
   const inFlight = useRef(null);
-  const log = useRef(null);
   const ownerGuard = useRef(ownerId);
   ownerGuard.current = ownerId;
 
@@ -40,6 +41,9 @@ export default function MemberAgentChat({ user, agent }) {
   const liveState=serviceStatus===undefined?"unknown":agentLiveState(serviceStatus,selected);
   const draft = drafts[selected] || "";
   const messages = threads[selected] || [];
+  // Start at the newest message on load/agent switch; follow new
+  // messages only while pinned, otherwise offer the "↓ New" pill.
+  const chat = useChatScroll({ resetKey: selected, itemCount: messages.length });
 
   useEffect(() => {
     inFlight.current?.abort();
@@ -118,10 +122,6 @@ export default function MemberAgentChat({ user, agent }) {
     return () => controller.abort();
   },[ownerId,permission.status,refreshSavedHistory]);
 
-  useEffect(() => {
-    log.current?.scrollTo({top:log.current.scrollHeight,behavior:"smooth"});
-  }, [messages.length, selected, busy]);
-
   async function submit(event, analyze = false) {
     event?.preventDefault?.();
     if (inFlight.current || busy || !ownerId || !permission.allowed || liveState==="unavailable") return;
@@ -138,6 +138,7 @@ export default function MemberAgentChat({ user, agent }) {
     const requestAgent = selected;
     const requestId = crypto.randomUUID();
     setBusy(true);
+    chat.pinToBottom();
     setError("");
     setDrafts(previous => ({...previous,[requestAgent]:""}));
     setThreads(previous => ({
@@ -188,7 +189,7 @@ export default function MemberAgentChat({ user, agent }) {
       <p className="text-xs text-muted-foreground">Your recent saved exchanges load from your private iFund team history.</p>
       <button type="button" disabled={busy || historyState.status==="loading"}
         onClick={() => void refreshSavedHistory()}
-        className="min-h-10 rounded-lg border border-border px-4 text-sm font-medium disabled:opacity-50">
+        className="min-h-11 rounded-lg border border-border px-4 text-sm font-medium disabled:opacity-50">
         {historyState.status==="loading"?"Loading history…":"Refresh history"}
       </button>
     </div>
@@ -196,7 +197,8 @@ export default function MemberAgentChat({ user, agent }) {
       {historyState.error} You can still send a new message.
     </p>}
 
-    <div ref={log} role="log" aria-label="Your conversation with the selected agent"
+    <div className="relative">
+    <div ref={chat.scrollRef} {...chat.scrollProps} role="log" aria-label="Your conversation with the selected agent"
       aria-live="polite" className="max-h-[32rem] min-h-56 space-y-3 overflow-y-auto rounded-xl border border-border bg-background/70 p-4">
       {messages.length===0&&<div className="space-y-2 py-6 text-center text-muted-foreground">
         <Sparkles className="mx-auto size-7 text-cyan-500"/>
@@ -217,6 +219,8 @@ export default function MemberAgentChat({ user, agent }) {
         {message.kind==="answer"&&<AgentActionReceiptCard action={message.action}/>}
       </article>)}
       {busy&&<p role="status" className="text-sm text-muted-foreground">Your agent is preparing a response…</p>}
+    </div>
+    <ChatNewMessagePill show={chat.showNew} onClick={chat.jumpToBottom}/>
     </div>
 
     {permission.status==="loading"&&<p role="status" className="text-sm">Checking your private AI permission…</p>}
@@ -244,7 +248,7 @@ export default function MemberAgentChat({ user, agent }) {
           }
         }}
         placeholder="Ask a question, describe your goal, or request help with your campaign…"
-        className="w-full resize-y rounded-xl border border-border bg-background p-3 text-base"
+        className="w-full resize-y rounded-xl border border-input bg-background p-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-describedby="ifund-member-ai-help"/>
       <p id="ifund-member-ai-help" className="text-xs text-muted-foreground">
         Enter to send · Shift+Enter for a new line · Private advisory answers, not automatic actions.
@@ -263,7 +267,7 @@ export default function MemberAgentChat({ user, agent }) {
       </div>
     </form>
     <p className="text-xs text-muted-foreground">Agent replies may contain mistakes. Nothing is published, paid, or sent outside iFund by this chat.</p>
-    <Link className="inline-flex min-h-11 items-center text-sm font-medium text-cyan-600 underline" to="/agents?tab=recommendations">
+    <Link className="inline-flex min-h-11 items-center text-sm font-medium text-cyan-800 underline" to="/agents?tab=recommendations">
       View your analysis and recommendations tools
     </Link>
   </section>;

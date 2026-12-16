@@ -36,6 +36,12 @@
 .ifund-agent-message.user { align-self:flex-end; background:#175d7e; color:white; }
 .ifund-agent-message.answer { align-self:flex-start; background:#26364d; border:1px solid #36495f; }
 .ifund-agent-panel-compose { padding:12px 14px max(14px,env(safe-area-inset-bottom)); }
+/* The panel is always dark, but the global entry-field rule sets
+   -webkit-text-fill-color to the theme foreground — in light theme that
+   rendered typed text #1F2937 on slate-950 (1.37:1, near-invisible).
+   Pin the fill to white (20.17:1); placeholder slate-400 is 7.87:1. */
+.ifund-agent-side-panel textarea { color:#ffffff; -webkit-text-fill-color:#ffffff; }
+.ifund-agent-side-panel textarea::placeholder { color:#94a3b8; -webkit-text-fill-color:#94a3b8; opacity:1; }
 .ifund-agent-side-panel textarea:focus-visible { outline:2px solid #70e3ef; outline-offset:2px; }
 .ifund-dashboard-hero { position:relative; isolation:isolate; overflow:hidden; border-radius:24px; padding:clamp(22px,4vw,42px); border:1px solid #466282; background:radial-gradient(ellipse at 90% 0%,#3b3a85a8,transparent 55%),radial-gradient(ellipse at 0% 100%,#12687477,transparent 55%),linear-gradient(120deg,#081322,#18233c); color:#fff; }
 .ifund-dashboard-eyebrow { font-size:10px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; color:#0e8caa; }

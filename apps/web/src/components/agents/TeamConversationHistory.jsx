@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { authClient } from "@/api/auth";
 import { loadTeamHistory, eraseTeamEvent, correctTeamStatement } from "@/api/teamContext";
 import { displayTeamHistoryContent } from "@/lib/teamHistoryContent.mjs";
 import { AGENT_IDENTITIES, AgentIdentityIcon } from "./AgentIdentityIcon";
+import { useChatScroll } from "@/hooks/useChatScroll";
 
 /** Member-only, read-only by default. No claim all agents have migrated yet. */
 export default function TeamConversationHistory(){
@@ -13,6 +14,20 @@ export default function TeamConversationHistory(){
   const [loadingMore,setLoadingMore]=useState(false);
   const [hasMore,setHasMore]=useState(false);
   const requestGeneration=useRef(0);
+  const pendingRestore=useRef(null);
+  // The RPC returns newest first; display chronological order inside a
+  // bounded scroll box that opens at the newest entry (bottom). Growth
+  // here is older entries prepended at the top, so no follow/pill —
+  // the reader's position is restored after a prepend instead.
+  const chat=useChatScroll({resetKey:state.items[0]?.id||state.status,itemCount:state.items.length,followGrowth:false});
+  useLayoutEffect(()=>{
+    const pending=pendingRestore.current;
+    const element=chat.scrollRef.current;
+    if(pending&&element){
+      element.scrollTop=pending.top+(element.scrollHeight-pending.height);
+      pendingRestore.current=null;
+    }
+  },[state.items.length,chat.scrollRef]);
   const mounted=useRef(true);
   async function refresh(){
     const generation=++requestGeneration.current;
@@ -44,6 +59,8 @@ export default function TeamConversationHistory(){
     if(loadingMore||state.status!=="ready"||!state.items.length)return;
     const last=state.items[state.items.length-1];
     const generation=requestGeneration.current;
+    const element=chat.scrollRef.current;
+    if(element)pendingRestore.current={height:element.scrollHeight,top:element.scrollTop};
     setLoadingMore(true);
     try{
       const next=await loadTeamHistory(authClient(),{beforeAt:last.recorded_at,beforeId:last.id});
@@ -52,7 +69,11 @@ export default function TeamConversationHistory(){
         setHasMore(next.length===30);
       }
     }catch(e){if(mounted.current && generation===requestGeneration.current)setState(prev=>({...prev,message:e.message||"Older history could not be loaded."}));}
-    finally{if(mounted.current && generation===requestGeneration.current)setLoadingMore(false);}
+    finally{
+      if(mounted.current && generation===requestGeneration.current)setLoadingMore(false);
+      // If nothing was prepended, do not let a stale restore fire later.
+      setTimeout(()=>{pendingRestore.current=null;},0);
+    }
   }
   async function remove(row){
     if(removing||editing)return;
@@ -83,10 +104,13 @@ export default function TeamConversationHistory(){
     <p className="mt-2 text-sm text-muted-foreground">This workspace is being connected to your private shared team context. Saved records will appear here once the service is verified and enabled. A missing entry does not prove a conversation never happened.</p>
     <button type="button" className="mt-3 min-h-11 rounded-xl border border-border px-4 text-sm font-semibold" onClick={refresh} disabled={state.status==="loading"}>Refresh history</button>
     {state.status==="loading"&&<p className="mt-3 text-sm" role="status">{state.message||"Loading private team records…"}</p>}
-    {state.status==="error"&&<p className="mt-3 text-sm text-destructive" role="alert">{state.message}</p>}
+    {state.status==="error"&&<p className="mt-3 text-sm text-red-700" role="alert">{state.message}</p>}
     {state.status==="ready"&&<div className="mt-4 space-y-3">
       {state.message&&<p className="text-sm" role="status">{state.message}</p>}
-      {state.items.length===0 ? <p className="text-sm text-muted-foreground">No recorded team exchanges yet.</p> : state.items.map(item=><article key={item.id} className="rounded-xl border border-border p-3">
+      {state.items.length===0 ? <p className="text-sm text-muted-foreground">No recorded team exchanges yet.</p> : <>
+      {hasMore&&<button type="button" onClick={loadMore} disabled={loadingMore||Boolean(removing)||Boolean(editing)} className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold">{loadingMore?"Loading…":"Load older conversations"}</button>}
+      <div ref={chat.scrollRef} {...chat.scrollProps} role="log" aria-label="Saved team exchanges, oldest first" className="max-h-[32rem] space-y-3 overflow-y-auto rounded-xl border border-border bg-background/70 p-3">
+      {[...state.items].reverse().map(item=><article key={item.id} className="rounded-xl border border-border bg-card p-3">
         <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
           <strong className="inline-flex min-w-0 items-center gap-2">
             {Object.hasOwn(AGENT_IDENTITIES, item.agent_id) && <AgentIdentityIcon identity={item.agent_id} size={22}/>}
@@ -100,14 +124,15 @@ export default function TeamConversationHistory(){
         {editing===item.id&&<div className="mt-3 space-y-2">
           <label htmlFor={"correct-"+item.id} className="text-xs font-medium">Correct your saved statement</label>
           <textarea id={"correct-"+item.id} value={correction} onChange={e=>setCorrection(e.target.value)} maxLength={4000} rows={3}
-            className="w-full rounded-lg border border-border bg-background p-3 text-sm" />
+            className="w-full rounded-lg border border-input bg-background p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
           <div className="flex gap-2">
             <button type="button" onClick={()=>saveCorrection(item)} disabled={Boolean(removing)||!correction.trim()} className="min-h-11 rounded-lg bg-primary px-3 text-sm text-primary-foreground">Save correction</button>
             <button type="button" onClick={()=>{setEditing("");setCorrection("");}} className="min-h-11 rounded-lg border border-border px-3 text-sm">Cancel</button>
           </div>
         </div>}
       </article>)}
-      {hasMore&&<button type="button" onClick={loadMore} disabled={loadingMore||Boolean(removing)||Boolean(editing)} className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold">{loadingMore?"Loading…":"Load older conversations"}</button>}
+      </div>
+      </>}
     </div>}
   </section>;
 }

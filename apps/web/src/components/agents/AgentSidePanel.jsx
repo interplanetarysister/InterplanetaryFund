@@ -14,6 +14,8 @@ import AgentActionReceiptCard from "@/components/agents/AgentActionReceiptCard";
 import GoalKnowledgeCard from "@/components/agents/GoalKnowledgeCard";
 
 import { CHAT_AGENT_IDS, agentLiveState, fetchAgentServiceStatus, AGENT_LIVE_LABELS } from "@/lib/agentRoster.mjs";
+import { useChatScroll } from "@/hooks/useChatScroll";
+import ChatNewMessagePill from "@/components/chat/ChatNewMessagePill";
 
 // Every registered agent is listed and answers as itself (owner directive
 // 2026-12-12). Backend specialists behind REACH (ECHO, PULSE, LINK, FORGE)
@@ -40,7 +42,6 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
   const speechToken = useRef(0);
   const consumedSuggestion=useRef(null);
   const active = useRef(null);
-  const scroll = useRef(null);
   const panel = useRef(null);
   const previousOwner = useRef(user?.id || null);
   const closeRef = useRef(onClose);
@@ -51,6 +52,9 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
     fetchAgentServiceStatus(fetch,c.signal).then(s=>{if(!c.signal.aborted)setServiceStatus(s);});
     return()=>c.abort();},[]);
   const liveState=serviceStatus===undefined?"unknown":agentLiveState(serviceStatus,identity);
+  // Start at the newest message on open/agent switch; follow new
+  // messages only while pinned, otherwise offer the "↓ New" pill.
+  const chat = useChatScroll({ resetKey: agent ? identity : "closed", itemCount: messages.length + (error ? 1 : 0) + (voiceError ? 1 : 0) });
   useEffect(() => {
     if(!voiceSuggestion?.text || !agent || consumedSuggestion.current===voiceSuggestion.id)return;
     consumedSuggestion.current=voiceSuggestion.id;
@@ -175,9 +179,6 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
     if (!agent) { active.current?.abort(); stopListening(); stopAudio(); }
   }, [agent]);
   useEffect(() => {
-    scroll.current?.scrollTo({ top: scroll.current.scrollHeight, behavior: "smooth" });
-  }, [messages, error, agent]);
-  useEffect(() => {
     const refresh = event => {
       if (event.detail?.ownerId !== user?.id) return;
       active.current?.abort();
@@ -236,6 +237,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
     active.current?.abort();
     active.current = controller;
     setBusy(true);
+    chat.pinToBottom();
     setMessages(items => [...items, { agent: identity, kind: "user", text }]);
     try {
       const response = await askIFundAgent(authClient(), { question: text, agent: identity, ownerId: user.id, signal: controller.signal });
@@ -271,7 +273,8 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
         onClick={() => { active.current?.abort(); stopListening(); stopAudio(); setBusy(false); onSelect(id); }}>
         <AgentIdentityIcon identity={id} size={35}/><span>{AGENT_IDENTITIES[id].name}</span></button>)}
     </div>
-    <div ref={scroll} className="ifund-agent-panel-messages" role="log" aria-label="Agent messages" aria-live="polite">
+    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div ref={chat.scrollRef} {...chat.scrollProps} className="ifund-agent-panel-messages" role="log" aria-label="Agent messages" aria-live="polite">
       {messages.length === 0 && <div className="ifund-agent-panel-welcome">
         {AGENT_IDENTITIES[identity].name} can help with {AGENT_IDENTITIES[identity].role.toLowerCase()}. Ask a question below.
       </div>}
@@ -289,6 +292,8 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
       {busy && <p role="status" className="text-sm text-slate-400">Checking your question…</p>}
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       {voiceError && <p role="alert" className="text-sm text-amber-300">{voiceError}</p>}
+    </div>
+    <ChatNewMessagePill show={chat.showNew} onClick={chat.jumpToBottom}/>
     </div>
     <div className="ifund-agent-panel-compose">
       <nav aria-label="Quick site navigation" className="mb-3 flex flex-wrap gap-2 text-xs">
@@ -328,9 +333,9 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
         <label htmlFor="ifund-side-agent-question" className="sr-only">Ask the selected agent</label>
         <textarea id="ifund-side-agent-question" rows={2} maxLength={2000}
           value={question} onChange={event => setQuestion(event.target.value)} placeholder="Ask your agent…"
-          className="min-w-0 flex-1 resize-none rounded-xl border border-slate-600 bg-slate-950 p-3 text-sm text-white placeholder:text-slate-400"/>
+          className="min-w-0 flex-1 resize-none rounded-xl border border-slate-500 bg-slate-950 p-3 text-sm text-white placeholder:text-slate-400"/>
         <button type="submit" aria-label="Send agent question" disabled={!availability.enabled || busy || liveState==="unavailable" || question.trim().length < 1}
-          className="ifund-agent-panel-send inline-flex min-h-11 min-w-11 items-center justify-center self-end rounded-xl bg-cyan-600 p-3 text-white disabled:opacity-40"><Send size={18}/></button>
+          className="ifund-agent-panel-send inline-flex min-h-11 min-w-11 items-center justify-center self-end rounded-xl bg-cyan-700 p-3 text-white disabled:opacity-40"><Send size={18}/></button>
       </form>
       <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
         <Link to={"/agents?agent=" + encodeURIComponent(identity)} className="ifund-agent-panel-tool inline-flex min-h-11 items-center gap-1 text-sm text-cyan-300">Open full workspace <ExternalLink size={12}/></Link>

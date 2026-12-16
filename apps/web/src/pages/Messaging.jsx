@@ -35,47 +35,40 @@ export default function Messaging() {
   // Selecting a specialist changes the full-size chat composer. The floating
   // companion is independently available elsewhere, but must not cover this chat.
   function openAgent(agent) { setActive(agent); }
-  return <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
-    <header className="space-y-3">
+  return <main className="mx-auto max-w-5xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
+    <header className="space-y-1">
       <div className="flex items-center gap-3">
-        <span className="rounded-xl border border-cyan-500/30 bg-slate-950 p-3 text-cyan-300"><MessagesSquare size={24}/></span>
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-cyan-400">AI Team</p>
-          <h1 className="text-3xl font-bold">Messaging</h1>
-        </div>
+        <span className="rounded-xl border border-cyan-500/30 bg-slate-950 p-2 text-cyan-300"><MessagesSquare size={20}/></span>
+        <h1 className="text-2xl font-bold">Messaging</h1>
       </div>
-      <p className="max-w-3xl text-sm text-muted-foreground">
-        Talk with your iFund agents while navigating the site. NEXUS can consult other specialists
-        when your question spans several topics. Their answers are advisory and never authorize
-        publishing, payments, account changes, or external messages.
-      </p>
       <p className="text-sm text-muted-foreground">
-        Looking for messages delivered to your account? <Link to="/mail" className="inline-flex min-h-11 items-center font-semibold text-cyan-500 underline">Open Mail</Link>.
-        For campaign outreach drafts, use <Link to="/communications" className="inline-flex min-h-11 items-center font-semibold text-cyan-500 underline">ECHO Outreach</Link>.
+        Talk with your iFund agents. Advisory only — answers never authorize publishing,
+        payments, account changes, or external messages.{" "}
+        <Link to="/help" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 underline">Help</Link>
+        {" · "}
+        <Link to="/mail" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 underline">Mail</Link>
+        {" · "}
+        <Link to="/communications" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 underline">ECHO Outreach</Link>
       </p>
     </header>
 
-    <section className="space-y-3" aria-label="Message your agents">
-      <h2 className="text-xl font-semibold">Choose an agent</h2>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+    <section aria-label="Message your agents">
+      <h2 className="sr-only">Choose an agent</h2>
+      <div className="flex flex-wrap gap-2">
         {AGENT_ORDER.map(id => {
           const agent=AGENT_IDENTITIES[id];
           return <button type="button" key={id}
             onClick={()=>openAgent(id)}
             aria-label={"Message "+agent.name+", "+agent.role}
             aria-pressed={active===id}
-            className={"flex min-h-32 flex-col items-center justify-center gap-2 rounded-2xl border p-3 text-center transition-colors hover:bg-cyan-500/10 "+
-              (active===id?"border-cyan-400/60 bg-cyan-500/10":"border-border bg-card")}>
-            <AgentIdentityIcon identity={id} size={48}/>
-            <span className="text-sm font-semibold">{agent.name}</span>
-            <span className="text-xs text-muted-foreground">{agent.role}</span>
+            title={agent.name+" — "+agent.role}
+            className={"inline-flex min-h-11 items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors hover:bg-cyan-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring "+
+              (active===id?"border-cyan-500 bg-cyan-500/10 font-bold":"border-border bg-card font-medium")}>
+            <AgentIdentityIcon identity={id} size={28}/>
+            <span>{agent.name}</span>
           </button>;
         })}
       </div>
-      <p className="text-sm text-muted-foreground">
-        Selecting an agent opens its personal conversation below. Your messages stay separate from administrator discussions.
-        Agent messages are not email and do not contact outside platforms.
-      </p>
     </section>
 
     {status==="loading" ? <p role="status">Verifying your account…</p> :
@@ -91,8 +84,8 @@ export default function Messaging() {
       <AgentOperationsRoom key={user.id} user={user}/>
     </details>}
     <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
-      <MessageSquare className="size-4 text-cyan-400"/>
-      <Link to={active ? `/agents?agent=${encodeURIComponent(active)}${requestedCampaign ? `&campaign=${encodeURIComponent(requestedCampaign)}` : ""}` : "/agents"} className="inline-flex min-h-11 items-center text-sm font-medium text-cyan-500 underline">Explore agent tools and specialties</Link>
+      <MessageSquare className="size-4 text-cyan-800"/>
+      <Link to={active ? `/agents?agent=${encodeURIComponent(active)}${requestedCampaign ? `&campaign=${encodeURIComponent(requestedCampaign)}` : ""}` : "/agents"} className="inline-flex min-h-11 items-center text-sm font-medium text-cyan-800 underline">Explore agent tools and specialties</Link>
     </div>
   </main>;
 }

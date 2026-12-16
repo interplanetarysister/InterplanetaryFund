@@ -1,6 +1,8 @@
 import React,{useCallback,useEffect,useState} from "react";
 import {authClient} from "@/api/auth";
 import {AGENT_IDENTITIES,AgentIdentityIcon} from "./AgentIdentityIcon";
+import {useChatScroll} from "@/hooks/useChatScroll";
+import ChatNewMessagePill from "@/components/chat/ChatNewMessagePill";
 
 const THREAD="00000000-0000-4000-8000-000000000a61";
 const TYPES=["discussion","assignment","analysis","result","blocker"];
@@ -19,6 +21,9 @@ export default function AgentOperationsRoom({user}){
   const [analyzing,setAnalyzing]=useState(false);
   const [analyzingAssignment,setAnalyzingAssignment]=useState(null);
   const [automationStatus,setAutomationStatus]=useState(null);
+  // Start at the newest message; follow poll/post arrivals only while
+  // pinned, otherwise offer the "↓ New" pill instead of yanking.
+  const chat=useChatScroll({resetKey:ownerId,itemCount:items.length});
   const refresh=useCallback(async()=>{
     if(!ownerId)return;
     const client=authClient();
@@ -78,7 +83,7 @@ export default function AgentOperationsRoom({user}){
     e.preventDefault();
     const message=body.trim();
     if(!permitted||sending||analyzing||message.length<1||message.length>4000||!ownerId)return;
-    setSending(true);setError("");
+    setSending(true);setError("");chat.pinToBottom();
     try{
       const client=authClient();
       const [identity,admin]=await Promise.all([client.auth.getUser(),client.rpc("ifund_current_user_is_verified_admin")]);
@@ -109,7 +114,7 @@ export default function AgentOperationsRoom({user}){
     if(messageId===null && (prompt.length<8||prompt.length>1100))return;
     if(messageId!==null && !items.some(item=>item.id===messageId &&
       item.speaker_type==="admin" && ["assignment","discussion"].includes(item.event_type)))return;
-    setAnalyzing(true);setAnalyzingAssignment(messageId);setError("");
+    setAnalyzing(true);setAnalyzingAssignment(messageId);setError("");chat.pinToBottom();
     try{
       await runNexus(messageId===null?{question:prompt}:{message_id:messageId});
       if(messageId===null)setBody("");
@@ -119,7 +124,7 @@ export default function AgentOperationsRoom({user}){
   }
   if(checking)return null;
   if(!permitted)return null;
-  return <section aria-label="Private Agent Operations Room" className="rounded-2xl border border-slate-600/50 bg-slate-950/60 p-4 space-y-4">
+  return <section aria-label="Private Agent Operations Room" className="rounded-2xl border border-slate-600/50 bg-slate-950 p-4 space-y-4 text-slate-100">
     <div className="flex items-center gap-3">
       <AgentIdentityIcon identity="nexus" size={45}/>
       <div><h2 className="text-lg font-bold">Agent Operations Room</h2>
@@ -133,7 +138,8 @@ export default function AgentOperationsRoom({user}){
         {automationStatus.latest.finished_at?" · "+new Date(automationStatus.latest.finished_at).toLocaleString():""}</>:" No scheduled run recorded yet."}
       {" "}These are read-only agent discussions, not authorization for payment, publication or external account actions.
     </p>}
-    <div role="log" aria-label="Private agent operations messages" aria-live="polite" className="max-h-[500px] min-h-28 space-y-3 overflow-y-auto rounded-xl bg-black/20 p-3">
+    <div className="relative">
+    <div ref={chat.scrollRef} {...chat.scrollProps} role="log" aria-label="Private agent operations messages" aria-live="polite" className="max-h-[500px] min-h-28 space-y-3 overflow-y-auto rounded-xl bg-black/20 p-3">
       {items.length===0&&<p className="text-sm text-slate-400">No saved discussions yet.</p>}
       {items.map(item=><article key={item.id} className="flex items-start gap-2 rounded-xl border border-slate-700/60 p-3">
         {item.speaker_type==="agent"?<AgentIdentityIcon identity={item.agent_id} size={35}/>:<span className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-500 bg-slate-900 text-xs font-bold">A</span>}
@@ -156,15 +162,17 @@ export default function AgentOperationsRoom({user}){
         </div>
       </article>)}
     </div>
+    <ChatNewMessagePill show={chat.showNew} onClick={chat.jumpToBottom}/>
+    </div>
     {error&&<p role="alert" className="text-sm text-red-400">{error}</p>}
     <form onSubmit={send} className="space-y-2">
       <label htmlFor="ifund-ops-kind" className="block text-sm font-medium">Message type</label>
-      <select id="ifund-ops-kind" value={kind} onChange={e=>setKind(e.target.value)} className="ifund-agent-panel-tool rounded-lg border border-slate-600 bg-slate-900 p-2 text-sm">
+      <select id="ifund-ops-kind" value={kind} onChange={e=>setKind(e.target.value)} className="ifund-agent-panel-tool rounded-lg border border-slate-500 bg-slate-900 p-2 text-sm text-slate-100 [-webkit-text-fill-color:#f1f5f9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">
         {TYPES.map(type=><option value={type} key={type}>{TYPE_LABELS[type]}</option>)}
       </select>
       <label htmlFor="ifund-ops-post" className="block text-sm font-medium">Administrator message</label>
       <textarea id="ifund-ops-post" value={body} onChange={e=>setBody(e.target.value)}
-        maxLength={4000} rows={3} className="w-full rounded-xl border border-slate-600 bg-slate-900 p-3 text-sm"
+        maxLength={4000} rows={3} className="w-full rounded-xl border border-slate-500 bg-slate-900 p-3 text-sm text-slate-100 placeholder:text-slate-400 [-webkit-text-fill-color:#f1f5f9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
         placeholder="Describe an assignment, question, decision or blocker…"/>
       <div className="flex flex-wrap gap-2">
         <button disabled={!body.trim()||sending||analyzing} className="ifund-agent-panel-tool rounded-xl bg-cyan-700 px-4 text-sm font-semibold text-white disabled:opacity-40">{sending?"Saving…":"Post to private room"}</button>

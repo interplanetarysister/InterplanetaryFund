@@ -46,7 +46,7 @@ test("Messaging uses real existing agent icons and separate guarded operations r
 test("Messaging actions use readable iFund wording and touch-sized links",()=>{
  const page=read("apps/web/src/pages/Messaging.jsx");
  assert.match(page,/Talk with your iFund agents/);
- assert.match(page,/inline-flex min-h-11 items-center font-semibold text-cyan-500 underline/);
+ assert.match(page,/inline-flex min-h-11 items-center font-semibold text-cyan-800 underline/);
  assert.match(page,/text-sm text-muted-foreground/);
  assert.doesNotMatch(page,/Talk with your IFund agents/);
 });
