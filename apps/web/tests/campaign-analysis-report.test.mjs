@@ -111,7 +111,10 @@ test("Analyze entry points exist on My Campaigns, Workspace, Dashboard, Mission,
 });
 
 test("stage colors meet contrast in both themes (computed)", () => {
-  const css = read("../src/styles/analysis-report.css");
+  // Slice 3: stage tokens moved to the stage kit stylesheet; entry-field
+  // rules remain in analysis-report.css (checked below via fieldCss).
+  const css = read("../src/styles/nav-stage.css");
+  const fieldCss = read("../src/styles/analysis-report.css");
   const lum = hex => {
     const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
       .map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -121,8 +124,8 @@ test("stage colors meet contrast in both themes (computed)", () => {
     const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
     return (hi + 0.05) / (lo + 0.05);
   };
-  const light = [...css.matchAll(/^\.analysis-stage-(\d) \{ --stage: (#[0-9a-f]{6}); \}/gm)];
-  const dark = [...css.matchAll(/\.dark \.analysis-stage-(\d) \{ --stage: (#[0-9a-f]{6}); \}/g)];
+  const light = [...css.matchAll(/^\.ifund-stage-(\d) \{ --stage: (#[0-9a-f]{6}); \}/gm)];
+  const dark = [...css.matchAll(/\.dark \.ifund-stage-(\d)[^{]*\{ --stage: (#[0-9a-f]{6}); \}/g)];
   assert.equal(light.length, 6);
   assert.equal(dark.length, 6);
   for (const [, , hex] of light) {
@@ -134,6 +137,6 @@ test("stage colors meet contrast in both themes (computed)", () => {
     assert.ok(ratio(hex, "#131c30") >= 3, `dark outline ${hex} vs card`);
   }
   // Entry fields reuse the strengthened --input boundary + theme tokens.
-  assert.match(css, /\.analysis-field \{[^}]*border: 2px solid hsl\(var\(--input\)\)/);
-  assert.match(css, /\.analysis-field::placeholder \{ color: hsl\(var\(--muted-foreground\)\)/);
+  assert.match(fieldCss, /\.analysis-field \{[^}]*border: 2px solid hsl\(var\(--input\)\)/);
+  assert.match(fieldCss, /\.analysis-field::placeholder \{ color: hsl\(var\(--muted-foreground\)\)/);
 });

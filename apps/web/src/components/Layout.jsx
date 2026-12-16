@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Outlet, NavLink, Link, useLocation, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Compass, CalendarDays, PlusCircle, HeartHandshake, MessageSquare, Sparkles, Users, Building2, BarChart3, Server, Menu, X, User, CreditCard, Wallet, Link2, MailOpen, Heart, ChevronLeft, Globe2, Bot, Satellite, Plug, Radio, BookOpen, House, CircleHelp, Leaf, FolderKanban, Orbit } from "lucide-react";
+import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
+import { LayoutDashboard, Compass, CalendarDays, PlusCircle, HeartHandshake, MessageSquare, Sparkles, Users, Building2, BarChart3, Server, Menu, X, User, CreditCard, Wallet, Link2, MailOpen, Heart, ChevronLeft, ChevronRight, ChevronDown, Globe2, Bot, Satellite, Plug, Radio, BookOpen, House, CircleHelp, Leaf, FolderKanban, Orbit } from "lucide-react";
 import BrandLogo from "@/components/brand/BrandLogo";
 import { SLOGAN } from "@/components/brand/brand";
 import useSwipeBack from "@/hooks/useSwipeBack";
@@ -23,102 +23,28 @@ import { useAuthSession } from "@/hooks/useAuthSession";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { useSuperAdminAccess } from "@/hooks/useSuperAdminAccess";
 import { LifeBuoy, ArrowUpRight } from "lucide-react";
+import { PRIMARY_NAV, MORE_NAV, ADMIN_NAV, PUBLIC_PRIMARY_NAV, PUBLIC_MORE_NAV, isNavItemActive, sectionHasActive } from "@/lib/navModel.mjs";
 
-// Order follows the tasks people do: explore, create, connect, then manage.
-// Keep a single destination per section and preserve existing authorization gates.
-const navSections = [
-  {
-    label: "AI Tools",
-    items: [
-      { to: "/agents", label: "AI Team", icon: Bot },
-      { to: "/messaging", label: "Messaging", icon: MessageSquare },
-      { to: "/mission", label: "Mission Control", icon: Sparkles },
-      { to: "/what-if", label: "What If? Engine", icon: Orbit },
-      { to: "/media-studio", label: "Media Studio", icon: Sparkles },
-    ],
-  },
-  {
-    label: "Explore",
-    items: [
-      { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-      { to: "/analytics", label: "Command Center", icon: BarChart3 },
-      { to: "/campaigns", label: "My Campaigns", icon: FolderKanban },
-      { to: "/missions", label: "My Missions", icon: Orbit },
-      { to: "/discover", label: "Discover", icon: Compass },
-      { to: "/fund-your-mission", label: "Fund Your Mission", icon: HeartHandshake },
-      { to: "/events", label: "Fundraising Events", icon: CalendarDays },
-      { to: "/globe", label: "Global Globe", icon: Globe2 },
-      { to: "/planetary-impact", label: "Planetary Impact", icon: Leaf },
-  { to: "/institutions", label: "Grants & Opportunities", icon: Building2 },
-    ],
-  },
-  {
-    label: "Campaigns & Giving",
-    items: [
-      { to: "/what-if", label: "Start a Mission", icon: PlusCircle },
-      { to: "/donors", label: "Supporters", icon: Users },
-      { to: "/finances", label: "Financial Center", icon: Wallet },
-      { to: "/following", label: "Following", icon: Heart },
-      { to: "/withdrawals", label: "Withdrawals", icon: Wallet },
-
-    ],
-  },
-  {
-    label: "Community",
-    items: [
-      { to: "/social", label: "Social Feed", icon: Radio },
-      { to: "/community", label: "Public Discussions", icon: Users },
-      { to: "/news", label: "IFund Newscaster", icon: Radio },
-      { to: "/my-blog", label: "My Blog", icon: BookOpen },
-          { to: "/communications", label: "ECHO Outreach", icon: Sparkles },
-      { to: "/mail", label: "Mail", icon: MailOpen },
-    ],
-  },
-  {
-    label: "Account & Help",
-    items: [
-      { to: "/profile", label: "My Profile", icon: User },
-      { to: "/connections", label: "Connections", icon: Link2 },
-      { to: "/plans", label: "Plans", icon: CreditCard },
-      { to: "/fundraising-tips", label: "Fundraising Guide", icon: BookOpen },
-  { to: "/help", label: "Help Center", icon: CircleHelp },
-    ],
-  },
-  {
-    label: "Administration",
-    items: [
-      { to: "/admin", label: "Admin Home", icon: LayoutDashboard },
-      { to: "/ops", label: "Ops Center", icon: Satellite },
-      { to: "/admin/studio", label: "Website Studio", icon: Sparkles },
-      { to: "/platform", label: "Platform", icon: Server },
-      { to: "/admin/integrations", label: "Admin Integrations", icon: Plug },
-      { to: "/admin/sponsor-inquiries", label: "Sponsor Inquiries", icon: Building2 },
-      { to: "/admin/audit", label: "Audit Log", icon: Server },
-      { to: "/admin/sustainability", label: "Planet Impact", icon: Leaf },
-      { to: "/admin/social-moderation", label: "Community Moderation", icon: Radio },
-      { to: "/admin/finance", label: "Platform Finance", icon: Wallet },
-      { to: "/admin/help", label: "Help Center Editor", icon: BookOpen },
-    ],
-  },
-];
-
-// Flat list kept for backward-compatible lookups (e.g. mobile menu).
-const navItems = navSections.flatMap((s) => s.items);
-
-const publicNavItems = [
-  { to: "/", label: "Home", icon: House },
-  { to: "/discover", label: "Discover", icon: Compass },
-  { to: "/fund-your-mission", label: "Fund Your Mission", icon: HeartHandshake },
-  { to: "/events", label: "Fundraising Events", icon: CalendarDays },
-  { to: "/create", label: "Create a campaign", icon: PlusCircle },
-  { to: "/community", label: "Community", icon: Users },
-  { to: "/social", label: "Social Feed", icon: Radio },
-  { to: "/globe", label: "Global Globe", icon: Globe2 },
-  { to: "/planetary-impact", label: "Planetary Impact", icon: Leaf },
-  { to: "/news", label: "IFund Newscaster", icon: Radio },
-  { to: "/fundraising-tips", label: "Fundraising Guide", icon: BookOpen },
-  { to: "/help", label: "Help Center", icon: CircleHelp },
-];
+// UX Slice 3: nav destinations live in lib/navModel.mjs (pure + tested):
+// 14 primary items, the rest behind collapsible "More"/"Administration"
+// headers, every item pointing at its final non-redirect route with a
+// plain-language label. Icons stay here, keyed by the model's icon name.
+const NAV_ICONS = {
+  dashboard: LayoutDashboard, compass: Compass, plus: PlusCircle, folder: FolderKanban,
+  orbit: Orbit, sparkles: Sparkles, bot: Bot, message: MessageSquare, media: Sparkles,
+  users: Users, calendar: CalendarDays, mail: MailOpen, user: User, help: CircleHelp,
+  "heart-handshake": HeartHandshake, building: Building2, chart: BarChart3, radio: Radio,
+  news: Radio, globe: Globe2, leaf: Leaf, wallet: Wallet, heart: Heart, book: BookOpen,
+  link: Link2, card: CreditCard, satellite: Satellite, server: Server, plug: Plug, house: House,
+};
+const withIcons = (items) => items.map((item) => ({ ...item, icon: NAV_ICONS[item.icon] || Compass }));
+const primaryNavItems = withIcons(PRIMARY_NAV);
+const moreNavItems = withIcons(MORE_NAV);
+const adminNavItems = withIcons(ADMIN_NAV);
+const publicNavItems = withIcons(PUBLIC_PRIMARY_NAV);
+const publicMoreNavItems = withIcons(PUBLIC_MORE_NAV);
+// Flat list kept for backward-compatible lookups (page icon, titles).
+const navItems = [...primaryNavItems, ...moreNavItems, ...adminNavItems];
 
 
 
@@ -128,6 +54,11 @@ export default function Layout() {
   const [rail, setRail] = useState(() => { try { return window.localStorage.getItem("ifund-sidebar-rail") === "1"; } catch { return false; } });
   const toggleRail = () => setRail((v) => { try { window.localStorage.setItem("ifund-sidebar-rail", v ? "0" : "1"); } catch { /* ignore */ } return !v; });
   const drawerCloseRef = useRef(null);
+  // Collapsible "More"/"Administration" headers: closed by default, but a
+  // section containing the current page always renders open so the active
+  // item is never hidden. Rail (icon-only) mode shows every item.
+  const [openSections, setOpenSections] = useState({});
+  const toggleSection = (key) => setOpenSections((v) => ({ ...v, [key]: !v[key] }));
   // Session-aware navigation. The status is a client hint only; every
   // protected read and write is still enforced by Supabase row level security.
   const { status: sessionStatus, user } = useAuthSession();
@@ -137,7 +68,7 @@ export default function Layout() {
   // unverified direct agent advisory chat. Individual agent capabilities remain
   // described accurately on the destination page.
   const hasAiAgents = true;
-  const { pathname, search } = useLocation();
+  const { pathname, search, hash } = useLocation();
   const title = pageTitle(pathname, search);
   // Document title is set centrally in App.jsx (RouteTitle) for every
   // route — including standalone pages outside this Layout — on every
@@ -187,50 +118,56 @@ export default function Layout() {
     };
   }, [open]);
 
-  const nav = (
+  const visibleAdminItems = adminNavItems.filter((item) =>
+    item.access === "super" ? isSuperAdmin : (isAdmin || isSuperAdmin));
+  const renderNavLink = ({ to, label, icon: Icon }) => {
+    const active = isNavItemActive(to, pathname, search, hash);
+    return (
+      <Link key={to} to={to} aria-label={label} title={label}
+        aria-current={active ? "page" : undefined}
+        onClick={() => setOpen(false)}
+        className="ifund-nav-link flex min-h-11 items-center gap-2.5 px-3 py-2.5 text-sm font-semibold whitespace-nowrap">
+        <span className="ifund-nav-icon"><Icon className="w-5 h-5 shrink-0" strokeWidth={1.85} /></span>
+        <span className="ifund-nav-label">{label}</span>
+        <ChevronRight className="ifund-nav-chevron h-4 w-4" aria-hidden="true" />
+      </Link>
+    );
+  };
+  const renderCollapsible = (key, label, items, railMode) => {
+    if (!items.length) return null;
+    const expanded = railMode || openSections[key] || sectionHasActive(items, pathname, search, hash);
+    return (
+      <div key={key} data-ifund-nav-group={label}>
+        {!railMode && (
+          <button type="button" aria-expanded={expanded} aria-controls={`ifund-nav-${key}`}
+            onClick={() => toggleSection(key)}
+            className="ifund-nav-section-toggle flex min-h-11 items-center gap-2.5 px-3 py-2.5 text-sm font-bold whitespace-nowrap">
+            <span className="ifund-nav-label">{label}</span>
+            <ChevronDown className="ifund-nav-section-chevron ifund-nav-chevron h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
+        {expanded && (
+          <div id={`ifund-nav-${key}`} className="flex flex-col gap-1.5 pt-1.5">
+            {items.map(renderNavLink)}
+          </div>
+        )}
+      </div>
+    );
+  };
+  const renderNav = (railMode) => (
     <ScrollableNav>
       {!user ? (
-        <div>
-          <p className="ifund-nav-section-title px-4 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400/90">Explore</p>
-          <div className="flex flex-col gap-0.5">
-            {publicNavItems.map(({ to, label, icon: Icon }) => (
-              <NavLink key={to} to={to} aria-label={label} title={label} end={to === "/"} onClick={() => setOpen(false)} className={({ isActive }) => `ifund-nav-link flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors ${isActive ? "bg-cyan-500/15 text-cyan-300" : "text-slate-400 hover:text-slate-100 hover:bg-white/5"}`}>
-                <span className="ifund-nav-icon"><Icon className="w-5 h-5 shrink-0" strokeWidth={1.85} /></span><span className="ifund-nav-label">{label}</span>
-              </NavLink>
-            ))}
-          </div>
+        <div className="flex flex-col gap-1.5 px-1">
+          {publicNavItems.map(renderNavLink)}
+          {renderCollapsible("more", "More", publicMoreNavItems, railMode)}
         </div>
-      ) : navSections.filter(section => isAdmin || isSuperAdmin || section.label !== "Administration").map((section) => (
-        <div key={section.label} data-ifund-nav-group={section.label}>
-          <p className="ifund-nav-section-title px-4 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400/90">{section.label}</p>
-          <div className="flex flex-col gap-0.5">
-            {section.items.filter(({ to }) => {
-              if (to === "/agents") return hasAiAgents;
-              const superAdminOnly = ["/ops", "/platform", "/admin/studio", "/admin/audit", "/admin/help"].includes(to);
-              if (superAdminOnly) return isSuperAdmin;
-              const adminOnly = ["/admin/integrations", "/admin/sustainability", "/admin/social-moderation", "/admin/finance"].includes(to);
-              return !adminOnly || isAdmin || isSuperAdmin;
-            }).map(({ to, label, icon: Icon }) => (
-              <NavLink
-                key={to}
-                to={to}
-                aria-label={label}
-                title={label}
-                end={to === "/"}
-                onClick={() => setOpen(false)}
-                className={({ isActive }) =>
-                `ifund-nav-link flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors ${
-                  isActive ? "bg-cyan-500/15 text-cyan-300" : "text-slate-400 hover:text-slate-100 hover:bg-white/5"
-                }`
-                }
-              >
-                <span className="ifund-nav-icon"><Icon className="w-5 h-5 shrink-0" strokeWidth={1.85} /></span>
-                <span className="ifund-nav-label">{label}</span>
-              </NavLink>
-            ))}
-          </div>
+      ) : (
+        <div className="flex flex-col gap-1.5 px-1">
+          {primaryNavItems.filter(({ to }) => to !== "/agents" || hasAiAgents).map(renderNavLink)}
+          {renderCollapsible("more", "More", moreNavItems, railMode)}
+          {(isAdmin || isSuperAdmin) && renderCollapsible("administration", "Administration", visibleAdminItems, railMode)}
         </div>
-      ))}
+      )}
     </ScrollableNav>
   );
 
@@ -248,7 +185,7 @@ export default function Layout() {
           <p className="ifund-nav-label mt-3 font-display text-base brand-gradient-text">{SLOGAN}</p>
           <button type="button" onClick={toggleRail} aria-expanded={!rail} aria-label={rail ? "Expand sidebar" : "Collapse sidebar to icons"} className="ifund-tap mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-current/15 px-3 text-sm font-semibold"><ChevronLeft className={`h-4 w-4 transition-transform duration-200 ${rail ? "rotate-180" : ""}`} aria-hidden="true" /><span className="ifund-nav-label">Collapse</span></button>
         </div>
-        {nav}
+        {renderNav(rail)}
       </aside>
 
       <header className="ifund-mobile-header md:hidden sticky top-0 z-40 flex items-center justify-between gap-2 px-3 py-3 pt-safe">
@@ -281,7 +218,7 @@ export default function Layout() {
               <span className="font-display text-base font-bold">Explore IFund</span>
               <button type="button" ref={drawerCloseRef} onClick={() => setOpen(false)} className="ifund-sidebar-theme rounded-xl p-3" aria-label="Close navigation"><X className="w-5 h-5" /></button>
             </div>
-            {nav}
+            {renderNav(false)}
           </div>
         </>
       )}
@@ -307,7 +244,7 @@ export default function Layout() {
               <span className="hidden sm:inline">Help Center</span>
             </Link>
             {user && (
-              <Link to="/create" className="hidden lg:inline-flex min-h-10 items-center gap-2 rounded-full bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800" aria-label="Create a campaign">
+              <Link to="/create" className="hidden lg:inline-flex min-h-11 items-center gap-2 rounded-full bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800" aria-label="Create a campaign">
                 New campaign <ArrowUpRight className="h-4 w-4" />
               </Link>
             )}

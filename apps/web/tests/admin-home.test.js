@@ -9,7 +9,8 @@ test("administrator index exists, is linked, and is not accessible without verif
   const layout = read("src/components/Layout.jsx");
   const page = read("src/pages/AdminHub.jsx");
   assert.match(app, /path="\/admin" element=\{<MemberAccess><AdminAccess><AdminHub \/><\/AdminAccess><\/MemberAccess>\}/);
-  assert.match(layout, /to: "\/admin", label: "Admin Home"/);
+  // Slice 3: nav destinations live in lib/navModel.mjs.
+  assert.match(read("src/lib/navModel.mjs"), /to: "\/admin", label: "Admin Home"/);
   assert.match(page, /useSuperAdminAccess\(user\)/);
   assert.match(page, /elevated === "super-admin"/);
   assert.match(page, /showRestricted \? \[\.\.\.common, \.\.\.restricted\] : common/);

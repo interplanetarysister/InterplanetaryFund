@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 const source=readFileSync(new URL("../src/pages/CreateCampaign.jsx",import.meta.url),"utf8");
 test("campaign creator is one What If-style card, not nested step panels",()=>{
  assert.match(source,/stepNames=\["Your idea","Your story","Ready to share"\]/);
- assert.match(source,/border border-cyan-300\/25 bg-slate-950 text-white shadow-2xl/);
+ assert.match(source,/ifund-stage-outline relative mx-auto w-full max-w-2xl overflow-hidden rounded-\[2rem\] bg-slate-950 text-white shadow-2xl/); // Slice 3 stage outline
  assert.equal((source.match(/<main className=/g)||[]).length,2); // loading state and main creator
  assert.equal((source.match(/<section className=\{/g)||[]).length,1);
  assert.doesNotMatch(source,/Campaign writing assistant<\/h2>/);

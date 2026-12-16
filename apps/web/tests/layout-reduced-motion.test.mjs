@@ -8,7 +8,8 @@ test("responsive layout honors OS reduced motion without deleting existing navig
  assert.match(layout,/initial=\{prefersReducedMotion \? false/);
  assert.match(layout,/transition=\{\{ duration: prefersReducedMotion \? 0 : 0\.25/);
  assert.match(layout,/exit=\{prefersReducedMotion \? \{ opacity: 1, x: 0 \}/);
+ const model=readFileSync(new URL("../src/lib/navModel.mjs",import.meta.url),"utf8"); // Slice 3 nav model
  for(const route of ["/events","/agents","/create","/discover","/community"]){
-   assert.ok(layout.includes('to: "'+route+'"'),"Existing navigation preserved: "+route);
+   assert.ok(model.includes('to: "'+route+'"'),"Existing navigation preserved: "+route);
  }
 });

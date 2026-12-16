@@ -15,11 +15,15 @@ test("Mail and Messaging are separate authenticated routes with the legacy Inbox
  assert.match(app,/path="\/communications" element=\{<MemberAccess><LegacyAgentsRedirect tab="communications" \/><\/MemberAccess>\}/);
 });
 test("navigation distinguishes Mail, agent Messaging and campaign outreach",()=>{
- const source=read("apps/web/src/components/Layout.jsx");
- assert.match(source,/to: "\/mail", label: "Mail", icon: MailOpen/);
- assert.match(source,/to: "\/messaging", label: "Messaging", icon: MessageSquare/);
- assert.match(source,/to: "\/communications", label: "ECHO Outreach"/);
+ // Slice 3: destinations live in lib/navModel.mjs, point at final
+ // non-redirect routes, and use plain labels. Outreach is the Agents
+ // communications tab directly, not the legacy /communications redirect.
+ const source=read("apps/web/src/lib/navModel.mjs");
+ assert.match(source,/to: "\/mail", label: "Mail"/);
+ assert.match(source,/to: "\/messaging", label: "Messaging"/);
+ assert.match(source,/to: "\/agents\?tab=communications", label: "Outreach"/);
  assert.doesNotMatch(source,/to: "\/inbox", label: "Inbox"/);
+ assert.doesNotMatch(source,/to: "\/communications"/);
 });
 test("Mail is owner-scoped and does not accidentally expose the admin agent room",()=>{
  const page=read("apps/web/src/pages/Inbox.jsx");

@@ -1,13 +1,17 @@
-// The four stable bottom destinations are shared by the responsive web app
-// and installed mobile PWA. Restricted destinations show login or plan access.
-export const AUTH_TABS = Object.freeze(['/agents','/profile','/social','/community','/events']);
-export const PUBLIC_TABS = Object.freeze(['/agents','/profile','/social','/community','/events']);
+// The five stable bottom destinations (UX Slice 3 owner plan: Discover,
+// Create, My Campaigns, AI Team, Profile) are shared by the responsive
+// web app and installed mobile PWA. Restricted destinations show login
+// or plan access. Destinations/labels live in lib/navModel.mjs.
+export const AUTH_TABS = Object.freeze(['/discover','/create','/campaigns','/agents','/profile']);
+export const PUBLIC_TABS = Object.freeze(['/discover','/create','/campaigns','/agents','/profile']);
+// Which bottom tab "owns" a page, for the active pill and back fallback.
+// Every prefix is a final route or a legacy alias that lands there.
 const PREFIXES=Object.freeze({
-  '/agents':['/agents','/mission','/messaging'],
-  '/profile':['/profile','/u','/my-blog','/devices','/giving','/following','/subscriptions','/plans','/withdrawals','/ledger'],
-  '/social':['/social'],
-  '/community':['/community','/blogs'],
-  '/events':['/events'],
+  '/discover':['/discover','/campaign','/community','/social','/events','/institutions','/fund-your-mission','/planetary-impact','/globe','/news','/blogs'],
+  '/create':['/create','/what-if','/templates'],
+  '/campaigns':['/campaigns','/workspace','/missions','/finances','/withdrawals','/following','/engagement','/donors','/ledger','/giving'],
+  '/agents':['/agents','/mission','/messaging','/media-studio','/analytics','/communications','/strategy'],
+  '/profile':['/profile','/u','/my-blog','/publication','/connections','/permissions','/devices','/plans','/subscriptions','/mail','/inbox','/notifications'],
 });
 export function owningNavigationTab(pathname,isAuthenticated=false) {
   const tabs=isAuthenticated?AUTH_TABS:PUBLIC_TABS;

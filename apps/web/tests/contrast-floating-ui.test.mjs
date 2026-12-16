@@ -13,6 +13,7 @@ const layout = read('../src/components/Layout.jsx');
 const home = read('../src/pages/Home.jsx');
 const indexCss = read('../src/index.css');
 const studioCss = read('../src/styles-ifund-studio.css');
+const navStageCss = read('../src/styles/nav-stage.css');
 
 /* Contrast + floating-UI fixes (2026-11-26, live-site audit gaps 1-2).
    Measured ratios (WCAG 2.2 AA normal text needs 4.5:1):
@@ -71,11 +72,18 @@ test('Legal footer dark tone stays readable on a hardcoded dark background', () 
     'no dark-tone footer on Home (slate-300 was 1.37:1 on the light surface)');
 });
 
-test('Mobile bottom nav carries its real contrast colours in the component', () => {
+test('Mobile bottom nav carries its real contrast colours (Slice 3 stylesheet)', () => {
   assert.doesNotMatch(bottomNav, /text-slate-400/, 'inactive tabs must not use slate-400 (2.56:1)');
   assert.doesNotMatch(bottomNav, /text-cyan-400/, 'active tab must not use cyan-400');
-  assert.match(bottomNav, /text-\[#60677b\] dark:text-\[#b5c1d2\]/, 'inactive tab colour matches the effective stylesheet');
-  assert.match(bottomNav, /text-\[#6844c4\] dark:text-\[#72e0f3\]/, 'active tab colour matches the effective stylesheet');
+  // Slice 3: bottom-bar colours live in styles/nav-stage.css (imported
+  // last, wins the cascade) as a filled active pill: light inactive
+  // #334155 on white (10.35:1), active white on #6d28d9 (7.10:1);
+  // dark inactive #cbd5e1 on #080c19 (13.13:1), active #080c19 on
+  // #c4b5fd (10.56:1). Ratios computed in nav-stage-kit.test.mjs.
+  assert.match(navStageCss, /\.ifund-mobile-nav a\.ifund-bottom-tab \{[^}]*color: #334155 !important;/s);
+  assert.match(navStageCss, /\.ifund-mobile-nav a\.ifund-bottom-tab\[aria-current="page"\] \{[^}]*background: #6d28d9;[^}]*color: #ffffff !important;/s);
+  assert.match(navStageCss, /\.dark \.ifund-mobile-nav a\.ifund-bottom-tab \{ color: #cbd5e1 !important; \}/);
+  assert.match(navStageCss, /\.dark \.ifund-mobile-nav a\.ifund-bottom-tab\[aria-current="page"\] \{[^}]*background: #c4b5fd;[^}]*color: #080c19 !important;/s);
 });
 
 test('Floating pills collapse to icon-only at 320-390px so they cannot jam', () => {

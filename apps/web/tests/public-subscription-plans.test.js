@@ -9,7 +9,7 @@ import { helpArticles } from "../src/lib/helpArticles.js";
 test("public plans route does not require account access", () => {
   assert.match(app, /path="\/plans" element=\{<PublicSubscriptionPlans \/>\}/);
   assert.match(app, /path="\/subscriptions" element=\{<MemberAccess><Subscriptions \/><\/MemberAccess>\}/);
-  assert.match(layout, /to: "\/plans", label: "Plans"/);
+  assert.match(readFileSync(new URL("../src/lib/navModel.mjs", import.meta.url), "utf8"), /to: "\/plans", label: "Plans"/); // Slice 3 nav model
   assert.match(app, /lazy\(\(\) => import\("\.\/pages\/PublicSubscriptionPlans"\)\)/);
 });
 test("read-only public catalog never grants billing access", () => {

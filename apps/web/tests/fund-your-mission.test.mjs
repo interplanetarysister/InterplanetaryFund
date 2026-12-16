@@ -30,7 +30,7 @@ test("Fund Your Mission routes to genuine existing fundraising and research flow
  const dash=read("../src/pages/Dashboard.jsx");
  assert.match(app,/const FundYourMission = lazy/);
  assert.match(app,/path="\/fund-your-mission" element={<FundYourMission \/>}/);
- assert.match(layout,/to: "\/fund-your-mission", label: "Fund Your Mission"/);
+ assert.match(read("../src/lib/navModel.mjs"),/to: "\/fund-your-mission", label: "Fund Your Mission"/); // Slice 3 nav model
  assert.match(dash,/to="\/fund-your-mission"/);
  assert.match(page,/to="\/fundraising-hub"/);
  assert.match(page,/to="\/institutions"/);
