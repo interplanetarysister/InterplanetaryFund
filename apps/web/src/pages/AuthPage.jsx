@@ -314,7 +314,7 @@ export default function AuthPage({ mode = "login", embedded = false }) {
             <p className="mt-2 text-xs text-slate-300">NEXUS can guide you by voice. Verify your email and enter passwords on screen. Never speak passwords or codes.</p>
           </div>
           {isRegister && !confirmationPending && (
-            <button type="button" onClick={() => { setLegalReviewed(false); setLegalAgreed(false); }} className="mt-3 text-sm text-cyan-200 underline">Review the policies again</button>
+            <button type="button" onClick={() => { setLegalReviewed(false); setLegalAgreed(false); }} className="mt-3 inline-flex min-h-11 items-center text-sm text-cyan-200 underline">Review the policies again</button>
           )}
           {isRegister && !confirmationPending && <section className="mt-6 rounded-2xl border border-cyan-400/40 bg-cyan-500/10 p-4">
             <h2 className="text-lg font-semibold">Browse iFund as a guest</h2>
@@ -395,7 +395,7 @@ export default function AuthPage({ mode = "login", embedded = false }) {
                 </span>
               </label>
               <details className="rounded-xl border border-white/15 p-3 text-xs text-slate-300">
-                <summary className="cursor-pointer font-medium text-slate-100">What does AI Assistance include?</summary>
+                <summary className="flex min-h-11 cursor-pointer items-center font-medium text-slate-100">What does AI Assistance include?</summary>
                 <p className="mt-2">AI can help with private writing, outreach drafts, suggestions, and planning. It cannot post, contact people, access connected accounts, or move money without separate approval.</p>
                 <p className="mt-2">Your choice is saved once signup completes.</p>
               </details>

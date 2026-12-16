@@ -88,7 +88,7 @@ export default function AdminAudit() {
         operational history, not a comprehensive record of payments or account activity.
         No private message contents, actor identifiers, or provider credentials are shown.
       </p>
-      <Link className="text-sm text-primary underline" to="/ops">Return to operations</Link>
+      <Link className="inline-flex min-h-11 items-center text-sm text-primary underline" to="/ops">Return to operations</Link>
     </header>
     {phase === "loading" && <p role="status">Verifying operational history…</p>}
     {error && <section role="alert" className="space-y-3 rounded-xl border border-destructive/40 p-4">

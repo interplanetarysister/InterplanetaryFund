@@ -92,7 +92,7 @@ export default function SupportTickets() {
     <header>
       <h2 className="text-3xl font-bold">Support requests</h2>
       <p className="mt-2 text-sm text-muted-foreground">Submit and track account support cases. Never include passwords, payment card details, or authentication codes.</p>
-      <p className="mt-1 text-sm text-muted-foreground">For assistance by email, visit <Link className="underline" to="/contact">Contact</Link>.</p>
+      <p className="mt-1 text-sm text-muted-foreground">For assistance by email, visit <Link className="inline-flex min-h-11 items-center underline" to="/contact">Contact</Link>.</p>
     </header>
     {error && <p role="alert" className="rounded-lg border border-red-500/40 p-4">{error}</p>}
     {notice && <p role="status" className="rounded-lg border border-cyan-500/40 p-4">{notice}</p>}

@@ -252,7 +252,7 @@ export default function Institutions() {
       <p className="flex items-center gap-2 text-sm font-semibold text-cyan-700 dark:text-cyan-300"><Globe2 className="h-5 w-5"/> Worldwide opportunity research</p>
       <h1 className="text-3xl font-extrabold sm:text-4xl">Grants & Opportunities</h1>
       <p className="max-w-3xl text-sm leading-6 text-muted-foreground">Connect campaign needs with independent funding, procurement, and volunteer directories. Sources below are real external organizations. IFund has not verified eligibility for individual opportunities and is not affiliated with these directories.</p>
-      <Link to="/discover" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-cyan-700 underline dark:text-cyan-300">Browse campaigns</Link>
+      <Link to="/discover" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-cyan-700 underline dark:text-cyan-300">Browse campaigns</Link>
     </header>
     <div role="tablist" aria-label="Grants and opportunities sections" className="flex flex-wrap gap-2">
       {GRANTS_PAGE_TABS.map((item) => (

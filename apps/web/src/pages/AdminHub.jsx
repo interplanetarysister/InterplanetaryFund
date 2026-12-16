@@ -3,7 +3,7 @@ import { useEnumParam } from "@/hooks/useUrlState";
 import { Link } from "react-router-dom";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { useSuperAdminAccess } from "@/hooks/useSuperAdminAccess";
-import { Plug, Leaf, ShieldCheck, Wallet, BookOpen, Server, Sparkles, LayoutDashboard, ArrowRight } from "lucide-react";
+import { Plug, Leaf, ShieldCheck, Wallet, BookOpen, Server, Sparkles, LayoutDashboard, ArrowRight, HeartHandshake } from "lucide-react";
 import OperationsHub from "./OperationsHub";
 import AdminConnections from "./AdminConnections";
 import AdminSustainability from "./AdminSustainability";
@@ -31,6 +31,7 @@ const restricted = [
   { to: "/admin/deletions", title: "Deletion requests", detail: "Review confirmed account erasure requests and legal retention", icon: ShieldCheck },
   { to: "/admin/studio", title: "Website studio", detail: "Manage authorized site content", icon: Sparkles },
   { to: "/admin/help", title: "Help Center editor", detail: "Manage published help guidance", icon: BookOpen },
+  { to: "/admin/sponsor-inquiries", title: "Sponsor inquiries", detail: "Review sponsor inquiry submissions", icon: HeartHandshake },
 ];
 
 // Sprint 8 (2026-11-25): Admin Console (40-page list, page 21) — one tabbed

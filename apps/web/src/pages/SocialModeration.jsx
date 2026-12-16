@@ -26,8 +26,8 @@ export default function SocialModeration() {
   return <section className="mx-auto max-w-4xl space-y-6 px-4 py-8">
     <header className="space-y-2"><h2 className="font-display text-3xl font-bold">Community moderation</h2>
       <p className="text-muted-foreground">Post reports from members. Open reports temporarily hide the original post until an administrator reviews it.</p>
-      <Link className="text-primary underline" to="/inbox">Back to inbox</Link></header>
-    <button onClick={load} className="rounded-xl border px-4 py-2" disabled={loading}>Refresh reports</button>
+      <Link className="inline-flex min-h-11 items-center text-primary underline" to="/inbox">Back to inbox</Link></header>
+    <button type="button" onClick={load} className="min-h-11 rounded-xl border px-4 py-2" disabled={loading}>Refresh reports</button>
     {loading && <p role="status">Loading moderation queue…</p>}
     {error && <p role="alert" className="text-destructive">{error}</p>}
     {!loading && !reports.length && <p>No reports available.</p>}

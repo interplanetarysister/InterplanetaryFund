@@ -125,7 +125,7 @@ export default function FollowedCampaigns(){
             placeholder="Search followed causes" className="w-full bg-transparent outline-none"/>
         </label>
         <button type="button" aria-pressed={showArchived} onClick={()=>setShowArchived(v=>!v)}
-          className="rounded-lg border border-border px-4 py-2">{showArchived?"Show active":"Show archived"}</button>
+          className="min-h-11 rounded-lg border border-border px-4 py-2">{showArchived?"Show active":"Show archived"}</button>
       </section>
       {filtered.length===0?<EmptyState
         title={entries.length===0?"No followed campaigns yet":"No followed campaigns match these filters"}
@@ -154,17 +154,17 @@ export default function FollowedCampaigns(){
               className="inline-block text-sm font-semibold underline">View campaign</Link>}
             <div className="flex flex-wrap gap-2">
               <button type="button" disabled={Boolean(busy)} onClick={()=>updateOne(follow,{pinned:!follow.pinned})}
-                className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50">
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50">
                 <Pin aria-hidden="true" className="h-4 w-4"/>{follow.pinned?"Unpin":"Pin"}
               </button>
               <button type="button" disabled={Boolean(busy)} onClick={()=>updateOne(follow,{archived:!follow.archived})}
-                className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50">
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50">
                 <Archive aria-hidden="true" className="h-4 w-4"/>{follow.archived?"Restore":"Archive"}
               </button>
               <button type="button" onClick={()=>setEditing(editing===follow.id?null:follow.id)}
-                className="rounded-lg border border-border px-3 py-2 text-sm">Notification preferences</button>
+                className="min-h-11 rounded-lg border border-border px-3 py-2 text-sm">Notification preferences</button>
               <button type="button" disabled={Boolean(busy)} onClick={()=>unfollow(follow)}
-                className="rounded-lg border border-border px-3 py-2 text-sm text-destructive disabled:opacity-50">Unfollow</button>
+                className="min-h-11 rounded-lg border border-border px-3 py-2 text-sm text-destructive disabled:opacity-50">Unfollow</button>
             </div>
             {editing===follow.id&&<fieldset className="grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-2">
               <legend className="font-semibold">Notifications for this campaign</legend>

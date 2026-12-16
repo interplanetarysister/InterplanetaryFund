@@ -359,7 +359,7 @@ export default function StoryAgent({ initialCampaignId=null }) {
                 disabled={
                   busy || item.can_resume === false || eligible === false
                 }
-                className="my-1 block rounded-lg border px-3 py-2"
+                className="my-1 block min-h-11 rounded-lg border px-3 py-2"
                 onClick={() => {
                   const restored = {
                     details: item.task.details,
@@ -382,7 +382,7 @@ export default function StoryAgent({ initialCampaignId=null }) {
               </button>
               <button
                 disabled={busy}
-                className="rounded-lg border px-3 py-2"
+                className="min-h-11 rounded-lg border px-3 py-2"
                 onClick={async () => {
                   if (busy) return;
                   setBusy(true);

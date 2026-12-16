@@ -37,7 +37,7 @@ export default function HelpArticle() {
 
   usePageMeta(article ? articleMeta({ title: article.question, summary: article.description, path: `/help/${article.slug}` }) : null);
   return <main className="max-w-3xl mx-auto px-4 sm:px-8 py-10 min-w-0 text-foreground">
-    <Link to="/help" className="font-semibold text-cyan-700 underline">Back to Help Center</Link>
+    <Link to="/help" className="inline-flex min-h-11 items-center font-semibold text-cyan-700 underline">Back to Help Center</Link>
     {article ? <article className="mt-8">
       <p className="text-sm font-semibold text-cyan-700">{article.category}</p>
       <h1 className="font-display text-3xl sm:text-4xl mt-2 break-words">{article.question}</h1>
@@ -54,14 +54,14 @@ export default function HelpArticle() {
             <h2 className="font-display text-xl">Related articles</h2>
             <ul className="mt-3 space-y-2">
               {related.map((relatedArticle) => <li key={relatedArticle.slug}>
-                <Link to={`/help/${relatedArticle.slug}`} className="font-semibold text-cyan-700 underline">{relatedArticle.question}</Link>
+                <Link to={`/help/${relatedArticle.slug}`} className="inline-flex min-h-11 items-center font-semibold text-cyan-700 underline">{relatedArticle.question}</Link>
               </li>)}
             </ul>
           </nav>}
         </>;
       })()}
       <CollapsibleSection title="Still need help?" accent="amber" className="mt-8">
-        <Link to="/support" className="inline-block mt-3 font-semibold text-cyan-700 underline">
+        <Link to="/support" className="mt-3 inline-flex min-h-11 items-center font-semibold text-cyan-700 underline">
           Open a support request
         </Link>
         <p className="mt-2 text-xs text-muted-foreground">Support requests require you to sign in. Never include passwords, payment cards, or verification codes.</p>
@@ -69,7 +69,7 @@ export default function HelpArticle() {
     </article> : <section className="mt-8" role="status">
       <h1 className="font-display text-3xl">Help article unavailable</h1>
       <p className="mt-4">This article is not in the current Help Center.</p>
-      <Link to="/help" className="inline-block mt-4 text-cyan-700 underline">Browse current help topics</Link>
+      <Link to="/help" className="mt-4 inline-flex min-h-11 items-center text-cyan-700 underline">Browse current help topics</Link>
     </section>}
   </main>;
 }

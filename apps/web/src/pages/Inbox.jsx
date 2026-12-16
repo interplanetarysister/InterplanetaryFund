@@ -199,7 +199,7 @@ export default function Inbox() {
             <h2 className="font-semibold">Business email inbox</h2>
             <p className="text-xs text-muted-foreground">Received @interplanetaryfund.com mail · restricted to approved administrators</p>
           </div>
-          <button type="button" className="min-h-10 rounded-xl border border-border px-3 text-sm"
+          <button type="button" className="min-h-11 rounded-xl border border-border px-3 text-sm"
             onClick={loadBusinessMail} disabled={businessMailStatus === "loading"}>
             Refresh mail
           </button>
@@ -216,7 +216,7 @@ export default function Inbox() {
                 <p className="text-xs text-muted-foreground">{message.received_at ? new Date(message.received_at).toLocaleString() : "Date unavailable"}</p>
               </div>
               <button type="button" disabled={Boolean(businessMailBusy)}
-                className="min-h-9 rounded-lg border border-border px-3 text-xs"
+                className="min-h-11 rounded-lg border border-border px-3 text-xs"
                 onClick={() => setBusinessMailRead(message.id, !message.is_read)}>
                 {message.is_read ? "Mark unread" : "Mark read"}
               </button>
@@ -231,7 +231,7 @@ export default function Inbox() {
             <h2 className="font-semibold">Your @interplanetaryfund.com mailbox</h2>
             <p className="text-xs text-muted-foreground">Included with Unlimited, or +$1/month with Premium. Read and reply here.</p>
           </div>
-          <button type="button" className="min-h-10 rounded-xl border border-border px-3 text-sm"
+          <button type="button" className="min-h-11 rounded-xl border border-border px-3 text-sm"
             onClick={loadMemberMailbox} disabled={memberMailStatus === "loading"}>Refresh mailbox</button>
         </div>
         {memberMailError && <p role="alert" className="text-sm text-red-700">{memberMailError}</p>}
@@ -250,9 +250,9 @@ export default function Inbox() {
                   <p className="text-xs text-muted-foreground">{message.received_at ? new Date(message.received_at).toLocaleString() : "Date unavailable"}{message.is_read ? "" : " · unread"}</p>
                 </div>
                 <div className="flex gap-2">
-                  <button type="button" className="min-h-9 rounded-lg border border-border px-3 text-xs"
+                  <button type="button" className="min-h-11 rounded-lg border border-border px-3 text-xs"
                     onClick={() => toggleMemberMailRead(message)}>{message.is_read ? "Mark unread" : "Mark read"}</button>
-                  <button type="button" className="min-h-9 rounded-lg border border-border px-3 text-xs"
+                  <button type="button" className="min-h-11 rounded-lg border border-border px-3 text-xs"
                     onClick={() => setCompose({ to: message.sender_address || "", subject: "", body: "", inReplyTo: message.id })}>Reply</button>
                 </div>
               </div>
@@ -292,7 +292,7 @@ export default function Inbox() {
         {["open", "done", "all"].map(value => (
           <button key={value} type="button" onClick={() => setTab(value)}
             aria-pressed={tab === value}
-            className={`min-h-10 rounded-full border px-4 text-sm font-medium capitalize ${tab === value ? "border-cyan-700 bg-cyan-700 text-white" : "border-border bg-card hover:bg-muted"}`}>
+            className={`min-h-11 rounded-full border px-4 text-sm font-medium capitalize ${tab === value ? "border-cyan-700 bg-cyan-700 text-white" : "border-border bg-card hover:bg-muted"}`}>
             {value}
           </button>
         ))}
@@ -300,21 +300,21 @@ export default function Inbox() {
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input value={search} onChange={event => setSearch(event.target.value)}
             placeholder="Search mail…" aria-label="Search mail"
-            className="min-h-10 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm" />
+            className="min-h-11 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm" />
         </label>
         <select value={platform} onChange={event => setPlatform(event.target.value)}
           aria-label="Filter by platform"
-          className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm">
+          className="min-h-11 rounded-xl border border-border bg-background px-3 text-sm">
           <option value="all">All platforms</option>
           {platforms.map(name => <option key={name} value={name}>{name}</option>)}
         </select>
         <select value={campaignFilter} onChange={event => setCampaignFilter(event.target.value)} aria-label="Filter by campaign"
-          className="min-h-10 max-w-48 rounded-xl border border-border bg-background px-3 text-sm">
+          className="min-h-11 max-w-48 rounded-xl border border-border bg-background px-3 text-sm">
           <option value="all">All campaigns</option>
           {campaigns.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
         </select>
         <button type="button" onClick={load} disabled={loading}
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm hover:bg-muted disabled:opacity-50">
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm hover:bg-muted disabled:opacity-50">
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
         </button>
       </section>
@@ -348,12 +348,12 @@ export default function Inbox() {
                     <h2 className="mt-2 break-words font-semibold">{item.author || item.campaign_title || "IFund notification"}</h2>
                     <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{item.content}</p>
                     <p className="mt-3 text-xs text-muted-foreground">{item.date ? new Date(item.date).toLocaleString() : "Date unavailable"}</p>
-                    {local && <Link to={local} className="mt-2 inline-block text-sm font-medium text-cyan-800 underline">View in IFund</Link>}
+                    {local && <Link to={local} className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-cyan-800 underline">View in IFund</Link>}
                     {!local && item.link && <p className="mt-2 text-xs text-muted-foreground">External links are not opened from imported inbox records.</p>}
                   </div>
                   {item.status === "open" ? (
                     <button type="button" onClick={() => markDone(item)} disabled={Boolean(busy)}
-                      className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-border px-3 text-sm hover:bg-muted disabled:opacity-50">
+                      className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-border px-3 text-sm hover:bg-muted disabled:opacity-50">
                       {busy === item.key ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
                       Done
                     </button>

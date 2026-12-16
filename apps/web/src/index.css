@@ -258,7 +258,18 @@
   .dark [class~="text-red-800"],
   .dark [class~="text-red-700"] { color: #fca5a5 !important; -webkit-text-fill-color: #fca5a5 !important; }
   .dark [class~="text-emerald-900"],
-  .dark [class~="text-emerald-800"] { color: #a7f3d0 !important; -webkit-text-fill-color: #a7f3d0 !important; }
+  .dark [class~="text-emerald-800"],
+  .dark [class~="text-emerald-700"] { color: #a7f3d0 !important; -webkit-text-fill-color: #a7f3d0 !important; }
+  /* Audit 2026-12-16: cyan-700 (3.77:1) and blue-700/800 (3.01/2.31:1)
+     on the dark background failed WCAG AA for normal text and were not
+     covered by the remaps above (HelpArticle/Blog/Publication links). */
+  .dark [class~="text-cyan-700"] { color: #a5f3fc !important; -webkit-text-fill-color: #a5f3fc !important; }
+  .dark [class~="text-blue-900"],
+  .dark [class~="text-blue-800"],
+  .dark [class~="text-blue-700"] { color: #bfdbfe !important; -webkit-text-fill-color: #bfdbfe !important; }
+  /* Light theme: cyan-600/emerald-600 text is 3.68/3.77:1 on white. */
+  html:not(.dark) [class~="text-cyan-600"] { color: #0e7490 !important; -webkit-text-fill-color: #0e7490 !important; }
+  html:not(.dark) [class~="text-emerald-600"] { color: #047857 !important; -webkit-text-fill-color: #047857 !important; }
 
   .dark [class~="bg-stone-200"],
   .dark [class~="bg-slate-200"],

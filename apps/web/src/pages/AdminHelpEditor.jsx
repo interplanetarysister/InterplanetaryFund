@@ -109,9 +109,9 @@ export default function AdminHelpEditor() {
       <h2 className="text-3xl font-bold">Help Center editor</h2>
       <p className="text-sm text-muted-foreground">Edit the answers for existing public help topics. Drafts stay private until you publish. Website Studio records each authorized revision and enforces super-admin access.</p>
       <div className="flex flex-wrap gap-4 text-sm">
-        <Link to="/help" className="text-primary underline">Public Help Center</Link>
-        <Link to="/admin/studio" className="text-primary underline">Website Studio and version history</Link>
-        <Link to="/support" className="text-primary underline">Support cases</Link>
+        <Link to="/help" className="inline-flex min-h-11 items-center text-primary underline">Public Help Center</Link>
+        <Link to="/admin/studio" className="inline-flex min-h-11 items-center text-primary underline">Website Studio and version history</Link>
+        <Link to="/support" className="inline-flex min-h-11 items-center text-primary underline">Support cases</Link>
       </div>
     </header>
     {phase === "loading" && <p role="status">Loading protected Help Center articles…</p>}

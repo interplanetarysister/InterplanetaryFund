@@ -15,7 +15,7 @@ export default function PageNotFound() {
     <main id="main-content" tabIndex={-1} className="ifund-public ifund-auth min-h-dvh flex items-center justify-center px-5 py-12 text-white">
       <CosmicEventBackground event="starfield" />
       <div className="w-full max-w-xl">
-        <Link to="/" className="inline-flex items-center rounded-xl py-2" aria-label="Return to Interplanetary Fund">
+        <Link to="/" className="inline-flex min-h-11 items-center rounded-xl py-2" aria-label="Return to Interplanetary Fund">
           <BrandLogo size="sm" nameClassName="text-slate-100" />
         </Link>
         <section className="ifund-auth-card mt-7 rounded-3xl p-7 sm:p-10">
@@ -37,7 +37,7 @@ export default function PageNotFound() {
             </Link>
           </div>
         </section>
-        <Link to="/help" className="mt-5 inline-flex items-center gap-2 text-sm text-slate-300 hover:text-white">
+        <Link to="/help" className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm text-slate-300 hover:text-white">
           <LifeBuoy className="h-4 w-4" /> Help Center <ArrowUpRight className="h-4 w-4" />
         </Link>
       </div>
