@@ -282,10 +282,10 @@ export async function routeExecutiveRequest(request, env = {}, fetcher = fetch, 
       { subject: "ifund", predicate: "legal_status", value: "Washington-registered sole-proprietor trade name", truth_class: TRUTH_CLASSES.VERIFIED_FACT, source_uri: "internal:terms_of_service", confidentiality: "public" },
       { subject: "ifund", predicate: "business_model", value: "Partner-first fundraising platform operating alongside authorized hosts", truth_class: TRUTH_CLASSES.VERIFIED_FACT, source_uri: "internal:business_charter", confidentiality: "public" },
       { subject: "ifund", predicate: "capital_objective", value: "$450,000 across balanced equity, grant, and sponsorship mix", truth_class: TRUTH_CLASSES.APPROVED_PLAN, source_uri: "internal:master_directive", confidentiality: "confidential" },
-      { subject: "ifund", predicate: "payment_processing", value: "Isolated preview migration build; live donation transactions not yet active", truth_class: TRUTH_CLASSES.VERIFIED_FACT, source_uri: "internal:payments_architecture", confidentiality: "public" },
-      { subject: "ifund", predicate: "subscription_price", value: "Basic subscription at $4.99/mo with optional $1.00/mo campaign email add-on", truth_class: TRUTH_CLASSES.VERIFIED_FACT, source_uri: "internal:subscription_policy", confidentiality: "public" }
+      { subject: "ifund", predicate: "payment_processing", value: "Live donations are active on interplanetaryfund.com", truth_class: TRUTH_CLASSES.VERIFIED_FACT, source_uri: "internal:payments_architecture", confidentiality: "public" },
+      { subject: "ifund", predicate: "subscription_price", value: "Free $0; Premium $4.99/mo ($49.99/yr, 14-day card-saved trial for new users); Unlimited $9.99/mo ($99.99/yr); optional $1.00/mo campaign email add-on on Premium", truth_class: TRUTH_CLASSES.VERIFIED_FACT, source_uri: "internal:subscription_policy", confidentiality: "public" }
     ];
-    return jsonResponse(sample({ ok: true, facts }));
+    return jsonResponse({ ok: true, facts });
   }
 
   // 7. Virtual Data Room (The 7 Institutional Folders)
