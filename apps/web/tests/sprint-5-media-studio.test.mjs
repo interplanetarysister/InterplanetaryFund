@@ -22,13 +22,14 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path) => readFileSync(resolve(root, path), "utf8");
 
 // Sprint 5 (2026-11-25): unified Media Studio (40-page list, page 23).
-// Generator / Editor / Audio / Library / Publish at /media-studio;
+// Generator / Editor / Audio Editor / Library / Publish at /media-studio
+// (Audio tab relabelled Audio Editor 2026-12-17; id stays "audio");
 // /ai-images stays as a compatibility redirect to ?tab=generator.
 
 test("studio tabs are exactly the five approved tabs, in order, deep-linked by ?tab=", () => {
   assert.deepEqual(
     MEDIA_STUDIO_TABS.map((tab) => tab.label),
-    ["Generator", "Editor", "Audio", "Library", "Publish"],
+    ["Generator", "Editor", "Audio Editor", "Library", "Publish"],
   );
   assert.equal(new Set(MEDIA_STUDIO_TABS.map((tab) => tab.id)).size, 5);
   assert.equal(tabFromParam("editor"), "editor");

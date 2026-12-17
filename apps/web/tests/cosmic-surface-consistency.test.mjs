@@ -47,7 +47,11 @@ test("night-sky cards: campaign, discovery, dashboard and home cards carry ifund
   // Events module inner tiles lost their light backgrounds so their text
   // stays readable on the navy night card in light mode.
   assert.doesNotMatch(events, /bg-background|bg-muted\/40/);
-  assert.match(home, /ifund-night-card rounded-2xl border border-border bg-card p-6/);
+  // Home step cards extracted to StepLinkCard in StageKit (2026-12-17);
+  // night-card surface contract follows the component.
+  assert.match(home, /<StepLinkCard /);
+  const stageKit = read("../src/components/ui/StageKit.jsx");
+  assert.match(stageKit, /ifund-night-card group block rounded-2xl border border-border bg-card p-6/);
   // CampaignTemplates header and sections are night cards too.
   assert.match(templates, /ifund-night-card ifund-cosmic-panel relative overflow-hidden rounded-3xl/);
   // Forms, dialogs and checkout are NOT night cards: no night class on

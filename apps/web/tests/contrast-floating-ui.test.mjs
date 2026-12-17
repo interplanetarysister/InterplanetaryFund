@@ -11,6 +11,7 @@ const backToTop = read('../src/components/BackToTop.jsx');
 const campaignDetail = read('../src/pages/CampaignDetail.jsx');
 const layout = read('../src/components/Layout.jsx');
 const home = read('../src/pages/Home.jsx');
+const stageKit = read('../src/components/ui/StageKit.jsx');
 const indexCss = read('../src/index.css');
 const studioCss = read('../src/styles-ifund-studio.css');
 const navStageCss = read('../src/styles/nav-stage.css');
@@ -160,7 +161,11 @@ test('Home "How IFund helps" fix from PR #387 is still intact', () => {
   const sectionEnd = home.indexOf('<LegalFooter', sectionStart);
   const belowHero = home.slice(sectionStart, sectionEnd);
   assert.notEqual(sectionStart, -1, 'the section still exists');
-  assert.match(belowHero, /border-border bg-card/, 'cards still use the card/border tokens');
-  assert.match(belowHero, /text-foreground/, 'headings still use the foreground token');
+  // Cards were extracted into StepLinkCard (2026-12-17 interactive steps);
+  // the token contract now lives in StageKit, Home must use that component.
+  assert.match(belowHero, /<StepLinkCard /, 'section renders StepLinkCard step cards');
+  assert.match(stageKit, /ifund-night-card group block rounded-2xl border border-border bg-card p-6/, 'cards still use the card/border tokens');
+  assert.match(stageKit, /text-lg font-semibold text-foreground/, 'headings still use the foreground token');
   assert.doesNotMatch(belowHero, /text-slate-300/, 'no hardcoded dark body text below the hero');
+  assert.doesNotMatch(stageKit, /text-slate-300/, 'step card has no hardcoded dark body text');
 });
