@@ -7,7 +7,7 @@
 export const MEDIA_STUDIO_TABS = Object.freeze([
   { id: "generator", label: "Generator" },
   { id: "editor", label: "Editor" },
-  { id: "audio", label: "Audio" },
+  { id: "audio", label: "Audio Editor" },
   { id: "library", label: "Library" },
   { id: "publish", label: "Publish" },
 ]);

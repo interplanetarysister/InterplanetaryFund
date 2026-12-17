@@ -12,6 +12,7 @@ import { useAuthSession } from "@/hooks/useAuthSession";
 import SupportTickets from "./SupportTickets";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import { useEnumParam, useSearchParamInput } from "@/hooks/useUrlState";
+import SearchableSelect from "@/components/ui/SearchableSelect";
 
 const CATEGORY_ICONS = { Rocket, Megaphone, HeartHandshake, Link2, Wallet, ShieldCheck, CreditCard, Bot, Users };
 
@@ -121,6 +122,9 @@ export default function Help() {
           {category && <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-cyan-700 dark:text-cyan-300 underline underline-offset-4"
             onClick={() => updateFilter("category", "")}>Show all topics</button>}
         </div>
+        <SearchableSelect label="Topic — type to find an answer area" value={category}
+          options={[{ value: "", label: "All topics" }, ...HELP_CATEGORIES.map((item) => ({ value: item.name, label: item.name, hint: item.description }))]}
+          onChange={(value) => updateFilter("category", value)} className="mb-4 max-w-md" />
         <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-3">
           {HELP_CATEGORIES.map((item) => {
             const Icon = CATEGORY_ICONS[item.icon] || BookOpen;
