@@ -7,7 +7,7 @@ import { safeNoticeDestination } from "@/lib/notifications";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { moderationQueue } from "@/lib/socialCommunity";
-import { readMemberMailAccess, loadMemberMail, setMemberMailRead, composeMemberMail } from "@/lib/memberMail.mjs";
+import { readMemberMailAccess, loadMemberMail, setMemberMailRead, composeMemberMail, cancelMemberMail } from "@/lib/memberMail.mjs";
 
 function localDestination(value) {
   const safe = safeNoticeDestination(value);
@@ -253,7 +253,7 @@ export default function Inbox() {
                   <button type="button" className="min-h-11 rounded-lg border border-border px-3 text-xs"
                     onClick={() => toggleMemberMailRead(message)}>{message.is_read ? "Mark unread" : "Mark read"}</button>
                   <button type="button" className="min-h-11 rounded-lg border border-border px-3 text-xs"
-                    onClick={() => setCompose({ to: message.sender_address || "", subject: "", body: "", inReplyTo: message.id })}>Reply</button>
+                    onClick={() => setCompose({ to: message.sender_address || "", subject: "Re: your message", body: "", inReplyTo: message.id })}>Reply</button>
                 </div>
               </div>
               <p className="whitespace-pre-wrap break-words text-sm">{message.content || "(No text body)"}</p>
@@ -265,6 +265,8 @@ export default function Inbox() {
               <p key={message.id} className="break-words rounded-xl border border-border bg-background p-3 text-sm">
                 To {message.to_address} — {message.subject || "(No subject)"} · <span className="capitalize">{message.status}</span>
                 {message.status === "queued" && <span className="text-muted-foreground"> (not sent yet — outbound mail is being verified)</span>}
+                {message.status === "queued" && <button type="button" className="ml-2 min-h-11 rounded-lg border border-border px-3 text-xs"
+                  onClick={async () => { try { await cancelMemberMail(authClient(), message.id); await loadMemberMailbox(); } catch (e) { setMemberMailError(e.message); } }}>Cancel queued</button>}
               </p>
             ))}
           </div>}
