@@ -57,7 +57,7 @@ const JSON_TYPE = /^application\/json(?:\s*;|\s*$)/i;
 const GRAPH_API = 'https://graph.facebook.com/v26.0';
 const MAX_TEXT_LENGTH = 2000;
 const MAX_LINK_LENGTH = 2000;
-const DRAFT_AGENTS = Object.freeze(['story', 'echo', 'polaris', 'nexus', 'orbit']);
+const DRAFT_AGENTS = Object.freeze(['story', 'echo', 'polaris', 'nexus', 'orbit', 'forge', 'pulse', 'link', 'discover', 'reach']);
 
 function publishEnabled(env) {
   return env.IFUND_PUBLISH_ENABLED === 'enabled';

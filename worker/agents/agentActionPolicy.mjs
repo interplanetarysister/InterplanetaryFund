@@ -6,11 +6,16 @@ const SCOPED=new Set(["save_owner_draft","update_owner_task","schedule_owner_rem
   // campaigns/content/profile when asked, owner-scoped and audited.
   "create_owner_campaign","update_owner_campaign","publish_owner_campaign",
   "pause_owner_campaign","delete_owner_draft_campaign","create_owner_social_post",
-  "update_owner_profile"]);
+  "update_owner_profile",
+  // 2026-12-17 write-capability parity: no agent is read-only; these are
+  // owner-scoped private writes (drafts/tasks/review queue), checkpoints
+  // for money/external publish/submission remain separate.
+  "save_budget_draft","save_media_brief","save_application_draft",
+  "create_owner_task","queue_external_publish_review"]);
 const EXTERNAL=new Set(["publish_connected_social","send_approved_message","apply_authorized_opportunity"]);
 const CONTROLLED=new Set(["deploy_preview","deploy_production"]);
 const PROHIBITED=new Set(["withdraw_funds","issue_refund","change_billing","delete_private_documents","change_roles","alter_consent","deploy_database","run_live_payment"]);
-export const AUTONOMY_POLICY_VERSION="2026-12-13-v2";
+export const AUTONOMY_POLICY_VERSION="2026-12-17-v3";
 export function assessAgentAction(action,proof={}){
  const deny=reason=>Object.freeze({allowed:false,decision:"deny",reason,version:AUTONOMY_POLICY_VERSION});
  const allow=(decision,reason)=>Object.freeze({allowed:true,decision,reason,version:AUTONOMY_POLICY_VERSION});

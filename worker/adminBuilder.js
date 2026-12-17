@@ -53,13 +53,41 @@ export function validateBuilderChat(body) {
   return { message, requestId: body.request_id };
 }
 
+export const BUILDER_ACTION_TYPES = Object.freeze(
+  ['code_change', 'bug_fix', 'feature', 'audit', 'deploy_request', 'content', 'other']);
+export const BUILDER_PRIORITIES = Object.freeze(['low', 'normal', 'high', 'urgent']);
+
 export function validateBuilderTask(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body) ||
-      Object.keys(body).some((k) => !['task', 'request_id'].includes(k)))
+      Object.keys(body).some((k) =>
+        !['task', 'request_id', 'action_type', 'priority'].includes(k)))
     return null;
   const task = cleanText(body.task, 2000);
-  if (!task || !UUID.test(body.request_id || '')) return null;
-  return { task, requestId: body.request_id };
+  const actionType = body.action_type === undefined ? 'other' : body.action_type;
+  const priority = body.priority === undefined ? 'normal' : body.priority;
+  if (!task || !UUID.test(body.request_id || '') ||
+      !BUILDER_ACTION_TYPES.includes(actionType) ||
+      !BUILDER_PRIORITIES.includes(priority)) return null;
+  return { task, requestId: body.request_id, actionType, priority };
+}
+
+export const BUILDER_TRANSITIONS = Object.freeze({
+  claim: Object.freeze({ from: ['queued'], to: 'in_progress', phase: 'claimed' }),
+  complete: Object.freeze({ from: ['queued', 'in_progress'], to: 'completed', phase: 'completed' }),
+  fail: Object.freeze({ from: ['queued', 'in_progress'], to: 'failed', phase: 'failed' }),
+});
+
+export function validateBuilderTransition(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body) ||
+      Object.keys(body).some((k) =>
+        !['task_id', 'transition', 'note', 'request_id'].includes(k)))
+    return null;
+  if (!UUID.test(body.task_id || '') || !UUID.test(body.request_id || '') ||
+      !Object.hasOwn(BUILDER_TRANSITIONS, body.transition || '')) return null;
+  const note = body.note === undefined ? null : cleanText(body.note, 500);
+  if (body.note !== undefined && !note) return null;
+  return { taskId: body.task_id, transition: body.transition,
+    note, requestId: body.request_id };
 }
 
 /** Drop sentences claiming an action this advisory surface cannot take. */
@@ -71,7 +99,9 @@ export function guardBuilderAnswer(raw) {
     block.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean)
       .filter((s) => !claim.test(s)).join(' ')).filter(Boolean).join('\n\n');
   const bounded = limitParagraphs(
-    redactTeamCredentials(kept || text.trim()), { maxChars: 1600 });
+    redactTeamCredentials(kept ||
+      'I have not implemented, merged, or deployed anything from chat. Queue the task and it will be recorded for handoff.'),
+    { maxChars: 1600 });
   return bounded.trim() ? bounded : null;
 }
 
@@ -124,6 +154,8 @@ function shapeTask(row) {
     summary: typeof row.error_summary === 'string'
       ? redactTeamCredentials(row.error_summary).slice(0, 300) : null,
     builder_task_id: row.builder_task_id || null,
+    action_type: /^\[([a-z_]+)\/([a-z]+)\]/.exec(row.repair_plan || '')?.[1] || null,
+    priority: /^\[([a-z_]+)\/([a-z]+)\]/.exec(row.repair_plan || '')?.[2] || null,
     builder_execution_state: row.builder_execution_state || null,
     created_at: row.created_at || null,
     updated_at: row.updated_at || null,
@@ -212,7 +244,8 @@ export async function routeAdminBuilder(request, env, fetcher = fetch, deps = {}
   const isStatus = pathname === '/api/admin/builder/status';
   const isChat = pathname === '/api/admin/builder/chat';
   const isTasks = pathname === '/api/admin/builder/tasks';
-  if (!isStatus && !isChat && !isTasks)
+  const isTransition = pathname === '/api/admin/builder/tasks/transition';
+  if (!isStatus && !isChat && !isTasks && !isTransition)
     return response(404, { error: 'Not found.' });
 
   const gate = await requireSuperAdmin(request, env, fetcher);
@@ -224,20 +257,27 @@ export async function routeAdminBuilder(request, env, fetcher = fetch, deps = {}
     if (isStatus) {
       if (request.method !== 'GET')
         return response(405, { error: 'Method not allowed.' });
-      const [incidents, snapshot] = await Promise.all([
+      const [incidents, snapshot, taskRows] = await Promise.all([
         recentIncidents(env, fetcher),
         operationalSnapshot(env, fetcher, admin),
+        serviceRequest(env, fetcher,
+          'ifund_platform_incident?select=' + TASK_SELECT +
+          '&source=eq.admin_builder_intake&order=updated_at.desc&limit=20'),
       ]);
-      if (incidents === null)
+      if (incidents === null || !Array.isArray(taskRows))
         return response(503, { error: 'Builder status unavailable.' });
-      const tasks = incidents.filter((row) =>
-        row.source === 'admin_builder_intake' || row.builder_task_id);
+      const tasks = taskRows.map(shapeTask).filter(Boolean);
       return response(200, {
         agent: BUILDER_AGENT_ID,
         agent_name: BUILDER_AGENT_NAME,
         live: modelAvailable,
         chat: modelAvailable ? 'live' : 'unavailable',
         queue: 'live',
+        write_capabilities: {
+          queue_typed_task: true, claim_task: true,
+          complete_task: true, fail_task: true,
+          action_types: BUILDER_ACTION_TYPES, priorities: BUILDER_PRIORITIES,
+        },
         counts: snapshot ? {
           unresolved_platform_incidents:
             snapshot.unresolved_platform_incidents ?? null,
@@ -298,8 +338,10 @@ export async function routeAdminBuilder(request, env, fetcher = fetch, deps = {}
         action: 'admin_builder_chat_intake',
         admin,
         resource: 'admin_builder_agent',
-        detail: input.message,
+        detail: input.message + ' request:' + input.requestId,
       });
+      if (!auditId)
+        return response(503, { error: 'Admin Builder audit unavailable; answer withheld.' });
       return response(200, {
         agent: BUILDER_AGENT_ID,
         agent_name: BUILDER_AGENT_NAME,
@@ -307,6 +349,47 @@ export async function routeAdminBuilder(request, env, fetcher = fetch, deps = {}
         request_id: input.requestId,
         audit_id: auditId,
         actions_performed: false,
+      });
+    }
+
+    if (isTransition) {
+      // Consumer path: the executing system (super-admin authorized)
+      // claims/completes/fails a queued task. Conditional update on the
+      // current execution state makes concurrent transitions safe;
+      // audit is written first and fail-closed.
+      const input = validateBuilderTransition(await readJsonBody(request, 8192));
+      if (!input)
+        return response(422, { error: 'Choose a task and a valid transition.' });
+      const spec = BUILDER_TRANSITIONS[input.transition];
+      const auditId = await auditAdminAction(env, fetcher, {
+        action: 'admin_builder_task_' + input.transition,
+        admin,
+        resource: 'ifund_platform_incident:' + input.taskId,
+        detail: (input.note || input.transition) + ' request:' + input.requestId,
+      });
+      if (!auditId)
+        return response(503, { error: 'Builder audit unavailable; transition not applied.' });
+      const rows = await serviceRequest(env, fetcher,
+        'ifund_platform_incident?select=' + TASK_SELECT +
+        '&id=eq.' + encodeURIComponent(input.taskId) +
+        '&source=eq.admin_builder_intake' +
+        '&builder_execution_state=in.(' + spec.from.join(',') + ')', {
+          method: 'PATCH',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify({
+            builder_execution_state: spec.to,
+            builder_provider_phase: spec.phase,
+            builder_last_checked_at: new Date().toISOString(),
+          }),
+        });
+      if (!Array.isArray(rows) || rows.length !== 1)
+        return response(409, {
+          error: 'Task is not in a state that allows this transition.',
+          audit_id: auditId });
+      return response(200, {
+        transitioned: true, transition: input.transition,
+        task: shapeTask(rows[0]), audit_id: auditId,
+        actions_performed: true,
       });
     }
 
@@ -321,12 +404,27 @@ export async function routeAdminBuilder(request, env, fetcher = fetch, deps = {}
       'ifund_platform_incident?select=' + TASK_SELECT +
       '&builder_request_ref=eq.' + encodeURIComponent(input.requestId) +
       '&source=eq.admin_builder_intake&limit=1');
+    if (existing === null)
+      return response(503, { error: 'Builder queue unavailable; task not queued.' });
     if (Array.isArray(existing) && existing.length === 1) {
+      const prior = shapeTask(existing[0]);
       return response(200, {
-        queued: true, duplicate: true, task: shapeTask(existing[0]),
+        queued: ['queued', 'in_progress'].includes(prior.builder_execution_state),
+        duplicate: true, task: prior,
         actions_performed: false,
       });
     }
+    // Audit first, fail-closed: no unaudited builder write.
+    const incidentId = crypto.randomUUID();
+    const builderTaskId = crypto.randomUUID();
+    const auditId = await auditAdminAction(env, fetcher, {
+      action: 'admin_builder_task_queued',
+      admin,
+      resource: 'ifund_platform_incident:' + incidentId,
+      detail: '[' + input.actionType + '/' + input.priority + '] ' + input.task,
+    });
+    if (!auditId)
+      return response(503, { error: 'Builder audit unavailable; task not queued.' });
     const now = new Date().toISOString();
     const taskText = redactTeamCredentials(input.task);
     const rows = await serviceRequest(env, fetcher,
@@ -334,12 +432,12 @@ export async function routeAdminBuilder(request, env, fetcher = fetch, deps = {}
         method: 'POST',
         headers: { Prefer: 'return=representation' },
         body: JSON.stringify({
-          id: crypto.randomUUID(),
+          id: incidentId,
           fingerprint: 'admin_builder:' + input.requestId,
           source: 'admin_builder_intake',
           error_kind: 'builder_task',
           error_summary: taskText.slice(0, 300),
-          repair_plan: taskText,
+          repair_plan: '[' + input.actionType + '/' + input.priority + '] ' + taskText,
           status: 'approved_queued',
           approval_note:
             'Queued by the verified super administrator via the Admin ' +
@@ -347,7 +445,7 @@ export async function routeAdminBuilder(request, env, fetcher = fetch, deps = {}
             'deploy, or release.',
           approved_by_user_id: admin.uid,
           approved_at: now,
-          builder_task_id: crypto.randomUUID(),
+          builder_task_id: builderTaskId,
           builder_execution_state: 'queued',
           builder_request_ref: input.requestId,
           builder_provider_phase: 'awaiting_handoff',
@@ -357,15 +455,26 @@ export async function routeAdminBuilder(request, env, fetcher = fetch, deps = {}
           source_system: 'interplanetaryfund',
         }),
       });
-    if (!Array.isArray(rows) || rows.length !== 1)
-      return response(503, { error: 'Builder task could not be queued.' });
+    if (!Array.isArray(rows) || rows.length !== 1) {
+      // Idempotency race: a concurrent retry may have won the insert.
+      const winner = await serviceRequest(env, fetcher,
+        'ifund_platform_incident?select=' + TASK_SELECT +
+        '&builder_request_ref=eq.' + encodeURIComponent(input.requestId) +
+        '&source=eq.admin_builder_intake&limit=1');
+      if (Array.isArray(winner) && winner.length === 1)
+        return response(200, {
+          queued: ['queued', 'in_progress'].includes(winner[0].builder_execution_state),
+          duplicate: true, task: shapeTask(winner[0]),
+          audit_id: auditId, actions_performed: false,
+        });
+      return response(503, { error: 'Builder task could not be queued.', audit_id: auditId });
+    }
+    if (rows[0].source !== 'admin_builder_intake' ||
+        rows[0].builder_execution_state !== 'queued' ||
+        rows[0].builder_request_ref !== input.requestId ||
+        rows[0].builder_task_id !== builderTaskId)
+      return response(503, { error: 'Builder task receipt could not be verified.', audit_id: auditId });
     const task = shapeTask(rows[0]);
-    const auditId = await auditAdminAction(env, fetcher, {
-      action: 'admin_builder_task_queued',
-      admin,
-      resource: 'ifund_platform_incident:' + task.id,
-      detail: input.task,
-    });
     return response(201, {
       queued: true,
       duplicate: false,
