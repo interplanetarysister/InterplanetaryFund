@@ -12,6 +12,7 @@ async function invoke(env, jwt, name, payload, fetcher = fetch) {
       "Accept": "application/json",
     },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) throw new Error("Your AI allowance could not be verified.");
   return response.json();
@@ -77,6 +78,7 @@ export async function completeTrialContentForOwner(env,ownerId,receipt,fetcher=f
       "Accept":"application/json",
     },
     body:JSON.stringify({p_owner_id:ownerId,p_request_id:receipt.requestId,p_kind:receipt.kind}),
+    signal:AbortSignal.timeout(15000),
   });
   if(!response.ok) throw new Error("Your AI allowance could not be verified.");
   return response.json();

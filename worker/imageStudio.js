@@ -4,6 +4,7 @@ import { verifyOwnerAIConsent } from './aiConsent.js';
 import { reserveTrialContent, completeTrialContent, releaseTrialContent } from './trialAiContent.js';
 import { readJsonBody, BodyError } from './bodyLimit.js';
 import { verifyImageLettering, MAX_IMAGE_GENERATIONS } from './imageTextCheck.js';
+import { bounded } from './agents/workerMeta.js';
 
 export const IMAGE_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 export const IMAGE_STYLES = Object.freeze({
@@ -46,11 +47,12 @@ export async function consumeImageQuota(env, account, fetcher = fetch) {
       'Content-Type': 'application/json',
     },
     body: '{}',
+    signal: AbortSignal.timeout(10000),
   });
-  if (!quota.ok) return { status: 503, error: 'The verified artwork quota could not be checked.' };
+  if (!quota.ok) return { status: 503, error: 'The verified artwork quota could not be checked.', code: 'quota_unavailable' };
   const allowed = await quota.json();
   if (allowed !== true)
-    return { status: 429, error: 'Image access requires an active verified trial or subscription, and shared provider capacity may be temporarily exhausted. Try again later or check your membership.' };
+    return { status: 429, code: 'image_quota_limited', retryAfter: 60, error: 'Image access requires an active verified trial or subscription, and shared provider capacity may be temporarily exhausted. Try again later or check your membership.' };
   return null;
 }
 
@@ -95,11 +97,11 @@ export async function routeImageStudio(request, env, fetcher = fetch, principal 
   if (new URL(request.url).pathname !== '/api/ai/images/generate')
     return response(404, { error: 'Not found.' });
   if (request.method !== 'POST')
-    return response(405, { error: 'Method not allowed.' });
+    return response(405, { error: 'Method not allowed.', code: 'method_not_allowed' }, { allow: 'POST' });
   // Separate default-disabled feature gate. No inference or quota writes
   // without an independently approved Pages AI binding and canonical project.
   if (!imageAIReady(env))
-    return response(503, { error: 'AI image generation is not currently available.' });
+    return response(503, { error: 'AI image generation is not currently available.', code: 'not_configured' });
   let trialReceipt = null;
   let trialJwt = null;
   try {
@@ -122,12 +124,17 @@ export async function routeImageStudio(request, env, fetcher = fetch, principal 
     // No browser role, referral credit or trial expiry is trusted.
     trialReceipt = await reserveTrialContent(env,account.jwt,"image",crypto.randomUUID(),fetcher);
     if (!trialReceipt.allowed) return response(
-      trialReceipt.code==="trial_limit"?429:trialReceipt.code==="membership_required"?403:503,
-      {error:trialReceipt.code==="trial_limit"
+      trialReceipt.code==="trial_limit"||trialReceipt.code==="monthly_limit"?429:trialReceipt.code==="membership_required"?403:503,
+      {code:trialReceipt.code,error:trialReceipt.code==="trial_limit"
         ?"Your 15 free AI creations for this week are used. They refresh on a rolling 7-day cycle. Subscribe to keep creating, or use manual campaign tools for free."
-        :"Your AI generation allowance is unavailable. Manual uploads and editing remain available."});
+        :trialReceipt.code==="monthly_limit"
+        ?"You have reached this month's AI creation limit for your plan. Manual uploads and editing remain available."
+        :"Your AI generation allowance is unavailable. Manual uploads and editing remain available."},
+      trialReceipt.code==="trial_limit"||trialReceipt.code==="monthly_limit"?{"retry-after":"3600"}:{});
     const quotaError = await consumeImageQuota(env, account, fetcher);
-    if (quotaError) return response(quotaError.status, { error: quotaError.error });
+    if (quotaError) return response(quotaError.status,
+      { error: quotaError.error, ...(quotaError.code ? { code: quotaError.code } : {}) },
+      quotaError.retryAfter ? { 'retry-after': String(quotaError.retryAfter) } : {});
     }
 
     // Cloudflare returns a JPEG base64 image. The inference call is not proof
@@ -142,7 +149,7 @@ export async function routeImageStudio(request, env, fetcher = fetch, principal 
     let lastRenderedText = '';
     for (let attempt = 0; attempt < MAX_IMAGE_GENERATIONS; attempt++) {
       const attemptPrompt = attempt === 0 ? prompt : prompt + CORRECTIVE_NO_LETTERING;
-      const generated = await env.AI.run(IMAGE_MODEL, { prompt: attemptPrompt, steps: 4 });
+      const generated = await bounded(env.AI.run(IMAGE_MODEL, { prompt: attemptPrompt, steps: 4 }), 120000);
       const image = generated?.image;
       if (!validImageBase64(image))
         return response(502, { error: 'The generated artwork could not be verified.' });

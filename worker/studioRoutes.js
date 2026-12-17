@@ -107,7 +107,7 @@ export async function routeStudioRequest(request, env, fetcher = fetch) {
         order: 'updated_at.desc',
         ...(item ? { id: 'eq.' + item[1], limit: '1' } : { limit: String(limit), offset: String(offset) }),
       });
-      const upstream = await fetcher(env.SUPABASE_URL + '/rest/v1/ifund_studio_pages?' + query, { headers });
+      const upstream = await fetcher(env.SUPABASE_URL + '/rest/v1/ifund_studio_pages?' + query, { headers, signal: AbortSignal.timeout(15000) });
       if (!upstream.ok) return response(503, { error: 'Studio pages are unavailable.' });
       const rows = await upstream.json();
       if (!Array.isArray(rows) || rows.length > limit) return response(503, { error: 'Studio pages are unavailable.' });
@@ -141,6 +141,7 @@ export async function routeStudioRequest(request, env, fetcher = fetch) {
     }
     const upstream = await fetcher(env.SUPABASE_URL + '/rest/v1/ifund_studio_pages?' + query, {
       method: request.method, headers, body: JSON.stringify(page),
+      signal: AbortSignal.timeout(15000),
     });
     if (!upstream.ok) {
       if (upstream.status === 409) return response(409, { error: 'A page with this URL slug already exists.' });
@@ -176,6 +177,7 @@ export async function routePublicStudioPage(request, env, fetcher = fetch) {
     });
     const upstream = await fetcher(env.SUPABASE_URL + '/rest/v1/ifund_studio_pages?' + query, {
       headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Accept: 'application/json' },
+      signal: AbortSignal.timeout(15000),
     });
     if (!upstream.ok) return response(503, { error: 'Studio page is unavailable.' });
     const rows = await upstream.json();
@@ -207,6 +209,7 @@ export async function routePublicHelpIndex(request, env, fetcher = fetch) {
     const upstream = await fetcher(env.SUPABASE_URL + '/rest/v1/ifund_studio_pages?' + query, {
       method: 'GET',
       headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Accept: 'application/json' },
+      signal: AbortSignal.timeout(15000),
     });
     if (!upstream.ok) return response(503, { error: 'Help Center updates are unavailable.' });
     const rows = await upstream.json();
@@ -238,9 +241,10 @@ export async function routePublicHelpIndex(request, env, fetcher = fetch) {
 
 /** Generate a validated visual layout draft using the Cloudflare Workers Free AI allocation. */
 export async function routeStudioGenerateRequest(request, env, fetcher = fetch) {
-  if (request.method !== 'POST') return response(405, { error: 'Method not allowed.' });
+  if (request.method !== 'POST')
+    return response(405, { error: 'Method not allowed.', code: 'method_not_allowed' }, { allow: 'POST' });
   if (!studioReady(env) || env.IFUND_STUDIO_AI_ENABLED !== 'enabled' || !isTextLlmAvailable(env)) {
-    return response(503, { error: 'Studio AI generation is not enabled.' });
+    return response(503, { error: 'Studio AI generation is not enabled.', code: 'not_configured' });
   }
   if (!/^application\/json(?:\s*;|\s*$)/i.test(request.headers.get('content-type') || '')) {
     return response(415, { error: 'JSON request body required.' });
@@ -275,7 +279,7 @@ export async function routeStudioGenerateRequest(request, env, fetcher = fetch) 
       ],
       max_tokens: 700,
       temperature: 0.35,
-    }, { route: 'studioRoutes' });
+    }, { route: 'studioRoutes', timeoutMs: 120000 });
 
     let generated = result?.response ?? result?.result?.response ?? result?.output_text ?? result;
     if (typeof generated === 'string') {
@@ -310,8 +314,9 @@ export async function routeStudioGenerateRequest(request, env, fetcher = fetch) 
 
 
 export async function routeStudioStatusRequest(request, env, fetcher = fetch) {
-  if (request.method !== 'GET') return response(405, { error: 'Method not allowed.' });
-  if (!studioReady(env)) return response(503, { error: 'IFund Studio API is not enabled.' });
+  if (request.method !== 'GET')
+    return response(405, { error: 'Method not allowed.', code: 'method_not_allowed' }, { allow: 'GET' });
+  if (!studioReady(env)) return response(503, { error: 'IFund Studio API is not enabled.', code: 'not_configured' });
   try {
     const account = await authenticatedStudioUser(request, env, fetcher);
     if (!account) return response(401, { error: 'Sign in with an administrator account.' });
@@ -355,7 +360,7 @@ export async function routeStudioVersionRequest(request, env, fetcher = fetch) {
         order: 'version.desc',
         limit: '30',
       });
-      const upstream = await fetcher(env.SUPABASE_URL + '/rest/v1/ifund_studio_page_versions?' + query, { headers });
+      const upstream = await fetcher(env.SUPABASE_URL + '/rest/v1/ifund_studio_page_versions?' + query, { headers, signal: AbortSignal.timeout(15000) });
       if (!upstream.ok) return response(503, { error: 'Page history is unavailable.' });
       const rows = await upstream.json();
       if (!Array.isArray(rows) || rows.length > 30) return response(503, { error: 'Page history is unavailable.' });
@@ -370,6 +375,7 @@ export async function routeStudioVersionRequest(request, env, fetcher = fetch) {
     });
     const versionResponse = await fetcher(env.SUPABASE_URL + '/rest/v1/ifund_studio_page_versions?' + versionQuery, {
       headers: apiHeaders(env, account.jwt),
+      signal: AbortSignal.timeout(15000),
     });
     if (!versionResponse.ok) return response(503, { error: 'Page version could not be loaded.' });
     const snapshots = await versionResponse.json();
@@ -389,6 +395,7 @@ export async function routeStudioVersionRequest(request, env, fetcher = fetch) {
     });
     const collisionResponse = await fetcher(env.SUPABASE_URL + '/rest/v1/ifund_studio_pages?' + collisionQuery, {
       headers: apiHeaders(env, account.jwt),
+      signal: AbortSignal.timeout(15000),
     });
     if (!collisionResponse.ok) return response(503, { error: 'Page slug availability could not be checked.' });
     const collisions = await collisionResponse.json();
@@ -410,6 +417,7 @@ export async function routeStudioVersionRequest(request, env, fetcher = fetch) {
         published_at: null,
         updated_by: account.uid,
       }),
+      signal: AbortSignal.timeout(15000),
     });
     if (!updated.ok) return response(503, { error: 'Page version could not be restored.' });
     const rows = await updated.json();

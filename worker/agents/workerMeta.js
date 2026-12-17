@@ -1,10 +1,11 @@
 // Shared release marker, response headers and error shaping for the
-// isolated IFund agent Workers (ifund-story-agent, ifund-agent-question)
+// isolated IFund Workers (ifund-story-agent, ifund-agent-question,
+// ifund-image-studio, ifund-studio-ai)
 // and the Pages routes that share their code. Bump the release marker on
 // every Worker update so /health and the x-ifund-worker-release header
 // prove which bundle is actually serving, without exposing any secret,
 // prompt, completion or member data.
-export const IFUND_WORKER_RELEASE = "2026.12.16-1";
+export const IFUND_WORKER_RELEASE = "2026.12.16-2";
 
 export const workerJsonHeaders = (extra = {}) => ({
   "cache-control": "no-store",
@@ -52,4 +53,28 @@ export function retryAfterSeconds(value, now = Date.now()) {
   const seconds = Math.ceil((at - now) / 1000);
   if (seconds < 1) return null;
   return Math.min(seconds, 86400);
+}
+
+// Bound an upstream promise (Workers AI env.AI.run has no AbortSignal):
+// the caller stops waiting after ms and fails with a coded 503 instead of
+// hanging until the platform kills the request. The underlying provider
+// call itself is not cancelled, so caps stay generous for inference.
+export function bounded(promise, ms) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(Object.assign(
+      new Error("Upstream service timed out."),
+      { status: 503, code: "upstream_timeout" })), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+// Accept a caller-supplied x-request-id only when it is a short safe
+// token; anything else is replaced so logs/headers can never carry
+// member text, credentials or control characters.
+export function requestId(request) {
+  const supplied = request.headers.get("x-request-id") || "";
+  return /^[A-Za-z0-9._-]{8,64}$/.test(supplied)
+    ? supplied
+    : crypto.randomUUID();
 }
