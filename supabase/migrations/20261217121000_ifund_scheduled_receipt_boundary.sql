@@ -23,7 +23,7 @@ begin
  end if;
  update public.ifund_scheduled_posts set status=p_status,
    provider_post_id=case when p_status='posted' then v_receipt.provider_post_id else null end,
-   post_url=case when p_status='posted' then 'https://www.facebook.com/' || v_receipt.provider_post_id else null end,
+   post_url=case when p_status='posted' then 'https://www.facebook.com/' || split_part(v_receipt.provider_post_id,'_',1) || '/posts/' || split_part(v_receipt.provider_post_id,'_',2) else null end,
    last_error=case when p_status='posted' then null else left(p_error,500) end,updated_at=now()
  where id=p_id and owner_id=auth.uid() and status='posting';
  get diagnostics v_count=row_count; return v_count=1;
