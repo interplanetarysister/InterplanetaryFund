@@ -53,7 +53,7 @@ test("shared link + icon component: 44px, real href, icon per kind", () => {
   assert.match(comp, /min-h-11/);
   assert.match(comp, /border-2 border-input/);
   assert.match(comp, /Open your media library/);
-  for (const icon of ["Clapperboard", "ImageIcon", "AudioLines", "FileText", "FolderOpen", "ArrowRight"]) {
+  for (const icon of ["Clapperboard", "ImageIcon", "Music", "FileText", "FolderOpen", "ArrowRight"]) {
     assert.ok(comp.includes(icon), icon);
   }
   // Thumbnails only from real URLs; private items fall back to the chip.

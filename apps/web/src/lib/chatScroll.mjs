@@ -22,6 +22,34 @@ export function isPinnedToBottom(metrics, threshold = CHAT_PIN_THRESHOLD_PX) {
   return distanceFromBottom(metrics) <= threshold;
 }
 
+/**
+ * Was the reader pinned BEFORE the newest content grew the box?
+ * At append time the new message is already in the DOM, so the live
+ * distance-from-bottom includes its height; subtracting the growth
+ * since the previous render recovers the reader's actual position.
+ * Recomputing from live metrics (instead of trusting a cached pin flag)
+ * is what keeps the "↓ New" pill honest when the reader scrolled up
+ * while a reply was pending and no scroll event updated the flag.
+ */
+export function wasPinnedBeforeGrowth({ metrics, prevScrollHeight, threshold = CHAT_PIN_THRESHOLD_PX }) {
+  if (!metrics) return true;
+  const growth = Number.isFinite(prevScrollHeight)
+    ? Math.max(0, metrics.scrollHeight - prevScrollHeight)
+    : 0;
+  return distanceFromBottom(metrics) - growth <= threshold;
+}
+
+/**
+ * Monotonic growth count for a chat with a busy indicator inside the
+ * scroll box. Counting only messages misses the busy row appearing;
+ * counting messages + (busy ? 1 : 0) misses the answer replacing the
+ * busy row in the same render (count unchanged). Doubling keeps every
+ * transition (send, busy on, answer, busy off) a strict increase.
+ */
+export function chatGrowthCount(messageCount, busy) {
+  return Math.max(0, Number(messageCount) || 0) * 2 + (busy ? 1 : 0);
+}
+
 /** Smooth only for follow/pill jumps, and never under reduced motion. */
 export function scrollBehaviorFor({ instant = false, reducedMotion = false } = {}) {
   return instant || reducedMotion ? "auto" : "smooth";

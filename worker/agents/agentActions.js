@@ -9,7 +9,7 @@
 // authoritative. Hard boundaries: no money movement, payouts, refunds,
 // billing, role changes, DNS/hosting, or publishing/sending through
 // external platforms without the member's go-ahead in that workflow.
-import { redactTeamCredentials } from "./teamContext.js";
+import { appendTeamContext, redactTeamCredentials } from "./teamContext.js";
 
 export const MAX_RESPONSE_PARAGRAPHS = 2;
 
@@ -101,7 +101,7 @@ const QUESTION_ONLY = /^(how|what|why|when|where|who|which|should|can you explai
 // and never a reply claiming one happened. An explicit imperative
 // ("please update…", "go ahead and publish…", "create … for me",
 // "can you create…") still executes.
-const ADVICE_MARKERS = /\b(advice|advise|suggest(?:ion|ions)?|recommend(?:ation|ations)?|opinion|feedback|ideas?|tips?|help me decide|what do you think|do you think|better (?:title|name|wording|summary|story)|should i|would it be better|is it better|how should|what should|which (?:title|name|one) should)\b/i;
+const ADVICE_MARKERS = /\b(advice only|only advice|just advice|no execution|do not execute|don't execute|think through|whether i should|pros and cons|brainstorm|advice|advise|suggest(?:ion|ions)?|recommend(?:ation|ations)?|opinion|feedback|ideas?|tips?|help me decide|what do you think|do you think|better (?:title|name|wording|summary|story)|should i|would it be better|is it better|how should|what should|which (?:title|name|one) should)\b/i;
 const EXPLICIT_DO_IT = /^(please\s+)?(create|make|start|set up|setup|build|write|draft|compose|generate|update|change|edit|rename|publish|launch|pause|resume|post|save|add|delete|remove|list|show|fix|rewrite|improve)\b|\bplease\s+(create|make|start|set up|build|write|draft|compose|generate|update|change|edit|rename|publish|launch|pause|resume|post|save|add|delete|remove|fix|rewrite|improve)\b|\bgo ahead and\s+(create|make|start|set up|build|write|draft|update|change|edit|rename|publish|launch|pause|resume|post|save|delete|remove|fix|rewrite|improve)\b|\b(can|could|would) you\s+(please\s+)?(create|make|start|set up|build|write|draft|compose|generate|update|change|edit|rename|publish|launch|pause|resume|post|save|add|delete|remove|list|show|fix|rewrite|improve)\b/i;
 
 const IMPERATIVE_START = /^(please\s+)?(create|make|start|set up|setup|build|write|draft|compose|generate|update|change|edit|rename|publish|launch|pause|resume|post|save|add|delete|remove|list|show|fix|rewrite|improve)\b/i;
@@ -109,6 +109,10 @@ const IMPERATIVE_START = /^(please\s+)?(create|make|start|set up|setup|build|wri
 export function isAdviceQuestion(question) {
   const text = clean(question);
   if (!text) return false;
+  // Explicit advice-only framing wins over every imperative in the same
+  // message ("Create a draft — advice only, do not execute anything").
+  if (/\b(advice only|only advice|just advice|no execution|do not execute|don't execute|do not (?:create|change|do) anything|don't (?:create|change|do) anything)\b/i.test(text))
+    return true;
   // A leading imperative is a do-this request even if it also asks for
   // an opinion about the result ("Update my title to X — thoughts?").
   if (IMPERATIVE_START.test(text)) return false;
@@ -120,6 +124,44 @@ export function isAdviceQuestion(question) {
   if (/\?\s*$/.test(text) &&
       /^(is|are|do|does|did|would|could|can i|should)\b/i.test(text)) return true;
   return false;
+}
+
+
+// --- Negation guard (signed-in repair 2026-12-16) -----------------------
+// "Create a document… do not publish" used to fall through to the
+// publish/campaign patterns because the negated verb still matched.
+// Negated verbs are collected first; matching actions are suppressed,
+// other positive work still runs, and receipts carry no publish upsell.
+const NEGATED_VERB = /\b(?:do not|don't|dont|never|not|no|without)\s+(?:please\s+)?(?:\w+ly\s+)?(unpublish|publish|publishing|post|posting|send|sending|launch|launching|share|sharing|pause|pausing|resume|resuming|delete|deleting|withdraw|make (?:it )?live|go live)\b/gi;
+const NEGATED_NORMALIZE = { unpublish: "pause", publishing: "publish", posting: "post", sending: "send",
+  launching: "launch", sharing: "share", pausing: "pause", resuming: "resume",
+  deleting: "delete", "make live": "publish", "make it live": "publish",
+  "go live": "publish" };
+
+export function negatedActions(question) {
+  const text = clean(question);
+  const found = new Set();
+  for (const match of text.matchAll(NEGATED_VERB)) {
+    const verb = match[1].toLocaleLowerCase("en-US");
+    found.add(NEGATED_NORMALIZE[verb] || verb);
+    // "do not publish or send it": chained verbs inherit the negation.
+    const tail = text.slice(match.index + match[0].length);
+    const chain = /^((?:\s*(?:,|or|and)\s+)(?:unpublish|publish|publishing|post|posting|send|sending|launch|launching|share|sharing|pause|pausing|resume|resuming|delete|deleting|withdraw)\b)+/i.exec(tail);
+    if (chain) {
+      for (const chained of chain[0].matchAll(/\b(unpublish|publish|publishing|post|posting|send|sending|launch|launching|share|sharing|pause|pausing|resume|resuming|delete|deleting|withdraw)\b/gi)) {
+        const chainedVerb = chained[1].toLocaleLowerCase("en-US");
+        found.add(NEGATED_NORMALIZE[chainedVerb] || chainedVerb);
+      }
+    }
+  }
+  if (/\bkeep (?:it|this|that) (?:private|unpublished|as a draft)\b|\bdraft only\b|\bprivate only\b|\bdo not make (?:it|this) public\b/i.test(text))
+    found.add("publish");
+  return [...found];
+}
+
+export function hasNegatedPublish(question) {
+  const negated = negatedActions(question);
+  return negated.some(verb => ["publish", "post", "send", "launch", "share"].includes(verb));
 }
 
 // False action claims in advisory replies (flaw 3): the advisory model
@@ -264,7 +306,14 @@ export function detectAgentAction(question) {
   const text = clean(question);
   const value = lower(text);
   if (!text) return null;
+  const negated = negatedActions(text);
+  const negatedPublish = negated.some(verb =>
+    ["publish", "post", "send", "launch", "share"].includes(verb));
   for (const boundary of BOUNDARY_PATTERNS) {
+    // A negated external/money verb is an instruction NOT to do it,
+    // never a boundary ask ("don't post this to Facebook").
+    if (boundary.kind === "external_publish" && negatedPublish) continue;
+    if (boundary.kind === "money" && negated.includes("withdraw")) continue;
     if (boundary.re.test(text)) return { kind: "boundary", boundary: boundary.kind, answer: boundary.answer };
   }
   // Advice questions are answered as advice (flaw 3), even when they
@@ -278,30 +327,46 @@ export function detectAgentAction(question) {
   const title = quoted(text);
   const goal = moneyAmount(text);
 
+  // Document intent wins over campaign/dispatch fall-through: a
+  // document is saved as a private draft only, never published, and
+  // never turned into a campaign because it mentions one.
+  if (/\b(create|write|draft|compose|prepare|generate|make|save)\b[^.]{0,60}\b(document|doc|memo|write-?up)\b/i.test(text) ||
+      /\bdocument draft\b/i.test(text))
+    return { kind: "save_document_draft", brief: text, title, negatedPublish };
+
   if (/\b(list|show)\b[^.]{0,30}\bmy campaigns\b/i.test(text))
     return { kind: "list_campaigns" };
-  if (/\b(delete|remove)\b[^.]{0,40}\b(draft|campaign)\b/i.test(text))
+  if (!negated.includes("delete") &&
+      /\b(delete|remove)\b[^.]{0,40}\b(draft|campaign)\b/i.test(text))
     return { kind: "delete_draft_campaign", title };
-  if (/\b(publish|launch|make (?:it )?live|go live)\b[^.]{0,40}\bcampaign\b/i.test(text) ||
-      /\bpublish (?:it|this|my campaign)\b/i.test(text))
+  if (!negated.includes("publish") && !negated.includes("launch") &&
+      (/\b(publish|launch|make (?:it )?live|go live)\b[^.]{0,40}\bcampaign\b/i.test(text) ||
+      /\bpublish (?:it|this|my campaign)\b/i.test(text)))
     return { kind: "set_campaign_status", status: "active", title };
-  if (/\b(pause|unpublish|take down)\b[^.]{0,40}\bcampaign\b/i.test(text))
+  if (!negated.includes("pause") &&
+      /\b(pause|unpublish|take down)\b[^.]{0,40}\bcampaign\b/i.test(text))
     return { kind: "set_campaign_status", status: "paused", title };
-  if (/\b(resume|republish|reactivate)\b[^.]{0,40}\bcampaign\b/i.test(text))
+  if (!negated.includes("resume") && !negated.includes("publish") &&
+      /\b(resume|republish|reactivate)\b[^.]{0,40}\bcampaign\b/i.test(text))
     return { kind: "set_campaign_status", status: "active", title };
 
   if (/\b(create|make|start|set up|setup|build|launch)\b[^.]{0,60}\b(campaign|fundraiser|fundraising page)\b/i.test(text) ||
       /\bcampaign\b[^.]{0,30}\bfor me\b/i.test(text))
-    return { kind: "create_campaign", title, goal, category: categoryOf(text), brief: text };
+    return { kind: "create_campaign", title, goal, category: categoryOf(text), brief: text, negatedPublish };
 
-  if (/\b(post|publish|share)\b[^.]{0,50}\b(update|post|announcement)\b/i.test(text) ||
+  const socialPostAsk = /\b(post|publish|share)\b[^.]{0,50}\b(update|post|announcement)\b/i.test(text) ||
       /\bpost (?:this|that|it)\b/i.test(text) ||
-      /\b(write|draft|create|compose)\b[^.]{0,40}\b(social post|post for (?:my|the) (?:feed|social|community))\b/i.test(text))
+      /\b(write|draft|create|compose)\b[^.]{0,40}\b(social post|post for (?:my|the) (?:feed|social|community))\b/i.test(text);
+  if (socialPostAsk && negated.some(verb => ["post", "publish", "share"].includes(verb)) &&
+      /\b(write|draft|compose|create|prepare)\b/i.test(text))
+    // "Draft a post but do not post it": save the words privately.
+    return { kind: "save_document_draft", brief: text, title, negatedPublish };
+  if (socialPostAsk && !negated.some(verb => ["post", "publish", "share"].includes(verb)))
     return { kind: "create_social_post", brief: text, quoted: title };
 
   if (/\b(write|draft|compose|create|prepare)\b[^.]{0,50}\b(thank[- ]you|supporter (?:message|email|update)|message to (?:my )?supporters|update message)\b/i.test(text) ||
       /\bsave\b[^.]{0,30}\b(message|draft)\b/i.test(text))
-    return { kind: "save_message_draft", brief: text, title };
+    return { kind: "save_message_draft", brief: text, title, negatedPublish };
 
   if (/\b(update|change|edit|set)\b[^.]{0,30}\b(my )?(bio|profile bio)\b/i.test(text))
     return { kind: "update_profile", field: "bio", brief: text, quoted: title };
@@ -314,7 +379,7 @@ export function detectAgentAction(question) {
       /\b(story|narrative)\b/i.test(text)) return null;
   if (/\b(write|generate|draft|create|rewrite|improve)\b[^.]{0,40}\bstory\b/i.test(text) &&
       !/\b(update|change|set)\b[^.]{0,30}\bstory to\b/i.test(text))
-    return { kind: "write_story", brief: text, title };
+    return { kind: "write_story", brief: text, title, negatedPublish };
   const campaignField =
     /\b(goal|target)\b/i.test(text) && goal ? "goal_amount" :
     /\b(rename|title)\b/i.test(text) && title ? "title" :
@@ -324,7 +389,11 @@ export function detectAgentAction(question) {
   if (campaignField && /\b(update|change|edit|set|rename|rewrite|improve|write|fix)\b/i.test(text) &&
       (/\bcampaign\b/i.test(text) || campaignField === "story"))
     return { kind: "update_campaign", field: campaignField, title, goal,
-      category: categoryOf(text), brief: text, quoted: title };
+      category: categoryOf(text), brief: text, quoted: title, negatedPublish };
+
+  if (negated.length)
+    return { kind: "negated_action", negated, negatedPublish,
+      answer: `Understood — I won't ${negated.join(" or ")} anything, and nothing has been changed or published. Tell me what you'd like prepared as a private draft instead and I'll save it for your review.` };
 
   return null;
 }
@@ -533,6 +602,60 @@ export async function executeAgentAction({ api, env, action, campaignId, request
   const notDone = answer => ({ answer: limitParagraphs(answer), actions_performed: false });
 
   if (action.kind === "boundary") return notDone(action.answer);
+  if (action.kind === "negated_action") return notDone(action.answer);
+
+  if (action.kind === "save_document_draft") {
+    // Document intent: generate the document and save it as a private
+    // draft in the member's own team history. Nothing is published,
+    // posted or sent, and the receipt carries no publish upsell.
+    const generated = await generateText(env,
+      "Write the private document draft the member asked for, in at most two short paragraphs (under 1,100 characters). Use only facts in their request; never invent names, amounts, deadlines or outcomes. Return only the document text.",
+      redactTeamCredentials(action.brief), 500);
+    let documentText = String(generated || "").trim();
+    if (!documentText || isVerbatimEcho(documentText, action.brief)) {
+      const purpose = extractPurpose(action.brief)
+        .replace(/\b(document|doc|memo|write-?up|draft)\b/gi, " ")
+        .replace(/\bdo not (publish|post|send|share|launch)\b.*$/i, " ")
+        .replace(/\s+/g, " ").trim();
+      documentText = purpose && purpose.length > 12
+        ? `Document draft: ${sentence(purpose)} This private draft is saved for your review; add your details, dates and numbers before using it anywhere.`
+        : "Document draft: add your details here. This private draft is saved for your review; nothing has been published or sent.";
+    }
+    documentText = limitParagraphs(redactTeamCredentials(documentText), { maxChars: 1100 });
+    const documentTitle = clean(action.title || "Document draft").slice(0, 120);
+    let saved = null;
+    try {
+      // Distinct deterministic event key from the request/reply/dispatch
+      // keys so the saved document is its own team-history entry.
+      const bits = String(requestId || "").replace(/-/g, "").split("");
+      if (bits.length === 32) {
+        bits[13] = (parseInt(bits[13], 16) ^ 2).toString(16);
+        const tail = bits.slice(20).join("");
+        bits.splice(20, 12, ...((parseInt(tail[0], 16) ^ 4).toString(16) + tail.slice(1)).split(""));
+      }
+      const eventKey = bits.length === 32
+        ? [bits.slice(0, 8), bits.slice(8, 12), bits.slice(12, 16),
+           bits.slice(16, 20), bits.slice(20)].map(part => part.join("")).join("-")
+        : null;
+      if (eventKey && api?.jwt)
+        saved = await appendTeamContext({ env, jwt: api.jwt, eventKey,
+          agentId: "nexus", speaker: "agent",
+          campaignId: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(campaignId || "") ? campaignId : null,
+          content: JSON.stringify({ document_draft: {
+            title: documentTitle, text: documentText,
+            status: "draft", published: false } }) });
+    } catch { saved = null; }
+    if (saved?.state === "saved" && saved.id) {
+      const receiptPath = `/agents?saved=${saved.id}#saved-work`;
+      return { answer: `Done — I saved your document draft "${documentTitle}" privately here: ${CAMPAIGN_ORIGIN}${receiptPath}. It has not been published, posted or sent anywhere.\n\n${documentText}`,
+        actions_performed: true,
+        action: { kind: action.kind, saved_record_id: saved.id,
+          receipt_path: receiptPath, receipt_url: CAMPAIGN_ORIGIN + receiptPath,
+          published: false } };
+    }
+    return { answer: `I prepared your document draft but could not verify saving it, so nothing was published or sent. Here it is:\n\n${documentText}`,
+      actions_performed: false, action: { kind: action.kind, published: false } };
+  }
 
   if (action.kind === "list_campaigns") {
     const rows = await listCampaigns(api);
@@ -560,7 +683,9 @@ export async function executeAgentAction({ api, env, action, campaignId, request
     const link = campaignLink(saved.id, saved.status);
     return done(
       `Done — I created your draft campaign "${clean(saved.title)}"${saved.goal_amount ? ` with a $${saved.goal_amount} goal` : ""}. ` +
-      `Open it here: ${link.campaign_url} — it's saved as a draft so you can review it first, or tell me to publish it, change the goal, or rewrite the story and I'll do that next.`,
+      (action.negatedPublish
+        ? `Open it here: ${link.campaign_url} — it's saved as a private draft and, as you asked, it has not been published.`
+        : `Open it here: ${link.campaign_url} — it's saved as a draft so you can review it first, or tell me to publish it, change the goal, or rewrite the story and I'll do that next.`),
       { campaign_id: saved.id, status: saved.status, title: clean(saved.title), ...link });
   }
 

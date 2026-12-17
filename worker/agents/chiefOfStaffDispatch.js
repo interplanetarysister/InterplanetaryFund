@@ -23,7 +23,8 @@ import { TRAINING_ROUTE_RULES } from "../../apps/web/src/lib/agentTrainingDirect
 import { redactTeamCredentials } from "./teamContext.js";
 import { assessAgentAction } from "./agentActionPolicy.mjs";
 import {
-  AGENT_GROUNDING_RULE, authoredStory, extractPurpose, isAdviceQuestion,
+  AGENT_GROUNDING_RULE, authoredStory, extractPurpose, hasNegatedPublish,
+  isAdviceQuestion,
   isVerbatimEcho, limitParagraphs, stripFalseActionClaims,
   stripUngroundedContext,
 } from "./agentActions.js";
@@ -188,6 +189,9 @@ export function planDispatchExecution(dispatch, question) {
   if (!text.trim() || isAdviceQuestion(text)) return null;
   if (MONEY_ASK.test(text)) return null;
   if (CHECKPOINT_VERB.test(text) && !/\b(draft|save|prepare)\b/i.test(text)) return null;
+  // "Create a document… do not publish" is document-draft work for the
+  // bounded executor, never a specialist dispatch execution.
+  if (hasNegatedPublish(text) && /\b(document|doc|memo|write-?up)\b/i.test(text)) return null;
   if (!DRAFT_VERB.test(text)) return null;
   // Policy spine: identity/owner scope are attested by the caller only
   // after memberApi verification; audit + idempotency come from the

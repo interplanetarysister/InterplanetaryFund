@@ -200,16 +200,15 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
     .sort((a, b) => Number(b.capability.connected) - Number(a.capability.connected)).slice(0, 8);
   const current = ANALYSIS_STAGES[stage - 1];
 
-  return <main className="mx-auto max-w-3xl space-y-4 px-4 py-6 pb-32 sm:px-6">
-    <header className="space-y-1">
-      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">One-click analysis</p>
-      <h1 className="font-display text-2xl font-bold sm:text-3xl">{report.title}</h1>
-      <p className="text-sm text-muted-foreground">6 stages. Tap a stage, or use Next.</p>
+  return <main className="mx-auto max-w-3xl space-y-3 px-4 py-4 pb-28 sm:px-6 sm:py-5">
+    <header className="space-y-0.5">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">One-click analysis · 6 stages — tap a stage, or use Next</p>
+      <h1 className="font-display text-xl font-bold leading-tight sm:text-2xl">{report.title}</h1>
     </header>
 
-    <StageJumpNav label="Report stages" stages={ANALYSIS_STAGES} current={stage} onSelect={setStage} />
+    <StageJumpNav compact label="Report stages" stages={ANALYSIS_STAGES} current={stage} onSelect={setStage} />
 
-    <StepCard n={current.n} name={current.name} hint={current.hint}>
+    <StepCard compact n={current.n} name={current.name} hint={current.hint}>
 
       {stage === 1 && <>
         <p className="text-3xl font-bold tabular-nums">{report.ratings.total}<span className="text-lg text-muted-foreground">/{report.ratings.max}</span>

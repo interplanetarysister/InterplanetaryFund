@@ -130,7 +130,7 @@ export default function AdminBuilderPanel() {
   return <section className="rounded-xl border border-border bg-card p-5 text-card-foreground"
     aria-label="Admin Builder Coordinator">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-xl font-semibold">Admin Builder Coordinator</h2>
+      <h2 className="text-xl font-semibold text-card-foreground">Admin Builder Coordinator</h2>
       <span role="status" className={"inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold " +
         (live === true
           ? "bg-emerald-700 text-white dark:bg-emerald-300 dark:text-slate-950"
@@ -163,7 +163,7 @@ export default function AdminBuilderPanel() {
       {busy === "ask" && <p role="status" className="text-sm text-muted-foreground">Builder is thinking…</p>}
     </div>
     {error && <p role="alert" className="mt-3 text-sm font-medium text-red-700 dark:text-red-300">{error}</p>}
-    <label htmlFor="admin-builder-entry" className="mt-4 block text-sm font-semibold">
+    <label htmlFor="admin-builder-entry" className="mt-4 block text-sm font-semibold text-card-foreground">
       Message or task
     </label>
     <textarea id="admin-builder-entry" rows={3} maxLength={2000} value={entry}
@@ -184,7 +184,7 @@ export default function AdminBuilderPanel() {
         Refresh status
       </button>
     </div>
-    <h3 className="mt-5 text-sm font-semibold">Recent builder tasks</h3>
+    <h3 className="mt-5 text-sm font-semibold text-card-foreground">Recent builder tasks</h3>
     {tasks.length === 0
       ? <p className="mt-1 text-sm text-muted-foreground">No queued builder tasks yet.</p>
       : <ul className="mt-2 space-y-2">

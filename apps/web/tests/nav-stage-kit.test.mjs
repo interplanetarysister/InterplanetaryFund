@@ -171,8 +171,8 @@ test("stage kit: numbered + named + color-coded, 44px", () => {
 });
 
 test("retrofits: analysis, create wizard, onboarding use the kit", () => {
-  assert.match(analysis, /<StageJumpNav label="Report stages"/);
-  assert.match(analysis, /<StepCard n=\{current\.n\} name=\{current\.name\}/);
+  assert.match(analysis, /<StageJumpNav compact label="Report stages"/);
+  assert.match(analysis, /<StepCard compact n=\{current\.n\} name=\{current\.name\}/);
   assert.match(analysis, /<NextBar n=\{stage\} total=\{6\}/);
   assert.doesNotMatch(analysis, /analysis-stage-/);
   // Create wizard: visible number + name (not icon-only), same behavior.

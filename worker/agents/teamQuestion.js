@@ -20,7 +20,7 @@ import { detectRefineKnowledgeIntent, buildGoalKnowledgePlan, refineEventKey,
 import { verifiedTeamHistoryBrief, specialistSkillBoundary } from "./sharedSkillCatalog.mjs";
 import { routeAgentPracticeTask } from "./teamPracticeTask.mjs";
 import { runSpecialistPractice } from "./agentPracticalSkills.mjs";
-import { detectAgentAction, executeAgentAction, isStoryGenerationRequest, limitParagraphs, stripFalseActionClaims, stripUngroundedContext, AGENT_GROUNDING_RULE } from "./agentActions.js";
+import { detectAgentAction, executeAgentAction, isAdviceQuestion, isStoryGenerationRequest, limitParagraphs, stripFalseActionClaims, stripUngroundedContext, AGENT_GROUNDING_RULE } from "./agentActions.js";
 import { isTextLlmAvailable, runTextModel } from "../services/llmProvider.mjs";
 import { IFUND_WORKER_RELEASE, errorCode, errorStatus, logWorkerError } from "./workerMeta.js";
 
@@ -222,7 +222,10 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     const input=validateTeamQuestion(raw);
     // Chief-of-staff dispatch: only NEXUS prepares specialist work, and only
     // for an explicit single-domain action request from the member.
-    const dispatch=input.selected==="nexus"
+    // Advice-only asks (including builder/growth advice) never create
+    // a dispatch or a saved draft: they get a direct answer only.
+    const adviceOnly=isAdviceQuestion(input.question);
+    const dispatch=input.selected==="nexus" && !adviceOnly
       ? buildDispatch({question:input.question,requestId:input.requestId})
       : null;
     // Recording/metering identity. The shared team-context store and the
@@ -402,7 +405,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     // Phase 1: NEXUS executes a planned specialist draft/save dispatch in
     // this reply. A goal-knowledge plan keeps the advisory path so its
     // tier notice is never swallowed by a draft receipt.
-    const dispatchPlan = dispatch && !goalKnowledge
+    const dispatchPlan = dispatch && !goalKnowledge && !adviceOnly
       ? planDispatchExecution(dispatch, input.question) : null;
     if (dispatchPlan && !detectedAction && teamContextOn) {
       const executed = await executeDispatchDraft({dispatch,question:input.question,
