@@ -11,6 +11,7 @@ import { routeAudioClips } from './audioClips.js';
 import { routeCaptionGeneration } from './captionGeneration.js';
 import { routeGeocodeCity } from './geocodeCity.js';
 import { strategyRoute } from './agents/strategy.js';
+import { routeAgentContentList } from './agents/contentList.js';
 import { routeTeamQuestion } from './agents/teamQuestion.js';
 import { routeMissionExplore } from './missions/explore.js';
 import { routeMissionPlan } from './missions/plan.js';
@@ -76,6 +77,7 @@ export default {
       return routeExecutiveRequest(request, env, fetch, principal);
     }
     if (pathname === '/api/agents/ops/analyze') return routeAgentOperations(request, env);
+    if (pathname === '/api/agent/content') return routeAgentContentList(request, env);
     if (pathname === '/api/agents/team/status' || pathname === '/api/agents/team/question') {
       // Prefer the isolated Workers AI service when Cloudflare Pages binds it.
       // The local route remains fail-closed when inference is not configured.
