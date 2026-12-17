@@ -26,12 +26,17 @@ test("training command forms are exact", () => {
     assert.equal(isTrainingCommand(no), false, no);
 });
 
-test("member chat fits phone: dvh shell, flex log, sticky input, folded analysis", () => {
+test("member chat fits phone: dvh shell, flex log, in-flow input, folded analysis", () => {
   const chat = read("components/agents/MemberAgentChat.jsx");
-  assert.match(chat, /max-h-\[calc\(100dvh-9rem\)\]/);
+  // Definite height (not max-height) + absolutely-filled scroller:
+  // the log always overflows so bottom-start/pill engage; composer
+  // in flow below the log, never sticky over it (round 2, 2026-12-17).
+  assert.match(chat, /h-\[calc\(100dvh-9rem\)\]/);
+  assert.doesNotMatch(chat, /max-h-\[calc\(100dvh-9rem\)\]/);
   assert.match(chat, /flex-col/);
-  assert.match(chat, /min-h-0 flex-1/);
-  assert.match(chat, /sticky bottom-0/);
+  assert.match(chat, /relative min-h-40 flex-1/);
+  assert.match(chat, /absolute inset-0[^"]*overflow-y-auto/);
+  assert.doesNotMatch(chat, /sticky bottom-0/);
   assert.match(chat, /rows=\{2\}/);
   assert.match(chat, /<FoldedText text=\{message\.text\}\/>/);
   assert.match(chat, /Analysis basis/);
@@ -45,7 +50,9 @@ test("admin room: training button/command, folded analysis, phone fit", () => {
   assert.match(room, /\/api\/admin\/agents\/training\/run/);
   assert.match(room, /ifund_current_user_is_verified_super_admin/);
   assert.match(room, /Read full analysis/);
-  assert.match(room, /max-h-\[calc\(100dvh-8rem\)\]/);
-  assert.match(room, /sticky bottom-0/);
+  assert.match(room, /h-\[calc\(100dvh-8rem\)\]/);
+  assert.doesNotMatch(room, /max-h-\[calc\(100dvh-8rem\)\]/);
+  assert.match(room, /absolute inset-0[^"]*overflow-y-auto/);
+  assert.doesNotMatch(room, /sticky bottom-0/);
   assert.doesNotMatch(room, /max-h-\[500px\]/);
 });

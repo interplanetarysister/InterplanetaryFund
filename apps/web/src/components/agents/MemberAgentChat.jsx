@@ -188,8 +188,17 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
     }
   }
 
-  return <section aria-label="Member AI chat" className="flex max-h-[calc(100dvh-9rem)] flex-col gap-3 overflow-hidden rounded-2xl border border-cyan-500/25 bg-card p-3 text-card-foreground sm:max-h-[calc(100dvh-7rem)] sm:p-5">
-    <header className="flex items-center gap-3">
+  // Definite shell height (not max-height): with only a max-height the
+  // flex log wrapper's height is indefinite and the log can expand to
+  // the full history instead of overflowing — distance-from-bottom
+  // stays 0, the reader is always "pinned", bottom jumps are no-ops,
+  // the view stays at the oldest message and the "↓ New" pill can
+  // never appear (2026-12-17 acceptance, round 2). The scroller
+  // absolutely fills its relative wrapper so its height is bounded
+  // regardless of the flex chain, and the composer stays in flow
+  // below the log (never sticky over the log or the pill).
+  return <section aria-label="Member AI chat" className="flex h-[calc(100dvh-9rem)] flex-col gap-3 overflow-y-auto rounded-2xl border border-cyan-500/25 bg-card p-3 text-card-foreground sm:h-[calc(100dvh-7rem)] sm:p-5">
+    <header className="flex shrink-0 items-center gap-3">
       <AgentIdentityIcon identity={selected} size={44}/>
       <div className="min-w-0">
         <h2 className="text-xl font-semibold">Chat with NEXUS</h2>
@@ -214,9 +223,9 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
     </p>}
     </details>
 
-    <div className="relative min-h-0 flex-1">
+    <div className="relative min-h-40 flex-1">
     <div ref={chat.scrollRef} {...chat.scrollProps} role="log" aria-label="Your conversation with NEXUS"
-      aria-live="polite" className="h-full min-h-40 space-y-3 overflow-y-auto rounded-xl border border-border bg-background/70 p-3 sm:p-4">
+      aria-live="polite" className="absolute inset-0 space-y-3 overflow-y-auto rounded-xl border border-border bg-background/70 p-3 sm:p-4">
       {messages.length===0&&<div className="space-y-2 py-6 text-center text-muted-foreground">
         <Sparkles className="mx-auto size-7 text-cyan-500"/>
         <p className="font-semibold">Ask a question or request an analysis.</p>
@@ -261,7 +270,7 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
     </div>}
     {error&&<p role="alert" className="rounded-xl border border-red-500/40 p-3 text-sm text-red-600 dark:text-red-300">{error}</p>}
 
-    <form onSubmit={event=>submit(event,false)} className="sticky bottom-0 shrink-0 space-y-2 bg-card pb-1">
+    <form onSubmit={event=>submit(event,false)} className="shrink-0 space-y-2 bg-card pb-1">
       <label htmlFor="ifund-member-agent-message" className="block text-sm font-semibold">
         Your message to NEXUS
       </label>

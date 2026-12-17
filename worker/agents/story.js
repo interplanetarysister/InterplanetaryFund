@@ -641,6 +641,12 @@ export async function storyRoute(request, env, fetcher = fetch, principal = null
       team_context: env.IFUND_TEAM_CONTEXT_ENABLED === "enabled",
       campaign_documents: env.IFUND_CAMPAIGN_DOCUMENTS_ENABLED === "enabled",
       workforce_environment: env.IFUND_WORKFORCE_ENVIRONMENT || "production",
+      // Presence/format only, never the value: a deploy that drops the
+      // secret binding (2026-12-17) must be visible on /health instead of
+      // surfacing only as signed-in generation 503s.
+      executor_configured: /^[a-f0-9]{64}$/.test(
+        env.IFUND_WORKFORCE_EXECUTOR_KEY || "",
+      ),
       requires_membership: true,
       publishing: false,
     }, { "cache-control": "public, max-age=30" });

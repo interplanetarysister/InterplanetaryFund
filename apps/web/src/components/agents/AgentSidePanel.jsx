@@ -5,6 +5,9 @@ import { X, Send, ExternalLink, Mic, MicOff, Volume2, VolumeX } from "lucide-rea
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { authClient } from "@/api/auth";
 import { askIFundAgent } from "@/lib/agentQuestions";
+import { loadTeamHistory } from "@/api/teamContext";
+import { groupMemberAgentHistory } from "@/lib/memberAgentHistory.mjs";
+import { mergePanelHistory } from "@/lib/agentSidePanelHistory.mjs";
 import { canAskAgentWithSavedPermission } from "@/lib/agentAdvisoryPermission.mjs";
 import { AGENT_IDENTITIES, AgentIdentityIcon } from "@/components/agents/AgentIdentityIcon";
 import { makeRecognition, speakAgent, stopSpeaking, canSpeak } from "@/lib/agentSpeech.mjs";
@@ -33,6 +36,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
   const [availability, setAvailability] = useState({ loading: true, enabled: false, reason: "" });
   const [consentRevision, setConsentRevision] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [historyState, setHistoryState] = useState({ status: "idle" });
   const [error, setError] = useState("");
   const [listening, setListening] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
@@ -47,6 +51,10 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
   const active = useRef(null);
   const panel = useRef(null);
   const previousOwner = useRef(user?.id || null);
+  const historyGeneration = useRef(0);
+  const historyLoadedOwnerRef = useRef(null);
+  const historyOwnerRef = useRef(user?.id || null);
+  historyOwnerRef.current = user?.id || null;
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const identity = "nexus";
@@ -174,6 +182,9 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
       stopListening();
       stopAudio();
       setVoiceEnabled(false);
+      historyGeneration.current += 1;
+      historyLoadedOwnerRef.current = null;
+      setHistoryState({ status: "idle" });
       setMessages([]);
       setQuestion("");
       setError("");
@@ -225,6 +236,38 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
     return () => controller.abort();
   }, [user?.id, consentRevision]);
 
+  // Saved conversation (2026-12-17 round 2): the panel used to start
+  // empty on every page load, so a signed-in member opening Ask NEXUS
+  // saw only the intro instead of their history at the newest message.
+  // Load the same owner-scoped team history inline Messaging uses:
+  // prefetch once sign-in resolves so the first open already shows it,
+  // and refresh on every open so exchanges from Messaging appear.
+  // Reading saved history is not gated on AI-assistance permission.
+  // A failed read keeps any in-session messages and never blocks sending.
+  useEffect(() => {
+    const owner = user?.id || null;
+    if (!owner) {
+      setHistoryState({ status: "idle" });
+      return;
+    }
+    if (!agent && historyLoadedOwnerRef.current === owner) return;
+    const generation = ++historyGeneration.current;
+    setHistoryState({ status: "loading" });
+    (async () => {
+      try {
+        const saved = await loadTeamHistory(authClient(), { limit: 60 });
+        if (generation !== historyGeneration.current || historyOwnerRef.current !== owner) return;
+        historyLoadedOwnerRef.current = owner;
+        const history = groupMemberAgentHistory(saved).nexus || [];
+        setMessages(current => mergePanelHistory(history, current));
+        setHistoryState({ status: "ready" });
+      } catch {
+        if (generation !== historyGeneration.current || historyOwnerRef.current !== owner) return;
+        setHistoryState({ status: "error" });
+      }
+    })();
+  }, [agent, user?.id]);
+
   useEffect(() => () => { speechRef.current?.abort(); stopSpeaking(); }, []);
   async function sendAgentQuestion(raw) {
     const text = String(raw||"").trim();
@@ -242,11 +285,15 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
     active.current = controller;
     setBusy(true);
     chat.pinToBottom();
-    setMessages(items => [...items, { id: crypto.randomUUID(), agent: identity, kind: "user", text }]);
+    const userMessageId = crypto.randomUUID();
+    setMessages(items => [...items, { id: userMessageId, agent: identity, kind: "user", text }]);
     try {
       const response = await askIFundAgent(authClient(), { question: text, agent: identity, ownerId: user.id, signal: controller.signal });
       if (!controller.signal.aborted) {
-        setMessages(items => [...items, { id: crypto.randomUUID(), agent: response.agent, kind: "answer", text: response.answer, consultations:response.consultations, dispatch:response.dispatch, goalKnowledge:response.goal_knowledge, action:response.action }]);
+        // The server saved this exchange: on the next history refresh the
+        // saved rendering replaces these local copies (no duplicates).
+        setMessages(items => [...items.map(item => item.id === userMessageId ? { ...item, recorded: true } : item),
+          { id: crypto.randomUUID(), agent: response.agent, kind: "answer", text: response.answer, consultations:response.consultations, dispatch:response.dispatch, goalKnowledge:response.goal_knowledge, action:response.action, recorded: true }]);
         if (voiceEnabled && speakAgent(response.answer, response.agent, {onEnd: () => setSpeaking(false)})) setSpeaking(true);
       }
     } catch (cause) {
@@ -272,9 +319,13 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
     <p className="px-4 pb-2 text-sm text-slate-300">One chat with NEXUS while you browse — the specialist team works behind NEXUS and finished drafts come back here with a receipt.</p>
     <p role="status" className="px-4 pb-2 text-xs text-slate-400">{serviceStatus===undefined?"Checking agent connection…":AGENT_LIVE_LABELS[liveState]}</p>
     <div className="px-4 pb-2"><AgentTeamRoster compact onDark/></div>
+    {historyState.status === "error" && <p role="status" className="px-4 pb-2 text-xs text-amber-300">Saved history could not be loaded. You can still send a new message.</p>}
     <div className="relative flex min-h-0 flex-1 flex-col">
     <div ref={chat.scrollRef} {...chat.scrollProps} className="ifund-agent-panel-messages" role="log" aria-label="Agent messages" aria-live="polite">
-      {messages.length === 0 && <div className="ifund-agent-panel-welcome">
+      {messages.length === 0 && historyState.status === "loading" && <div className="ifund-agent-panel-welcome" role="status">
+        Loading your conversation…
+      </div>}
+      {messages.length === 0 && historyState.status !== "loading" && <div className="ifund-agent-panel-welcome">
         Ask NEXUS anything — or request finished work like “draft my story and save it”. The right specialist does it; NEXUS verifies and returns the receipt.
       </div>}
       {messages.map((message) => <div key={message.id} className={"ifund-agent-message " + message.kind}>

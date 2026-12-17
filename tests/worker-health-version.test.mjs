@@ -39,8 +39,18 @@ test("story /health reports release, flags and membership honestly", async () =>
   assert.equal(body.enabled, true);
   assert.equal(body.ai_enabled, true);
   assert.equal(body.team_context, true);
+  // storyEnv carries no executor secret: health must say so (boolean
+  // only) so a binding-dropping deploy is caught before signed-in 503s.
+  assert.equal(body.executor_configured, false);
   assert.equal(body.requires_membership, true);
   assert.equal(body.publishing, false);
+
+  const configured = await storyRoute(new Request("https://w.test/health"), {
+    ...storyEnv, IFUND_WORKFORCE_EXECUTOR_KEY: "a".repeat(64),
+  });
+  const configuredBody = await configured.json();
+  assert.equal(configuredBody.executor_configured, true);
+  assert.ok(!JSON.stringify(configuredBody).includes("a".repeat(64)));
 });
 
 test("story /health rejects writes with Allow, drafts fail closed signed-out", async () => {

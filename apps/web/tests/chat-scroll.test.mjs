@@ -3,10 +3,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   CHAT_PIN_THRESHOLD_PX,
+  chatGrowthCount,
   chatScrollDecision,
   distanceFromBottom,
+  hasChatLayout,
   isPinnedToBottom,
   scrollBehaviorFor,
+  wasPinnedBeforeGrowth,
 } from "../src/lib/chatScroll.mjs";
 
 const src = path => readFileSync(new URL("../src/" + path, import.meta.url), "utf8");
@@ -274,4 +277,121 @@ test("every follow surface passes a newest-entry growthKey", () => {
   assert.match(src("components/agents/AgentSidePanel.jsx"), /growthKey: \(messages\[messages\.length - 1\]\?\.id/);
   assert.match(src("components/agents/AgentOperationsRoom.jsx"), /growthKey:items\[items\.length-1\]\?\.id/);
   assert.match(src("components/support/SupportConversation.jsx"), /growthKey: state\.replies\[state\.replies\.length - 1\]\?\.reply_id/);
+});
+
+/* 2026-12-17 round 2: signed-in acceptance after PR #554/#556 still
+   failed — Messaging "↓ New" pill never appeared (view stayed at the
+   oldest message, composer overlaying the log) and the inline chat
+   opened at the oldest message. The decision math above was sound;
+   the failure was structural: the chat mounted inside a closed
+   <details> (hidden-box positioning), the log's height depended on a
+   max-height flex chain (indefinite height: the box can expand to the
+   full history, so distance-from-bottom is always 0, the reader is
+   always "pinned", jumps are no-ops and no pill can ever appear),
+   and the sticky composer painted over the log/pill when the page
+   scrolled. These tests pin the structural contract plus the full
+   signed-in long-history sequence. */
+
+test("signed-in long history: open at bottom, scroll up + reply offers pill", () => {
+  // 60 saved exchanges grouped into 120 messages, log box 420px tall,
+  // full history 9000px. Simulate the hook's decision sequence.
+  const box = { clientHeight: 420, scrollHeight: 9000, scrollTop: 0 };
+  let positioned = false;
+  let prevCount = 0;
+  const render = ({ count, pinned, grew = false, layout = true }) => {
+    const decision = chatScrollDecision({
+      resetChanged: false, positioned, prevCount, nextCount: count,
+      pinned, grew, hasLayout: layout,
+    });
+    positioned = decision.positioned;
+    prevCount = count;
+    return decision.action;
+  };
+
+  // History arrives while the folded chat is still closed: no layout,
+  // must stay unpositioned so reveal retries instead of opening oldest.
+  assert.equal(hasChatLayout({ clientHeight: 0, scrollHeight: 0 }), false);
+  assert.equal(render({ count: chatGrowthCount(120, false), pinned: true, layout: false }), "instant");
+  assert.equal(positioned, false);
+
+  // Reveal (details opened / chat mounted with layout): instant jump
+  // to the newest message, never a sweep, never the oldest.
+  assert.equal(render({ count: chatGrowthCount(120, false), pinned: true }), "instant");
+  assert.equal(positioned, true);
+  box.scrollTop = box.scrollHeight - box.clientHeight;
+  assert.equal(distanceFromBottom(box), 0);
+
+  // Reader sends: own message + busy row follow (force-pin on send).
+  box.scrollHeight += 180;
+  assert.equal(render({ count: chatGrowthCount(121, true), pinned: true, grew: true }), "smooth");
+  box.scrollTop = box.scrollHeight - box.clientHeight;
+
+  // Reader scrolls up to the oldest message while the reply is pending.
+  box.scrollTop = 0;
+  const prevScrollHeight = box.scrollHeight;
+  // Answer lands, busy row replaced: net growth 260px.
+  box.scrollHeight += 260;
+  const pinned = wasPinnedBeforeGrowth({ metrics: box, prevScrollHeight });
+  assert.equal(pinned, false);
+  assert.equal(render({ count: chatGrowthCount(122, false), pinned, grew: true }), "pill");
+
+  // Pill click jumps to the newest message.
+  box.scrollTop = box.scrollHeight - box.clientHeight;
+  assert.equal(isPinnedToBottom(box), true);
+
+  // A further reply while pinned at the bottom smooth-follows, no pill.
+  box.scrollHeight += 300;
+  const pinnedAgain = wasPinnedBeforeGrowth({
+    metrics: box, prevScrollHeight: box.scrollHeight - 300,
+  });
+  assert.equal(pinnedAgain, true);
+  assert.equal(render({ count: chatGrowthCount(123, false), pinned: pinnedAgain, grew: true }), "smooth");
+});
+
+test("messaging mounts the chat only after its folded section is opened", () => {
+  // Mounting inside a closed <details> made bottom-start depend on
+  // hidden-box metrics and a ResizeObserver reveal race. The section
+  // stays folded by default (folding acceptance), but the chat itself
+  // mounts on first open — with real layout — and stays mounted after.
+  const page = src("pages/Messaging.jsx");
+  assert.match(page, /1\. Open chat with NEXUS/);
+  assert.match(page, /onToggle=/);
+  assert.match(page, /chatOpened/);
+  assert.match(page, /chatOpened && <MemberAgentChat/);
+  assert.match(page, /opsOpened && <AgentOperationsRoom/);
+});
+
+test("inline chat log has a definite bounded height; composer cannot overlay it", () => {
+  for (const [surface, shell] of [
+    ["components/agents/MemberAgentChat.jsx", /h-\[calc\(100dvh-9rem\)\]/],
+    ["components/agents/AgentOperationsRoom.jsx", /h-\[calc\(100dvh-8rem\)\]/],
+  ]) {
+    const body = src(surface);
+    // Definite shell height (not max-height): the flex log wrapper and
+    // the absolutely-filled scroller always get a real bounded height,
+    // so the box actually overflows, jumps land, and distance-from-
+    // bottom can exceed the pin threshold (pill can appear).
+    assert.match(body, shell, surface);
+    assert.doesNotMatch(body, /max-h-\[calc\(100dvh-/, surface);
+    assert.match(body, /absolute inset-0[^"]*overflow-y-auto/, surface);
+    // Composer is in flow below the log, never sticky over it/pill.
+    assert.doesNotMatch(body, /sticky bottom-0/, surface);
+  }
+  // Pill paints above the composer area.
+  assert.match(src("components/chat/ChatNewMessagePill.jsx"), /z-20/);
+});
+
+test("hook verifies the instant jump landed and retries reveal paths", () => {
+  const hook = src("hooks/useChatScroll.js");
+  // A jump that did not land (layout still settling) must not count
+  // as positioned; the next render/observer callback retries.
+  assert.match(hook, /landed/);
+  assert.match(hook, /if \(!landed\) previousRef\.current\.positioned = false/);
+  // Reveal via <details> toggle is handled explicitly, not only via
+  // ResizeObserver size changes.
+  assert.match(hook, /closest\("details"\)/);
+  assert.match(hook, /addEventListener\("toggle"/);
+  // Reopening/revealing while scrolled up surfaces the pill instead
+  // of silently stranding the reader away from the newest message.
+  assert.match(hook, /revealed/);
 });

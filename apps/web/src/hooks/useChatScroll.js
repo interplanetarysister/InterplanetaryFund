@@ -35,6 +35,16 @@ import {
  * over, reveal/resize repositions via ResizeObserver, and content
  * settling right after the initial jump (cards, icons, fonts) is
  * re-pinned while the reader has not scrolled.
+ *
+ * Round 2 (same day, acceptance still failing inline): the instant
+ * jump's landing is verified — a jump that did not actually reach
+ * the bottom (layout still settling) stays unpositioned and retries
+ * on the next render/observer callback instead of stranding the
+ * reader at the oldest message; a <details> toggle reveal retries
+ * explicitly; and revealing while scrolled up surfaces the pill.
+ * Surfaces must also give the log a definite bounded height (see
+ * MemberAgentChat): a box that expands to the full history never
+ * overflows, so no jump or pill logic can ever engage.
  */
 export function useChatScroll({
   resetKey = null,
@@ -65,11 +75,14 @@ export function useChatScroll({
   const settleUntilRef = useRef(0);
   const lastBoxSizeRef = useRef({ element: null, width: 0, height: 0 });
 
+  // Returns whether the jump actually landed at the bottom. Instant
+  // jumps verify synchronously; smooth jumps report false until the
+  // animation arrives (landing is then confirmed by scroll events).
   const jumpToBottom = useCallback((instant = false) => {
     const element = scrollRef.current;
     pinnedRef.current = true;
     setShowNew(false);
-    if (!element) return;
+    if (!element) return false;
     const reducedMotion =
       typeof window !== "undefined" &&
       typeof window.matchMedia === "function" &&
@@ -84,7 +97,8 @@ export function useChatScroll({
       top: element.scrollHeight,
       behavior: scrollBehaviorFor({ instant, reducedMotion }),
     });
-    if (distanceFromBottom(element) <= threshold) {
+    const landed = distanceFromBottom(element) <= threshold;
+    if (landed) {
       programmaticRef.current = false;
       programmaticDistanceRef.current = null;
     } else {
@@ -98,6 +112,7 @@ export function useChatScroll({
         if (current) pinnedRef.current = isPinnedToBottom(current, threshold);
       }, 800);
     }
+    return landed;
   }, [threshold]);
 
   useLayoutEffect(() => {
@@ -141,7 +156,14 @@ export function useChatScroll({
       element: element || previous.element,
       growthKey,
     };
-    if (decision.action === "instant") jumpToBottom(true);
+    if (decision.action === "instant") {
+      const landed = jumpToBottom(true);
+      // Layout was still settling (or the box was hidden) and the
+      // jump did not reach the newest message: stay unpositioned so
+      // the next render / reveal / resize retries bottom-start
+      // instead of opening at the oldest message.
+      if (!landed) previousRef.current.positioned = false;
+    }
     else if (decision.action === "smooth") jumpToBottom(false);
     else if (decision.action === "pill") setShowNew(true);
   }, [resetKey, itemCount, followGrowth, growthKey, jumpToBottom]);
@@ -157,23 +179,32 @@ export function useChatScroll({
   useEffect(() => {
     const element = scrollRef.current;
     if (!element || typeof ResizeObserver === "undefined") return undefined;
-    const reposition = (sizeChanged) => {
+    const reposition = (sizeChanged, revealed = false) => {
       const current = scrollRef.current;
       if (!current || !hasChatLayout(current)) return;
       const previous = previousRef.current;
       if (previous.itemCount <= 0) return;
       if (!previous.positioned) {
-        previous.positioned = true;
         previous.scrollHeight = current.scrollHeight;
         previous.element = current;
-        jumpToBottom(true);
+        // Only count as positioned once the jump verifiably lands;
+        // otherwise the next reveal/resize/render retries.
+        previous.positioned = jumpToBottom(true);
         return;
       }
       const settling = Date.now() < settleUntilRef.current;
       if (!followGrowth || programmaticRef.current) return;
       if ((sizeChanged || settling) && pinnedRef.current &&
           distanceFromBottom(current) > threshold) {
-        jumpToBottom(true);
+        if (!jumpToBottom(true)) previous.positioned = false;
+        return;
+      }
+      // Revealed (folded section reopened, panel shown) while the
+      // reader is away from the newest message: surface the pill
+      // instead of silently stranding them at older messages.
+      if (revealed && !pinnedRef.current &&
+          distanceFromBottom(current) > threshold) {
+        setShowNew(true);
       }
     };
     const resizeObserver = new ResizeObserver(() => {
@@ -182,12 +213,28 @@ export function useChatScroll({
       const last = lastBoxSizeRef.current;
       const sizeChanged = last.element !== current ||
         last.width !== current.clientWidth || last.height !== current.clientHeight;
+      const revealed = last.element === current && last.height === 0 &&
+        current.clientHeight > 0;
       lastBoxSizeRef.current = {
         element: current, width: current.clientWidth, height: current.clientHeight,
       };
-      reposition(sizeChanged);
+      reposition(sizeChanged, revealed);
     });
     resizeObserver.observe(element);
+    // Explicit folded-section reveal: a <details> toggle does not
+    // re-render React, and relying solely on the observer's size
+    // callback proved fragile live. Retry positioning (or surface
+    // the pill) on the next frame after the section opens.
+    const details = typeof element.closest === "function"
+      ? element.closest("details") : null;
+    const onToggle = () => {
+      if (details && !details.open) return;
+      const retry = () => reposition(true, true);
+      if (typeof requestAnimationFrame === "function")
+        requestAnimationFrame(retry);
+      else retry();
+    };
+    details?.addEventListener("toggle", onToggle);
     let mutationObserver = null;
     if (typeof MutationObserver !== "undefined") {
       // Cards/icons mounting inside the box during the settle window
@@ -200,6 +247,7 @@ export function useChatScroll({
     return () => {
       resizeObserver.disconnect();
       mutationObserver?.disconnect();
+      details?.removeEventListener("toggle", onToggle);
     };
   });
 

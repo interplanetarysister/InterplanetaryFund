@@ -17,7 +17,7 @@ export default function ChatNewMessagePill({ show, onClick }) {
       type="button"
       onClick={onClick}
       aria-label="Jump to newest message"
-      className="absolute bottom-3 left-1/2 z-10 inline-flex min-h-11 min-w-11 -translate-x-1/2 items-center justify-center gap-1 rounded-full border border-cyan-300 bg-cyan-700 px-4 text-sm font-bold text-white shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-700 focus-visible:ring-offset-2 dark:focus-visible:ring-cyan-300"
+      className="absolute bottom-3 left-1/2 z-20 inline-flex min-h-11 min-w-11 -translate-x-1/2 items-center justify-center gap-1 rounded-full border border-cyan-300 bg-cyan-700 px-4 text-sm font-bold text-white shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-700 focus-visible:ring-offset-2 dark:focus-visible:ring-cyan-300"
     >
       <span aria-hidden="true">↓</span> New
     </button>
