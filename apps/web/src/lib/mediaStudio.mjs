@@ -37,8 +37,29 @@ export const MEDIA_KIND_META = Object.freeze({
   file: Object.freeze({ label: "File", chip: "bg-slate-200 text-slate-950" }),
 });
 
+// Kind values reach the library from several stores (private R2 rows,
+// device studio items, soundtrack layers): "audio", "music", "voice",
+// "narration", "sound" and MIME types like "audio/mpeg" all mean the
+// audio chip. Normalizing here keeps every list's icon + label in sync
+// instead of an unmapped kind falling back to a blank-looking disc.
+const MEDIA_KIND_ALIASES = Object.freeze({
+  audio: "audio", music: "audio", sound: "audio", voice: "audio",
+  narration: "audio", soundtrack: "audio", song: "audio",
+  image: "image", photo: "image", picture: "image", cover: "image",
+  video: "video", movie: "video", clip: "video",
+  document: "document", doc: "document", pdf: "document", text: "document",
+  file: "file",
+});
+
+export function normalizeMediaKind(kind) {
+  const value = String(kind || "").toLowerCase().trim();
+  if (MEDIA_KIND_ALIASES[value]) return MEDIA_KIND_ALIASES[value];
+  const mime = value.split("/")[0];
+  return MEDIA_KIND_ALIASES[mime] || "file";
+}
+
 export function mediaKindMeta(kind) {
-  return MEDIA_KIND_META[String(kind || "").toLowerCase()] || MEDIA_KIND_META.file;
+  return MEDIA_KIND_META[normalizeMediaKind(kind)];
 }
 
 // Platform framing for the Editor preview. The aspect ratio reframes the

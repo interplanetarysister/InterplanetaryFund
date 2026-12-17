@@ -160,7 +160,7 @@ export default function ConnectionDetailPanel({ workspace }) {
     : SHARING_CHOICES;
   if (!selected) return null;
   return (
-    <section id="connection-details" className="space-y-5 rounded-3xl border border-border bg-card p-5 sm:p-7" aria-label={selected.name + " connection instructions"}>
+    <section id="connection-details" className="space-y-5 rounded-3xl border border-border bg-card p-5 text-card-foreground sm:p-7" aria-label={selected.name + " connection instructions"}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-4">
           <BrandMark platform={selected} size="large" tone={selectedState==="unavailable"?"muted":"color"} glow={selectedState==="connected"} />
@@ -246,7 +246,9 @@ export default function ConnectionDetailPanel({ workspace }) {
         </div>
       )}
       {selectedOAuth && !loading && !canStart && <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-900 dark:text-amber-200">
-        {!user ? <>Sign in to connect {selected.name} securely. You can still save a public page link or open the official site.</> : <>Secure sign-in for {selected.name} isn&apos;t set up yet. IFund still needs to register its {selected.name} app and connect it here. You can still save a public page link or open the official site.</>}
+        {isLinked
+          ? <>Your {selected.name} account is already securely connected. Reconnect is unavailable right now, so there is nothing you need to redo — use Check connection to verify it, or open the official site.</>
+          : !user ? <>Sign in to connect {selected.name} securely. You can still save a public page link or open the official site.</> : <>Secure sign-in for {selected.name} isn&apos;t set up yet. IFund still needs to register its {selected.name} app and connect it here. You can still save a public page link or open the official site.</>}
       </p>}
       {isLinked && (
         <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 text-sm">

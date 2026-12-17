@@ -1,14 +1,14 @@
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
-  AudioLines,
+  Music,
   Clapperboard,
   File,
   FileText,
   FolderOpen,
   Image as ImageIcon,
 } from "lucide-react";
-import { MEDIA_LIBRARY_HREF, mediaKindMeta } from "@/lib/mediaStudio.mjs";
+import { MEDIA_LIBRARY_HREF, mediaKindMeta, normalizeMediaKind } from "@/lib/mediaStudio.mjs";
 
 // Shared media-library affordances (owner directive 2026-12-16): every
 // place media is created shows an obviously clickable link to the real
@@ -20,7 +20,7 @@ import { MEDIA_LIBRARY_HREF, mediaKindMeta } from "@/lib/mediaStudio.mjs";
 const KIND_ICONS = {
   video: Clapperboard,
   image: ImageIcon,
-  audio: AudioLines,
+  audio: Music,
   document: FileText,
   file: File,
 };
@@ -29,7 +29,7 @@ const KIND_ICONS = {
  *  text label next to it carries the meaning for screen readers. */
 export function MediaKindIcon({ kind, className = "size-10" }) {
   const meta = mediaKindMeta(kind);
-  const Icon = KIND_ICONS[String(kind || "").toLowerCase()] || File;
+  const Icon = KIND_ICONS[normalizeMediaKind(kind)] || File;
   return (
     <span
       aria-hidden="true"
@@ -45,7 +45,7 @@ export function MediaKindIcon({ kind, className = "size-10" }) {
  *  video poster frame), with the type icon as a corner badge. Falls back
  *  to the icon chip for audio/documents and private files with no URL. */
 export function MediaItemThumb({ kind, url, name = "" }) {
-  const normalized = String(kind || "").toLowerCase();
+  const normalized = normalizeMediaKind(kind);
   if (!url || (normalized !== "image" && normalized !== "video")) {
     return <MediaKindIcon kind={kind} className="size-14" />;
   }

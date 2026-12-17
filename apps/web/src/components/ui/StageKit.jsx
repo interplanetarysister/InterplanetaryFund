@@ -13,17 +13,17 @@ export function stageClass(n, onDark = false) {
 }
 
 // Number badge + "N. Name" heading (+ optional one-line hint).
-export function StageHeader({ n, name, hint, headingLevel = 2, onDark = false }) {
+export function StageHeader({ n, name, hint, headingLevel = 2, onDark = false, compact = false }) {
   const Heading = headingLevel === 3 ? "h3" : "h2";
   return (
-    <div className="flex items-center gap-3">
+    <div className={compact ? "flex items-center gap-2.5" : "flex items-center gap-3"}>
       <span aria-hidden="true"
-        className={`${stageClass(n, onDark)} ifund-stage-badge flex size-11 shrink-0 items-center justify-center rounded-full text-lg font-bold`}>
+        className={`${stageClass(n, onDark)} ifund-stage-badge flex ${compact ? "size-9 text-base" : "size-11 text-lg"} shrink-0 items-center justify-center rounded-full font-bold`}>
         {n}
       </span>
       <div className="min-w-0">
-        <Heading className="text-xl font-bold">{n}. {name}</Heading>
-        {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
+        <Heading className={compact ? "text-lg font-bold leading-tight" : "text-xl font-bold"}>{n}. {name}</Heading>
+        {hint ? <p className={compact ? "text-xs text-muted-foreground sm:text-sm" : "text-sm text-muted-foreground"}>{hint}</p> : null}
       </div>
     </div>
   );
@@ -31,12 +31,12 @@ export function StageHeader({ n, name, hint, headingLevel = 2, onDark = false })
 
 // One stage's card: color outline + header + body. Renders a <section>
 // labelled "Stage N: Name" unless `as` says otherwise (e.g. a <form>).
-export function StepCard({ n, name, hint, onDark = false, className = "", children, ...rest }) {
+export function StepCard({ n, name, hint, onDark = false, compact = false, className = "", children, ...rest }) {
   return (
     <section aria-label={`Stage ${n}: ${name}`}
-      className={`${stageClass(n, onDark)} ifund-stage-outline space-y-4 rounded-2xl bg-card p-4 sm:p-6 ${className}`}
+      className={`${stageClass(n, onDark)} ifund-stage-outline ${compact ? "space-y-3 p-3.5 sm:p-5" : "space-y-4 p-4 sm:p-6"} rounded-2xl bg-card text-card-foreground ${className}`}
       {...rest}>
-      <StageHeader n={n} name={name} hint={hint} onDark={onDark} />
+      <StageHeader n={n} name={name} hint={hint} onDark={onDark} compact={compact} />
       {children}
     </section>
   );
@@ -45,15 +45,15 @@ export function StepCard({ n, name, hint, onDark = false, className = "", childr
 // Numbered+named jump pills for a multi-stage flow. `stages` is
 // [{ n, name }]; disabled stages (e.g. wizard steps not reached yet)
 // stay visible but inert, exactly like the flows they retrofit.
-export function StageJumpNav({ stages, current, onSelect, label, disabledFor, onDark = false }) {
+export function StageJumpNav({ stages, current, onSelect, label, disabledFor, onDark = false, compact = false }) {
   return (
-    <nav aria-label={label} className="flex gap-2 overflow-x-auto pb-1">
+    <nav aria-label={label} className={`flex flex-nowrap overflow-x-auto ${compact ? "gap-1.5" : "gap-2 pb-1"}`}>
       {stages.map((s) => (
         <button key={s.n} type="button" onClick={() => onSelect(s.n)}
           disabled={disabledFor ? disabledFor(s.n) : false}
           aria-current={current === s.n ? "step" : undefined}
           aria-label={`Step ${s.n}: ${s.name}`}
-          className={`${stageClass(s.n, onDark)} ifund-stage-jump min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold`}>
+          className={`${stageClass(s.n, onDark)} ifund-stage-jump min-h-11 shrink-0 whitespace-nowrap rounded-full ${compact ? "px-3" : "px-4"} text-sm font-semibold`}>
           {s.n}. {s.name}
         </button>
       ))}
@@ -68,7 +68,7 @@ export function StageJumpNav({ stages, current, onSelect, label, disabledFor, on
 export function NextBar({ n, total, name, onBack, onNext, nextLabel = "Next", doneTo, doneLabel = "Done", backDisabled, nextDisabled, children }) {
   return (
     <div className="ifund-nextbar">
-      <div className={`${stageClass(n)} ifund-stage-outline mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-2xl bg-card px-3 py-2`}>
+      <div className={`${stageClass(n)} ifund-stage-outline mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-2xl bg-card px-3 py-2 text-card-foreground`}>
         <button type="button" disabled={backDisabled ?? n <= 1} onClick={onBack}
           className="min-h-11 rounded-xl border-2 border-input px-4 font-semibold disabled:opacity-50">
           Back

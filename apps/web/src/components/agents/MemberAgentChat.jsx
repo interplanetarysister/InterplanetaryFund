@@ -15,6 +15,7 @@ import { AGENT_IDENTITIES, AgentIdentityIcon } from "@/components/agents/AgentId
 import { agentLiveState, fetchAgentServiceStatus, AGENT_LIVE_LABELS } from "@/lib/agentRoster.mjs";
 import AgentTeamRoster from "@/components/agents/AgentTeamRoster";
 import { useChatScroll } from "@/hooks/useChatScroll";
+import { chatGrowthCount } from "@/lib/chatScroll.mjs";
 import ChatNewMessagePill from "@/components/chat/ChatNewMessagePill";
 
 const MAX_MESSAGE_LENGTH = 2000;
@@ -47,7 +48,9 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
   const messages = threads[selected] || [];
   // Start at the newest message on load/agent switch; follow new
   // messages only while pinned, otherwise offer the "↓ New" pill.
-  const chat = useChatScroll({ resetKey: selected, itemCount: messages.length });
+  // Count the busy row and the answer replacing it, not just messages:
+  // otherwise scrolling up during the reply wait could miss the pill.
+  const chat = useChatScroll({ resetKey: selected, itemCount: chatGrowthCount(messages.length, busy) });
 
   useEffect(() => {
     inFlight.current?.abort();
@@ -179,7 +182,7 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
     }
   }
 
-  return <section aria-label="Member AI chat" className="space-y-4 rounded-2xl border border-cyan-500/25 bg-card p-4 sm:p-5">
+  return <section aria-label="Member AI chat" className="space-y-4 rounded-2xl border border-cyan-500/25 bg-card p-4 text-card-foreground sm:p-5">
     <header className="flex items-center gap-3">
       <AgentIdentityIcon identity={selected} size={44}/>
       <div className="min-w-0">

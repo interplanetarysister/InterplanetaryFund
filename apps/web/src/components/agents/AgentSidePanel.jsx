@@ -16,6 +16,7 @@ import GoalKnowledgeCard from "@/components/agents/GoalKnowledgeCard";
 import { agentLiveState, fetchAgentServiceStatus, AGENT_LIVE_LABELS } from "@/lib/agentRoster.mjs";
 import AgentTeamRoster from "@/components/agents/AgentTeamRoster";
 import { useChatScroll } from "@/hooks/useChatScroll";
+import { chatGrowthCount } from "@/lib/chatScroll.mjs";
 import ChatNewMessagePill from "@/components/chat/ChatNewMessagePill";
 
 // Single-agent chat (owner directive 2026-12-15): this panel is always
@@ -56,7 +57,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
   const liveState=serviceStatus===undefined?"unknown":agentLiveState(serviceStatus,identity);
   // Start at the newest message on open/agent switch; follow new
   // messages only while pinned, otherwise offer the "↓ New" pill.
-  const chat = useChatScroll({ resetKey: agent ? identity : "closed", itemCount: messages.length + (error ? 1 : 0) + (voiceError ? 1 : 0) });
+  const chat = useChatScroll({ resetKey: agent ? identity : "closed", itemCount: chatGrowthCount(messages.length + (error ? 1 : 0) + (voiceError ? 1 : 0), busy) });
   useEffect(() => {
     if(!voiceSuggestion?.text || !agent || consumedSuggestion.current===voiceSuggestion.id)return;
     consumedSuggestion.current=voiceSuggestion.id;

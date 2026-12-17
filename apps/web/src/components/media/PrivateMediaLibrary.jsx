@@ -29,22 +29,41 @@ export default function PrivateMediaLibrary({onOpenMedia}){
  async function reload(){
   const generation=++revision.current;
   setLoading(true);setError("");
-  try{
-   const client=authClient();
-   const identity=await client.auth.getUser();
-   if(identity.error||!identity.data?.user?.id||identity.data.user.is_anonymous||!identity.data.user.email_confirmed_at)
-     throw Error("Sign in with a confirmed email to access your saved media.");
-   const files=await listMyMedia(client);
-   if(!unmounted.current&&generation===revision.current){setRows(files);setVerified(true);}
-  }catch(e){
-   if(!unmounted.current&&generation===revision.current){
+  // First load on mobile can race session restore: getUser() answers
+  // "no user" (or the list read fails) moments before the stored
+  // session lands, and the library showed that error first even though
+  // the member was signed in. Retry quietly with the loading state up;
+  // only a failure that survives every attempt becomes an error.
+  const delays=[500,1200];
+  for(let attempt=0;;attempt++){
+   try{
+    const client=authClient();
+    const identity=await client.auth.getUser();
+    if(identity.error||!identity.data?.user?.id||identity.data.user.is_anonymous||!identity.data.user.email_confirmed_at)
+      throw Error("Sign in with a confirmed email to access your saved media.");
+    const files=await listMyMedia(client);
+    if(!unmounted.current&&generation===revision.current){setRows(files);setVerified(true);setError("");}
+    break;
+   }catch(e){
+    if(unmounted.current||generation!==revision.current)break;
+    if(attempt<delays.length){
+     await new Promise(resolve=>setTimeout(resolve,delays[attempt]));
+     if(unmounted.current||generation!==revision.current)break;
+     continue;
+    }
     setRows([]);setVerified(false);setError(e.message||"Your media library could not be loaded.");
+    break;
    }
-  }finally{if(!unmounted.current&&generation===revision.current)setLoading(false);}
+  }
+  if(!unmounted.current&&generation===revision.current)setLoading(false);
  }
  useEffect(()=>{
   unmounted.current=false;void reload();
-  const {data}=authClient().auth.onAuthStateChange(()=>{
+  const {data}=authClient().auth.onAuthStateChange((event)=>{
+   // INITIAL_SESSION duplicates the mount load and TOKEN_REFRESHED is
+   // the same member: clearing + reloading for those flashed the
+   // error/empty state on first load. Only real identity changes reset.
+   if(event==="INITIAL_SESSION"||event==="TOKEN_REFRESHED")return;
    ++revision.current;setRows([]);setOrphans([]);setVerified(false);setMessage("");setBusy("");
    void reload();
   });
@@ -109,7 +128,7 @@ export default function PrivateMediaLibrary({onOpenMedia}){
    setOrphans(current=>current.filter(row=>row.path!==item.path));
   },{refresh:false});
  }
- return <section className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-label="Private cloud media library">
+ return <section className="space-y-4 rounded-2xl border border-border bg-card p-5 text-card-foreground sm:p-6" aria-label="Private cloud media library">
   <div className="space-y-2">
    <h2 className="text-xl font-semibold">Saved media</h2>
    <p className="text-sm text-muted-foreground">Your private library — images, video, and audio, on every device. Nothing here is public until you publish it.</p>
@@ -131,7 +150,7 @@ export default function PrivateMediaLibrary({onOpenMedia}){
   </div>
   {loading&&<p role="status">Loading your saved media…</p>}
   {busy&&<p role="status">{busy==="upload"?"Uploading and verifying file bytes…":"Verifying the selected media operation…"}</p>}
-  {error&&<p role="alert" className="text-sm text-red-500">{error}</p>}
+  {error&&!loading&&<p role="alert" className="text-sm font-medium text-red-700 dark:text-red-300">{error}</p>}
   {message&&<p role="status" className="text-sm">{message}</p>}
   {verified&&<p className="text-sm text-muted-foreground">{rows.length}/50 files · {(rows.reduce((sum,row)=>sum+row.file_size,0)/1048576).toFixed(1)}/256 MB used</p>}
   {verified&&rows.length>0&&<button type="button" disabled={!!busy||loading} className={button} onClick={()=>void deleteAll()}>Delete all saved cloud media</button>}

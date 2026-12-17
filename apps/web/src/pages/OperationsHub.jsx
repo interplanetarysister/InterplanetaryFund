@@ -24,11 +24,11 @@ export default function OperationsHub({ platform = false }) {
     <BuilderOperationalReview />
     <AdminBuilderPanel />
     <WorkflowRegistry />
-    <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
-      <h3 className="text-xl font-semibold">Administration workspaces</h3>
+    <section className="space-y-4 rounded-2xl border border-border bg-card p-5 text-card-foreground">
+      <h3 className="text-xl font-semibold text-card-foreground">Administration workspaces</h3>
       <div className="grid gap-3 sm:grid-cols-2">
         {areas.map(item => <Link key={item.to} to={item.to} className="rounded-xl border border-border p-4 hover:border-cyan-500/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400">
-          <span className="block font-semibold">{item.label}</span>
+          <span className="block font-semibold text-card-foreground">{item.label}</span>
           <span className="mt-1 block text-sm text-muted-foreground">{item.detail}</span>
         </Link>)}
       </div>
