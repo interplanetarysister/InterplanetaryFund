@@ -64,7 +64,7 @@ test("scheduled recovery reads pending payouts but never retries uncertain provi
   assert.match(worker,/MANUAL_PROVIDER_RECONCILIATION_REQUIRED/);
   assert.match(worker,/if\(payout\.payout_batch_id\)/);
   assert.match(worker,/async scheduled\(_event,env,ctx\)/);
-  assert.match(worker,/ctx\.waitUntil\(reconcilePendingPayouts\(env\)\)/);
+  assert.match(worker,/ctx\.waitUntil\(reconcilePendingPayouts\(env\)\.catch\(/);
   const retry=worker.slice(worker.indexOf("async function retryApprovedPayout"),worker.indexOf("async function reconcilePendingPayouts"));
   assert.doesNotMatch(retry,/executePayout\(/);
   assert.doesNotMatch(retry,/\/v1\/payments\/payouts[^-]/);
