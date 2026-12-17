@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import {TEAM_CONTEXT_AGENTS} from "./teamContext.js";
 import {specialistSkillCard,verifiedTeamHistoryBrief,specialistSkillBoundary} from "./sharedSkillCatalog.mjs";
 const all=TEAM_CONTEXT_AGENTS;
-test("all nine identities have truthful read-only skill/tool records",()=>{
- assert.equal(all.length,9);
+test("all ten identities have truthful owner-write skill/tool records",()=>{
+ assert.equal(all.length,10);
  for(const agent of all){
   const card=specialistSkillCard(agent);
   assert.equal(card.agent,agent);
@@ -56,6 +56,6 @@ test("skill catalog never grants external provider permissions",()=>{
  for(const agent of all){
   const card=specialistSkillCard(agent);
   assert.notEqual(card.tool.execution,"enabled");
-  assert.ok(["advisory","owner_draft"].includes(card.tool.kind));
+  assert.ok(["owner_write"].includes(card.tool.kind));
  }
 });

@@ -40,6 +40,8 @@ export default function AdminBuilderPanel() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [queued, setQueued] = useState(null);
+  const [actionType, setActionType] = useState("other");
+  const [priority, setPriority] = useState("normal");
   const [messages, setMessages] = useState([{
     id: crypto.randomUUID(),
     role: "builder",
@@ -49,6 +51,7 @@ export default function AdminBuilderPanel() {
   // Synchronous duplicate-submit guard: busy state updates async, so a
   // fast double-click could otherwise queue the same task twice.
   const submittingRef = useRef(false);
+  const queueRequestRef = useRef(null);
   const pinnedRef = useRef(true);
 
   const refreshStatus = useCallback(async () => {
@@ -108,12 +111,16 @@ export default function AdminBuilderPanel() {
     submittingRef.current = true;
     setBusy("queue"); setError(""); pinnedRef.current = true;
     try {
+      if (!queueRequestRef.current) queueRequestRef.current = crypto.randomUUID();
       const result = await builderFetch("/api/admin/builder/tasks", {
         method: "POST",
-        body: { task, request_id: crypto.randomUUID() },
+        body: { task, request_id: queueRequestRef.current, action_type: actionType, priority },
       });
-      if (!result?.task?.builder_task_id)
-        throw new Error("Builder task could not be queued.");
+      if (result?.queued !== true || !result?.audit_id ||
+          !/^[0-9a-f-]{36}$/i.test(result?.task?.builder_task_id || "") ||
+          !["queued", "in_progress"].includes(result?.task?.builder_execution_state))
+        throw new Error("Builder task receipt could not be verified.");
+      queueRequestRef.current = null;
       setQueued(result.task);
       setEntry((current) => current.trim() === task ? "" : current);
       setMessages((m) => [...m, {
@@ -125,6 +132,23 @@ export default function AdminBuilderPanel() {
     } catch (e) {
       setError(e.message || "Builder task could not be queued.");
     } finally { setBusy(""); submittingRef.current = false; }
+  }
+
+  async function transition(task, verb) {
+    if (busy || submittingRef.current) return;
+    submittingRef.current = true;
+    setBusy(verb); setError("");
+    try {
+      const result = await builderFetch("/api/admin/builder/tasks/transition", {
+        method: "POST",
+        body: { task_id: task.id, transition: verb, request_id: crypto.randomUUID() },
+      });
+      if (!result?.task?.id) throw new Error("Builder transition could not be verified.");
+      setMessages((m) => [...m, { id: crypto.randomUUID(), role: "builder",
+        text: `Task ${result.task.builder_task_id || result.task.id} is now ${result.task.builder_execution_state}.` }]);
+      refreshStatus();
+    } catch (e) { setError(e.message || "Builder transition unavailable."); }
+    finally { setBusy(""); submittingRef.current = false; }
   }
 
   return <section className="rounded-xl border border-border bg-card p-5 text-card-foreground"
@@ -167,7 +191,7 @@ export default function AdminBuilderPanel() {
       Message or task
     </label>
     <textarea id="admin-builder-entry" rows={3} maxLength={2000} value={entry}
-      onChange={(e) => { setEntry(e.target.value); if (queued) setQueued(null); }}
+      onChange={(e) => { setEntry(e.target.value); queueRequestRef.current = null; if (queued) setQueued(null); }}
       placeholder="Describe the build task or ask about status…"
       className="mt-2 min-h-11 w-full rounded-lg border-2 border-slate-500 bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary dark:border-slate-400" />
     <div className="mt-3 flex flex-wrap gap-2">
@@ -175,6 +199,24 @@ export default function AdminBuilderPanel() {
         className="min-h-11 min-w-11 rounded-lg bg-primary px-5 font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50">
         {busy === "ask" ? "Asking…" : "1 · Ask builder"}
       </button>
+      <label className="flex min-h-11 items-center gap-2 text-sm font-semibold text-card-foreground">
+        Type
+        <select aria-label="Builder task type" value={actionType}
+          onChange={(e) => setActionType(e.target.value)}
+          className="min-h-11 rounded-lg border-2 border-slate-500 bg-background px-2 text-foreground dark:border-slate-400">
+          {["other", "code_change", "bug_fix", "feature", "audit", "deploy_request", "content"]
+            .map((t) => <option key={t} value={t}>{t.replaceAll("_", " ")}</option>)}
+        </select>
+      </label>
+      <label className="flex min-h-11 items-center gap-2 text-sm font-semibold text-card-foreground">
+        Priority
+        <select aria-label="Builder task priority" value={priority}
+          onChange={(e) => setPriority(e.target.value)}
+          className="min-h-11 rounded-lg border-2 border-slate-500 bg-background px-2 text-foreground dark:border-slate-400">
+          {["low", "normal", "high", "urgent"].map((t) =>
+            <option key={t} value={t}>{t}</option>)}
+        </select>
+      </label>
       <button type="button" onClick={queue} disabled={!entry.trim() || Boolean(busy)}
         className="min-h-11 min-w-11 rounded-lg bg-amber-700 px-5 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-amber-300 dark:text-slate-950">
         {busy === "queue" ? "Queueing…" : "3 · Queue task"}
@@ -191,7 +233,29 @@ export default function AdminBuilderPanel() {
           {tasks.map((t) => <li key={t.id}
             className="rounded-lg border border-border bg-background p-3 text-sm text-foreground">
             <span className="font-semibold">{t.builder_execution_state || t.status || "recorded"}</span>
+            {t.action_type ? ` · ${t.action_type.replaceAll("_", " ")}` : ""}
+            {t.priority ? ` · ${t.priority}` : ""}
             {" · "}{t.summary || t.builder_task_id || t.id}
+            {(t.builder_execution_state === "queued" ||
+              t.builder_execution_state === "in_progress") &&
+              <span className="mt-2 flex flex-wrap gap-2">
+                {t.builder_execution_state === "queued" &&
+                  <button type="button" disabled={Boolean(busy)}
+                    onClick={() => transition(t, "claim")}
+                    className="min-h-11 min-w-11 rounded-lg bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
+                    Claim
+                  </button>}
+                <button type="button" disabled={Boolean(busy)}
+                  onClick={() => transition(t, "complete")}
+                  className="min-h-11 min-w-11 rounded-lg bg-emerald-700 px-4 font-semibold text-white disabled:opacity-50 dark:bg-emerald-300 dark:text-slate-950">
+                  Complete
+                </button>
+                <button type="button" disabled={Boolean(busy)}
+                  onClick={() => transition(t, "fail")}
+                  className="min-h-11 min-w-11 rounded-lg border-2 border-slate-500 bg-card px-4 font-semibold text-card-foreground disabled:opacity-50 dark:border-slate-400">
+                  Mark failed
+                </button>
+              </span>}
           </li>)}
         </ul>}
   </section>;

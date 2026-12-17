@@ -20,8 +20,8 @@ test("our story: numbered color chapters fold, copy preserved", () => {
 });
 test("home: numbered stage cards, relief honesty visible", () => {
   const s = read("src/pages/Home.jsx");
-  assert.ok(s.includes("ifund-stage-${number}"));
-  assert.ok(s.includes("{number}. {title}"));
+  assert.ok(s.includes("StepLinkCard"));
+  assert.ok(s.includes("n={1}") || s.includes("n: 1") || /StepLinkCard[^>]*n=/.test(s));
   assert.ok(s.includes("The need is each owner"));
   assert.ok(s.includes("Your idea stays private until you choose to publish."));
 });

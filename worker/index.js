@@ -44,7 +44,8 @@ export default {
     }
     if (pathname === '/api/admin/builder/status' ||
         pathname === '/api/admin/builder/chat' ||
-        pathname === '/api/admin/builder/tasks') {
+        pathname === '/api/admin/builder/tasks' ||
+        pathname === '/api/admin/builder/tasks/transition') {
       // Private Admin Builder Coordinator (super_admin only, verified
       // server-side in adminBuilder.js). Executive tokens never reach
       // here: /api/admin/* is unmapped in the executive scope guard.

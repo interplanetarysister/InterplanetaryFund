@@ -19,7 +19,7 @@ export default function OperationsHub({ platform = false }) {
   return <section className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
     <header className="space-y-2">
       <h2 className="text-3xl font-bold">{platform ? "Platform operations" : "Operations center"}</h2>
-      <p className="text-sm text-muted-foreground">Verified super-administrator workspace. Live deployment, payout, media and provider actions require their own authorized and independently verified workflows; diagnostics are read-only; the builder panel only queues audited tasks for handoff.</p>
+      <p className="text-sm text-muted-foreground">Verified super-administrator workspace. Live deployment, payout, media and provider actions require their own authorized and independently verified workflows; diagnostics are read-only; the builder panel queues typed audited tasks and can claim, complete, or fail them.</p>
     </header>
     <BuilderOperationalReview />
     <AdminBuilderPanel />

@@ -8,7 +8,7 @@ const ENV={IFUND_TEAM_CONTEXT_ENABLED:"enabled",SUPABASE_URL:"https://ssibsfmtod
 const candidate={eventKey:ID,agentId:"story",content:"A verified member's fictional campaign story.",campaignId:null};
 
 test("all registered team agents are allowed to supply a verified service label",()=>{
-  assert.deepEqual(TEAM_CONTEXT_AGENTS,["story","nexus","orbit","echo","pulse","polaris","forge","link","discover"]);
+  assert.deepEqual(TEAM_CONTEXT_AGENTS,["story","nexus","orbit","echo","pulse","polaris","forge","link","discover","reach"]);
 });
 test("reject invalid event IDs, unknown agents, excessive content and foreign campaign token format",()=>{
   for(const invalid of [

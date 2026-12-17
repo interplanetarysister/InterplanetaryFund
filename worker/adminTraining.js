@@ -98,6 +98,13 @@ export async function routeAdminTraining(request, env, fetcher = fetch) {
         : ' upstream_status ' + upstreamStatus),
   });
 
+  if (!auditId)
+    return response(503, {
+      error: started
+        ? 'Training started but audit recording failed; verify before retrying.'
+        : 'Agent training audit unavailable; nothing was started by this response.',
+      week_key: weekKey, audit_id: null, actions_performed: started,
+    });
   if (!started)
     return response(503, {
       error: 'Agent training could not be started. Nothing was changed; try again shortly.',

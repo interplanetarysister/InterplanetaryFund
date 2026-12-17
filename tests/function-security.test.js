@@ -108,6 +108,18 @@ const MUTATING_DEFINER_FUNCTIONS = new Set([
   "public.ifund_publish_claim",
   "public.ifund_publish_complete",
   "public.ifund_submit_post_draft",
+  // Inbox/scheduling (migrations 20261217030000/121000/122000, reviewed
+  // 2026-12-17): schedule/cancel derive the owner from auth.uid() and
+  // check entitlement; claim/complete are owner-session dispatch with
+  // receipt boundary; member-mail claim/complete are service-role-only.
+  // Public execute revoked in each migration; no financial authority.
+  "public.ifund_schedule_post",
+  "public.ifund_cancel_scheduled_post",
+  "public.ifund_claim_due_scheduled_posts",
+  "public.ifund_complete_scheduled_post",
+  "public.ifund_member_mail_cancel",
+  "public.ifund_member_mail_claim",
+  "public.ifund_member_mail_complete",
   // Atomic, authenticated and rate-capped free image quota from the separately tested pending migration.
   "public.ifund_ai_image_consume_free_quota",
   // Existing privileged mutations discovered by the repository-wide definer scan.

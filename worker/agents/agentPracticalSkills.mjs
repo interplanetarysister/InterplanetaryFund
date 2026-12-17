@@ -17,7 +17,8 @@ const WORK=Object.freeze({
  polaris:{skill:"create_milestone_plan",sources:["research","ethics"],steps:["Break goals into verifiable milestones","Describe audience and assumptions","Specify measures without success guarantees"]},
  forge:{skill:"review_attribution",sources:["research","nonprofit"],steps:["Separate clicks, leads and verified gifts","Identify denominators and provenance","Suggest measurable experiments"]},
  link:{skill:"review_connection_readiness",sources:["nonprofit","ethics"],steps:["Identify platform and owner","Check only verified provider grant evidence","Propose least-privilege reconnection"]},
- discover:{skill:"review_opportunity_fit",sources:["research","ethics"],steps:["Identify possible funding sources","Mark current eligibility and dates unverified until checked","Prepare owner-reviewed shortlist"]}
+ discover:{skill:"review_opportunity_fit",sources:["research","ethics"],steps:["Identify possible funding sources","Mark current eligibility and dates unverified until checked","Prepare owner-reviewed shortlist"]},
+ reach:{skill:"plan_outreach_front_door",sources:["ethics","nonprofit"],steps:["Name the audience and intended destination account","Draft the exact outreach text for owner review","Require owner approval before sending or posting"]}
 });
 export function runSpecialistPractice({agent,question,identityVerified=false,ownerScoped=false}={}){
  if(!TEAM_CONTEXT_AGENTS.includes(agent)||!Object.hasOwn(WORK,agent))throw Error("Unknown specialist");

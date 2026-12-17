@@ -85,7 +85,7 @@ test("intent detection: do-this requests execute, questions and boundaries do no
   assert.equal(detectAgentAction("Change my campaign goal to $7,500").kind, "update_campaign");
   assert.equal(detectAgentAction("How do I write a good campaign story?"), null);
   assert.equal(detectAgentAction("Withdraw my funds to my bank").kind, "boundary");
-  assert.equal(detectAgentAction("Post this to Facebook for me").kind, "boundary");
+  assert.equal(detectAgentAction("Post this to Facebook for me").kind, "queue_external_publish");
 });
 
 test("paragraph cap: max 2, story exempt", () => {
@@ -139,12 +139,13 @@ test("agent posts to the IFund social feed", async () => {
   assert.ok(countParagraphs(body.answer) <= 2);
 });
 
-test("hard boundaries still hold: no payout, no external publish", async () => {
+test("hard boundaries still hold: no payout, external publish only queued for approval", async () => {
   for (const q of ["Withdraw my funds now", "Post this to Instagram for me"]) {
     const { fetcher, calls } = backend({ campaigns: [ownCampaign] });
     const res = await routeTeamQuestion(request(q), env, fetcher);
     const body = await res.json();
-    assert.equal(body.actions_performed, false);
+    if (q.startsWith("Withdraw")) assert.equal(body.actions_performed, false);
+    else assert.equal(body.action?.published, false);
     assert.ok(countParagraphs(body.answer) <= 2);
     assert.equal(calls.some(([, method]) => method === "POST" &&
       calls.some(([url]) => url.includes("ifund_posts"))), false);

@@ -62,7 +62,7 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
   // specialist workspace as fallback. Never an arbitrary URL. The
   // receipt URL is rebuilt from the validated path.
   const receiptPaths=new Set(["/agents?agent=story","/strategy","/finances",
-    "/engagement","/communications","/institutions","/connections"]);
+    "/engagement","/communications","/institutions","/connections","/agents?agent=reach"]);
   const receiptPath=d && typeof d.receipt_path==="string" &&
     (receiptPaths.has(d.receipt_path) ||
      /^\/agents\?saved=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}#saved-work$/i.test(d.receipt_path) ||
@@ -70,7 +70,7 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
      /^\/(workspace\/campaign|campaign)\/[A-Za-z0-9-]+$/.test(d.receipt_path))
     ? d.receipt_path : null;
   const dispatchShape=d && d.kind==="chief_of_staff_dispatch" &&
-    ["story","orbit","polaris","forge","echo","pulse","link","discover"].includes(d.specialist) &&
+    ["story","orbit","polaris","forge","echo","pulse","link","discover","reach"].includes(d.specialist) &&
     typeof d.workspace_path==="string" && d.workspace_path.startsWith("/") &&
     !d.workspace_path.startsWith("//") && d.workspace_path.length<=200 &&
     typeof d.tool==="string" && d.tool.length>0 && d.tool.length<=120;
