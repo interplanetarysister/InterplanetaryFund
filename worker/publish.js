@@ -690,6 +690,11 @@ export async function routePublishRequest(request, env, fetcher = fetch, princip
         }, fetcher);
         status = published.status; payload = await published.json().catch(() => ({}));
       }
+      // Never automatically retry a provider-accepted post with an uncertain receipt.
+      if (payload.status === 'completion_unverified') {
+        results.push({ id: row.id, status: 'completion_unverified' });
+        continue;
+      }
       const posted = status === 200 && payload.status === 'posted';
       const completed = await memberRpc(env, account, 'ifund_complete_scheduled_post', {
         p_id: row.id, p_status: posted ? 'posted' : (row.attempts >= 3 ? 'failed' : 'queued'),
@@ -854,7 +859,7 @@ export async function routePublishRequest(request, env, fetcher = fetch, princip
     return response(200, {
       ...draft,
       auto_post: {
-        attempted: true, status: 'failed', operation_id: operationId,
+        attempted: true, status: payload.status === 'completion_unverified' ? 'completion_unverified' : 'failed', operation_id: operationId,
         error: payload.error || 'Auto-posting could not complete. The draft stays in your review queue to retry.',
       },
     });
