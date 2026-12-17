@@ -20,7 +20,7 @@ Interplanetary Fund (IFund) is a woman-owned, woman-developed, AI-powered fundra
 - **Inbox + scheduling:** member mailbox (read/mark/reply/compose) and scheduled-post queue/dispatch merged Dec 17, 2026 (PR #544); chat/training/mobile repairs PR #545. Outbound provider delivery remains provider-dependent and fail-closed.
 - **Planets:** $1 each, **lifetime points/status only — never cash** for buyer or creator. Revenue is IFund's, framed as funding platform maintenance with planets as a gift. Not tax-deductible.
 - **Donor fee cover:** optional, pre-selected, reducible to $0, itemized "PayPal fees & handling" at **2.89% + $0.29**, one-time donations only.
-- **Terms version:** `2026-12-15-v5` (current on main; no v6 merged as of Dec 17).
+- **Terms version:** `2026-12-17-v6` (merged Dec 17, 2026, PR #546 legal disclosures; live).
 
 ## Pricing (persistent, live at /plans)
 
