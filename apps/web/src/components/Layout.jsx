@@ -4,7 +4,6 @@ import { LayoutDashboard, Compass, CalendarDays, PlusCircle, HeartHandshake, Mes
 import BrandLogo from "@/components/brand/BrandLogo";
 import { SLOGAN } from "@/components/brand/brand";
 import useSwipeBack from "@/hooks/useSwipeBack";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import OfflineBanner from "@/components/mobile/OfflineBanner";
 import LegalFooter from "@/components/LegalFooter";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -49,7 +48,6 @@ const navItems = [...primaryNavItems, ...moreNavItems, ...adminNavItems];
 
 
 export default function Layout() {
-  const prefersReducedMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
   const [rail, setRail] = useState(() => { try { return window.localStorage.getItem("ifund-sidebar-rail") === "1"; } catch { return false; } });
   const toggleRail = () => setRail((v) => { try { window.localStorage.setItem("ifund-sidebar-rail", v ? "0" : "1"); } catch { /* ignore */ } return !v; });
@@ -256,20 +254,15 @@ export default function Layout() {
             )}
           </div>
         </div>
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={pathname}
-            initial={prefersReducedMotion ? false : { opacity: 0, x: "100%" }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={prefersReducedMotion ? { opacity: 1, x: 0 } : { opacity: 0, x: "100%" }}
-            transition={{ duration: prefersReducedMotion ? 0 : 0.25, ease: "easeOut" }}
-            className="relative z-10 w-full min-w-0 max-w-full overflow-x-hidden"
-          >
-            <ErrorBoundary key={pathname}>
-              <div key={pathname} className="ifund-page-settle"><Outlet /></div>
-            </ErrorBoundary>
-          </motion.div>
-        </AnimatePresence>
+        {/* The live Outlet can change during a legacy-route redirect before a
+            queued exit animation completes. Keep it mounted and visible; the
+            existing CSS page-settle entry motion is bounded and honors the
+            system reduced-motion setting without hiding the routed page. */}
+        <div className="relative z-10 w-full min-w-0 max-w-full overflow-x-hidden">
+          <ErrorBoundary key={pathname}>
+            <div key={pathname} className="ifund-page-settle"><Outlet /></div>
+          </ErrorBoundary>
+        </div>
         <QuickActions user={showMemberNav ? user : null} />
         <BackToTop />
         {/* /donate renders its own platform-support card in-page; the
