@@ -2,7 +2,7 @@
 // All writes use the *verified current user JWT*; agent replies additionally need
 // the existing privileged Worker credential. Enabled only after DB acceptance.
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-export const TEAM_CONTEXT_AGENTS=Object.freeze(["story","nexus","orbit","echo","pulse","polaris","forge","link","discover"]);
+export const TEAM_CONTEXT_AGENTS=Object.freeze(["story","nexus","orbit","echo","pulse","polaris","forge","link","discover","reach"]);
 // Best-effort safety net for secrets mistakenly included in a conversation.
 // These patterns do not replace authenticated ownership, careful data handling,
 // or specialist vaults for payment/provider credentials.
@@ -95,7 +95,11 @@ export async function appendTeamContext({env,jwt,eventKey,agentId,content,campai
   if(!["user","agent"].includes(speaker)) throw Error("Invalid team context speaker.");
   // Both user and agent event provenance must be attested by a real IFund Worker.
   if(!/^[a-f0-9]{64}$/.test(env.IFUND_WORKFORCE_EXECUTOR_KEY||""))
-    throw Error("Trusted agent executor is not configured.");
+    // Coded 503, not a plain throw: callers shape status/code into the
+    // response and logs, so a dropped secret binding is diagnosable
+    // instead of collapsing into each route's catch-all message.
+    throw Object.assign(new Error("Your assistant is temporarily unavailable."),
+      {status:503,code:"executor_not_configured"});
   const response=await fetcher(env.SUPABASE_URL+"/rest/v1/rpc/ifund_team_record_"+speaker,{
     method:"POST",
     headers:{"Content-Type":"application/json",apikey:env.SUPABASE_PUBLISHABLE_KEY,

@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # Public install and campaign embed parity — November 1, 2026
 
 Restores the original publicly navigable `/download` and `/embed/campaign/:id` experience in the authoritative independent `InterplanetaryFund/apps/web` frontend. Source adapted from existing migration draft `migration/build-completeness-gates-20261029`, where these pages were already implemented; source has been reviewed and ported rather than rewritten from scratch.

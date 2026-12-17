@@ -20,6 +20,9 @@ import { detectRefineKnowledgeIntent, buildGoalKnowledgePlan, refineEventKey,
 import { verifiedTeamHistoryBrief, specialistSkillBoundary } from "./sharedSkillCatalog.mjs";
 import { routeAgentPracticeTask } from "./teamPracticeTask.mjs";
 import { runSpecialistPractice } from "./agentPracticalSkills.mjs";
+import { detectAnalysisRequest, runGroundedAnalysis,
+  groundedAnalysisInstruction, validateAnalysisCitations,
+  analysisReceipt } from "./groundedAnalysisTool.mjs";
 import { detectAgentAction, executeAgentAction, isAdviceQuestion, isStoryGenerationRequest, limitParagraphs, stripFalseActionClaims, stripUngroundedContext, AGENT_GROUNDING_RULE } from "./agentActions.js";
 import { isTextLlmAvailable, runTextModel } from "../services/llmProvider.mjs";
 import { IFUND_WORKER_RELEASE, errorCode, errorStatus, logWorkerError } from "./workerMeta.js";
@@ -539,6 +542,20 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
         evidence:practice.evidence,actions_performed:false},
       instruction:"Use the checklist where relevant. This does not authorize external actions."
     })});
+    // Grounded analysis (owner directive 2026-12-17): an analysis ask
+    // runs the ifund_grounded_analysis tool — the member's own verified
+    // campaign records plus live allowlisted research excerpts — and
+    // the model may cite only what the tool returned. Tool failure
+    // degrades to an honest unavailable state, never invented facts.
+    let analysis=null;
+    if (detectAnalysisRequest(input.question)) {
+      try {
+        analysis=await runGroundedAnalysis({api,question:input.question,
+          campaignId:input.campaignId,fetcher});
+      } catch { analysis=null; }
+      if (analysis) messages.push({role:"user",
+        content:JSON.stringify(groundedAnalysisInstruction(analysis))});
+    }
     if (dispatch) {
       messages.push({role:"user",content:JSON.stringify({
         chief_of_staff_dispatch_prepared:{
@@ -595,6 +612,9 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     const storyExempt=isStoryGenerationRequest(input.question,input.selected);
     const result=await runTextModel(env,MODEL,{messages,max_tokens:storyExempt?1100:450,temperature:0.6},{route:"teamQuestion"});
     const answer=validateTeamAnswer(result,input.selected,{storyExempt,question:input.question,history});
+    // Invented citations never reach the member: only URLs the grounded
+    // analysis tool actually retrieved may stay in an analysis answer.
+    if (analysis) answer.answer=validateAnalysisCitations(answer.answer,analysis);
     if (env.IFUND_TEAM_CONTEXT_ENABLED === "enabled") {
       await appendTeamContext({env,jwt:api.jwt,eventKey:replyEventKey(input.requestId),
         agentId:contextAgentId,content:answer.answer,campaignId:input.campaignId,speaker:"agent",fetcher});
@@ -606,6 +626,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     return noStore(200,{...answer,consultations,advisory_skill:practice.skill,
       ...(dispatch ? {dispatch} : {}),
       ...(goalKnowledge ? {goal_knowledge:goalKnowledge} : {}),
+      ...(analysis ? {analysis:analysisReceipt(analysis)} : {}),
       context_saved:env.IFUND_TEAM_CONTEXT_ENABLED === "enabled",
       suggested_agent:frontAgentForSpecialist(input.recommendation.target),
       coordination_needed:input.recommendation.requiresCoordination,

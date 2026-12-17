@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # Independent published editorial migration — 2026-11-01
 
 **Canonical source:** `interplanetarysister/interplanetary-fund2/main` and the retained styled views on the existing draft `migration/build-completeness-gates-20261029`; no new design concept has been introduced.

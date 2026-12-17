@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const home = read('../src/pages/Home.jsx');
+const stageKit = read('../src/components/ui/StageKit.jsx');
 
 /* Homepage invisible-text defect (2026-11-25, found by a wide-desktop live
    check): the "How IFund helps" headings rendered white on white in light
@@ -27,10 +28,14 @@ test('Home "How IFund helps" section uses theme tokens, not hardcoded dark class
   for (const banned of ['bg-white/[.04]', 'border-white/10', 'text-slate-300', 'text-cyan-300', 'text-cyan-200']) {
     assert.doesNotMatch(belowHero, new RegExp(banned.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), `section below the hero must not use ${banned}`);
   }
-  assert.match(belowHero, /border-border bg-card/, 'cards use the card/border tokens');
-  assert.match(belowHero, /text-foreground/, 'headings use the foreground token');
-  assert.match(belowHero, /text-muted-foreground/, 'body and secondary links use the muted token');
-  assert.match(belowHero, /text-primary/, 'number and primary link use the theme primary');
+  // Cards extracted into StepLinkCard (StageKit, 2026-12-17): token
+  // contract follows the component; Home slice keeps the banned-class ban.
+  assert.match(belowHero, /<StepLinkCard /, 'section renders StepLinkCard step cards');
+  assert.match(stageKit, /border border-border bg-card/, 'cards use the card/border tokens');
+  assert.match(stageKit, /text-lg font-semibold text-foreground/, 'headings use the foreground token');
+  assert.match(stageKit, /text-sm leading-relaxed text-muted-foreground/, 'body uses the muted token');
+  assert.match(belowHero, /text-primary/, 'primary link uses the theme primary');
+  assert.doesNotMatch(stageKit, /bg-white\/\[\.04\]|border-white\/10|text-slate-300/, 'step card has no hardcoded dark surface/text');
 });
 
 test('Home hero keeps its dark treatment and copy', () => {

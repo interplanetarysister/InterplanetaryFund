@@ -191,7 +191,8 @@ test("44px audit: nav pills, section toggles, bottom tabs", () => {
   assert.match(css, /\.ifund-mobile-nav a\.ifund-bottom-tab \{[^}]*min-height: 48px;/s);
   assert.match(layout, /ifund-nav-link flex min-h-11/);
   assert.match(layout, /ifund-nav-section-toggle flex min-h-11/);
-  assert.match(bottomNav, /min-h-\[48px\]/);
+  // 56px: icon + two wrapped label lines ("My Campaigns" must not truncate).
+  assert.match(bottomNav, /min-h-\[56px\]/);
 });
 
 // --- Contrast, computed from the shipped hexes ---

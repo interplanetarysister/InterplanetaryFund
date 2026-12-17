@@ -1,4 +1,5 @@
 
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { MessageSquare, MessagesSquare } from "lucide-react";
 import { useAuthSession } from "@/hooks/useAuthSession";
@@ -24,41 +25,62 @@ export default function Messaging() {
   // land in the single NEXUS chat; the campaign stays in the URL so
   // context is not lost, and the named specialist remains reachable as an
   // optional workspace from the roster/footer.
+  // Folded by default, but the chat mounts only on first open (and
+  // stays mounted after): mounting inside a closed <details> made
+  // bottom-start depend on hidden-box metrics and a reveal race —
+  // the inline chat opened at the oldest message and the "↓ New"
+  // pill never appeared (2026-12-17 acceptance, round 2). Mounting
+  // with real layout makes history load + bottom-start deterministic.
+  const [chatOpened, setChatOpened] = useState(false);
+  const [opsOpened, setOpsOpened] = useState(false);
   const [params] = useSearchParams();
   const requestedAgent = agentFromParam(params.get("agent"));
   const requestedCampaign = validCampaignSelection(params.get("campaign"));
-  return <main className="mx-auto max-w-5xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
+  return <main className="mx-auto max-w-5xl space-y-3 px-3 py-3 sm:space-y-4 sm:px-6 sm:py-6">
     <header className="space-y-1">
       <div className="flex items-center gap-3">
         <span className="rounded-xl border border-cyan-500/30 bg-slate-950 p-2 text-cyan-300"><MessagesSquare size={20}/></span>
         <h1 className="text-2xl font-bold">Messaging</h1>
       </div>
-      <p className="text-sm text-muted-foreground">
-        Chat with NEXUS, your single IFund agent. Drafts and saves are finished here with a receipt;
-        publishing, payments, account changes, and external messages always stop for your go-ahead.{" "}
-        <Link to="/help" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline">Help</Link>
-        {" · "}
-        <Link to="/mail" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline">Mail</Link>
-        {" · "}
-        <Link to="/communications" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline">ECHO Outreach</Link>
-      </p>
+      <details className="ifund-stage-card rounded-2xl border border-border bg-card px-4 py-2">
+        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">How Messaging works</summary>
+        <p className="pb-2 text-sm text-muted-foreground">
+          Chat with NEXUS, your single IFund agent. Drafts and saves are finished here with a receipt;
+          publishing, payments, account changes, and external messages always stop for your go-ahead.{" "}
+          <Link to="/help" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline">Help</Link>
+          {" · "}
+          <Link to="/mail" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline">Mail</Link>
+          {" · "}
+          <Link to="/communications" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline">ECHO Outreach</Link>
+        </p>
+      </details>
     </header>
 
     {status==="loading" ? <p role="status">Verifying your account…</p> :
-      !user ? <section className="rounded-2xl border border-border bg-card p-5" aria-label="Sign in for AI chat">
+      <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"
+        onToggle={event => { if (event.currentTarget.open) setChatOpened(true); }}>
+        <summary className="flex min-h-11 cursor-pointer items-center"><h2 className="text-lg font-semibold">1. Open chat with NEXUS</h2></summary>
+        <div className="mt-3">
+      {!user ? <section className="rounded-2xl border border-border bg-card p-5" aria-label="Sign in for AI chat">
         <h2 className="text-lg font-semibold">Sign in to chat with NEXUS</h2>
         <p className="mt-2 text-sm text-muted-foreground">Free and subscribed members can ask questions, request analysis, and get drafts saved by the specialist team behind NEXUS.</p>
         <Link to="/login?returnTo=%2Fmessaging" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-cyan-700 px-4 font-semibold text-white">Sign in</Link>
       </section> :
-      <MemberAgentChat key={user.id} user={user} agent="nexus" campaignId={requestedCampaign}/>}
-    {user && adminStatus==="admin" && <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4">
-      <summary className="min-h-11 cursor-pointer text-base font-semibold">Private administrator operations room</summary>
+      chatOpened && <MemberAgentChat key={user.id} user={user} agent="nexus" campaignId={requestedCampaign}/>}
+        </div>
+      </details>}
+    {user && adminStatus==="admin" && <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"
+      onToggle={event => { if (event.currentTarget.open) setOpsOpened(true); }}>
+      <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold">2. Private administrator operations room</summary>
       <p className="my-3 text-sm text-muted-foreground">Administrative agent discussions are separate from member AI conversations.</p>
-      <AgentOperationsRoom key={user.id} user={user}/>
+      {opsOpened && <AgentOperationsRoom key={user.id} user={user}/>}
     </details>}
-    <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
-      <MessageSquare className="size-4 text-cyan-800 dark:text-cyan-300"/>
-      <Link to={`/agents?agent=${encodeURIComponent(requestedAgent || "nexus")}${requestedCampaign ? `&campaign=${encodeURIComponent(requestedCampaign)}` : ""}`} className="inline-flex min-h-11 items-center text-sm font-medium text-cyan-800 dark:text-cyan-300 underline">Explore optional specialist workspaces</Link>
-    </div>
+    <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4">
+      <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold">{user && adminStatus==="admin" ? "3" : "2"}. Optional specialist workspaces</summary>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <MessageSquare className="size-4 text-cyan-800 dark:text-cyan-300"/>
+        <Link to={`/agents?agent=${encodeURIComponent(requestedAgent || "nexus")}${requestedCampaign ? `&campaign=${encodeURIComponent(requestedCampaign)}` : ""}`} className="inline-flex min-h-11 items-center text-sm font-medium text-cyan-800 dark:text-cyan-300 underline">Explore optional specialist workspaces</Link>
+      </div>
+    </details>
   </main>;
 }

@@ -71,9 +71,9 @@ export function bounded(promise, ms) {
 
 // Uniform health paths for every isolated Worker: /health (service
 // binding / workers.dev probes) and /api/health (same-origin API shape).
-// Note: on the apex zone, /api/health* is currently routed to the legacy
-// interplanetary-fund2 Worker, so this alias is live per-Worker, not yet
-// on interplanetaryfund.com (see docs/operations/TRACK_A_WORKERS_2026-12-17.md).
+// The legacy interplanetary-fund2 zone routes were retired 2026-12-17;
+// on the apex, /api/health and /health are served by the Pages Functions
+// delegating to worker/index.js (see docs/operations/TRACK_A_WORKERS_2026-12-17.md).
 export const isHealthPath = (path) => path === "/health" || path === "/api/health";
 
 // Retry-After hint for daily-allowance 429s whose quota RPC returns no

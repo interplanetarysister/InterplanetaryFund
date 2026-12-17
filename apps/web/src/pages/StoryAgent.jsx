@@ -121,14 +121,33 @@ export default function StoryAgent({ initialCampaignId=null }) {
     alive.current = true;
     let active = true;
     (async () => {
-      const workspace = await loadWritingWorkspaceAccess(api);
+      // Server-authoritative admin fallback, asked directly of Supabase so
+      // it still answers when the Story worker/binding is unreachable: a
+      // verified admin/super_admin always has writing access (their only
+      // entitlement may be the admin bypass, with no subscription row).
+      // Fail-closed: any error or account change returns false.
+      const verifyAdmin = async () => {
+        const client = authClient();
+        const first = await client.auth.getUser();
+        if (first.error || !first.data?.user?.id) return false;
+        const actorId = first.data.user.id;
+        const { data, error } = await client.rpc(
+          "ifund_current_user_is_verified_admin",
+        );
+        if (error || data !== true) return false;
+        const current = await client.auth.getUser();
+        return !current.error && current.data?.user?.id === actorId;
+      };
+      const workspace = await loadWritingWorkspaceAccess(api, verifyAdmin);
       if (!active) return;
       setQueuedRequests(workspace.queued_requests);
       const access = workspace.access;
       if (!access) {
-        setEligible(false);
+        // The eligibility probe itself failed: eligibility is unknown,
+        // not denied. Never claim this account lacks verified access.
+        setEligible(null);
         throw Error(
-          "Writing suggestions are temporarily unavailable. You can still remove your saved requests.",
+          "Writing suggestions are temporarily unavailable. Your access could not be checked just now — please retry. You can still remove your saved requests.",
         );
       }
       setEligible(access.active === true && access.level >= 1);
@@ -416,6 +435,14 @@ export default function StoryAgent({ initialCampaignId=null }) {
           The writing assistant requires an eligible AI plan. Your account does
           not have verified access yet.
         </p>
+      )}
+      {eligible === null && !loading && error && (
+        <button
+          className="min-h-11 rounded-lg border px-3 py-2"
+          onClick={() => window.location.reload()}
+        >
+          Retry writing access check
+        </button>
       )}
       <button
         disabled={busy}

@@ -54,7 +54,8 @@ export const TRAINING_ROUTE_RULES = Object.freeze([
   {target:"pulse",keywords:["outreach","opportunity","promote","distribution","grant match"]},
   {target:"echo",keywords:["message","email","thank","supporter update","newsletter"]},
   {target:"polaris",keywords:["strategy","goal","milestone","readiness","audience planning"]},
-  {target:"discover",keywords:["research","which platform","fundraising platform options","provider comparison"]}
+  {target:"discover",keywords:["research","which platform","fundraising platform options","provider comparison"]},
+  {target:"reach",keywords:["reach supporters","grow my audience","audience growth","outreach plan","connections plan","share my campaign"]}
 ]);
 const normalize = value => String(value || "").normalize("NFKC").toLocaleLowerCase("en-US").replace(/[^\p{L}\p{N}]+/gu," ").trim();
 const matchesPhrase = (input, phrase) => (" " + input + " ").includes(" " + normalize(phrase) + " ");

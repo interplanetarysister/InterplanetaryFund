@@ -87,8 +87,6 @@ const BOUNDARY_PATTERNS = [
     answer: "I can't move money, pay out, or refund from chat — those stay in the verified payment workflow so your funds stay protected. I can prepare everything else here: update the campaign, draft the update post, or save a supporter message for your review." },
   { kind: "billing", re: /\b(change|update|cancel|upgrade|downgrade)\b[^.]{0,40}\b(subscription|billing|plan|payment method|card)\b/i,
     answer: "Billing changes need your confirmation in subscription settings, so I won't change your plan or payment method from chat. Tell me what you'd like changed and I'll prepare the exact step, or ask me to update your campaign or content and I'll do it now." },
-  { kind: "external_publish", re: /\b(post|publish|share|send)\b[^.]{0,60}\b(facebook|instagram|tiktok|twitter|linkedin|youtube|reddit|threads|bluesky|email|text message|sms|whatsapp)\b/i,
-    answer: "Publishing or sending through an outside platform needs your go-ahead on the exact text in that workflow, so I haven't sent anything externally. I can save the draft here now and post it to your IFund social feed if you'd like." },
   { kind: "account_control", re: /\b(delete my account|change (?:my )?(?:password|email|role)|make me (?:an )?admin|give .* admin|dns|hosting)\b/i,
     answer: "Account-control changes like passwords, roles, DNS, or hosting can't be done from agent chat. I can still update your profile, campaigns, posts, and drafts for you right here." },
 ];
@@ -310,12 +308,17 @@ export function detectAgentAction(question) {
   const negatedPublish = negated.some(verb =>
     ["publish", "post", "send", "launch", "share"].includes(verb));
   for (const boundary of BOUNDARY_PATTERNS) {
-    // A negated external/money verb is an instruction NOT to do it,
-    // never a boundary ask ("don't post this to Facebook").
-    if (boundary.kind === "external_publish" && negatedPublish) continue;
     if (boundary.kind === "money" && negated.includes("withdraw")) continue;
     if (boundary.re.test(text)) return { kind: "boundary", boundary: boundary.kind, answer: boundary.answer };
   }
+  // External publish/send (2026-12-17): never a dead-end refusal and
+  // never sent from chat. The exact text is queued for the member's
+  // per-post approval in the review queue (human checkpoint preserved);
+  // advice questions about posting stay advice.
+  const external = /\b(post|publish|share|send)\b[^.]{0,60}\b(facebook|instagram|tiktok|twitter|linkedin|youtube|reddit|threads|bluesky|email|text message|sms|whatsapp)\b/i.exec(text);
+  if (external && !negatedPublish && !isAdviceQuestion(text))
+    return { kind: "queue_external_publish", platform: external[2].toLocaleLowerCase("en-US"),
+      brief: text, quoted: quoted(text), title: quoted(text) };
   // Advice questions are answered as advice (flaw 3), even when they
   // mention an action verb or quote a candidate title. "…for me" only
   // overrides a bare question opener, never explicit advice language.
@@ -333,6 +336,20 @@ export function detectAgentAction(question) {
   if (/\b(create|write|draft|compose|prepare|generate|make|save)\b[^.]{0,60}\b(document|doc|memo|write-?up)\b/i.test(text) ||
       /\bdocument draft\b/i.test(text))
     return { kind: "save_document_draft", brief: text, title, negatedPublish };
+
+  // Write-capability parity (2026-12-17): budget, media, application
+  // and task work save owner-scoped private drafts with receipts —
+  // no agent is read-only. Submission/generation checkpoints remain.
+  if (!/\bstory\b/i.test(text) &&
+      /\b(create|write|draft|prepare|save|update|check|review|make|build)\b[^.]{0,60}\b(budget|spending plan|cost breakdown|expense plan)\b/i.test(text))
+    return { kind: "save_budget_draft", brief: text, title, negatedPublish };
+  if (/\b(create|write|draft|prepare|save|generate|make|plan)\b[^.]{0,60}\b(media brief|image prompt|video script|cover image|poster|thumbnail|media plan)\b/i.test(text) ||
+      /\b(generate|create|make)\b[^.]{0,40}\b(image|video|poster|thumbnail)\b/i.test(text))
+    return { kind: "save_media_brief", brief: text, title, negatedPublish };
+  if (/\b(draft|write|prepare|create|save|submit|apply)\b[^.]{0,60}\b(grant application|application draft|application)\b/i.test(text))
+    return { kind: "save_application_draft", brief: text, title, negatedPublish };
+  if (/\b(create|add|save|set|make)\b[^.]{0,40}\b(task|reminder|to-?do)\b/i.test(text))
+    return { kind: "create_owner_task", brief: text, title, negatedPublish };
 
   if (/\b(list|show)\b[^.]{0,30}\bmy campaigns\b/i.test(text))
     return { kind: "list_campaigns" };
@@ -468,7 +485,7 @@ async function legalAcceptanceOk(api) {
   try {
     const rows = await api.rest("GET",
       "/rest/v1/ifund_legal_acceptances?select=owner_id,terms_version,explicit_consent" +
-      `&owner_id=eq.${api.user.id}&terms_version=in.(2026-11-10-v4,2026-12-15-v5)&limit=1`);
+      `&owner_id=eq.${api.user.id}&terms_version=in.(2026-12-15-v5,2026-12-17-v6)&limit=1`);
     return Array.isArray(rows) && rows[0]?.owner_id === api.user.id &&
       rows[0]?.explicit_consent === true;
   } catch { return false; }
@@ -589,6 +606,34 @@ async function campaignDraftContent(env, action) {
   };
 }
 
+
+// Save one owner-scoped private draft record in team history and verify
+// the save. Shared by document/budget/media/application/task/external
+// review drafts so every agent write carries the same truthful receipt.
+async function savePrivateDraft({ api, env, requestId, campaignId, payload }) {
+  try {
+    const bits = String(requestId || "").replace(/-/g, "").split("");
+    if (bits.length !== 32 || !api?.jwt) return null;
+    bits[13] = (parseInt(bits[13], 16) ^ 2).toString(16);
+    const tail = bits.slice(20).join("");
+    bits.splice(20, 12, ...((parseInt(tail[0], 16) ^ 4).toString(16) + tail.slice(1)).split(""));
+    const eventKey = [bits.slice(0, 8), bits.slice(8, 12), bits.slice(12, 16),
+      bits.slice(16, 20), bits.slice(20)].map(part => part.join("")).join("-");
+    const saved = await appendTeamContext({ env, jwt: api.jwt, eventKey,
+      agentId: "nexus", speaker: "agent",
+      campaignId: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(campaignId || "") ? campaignId : null,
+      content: JSON.stringify(payload) });
+    return saved?.state === "saved" && saved.id ? saved : null;
+  } catch { return null; }
+}
+
+const PRIVATE_DRAFT_KINDS = Object.freeze({
+  save_budget_draft: { label: "budget draft", checkpoint: "No money was moved; review the numbers before using them." },
+  save_media_brief: { label: "media brief", checkpoint: "Nothing was generated yet — open Media Studio to create it from this brief." },
+  save_application_draft: { label: "application draft", checkpoint: "Nothing was submitted; submission and any fee stay your decision." },
+  create_owner_task: { label: "task", checkpoint: "Saved to your private saved work." },
+});
+
 /**
  * Execute a detected owner action. Returns {answer, actions_performed,
  * action?} with the answer already inside the 2-paragraph cap (story
@@ -603,6 +648,89 @@ export async function executeAgentAction({ api, env, action, campaignId, request
 
   if (action.kind === "boundary") return notDone(action.answer);
   if (action.kind === "negated_action") return notDone(action.answer);
+
+
+  if (PRIVATE_DRAFT_KINDS[action.kind]) {
+    const meta = PRIVATE_DRAFT_KINDS[action.kind];
+    const generated = await generateText(env,
+      `Write the private ${meta.label} the member asked for, in at most two short paragraphs (under 1,100 characters). Use only facts in their request; never invent names, amounts, deadlines, eligibility or outcomes. Return only the draft text.`,
+      redactTeamCredentials(action.brief), 500);
+    let draftText = String(generated || "").trim();
+    if (!draftText || isVerbatimEcho(draftText, action.brief)) {
+      const purpose = extractPurpose(action.brief).replace(/\b(budget|media brief|application|task|reminder|draft)\b/gi, " ").replace(/\s+/g, " ").trim();
+      draftText = purpose && purpose.length > 12
+        ? `${meta.label[0].toUpperCase() + meta.label.slice(1)}: ${sentence(purpose)} Add your verified details, dates and numbers before using it anywhere.`
+        : `${meta.label[0].toUpperCase() + meta.label.slice(1)}: add your verified details here before using it anywhere.`;
+    }
+    draftText = limitParagraphs(redactTeamCredentials(draftText), { maxChars: 1100 });
+    const draftTitle = clean(action.title || meta.label).slice(0, 120);
+    const saved = await savePrivateDraft({ api, env, requestId, campaignId,
+      payload: { [action.kind]: { title: draftTitle, text: draftText, status: "draft", published: false } } });
+    if (saved) {
+      const receiptPath = `/agents?saved=${saved.id}#saved-work`;
+      return { answer: `Done — I saved your ${meta.label} "${draftTitle}" privately here: ${CAMPAIGN_ORIGIN}${receiptPath}. ${meta.checkpoint}\n\n${draftText}`,
+        actions_performed: true,
+        action: { kind: action.kind, saved_record_id: saved.id, receipt_path: receiptPath,
+          receipt_url: CAMPAIGN_ORIGIN + receiptPath, published: false } };
+    }
+    return { answer: `I prepared your ${meta.label} but could not verify saving it, so nothing was published or submitted. Here it is:\n\n${draftText}`,
+      actions_performed: false, action: { kind: action.kind, published: false } };
+  }
+
+  if (action.kind === "queue_external_publish") {
+    // Human checkpoint preserved: queue the exact text for the member's
+    // per-post approval; never publish/send from chat itself.
+    let body = action.quoted;
+    if (!body) {
+      body = await generateText(env,
+        "Write one warm, truthful post (under 500 characters) from the member's request for their review before posting. Use only their facts; no invented amounts, outcomes or urgency. Return only the post text.",
+        redactTeamCredentials(action.brief), 300);
+    }
+    if (!action.quoted && (!body || isVerbatimEcho(body, action.brief))) {
+      const purpose = extractPurpose(action.brief)
+        .replace(/\b(post|publish|share|send)\b[^.]*\b(facebook|instagram|tiktok|twitter|linkedin|youtube|reddit|threads|bluesky|email|sms|whatsapp)\b/gi, " ")
+        .replace(/\s+/g, " ").trim();
+      body = purpose && purpose.length > 12
+        ? `Sharing an update: ${sentence(purpose)} Thank you to everyone who has supported, shared, and encouraged us.`
+        : "Sharing a quick update and a heartfelt thank-you to everyone who has supported, shared, and encouraged us.";
+    }
+    body = clean(body).slice(0, 2000);
+    const platformLabel = action.platform === "sms" ? "text message" : action.platform;
+    // Facebook Pages has the live review-queue RPC; use it when a campaign
+    // resolves and the member's share choice allows agent drafting.
+    if (action.platform === "facebook") {
+      const { campaign } = await resolveCampaign(api, { campaignId, title: null }).catch(() => ({ campaign: null }));
+      if (campaign) {
+        try {
+          const rows = await api.rpc("ifund_submit_post_draft", {
+            p_campaign_id: campaign.id, p_provider: "facebook_pages",
+            p_text: body, p_link: campaign.status === "active" ? campaignLink(campaign.id, campaign.status).campaign_url : null,
+            p_lead_agent: "nexus" });
+          const row = Array.isArray(rows) ? rows[0] : rows;
+          if (row?.review_id)
+            return { answer: limitParagraphs(`Done — I queued this exact text in your review queue for Facebook: "${body.slice(0, 240)}" Nothing has been posted yet; open Connections, review it, and press Post there to approve it.`),
+              actions_performed: true,
+              action: { kind: action.kind, platform: action.platform, review_id: row.review_id,
+                review_status: row.review_status || "queued", published: false } };
+        } catch { /* share choice off or queue unavailable: private review draft below */ }
+      }
+    }
+    const saved = await savePrivateDraft({ api, env, requestId, campaignId,
+      payload: { external_publish_review: { platform: action.platform, text: body,
+        status: "awaiting_member_approval", published: false } } });
+    if (saved) {
+      const receiptPath = `/agents?saved=${saved.id}#saved-work`;
+      const completion = action.platform === "facebook"
+        ? "Nothing has been posted; set agent drafting to draft/review in Connections and ask again to queue it for the Post button there."
+        : `Nothing has been posted or sent; IFund has no ${platformLabel} posting adapter yet, so review this exact text and post it yourself when ready.`;
+      return { answer: `Done — I saved this exact text for your approval before anything goes to ${platformLabel}: ${CAMPAIGN_ORIGIN}${receiptPath}. ${completion}\n\n"${body.slice(0, 500)}"`,
+        actions_performed: true,
+        action: { kind: action.kind, platform: action.platform, saved_record_id: saved.id,
+          receipt_path: receiptPath, receipt_url: CAMPAIGN_ORIGIN + receiptPath, published: false } };
+    }
+    return { answer: `I prepared the ${platformLabel} text but could not verify queueing it, so nothing was posted or sent. Here it is for your review:\n\n"${body.slice(0, 500)}"`,
+      actions_performed: false, action: { kind: action.kind, platform: action.platform, published: false } };
+  }
 
   if (action.kind === "save_document_draft") {
     // Document intent: generate the document and save it as a private

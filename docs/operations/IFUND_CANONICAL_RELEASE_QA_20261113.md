@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # Interplanetary Fund canonical release QA — 2026-11-13
 
 **Primary product:** https://interplanetaryfund.com (Cloudflare Pages project `interplanetaryfund-migration`, Supabase `ssibsfmtodgximseeqsv`). Base44 and the stand-alone hackathon demo are **not** substitutes for canonical acceptance.

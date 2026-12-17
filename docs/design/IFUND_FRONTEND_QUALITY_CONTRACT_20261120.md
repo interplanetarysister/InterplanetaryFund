@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # iFund front-end quality bar — permanent visual contract
 
 **Owner directive, November 20, 2026.** The standard for every public screen, registered member screen, modal, admin screen, agent UI, responsive state and installed mobile app is polished, coherent, premium software. This contract requires real implementation review, not invented claims about the design team.

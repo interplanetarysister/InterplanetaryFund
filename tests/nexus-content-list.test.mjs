@@ -6,7 +6,7 @@ import { safePublicationUrl, validatedContentItems } from "../apps/web/src/lib/a
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
 test("M7 content RPC derives owner from auth.uid and scopes canonical receipt and review reads", async () => {
-  const sql = await read("../supabase/migrations/20261217140000_nexus_agent_content_list_receipt_boundary.sql");
+  const sql = await read("../supabase/migrations/20261217150000_nexus_agent_content_list_receipt_boundary.sql");
   assert.match(sql, /v_uid uuid := auth\.uid\(\)/);
   assert.match(sql, /d\.owner_user_id = v_uid::text/);
   assert.match(sql, /q\.owner_id = v_uid/);

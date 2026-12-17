@@ -30,11 +30,10 @@
 //   posting twice.
 //
 // What this service deliberately does NOT do:
-// - No scheduling. There is no publish queue/cron infrastructure that can
-//   reach the token vault safely, so auto-posting happens on submit only.
-//   A scheduled_at attempt is refused honestly (403 for non-subscribers,
-//   501 for subscribers) instead of being faked. See
-//   docs/operations/IFUND_AUTO_POST_ACTIVATION_20261213.md.
+// - Scheduling (Premium): scheduled_at queues into ifund_scheduled_posts;
+//   due rows are claimed and published through executePublish/receipts by
+//   the member-session dispatch route (POST /api/publish/scheduled/dispatch),
+//   triggered from the composer/inbox. No fake queueing.
 // - No credential invention: when a provider has no bound client
 //   credentials, every route fails closed with an honest 503, the same
 //   readiness pattern as the OAuth start endpoint.
@@ -58,7 +57,7 @@ const JSON_TYPE = /^application\/json(?:\s*;|\s*$)/i;
 const GRAPH_API = 'https://graph.facebook.com/v26.0';
 const MAX_TEXT_LENGTH = 2000;
 const MAX_LINK_LENGTH = 2000;
-const DRAFT_AGENTS = Object.freeze(['story', 'echo', 'polaris', 'nexus', 'orbit']);
+const DRAFT_AGENTS = Object.freeze(['story', 'echo', 'polaris', 'nexus', 'orbit', 'forge', 'pulse', 'link', 'discover', 'reach']);
 
 function publishEnabled(env) {
   return env.IFUND_PUBLISH_ENABLED === 'enabled';
@@ -574,6 +573,10 @@ async function executePublish(env, account, input, fetcher) {
     return response(502, { error: providerError });
   }
   const recorded = await completeReceipt(env, account, input, 'posted', published.providerPostId, null, fetcher);
+  if (!recorded) return response(503, {
+    error: 'The provider accepted the post, but IFund could not verify its saved receipt. Check the provider before attempting another post.',
+    status: 'completion_unverified', receipt_recorded: false,
+  });
   return response(200, {
     ...receiptResponse({
       ...receipt,
@@ -615,7 +618,7 @@ export async function routePublishRequest(request, env, fetcher = fetch, princip
       auto_post: {
         providers: { ...providers },
         premium_required: true,
-        scheduling: false,
+        scheduling: true,
       },
       member: {
         subscription_eligible: access.eligible,
@@ -652,6 +655,62 @@ export async function routePublishRequest(request, env, fetcher = fetch, princip
     }
   }
 
+  if (path === '/api/publish/scheduled' || path === '/api/publish/scheduled/dispatch' || path === '/api/publish/scheduled/cancel') {
+    const account = await activeOAuthAccount(request, env, fetcher);
+    if (!account) return response(401, { error: 'Sign in before managing scheduled posts.' });
+    if (path === '/api/publish/scheduled' && request.method === 'GET') {
+      const r = await memberRpc(env, account, 'ifund_my_scheduled_posts', {}, fetcher);
+      return r.ok && Array.isArray(r.data) ? response(200, { scheduled: r.data })
+        : response(503, { error: 'Scheduled posts could not be loaded.' });
+    }
+    if (path === '/api/publish/scheduled' || request.method !== 'POST') return response(405, { error: 'Method not allowed.' });
+    if (!postOriginAllowed(request)) return response(403, { error: 'Origin not allowed.' });
+    let body = {};
+    try { body = await readJsonBody(request); } catch { body = {}; }
+    if (path.endsWith('/cancel')) {
+      if (!UUID.test(body.id || '')) return response(400, { error: 'Choose a scheduled post.' });
+      const r = await memberRpc(env, account, 'ifund_cancel_scheduled_post', { p_id: body.id }, fetcher);
+      return r.ok && r.data === true ? response(200, { cancelled: true })
+        : response(409, { error: 'That scheduled post could not be cancelled.' });
+    }
+    // Dispatch due rows for this member through the normal publish path.
+    if (!publishEnabled(env)) return response(503, { error: 'Posting from IFund is not enabled yet.' });
+    const access = await loadSubscriptionAccess(env, account, fetcher);
+    if (!access.eligible) return response(403, { error: 'Scheduling requires an active Premium entitlement.' });
+    const claimed = await memberRpc(env, account, 'ifund_claim_due_scheduled_posts', { p_limit: 5 }, fetcher);
+    if (!claimed.ok || !Array.isArray(claimed.data)) return response(503, { error: 'Scheduled dispatch could not start.' });
+    const results = [];
+    for (const row of claimed.data) {
+      const targetId = row.target_id || await resolveAutoTarget(env, account, row, fetcher);
+      let payload = {}; let status = 0;
+      if (targetId) {
+        const published = await executePublish(env, account, {
+          operation_id: row.operation_id, provider: row.provider, target_id: targetId,
+          text: row.text, link: row.link, campaign_id: row.campaign_id,
+        }, fetcher);
+        status = published.status; payload = await published.json().catch(() => ({}));
+      }
+      // Never automatically retry a provider-accepted post with an uncertain receipt.
+      if (payload.status === 'completion_unverified') {
+        results.push({ id: row.id, status: 'completion_unverified' });
+        continue;
+      }
+      const posted = status === 200 && payload.status === 'posted';
+      const completed = await memberRpc(env, account, 'ifund_complete_scheduled_post', {
+        p_id: row.id, p_status: posted ? 'posted' : (row.attempts >= 3 ? 'failed' : 'queued'),
+        p_provider_post_id: payload.provider_post_id || null,
+        p_post_url: payload.post_url || null,
+        p_error: posted ? null : (payload.error || 'No posting target resolved.'),
+      }, fetcher);
+      if (!completed.ok || completed.data !== true) {
+        results.push({ id: row.id, status: 'completion_unverified' });
+        continue;
+      }
+      results.push({ id: row.id, status: posted ? 'posted' : 'retry_or_failed' });
+    }
+    return response(200, { dispatched: results });
+  }
+
   if (path === '/api/publish/drafts') {
     if (request.method !== 'POST') return response(405, { error: 'Method not allowed.' });
     // Executive-agent principal (social:draft): queue a review draft for
@@ -668,7 +727,7 @@ export async function routePublishRequest(request, env, fetcher = fetch, princip
         return response(400, { error: e.message });
       }
       if (input.scheduled_at != null)
-        return response(501, { error: 'Scheduling is not available yet. Nothing was queued or posted for a later time.' });
+        return response(501, { error: 'Agent scheduling needs the member scheduling route. Nothing was queued or posted for a later time.' });
       const res = await fetcher(
         env.SUPABASE_URL + '/rest/v1/rpc/ifund_exec_submit_post_draft', {
           method: 'POST',
@@ -721,10 +780,16 @@ export async function routePublishRequest(request, env, fetcher = fetch, princip
       });
     }
     if (input.scheduled_at != null) {
-      return response(501, {
-        error: 'Scheduling is not available yet. Premium auto-posting publishes when the agent ' +
-          'submits the draft; nothing was queued or posted for a later time.',
-      });
+      const op = input.operation_id || crypto.randomUUID();
+      const queued = await memberRpc(env, account, 'ifund_schedule_post', {
+        p_campaign_id: input.campaign_id, p_provider: input.provider,
+        p_target_id: input.target_id, p_text: input.text, p_link: input.link,
+        p_scheduled_at: new Date(input.scheduled_at).toISOString(),
+        p_operation_id: op,
+      }, fetcher);
+      if (!queued.ok || queued.data?.ok !== true)
+        return response(400, { error: queued.data?.message || 'This post could not be scheduled.' });
+      return response(200, { scheduled: queued.data, auto_post: { attempted: false, status: 'scheduled' } });
     }
     const result = await memberRpc(env, account, 'ifund_submit_post_draft', {
       p_campaign_id: input.campaign_id,
@@ -794,7 +859,7 @@ export async function routePublishRequest(request, env, fetcher = fetch, princip
     return response(200, {
       ...draft,
       auto_post: {
-        attempted: true, status: 'failed', operation_id: operationId,
+        attempted: true, status: payload.status === 'completion_unverified' ? 'completion_unverified' : 'failed', operation_id: operationId,
         error: payload.error || 'Auto-posting could not complete. The draft stays in your review queue to retry.',
       },
     });

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { BookOpen, Newspaper, Radio } from "lucide-react";
 import { listFinalPublications, listPublishedStories } from "@/lib/editorial";
+import { approvedCoverMedia } from "@/lib/editorialContracts.js";
 import { Image } from "@/components/ui/image";
 import PlanetButton from "@/components/planets/PlanetButton";
 
@@ -22,9 +23,38 @@ export default function Blogs({ news = false }) {
 
   useEffect(() => {
     let active = true;
+    let timer;
     setResult({ loading: true });
-    load().then(data => { if (active) setResult(data); });
-    return () => { active = false; };
+    // First direct load race (2026-12-17): arriving cold at
+    // /social?tab=publications redirects to the News tab and this fetch
+    // fires while the persisted Supabase session is still initializing /
+    // refreshing, so the first request can reject (stale-token 401) even
+    // though a refresh or a second in-app navigation — session warm —
+    // succeeds. Retry a rejected first attempt exactly once after a
+    // short delay before surfacing the error; a genuine outage still
+    // reaches the honest error + manual Retry below, just 700ms later.
+    const attempt = (isRetry) => {
+      load().then(data => {
+        if (!active) return;
+        const rejected = data.stories?.status === "rejected" || data.publications?.status === "rejected";
+        if (rejected && !isRetry) {
+          timer = setTimeout(() => { if (active) attempt(true); }, 700);
+          return;
+        }
+        setResult(data);
+      }).catch(() => {
+        // load() settles via allSettled and should never reject; if it
+        // somehow does, land in the same rejected shape the render
+        // already handles instead of sticking on "Loading…" forever.
+        if (active) setResult({
+          stories: { status: "rejected" },
+          publications: { status: "rejected" },
+          loading: false,
+        });
+      });
+    };
+    attempt(false);
+    return () => { active = false; clearTimeout(timer); };
   }, [load, revision]);
 
   // Deep link /social?tab=publications -> /social?tab=news#publications:
@@ -38,10 +68,18 @@ export default function Blogs({ news = false }) {
     target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
   }, [news, hash, result.loading]);
 
-  const stories = result.stories?.value || [];
-  const reporter = stories.filter(entry => entry.blog.type === "official");
-  const community = stories.filter(entry => entry.blog.type !== "official");
-  const publications = result.publications?.value || [];
+  // Guard every row field the render dereferences: one malformed row
+  // (missing blog, non-string title/summary) must degrade to an empty
+  // card, never throw into the route error boundary — which only
+  // resets on a pathname change, and the publications -> news redirect
+  // keeps pathname "/social", so a throw here latched the error card
+  // until a manual refresh (2026-12-17).
+  const stories = (Array.isArray(result.stories?.value) ? result.stories.value : [])
+    .filter(entry => entry && entry.id != null);
+  const reporter = stories.filter(entry => entry?.blog?.type === "official");
+  const community = stories.filter(entry => entry?.blog?.type !== "official");
+  const publications = (Array.isArray(result.publications?.value) ? result.publications.value : [])
+    .filter(item => item && typeof item.title === "string");
   const hasError = result.stories?.status === "rejected" || result.publications?.status === "rejected";
   // Honest freshness (B9/D13): label News with the newest actual publish
   // date. No date is invented and nothing is presented as fresh when the
@@ -75,13 +113,23 @@ export default function Blogs({ news = false }) {
       {!news && <StorySection title="Community Blogs" icon={BookOpen}
         entries={community} empty="No published member stories yet." />}
     </>}
-    {news && result.publications?.status === "fulfilled" && <section id="publications" aria-labelledby="publications-heading" className="scroll-mt-24 space-y-3">
+    {/* The section always renders in News mode — loading, empty, and
+        error states live inside it. Gating it on a fulfilled fetch made
+        a rejected first-load request erase the very section the
+        ?tab=publications deep link (and its #publications anchor)
+        points at (2026-12-17). */}
+    {news && <section id="publications" aria-labelledby="publications-heading" className="scroll-mt-24 space-y-3">
       <h3 id="publications-heading" className="flex items-center gap-2 text-xl font-semibold"><Radio aria-hidden="true" /> Official publications</h3>
-      {publications.length ? <div className="grid gap-4 sm:grid-cols-2">{publications.map(item =>
+      {result.loading
+        ? <p role="status" className="text-muted-foreground">Loading official publications…</p>
+        : publications.length ? <div className="grid gap-4 sm:grid-cols-2">{publications.map(item =>
         <Link className="block rounded-2xl border border-border bg-card p-5 hover:border-primary" key={item.id} to={`/publications/${encodeURIComponent(item.id)}`}>
+          {(() => { const cover = approvedCoverMedia(item.cover_image_url); return cover ? (cover.kind === "video"
+            ? <video src={cover.url} muted playsInline preload="metadata" aria-hidden="true" className="mb-3 h-36 w-full rounded-xl object-cover" />
+            : <Image src={cover.url} alt="" loading="lazy" className="mb-3 h-36 w-full rounded-xl object-cover" />) : null; })()}
           <h4 className="break-words text-lg font-semibold">{item.title}</h4>
-          {item.summary && <p className="mt-2 line-clamp-3 text-muted-foreground">{item.summary}</p>}
-          {item.published_at && <time className="mt-3 block text-xs text-muted-foreground" dateTime={item.published_at}>{new Date(item.published_at).toLocaleDateString()}</time>}
+          {typeof item.summary === "string" && item.summary && <p className="mt-2 line-clamp-3 text-muted-foreground">{item.summary}</p>}
+          {typeof item.published_at === "string" && item.published_at && <time className="mt-3 block text-xs text-muted-foreground" dateTime={item.published_at}>{new Date(item.published_at).toLocaleDateString()}</time>}
         </Link>
       )}</div> : <p className="text-muted-foreground">No approved announcements or reports are available yet.</p>}
     </section>}
@@ -94,11 +142,11 @@ function StorySection({ title, icon: Icon, entries, empty }) {
     {entries.length ? <div className="grid gap-4 sm:grid-cols-2">{entries.map(entry =>
       <article key={entry.id} className="rounded-2xl border border-border bg-card p-5">
         <Link to={`/blogs/${encodeURIComponent(entry.id)}`} className="block hover:text-primary">
-        {entry.blog.cover_image_url && <Image src={entry.blog.cover_image_url} alt="" loading="lazy" className="mb-3 h-36 w-full rounded-xl object-cover" />}
-        <p className="text-xs font-semibold uppercase text-primary">{entry.type === "newsletter" ? "Newsletter" : entry.blog.title}</p>
-        <h4 className="mt-2 break-words text-lg font-semibold">{entry.title}</h4>
-        {entry.summary && <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{entry.summary}</p>}
-        {entry.published_at && <time className="mt-3 block text-xs text-muted-foreground" dateTime={entry.published_at}>{new Date(entry.published_at).toLocaleDateString()}</time>}
+        {typeof entry.blog?.cover_image_url === "string" && entry.blog?.cover_image_url && <Image src={entry.blog?.cover_image_url} alt="" loading="lazy" className="mb-3 h-36 w-full rounded-xl object-cover" />}
+        <p className="text-xs font-semibold uppercase text-primary">{entry.type === "newsletter" ? "Newsletter" : (typeof entry.blog?.title === "string" ? entry.blog?.title : "Story")}</p>
+        <h4 className="mt-2 break-words text-lg font-semibold">{typeof entry.title === "string" ? entry.title : "Untitled story"}</h4>
+        {typeof entry.summary === "string" && entry.summary && <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{entry.summary}</p>}
+        {typeof entry.published_at === "string" && entry.published_at && <time className="mt-3 block text-xs text-muted-foreground" dateTime={entry.published_at}>{new Date(entry.published_at).toLocaleDateString()}</time>}
         </Link>
         <PlanetButton type="story" id={entry.id} />
       </article>

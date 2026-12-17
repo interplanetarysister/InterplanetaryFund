@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # Independent login return-to parity — 2026-11-01
 
 Original source reference: `interplanetarysister/interplanetary-fund2/main` (`src/lib/authReturnTo.js` blob `312407a804476681870917f4c050a1f8252dfddb`, `src/components/ProtectedRoute.jsx` blob `6018bc645332cd1f5d9d02326df7be7501e4a754`).

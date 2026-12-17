@@ -40,6 +40,7 @@ export const SPECIALIST_WORKSPACES = Object.freeze({
   pulse: { tool: "Opportunity matching and outreach drafts", path: "/institutions" },
   link: { tool: "Connection status and authorization", path: "/connections" },
   discover: { tool: "Provider discovery", path: "/connections" },
+  reach: { tool: "Outreach, connections and growth front door", path: "/agents?agent=reach" },
 });
 
 // Least-privilege tool matrix (Phase 1): the ONLY policy action each
@@ -58,34 +59,39 @@ export const SPECIALIST_TOOL_MATRIX = Object.freeze({
     never: Object.freeze(["send_approved_message", "publish_connected_social"]),
   }),
   polaris: Object.freeze({
-    policy_action: "create_private_draft", deliverable: "strategy brief draft",
+    policy_action: "save_owner_draft", deliverable: "strategy brief draft",
     checkpoint: "Nothing has been published or sent.",
     never: Object.freeze(["publish_connected_social", "send_approved_message"]),
   }),
   orbit: Object.freeze({
-    policy_action: "analyze", deliverable: "budget check draft",
-    checkpoint: "Read-only check — no money was moved.",
+    policy_action: "save_owner_draft", deliverable: "budget check draft",
+    checkpoint: "Saved as your private draft — no money was moved.",
     never: Object.freeze(["withdraw_funds", "issue_refund", "change_billing"]),
   }),
   forge: Object.freeze({
-    policy_action: "create_private_draft", deliverable: "growth measurement draft",
+    policy_action: "save_owner_draft", deliverable: "growth measurement draft",
     checkpoint: "Nothing has been published or sent.",
     never: Object.freeze(["publish_connected_social", "send_approved_message"]),
   }),
   pulse: Object.freeze({
-    policy_action: "create_private_draft", deliverable: "opportunity outreach draft",
+    policy_action: "save_owner_draft", deliverable: "opportunity outreach draft",
     checkpoint: "Nothing has been submitted or sent; submissions and any fees stay your decision.",
     never: Object.freeze(["apply_authorized_opportunity", "send_approved_message"]),
   }),
   link: Object.freeze({
-    policy_action: "analyze", deliverable: "connection repair checklist draft",
+    policy_action: "save_owner_draft", deliverable: "connection repair checklist draft",
     checkpoint: "Connecting an account still needs your consent tap in Connections.",
     never: Object.freeze(["publish_connected_social", "alter_consent"]),
   }),
   discover: Object.freeze({
-    policy_action: "research_synthesis", deliverable: "provider comparison draft",
-    checkpoint: "No account was connected and nothing was submitted.",
+    policy_action: "save_owner_draft", deliverable: "provider comparison draft",
+    checkpoint: "Saved as your private draft — no account was connected and nothing was submitted.",
     never: Object.freeze(["apply_authorized_opportunity", "alter_consent"]),
+  }),
+  reach: Object.freeze({
+    policy_action: "save_owner_draft", deliverable: "outreach and connections plan draft",
+    checkpoint: "Saved as your private draft — nothing was sent, posted, or connected.",
+    never: Object.freeze(["publish_connected_social", "send_approved_message", "alter_consent"]),
   }),
 });
 
@@ -247,6 +253,7 @@ const FALLBACK_DRAFTS = Object.freeze({
   forge: "Growth measurement draft: pick one main measure (for example completed donations or shares), record where each supporter came from, and review the numbers weekly instead of daily so real patterns stand out. Note which update or share produced each result, repeat what worked once, and change only one thing at a time so you can tell what helped.",
   pulse: "Opportunity outreach draft: list the opportunities that match your stated goal, note each deadline and any fee from the official listing before deciding, and draft a short introduction covering who you are, what the goal is, and what support you are asking for. Check eligibility against the official rules yourself; nothing here has been submitted.",
   link: "Connection repair checklist draft: open Connections, check which account shows as connected, and reconnect only the one that expired using that provider's own consent screen. If the provider asks for permissions you do not recognise, stop and review them before approving; never share a password or code in chat.",
+  reach: "Outreach and connections plan draft: name the audience you want to reach, the one message they should hear, and the connected account you will review it on before anything is sent. Prepare the draft text here, check the destination account is the one you intend, and approve the exact wording yourself before posting or sending; nothing in this draft has been sent, posted, or connected.",
   discover: "Provider comparison draft: compare options on the same criteria — total fees, who holds the money, payout timing, required identity checks, and whether supporters check out on the provider's own page. Verify each fact on the provider's official site before choosing, and keep your IFund campaign as the record supporters can follow.",
 });
 

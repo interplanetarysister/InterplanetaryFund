@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # Track A — Workers monitoring/uniform transport (2026-12-17)
 
 Owner go-ahead 2026-12-17 01:11 PST. Scope: uniform `/health` +
@@ -8,18 +10,45 @@ logs, traces 0.1, issues, redacted query strings) for active Workers.
 No payout flip (`IFUND_PAYOUT_EXECUTION_ENABLED` stays absent), no
 DNS/hosting/route changes, no Pages env/secret PATCHes, no payments.
 
-## `/api/health` fronting route (verified 2026-12-17)
+## `/api/health` fronting route (updated 2026-12-17 audit repair)
 
-`interplanetaryfund.com/api/health*` and `www.…/api/health*` are zone
-Worker routes to the legacy **`interplanetary-fund2`** Worker, which
-returns `{"ok":true,"service":"interplanetary-fund","runtime":"cloudflare-worker","mcp_proxy":"base44","status":"healthy"}`
-with no release marker. The repo handler (`worker/index.js`
-`/api/health`) is therefore **not** what answers on the apex. Track A
-adds the `/api/health` alias to every isolated Worker and to the repo
-API handler, but claiming an apex release marker requires an owner
-decision to retire/repoint the `interplanetary-fund2` routes
-(`/api/health*`, `/api/mcp*`, `/api/v1/*`, `/.well-known/*`) — a
-hosting change, deliberately not done here.
+At Track A time, `interplanetaryfund.com/api/health*` was a zone Worker
+route to the legacy **`interplanetary-fund2`** Worker. Those legacy
+routes were retired later on 2026-12-17; the apex `/api/health` is now
+served by the Pages Function `apps/web/functions/api/[[path]].js`
+delegating to `worker/index.js`, and apex `/health` by
+`apps/web/functions/health.js` delegating to the same router (added in
+the 2026-12-17 audit repair; it previously 404'd as an unknown SPA
+path). Both return `production: true` on the apex / Pages `main`
+branch, plus `x-request-id` and `x-ifund-worker-release` headers on
+200 and 405.
+
+## Health-alias inconsistency (documented, deliberately not rerouted)
+
+Not every Worker answers both aliases: **ifund-payments** health is
+`GET /api/payments/health` only (zone route `/api/payments/*`; no
+`/health`), and the **training** Workers (ifund-training-peer,
+ifund-training-research) answer `GET /health` only (no `/api/health`).
+These are the live, verified shapes; changing them would require zone
+route / binding changes and is deliberately not done here. Probe each
+Worker at its documented path above.
+
+## Migration prefix collision 20261217030000 (manual-apply record)
+
+`20261217030000_ifund_inbox_scheduling.sql` and
+`20261217030000_ifund_terms_v6_legal_disclosures.sql` share a version
+prefix. Verified 2026-12-17 against live
+`supabase_migrations.schema_migrations`: **neither** version is
+recorded (20261217 rows present: 20261217020000, 20261217110900,
+20261217110945, 20261217140000) — both were applied manually via the
+Management API, never through the Supabase CLI. Renumbering either
+repo file would make a future `supabase db push` treat it as unapplied
+and re-run it against the live schema, so the files are **not**
+renumbered. Do not CLI-push these; if CLI history is ever reconciled,
+record both as applied (`migration repair --status applied
+20261217030000` covers only one version slot — reconcile manually
+with the owner first). Never apply `supabase/migrations/pending/`
+blindly.
 
 Other zone routes verified: `/api/payments/*` → ifund-payments,
 `/api/payments/email-addon/*` → ifund-email-addon-billing,

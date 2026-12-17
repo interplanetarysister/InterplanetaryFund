@@ -24,7 +24,8 @@ import { routeExecutiveRequest } from './agents/michelle.js';
 import { guardExecutiveToken, routeExecutiveCredentialAdmin } from './executiveCredentials.js';
 import { routeExecutiveExecutor } from './executiveAgentActions.js';
 import { routeAdminBuilder } from './adminBuilder.js';
-import { IFUND_WORKER_RELEASE } from './agents/workerMeta.js';
+import { routeAdminTraining } from './adminTraining.js';
+import { IFUND_WORKER_RELEASE, requestId } from './agents/workerMeta.js';
 import { routeStudioRequest, routePublicStudioPage, routeStudioGenerateRequest, routeStudioStatusRequest, routeStudioVersionRequest, routePublicHelpIndex } from './studioRoutes.js';
 
 /** Independent migration API. No Base44 proxy or payment functionality. */
@@ -44,11 +45,18 @@ export default {
     }
     if (pathname === '/api/admin/builder/status' ||
         pathname === '/api/admin/builder/chat' ||
-        pathname === '/api/admin/builder/tasks') {
+        pathname === '/api/admin/builder/tasks' ||
+        pathname === '/api/admin/builder/tasks/transition') {
       // Private Admin Builder Coordinator (super_admin only, verified
       // server-side in adminBuilder.js). Executive tokens never reach
       // here: /api/admin/* is unmapped in the executive scope guard.
       return routeAdminBuilder(request, env);
+    }
+    if (pathname === '/api/admin/agents/training/run') {
+      // Super-admin agent-training trigger from the admin agent chat
+      // (verified server-side in adminTraining.js, audit-logged,
+      // reuses the existing ifund-training-research /run route).
+      return routeAdminTraining(request, env);
     }
     if (pathname === '/api/executive-agent/executor') {
       return routeExecutiveExecutor(request, env, fetch, principal);
@@ -144,13 +152,22 @@ export default {
     if (/^\/api\/studio\/pages\/[0-9a-f-]+\/versions(?:\/[0-9]+\/restore)?$/i.test(pathname)) return routeStudioVersionRequest(request, env);
     if (/^\/api\/public\/studio\/pages\/[a-z0-9-]+$/i.test(pathname)) return routePublicStudioPage(request, env);
     if (pathname === '/api/health' || pathname === '/health') {
+      const healthHeaders = {
+        'x-request-id': requestId(request),
+        'x-ifund-worker-release': IFUND_WORKER_RELEASE,
+      };
       if (!['GET', 'HEAD'].includes(request.method))
         return response(405, { error: 'Method not allowed.', code: 'method_not_allowed' },
-          { allow: 'GET, HEAD' });
+          { allow: 'GET, HEAD', ...healthHeaders });
+      // Production = Pages production branch, or the apex canonical host
+      // (Pages Functions runtime does not always expose CF_PAGES_BRANCH;
+      // preview deployments serve from *.pages.dev, never the apex).
+      const production = env.CF_PAGES_BRANCH === 'main' ||
+        new URL(request.url).hostname === 'interplanetaryfund.com';
       const health = response(200, {
         ok: true, status: 'ok', service: 'ifund-migration-api',
-        release: IFUND_WORKER_RELEASE, production: false,
-      }, { 'cache-control': 'public, max-age=30' });
+        release: IFUND_WORKER_RELEASE, production,
+      }, { 'cache-control': 'public, max-age=30', ...healthHeaders });
       return request.method === 'HEAD'
         ? new Response(null, { status: health.status, headers: health.headers })
         : health;

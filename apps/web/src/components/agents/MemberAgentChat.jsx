@@ -17,6 +17,7 @@ import AgentTeamRoster from "@/components/agents/AgentTeamRoster";
 import { useChatScroll } from "@/hooks/useChatScroll";
 import { chatGrowthCount } from "@/lib/chatScroll.mjs";
 import ChatNewMessagePill from "@/components/chat/ChatNewMessagePill";
+import FoldedText from "@/components/chat/FoldedText";
 
 const MAX_MESSAGE_LENGTH = 2000;
 const ANALYSIS_PREFIX = "Please analyze my situation and suggest specific, realistic next steps, potential risks, and ways to measure progress. My request: ";
@@ -50,7 +51,10 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
   // messages only while pinned, otherwise offer the "↓ New" pill.
   // Count the busy row and the answer replacing it, not just messages:
   // otherwise scrolling up during the reply wait could miss the pill.
-  const chat = useChatScroll({ resetKey: selected, itemCount: chatGrowthCount(messages.length, busy) });
+  const chat = useChatScroll({ resetKey: selected, itemCount: chatGrowthCount(messages.length, busy),
+    // Newest-entry identity: an answer/error landing without a count
+    // change must still follow while pinned or offer the pill.
+    growthKey: (messages[messages.length - 1]?.id || "empty") + "|" + busy + "|" + (error ? 1 : 0) });
 
   useEffect(() => {
     inFlight.current?.abort();
@@ -163,15 +167,17 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
         ...previous,
         [requestAgent]:[...(previous[requestAgent] || []),{
           id:crypto.randomUUID(),kind:"answer",agent:result.agent,
-          text:result.answer,consultations:result.consultations,dispatch:result.dispatch,goalKnowledge:result.goal_knowledge,action:result.action
+          text:result.answer,consultations:result.consultations,dispatch:result.dispatch,goalKnowledge:result.goal_knowledge,action:result.action,analysis:result.analysis
         }]
       }));
     } catch (cause) {
       if (controller.signal.aborted || ownerGuard.current !== requestOwner) return;
       setDrafts(previous => ({...previous,[requestAgent]:input}));
+      // Keep the user's action in the feed on failure (owner directive
+      // 2026-12-17): mark it not-delivered instead of removing it.
       setThreads(previous => ({
         ...previous,
-        [requestAgent]:(previous[requestAgent] || []).filter(item => item.id !== requestId)
+        [requestAgent]:(previous[requestAgent] || []).map(item => item.id === requestId ? {...item, failed:true} : item)
       }));
       setError(cause?.message || "Your message could not be delivered. It is saved in the composer for retry.");
     } finally {
@@ -182,16 +188,27 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
     }
   }
 
-  return <section aria-label="Member AI chat" className="space-y-4 rounded-2xl border border-cyan-500/25 bg-card p-4 text-card-foreground sm:p-5">
-    <header className="flex items-center gap-3">
+  // Definite shell height (not max-height): with only a max-height the
+  // flex log wrapper's height is indefinite and the log can expand to
+  // the full history instead of overflowing — distance-from-bottom
+  // stays 0, the reader is always "pinned", bottom jumps are no-ops,
+  // the view stays at the oldest message and the "↓ New" pill can
+  // never appear (2026-12-17 acceptance, round 2). The scroller
+  // absolutely fills its relative wrapper so its height is bounded
+  // regardless of the flex chain, and the composer stays in flow
+  // below the log (never sticky over the log or the pill).
+  return <section aria-label="Member AI chat" className="flex h-[calc(100dvh-9rem)] flex-col gap-3 overflow-y-auto rounded-2xl border border-cyan-500/25 bg-card p-3 text-card-foreground sm:h-[calc(100dvh-7rem)] sm:p-5">
+    <header className="flex shrink-0 items-center gap-3">
       <AgentIdentityIcon identity={selected} size={44}/>
       <div className="min-w-0">
         <h2 className="text-xl font-semibold">Chat with NEXUS</h2>
-        <p className="text-sm text-muted-foreground">One chat for your whole IFund team · available to free and subscribed members</p>
+        <p className="hidden text-sm text-muted-foreground sm:block">One chat for your whole IFund team · available to free and subscribed members</p>
         <p role="status" className="text-xs text-muted-foreground">{serviceStatus===undefined?"Checking agent connection…":AGENT_LIVE_LABELS[liveState]}</p>
       </div>
     </header>
 
+    <details className="shrink-0 rounded-xl border border-border p-2">
+      <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold">Your team &amp; history</summary>
     <AgentTeamRoster/>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-xs text-muted-foreground">Your recent saved exchanges load from your private IFund team history.</p>
@@ -204,29 +221,39 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
     {historyState.status==="error"&&<p role="status" className="text-xs text-muted-foreground">
       {historyState.error} You can still send a new message.
     </p>}
+    </details>
 
-    <div className="relative">
+    <div className="relative min-h-40 flex-1">
     <div ref={chat.scrollRef} {...chat.scrollProps} role="log" aria-label="Your conversation with NEXUS"
-      aria-live="polite" className="max-h-[32rem] min-h-56 space-y-3 overflow-y-auto rounded-xl border border-border bg-background/70 p-4">
+      aria-live="polite" className="absolute inset-0 space-y-3 overflow-y-auto rounded-xl border border-border bg-background/70 p-3 sm:p-4">
       {messages.length===0&&<div className="space-y-2 py-6 text-center text-muted-foreground">
         <Sparkles className="mx-auto size-7 text-cyan-500"/>
         <p className="font-semibold">Ask a question or request an analysis.</p>
-        <p className="text-sm">Describe your goal, campaign, challenge, or idea — or ask for finished work, like “draft my story and save it”. NEXUS brings in the right specialist and returns the result here.</p>
+        <p className="text-sm">Ask anything, or request finished work — “draft my story and save it”.</p>
       </div>}
       {messages.map(message => <article key={message.id}
         className={"max-w-full space-y-2 rounded-xl p-3 text-sm "+
           (message.kind==="user"?"ml-auto bg-cyan-600/15 sm:max-w-[86%]":"mr-auto border border-border bg-card sm:max-w-[95%]")}>
         <div className="flex items-center gap-2 font-semibold">
           {message.kind==="answer"&&<AgentIdentityIcon identity={message.agent} size={28}/>}
-          {message.kind==="user"?(message.analysis?"You · Analysis request":"You"):AGENT_IDENTITIES[message.agent]?.name||"AI Agent"}
+          {message.kind==="user"?(message.analysis?"You · Analysis request":"You")+(message.failed?" · not delivered — saved in composer for retry":""):AGENT_IDENTITIES[message.agent]?.name||"AI Agent"}
         </div>
-        <p className="whitespace-pre-wrap break-words leading-relaxed">{message.text}</p>
+        <FoldedText text={message.text}/>
+        {message.kind==="answer"&&message.analysis&&<details className="rounded-lg border border-border p-2 text-xs">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">Analysis basis · {message.analysis.campaign_count===null?"records unavailable":message.analysis.campaign_count+" of your campaigns"} · {message.analysis.sources.length} source{message.analysis.sources.length===1?"":"s"}</summary>
+          <p className="text-muted-foreground">Grounded in your verified IFund records{message.analysis.sources.length?" and live research from:":"; research was unavailable this time."}</p>
+          {message.analysis.sources.map((source,index)=><p key={source.url}><a className="inline-flex min-h-11 items-center break-all text-cyan-800 underline dark:text-cyan-300" href={source.url} target="_blank" rel="noreferrer">[{index+1}] {source.url}</a></p>)}
+        </details>}
         {message.kind==="answer"&&<AgentConsultationTrail consultations={message.consultations}/>}
         {message.kind==="answer"&&<AgentDispatchCard dispatch={message.dispatch}/>}
         {message.kind==="answer"&&<GoalKnowledgeCard goalKnowledge={message.goalKnowledge}/>}
         {message.kind==="answer"&&<AgentActionReceiptCard action={message.action}/>}
       </article>)}
-      {busy&&<p role="status" className="text-sm text-muted-foreground">NEXUS and your team are working on it…</p>}
+      {busy&&<article role="status" aria-label="NEXUS is working" className="mr-auto flex max-w-[95%] items-center gap-2 rounded-xl border border-cyan-500/40 bg-card p-3 text-sm">
+        <AgentIdentityIcon identity="nexus" size={28}/>
+        <span><strong>NEXUS</strong> is working on it… <span className="text-muted-foreground">your message stays above; the result and receipt will land here in this feed.</span></span>
+        <span aria-hidden="true" className="ml-auto inline-flex gap-1"><span className="size-2 animate-pulse rounded-full bg-cyan-500"/><span className="size-2 animate-pulse rounded-full bg-cyan-500 [animation-delay:150ms]"/><span className="size-2 animate-pulse rounded-full bg-cyan-500 [animation-delay:300ms]"/></span>
+      </article>}
     </div>
     <ChatNewMessagePill show={chat.showNew} onClick={chat.jumpToBottom}/>
     </div>
@@ -243,11 +270,11 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
     </div>}
     {error&&<p role="alert" className="rounded-xl border border-red-500/40 p-3 text-sm text-red-600 dark:text-red-300">{error}</p>}
 
-    <form onSubmit={event=>submit(event,false)} className="space-y-3">
+    <form onSubmit={event=>submit(event,false)} className="shrink-0 space-y-2 bg-card pb-1">
       <label htmlFor="ifund-member-agent-message" className="block text-sm font-semibold">
         Your message to NEXUS
       </label>
-      <textarea id="ifund-member-agent-message" rows={4} required maxLength={MAX_MESSAGE_LENGTH}
+      <textarea id="ifund-member-agent-message" rows={2} required maxLength={MAX_MESSAGE_LENGTH}
         value={draft} onChange={event => setDrafts(previous => ({...previous,[selected]:event.target.value}))}
         onKeyDown={event => {
           if (event.key==="Enter" && !event.shiftKey && !event.isComposing) {
@@ -258,7 +285,7 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
         placeholder="Ask anything, or request finished work — “draft my story and save it”, “check my budget”, “prepare a thank-you email”…"
         className="w-full resize-y rounded-xl border border-input bg-background p-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-describedby="ifund-member-ai-help"/>
-      <p id="ifund-member-ai-help" className="text-xs text-muted-foreground">
+      <p id="ifund-member-ai-help" className="hidden text-xs text-muted-foreground sm:block">
         Enter to send · Shift+Enter for a new line · Drafts and saves happen here with a receipt; publishing, sending and money always stop for your go-ahead.
       </p>
       <div className="flex flex-wrap items-center gap-3">
@@ -274,8 +301,8 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
         <span className="text-xs text-muted-foreground">{draft.length}/{MAX_MESSAGE_LENGTH}</span>
       </div>
     </form>
-    <p className="text-xs text-muted-foreground">Replies may contain mistakes. Nothing is published, paid, or sent outside IFund without your go-ahead.</p>
-    <Link className="inline-flex min-h-11 items-center text-sm font-medium text-cyan-800 underline" to="/agents?tab=recommendations">
+    <p className="hidden shrink-0 text-xs text-muted-foreground sm:block">Replies may contain mistakes. Nothing is published, paid, or sent outside IFund without your go-ahead.</p>
+    <Link className="hidden min-h-11 shrink-0 items-center text-sm font-medium text-cyan-800 underline sm:inline-flex" to="/agents?tab=recommendations">
       View your analysis and recommendations tools
     </Link>
   </section>;

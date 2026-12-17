@@ -5,8 +5,10 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 
-test("download page resolves its background and the meteor shower renders", async () => {
-  const server = await createServer({ server: { middlewareMode: true }, appType: "custom", optimizeDeps: { noDiscovery: true, include: [] } });
+test("download page resolves its background and the meteor shower renders", { timeout: 60000 }, async () => {
+  // hmr/watch off: a watching Vite server kept the full suite alive
+  // (observed >18min hang); this test only needs transform + SSR load.
+  const server = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, appType: "custom", optimizeDeps: { noDiscovery: true, include: [] } });
   try {
     const page = await server.transformRequest("/src/pages/DownloadApp.jsx");
     assert.match(page.code, /src\/components\/cosmic\/CosmicEventBackground\.jsx/);

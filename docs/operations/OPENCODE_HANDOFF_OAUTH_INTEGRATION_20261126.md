@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # OpenCode handoff — resume iFund integration work (2026-11-26)
 
 **To the receiving OpenCode agent:** read this entire file before touching the repo. Work source-only first. Do **not** deploy, do **not** change Cloudflare/Supabase/provider settings, and do **not** fabricate acceptance evidence. The immediate task is to identify and repair the OAuth runtime blocker, then reconcile the repo with the live platform.

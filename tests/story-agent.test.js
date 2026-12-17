@@ -604,3 +604,57 @@ test("AI-generated complete story has bounded output; owner section rewrite is n
   assert.equal(storyOutput({ response: { section: "A concise owner-approved rewrite." } }, true).section,
     "A concise owner-approved rewrite.");
 });
+
+test("subscription probe: verified super_admin is allowed, others stay denied", async () => {
+  const probe = (overrides, probeEnv = env) =>
+    storyRoute(
+      new Request("https://preview.test/api/agents/story/subscription", {
+        headers: { authorization: "Bearer aaa.bbb.ccc" },
+      }),
+      probeEnv,
+      makeFetcher(overrides),
+    );
+  // No entitlement row: subscription() denies, verified-admin recheck allows.
+  const admin = await probe({
+    ifund_story_subscription: () => Response.json({ active: false, level: 0 }),
+    ifund_current_user_is_verified_admin: () => Response.json(true),
+  });
+  assert.equal(admin.status, 200);
+  assert.deepEqual(await admin.json(), {
+    tier: "enterprise",
+    level: 4,
+    status: "active",
+    active: true,
+    admin_granted: true,
+  });
+  // Non-admin denial is returned unchanged (fail-closed).
+  const denied = await probe({
+    ifund_story_subscription: () => Response.json({ active: false, level: 0 }),
+    ifund_current_user_is_verified_admin: () => Response.json(false),
+  });
+  assert.deepEqual(await denied.json(), { active: false, level: 0 });
+  // A failed admin recheck grants nothing.
+  const failed = await probe({
+    ifund_story_subscription: () => Response.json({ active: false, level: 0 }),
+    ifund_current_user_is_verified_admin: () =>
+      Response.json({ error: "nope" }, { status: 500 }),
+  });
+  assert.deepEqual(await failed.json(), { active: false, level: 0 });
+  // The read-only probe answers truthfully while generation is disabled;
+  // draft generation itself remains gated.
+  const disabledProbe = await probe(
+    {
+      ifund_story_subscription: () =>
+        Response.json({ active: true, level: 4, admin_granted: true }),
+    },
+    { ...env, IFUND_STORY_ENABLED: "disabled" },
+  );
+  assert.equal(disabledProbe.status, 200);
+  assert.equal((await disabledProbe.json()).active, true);
+  const disabledDraft = await storyRoute(
+    request(),
+    { ...env, IFUND_STORY_ENABLED: "disabled" },
+    makeFetcher(),
+  );
+  assert.equal(disabledDraft.status, 503);
+});

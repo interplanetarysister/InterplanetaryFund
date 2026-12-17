@@ -8,7 +8,7 @@ const full={identityVerified:true,ownerScoped:true,serverAuthorized:true,auditRe
  destinationVerified:true,revocationChecked:true,releaseEvidenceVerified:true,independentQA:true,
  ownerDeploymentAuthorization:true,exactSHA:true,rollbackReady:true,secretsValidated:true};
 test("all nine specialists can actually execute local practices with owner scope",()=>{
- assert.equal(TEAM_CONTEXT_AGENTS.length,9);
+ assert.equal(TEAM_CONTEXT_AGENTS.length,10);
  for(const agent of TEAM_CONTEXT_AGENTS){
   const result=runSpecialistPractice({agent,question:"Explain my fundraising campaign",identityVerified:true,ownerScoped:true});
   assert.equal(result.status,"executed_local_advisory");assert.ok(result.checklist.length>=3);

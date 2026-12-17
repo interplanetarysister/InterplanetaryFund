@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # Financial branch repair acceptance limits
 
 Financial source repairs based on origin/main 20f98c4c. Pure synthetic tests run the entire actual Edge request handler with signed transport and HTTP database calls stubbed. Provider requests, actual charges, hosted Edge deployment, SQL application and merchant/payout flags were not changed.

@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # Branch review and source integration
 
 **Continuation:** All baseline branch heads and the subsequently discovered chunk-recovery branch are now reconciled in the source candidate. See [the continuation report](CONTINUATION.md), [current branch dispositions](branches.json) and [latest browser evidence](continuation-browser.json). Production remains blocked by the unchanged release gate and hosted prerequisites. The following report describes the earlier PR #290 checkpoint.

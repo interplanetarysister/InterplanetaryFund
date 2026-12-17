@@ -94,6 +94,53 @@ begin
       and left(q.finding_id, length('post_draft_facebook_pages_')) = 'post_draft_facebook_pages_'
       -- Editorial reviews have no verified GoalCase association.
       and p_goal_case_id is null
+
+    union all
+
+    -- The current main has a durable member scheduling queue. Its mutable
+    -- completion fields are not provider receipts; join the exact operation
+    -- and content to the service-written publication receipt instead.
+    select
+      'scheduled:' || s.id::text,
+      'social_post'::text,
+      case
+        when sr.status = 'posted' then 'posted'
+        when s.status in ('queued', 'posting') then 'scheduled'
+        when s.status = 'failed' then 'failed'
+        when s.status = 'cancelled' then 'archived'
+        else null
+      end,
+      left(coalesce(nullif(btrim(s.text), ''), 'Scheduled social post'), 300),
+      s.provider,
+      case when sr.status = 'posted' then
+        'https://www.facebook.com/' || split_part(sr.provider_post_id, '_', 1) || '/posts/' ||
+          split_part(sr.provider_post_id, '_', 2)
+        else null end,
+      s.scheduled_at,
+      case when sr.status = 'posted' then sr.updated_at else null end,
+      null::text,
+      greatest(s.updated_at, sr.updated_at),
+      'scheduled'::text
+    from public.ifund_scheduled_posts s
+    left join lateral (
+      select r.status, r.provider_post_id, r.updated_at
+      from public.ifund_publish_receipts r
+      where r.owner_id = v_uid
+        and r.operation_id::text = s.operation_id
+        and r.provider = s.provider
+        and r.campaign_id is not distinct from s.campaign_id
+        and r.post_text = s.text
+        and r.post_link is not distinct from s.link
+        and (s.target_id is null or s.target_id = r.target_id)
+        and r.status = 'posted'
+        and r.updated_at is not null
+        and r.provider_post_id ~ '^[0-9]+_[0-9]+$'
+      order by r.updated_at desc, r.id desc
+      limit 1
+    ) sr on true
+    where s.owner_id = v_uid
+      and s.provider = 'facebook_pages'
+      and p_goal_case_id is null
   ), page as (
     select *
     from inventory

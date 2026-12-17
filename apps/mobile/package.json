@@ -12,20 +12,21 @@
     "open:ios": "cap open ios"
   },
   "dependencies": {
-    "@capacitor/core": "8.4.3",
-    "@capacitor/android": "8.4.3",
-    "@capacitor/ios": "8.4.3",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/android": "8.7.1",
+    "@capacitor/ios": "8.7.1",
     "@capacitor/share": "8.0.3",
     "@capacitor/app": "8.1.2",
     "@capacitor/browser": "8.0.5"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.4.3",
+    "@capacitor/cli": "8.7.1",
     "@capacitor/assets": "4.0.0"
   },
   "overrides": {
     "xcode": {
       "uuid": "11.1.1"
-    }
+    },
+    "node-html-parser": "9.0.22"
   }
 }

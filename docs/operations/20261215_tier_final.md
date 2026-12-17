@@ -1,3 +1,5 @@
+> **Historical (2026-12-15).** Terms have since moved to v6 (`2026-12-17-v6`); current state: [CURRENT_STATE_20261217.md](CURRENT_STATE_20261217.md). Tier prices/fees below remain current; Terms v5 references below are superseded by v6.
+
 # Tier-final: Free / Premium / Unlimited (2026-12-15)
 
 Mikki delegated finalization 2026-12-14 17:32 PST (tier plan §12) and

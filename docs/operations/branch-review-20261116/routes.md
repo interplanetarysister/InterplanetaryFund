@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # Canonical route audit
 
 Inspected 86 explicit App.jsx routes and their local dependency graphs. All are tracked exactly once; lazy route components resolve. Source coverage is not authenticated runtime acceptance. No browser/provider/database-production PASS is asserted by this audit.

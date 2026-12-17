@@ -22,6 +22,7 @@ import { CampaignFundingDonut, CampaignAgentFocus } from "@/components/analytics
 import usePageMeta from "@/hooks/usePageMeta";
 import { campaignMeta } from "@/lib/pageMeta.mjs";
 import PlanetButton, { PlanetFeatureButton } from "@/components/planets/PlanetButton";
+import { StepLinkCard } from "@/components/ui/StageKit";
 
 const isVideo = (url = "") => /\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(url);
 
@@ -159,6 +160,12 @@ export default function CampaignDetail() {
             </div>
             {displayed.summary && <p dir={textDirection} className={`mt-2 text-lg font-medium leading-relaxed whitespace-pre-wrap ${detailDark ? "text-slate-200" : "text-slate-800 dark:text-slate-200"}`}>{displayed.summary}</p>}
           </div>
+          <nav aria-label="Campaign sections" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <StepLinkCard n={1} name="Story" hint="Why this matters" to="#campaign-story" className="!p-4" />
+            <StepLinkCard n={2} name="Updates" hint="Latest from the creator" to="#campaign-updates" className="!p-4" />
+            <StepLinkCard n={3} name="Images" hint="Photos & media" to="#campaign-images" className="!p-4" />
+            <StepLinkCard n={4} name="Support" hint="Ways to help" to="#campaign-support" className="!p-4" />
+          </nav>
           {/* Phones: funding progress sits directly under the title. */}
           <div id="campaign-funding-mobile" tabIndex={-1} className="scroll-mt-24 lg:hidden">
             <CampaignFundingCard campaign={campaign} onDonate={() => setDonationOpen(true)} />
@@ -188,8 +195,30 @@ export default function CampaignDetail() {
               )}
             </div>
           )}
+          <section id="campaign-updates" tabIndex={-1} className="scroll-mt-24 bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm" aria-label="Campaign updates">
+            <h3 className={`font-display text-xl mb-3 ${cardAccent}`}>2. Updates</h3>
+            {Array.isArray(campaign.updates) && campaign.updates.length > 0 ? (
+              <ol className="space-y-4">{campaign.updates.map((u, i) => (
+                <li key={u.id || i} className="rounded-xl border border-stone-200/70 p-4">
+                  {u.title && <p className="font-semibold text-stone-900">{u.title}</p>}
+                  <p className="text-sm leading-relaxed text-stone-600 whitespace-pre-wrap">{u.body || u.text || ""}</p>
+                  {u.created_at && <p className="mt-1 text-xs text-stone-500">{new Date(u.created_at).toLocaleDateString()}</p>}
+                </li>))}</ol>
+            ) : <p className="text-sm text-stone-600">No updates yet — follow this campaign to hear when the creator posts one.</p>}
+          </section>
+          <section id="campaign-images" tabIndex={-1} className="scroll-mt-24 bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm" aria-label="Campaign images">
+            <h3 className={`font-display text-xl mb-3 ${cardAccent}`}>3. Images</h3>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {[campaign.cover_image_url, ...(Array.isArray(campaign.gallery_images) ? campaign.gallery_images : []), ...(Array.isArray(campaign.images) ? campaign.images : [])].filter(Boolean).map((src, i) => (
+                isVideo(src)
+                  ? <video key={i} src={src} controls className="aspect-square w-full rounded-xl object-cover bg-slate-950" />
+                  : <Image key={i} src={src} alt={`${displayed.title} image ${i + 1}`} className="aspect-square w-full rounded-xl object-cover bg-slate-950" />
+              ))}
+            </div>
+            {campaign.cover_image_is_ai && <p className="mt-2 text-xs text-muted-foreground">AI-generated illustration · People shown may represent the campaign subjects.</p>}
+          </section>
           {Array.isArray(campaign.support_types) && campaign.support_types.length > 0 && (
-            <section className="bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm" aria-label="Ways to help">
+            <section id="campaign-support" tabIndex={-1} className="scroll-mt-24 bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm" aria-label="Ways to help">
               <WaysToHelp supportTypes={campaign.support_types} groceryList={campaign.template_params?.grocery_list || ""} />
             </section>
           )}

@@ -384,6 +384,6 @@ function App() {
 // never sticks after Back/navigation (2026-12-12 Layout title crash).
 function RoutedApp() {
   const location = useLocation();
-  return <ErrorBoundary resetKey={location.pathname}><RouteTitle /><ScrollToTop /><GlobalAgentCompanion><AppRoutes /></GlobalAgentCompanion></ErrorBoundary>;
+  return <ErrorBoundary resetKey={location.pathname + location.search}><RouteTitle /><ScrollToTop /><GlobalAgentCompanion><AppRoutes /></GlobalAgentCompanion></ErrorBoundary>;
 }
 export default App;

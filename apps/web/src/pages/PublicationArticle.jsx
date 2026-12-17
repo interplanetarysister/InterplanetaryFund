@@ -2,6 +2,7 @@ import React,{useEffect,useState} from "react";
 import {Link,useParams} from "react-router-dom";
 import {ArrowLeft,ExternalLink,FileText,Loader2} from "lucide-react";
 import {getFinalPublication} from "@/lib/editorial";
+import {approvedCoverMedia,publicationBodyWithoutCoverLine} from "@/lib/editorialContracts.js";
 import usePageMeta from "@/hooks/usePageMeta";
 import {articleMeta} from "@/lib/pageMeta.mjs";
 import ArticleShare from "@/components/ArticleShare";
@@ -32,7 +33,8 @@ export default function PublicationArticle(){
    .finally(()=>{if(active)setLoading(false);});
   return()=>{active=false;};
  },[id]);
- usePageMeta(item ? articleMeta({ title: item.title, summary: item.summary, path: `/publications/${item.id || id}`, publishedAt: item.published_at }) : null);
+ const cover=approvedCoverMedia(item?.cover_image_url);
+ usePageMeta(item ? articleMeta({ title: item.title, summary: item.summary, path: `/publications/${item.id || id}`, publishedAt: item.published_at, image: cover?.kind==="image"?cover.url:undefined }) : null);
  const pdf=approvedPdfUrl(item?.pdf_url);
  return <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
   <Link to="/social?tab=news#publications"
@@ -50,8 +52,15 @@ export default function PublicationArticle(){
     <p className="text-sm text-slate-600 mt-3">Interplanetary Fund
      {item.published_at?" · "+new Date(item.published_at).toLocaleDateString():""}</p>
     <p className="text-lg font-medium text-slate-800 mt-5">{item.summary}</p>
+    {cover&&<figure className="mt-6">
+     {cover.kind==="video"
+      ?<video src={cover.url} controls playsInline preload="metadata"
+        aria-label={item.title} className="w-full max-h-[32rem] rounded-2xl object-contain bg-slate-950"/>
+      :<img src={cover.url} alt={item.title} loading="eager"
+        className="w-full max-h-[32rem] rounded-2xl object-cover"/>}
+    </figure>}
     {item.body&&<div className="mt-6 pt-5 border-t border-slate-200 space-y-4">
-     {item.body.split(/\n\s*\n/).filter(Boolean).map((part,index)=>
+     {publicationBodyWithoutCoverLine(item.body,cover?.url).split(/\n\s*\n/).filter(Boolean).map((part,index)=>
       <p key={index} className="whitespace-pre-wrap break-words leading-relaxed text-slate-800">{part}</p>)}
     </div>}
     <div className="mt-6 flex flex-wrap items-start gap-3">

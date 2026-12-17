@@ -149,7 +149,11 @@ test("staged quota SQL is atomic and does not grant anonymous image attempts", (
   assert.match(sql, /explicit_consent IS TRUE/);
   const policy = readFileSync(new URL("../src/lib/legalPolicy.js", import.meta.url), "utf8");
   const version = policy.match(/export const TERMS_VERSION = "([^"]+)"/)?.[1];
-  assert.ok(version && sql.includes("accepted.terms_version = '" + version + "'"),
+  // Dual-accept window (2026-12-17): v5 or current v6, matching
+  // worker/agents/agentActions.js terms_version=in.(2026-12-15-v5,2026-12-17-v6).
+  // Historical-only pins (pre-v6 SQL pinned = '2026-12-15-v5') must fail.
+  assert.ok(version && (sql.includes("accepted.terms_version = '" + version + "'") ||
+    new RegExp("accepted\\.terms_version IN \\(\\s*'[^']+'\\s*,\\s*'" + version + "'\\s*\\)").test(sql)),
     "image quota must require current explicit legal agreement, not any historical terms");
   assert.match(sql, /REVOKE ALL ON FUNCTION[\s\S]*FROM PUBLIC, anon, authenticated;/);
   assert.match(sql, /GRANT EXECUTE ON FUNCTION[\s\S]*TO authenticated;/);

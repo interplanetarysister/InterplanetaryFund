@@ -14,7 +14,7 @@ const q4 = "88888888-8888-4888-8888-888888888888";
 const migrations = await Promise.all([
   "20261217120000_nexus_agent_content_list.sql",
   "20261217130000_nexus_agent_content_list_status_mapping_fix.sql",
-  "20261217140000_nexus_agent_content_list_receipt_boundary.sql",
+  "20261217150000_nexus_agent_content_list_receipt_boundary.sql",
 ].map(name => readFile(new URL("../supabase/migrations/" + name, import.meta.url), "utf8")));
 
 test("M7 database inventory executes on PostgreSQL with synthetic isolation and receipt fixtures", async () => {
@@ -39,8 +39,15 @@ test("M7 database inventory executes on PostgreSQL with synthetic isolation and 
       );
       create table public.ifund_publish_receipts (
         id uuid primary key default gen_random_uuid(), owner_id uuid, draft_id uuid,
-        campaign_id uuid, provider text, status text, provider_post_id text, updated_at timestamptz default now()
+        campaign_id uuid, provider text, status text, provider_post_id text, updated_at timestamptz default now(),
+        operation_id uuid, target_id text, post_text text, post_link text
       );
+      create table public.ifund_scheduled_posts (
+        id uuid primary key, owner_id uuid, campaign_id uuid, provider text,
+        operation_id text, target_id text, text text, link text, scheduled_at timestamptz,
+        status text, updated_at timestamptz, post_url text, provider_post_id text
+      );
+      alter table public.ifund_scheduled_posts enable row level security;
       alter table public.ifund_agent_content_draft enable row level security;
       alter table public.ifund_editorial_agent_reviews enable row level security;
       alter table public.ifund_publish_receipts enable row level security;
@@ -95,10 +102,33 @@ test("M7 database inventory executes on PostgreSQL with synthetic isolation and 
     assert.deepEqual((await list(g)).map(row => row.id), ["a-draft"]);
     assert.deepEqual((await list(null, "draft", "social_post", 1)).map(row => row.id), ["editorial:" + q2]);
     assert.equal((await list(null, null, null, 1))[0].id, "editorial:" + q1);
+    // Current main scheduling is durable, but member-supplied completion
+    // fields and mismatched service receipts cannot prove publication.
+    await db.exec("reset role");
+    await db.exec(`
+      insert into public.ifund_scheduled_posts values
+      ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','${a}','${campaign}','facebook_pages','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','123','Future post',null,'2026-12-22','queued','2026-12-19',null,null),
+      ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','${a}','${campaign}','facebook_pages','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','123','Verified scheduled',null,'2026-12-18','posting','2026-12-19',null,null),
+      ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','${a}','${campaign}','facebook_pages','cccccccc-cccc-4ccc-8ccc-cccccccccccc','123','Forged completion',null,'2026-12-18','posted','2026-12-19','https://fake.example','123_999'),
+      ('dddddddd-dddd-4ddd-8ddd-dddddddddddd','${b}','${campaign}','facebook_pages','dddddddd-dddd-4ddd-8ddd-dddddddddddd','123','Other private post',null,'2026-12-22','queued','2026-12-19',null,null);
+      insert into public.ifund_publish_receipts(owner_id,campaign_id,provider,status,provider_post_id,updated_at,operation_id,target_id,post_text) values
+      ('${a}','${campaign}','facebook_pages','posted','123_789','2026-12-19','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','123','Verified scheduled'),
+      ('${a}','${campaign}','facebook_pages','posted','123_999','2026-12-19','cccccccc-cccc-4ccc-8ccc-cccccccccccc','123','Wrong content');
+    `);
+    await db.exec("set role authenticated");
+    const scheduled = await list(null, "scheduled");
+    assert.equal(scheduled.length, 1);
+    assert.equal(scheduled[0].title, "Future post");
+    assert.equal(scheduled[0].external_url, null);
+    const published = await list(null, "posted");
+    assert.equal(published.length, 2);
+    assert.equal(published.find(row => row.title === "Verified scheduled").external_url, "https://www.facebook.com/123/posts/789");
+    assert.ok(!(await list()).some(row => ["Forged completion", "Other private post"].includes(row.title)));
+    assert.deepEqual((await list(g)).map(row => row.id), ["a-draft"]);
     await assert.rejects(list(null, null, null, 101), /Invalid content filters/);
     await assert.rejects(db.query("select * from public.ifund_publish_receipts"), /permission denied/);
     await identity(b);
-    assert.deepEqual((await list()).map(row => row.id).sort(), ["b-draft", "editorial:" + q3].sort());
+    assert.deepEqual((await list()).map(row => row.id).sort(), ["b-draft", "editorial:" + q3, "scheduled:dddddddd-dddd-4ddd-8ddd-dddddddddddd"].sort());
     await identity(a, "false");
     await assert.rejects(list(), /Active member required/);
     await identity(a, "");

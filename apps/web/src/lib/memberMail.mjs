@@ -49,3 +49,10 @@ export async function composeMemberMail(client, { to, subject, body, inReplyTo =
     throw new Error(error?.message || "Your message could not be queued.");
   return data;
 }
+
+export async function cancelMemberMail(client, messageId) {
+  if (!UUID.test(messageId || "")) throw new Error("Invalid message.");
+  const { data, error } = await client.rpc("ifund_member_mail_cancel", { p_id: messageId });
+  if (error || data !== true) throw new Error("This queued message could not be cancelled.");
+  return true;
+}

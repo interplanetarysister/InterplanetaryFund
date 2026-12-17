@@ -641,13 +641,24 @@ export async function storyRoute(request, env, fetcher = fetch, principal = null
       team_context: env.IFUND_TEAM_CONTEXT_ENABLED === "enabled",
       campaign_documents: env.IFUND_CAMPAIGN_DOCUMENTS_ENABLED === "enabled",
       workforce_environment: env.IFUND_WORKFORCE_ENVIRONMENT || "production",
+      // Presence/format only, never the value: a deploy that drops the
+      // secret binding (2026-12-17) must be visible on /health instead of
+      // surfacing only as signed-in generation 503s.
+      executor_configured: /^[a-f0-9]{64}$/.test(
+        env.IFUND_WORKFORCE_EXECUTOR_KEY || "",
+      ),
       requires_membership: true,
       publishing: false,
     }, { "cache-control": "public, max-age=30" });
   }
   if (
     (env.IFUND_STORY_ENABLED !== "enabled" &&
-      !["/clear-preferences", "/cancel-queued", "/queued-requests"].some(
+      // Read-only eligibility probe and owner-text recovery stay available
+      // while generation is disabled, so the workspace can report access
+      // truthfully instead of mislabeling every account (including a
+      // verified super_admin) as having no verified access. Generation
+      // and draft writes remain gated below.
+      !["/clear-preferences", "/cancel-queued", "/queued-requests", "/subscription"].some(
         (suffix) => path.endsWith(suffix),
       )) ||
     env.SUPABASE_URL !== ORIGIN ||
@@ -810,8 +821,29 @@ export async function storyRoute(request, env, fetcher = fetch, principal = null
         });
       if (path.endsWith("/workforce-status"))
         return json(200, await rpc("ifund_workforce_admin_status", {}));
-      if (path.endsWith("/subscription"))
-        return json(200, await rpc("ifund_story_subscription", {}));
+      if (path.endsWith("/subscription")) {
+        const access = await rpc("ifund_story_subscription", {});
+        if (access?.active === true && access.level >= 1)
+          return json(200, access);
+        // A verified admin/super_admin may hold no entitlement row at
+        // all: the admin bypass inside subscription() is their only
+        // access. Re-verify directly so a claim-shape mismatch there
+        // cannot lock them out of the writing workspace. Fail-closed:
+        // a false or failed admin check returns the original denial.
+        const admin = await rpc(
+          "ifund_current_user_is_verified_admin",
+          {},
+        ).catch(() => false);
+        if (admin === true)
+          return json(200, {
+            tier: "enterprise",
+            level: 4,
+            status: "active",
+            active: true,
+            admin_granted: true,
+          });
+        return json(200, access);
+      }
       if (path.endsWith("/preferences")) {
         const campaign = new URL(request.url).searchParams.get("campaign_id");
         if (campaign && !UUID.test(campaign))
