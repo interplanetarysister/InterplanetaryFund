@@ -27,6 +27,50 @@ test("/api/health carries the worker release marker and answers HEAD", async () 
   assert.equal(post.status, 405);
   assert.equal(post.headers.get("allow"), "GET, HEAD");
   assert.equal((await post.json()).code, "method_not_allowed");
+  // Uniform transport headers on 200 and 405; supplied safe id echoed.
+  for (const res of [get, head, post]) {
+    assert.match(res.headers.get("x-request-id"), /^[A-Za-z0-9._-]{8,64}$/);
+    assert.equal(res.headers.get("x-ifund-worker-release"), IFUND_WORKER_RELEASE);
+  }
+  const echoed = await worker.fetch(new Request("https://api.example.org/health",
+    { headers: { "x-request-id": "audit-probe-20261217" } }));
+  assert.equal(echoed.headers.get("x-request-id"), "audit-probe-20261217");
+  assert.equal(body.production, false); // non-apex, no branch env
+});
+
+test("/api/health production derives from Pages branch or apex host", async () => {
+  const branch = await worker.fetch(
+    new Request("https://preview.example.org/api/health"), { CF_PAGES_BRANCH: "main" });
+  assert.equal((await branch.json()).production, true);
+  const preview = await worker.fetch(
+    new Request("https://preview.example.org/api/health"), { CF_PAGES_BRANCH: "feature-x" });
+  assert.equal((await preview.json()).production, false);
+  const apex = await worker.fetch(new Request("https://interplanetaryfund.com/health"));
+  assert.equal(apex.status, 200);
+  assert.equal((await apex.json()).production, true);
+});
+
+test("apex /health Pages Function delegates to the shared worker router", async () => {
+  const { onRequest } = await import("../apps/web/functions/health.js");
+  const res = await onRequest({
+    request: new Request("https://interplanetaryfund.com/health"),
+    env: {},
+  });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.service, "ifund-migration-api");
+  assert.equal(body.production, true);
+  assert.equal(res.headers.get("x-ifund-worker-release"), IFUND_WORKER_RELEASE);
+  assert.match(res.headers.get("x-request-id"), /^[A-Za-z0-9._-]{8,64}$/);
+  // Env shaping mirrors functions/api/[[path]].js.
+  const src = read("apps/web/functions/health.js");
+  assert.match(src, /SUPABASE_PUBLISHABLE_KEY.*VITE_SUPABASE_PUBLISHABLE_KEY/);
+  assert.match(src, /IFUND_STUDIO_ENABLED/);
+  assert.match(src, /IFUND_STUDIO_AI_ENABLED/);
+});
+
+test("legalPolicy canonical and legacy copies are byte-identical", () => {
+  assert.equal(read("src/lib/legalPolicy.js"), read("apps/web/src/lib/legalPolicy.js"));
 });
 
 test("worker wrangler records preserve logs 1.0 / traces 0.1 observability", () => {

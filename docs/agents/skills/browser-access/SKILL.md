@@ -1,9 +1,10 @@
-> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../../../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
-
 ---
 name: ifund-agent-browser-research
 description: Policy contract for user-facing Interplanetary Fund agents to request authorized read-only public-web research, with citations, owner isolation, capability gating and free-tier controls. Not a local OpenCode execution skill.
 ---
+
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../../../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # IFund Website Agents — Browser Research Skill
 
 **Audience:** the nine user-facing IFund specialists (NEXUS, STORY, ORBIT, POLARIS, FORGE, ECHO, PULSE, LINK and DISCOVER) working for a signed-in account. This is a **backend capability specification, not an automatically installed or enabled runtime tool**. It must not imply any browser session, OAuth login, account access or external publishing is already available.
