@@ -6,8 +6,27 @@ const PAYPAL="https://api-m.paypal.com";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PLAN=/^P-[A-Z0-9]{20,32}$/;
 const SUB=/^I-[A-Z0-9]{10,30}$/;
-const json=(value,status=200)=>Response.json(value,{status,headers:{"cache-control":"no-store","x-content-type-options":"nosniff"}});
-const error=(message,status=503)=>json({ok:false,error:message},status);
+import { createWorkerWrapper } from "../../worker/isolatedWorker.js";
+import { IFUND_WORKER_RELEASE } from "../../worker/agents/workerMeta.js";
+const json=(value,status=200,extra={})=>Response.json(value,{status,headers:{"cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","x-ifund-worker-release":IFUND_WORKER_RELEASE,...extra}});
+// Error tokens are already short snake_case codes; surface them as the
+// machine-readable code too, uniformly with the other isolated Workers.
+const error=(message,status=503,extra={})=>json({ok:false,error:message,code:message},status,extra);
+// Streamed body cap: never buffer an unbounded request body before
+// checking its size (Content-Length can lie or be absent).
+async function readBoundedText(request,limit){
+ const length=request.headers.get("content-length");
+ if(length!==null&&(!/^\d+$/.test(length)||Number(length)>limit))return null;
+ if(!request.body)return "";
+ const reader=request.body.getReader(),chunks=[];let size=0;
+ try{while(true){const{done,value}=await reader.read();if(done)break;
+  size+=value.byteLength;if(size>limit){await reader.cancel().catch(()=>{});return null;}
+  chunks.push(value);}}
+ finally{reader.releaseLock();}
+ const all=new Uint8Array(size);let i=0;
+ for(const c of chunks){all.set(c,i);i+=c.byteLength;}
+ return new TextDecoder().decode(all);
+}
 async function secret(binding){
  if(typeof binding==="string")return binding;
  return typeof binding?.get==="function"?await binding.get():"";
@@ -21,7 +40,8 @@ async function member(request,env,fetcher=fetch){
  const token=(request.headers.get("authorization")||"").match(/^Bearer ([A-Za-z0-9._-]{40,8192})$/)?.[1];
  if(!token)throw Object.assign(Error("verified_member_required"),{status:401});
  const auth=await fetcher(env.IFUND_SUPABASE_URL+"/auth/v1/user",{headers:{
-  "apikey":env.SUPABASE_PUBLISHABLE_KEY,authorization:"Bearer "+token},cache:"no-store"});
+  "apikey":env.SUPABASE_PUBLISHABLE_KEY,authorization:"Bearer "+token},cache:"no-store",
+  signal:AbortSignal.timeout(12000)});
  if(!auth.ok)throw Object.assign(Error("verified_member_required"),{status:401});
  const user=await auth.json();
  if(!UUID.test(user?.id||"")||!user.email_confirmed_at||user.is_anonymous===true)
@@ -32,7 +52,7 @@ async function rpc(env,token,name,data={},fetcher=fetch){
  const res=await fetcher(env.IFUND_SUPABASE_URL+"/rest/v1/rpc/"+name,{
   method:"POST",headers:{"apikey":env.SUPABASE_PUBLISHABLE_KEY,
     authorization:"Bearer "+token,"content-type":"application/json"},
-  body:JSON.stringify(data),cache:"no-store"});
+  body:JSON.stringify(data),cache:"no-store",signal:AbortSignal.timeout(12000)});
  if(!res.ok)throw Object.assign(Error("member_billing_unavailable"),{status:res.status===401||res.status===403?403:503});
  return await res.json();
 }
@@ -56,7 +76,7 @@ async function accessToken(env,fetcher=fetch){
  const res=await fetcher(PAYPAL+"/v1/oauth2/token",{
   method:"POST",headers:{"authorization":"Basic "+btoa(id+":"+key),
     "content-type":"application/x-www-form-urlencoded"},
-  body:"grant_type=client_credentials",cache:"no-store"});
+  body:"grant_type=client_credentials",cache:"no-store",signal:AbortSignal.timeout(20000)});
  if(!res.ok)throw Error("paypal_auth_unavailable");
  const data=await res.json();
  if(!data.access_token)throw Error("paypal_auth_unavailable");
@@ -67,7 +87,8 @@ async function paypal(env,path,method="GET",body,requestId,fetcher=fetch){
  const headers={"authorization":"Bearer "+token,"content-type":"application/json"};
  if(requestId)headers["PayPal-Request-Id"]=requestId;
  const res=await fetcher(PAYPAL+path,{
-  method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:"no-store"});
+  method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",
+  signal:AbortSignal.timeout(20000)});
  if(!res.ok)throw Error("paypal_provider_unavailable");
  return await res.json();
 }
@@ -85,7 +106,7 @@ async function signedLedger(env,op,data,fetcher=fetch){
  const res=await fetcher(env.IFUND_SUPABASE_URL+"/functions/v1/ifund-email-addon-ledger",{
   method:"POST",headers:{"content-type":"application/json",
     "x-ifund-timestamp":stamp,"x-ifund-signature":sig},
-  body,cache:"no-store"});
+  body,cache:"no-store",signal:AbortSignal.timeout(12000)});
  const reply=await res.json().catch(()=>null);
  if(!res.ok||reply?.ok!==true)throw Error("provider_binding_rejected");
  return reply.result;
@@ -111,8 +132,8 @@ async function start(request,env){
  const readiness=await rpc(env,token,"ifund_campaign_email_checkout_readiness");
  if(readiness?.checkout_ready!==true||readiness?.monthly_amount_cents!==100)
   return error("recurring_email_checkout_not_available");
- const raw=await request.text();
- if(raw.length>500)return error("invalid_checkout_request",400);
+ const raw=await readBoundedText(request,500);
+ if(raw===null)return error("invalid_checkout_request",413);
  let body;try{body=JSON.parse(raw)}catch{return error("invalid_checkout_request",400)}
  if(!body||Object.keys(body).length!==1||!UUID.test(body.request_id||""))
   return error("invalid_checkout_request",400);
@@ -176,10 +197,8 @@ async function receiveVerifiedEmailWebhook(request,env){
     !/^[A-Z0-9]{8,80}$/.test(env.IFUND_EMAIL_ADDON_WEBHOOK_ID||"")||
     !PLAN.test(env.IFUND_EMAIL_ADDON_PLAN_ID||""))
    return error("email_provider_webhook_not_configured");
- const size=Number(request.headers.get("content-length")||0);
- if(!Number.isFinite(size)||size>24000)return error("invalid_paypal_webhook_size",413);
- const raw=await request.text();
- if(!raw||raw.length>24000)return error("invalid_paypal_webhook_size",413);
+ const raw=await readBoundedText(request,24000);
+ if(!raw)return error("invalid_paypal_webhook_size",413);
  let event;
  try{event=JSON.parse(raw)}catch{return error("invalid_paypal_webhook",400)}
  if(!event||typeof event!=="object"||!WEBHOOK_EVENT.test(event.id||"")||
@@ -265,21 +284,32 @@ async function receiveVerifiedEmailWebhook(request,env){
    recurring_billing_state:reconciled.billing_state||"already_processed",
    mailbox_activated:false});
 }
-export default {
- async fetch(request,env){
-  const path=new URL(request.url).pathname;
-  if(path==="/api/payments/email-addon/status"&&request.method==="GET"){
-    try{return await status(request,env)}
-    catch(e){return error(e?.message||"billing_unavailable",e?.status||503)}
-  }
-  if(path==="/api/payments/email-addon/start"&&request.method==="POST"){
-    try{return await start(request,env)}
-    catch(e){return error(e?.message||"billing_unavailable",e?.status||503)}
-  }
-  if(path==="/api/payments/email-addon/webhook"&&request.method==="POST"){
-    try{return await receiveVerifiedEmailWebhook(request,env)}
-    catch{return error("paypal_email_webhook_retry_required")}
-  }
-  return error("not_found",404);
- }
+const ROUTES={
+ "/api/payments/email-addon/status":["GET",status],
+ "/api/payments/email-addon/start":["POST",start],
+ "/api/payments/email-addon/webhook":["POST",receiveVerifiedEmailWebhook],
 };
+export default createWorkerWrapper({
+ service:"ifund-email-addon-billing",
+ // Boolean readiness only: checkout stays fail-closed until the plan,
+ // webhook and flag are provider-verified; no plan/webhook ids exposed.
+ health:(env)=>({
+  configured:config(env),
+  checkout_enabled:env?.IFUND_EMAIL_ADDON_CHECKOUT_ENABLED==="enabled",
+  mode_live:env?.IFUND_PAYPAL_MODE==="live",
+  monthly_amount_cents:100,
+  requires_membership:true,
+ }),
+ handler:async(request,env)=>{
+  const path=new URL(request.url).pathname;
+  const route=ROUTES[path];
+  if(!route)return error("not_found",404);
+  if(request.method!==route[0])
+   return error("method_not_allowed",405,{allow:route[0]});
+  try{return await route[1](request,env)}
+  catch(e){
+   if(path.endsWith("/webhook"))return error("paypal_email_webhook_retry_required");
+   return error(e?.message||"billing_unavailable",e?.status||503);
+  }
+ },
+});

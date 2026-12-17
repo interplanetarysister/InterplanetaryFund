@@ -4,6 +4,8 @@ import { IFUND_MEMBER_FIRST_AGENT_POLICY } from "./memberFirstPolicy.js";
 import { IFUND_COMMUNICATION_STYLE } from "./communicationStyle.js";
 import { specialistReferences, withSpecialistReferences, recordSpecialistReply } from "./specialistContext.js";
 import { isTextLlmAvailable, runTextModel } from "../services/llmProvider.mjs";
+import { IFUND_WORKER_RELEASE, workerJsonHeaders, dailyRetryAfterSeconds } from "./workerMeta.js";
+import { createWorkerWrapper } from "../isolatedWorker.js";
 // Structured planning never grants the model an owner action tool.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONFIDENCE = new Set(["high", "medium", "low"]);
@@ -298,14 +300,8 @@ export function strategyOutput(raw, ownedCampaignIds, evidence = null) {
 
 const ORIGIN = "https://ssibsfmtodgximseeqsv.supabase.co";
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const json = (status, body) =>
-  Response.json(body, {
-    status,
-    headers: {
-      "cache-control": "no-store",
-      "x-content-type-options": "nosniff",
-    },
-  });
+const json = (status, body, extraHeaders = {}) =>
+  Response.json(body, { status, headers: workerJsonHeaders(extraHeaders) });
 const fail = (status, message, code) => {
   throw Object.assign(Error(message), { status, code });
 };
@@ -343,17 +339,23 @@ export function strategyBulk(raw) {
 export async function strategyRoute(request, env, fetcher = fetch, agent = {}) {
   const agentId = agent.id || "strategy";
   if (!["strategy", "growth"].includes(agentId))
-    return json(404, { error: "Not found." });
+    return json(404, { error: "Not found.", code: "not_found" });
   const flag = "IFUND_" + agentId.toUpperCase();
   const makeMessages = agent.messages || strategyMessages;
   const makeEvidence = agent.evidence || strategyEvidence;
   const path = new URL(request.url).pathname;
-  if (path === "/health")
+  if (path === "/health" || path === "/api/health") {
+    if (!["GET", "HEAD"].includes(request.method))
+      return json(405, { error: "Method not allowed.", code: "method_not_allowed" },
+        { allow: "GET, HEAD" });
     return json(200, {
+      ok: true,
       service: "ifund-" + agentId + "-agent",
+      release: IFUND_WORKER_RELEASE,
       enabled: env[flag + "_ENABLED"] === "enabled",
       publishing: false,
-    });
+    }, { "cache-control": "public, max-age=30" });
+  }
   if (
     ![
       "/api/agents/strategy/workspace",
@@ -364,11 +366,12 @@ export async function strategyRoute(request, env, fetcher = fetch, agent = {}) {
       .map((p) => p.replace("/strategy/", "/" + agentId + "/"))
       .includes(path)
   )
-    return json(404, { error: "Not found." });
+    return json(404, { error: "Not found.", code: "not_found" });
   const expected =
     path.endsWith("/brief") || path.endsWith("/bulk") ? "POST" : "GET";
   if (request.method !== expected)
-    return json(405, { error: "Method not allowed." });
+    return json(405, { error: "Method not allowed.", code: "method_not_allowed" },
+      { allow: expected });
   if (
     env[flag + "_ENABLED"] !== "enabled" ||
     env.SUPABASE_URL !== ORIGIN ||
@@ -376,6 +379,7 @@ export async function strategyRoute(request, env, fetcher = fetch, agent = {}) {
   )
     return json(503, {
       error: "Your assistant is not available yet.",
+      code: "service_unavailable",
     });
   try {
     const api = await memberApi(request, env, fetcher);
@@ -446,7 +450,8 @@ export async function strategyRoute(request, env, fetcher = fetch, agent = {}) {
       return json(429, {
         error:
           "The assistant has reached its daily allowance. Try again tomorrow.",
-      });
+        code: "daily_limit",
+      }, { "retry-after": String(dailyRetryAfterSeconds()) });
     if (claim.state === "failed")
       fail(
         409,
@@ -510,8 +515,7 @@ export async function strategyRoute(request, env, fetcher = fetch, agent = {}) {
     );
   }
 }
-export default {
-  fetch(request, env) {
-    return strategyRoute(request, env);
-  },
-};
+export default createWorkerWrapper({
+  service: "ifund-strategy-agent",
+  handler: strategyRoute,
+});

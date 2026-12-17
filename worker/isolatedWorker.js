@@ -1,16 +1,20 @@
-// Shared entry wrapper for isolated IFund Workers reached only through
-// Pages service bindings (ifund-image-studio, ifund-studio-ai): uniform
-// GET /health with the release marker, security headers, x-request-id,
-// Allow on 405, additive error codes, and structured content-free logs.
-// Handlers keep their own auth/quota/body-cap logic unchanged; this layer
-// only shapes transport-level behavior so every isolated Worker answers
-// the same way. Nothing here logs prompts, captions, tokens or bodies.
+// Shared entry wrapper for isolated IFund Workers (image-studio, studio-ai,
+// story, agent-question, communications, growth, strategy, managed
+// connections, what-if, email-addon billing): uniform GET /health and
+// /api/health with the release marker, security headers, x-request-id,
+// Allow on 405, additive error codes, Retry-After on 429, and structured
+// content-free logs. Handlers keep their own auth/quota/body-cap logic
+// unchanged; this layer only shapes transport-level behavior so every
+// isolated Worker answers the same way. Nothing here logs prompts,
+// captions, tokens or bodies.
 import {
   IFUND_WORKER_RELEASE,
   workerJsonHeaders,
   errorCode,
   logWorkerError,
   requestId,
+  isHealthPath,
+  dailyRetryAfterSeconds,
 } from './agents/workerMeta.js';
 
 const STATUS_CODES = {
@@ -36,16 +40,37 @@ function json(status, payload, extra = {}) {
   });
 }
 
+function healthResponse(service, health, env, method) {
+  if (!['GET', 'HEAD'].includes(method)) {
+    return json(405,
+      { error: 'Method not allowed.', code: 'method_not_allowed' },
+      { allow: 'GET, HEAD' });
+  }
+  const response = json(200, {
+    ok: true,
+    service,
+    release: IFUND_WORKER_RELEASE,
+    ...(health ? health(env) : {}),
+  }, { 'cache-control': 'public, max-age=30' });
+  return method === 'HEAD'
+    ? new Response(null, { status: response.status, headers: response.headers })
+    : response;
+}
+
 // Add transport headers and, for JSON error bodies that carry no code
-// yet, an additive machine-readable code. Success bodies (including
-// generated image payloads) are passed through untouched apart from
-// headers, so no large body is ever parsed here.
+// yet, an additive machine-readable code. A 429 without Retry-After gets
+// the daily-allowance hint. Success bodies (including generated image
+// payloads) are passed through untouched apart from headers, so no large
+// body is ever parsed here.
 async function decorate(response, id) {
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(workerJsonHeaders())) {
     if (!headers.has(name)) headers.set(name, value);
   }
   headers.set('x-request-id', id);
+  if (response.status === 429 && !headers.has('retry-after')) {
+    headers.set('retry-after', String(dailyRetryAfterSeconds()));
+  }
   if (response.status < 400 ||
       !(headers.get('content-type') || '').includes('application/json')) {
     return new Response(response.body, { status: response.status, headers });
@@ -66,68 +91,84 @@ async function decorate(response, id) {
   });
 }
 
+// Only fixed-shape API paths are logged; an arbitrary caller-supplied path
+// could carry member text or a token into the logs.
+const logPath = (path) =>
+  /^[a-z0-9/_-]{1,80}$/i.test(path) ? path : '/other';
+
+async function runWrapped(service, request, env, dispatch) {
+  const started = Date.now();
+  const id = requestId(request);
+  const path = new URL(request.url).pathname;
+  let response;
+  try {
+    response = await dispatch(request, env, path);
+  } catch (error) {
+    logWorkerError(service, logPath(path), error);
+    response = json(503, {
+      error: 'Service temporarily unavailable.',
+      code: errorCode(error) || 'service_unavailable',
+    });
+  }
+  const decorated = await decorate(response, id);
+  if (!isHealthPath(path)) {
+    console.log(JSON.stringify({
+      event: 'ifund_worker_request',
+      service,
+      path: logPath(path),
+      method: request.method,
+      status: decorated.status,
+      ms: Date.now() - started,
+      request_id: id,
+      release: IFUND_WORKER_RELEASE,
+    }));
+  }
+  return decorated;
+}
+
 /**
  * routes: { [pathname]: { methods: ['GET'|'POST'...], handler } }
  * health(env): extra boolean-only readiness fields for GET /health.
  */
 export function createIsolatedWorker({ service, routes, health }) {
   return {
-    async fetch(request, env) {
-      const started = Date.now();
-      const id = requestId(request);
-      const path = new URL(request.url).pathname;
-      let response;
-      try {
-        if (path === '/health') {
-          if (!['GET', 'HEAD'].includes(request.method)) {
-            response = json(405,
-              { error: 'Method not allowed.', code: 'method_not_allowed' },
-              { allow: 'GET, HEAD' });
-          } else {
-            response = json(200, {
-              ok: true,
-              service,
-              release: IFUND_WORKER_RELEASE,
-              ...(health ? health(env) : {}),
-            }, { 'cache-control': 'public, max-age=30' });
-            if (request.method === 'HEAD') {
-              response = new Response(null, {
-                status: response.status, headers: response.headers,
-              });
-            }
-          }
-        } else if (!Object.hasOwn(routes, path)) {
-          response = json(404, { error: 'Not found.', code: 'not_found' });
-        } else if (!routes[path].methods.includes(request.method)) {
-          response = json(405,
+    fetch(request, env) {
+      return runWrapped(service, request, env, async (req, e, path) => {
+        if (isHealthPath(path)) return healthResponse(service, health, e, req.method);
+        if (!Object.hasOwn(routes, path)) {
+          return json(404, { error: 'Not found.', code: 'not_found' });
+        }
+        if (!routes[path].methods.includes(req.method)) {
+          return json(405,
             { error: 'Method not allowed.', code: 'method_not_allowed' },
             { allow: routes[path].methods.join(', ') });
-        } else {
-          response = await routes[path].handler(request, env);
         }
-      } catch (error) {
-        // Only known route paths are logged; an arbitrary caller-supplied
-        // path could carry member text or a token into the logs.
-        logWorkerError(service, Object.hasOwn(routes, path) ? path : '/not-found', error);
-        response = json(503, {
-          error: 'Service temporarily unavailable.',
-          code: errorCode(error) || 'service_unavailable',
-        });
-      }
-      const decorated = await decorate(response, id);
-      if (path !== '/health') {
-        console.log(JSON.stringify({
-          event: 'ifund_worker_request',
-          service,
-          path: Object.hasOwn(routes, path) ? path : '/not-found',
-          method: request.method,
-          status: decorated.status,
-          ms: Date.now() - started,
-          request_id: id,
-          release: IFUND_WORKER_RELEASE,
-        }));
-      }
-      return decorated;
+        return routes[path].handler(req, e);
+      });
+    },
+  };
+}
+
+/**
+ * Wrap an existing route handler (which owns its own path table) with the
+ * uniform transport layer. When health(env) is provided the wrapper
+ * answers /health + /api/health itself; when it is omitted the handler's
+ * own /health is preserved and /api/health is aliased onto it.
+ */
+export function createWorkerWrapper({ service, handler, health }) {
+  return {
+    fetch(request, env) {
+      return runWrapped(service, request, env, async (req, e, path) => {
+        if (isHealthPath(path)) {
+          if (health) return healthResponse(service, health, e, req.method);
+          if (path === '/api/health') {
+            const url = new URL(req.url);
+            url.pathname = '/health';
+            return handler(new Request(url, req), e);
+          }
+        }
+        return handler(req, e);
+      });
     },
   };
 }

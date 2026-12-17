@@ -1,9 +1,11 @@
 // What If? Engine — deterministic, zero-provider-cost guest exploration.
 // Never persists a prompt, calls an AI vendor, sends mail, publishes, or creates a campaign.
 import { readJsonBody, BodyError } from "../bodyLimit.js";
+import { IFUND_WORKER_RELEASE } from "../agents/workerMeta.js";
 
-const respond=(status,value)=>Response.json(value,{
- status,headers:{"cache-control":"no-store, private","x-content-type-options":"nosniff"}
+const respond=(status,value,extra={})=>Response.json(value,{
+ status,headers:{"cache-control":"no-store, private","x-content-type-options":"nosniff",
+  "referrer-policy":"no-referrer","x-ifund-worker-release":IFUND_WORKER_RELEASE,...extra}
 });
 function describe(prompt){
  const clean=prompt.trim().replace(/\s+/g," ");
@@ -30,19 +32,19 @@ function describe(prompt){
  };
 }
 export async function routeMissionExplore(request,env={}){
- if(request.method!=="POST")return respond(405,{error:"Method not allowed."});
+ if(request.method!=="POST")return respond(405,{error:"Method not allowed.",code:"method_not_allowed"},{allow:"POST"});
  if(env.IFUND_WHAT_IF_ENABLED!=="enabled")return respond(503,{
   code:"mission_explore_disabled",error:"What If? exploration is not available in this environment yet."
  });
  try{
   const body=await readJsonBody(request,16384);
   if(!body||typeof body!=="object"||Array.isArray(body))
-   return respond(400,{error:"Provide a JSON object with a prompt."});
+   return respond(400,{error:"Provide a JSON object with a prompt.",code:"bad_request"});
   if(typeof body.prompt!=="string"||body.prompt.length>12000||!body.prompt.trim())
-   return respond(400,{error:"Describe what you would like to accomplish in 1–12,000 characters."});
+   return respond(400,{error:"Describe what you would like to accomplish in 1–12,000 characters.",code:"bad_request"});
   return respond(200,describe(body.prompt));
  }catch(err){
-  if(err instanceof BodyError)return respond(err.status,{error:err.message});
-  return respond(400,{error:"Could not parse your request."});
+  if(err instanceof BodyError)return respond(err.status,{error:err.message,code:err.status===413?"payload_too_large":err.status===415?"unsupported_media_type":"bad_request"});
+  return respond(400,{error:"Could not parse your request.",code:"bad_request"});
  }
 }

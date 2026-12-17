@@ -62,7 +62,7 @@ const promptFor=(mission)=>{
   ];
 };
 export async function routeMissionPlan(request,env={},fetcher=fetch){
-  if(request.method!=="POST")return reply(405,{error:"Method not allowed."});
+  if(request.method!=="POST")return reply(405,{error:"Method not allowed.",code:"method_not_allowed"},{allow:"POST"});
   if(env.IFUND_WHAT_IF_AI_ENABLED!=="enabled"||!isTextLlmAvailable(env))
     return reply(503,{code:"mission_ai_disabled",error:"Mission AI planning is not configured yet. You can still create a private Mission and add tasks manually."});
   let api=null,reserved=null,completed=false;
