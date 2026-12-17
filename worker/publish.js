@@ -656,7 +656,6 @@ export async function routePublishRequest(request, env, fetcher = fetch, princip
   }
 
   if (path === '/api/publish/scheduled' || path === '/api/publish/scheduled/dispatch' || path === '/api/publish/scheduled/cancel') {
-    if (!publishEnabled(env)) return response(503, { error: 'Posting from IFund is not enabled yet.' });
     const account = await activeOAuthAccount(request, env, fetcher);
     if (!account) return response(401, { error: 'Sign in before managing scheduled posts.' });
     if (path === '/api/publish/scheduled' && request.method === 'GET') {
@@ -664,7 +663,8 @@ export async function routePublishRequest(request, env, fetcher = fetch, princip
       return r.ok && Array.isArray(r.data) ? response(200, { scheduled: r.data })
         : response(503, { error: 'Scheduled posts could not be loaded.' });
     }
-    if (request.method !== 'POST' || !postOriginAllowed(request)) return response(403, { error: 'Origin not allowed.' });
+    if (path === '/api/publish/scheduled' || request.method !== 'POST') return response(405, { error: 'Method not allowed.' });
+    if (!postOriginAllowed(request)) return response(403, { error: 'Origin not allowed.' });
     let body = {};
     try { body = await readJsonBody(request); } catch { body = {}; }
     if (path.endsWith('/cancel')) {
