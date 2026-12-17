@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # PayPal AI Hackathon — 2:45 live-product video capture plan
 
 **Status:** production storyboard, NOT evidence of a completed video. Record only after the hosted demo is tested. Deadline: November 12, 2026 noon Pacific. Public YouTube video must be **under 3 minutes**.

@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # IFund continuation audit — 2026-11-01
 
 This audit supplements issue #137. It records read-only evidence and a code-only hotfix prepared from the current production application branch. No production database rows, policies, grants, provider settings, DNS, Worker routes, Pages settings, or deployments were changed.

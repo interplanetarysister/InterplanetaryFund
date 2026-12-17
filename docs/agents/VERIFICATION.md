@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # First increment: Story preview and auth repair
 
 Baseline: destination `d4caa4bfc68e43c68bf40f5efc13930927132940`; read-only source `fb2afc64d72194c51c552bc7b5260a479d7566eb`.

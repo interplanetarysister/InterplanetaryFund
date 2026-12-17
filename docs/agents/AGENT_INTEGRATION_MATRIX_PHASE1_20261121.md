@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # Interplanetary Fund — Agent Integration Matrix — Phase 1
 
 > **Reconciliation 2026-12-13:** §5 below records current verified state and supersedes stale claims in §1–§4 (Story production acceptance, team-context disabled, Strategy/Growth/Connections gating, self-hosted provider assumptions). §§1–4 are preserved as the Nov 20–21 Phase 1 snapshot + its reconciliation. Owner decision 2026-12-13: hosted-only — no self-hosting agents; Cloudflare Workers AI + ExecutiveAgent Worker + Supabase.

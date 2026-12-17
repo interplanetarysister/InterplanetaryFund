@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # Growth Agent preview
 
 Source: `interplanetary-fund2` at `fb2afc64d72194c51c552bc7b5260a479d7566eb`, Growth Agent contract. Implementation starts from Strategy preview commit `d5e4fbccadf8e8ad61232a189e6956a724f21c3c`.
