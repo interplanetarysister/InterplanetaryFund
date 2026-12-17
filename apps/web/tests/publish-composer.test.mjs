@@ -17,7 +17,7 @@ const publishClient = readFileSync(
   new URL("../src/lib/publishClient.js", import.meta.url), "utf8");
 
 test("the composer posts only when the member presses Post now", () => {
-  assert.match(composer, /import \{ fetchPublishReadiness, listPublishTargets, publishPost \} from "@\/lib\/publishClient";/);
+  assert.match(composer, /schedulePost/); assert.match(composer, /Schedule post/);
   assert.match(composer, /const payload = await publishPost\(\{/);
   assert.match(composer, /provider,\s*target_id: targetId,/);
   assert.match(composer, /text: text\.trim\(\),/);
@@ -27,7 +27,7 @@ test("the composer posts only when the member presses Post now", () => {
   // Auto-posting is server-side Premium; the composer only reports status.
   assert.match(composer, /Agent auto-posting:/);
   assert.match(composer, /Premium feature for paid subscribers/);
-  assert.doesNotMatch(composer, /scheduled_at|setInterval/i);
+  assert.doesNotMatch(composer, /setInterval/i);
   assert.doesNotMatch(composer, /fetch\(/);
 });
 
@@ -59,7 +59,7 @@ test("the publish client is the single HTTP surface for the publish API", () => 
   assert.match(publishClient, /export async function fetchPublishReadiness/);
   assert.match(publishClient, /export async function listPublishTargets/);
   assert.match(publishClient, /export async function publishPost/);
-  assert.doesNotMatch(publishClient, /scheduled_at|setInterval/i);
+  assert.match(publishClient, /scheduled_at/); assert.doesNotMatch(publishClient, /setInterval/i);
 });
 
 test("the composer checks readiness and lists only eligible posting targets", () => {
@@ -107,11 +107,11 @@ test("the review queue posts a queued draft only on the member's press", () => {
   assert.doesNotMatch(queue, /fetch\(/);
 });
 
-test("the publish worker exposes exactly one adapter and no scheduling", () => {
+test("the publish worker exposes exactly one adapter and Premium scheduling", () => {
   assert.match(publishWorker, /export const PUBLISH_ADAPTERS = Object\.freeze\(\{/);
   assert.match(publishWorker, /facebook_pages: Object\.freeze\(\{/);
   assert.doesNotMatch(publishWorker, /setInterval|setTimeout\(.*schedul|scheduled\(/i);
-  assert.match(publishWorker, /No scheduling/);
+  assert.match(publishWorker, /ifund_schedule_post/); assert.match(publishWorker, /scheduled\/dispatch/);
   assert.match(publishWorker, /classifyMemberAccess/);
   assert.match(publishWorker, /ifund_resolve_access/);
   assert.match(publishWorker, /export async function routePublishRequest/);

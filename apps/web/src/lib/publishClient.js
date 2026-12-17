@@ -49,3 +49,26 @@ export async function publishPost({ provider, target_id, text, link = null, camp
     }),
   });
 }
+
+export async function schedulePost({ provider, target_id, text, link = null, campaign_id = null, scheduled_at }) {
+  return publishJson("/api/publish/drafts", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ operation_id: crypto.randomUUID(), provider, target_id,
+      text, link: link || null, campaign_id, scheduled_at, auto: true }),
+  });
+}
+export async function listScheduledPosts() {
+  const payload = await publishJson("/api/publish/scheduled");
+  return Array.isArray(payload.scheduled) ? payload.scheduled : [];
+}
+export async function cancelScheduledPost(id) {
+  return publishJson("/api/publish/scheduled/cancel", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id }),
+  });
+}
+export async function dispatchDueScheduledPosts() {
+  return publishJson("/api/publish/scheduled/dispatch", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+  });
+}

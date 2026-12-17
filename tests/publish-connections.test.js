@@ -116,6 +116,10 @@ function makeFetcher(scenario = {}) {
       calls.rpc.complete = JSON.parse(options.body);
       return Response.json(true);
     }
+    if (s.includes('/rpc/ifund_schedule_post')) {
+      calls.rpc.schedule = JSON.parse(options.body);
+      return Response.json({ ok: true, id: '55555555-5555-4555-8555-555555555555', status: 'queued', scheduled_at: calls.rpc.schedule.p_scheduled_at, provider: 'facebook_pages' });
+    }
     if (s.includes('/rpc/ifund_submit_post_draft')) {
       calls.rpc.draft = JSON.parse(options.body);
       calls.order.push('draft');
@@ -405,7 +409,7 @@ test('readiness reports only configured publishable providers', async () => {
   assert.deepEqual(await json(result), {
     enabled: true,
     providers: { facebook_pages: true },
-    auto_post: { providers: { facebook_pages: true }, premium_required: true, scheduling: false },
+    auto_post: { providers: { facebook_pages: true }, premium_required: true, scheduling: true },
     member: { subscription_eligible: false, share_choices: { facebook_pages: 'review' } },
   });
   const { META_OAUTH_CLIENT_ID, META_OAUTH_CLIENT_SECRET, ...unconfiguredEnv } = env;
@@ -495,14 +499,15 @@ test('free user explicit auto or schedule attempt fails closed server-side', asy
   }
 });
 
-test('subscriber scheduling attempt is refused honestly, not faked', async () => {
+test('subscriber scheduling queues a real scheduled post', async () => {
   const { fetcher, calls } = makeFetcher({ subscription: subscriber, shareChoices: autoChoice });
   const result = await routePublishRequest(
-    publishRequest(draftBody({ scheduled_at: '2026-12-14T15:00:00Z' }), '/api/publish/drafts'),
+    publishRequest(draftBody({ scheduled_at: '2027-12-14T15:00:00Z' }), '/api/publish/drafts'),
     env, fetcher);
-  assert.equal(result.status, 501);
-  assert.match((await json(result)).error, /Scheduling is not available yet/);
-  assert.equal(calls.rpc.draft, undefined);
+  assert.equal(result.status, 200);
+  const payload = await json(result);
+  assert.equal(payload.scheduled.status, 'queued');
+  assert.equal(calls.rpc.schedule.p_scheduled_at, '2027-12-14T15:00:00.000Z');
   assert.equal(calls.graph.length, 0);
 });
 

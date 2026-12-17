@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { authClient } from "@/api/auth";
-import { fetchPublishReadiness, listPublishTargets, publishPost } from "@/lib/publishClient";
+import { fetchPublishReadiness, listPublishTargets, publishPost, schedulePost, listScheduledPosts, cancelScheduledPost, dispatchDueScheduledPosts } from "@/lib/publishClient";
 
 // Manual posting automation for every member (free): the composer plus
 // agent drafts approved one post at a time. Nothing here posts until the
@@ -39,6 +39,8 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [postedUrl, setPostedUrl] = useState("");
+  const [scheduleAt, setScheduleAt] = useState("");
+  const [scheduled, setScheduled] = useState([]);
   const busyLock = useRef(false);
 
   const selectedReady = ready?.providers?.[provider] === true;
@@ -67,6 +69,7 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
       } catch {
         if (active) setReady({ enabled: false, providers: {} });
       }
+      try { await dispatchDueScheduledPosts(); setScheduled(await listScheduledPosts()); } catch { /* scheduling is Premium; ignore */ }
       try {
         const { data, error: issue } = await authClient().rpc("ifund_my_publish_receipts");
         if (active && !issue && Array.isArray(data)) setReceipts(data);
@@ -109,6 +112,7 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
       setPostedUrl(payload.post_url || postUrlFor(payload.provider_post_id) || "");
       setNotice("Posted to " + (PUBLISHABLE.find((p) => p.id === provider)?.name || provider) + ".");
       setText(""); setLink(""); setCampaignId("");
+      try { await dispatchDueScheduledPosts(); setScheduled(await listScheduledPosts()); } catch { /* scheduling is Premium; ignore */ }
       try {
         const { data, error: issue } = await authClient().rpc("ifund_my_publish_receipts");
         if (!issue && Array.isArray(data)) setReceipts(data);
@@ -118,6 +122,18 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
     } finally {
       busyLock.current = false; setBusy("");
     }
+  }
+
+  async function scheduleNow() {
+    if (!scheduleAt || !text.trim() || !campaignId || busyLock.current) { setError("Choose a campaign, write the post, and pick a future time to schedule (Premium)."); return; }
+    busyLock.current = true; setBusy("schedule"); setError(""); setNotice("");
+    try {
+      await schedulePost({ provider, target_id: targetId || null, text: text.trim(), link: link.trim() || null,
+        campaign_id: campaignId, scheduled_at: new Date(scheduleAt).toISOString() });
+      setNotice("Scheduled. It publishes when due; opening Connections or Mail also triggers due posts.");
+      setText(""); setScheduleAt(""); setScheduled(await listScheduledPosts());
+    } catch (cause) { setError(cause.message || "This post could not be scheduled."); }
+    finally { busyLock.current = false; setBusy(""); }
   }
 
   return <section className="space-y-4 rounded-2xl border border-border bg-card p-5" aria-label="Post to a connected platform">
@@ -191,6 +207,12 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
               {busy === "post" ? "Posting…" : "Post now"}
             </button>
             <span className="text-xs text-muted-foreground">This publishes to the Page you chose.</span>
+            <label className="text-sm font-medium">Schedule for (Premium)
+              <input type="datetime-local" className={INPUT} value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} />
+            </label>
+            <button type="button" onClick={scheduleNow} disabled={Boolean(busy) || !scheduleAt || !text.trim()} className={BUTTON}>
+              {busy === "schedule" ? "Scheduling…" : "Schedule post"}
+            </button>
           </div>
         </form>
       </>}
@@ -199,6 +221,13 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
       {notice} {postedUrl && <a className="underline" href={postedUrl} target="_blank" rel="noopener noreferrer">View the post</a>}
     </p>}
     {error && <p role="alert" className="rounded-xl border border-destructive/30 p-3 text-sm text-destructive">{error}</p>}
+    {scheduled.length > 0 && <div className="space-y-2"><h3 className="font-semibold">Scheduled posts</h3>
+      <ol className="space-y-2">{scheduled.slice(0, 10).map((row) => (
+        <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2 text-sm">
+          <span className="min-w-0 break-words">{row.text} · {row.status} · {new Date(row.scheduled_at).toLocaleString()}</span>
+          {row.status === "queued" && <button type="button" className={BUTTON}
+            onClick={async () => { try { await cancelScheduledPost(row.id); setScheduled(await listScheduledPosts()); } catch (e) { setError(e.message); } }}>Cancel</button>}
+        </li>))}</ol></div>}
     {Array.isArray(receipts) && receipts.length > 0 && <div className="space-y-2">
       <h3 className="font-semibold">Recent posts from IFund</h3>
       <ol className="space-y-2">{receipts.slice(0, 5).map((receipt) => {
