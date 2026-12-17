@@ -37,4 +37,3 @@ export async function slackOperationsRequest(request, env = {}, fetcher = fetch)
     return json(502,{error:"Slack delivery outcome unknown; check the channel before retrying"});
   }
 }
-export default {fetch:slackOperationsRequest};
