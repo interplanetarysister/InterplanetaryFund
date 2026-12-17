@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Image } from "@/components/ui/image";
 import { FALLBACK_IMAGE } from "@/components/brand/brand";
 import { hapticTap } from "@/lib/haptics";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
 const isVideo = (url = "") => /\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(url);
 
@@ -12,10 +13,11 @@ const isVideo = (url = "") => /\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(url);
 // navigates to the campaign (to). The image is decorative — the adjacent title
 // text names the campaign — so it carries an empty alt.
 export default function CampaignPickerRow({ campaign, selected = false, onSelect, to, controlsId = "", className = "" }) {
+  const prefersReducedMotion = usePrefersReducedMotion();
   const title = campaign?.title || "Untitled campaign";
   const coverUrl = campaign?.cover_image_url || "";
   const media = isVideo(coverUrl)
-    ? <video src={coverUrl} muted loop playsInline autoPlay preload="metadata" aria-hidden="true" className="h-full w-full object-cover" />
+    ? <video src={coverUrl} muted loop playsInline autoPlay={!prefersReducedMotion} preload="metadata" aria-hidden="true" tabIndex={-1} className="h-full w-full object-cover" />
     : <Image src={coverUrl || FALLBACK_IMAGE} alt="" className="h-full w-full object-cover" />;
   const inner = <>
     <span className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-muted" aria-hidden="true">{media}</span>

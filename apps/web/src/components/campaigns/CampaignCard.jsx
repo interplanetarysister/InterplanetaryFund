@@ -7,6 +7,7 @@ import TrustBadge from "@/components/campaigns/TrustBadge";
 import { WaysToHelp } from "@/components/campaigns/WaysToHelp";
 import { hapticTap } from "@/lib/haptics";
 import { plural } from "@/lib/plural.mjs";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
 const isVideo = (url = "") => /\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(url);
 
@@ -38,6 +39,7 @@ export function campaignCardHref(campaign) {
 }
 
 export default function CampaignCard({ campaign }) {
+  const prefersReducedMotion = usePrefersReducedMotion();
   const isDraft = campaign.status === "draft";
   // Disaster-relief flag (boolean), not the "disaster_relief" category: the
   // campaign's area matched an authoritative disaster alert after the owner
@@ -61,7 +63,7 @@ export default function CampaignCard({ campaign }) {
   return (
     <Link to={to} onClick={() => hapticTap()} className="block ifund-interactive-card ifund-night-card ifund-glass-card group bg-card rounded-2xl border border-border overflow-hidden shadow-sm hover:shadow-md transition-all duration-300">
       <div className="h-40 bg-muted overflow-hidden">
-        {isVideo(campaign.cover_image_url) ? <video src={campaign.cover_image_url} muted loop playsInline autoPlay preload="metadata" className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" /> : <Image src={campaign.cover_image_url || FALLBACK_IMAGE} alt={campaign.title} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" />}
+        {isVideo(campaign.cover_image_url) ? <video src={campaign.cover_image_url} muted loop playsInline autoPlay={!prefersReducedMotion} preload="metadata" aria-hidden="true" tabIndex={-1} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" /> : <Image src={campaign.cover_image_url || FALLBACK_IMAGE} alt={campaign.title} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" />}
       </div>
       <div className="p-5">
         <div className="flex items-center justify-between gap-2 mb-1.5"><p className="text-[11px] font-medium uppercase tracking-wider text-primary">{categoryLabels[campaign.category] || "Other"}</p>{campaign.donor_count !== null && campaign.donor_count !== undefined && Number.isFinite(Number(campaign.donor_count)) ? <TrustBadge donorCount={Number(campaign.donor_count)} /> : null}</div>
