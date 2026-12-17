@@ -56,13 +56,17 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
   // never rendered. Dropping these fields here previously made both cards
   // unreachable in every chat surface.
   const d=result.dispatch;
-  // Completed dispatch receipts (Phase 1) may only link to a known
-  // specialist workspace or the member's own campaign paths — never an
-  // arbitrary URL. The receipt URL is rebuilt from the validated path.
+  // Completed dispatch receipts (Phase 1) may only link to the saved
+  // work itself — a saved team-history entry, the member's own campaign
+  // paths, or that campaign's Communications workspace — or a known
+  // specialist workspace as fallback. Never an arbitrary URL. The
+  // receipt URL is rebuilt from the validated path.
   const receiptPaths=new Set(["/agents?agent=story","/strategy","/finances",
     "/engagement","/communications","/institutions","/connections"]);
   const receiptPath=d && typeof d.receipt_path==="string" &&
     (receiptPaths.has(d.receipt_path) ||
+     /^\/agents\?saved=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}#saved-work$/i.test(d.receipt_path) ||
+     /^\/communications\?campaign=[A-Za-z0-9-]+$/.test(d.receipt_path) ||
      /^\/(workspace\/campaign|campaign)\/[A-Za-z0-9-]+$/.test(d.receipt_path))
     ? d.receipt_path : null;
   const dispatchShape=d && d.kind==="chief_of_staff_dispatch" &&

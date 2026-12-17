@@ -6,7 +6,7 @@ import { AGENT_IDENTITIES, AgentIdentityIcon } from "./AgentIdentityIcon";
 import { useChatScroll } from "@/hooks/useChatScroll";
 
 /** Member-only, read-only by default. No claim all agents have migrated yet. */
-export default function TeamConversationHistory(){
+export default function TeamConversationHistory({highlightId=null}){
   const [state,setState]=useState({status:"loading",items:[],message:""});
   const [removing,setRemoving]=useState("");
   const [editing,setEditing]=useState("");
@@ -29,6 +29,14 @@ export default function TeamConversationHistory(){
     }
   },[state.items.length,chat.scrollRef]);
   const mounted=useRef(true);
+  const highlightedRef=useRef(null);
+  const isHighlighted=item=>Boolean(highlightId)&&
+    (item.id===highlightId||item.event_key===highlightId);
+  const highlightFound=state.items.some(isHighlighted);
+  // Saved-work receipt: bring the exact saved entry into view once loaded.
+  useEffect(()=>{
+    if(highlightFound) highlightedRef.current?.scrollIntoView({block:"center"});
+  },[highlightFound,state.items.length]);
   async function refresh(){
     const generation=++requestGeneration.current;
     setState(prev=>({...prev,status:"loading",message:""}));
@@ -110,7 +118,9 @@ export default function TeamConversationHistory(){
       {state.items.length===0 ? <p className="text-sm text-muted-foreground">No recorded team exchanges yet.</p> : <>
       {hasMore&&<button type="button" onClick={loadMore} disabled={loadingMore||Boolean(removing)||Boolean(editing)} className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold">{loadingMore?"Loading…":"Load older conversations"}</button>}
       <div ref={chat.scrollRef} {...chat.scrollProps} role="log" aria-label="Saved team exchanges, oldest first" className="max-h-[32rem] space-y-3 overflow-y-auto rounded-xl border border-border bg-background/70 p-3">
-      {[...state.items].reverse().map(item=><article key={item.id} className="rounded-xl border border-border bg-card p-3">
+      {highlightId&&!highlightFound&&<p className="text-sm" role="status">Your saved entry is not in the newest records shown{hasMore?" — load older conversations to reach it":""}. It stays private to your account.</p>}
+      {[...state.items].reverse().map(item=><article key={item.id} ref={isHighlighted(item)?highlightedRef:null} aria-label={isHighlighted(item)?"Your saved work":""} className={"rounded-xl border bg-card p-3 "+(isHighlighted(item)?"border-emerald-400 ring-2 ring-emerald-400/60":"border-border")}>
+        {isHighlighted(item)&&<p className="mb-2 text-xs font-semibold text-emerald-600">Your saved work</p>}
         <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
           <strong className="inline-flex min-w-0 items-center gap-2">
             {Object.hasOwn(AGENT_IDENTITIES, item.agent_id) && <AgentIdentityIcon identity={item.agent_id} size={22}/>}

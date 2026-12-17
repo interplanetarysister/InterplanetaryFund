@@ -141,13 +141,22 @@ test("story draft with no campaign yet is saved as a private draft with receipt"
   assert.equal(res.status, 200);
   assert.equal(body.actions_performed, true);
   assert.equal(body.dispatch.status, "completed");
-  assert.equal(body.dispatch.receipt_url, "https://interplanetaryfund.com/agents?agent=story");
+  // Receipt links directly to the saved draft entry, never the generic
+  // specialist workspace (live polish 2026-12-16).
+  assert.equal(body.dispatch.receipt_path, `/agents?saved=${RECORD}#saved-work`);
+  assert.equal(body.dispatch.receipt_url,
+    `https://interplanetaryfund.com/agents?saved=${RECORD}#saved-work`);
+  assert.equal(body.dispatch.saved_record_id, RECORD);
+  assert.match(body.answer, new RegExp(`agents\\?saved=${RECORD}#saved-work`));
+  assert.doesNotMatch(body.answer, /agents\?agent=story/);
   assert.match(body.answer, /STORY drafted and saved/);
   assert.ok(body.answer.length >= 1000, "finished story is in the same reply");
   const record = h.calls.find(([url, method, b]) =>
     url.endsWith("/rpc/ifund_team_record_agent") && method === "POST" &&
     typeof b?.p_content === "string" && b.p_content.includes('"status":"completed"'));
   assert.ok(record, "completed dispatch record was saved owner-scoped");
+  assert.match(record[2].p_content, /"receipt_path":null/,
+    "stored record is the saved work itself; receipt names its id");
 });
 
 test("ambiguous campaigns: private draft saved, attaching stays the checkpoint", async () => {
@@ -167,7 +176,8 @@ test("strategy brief and budget check execute as saved specialist drafts", async
     request("Make me a strategy brief for my goal"), h1.env, h1.fetcher)).json();
   assert.equal(brief.dispatch.status, "completed");
   assert.equal(brief.dispatch.specialist, "polaris");
-  assert.equal(brief.dispatch.receipt_url, "https://interplanetaryfund.com/strategy");
+  assert.equal(brief.dispatch.receipt_url,
+    `https://interplanetaryfund.com/agents?saved=${RECORD}#saved-work`);
   assert.ok(countParagraphs(brief.answer) <= 2, "2-paragraph cap holds");
   assert.match(brief.answer, /POLARIS drafted and saved/);
 
@@ -187,7 +197,9 @@ test("thank-you email draft saves via ECHO; sending stays a checkpoint", async (
   assert.equal(body.actions_performed, true);
   assert.equal(body.dispatch.status, "completed");
   assert.equal(body.dispatch.specialist, "echo");
-  assert.match(body.answer, /https:\/\/interplanetaryfund\.com\/communications/);
+  assert.equal(body.dispatch.receipt_path, `/agents?saved=${RECORD}#saved-work`,
+    "message draft receipt opens the exact saved draft entry");
+  assert.match(body.answer, new RegExp(`agents\\?saved=${RECORD}#saved-work`));
   assert.match(body.dispatch.checkpoint, /Sending still needs your go-ahead/);
 
   const h2 = harness({ campaigns: [ownCampaign] });
@@ -261,6 +273,16 @@ test("client accepts completed/needs-input receipts and drops forged ones", asyn
   const dropped = await askIFundAgent(client, { question: "q", agent: "nexus", ownerId: UID,
     fetcher: async () => Response.json(forged) });
   assert.equal(dropped.dispatch, null);
+  const savedWork = { ...completed, dispatch: { ...completed.dispatch,
+    receipt_path: `/agents?saved=${RECORD}#saved-work` } };
+  const direct = await askIFundAgent(client, { question: "q", agent: "nexus", ownerId: UID,
+    fetcher: async () => Response.json(savedWork) });
+  assert.equal(direct.dispatch.receipt_path, `/agents?saved=${RECORD}#saved-work`);
+  const forgedSaved = { ...completed, dispatch: { ...completed.dispatch,
+    receipt_path: "/agents?saved=not-a-uuid#saved-work" } };
+  const droppedSaved = await askIFundAgent(client, { question: "q", agent: "nexus", ownerId: UID,
+    fetcher: async () => Response.json(forgedSaved) });
+  assert.equal(droppedSaved.dispatch, null, "non-UUID saved receipt is dropped");
   const needs = { ...base, actions_performed: false, dispatch: {
     kind: "chief_of_staff_dispatch", status: "needs_input", specialist: "story",
     tool: "Private AI campaign writing", workspace_path: "/agents?agent=story",

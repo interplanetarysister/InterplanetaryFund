@@ -60,7 +60,7 @@ test("agents/messaging: NEXUS front door, detail folded, go-ahead copy preserved
     "2. Ask NEXUS","How NEXUS works</summary>",
     "publishing, sending, submissions and money always stop for your go-ahead",
     "About permission","3. Prepublication review queue</summary>",
-    "4. Shared team history</summary>","5. Campaign writing studio","defaultOpen={false}",
+    "4. Shared team history","5. Campaign writing studio","defaultOpen={false}",
     "text-red-700 dark:text-red-300"])
     assert.ok(s.includes(t), t);
   const m = read("src/pages/Messaging.jsx");

@@ -63,7 +63,7 @@ test("working aliases keep public agent identity and private financial boundarie
   assert.doesNotMatch(route("/mission") || "", /MemberAccess/, "public agent identities do not require registration");
   const team = page("AgentsTeam");
   assert.match(team, /\{user && <details[\s\S]*?3\. Prepublication review queue<\/summary>[\s\S]*?<EditorialAgentQueue \/>/, "member editorial queue stays protected (folded, Slice 4d)");
-  assert.match(team, /\{user && <details[\s\S]*?4\. Shared team history<\/summary>[\s\S]*?<TeamConversationHistory \/>/, "private team history stays protected (folded, Slice 4d)");
+  assert.match(team, /\{user && <details id=\"saved-work\" open=\{Boolean\(savedWorkId\)\}[\s\S]*?4\. Shared team history[\s\S]*?<TeamConversationHistory highlightId=\{savedWorkId\} \/>/, "private team history stays protected (folded, Slice 4d)");
   assert.match(team, /\{user && showWriting &&/, "private writing remains member-scoped");
   assert.match(team, /\{user && selected === "nexus"/, "owner briefing remains member-scoped");
   // Sprint 8 (2026-11-25): /donors folds into /engagement, which keeps
