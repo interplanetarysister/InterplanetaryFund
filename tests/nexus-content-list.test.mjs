@@ -25,7 +25,7 @@ test("Admin Content view uses the authenticated session and only renders verifie
   const ui = await read("../apps/web/src/pages/AdminAgentContent.jsx");
   assert.match(ui, /client\.auth\.getSession\(\)/);
   assert.match(ui, /Authorization: "Bearer " \+ token/);
-  assert.match(ui, /!response\\.ok \\|\\| !Array\\.isArray/); // response validation must be present
+  assert.match(ui, /!response\.ok \|\| !Array\.isArray/); // response validation must be present
   assert.match(ui, /item\.status === "posted" && item\.external_url/);
   assert.match(ui, /does not approve, schedule, publish, or send anything/);
 });
