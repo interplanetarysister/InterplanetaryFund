@@ -5,7 +5,7 @@
 // every Worker update so /health and the x-ifund-worker-release header
 // prove which bundle is actually serving, without exposing any secret,
 // prompt, completion or member data.
-export const IFUND_WORKER_RELEASE = "2026.12.16-2";
+export const IFUND_WORKER_RELEASE = "2026.12.17-2";
 
 export const workerJsonHeaders = (extra = {}) => ({
   "cache-control": "no-store",
@@ -67,6 +67,22 @@ export function bounded(promise, ms) {
       { status: 503, code: "upstream_timeout" })), ms);
   });
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+// Uniform health paths for every isolated Worker: /health (service
+// binding / workers.dev probes) and /api/health (same-origin API shape).
+// Note: on the apex zone, /api/health* is currently routed to the legacy
+// interplanetary-fund2 Worker, so this alias is live per-Worker, not yet
+// on interplanetaryfund.com (see docs/operations/TRACK_A_WORKERS_2026-12-17.md).
+export const isHealthPath = (path) => path === "/health" || path === "/api/health";
+
+// Retry-After hint for daily-allowance 429s whose quota RPC returns no
+// explicit retry_after: seconds until the next UTC midnight, clamped.
+// This is an upper-bound hint, never a promise of restored allowance.
+export function dailyRetryAfterSeconds(now = Date.now()) {
+  const d = new Date(now);
+  const midnight = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
+  return Math.min(86400, Math.max(60, Math.ceil((midnight - now) / 1000)));
 }
 
 // Accept a caller-supplied x-request-id only when it is a short safe

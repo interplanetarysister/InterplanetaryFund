@@ -8,7 +8,8 @@ import { STORY_FIELDS, isStoryField, isStoryAdjustAction, IFUND_CONTENT_RULES, N
 import { readJsonBody, BodyError } from "../bodyLimit.js";
 import { IFUND_MEMBER_FIRST_AGENT_POLICY } from "./memberFirstPolicy.js";
 import { normalizeWritingPreferences } from "./writingPreferences.js";
-import { IFUND_WORKER_RELEASE, workerJsonHeaders, errorCode, errorStatus, logWorkerError, retryAfterSeconds } from "./workerMeta.js";
+import { IFUND_WORKER_RELEASE, workerJsonHeaders, errorCode, errorStatus, logWorkerError, retryAfterSeconds, dailyRetryAfterSeconds } from "./workerMeta.js";
+import { createWorkerWrapper } from "../isolatedWorker.js";
 import { appendTeamContext, readTeamContext, readCampaignDocumentContext, replyEventKey, redactTeamCredentials } from "./teamContext.js";
 import { selectGoalKnowledgeForDiscussion, goalKnowledgeApplicationSummary } from "./goalKnowledge.js";
 import {
@@ -626,7 +627,7 @@ export function enforceNonprofitDescriptor(suggestion, input) {
 
 export async function storyRoute(request, env, fetcher = fetch, principal = null) {
   const path = new URL(request.url).pathname;
-  if (path === "/health") {
+  if (path === "/health" || path === "/api/health") {
     if (!["GET", "HEAD"].includes(request.method))
       return json(405, { error: "Method not allowed.", code: "method_not_allowed" },
         { allow: "GET, HEAD" });
@@ -652,7 +653,7 @@ export async function storyRoute(request, env, fetcher = fetch, principal = null
     env.SUPABASE_URL !== ORIGIN ||
     !env.SUPABASE_PUBLISHABLE_KEY
   )
-    return json(503, { error: "The writing assistant is not available yet." });
+    return json(503, { error: "The writing assistant is not available yet.", code: "service_unavailable" });
   if (
     ![
       "/api/agents/story/drafts",
@@ -668,7 +669,7 @@ export async function storyRoute(request, env, fetcher = fetch, principal = null
       "/api/agents/story/queued-requests",
     ].includes(path)
   )
-    return json(404, { error: "Not found." });
+    return json(404, { error: "Not found.", code: "not_found" });
   if (
     !["GET", "POST"].includes(request.method) ||
     ([
@@ -1114,7 +1115,7 @@ export async function storyRoute(request, env, fetcher = fetch, principal = null
         code: "daily_limit",
         error:
           "The writing assistant has reached its daily allowance. Your text is safe; try again tomorrow.",
-      });
+      }, { "retry-after": String(dailyRetryAfterSeconds()) });
     if (claim.state === "failed")
       return json(409, {
         code: "new_request_required",
@@ -1236,8 +1237,7 @@ export async function storyRoute(request, env, fetcher = fetch, principal = null
   }
 }
 
-export default {
-  fetch(request, env) {
-    return storyRoute(request, env);
-  },
-};
+export default createWorkerWrapper({
+  service: "ifund-story-agent",
+  handler: storyRoute,
+});

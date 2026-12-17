@@ -1,0 +1,24 @@
+{
+  // Production config record (verified against Cloudflare 2026-12-17).
+  // Binding VALUES are not recorded: deploys must preserve existing
+  // bindings (API keep_bindings / wrangler keep_vars) so plain_text and
+  // secret bindings survive. Observability is uniform across active
+  // Workers: logs 1.0 persisted, traces 0.1, issues, redacted query.
+  // Bindings: AI (ai); plain_text IFUND_TEAM_CONTEXT_ENABLED,
+  // IFUND_TEAM_QUESTIONS_ENABLED, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL;
+  // secret_text IFUND_WORKFORCE_EXECUTOR_KEY.
+  "$schema": "https://json.schemastore.org/wrangler.json",
+  "name": "ifund-agent-question",
+  "main": "index.mjs",
+  "compatibility_date": "2025-01-01",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "redact_query_string": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": true },
+    "traces": { "enabled": true, "persist": true, "head_sampling_rate": 0.1 },
+    "issues": { "enabled": true }
+  },
+  "ai": { "binding": "AI" }
+}

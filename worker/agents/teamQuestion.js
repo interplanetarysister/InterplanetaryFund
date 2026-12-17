@@ -162,7 +162,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
   const path = new URL(request.url).pathname;
   if (path === "/api/agents/team/practice" || path === "/api/agents/team/research")
     return routeAgentPracticeTask(request,env,fetcher);
-  if (path === "/health" || path === "/api/agents/team/status") {
+  if (path === "/health" || path === "/api/health" || path === "/api/agents/team/status") {
     if (!["GET","HEAD"].includes(request.method))
       return noStore(405,{error:"Method not allowed.",code:"method_not_allowed"},{allow:"GET, HEAD"});
     const configured=env.IFUND_TEAM_QUESTIONS_ENABLED === "enabled" &&
@@ -174,7 +174,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
       // The status read itself is public; asking a question is not.
       requires_membership:false,question_requires_membership:true,
       external_publishing:false,provider_actions:false,owner_actions:true};
-    return path === "/health"
+    return path !== "/api/agents/team/status"
       ? noStore(200,body,{"cache-control":"public, max-age=30"})
       : noStore(200,body);
   }

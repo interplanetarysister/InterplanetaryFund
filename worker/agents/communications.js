@@ -11,6 +11,8 @@ import {
 } from "./memberApi.js";
 import { specialistReferences, withSpecialistReferences, recordSpecialistReply } from "./specialistContext.js";
 import { isTextLlmAvailable, runTextModel } from "../services/llmProvider.mjs";
+import { IFUND_WORKER_RELEASE, dailyRetryAfterSeconds } from "./workerMeta.js";
+import { createWorkerWrapper } from "../isolatedWorker.js";
 const TYPES = new Set([
   "update",
   "thank_you",
@@ -178,14 +180,20 @@ async function verifiedDeliveryContract(api) {
 
 export async function communicationsRoute(request, env, fetcher = fetch) {
   const path = new URL(request.url).pathname;
-  if (path === "/health")
+  if (path === "/health" || path === "/api/health") {
+    if (!["GET", "HEAD"].includes(request.method))
+      return reply(405, { error: "Method not allowed.", code: "method_not_allowed" },
+        { allow: "GET, HEAD" });
     return reply(200, {
+      ok: true,
       service: "ifund-communications-agent",
+      release: IFUND_WORKER_RELEASE,
       enabled: env.IFUND_COMMUNICATIONS_ENABLED === "enabled",
       // Health is unauthenticated; per-member delivery is checked by workspace.
       sending_in_app: false,
       email: false,
-    });
+    }, { "cache-control": "public, max-age=30" });
+  }
   const action = path.startsWith("/api/agents/communications/")
     ? path.slice("/api/agents/communications/".length)
     : "";
@@ -194,15 +202,17 @@ export async function communicationsRoute(request, env, fetcher = fetch) {
       action,
     )
   )
-    return reply(404, { error: "Not found." });
+    return reply(404, { error: "Not found.", code: "not_found" });
   if (request.method !== (action === "workspace" ? "GET" : "POST"))
-    return reply(405, { error: "Method not allowed." });
+    return reply(405, { error: "Method not allowed.", code: "method_not_allowed" },
+      { allow: action === "workspace" ? "GET" : "POST" });
   if (
     env.IFUND_COMMUNICATIONS_ENABLED !== "enabled" ||
     env.SUPABASE_URL !== SUPABASE_ORIGIN
   )
     return reply(503, {
       error: "Your communications assistant is not available yet.",
+      code: "service_unavailable",
     });
   try {
     const api = await memberApi(request, env, fetcher);
@@ -331,7 +341,8 @@ export async function communicationsRoute(request, env, fetcher = fetch) {
       return reply(429, {
         error:
           "AI drafting has reached its daily allowance. You can still write your own message.",
-      });
+        code: "daily_limit",
+      }, { "retry-after": String(dailyRetryAfterSeconds()) });
     if (claim.state === "failed")
       fail(
         409,
@@ -391,8 +402,7 @@ export async function communicationsRoute(request, env, fetcher = fetch) {
     );
   }
 }
-export default {
-  fetch(request, env) {
-    return communicationsRoute(request, env);
-  },
-};
+export default createWorkerWrapper({
+  service: "ifund-communications-agent",
+  handler: communicationsRoute,
+});

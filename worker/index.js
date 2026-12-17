@@ -23,6 +23,7 @@ import { routeExecutiveRequest } from './agents/michelle.js';
 import { guardExecutiveToken, routeExecutiveCredentialAdmin } from './executiveCredentials.js';
 import { routeExecutiveExecutor } from './executiveAgentActions.js';
 import { routeAdminBuilder } from './adminBuilder.js';
+import { IFUND_WORKER_RELEASE } from './agents/workerMeta.js';
 import { routeStudioRequest, routePublicStudioPage, routeStudioGenerateRequest, routeStudioStatusRequest, routeStudioVersionRequest, routePublicHelpIndex } from './studioRoutes.js';
 
 /** Independent migration API. No Base44 proxy or payment functionality. */
@@ -140,9 +141,17 @@ export default {
     if (pathname === '/api/studio/status') return env.IFUND_STUDIO_AI_SERVICE?.fetch ? env.IFUND_STUDIO_AI_SERVICE.fetch(request) : routeStudioStatusRequest(request, env);
     if (/^\/api\/studio\/pages\/[0-9a-f-]+\/versions(?:\/[0-9]+\/restore)?$/i.test(pathname)) return routeStudioVersionRequest(request, env);
     if (/^\/api\/public\/studio\/pages\/[a-z0-9-]+$/i.test(pathname)) return routePublicStudioPage(request, env);
-    if (pathname === '/api/health') {
-      if (request.method !== 'GET') return response(405, { error: 'Method not allowed.' });
-      return response(200, { status: 'ok', service: 'ifund-migration-api', production: false });
+    if (pathname === '/api/health' || pathname === '/health') {
+      if (!['GET', 'HEAD'].includes(request.method))
+        return response(405, { error: 'Method not allowed.', code: 'method_not_allowed' },
+          { allow: 'GET, HEAD' });
+      const health = response(200, {
+        ok: true, status: 'ok', service: 'ifund-migration-api',
+        release: IFUND_WORKER_RELEASE, production: false,
+      }, { 'cache-control': 'public, max-age=30' });
+      return request.method === 'HEAD'
+        ? new Response(null, { status: health.status, headers: health.headers })
+        : health;
     }
     if (pathname === '/api/community/feed' ||
         pathname === '/api/campaigns/public' ||

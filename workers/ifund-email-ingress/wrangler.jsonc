@@ -1,0 +1,29 @@
+{
+  // Production config record (verified against Cloudflare 2026-12-17).
+  // Binding VALUES are not recorded: deploys must preserve existing
+  // bindings (API keep_bindings / wrangler keep_vars) so plain_text and
+  // secret bindings survive. Observability is uniform across active
+  // Workers: logs 1.0 persisted, traces 0.1, issues, redacted query.
+  // CONFIG RECORD ONLY — do not deploy from this repo yet: the deployed
+  // Worker (index.mjs + postal-mime-bundle.mjs, email + scheduled retry
+  // handlers, R2 archive) has drifted from the stale minified bundle in
+  // email.mjs (email handler only). Redeploying the repo copy would
+  // regress mail recovery. Source reconciliation needs an owner decision.
+  // Bindings: plain_text IFUND_ADMIN_EMAIL_RECEIVER_URL; secret_text
+  // IFUND_EMAIL_RECEIVER_URL, IFUND_EMAIL_SIGNING_PRIVATE_KEY,
+  // IFUND_MEMBER_EMAIL_RECEIVER_URL; r2_bucket IFUND_MAIL_ARCHIVE.
+  // Cron: */5 * * * *. No zone route, workers.dev disabled.
+  "$schema": "https://json.schemastore.org/wrangler.json",
+  "name": "ifund-email-ingress",
+  "compatibility_date": "2026-10-15",
+  "workers_dev": false,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "redact_query_string": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": true },
+    "traces": { "enabled": true, "persist": true, "head_sampling_rate": 0.1 },
+    "issues": { "enabled": true }
+  },
+  "triggers": { "crons": ["*/5 * * * *"] }
+}

@@ -112,12 +112,13 @@ test("unauthenticated and disabled runtime cannot reach Supabase", async () => {
     env,
     {},
   );
-  assert.deepEqual(await r.json(), {
-    service: "ifund-managed-connections-agent",
-    enabled: true,
-    provider_execution: false,
-    financial_authority: false,
-  });
+  const health = await r.json();
+  assert.equal(health.ok, true);
+  assert.equal(health.service, "ifund-managed-connections-agent");
+  assert.match(health.release, /^\d{4}\.\d{2}\.\d{2}-\d+$/);
+  assert.equal(health.enabled, true);
+  assert.equal(health.provider_execution, false);
+  assert.equal(health.financial_authority, false);
 });
 test("workspace checks fresh auth then authoritative backend and returns all43 catalog identities without access claims", async () => {
   const p = provider();

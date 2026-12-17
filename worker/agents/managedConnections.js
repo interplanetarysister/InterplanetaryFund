@@ -1,5 +1,7 @@
 import { readJsonBody, BodyError } from "../bodyLimit.js";
 import { memberApi, reply, UUID } from "./memberApi.js";
+import { IFUND_WORKER_RELEASE, dailyRetryAfterSeconds } from "./workerMeta.js";
+import { createWorkerWrapper } from "../isolatedWorker.js";
 import {
   connectionCatalog,
   connectionProvider,
@@ -71,18 +73,24 @@ export function selectedConnectionInput(raw) {
 }
 export async function handleManagedConnections(request, env, fetcher = fetch) {
   const path = new URL(request.url).pathname;
-  if (path === "/health" && request.method === "GET")
+  if (path === "/health" || path === "/api/health") {
+    if (!["GET", "HEAD"].includes(request.method))
+      return reply(405, { error: "Method not allowed.", code: "method_not_allowed" },
+        { allow: "GET, HEAD" });
     return reply(200, {
+      ok: true,
       service: "ifund-managed-connections-agent",
+      release: IFUND_WORKER_RELEASE,
       enabled: env.IFUND_CONNECTIONS_ENABLED === "enabled",
       provider_execution: false,
       financial_authority: false,
-    });
+    }, { "cache-control": "public, max-age=30" });
+  }
   if (env.IFUND_CONNECTIONS_ENABLED !== "enabled")
-    return reply(503, { error: "Connection assistance is not available yet." });
+    return reply(503, { error: "Connection assistance is not available yet.", code: "service_unavailable" });
   const prefix = "/api/agents/connections/";
   if (!path.startsWith(prefix))
-    return reply(404, { error: "Connection action not found." });
+    return reply(404, { error: "Connection action not found.", code: "not_found" });
   const route = path.slice(prefix.length);
   if (
     ![
@@ -93,12 +101,13 @@ export async function handleManagedConnections(request, env, fetcher = fetch) {
       "change-selected",
     ].includes(route)
   )
-    return reply(404, { error: "Connection action not found." });
+    return reply(404, { error: "Connection action not found.", code: "not_found" });
   if (
     request.method !==
     (route === "workspace" || route === "methods" ? "GET" : "POST")
   )
-    return reply(405, { error: "Method not allowed." });
+    return reply(405, { error: "Method not allowed.", code: "method_not_allowed" },
+      { allow: route === "workspace" || route === "methods" ? "GET" : "POST" });
   try {
     const api = await memberApi(request, env, fetcher);
     // The canonical connection RPCs enforce the current plan entitlement
@@ -172,9 +181,12 @@ export async function handleManagedConnections(request, env, fetcher = fetch) {
       ...(typeof e?.code === "string" && /^[A-Z0-9_]{1,48}$/.test(e.code)
         ? { code: e.code }
         : {}),
-    });
+    }, status === 429
+      ? { "retry-after": String(dailyRetryAfterSeconds()) }
+      : {});
   }
 }
-export default {
-  fetch: (request, env) => handleManagedConnections(request, env),
-};
+export default createWorkerWrapper({
+  service: "ifund-managed-connections-agent",
+  handler: handleManagedConnections,
+});

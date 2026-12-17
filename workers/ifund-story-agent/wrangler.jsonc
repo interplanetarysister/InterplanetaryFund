@@ -1,0 +1,33 @@
+{
+  // PRODUCTION config for ifund-story-agent (verified 2026-12-17).
+  // Never deploy worker/agents/wrangler.story.jsonc to production: that
+  // file is the disabled preview (ifund-story-agent-preview, flags
+  // disabled, sampling 0) and would disable Story.
+  // Binding VALUES are not recorded except the public flags below:
+  // deploys must preserve existing bindings (keep_bindings) — the live
+  // version carries AI + 8 plain_text + secret_text
+  // IFUND_WORKFORCE_EXECUTOR_KEY; script-settings bindings read empty
+  // after the 2026-12-17 rollback, so keep_bindings is load-bearing.
+  "$schema": "https://json.schemastore.org/wrangler.json",
+  "name": "ifund-story-agent",
+  "main": "index.mjs",
+  "compatibility_date": "2026-12-10",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "redact_query_string": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": true },
+    "traces": { "enabled": true, "persist": true, "head_sampling_rate": 0.1 },
+    "issues": { "enabled": true }
+  },
+  "ai": { "binding": "AI" },
+  "vars": {
+    "SUPABASE_URL": "https://ssibsfmtodgximseeqsv.supabase.co",
+    "IFUND_STORY_ENABLED": "enabled",
+    "IFUND_STORY_AI_ENABLED": "enabled",
+    "IFUND_TEAM_CONTEXT_ENABLED": "enabled",
+    "IFUND_CAMPAIGN_DOCUMENTS_ENABLED": "enabled",
+    "IFUND_WORKFORCE_ENVIRONMENT": "production"
+  }
+}

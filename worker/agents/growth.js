@@ -3,6 +3,7 @@ import {
   strategyMessages,
   strategyEvidence,
 } from "./strategy.js";
+import { createWorkerWrapper } from "../isolatedWorker.js";
 
 export function growthEvidence(context) {
   return strategyEvidence(context).map((fact, i) => {
@@ -61,8 +62,7 @@ export function growthRoute(request, env, fetcher = fetch) {
     evidence: growthEvidence,
   });
 }
-export default {
-  fetch(request, env) {
-    return growthRoute(request, env);
-  },
-};
+export default createWorkerWrapper({
+  service: "ifund-growth-agent",
+  handler: growthRoute,
+});
