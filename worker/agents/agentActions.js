@@ -468,7 +468,7 @@ async function legalAcceptanceOk(api) {
   try {
     const rows = await api.rest("GET",
       "/rest/v1/ifund_legal_acceptances?select=owner_id,terms_version,explicit_consent" +
-      `&owner_id=eq.${api.user.id}&terms_version=in.(2026-11-10-v4,2026-12-15-v5)&limit=1`);
+      `&owner_id=eq.${api.user.id}&terms_version=in.(2026-12-15-v5,2026-12-17-v6)&limit=1`);
     return Array.isArray(rows) && rows[0]?.owner_id === api.user.id &&
       rows[0]?.explicit_consent === true;
   } catch { return false; }
