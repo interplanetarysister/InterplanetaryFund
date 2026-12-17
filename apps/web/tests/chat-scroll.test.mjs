@@ -190,5 +190,5 @@ test("chat contrast pairs meet WCAG targets in both themes", () => {
   assert.equal((css.match(/--input: 215 16% 47%;/g) || []).length, 2);
   // Always-dark surfaces pin their entry text fill in both themes.
   assert.match(src("styles/agent-companion.css"), /\.ifund-agent-side-panel textarea \{ color:#ffffff; -webkit-text-fill-color:#ffffff; \}/);
-  assert.match(src("components/agents/AgentOperationsRoom.jsx"), /bg-slate-950 p-4 space-y-4 text-slate-100/);
+  assert.match(src("components/agents/AgentOperationsRoom.jsx"), /bg-slate-950 p-3 text-slate-100 sm:p-4/);
 });

@@ -159,7 +159,7 @@ async function operationalSnapshot(env, fetcher, admin) {
   }
 }
 
-async function audit(env, fetcher, { action, admin, resource, detail }) {
+export async function auditAdminAction(env, fetcher, { action, admin, resource, detail, category = 'admin_builder' }) {
   const rows = await serviceRequest(env, fetcher,
     'ifund_platform_event?select=id', {
       method: 'POST',
@@ -167,7 +167,7 @@ async function audit(env, fetcher, { action, admin, resource, detail }) {
       body: JSON.stringify({
         id: crypto.randomUUID(),
         action,
-        category: 'admin_builder',
+        category,
         actor_name: 'super_admin:' + admin.uid,
         affected_resource: resource,
         outcome: 'recorded',
@@ -179,7 +179,7 @@ async function audit(env, fetcher, { action, admin, resource, detail }) {
   return Array.isArray(rows) && rows.length === 1 ? rows[0].id : null;
 }
 
-async function requireSuperAdmin(request, env, fetcher) {
+export async function requireSuperAdmin(request, env, fetcher) {
   if (hasExecutiveToken(request))
     return { response: response(403, {
       error: 'Executive credentials cannot access this endpoint.' }) };
@@ -294,7 +294,7 @@ export async function routeAdminBuilder(request, env, fetcher = fetch, deps = {}
       if (!answer)
         return response(503, {
           error: 'Admin Builder did not return a usable answer.' });
-      const auditId = await audit(env, fetcher, {
+      const auditId = await auditAdminAction(env, fetcher, {
         action: 'admin_builder_chat_intake',
         admin,
         resource: 'admin_builder_agent',
@@ -360,7 +360,7 @@ export async function routeAdminBuilder(request, env, fetcher = fetch, deps = {}
     if (!Array.isArray(rows) || rows.length !== 1)
       return response(503, { error: 'Builder task could not be queued.' });
     const task = shapeTask(rows[0]);
-    const auditId = await audit(env, fetcher, {
+    const auditId = await auditAdminAction(env, fetcher, {
       action: 'admin_builder_task_queued',
       admin,
       resource: 'ifund_platform_incident:' + task.id,
