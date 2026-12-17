@@ -31,48 +31,50 @@ begin
     raise exception 'Invalid content filters' using errcode = '22023';
   end if;
 
-  select coalesce(jsonb_agg(jsonb_build_object(
-    'id', d.id,
-    'kind', coalesce(d.kind, 'unknown'),
-    'status', case
-      when d.status = 'draft' then 'draft'
-      when d.status = 'failed' then 'failed'
-      when d.status = 'cancelled' then 'archived'
-      when d.status = 'applied' and d.payload->>'approval_status' = 'approved' then 'approved'
-      when d.status = 'applied' and d.payload->>'publication_status' = 'posted'
-           and nullif(d.payload->>'external_url','') is not null then 'posted'
-      when d.status = 'applied' and d.payload->>'publication_status' = 'scheduled'
-           and nullif(d.payload->>'scheduled_at','') is not null then 'scheduled'
-      else null
-    end,
-    'title', coalesce(nullif(d.payload->>'title',''), nullif(d.payload->>'subject',''), 'Untitled content'),
-    'provider', nullif(d.payload->>'provider',''),
-    'external_url', case when d.payload->>'publication_status' = 'posted' then nullif(d.payload->>'external_url','') else null end,
-    'scheduled_at', case when d.payload->>'publication_status' = 'scheduled' then nullif(d.payload->>'scheduled_at','') else null end,
-    'posted_at', case when d.payload->>'publication_status' = 'posted' then nullif(d.payload->>'posted_at','') else null end,
-    'receipt_url', case when d.payload->>'publication_status' = 'posted' then nullif(d.payload->>'receipt_url','') else null end
-  ) order by coalesce(d.updated_at,d.created_at) desc)
-  into v_items
-  from public.ifund_agent_content_draft d
-  where d.owner_user_id = v_uid::text
-    and (p_kind is null or d.kind = p_kind)
-    and (p_goal_case_id is null or d.payload->>'goal_case_id' = p_goal_case_id::text)
-    and (
-      p_status is null
-      or (p_status = 'draft' and d.status = 'draft')
-      or (p_status = 'failed' and d.status = 'failed')
-      or (p_status = 'archived' and d.status = 'cancelled')
-      or (p_status = 'approved' and d.status = 'applied' and d.payload->>'approval_status' = 'approved')
-      or (p_status = 'posted' and d.status = 'applied' and d.payload->>'publication_status' = 'posted' and nullif(d.payload->>'external_url','') is not null)
-      or (p_status = 'scheduled' and d.status = 'applied' and d.payload->>'publication_status' = 'scheduled' and nullif(d.payload->>'scheduled_at','') is not null)
-    )
-  order by coalesce(d.updated_at,d.created_at) desc
-  limit p_limit;
+  select coalesce(jsonb_agg(q.item order by q.updated_at desc), '[]'::jsonb)
+    into v_items
+  from (
+    select
+      jsonb_build_object(
+        'id', d.id,
+        'kind', coalesce(d.kind, 'unknown'),
+        'status', case
+          when d.status = 'draft' then 'draft'
+          when d.status = 'failed' then 'failed'
+          when d.status = 'cancelled' then 'archived'
+          when d.status = 'applied' and d.payload->>'approval_status' = 'approved' then 'approved'
+          when d.status = 'applied' and d.payload->>'publication_status' = 'posted'
+               and nullif(d.payload->>'external_url','') is not null then 'posted'
+          when d.status = 'applied' and d.payload->>'publication_status' = 'scheduled'
+               and nullif(d.payload->>'scheduled_at','') is not null then 'scheduled'
+          else null
+        end,
+        'title', coalesce(nullif(d.payload->>'title',''), nullif(d.payload->>'subject',''), 'Untitled content'),
+        'provider', nullif(d.payload->>'provider',''),
+        'external_url', case when d.payload->>'publication_status' = 'posted' then nullif(d.payload->>'external_url','') else null end,
+        'scheduled_at', case when d.payload->>'publication_status' = 'scheduled' then nullif(d.payload->>'scheduled_at','') else null end,
+        'posted_at', case when d.payload->>'publication_status' = 'posted' then nullif(d.payload->>'posted_at','') else null end,
+        'receipt_url', case when d.payload->>'publication_status' = 'posted' then nullif(d.payload->>'receipt_url','') else null end
+      ) as item,
+      coalesce(d.updated_at,d.created_at) as updated_at
+    from public.ifund_agent_content_draft d
+    where d.owner_user_id = v_uid::text
+      and (p_kind is null or d.kind = p_kind)
+      and (p_goal_case_id is null or d.payload->>'goal_case_id' = p_goal_case_id::text)
+      and (
+        p_status is null
+        or (p_status = 'draft' and d.status = 'draft')
+        or (p_status = 'failed' and d.status = 'failed')
+        or (p_status = 'archived' and d.status = 'cancelled')
+        or (p_status = 'approved' and d.status = 'applied' and d.payload->>'approval_status' = 'approved')
+        or (p_status = 'posted' and d.status = 'applied' and d.payload->>'publication_status' = 'posted' and nullif(d.payload->>'external_url','') is not null)
+        or (p_status = 'scheduled' and d.status = 'applied' and d.payload->>'publication_status' = 'scheduled' and nullif(d.payload->>'scheduled_at','') is not null)
+      )
+    order by coalesce(d.updated_at,d.created_at) desc
+    limit p_limit
+  ) q
+  where q.item->>'status' is not null;
 
-  -- Exclude legacy applying/incomplete rows whose state cannot be mapped truthfully.
-  select coalesce(jsonb_agg(x.item), '[]'::jsonb) into v_items
-  from jsonb_array_elements(coalesce(v_items,'[]'::jsonb)) x(item)
-  where x.item->>'status' is not null;
   return coalesce(v_items, '[]'::jsonb);
 end;
 $$;
