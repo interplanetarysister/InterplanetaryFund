@@ -71,3 +71,67 @@ test("content list fails closed on malformed RPC rows", async () => {
   );
   assert.equal(response.status, 503);
 });
+
+test("content list rejects unknown, duplicate and non-integer query parameters", async () => {
+  for (const query of ["owner_id=other", "limit=1&limit=2", "limit=1e1", "status=", "goal_case_id=other", "kind=bad%20kind"]) {
+    const calls = [];
+    const response = await routeAgentContentList(new Request("https://ifund.test/api/agent/content?" + query), env, fetcher(calls));
+    assert.equal(response.status, 400, query);
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("content list never reaches inventory RPC for anonymous or inactive member", async () => {
+  for (const scenario of ["anonymous", "inactive"]) {
+    const calls = [];
+    const mock = async (url, init) => {
+      calls.push(String(url));
+      if (String(url).endsWith("/auth/v1/user"))
+        return Response.json({ id: uid, is_anonymous: scenario === "anonymous" });
+      if (String(url).endsWith("/rpc/ifund_current_account_is_active")) return Response.json(false);
+      throw new Error("Unexpected inventory request");
+    };
+    const response = await routeAgentContentList(new Request("https://ifund.test/api/agent/content", {
+      headers: { authorization: "Bearer test.jwt.value" },
+    }), env, mock);
+    assert.equal(response.status, scenario === "anonymous" ? 401 : 403);
+    assert.ok(!calls.some(url => url.endsWith("/rpc/ifund_agent_content_list")));
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  }
+});
+
+test("content list removes unverified fields and fails closed for malformed posted claims", async () => {
+  const request = () => new Request("https://ifund.test/api/agent/content", {
+    headers: { authorization: "Bearer test.jwt.value" },
+  });
+  const draft = { id: "draft", kind: "social_post", status: "draft", title: "Draft" };
+  const valid = await routeAgentContentList(request(), env, fetcher([], [{ ...draft,
+    external_url: "https://example.com/", posted_at: "2026-12-17T00:00:00Z", secret: "not projected" }]));
+  assert.equal(valid.status, 200);
+  assert.equal(valid.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await valid.json(), { items: [draft] });
+  const invalid = await routeAgentContentList(request(), env, fetcher([], [{ ...draft, status: "posted",
+    external_url: "javascript:alert(1)", posted_at: "2026-12-17T00:00:00Z" }]));
+  assert.equal(invalid.status, 503);
+});
+
+test("canonical Pages catch-all and Worker router dispatch M7 without exposing guest data", async () => {
+  const { onRequest } = await import("../../apps/web/functions/api/[[path]].js");
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  const item = { id: "page-draft", kind: "campaign_changes", status: "draft", title: "Fixture saved content" };
+  globalThis.fetch = fetcher(calls, [item]);
+  try {
+    const guest = await onRequest({ request: new Request("https://ifund.test/api/agent/content"), env });
+    assert.equal(guest.status, 401);
+    assert.equal(calls.length, 0);
+    const member = await onRequest({ request: new Request("https://ifund.test/api/agent/content", {
+      headers: { authorization: "Bearer test.jwt.value" },
+    }), env });
+    assert.equal(member.status, 200);
+    assert.deepEqual(await member.json(), { items: [item] });
+    assert.ok(calls.some(call => call.url.endsWith("/rpc/ifund_agent_content_list")));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

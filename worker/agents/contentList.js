@@ -1,7 +1,9 @@
-import { memberApi, reply, fail } from "./memberApi.js";
+import { memberApi, reply, fail, UUID } from "./memberApi.js";
+import { CONTENT_STATUSES, validatedContentItems } from "../../apps/web/src/lib/agentContent.mjs";
+import { errorCode, errorStatus } from "./workerMeta.js";
 
-const STATUSES = new Set(["draft", "approved", "scheduled", "posted", "failed", "archived"]);
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const STATUSES = new Set(CONTENT_STATUSES);
+const FILTERS = new Set(["goal_case_id", "status", "kind", "limit"]);
 
 /** Read-only, authenticated content inventory. Publication is never inferred from a draft state. */
 export async function routeAgentContentList(request, env, fetcher = fetch) {
@@ -13,10 +15,11 @@ export async function routeAgentContentList(request, env, fetcher = fetch) {
   const kind = url.searchParams.get("kind");
   const limitRaw = url.searchParams.get("limit");
   const limit = limitRaw == null ? 50 : Number(limitRaw);
-  if ((goalCaseId && !UUID.test(goalCaseId)) ||
-      (status && !STATUSES.has(status)) ||
-      (kind && (kind.length > 64 || !/^[a-z0-9_-]+$/i.test(kind))) ||
-      !Number.isInteger(limit) || limit < 1 || limit > 100)
+  if ([...url.searchParams.keys()].some(key => !FILTERS.has(key) || url.searchParams.getAll(key).length !== 1) ||
+      (goalCaseId != null && !UUID.test(goalCaseId)) ||
+      (status != null && !STATUSES.has(status)) ||
+      (kind != null && (kind.length > 64 || !/^[a-z0-9_-]+$/i.test(kind))) ||
+      (limitRaw != null && !/^\d{1,3}$/.test(limitRaw)) || !Number.isInteger(limit) || limit < 1 || limit > 100)
     return reply(400, { error: "Check the content filters and try again.", code: "validation" });
   try {
     const api = await memberApi(request, env, fetcher);
@@ -26,16 +29,16 @@ export async function routeAgentContentList(request, env, fetcher = fetch) {
       p_kind: kind || null,
       p_limit: limit,
     });
-    if (!Array.isArray(items) || items.some((x) =>
-      !x || typeof x.id !== "string" || typeof x.kind !== "string" ||
-      !["draft", "approved", "scheduled", "posted", "failed", "archived"].includes(x.status) ||
-      typeof x.title !== "string"))
+    const safeItems = validatedContentItems(items, limit);
+    if (!safeItems || safeItems.some(item => (status && item.status !== status) || (kind && item.kind !== kind)))
       fail(503, "Your saved content could not be verified.");
-    return reply(200, { items });
+    return reply(200, { items: safeItems });
   } catch (error) {
-    return reply(error?.status || 503, {
-      error: error?.status ? error.message : "Your saved content is temporarily unavailable.",
-      ...(error?.code ? { code: error.code } : {}),
+    const status = errorStatus(error);
+    const code = errorCode(error);
+    return reply(status, {
+      error: status < 500 ? error.message : "Your saved content is temporarily unavailable.",
+      ...(code ? { code } : {}),
     });
   }
 }

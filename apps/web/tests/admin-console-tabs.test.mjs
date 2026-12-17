@@ -91,6 +91,7 @@ const EMBEDDED_TABS = Object.freeze([
   ["studio", "Website Studio"],
   ["help", "Loading protected Help Center articles"],
   ["sponsor-inquiries", "Sponsor review"],
+  ["content", "Saved agent content"],
 ]);
 
 const SUPER_ADMIN_TABS = Object.freeze([
@@ -101,6 +102,7 @@ const SUPER_ADMIN_TABS = Object.freeze([
   ["studio", "Website Studio"],
   ["help", "Loading protected Help Center articles"],
   ["sponsor-inquiries", "Sponsor review"],
+  ["content", "Saved agent content"],
 ]);
 
 test("tabFromParam allow-lists admin tabs and falls back to overview", () => {
@@ -124,6 +126,7 @@ test("default (no ?tab) shows the overview link hub", () => {
   // Restricted cards render as links for a super-admin.
   assert.match(html, /href="\/admin\/audit"/);
   assert.match(html, /href="\/ops"/);
+  assert.match(html, /href="\/admin\/content"/);
   assert.doesNotMatch(html, /Operational audit/);
   assert.doesNotMatch(html, /Website Studio/);
 });

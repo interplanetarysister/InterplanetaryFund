@@ -208,7 +208,7 @@ export default function AdminHub() {
 
       {tab === "content" && (
         <div role="tabpanel" id="admin-panel-content" aria-labelledby="admin-tab-content">
-          {superAdminTabPanel("content", <AdminAgentContent />)}
+          {superAdminTabPanel("content", <AdminAgentContent key={user?.id} ownerId={user?.id} />)}
         </div>
       )}
 

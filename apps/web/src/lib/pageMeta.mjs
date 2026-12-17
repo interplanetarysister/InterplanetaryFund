@@ -118,6 +118,7 @@ const TAB_TITLES = {
     studio: "Administration — Website Studio",
     help: "Administration — Help Center Editor",
     "sponsor-inquiries": "Administration — Sponsor Inquiries",
+    content: "Administration — Agent Content",
   },
   "/help": { help: "Help Center", tickets: "Help Center — Support Tickets" },
   "/media-studio": {

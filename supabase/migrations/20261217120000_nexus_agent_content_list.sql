@@ -35,10 +35,10 @@ begin
         'id', d.id,
         'kind', coalesce(d.kind, 'unknown'),
         'status', case
-          when d.status = 'draft' and d.payload->>'approval_status' = 'approved' then 'approved'
           when d.status = 'draft' then 'draft'
           when d.status = 'failed' then 'failed'
           when d.status = 'cancelled' then 'archived'
+          when d.status = 'draft' and d.payload->>'approval_status' = 'approved' then 'approved'
           when d.status = 'applied' and d.payload->>'publication_status' = 'posted'
                and nullif(d.result_id,'') is not null
                and nullif(d.payload->>'external_url','') is not null
@@ -61,7 +61,7 @@ begin
       and (p_goal_case_id is null or d.payload->>'goal_case_id' = p_goal_case_id::text)
       and (
         p_status is null
-        or (p_status = 'draft' and d.status = 'draft' and d.payload->>'approval_status' is distinct from 'approved')
+        or (p_status = 'draft' and d.status = 'draft')
         or (p_status = 'failed' and d.status = 'failed')
         or (p_status = 'archived' and d.status = 'cancelled')
         or (p_status = 'approved' and d.status = 'draft' and d.payload->>'approval_status' = 'approved')
