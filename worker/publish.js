@@ -573,6 +573,10 @@ async function executePublish(env, account, input, fetcher) {
     return response(502, { error: providerError });
   }
   const recorded = await completeReceipt(env, account, input, 'posted', published.providerPostId, null, fetcher);
+  if (!recorded) return response(503, {
+    error: 'The provider accepted the post, but IFund could not verify its saved receipt. Check the provider before attempting another post.',
+    status: 'completion_unverified', receipt_recorded: false,
+  });
   return response(200, {
     ...receiptResponse({
       ...receipt,
