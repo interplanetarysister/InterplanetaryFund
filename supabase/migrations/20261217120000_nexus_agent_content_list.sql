@@ -18,11 +18,7 @@ begin
   if v_uid is null then
     raise exception 'Authentication required' using errcode = '42501';
   end if;
-  if not exists (
-    select 1 from public.ifund_profiles p
-    where p.id = v_uid and p.account_status = 'active'
-      and p.account_deletion_pending is false
-  ) then
+  if not public.ifund_current_account_is_active() then
     raise exception 'Active member required' using errcode = '42501';
   end if;
   if p_limit is null or p_limit < 1 or p_limit > 100
@@ -42,9 +38,11 @@ begin
           when d.status = 'draft' then 'draft'
           when d.status = 'failed' then 'failed'
           when d.status = 'cancelled' then 'archived'
-          when d.status = 'applied' and d.payload->>'approval_status' = 'approved' then 'approved'
+          when d.status = 'draft' and d.payload->>'approval_status' = 'approved' then 'approved'
           when d.status = 'applied' and d.payload->>'publication_status' = 'posted'
-               and nullif(d.payload->>'external_url','') is not null then 'posted'
+               and nullif(d.result_id,'') is not null
+               and nullif(d.payload->>'external_url','') is not null
+               and nullif(d.payload->>'posted_at','') is not null then 'posted'
           when d.status = 'applied' and d.payload->>'publication_status' = 'scheduled'
                and nullif(d.payload->>'scheduled_at','') is not null then 'scheduled'
           else null
@@ -66,8 +64,8 @@ begin
         or (p_status = 'draft' and d.status = 'draft')
         or (p_status = 'failed' and d.status = 'failed')
         or (p_status = 'archived' and d.status = 'cancelled')
-        or (p_status = 'approved' and d.status = 'applied' and d.payload->>'approval_status' = 'approved')
-        or (p_status = 'posted' and d.status = 'applied' and d.payload->>'publication_status' = 'posted' and nullif(d.payload->>'external_url','') is not null)
+        or (p_status = 'approved' and d.status = 'draft' and d.payload->>'approval_status' = 'approved')
+        or (p_status = 'posted' and d.status = 'applied' and d.payload->>'publication_status' = 'posted' and nullif(d.result_id,'') is not null and nullif(d.payload->>'external_url','') is not null and nullif(d.payload->>'posted_at','') is not null)
         or (p_status = 'scheduled' and d.status = 'applied' and d.payload->>'publication_status' = 'scheduled' and nullif(d.payload->>'scheduled_at','') is not null)
       )
     order by coalesce(d.updated_at,d.created_at) desc
