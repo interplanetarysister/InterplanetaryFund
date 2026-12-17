@@ -136,7 +136,7 @@ function LegacyAgentsRedirect({ tab }) {
 // redirects; the destination (/admin) gates itself behind MemberAccess +
 // AdminAccess and per-tab super-admin checks. Unknown segments still render
 // PageNotFound, exactly as before — this is not a blanket redirect.
-const ADMIN_CONSOLE_TAB_IDS = ["overview", "ops", "platform", "integrations", "sustainability", "social-moderation", "audit", "deletions", "studio", "help", "sponsor-inquiries"];
+const ADMIN_CONSOLE_TAB_IDS = ["overview", "ops", "platform", "integrations", "sustainability", "social-moderation", "audit", "deletions", "studio", "help", "sponsor-inquiries", "content"];
 function AdminLegacyRedirect() {
   const { "*": segment } = useParams();
   const tab = (segment || "").split("/")[0].toLowerCase();
