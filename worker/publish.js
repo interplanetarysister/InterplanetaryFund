@@ -670,6 +670,9 @@ export async function routePublishRequest(request, env, fetcher = fetch, princip
         : response(409, { error: 'That scheduled post could not be cancelled.' });
     }
     // Dispatch due rows for this member through the normal publish path.
+    if (!publishEnabled(env)) return response(503, { error: 'Posting from IFund is not enabled yet.' });
+    const access = await loadSubscriptionAccess(env, account, fetcher);
+    if (!access.eligible) return response(403, { error: 'Scheduling requires an active Premium entitlement.' });
     const claimed = await memberRpc(env, account, 'ifund_claim_due_scheduled_posts', { p_limit: 5 }, fetcher);
     if (!claimed.ok || !Array.isArray(claimed.data)) return response(503, { error: 'Scheduled dispatch could not start.' });
     const results = [];
@@ -684,12 +687,16 @@ export async function routePublishRequest(request, env, fetcher = fetch, princip
         status = published.status; payload = await published.json().catch(() => ({}));
       }
       const posted = status === 200 && payload.status === 'posted';
-      await memberRpc(env, account, 'ifund_complete_scheduled_post', {
+      const completed = await memberRpc(env, account, 'ifund_complete_scheduled_post', {
         p_id: row.id, p_status: posted ? 'posted' : (row.attempts >= 3 ? 'failed' : 'queued'),
         p_provider_post_id: payload.provider_post_id || null,
         p_post_url: payload.post_url || null,
         p_error: posted ? null : (payload.error || 'No posting target resolved.'),
       }, fetcher);
+      if (!completed.ok || completed.data !== true) {
+        results.push({ id: row.id, status: 'completion_unverified' });
+        continue;
+      }
       results.push({ id: row.id, status: posted ? 'posted' : 'retry_or_failed' });
     }
     return response(200, { dispatched: results });
