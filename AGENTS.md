@@ -18,7 +18,7 @@ Current verified separation: `.opencode/skills/ifund-browser-access/SKILL.md` is
 
 ## Paid campaign email identity policy — 2026-11-19
 
-An `@interplanetaryfund.com` address created for a member's campaign connections is a separate, optional identity, **never** their primary iFund sign-in or an unrestricted staff mailbox. The member must have a provider-verified **active paid subscription**, choose the email option explicitly, and reserve an owner-scoped unique personal handle. Basic subscribers pay **an additional $1 USD per month**, separate from the base Basic plan. Never silently add or charge the option. No free accounts, trials, day passes, or administrator role grants substitute for paid eligibility. Higher-tier inclusion is unapproved until a separate owner pricing decision; remain inactive.
+An `@interplanetaryfund.com` address created for a member's campaign connections is a separate, optional identity, **never** their primary iFund sign-in or an unrestricted staff mailbox. The member must have a provider-verified **active paid subscription**, choose the email option explicitly, and reserve an owner-scoped unique personal handle. Premium subscribers pay **an additional $1 USD per month**, separate from the base Premium plan (Unlimited includes inbox; email add-on checkout remains fail-closed until verified). Never silently add or charge the option. No free accounts, trials, day passes, or administrator role grants substitute for paid eligibility. Unlimited includes inbox per the Dec 15, 2026 tier decision; the $1 Premium email add-on checkout remains inactive until verified end to end.
 
 **Do not provision an active address or tell the user it can receive email** until the $1 recurring add-on has a live PayPal plan, confirmed provider payment and recurring entitlement, and the inbound email routing is verified for that exact alias. The browser cannot write payment evidence, activate routing, or claim a delivered message. A reserved address is not a mailbox. An opted-out, refunded, cancelled, suspended, or lapsed entitlement must fail closed. Inbound routing, outbound sending, external account creation, and campaign connection permission are separate capabilities requiring their own checks and user authorization.
 
@@ -82,7 +82,7 @@ Read [the canonical architecture and execution contract](docs/architecture/IFUND
 ## Security and consent rules
 - Supabase RLS, column grants and ownership claims are authoritative; client-side checks are visual only. Do not infer admin/owner identity from email matching or unverified legacy IDs.
 - Never commit secrets or leak service-role keys to `VITE_*` variables. Cloudflare Worker secrets belong in runtime secret bindings. Separate preview and production side effects.
-- Provider payments must be verified, logged and idempotent; the 7% fee is deducted at withdrawal, and payout data/actions are owner-only. Never simulate donation success or activate withdrawals without approved provider testing.
+- Provider payments must be verified, logged and idempotent; the tier platform fee (Free 7% / Premium 3% / Unlimited 1%) is deducted at withdrawal, and payout data/actions are owner-only. Never simulate donation success or activate withdrawals without approved provider testing.
 - Marketing/social destinations follow user consent (auto/ask/draft/manual) and explicit provider authorization. Follow provider rate limits.
 - No paid services without approval. Preserve existing email routing, rollback, source data and legacy platform until end-to-end acceptance.
 
