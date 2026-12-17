@@ -85,6 +85,15 @@ export function scrollBehaviorFor({ instant = false, reducedMotion = false } = {
  *   arrivals entirely: no follow and no pill.
  * @param {boolean} [input.hasLayout] The scroll box has real layout; an
  *   instant jump into a hidden/unmounted box does not position it.
+ * @param {boolean} [input.landing] Still inside the bounded first-open
+ *   landing window (just reset/opened or history just arrived, reader
+ *   has not scrolled yet). Layout shifts after the instant jump —
+ *   roster/status/compose settling, the history refresh merging taller
+ *   cards — can flip the cached pin to unpinned without the reader
+ *   moving at all; growth then must re-land instantly at the newest
+ *   message, never offer the pill (2026-12-17 acceptance: floating
+ *   Ask NEXUS first open stopped at an older message with the pill,
+ *   reopen landed correctly).
  * @returns {{action: "instant"|"smooth"|"pill"|"none", positioned: boolean}}
  */
 export function chatScrollDecision({
@@ -96,6 +105,7 @@ export function chatScrollDecision({
   followGrowth = true,
   grew = false,
   hasLayout = true,
+  landing = false,
 }) {
   if (resetChanged) {
     return { action: "instant", positioned: nextCount > 0 && hasLayout };
@@ -108,6 +118,7 @@ export function chatScrollDecision({
     return { action: "instant", positioned: hasLayout };
   }
   if ((nextCount > prevCount || grew) && followGrowth) {
+    if (landing) return { action: "instant", positioned: hasLayout };
     return { action: pinned ? "smooth" : "pill", positioned: true };
   }
   return { action: "none", positioned: positioned || (nextCount > 0 && hasLayout) };
