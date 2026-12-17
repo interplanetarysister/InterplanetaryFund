@@ -124,7 +124,7 @@ test("Terms copy states donations live and withdrawals coming shortly", () => {
   assert.match(policy, /When legally permitted and operational, IFund aims to make a verified campaign donation allocation available for withdrawal/);
   // Sprint 7 deliberately keeps the version: a bump needs a companion
   // Supabase migration adding the new version to the accepted-terms set.
-  assert.match(policy, /export const TERMS_VERSION = "2026-12-15-v5"/);
+  assert.match(policy, /export const TERMS_VERSION = "2026-12-17-v6"/);
 });
 
 test("Notifications Mail tab links to /mail and never renders Mail inline", () => {

@@ -45,8 +45,8 @@ test("trial copy follows the catalog stamp, never promises 14 early", () => {
   assert.equal(PLAN_NAMES.unlimited, "Interplanetary Fund Unlimited");
 });
 
-test("Terms v5 states fees, trial, referrals, planets, sole proprietorship", () => {
-  assert.equal(TERMS_VERSION, "2026-12-15-v5");
+test("Terms v6 states fees, trial, referrals, planets, sole proprietorship", () => {
+  assert.equal(TERMS_VERSION, "2026-12-17-v6");
   const text = TERMS_SECTIONS.flatMap((s) => s.paragraphs).join("\n");
   assert.match(text, /7% on Free, 3% on Premium \(including during a Premium trial\), and 1% on Unlimited/);
   assert.match(text, /no grace period/);
@@ -56,6 +56,13 @@ test("Terms v5 states fees, trial, referrals, planets, sole proprietorship", () 
   assert.match(text, /not tax-deductible/);
   assert.match(text, /200 creations per day/);
   assert.match(text, /queued has not been sent/);
+  assert.match(text, /legal fundraiser responsible for delivering funds/);
+  assert.match(text, /never holds private keys/);
+  assert.match(text, /licensed processor that converts to USD/);
+  assert.match(text, /Money movement and external publishing always require your separate approval/);
+  assert.match(text, /PayPal fees & handling' at 2\.89% \+ \$0\.29/);
+  assert.match(text, /optional 10% platform-support contribution is shown unchecked/);
+  assert.match(text, /minimum withdrawal is \$10/);
 });
 
 test("member mail compose validates before any RPC and reports queued", async () => {
