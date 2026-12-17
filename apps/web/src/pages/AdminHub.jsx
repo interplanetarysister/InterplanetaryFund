@@ -33,6 +33,7 @@ const restricted = [
   { to: "/admin/studio", title: "Website studio", detail: "Manage authorized site content", icon: Sparkles },
   { to: "/admin/help", title: "Help Center editor", detail: "Manage published help guidance", icon: BookOpen },
   { to: "/admin/sponsor-inquiries", title: "Sponsor inquiries", detail: "Review sponsor inquiry submissions", icon: HeartHandshake },
+  { to: "/admin/content", title: "Agent content", detail: "Review saved AI-assisted content drafts and verified publication records", icon: Sparkles },
 ];
 
 // Sprint 8 (2026-11-25): Admin Console (40-page list, page 21) — one tabbed
