@@ -94,7 +94,7 @@ export default function AdminFinance({ embedded = false }) {
     {state.status==="loading"&&<p role="status">Verifying administrator authorization and accounting records…</p>}
     {state.status==="error"&&<section role="alert" className="rounded-xl border border-red-500/50 p-5">{state.error}</section>}
     {state.status==="ready"&&<>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="ifund-card-grid grid gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">Captured campaign gifts</p><p className="mt-2 text-2xl font-semibold">{money(total)}</p></div>
         <div className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">Verified payment records</p><p className="mt-2 text-2xl font-semibold">{count===null?"Unavailable":count}</p></div>
         <div className="rounded-2xl border border-border bg-card p-5"><p className="text-sm text-muted-foreground">Campaigns in reporting</p><p className="mt-2 text-2xl font-semibold">{state.rows.length}</p></div>
@@ -118,7 +118,7 @@ export default function AdminFinance({ embedded = false }) {
           <h2 className="mt-1 text-xl font-semibold">Realized platform income</h2>
           <p className="mt-1 text-sm text-muted-foreground">Provider-backed platform revenue only. Campaign principal is excluded.</p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="ifund-card-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Total realized income</p><p className="mt-2 text-2xl font-semibold tabular-nums">{money(state.income.total_realized_platform_income_cents)}</p></div>
           <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Platform support · gross</p><p className="mt-2 text-xl font-semibold tabular-nums">{money(state.income.platform_support_gross_cents)}</p></div>
           <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">PayPal processing fees</p><p className="mt-2 text-xl font-semibold tabular-nums">{money(state.income.platform_support_processing_fee_cents)}</p></div>
@@ -134,7 +134,7 @@ export default function AdminFinance({ embedded = false }) {
         <p className="text-sm text-muted-foreground">Read-only database snapshot; Cloudflare Workers uptime and external service health must be checked separately. No payment or administrative operation is triggered by this view.</p>
         {state.operational ? <>
           <p className="text-xs text-muted-foreground">Database snapshot: {new Date(state.operational.checked_at).toLocaleString()}</p>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="ifund-card-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {[
               ["Queued database jobs", "queued_workflow_jobs"],
               ["Failed database jobs", "failed_workflow_jobs"],
@@ -190,7 +190,7 @@ export default function AdminFinance({ embedded = false }) {
         <p className="text-xs text-muted-foreground">{unmatched.length} merchant receipt{unmatched.length === 1 ? "" : "s"} without a verified allocation awaiting allocation review.</p>
         <h2 className="text-lg font-semibold">PayPal platform donations and merchant receipts</h2>
         <p className="text-sm text-muted-foreground">PayPal-confirmed gifts to IFund itself are platform support, not campaign gifts. Merchant payments without a verified allocation remain separate. Neither group is included in campaign fundraising or owner withdrawals; the originating website is only displayed when verified.</p>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="ifund-card-grid grid gap-3 sm:grid-cols-3">
           <div><p className="text-xs text-muted-foreground">Verified platform donations</p><p className="text-xl font-semibold tabular-nums">{platform.length}</p></div>
           <div><p className="text-xs text-muted-foreground">Gross platform support</p><p className="text-xl font-semibold tabular-nums">{money(sumVerifiedCents(platform, "gross_cents"))}</p></div>
           <div><p className="text-xs text-muted-foreground">Net platform support after PayPal fees</p><p className="text-xl font-semibold tabular-nums">{money(sumVerifiedCents(platform, "net_cents"))}</p></div>

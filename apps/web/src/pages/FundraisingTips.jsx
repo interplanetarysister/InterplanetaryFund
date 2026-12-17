@@ -14,7 +14,7 @@ export default function FundraisingTips() {
       <h1 className="mt-2 font-display text-3xl font-bold sm:text-4xl">Build a fundraiser people can understand and trust</h1>
       <p className="mt-3 text-muted-foreground">Practical steps for clearer campaigns, stronger communication and respectful supporter outreach. These ideas improve campaign quality; they cannot guarantee donations.</p>
     </header>
-    <ol className="grid gap-4 sm:grid-cols-2">
+    <ol className="ifund-card-grid grid gap-4 sm:grid-cols-2">
       {STEPS.map((step,i)=><li key={step.title} className="rounded-2xl border border-border bg-card p-5">
         <p className="text-sm font-semibold text-primary">Step {i+1}</p>
         <h2 className="mt-2 text-lg font-semibold">{step.title}</h2>

@@ -22,7 +22,7 @@ export default function FundraisingPartners() {
         <Link className="rounded-xl border border-border px-5 py-3 font-semibold" to="/connections">Manage sharing connections</Link>
       </div>
     </header>
-    <section aria-label="How it works" className="grid gap-3 md:grid-cols-3">
+    <section aria-label="How it works" className="ifund-card-grid grid gap-3 md:grid-cols-3">
       {[
         {icon:Lightbulb, title:"1. Prepare with AI",detail:"Improve your story, title and campaign presentation before choosing a fundraising home."},
         {icon:HeartHandshake,title:"2. Choose your host",detail:"Pick a platform that fits your cause. The host handles its own account, payments and donations."},
@@ -34,7 +34,7 @@ export default function FundraisingPartners() {
     <section className="space-y-4" aria-labelledby="destinations-title">
       <div><h2 id="destinations-title" className="text-2xl font-bold">Explore fundraising platforms</h2>
       <p className="mt-2 text-sm text-muted-foreground">Independent services — not confirmed IFund partners. Opening one publishes nothing.</p></div>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="ifund-card-grid grid gap-3 md:grid-cols-3">
         {DESTINATIONS.map(platform=><article className="rounded-2xl border border-border bg-card p-5" key={platform.name}>
           <h3 className="text-xl font-bold">{platform.name}</h3>
           <p className="my-3 min-h-12 text-sm text-muted-foreground">{platform.audience}</p>

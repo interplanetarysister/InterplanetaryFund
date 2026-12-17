@@ -56,7 +56,7 @@ export default function StoredCoverLibrary(){
   {error&&<p role="alert" className="text-sm text-red-500">{error}</p>}
   {notice&&<p role="status" className="text-sm">{notice}</p>}
   {!loading&&!error&&items.length===0&&<p className="text-sm text-muted-foreground">No registered cover uploads on this page. Older legacy images may not appear until a verified storage migration is complete.</p>}
-  <ul className="grid gap-3 sm:grid-cols-2">
+  <ul className="ifund-card-grid grid gap-3 sm:grid-cols-2">
    {items.map(row=><li key={row.url} className="space-y-3 rounded-xl border border-border p-3">
     <span className="relative block"><img src={row.url} alt="Stored campaign cover" loading="lazy" className="aspect-video w-full rounded-lg object-cover"/><span className="absolute bottom-2 right-2"><MediaKindIcon kind="image" className="size-8 [&>svg]:size-4"/></span></span>
     <p className="text-xs text-muted-foreground">{(row.bytes/1048576).toFixed(2)} MB · {row.created_at?new Date(row.created_at).toLocaleDateString():"Saved cover"}</p>

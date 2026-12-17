@@ -250,7 +250,7 @@ export default function CampaignDetail() {
       {related.length > 0 && (
         <details className="ifund-stage ifund-stage-6 ifund-stage-outline ifund-stage-card mt-10 rounded-2xl bg-card px-5 py-4">
           <summary className="font-display text-xl text-foreground">3. Related campaigns</summary>
-          <div className="mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="ifund-card-grid mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {related.map((c) => <CampaignCard key={c.id} campaign={c} />)}
           </div>
         </details>

@@ -88,15 +88,15 @@ export default function Connections() {
           </Link>
         </div>
       </section></details>
-      <section className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3" aria-label="Connection overview">
-        <div className="min-w-0 rounded-2xl border border-border bg-card p-4"><p className="break-words text-xs text-muted-foreground">Actively connected</p>
-          <p className="mt-1 text-3xl font-bold tabular-nums">{connected.length}</p>
+      <section className="ifund-card-grid grid max-w-2xl grid-cols-3 gap-2" aria-label="Connection overview">
+        <div className="min-w-0 rounded-2xl border border-border bg-card p-3"><p className="break-words text-[11px] leading-tight text-muted-foreground">Actively connected</p>
+          <p className="mt-0.5 text-2xl font-bold tabular-nums">{connected.length}</p>
         </div>
-        <div className="min-w-0 rounded-2xl border border-border bg-card p-4"><p className="break-words text-xs text-muted-foreground">Available to add</p>
-          <p className="mt-1 text-3xl font-bold tabular-nums">{readyToAdd}</p>
+        <div className="min-w-0 rounded-2xl border border-border bg-card p-3"><p className="break-words text-[11px] leading-tight text-muted-foreground">Available to add</p>
+          <p className="mt-0.5 text-2xl font-bold tabular-nums">{readyToAdd}</p>
         </div>
-        <div className="min-w-0 rounded-2xl border border-border bg-card p-4"><p className="break-words text-xs text-muted-foreground">Saved public pages</p>
-          <p className="mt-1 text-3xl font-bold tabular-nums">{links.length}</p>
+        <div className="min-w-0 rounded-2xl border border-border bg-card p-3"><p className="break-words text-[11px] leading-tight text-muted-foreground">Saved public pages</p>
+          <p className="mt-0.5 text-2xl font-bold tabular-nums">{links.length}</p>
         </div>
       </section>
 
@@ -144,16 +144,9 @@ export default function Connections() {
           <Search size={17} className="pointer-events-none absolute left-3 top-3 text-muted-foreground" />
           <input type="search" aria-label="Search platforms" className={INPUT + " pl-10"} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find a platform…" />
         </label>
-        {/* The grid sizes itself to its container, not the viewport: with the
-          agent advisory panel open the main column narrows to ~400px while the
-          viewport is still md/lg, so viewport breakpoints kept 7-8 columns and
-          squeezed tiles to ~55px with labels overflowing into neighbours.
-          auto-fill/minmax(112px,1fr) keeps every tile at least 112px wide at any
-          container width — wide enough for the longest single-word platform
-          name ("WordPress.com", 13 chars at text-xs) to fit on one line — and
-          overflow-hidden + break-normal guarantees a label can never spill
-          into the next tile or break mid-word. */}
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-3" aria-label="Platform icons">
+        {/* Compact tiles (owner 2026-12-17): 3 across on phones, container-sized
+          auto-fill from sm; cards size to content, never row-stretched. */}
+        <div className="ifund-card-grid grid grid-cols-3 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(112px,1fr))]" aria-label="Platform icons">
           {tiles.map((platform) => {
             const active = selected.id === platform.id;
             const savedLink = links.some((link) => link.provider === platform.id);
@@ -171,11 +164,11 @@ export default function Connections() {
                 title={"View " + platform.name + " connection steps" + (state==="unavailable" ? " — secure sign-in is not set up yet" : "")}
                 style={state==="connected"?connectedGlowStyle(platform):undefined}
                 className={
-                  "relative flex min-h-28 min-w-0 flex-col items-center justify-start gap-2 overflow-hidden rounded-2xl border bg-card px-2 py-3 text-center text-xs font-semibold leading-tight hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " +
+                  "relative flex min-h-[5.25rem] min-w-0 flex-col items-center justify-center gap-1.5 overflow-hidden rounded-2xl border bg-card px-1.5 py-2 text-center text-xs font-semibold leading-tight hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " +
                   (active ? "border-primary ring-2 ring-primary/30" : state==="connected" ? "border-emerald-500/50" : "border-border")
                 }
               >
-                <BrandMark platform={platform} tone={state==="unavailable"?"muted":"color"} />
+                <BrandMark platform={platform} size="tile" tone={state==="unavailable"?"muted":"color"} />
                 <span title={platform.name} className="w-full min-w-0 break-normal">{platform.name}</span>
                 {(verified || savedLink) && (
                   <span className={"absolute right-1 top-1 size-2.5 rounded-full " + (verified ? "bg-emerald-500" : "bg-cyan-500")} aria-label={verified ? "Securely connected" : "Saved page link"} />

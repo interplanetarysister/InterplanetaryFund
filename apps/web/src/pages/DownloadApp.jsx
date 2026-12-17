@@ -106,7 +106,7 @@ export default function DownloadApp() {
         )}
         {message && <p className="mt-3 text-sm" role="status">{message}</p>}
       </div>
-      <div ref={instructionsRef} className="mt-8 grid gap-4 sm:grid-cols-2">
+      <div ref={instructionsRef} className="ifund-card-grid mt-8 grid gap-4 sm:grid-cols-2">
         <div className="rounded-2xl border border-border p-5">
           <Smartphone className="h-6 w-6 text-primary" aria-hidden="true" />
           <h2 className="mt-3 text-lg font-semibold">Phone or tablet</h2>

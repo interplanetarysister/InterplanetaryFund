@@ -24,7 +24,7 @@ export default function HomeCampaignCards({ campaigns = [] }) {
           Explore all campaigns <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </div>
-      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="ifund-card-grid mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {campaigns.map((campaign) => (
           <div key={campaign.id} className="min-w-0">
             <CampaignCard campaign={campaign} />

@@ -345,7 +345,7 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
             </p>
           </div>
         )}
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="ifund-card-grid grid gap-4 sm:grid-cols-3">
           <label className="block text-sm font-medium">Resolution
             <select className={field} value={imageUrl.trim() && resolution === "480P" ? "720P" : resolution} disabled={Boolean(busy)} onChange={(e) => setResolution(e.target.value)}>
               {RESOLUTIONS.filter(([value]) => !imageUrl.trim() || value !== "480P")

@@ -844,6 +844,11 @@ html:not(.dark) .ifund-night-card:hover .group-hover\:text-primary {
   min-height: 44px;
   touch-action: manipulation;
 }
+/* Card-grid contract (owner 2026-12-17): cards size to their content.
+   Grid rows never stretch a short card to its tallest neighbour, and a
+   card never fills row height with empty space. Apply to every card grid. */
+.ifund-card-grid { align-items: start; }
+.ifund-card-grid > * { min-width: 0; height: auto; align-self: start; }
 @media (prefers-reduced-motion: reduce) {
   .ifund-cosmic-panel,
   .ifund-tap,

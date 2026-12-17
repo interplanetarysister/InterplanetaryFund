@@ -50,7 +50,7 @@ export default function FundYourMission() {
        </div>
      </div>
    </header>
-   <section aria-label="Ways to fund your Mission" className="grid gap-4 md:grid-cols-3">
+   <section aria-label="Ways to fund your Mission" className="ifund-card-grid grid gap-4 md:grid-cols-3">
     {tiles.map(({title,subtitle,detail,to,secondary,icon:Icon})=>
       <article key={title} className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-6 shadow-sm">
         <div className="flex size-12 items-center justify-center rounded-2xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-300"><Icon size={25}/></div>
@@ -68,7 +68,7 @@ export default function FundYourMission() {
      <div className="flex items-center gap-3"><BriefcaseBusiness size={27} className="text-cyan-600"/><h2 className="text-2xl font-bold">Sponsored tasks</h2></div>
      <p className="text-sm text-muted-foreground">Tasks appear only after the sponsor&rsquo;s identity, terms, and reserved funding are confirmed. Viewing a task does not enroll you or make earnings payable.</p>
      {sponsors.phase==="loading"&&<p role="status" className="text-sm">Checking approved sponsor offers…</p>}
-     {sponsors.items.length>0?<div className="grid gap-3 sm:grid-cols-2">
+     {sponsors.items.length>0?<div className="ifund-card-grid grid gap-3 sm:grid-cols-2">
        {sponsors.items.map(o=><article key={o.id} className="rounded-2xl border border-border bg-card p-5">
          <div className="flex items-center justify-between gap-3"><p className="text-xs font-semibold text-muted-foreground">{o.sponsor_name}</p><strong className="text-lg tabular-nums">{new Intl.NumberFormat("en-US",{style:"currency",currency:o.currency}).format(o.reward_minor/100)}</strong></div>
          <h3 className="mt-2 text-lg font-bold">{o.title}</h3><p className="mt-2 text-sm">{o.summary}</p>
@@ -84,7 +84,7 @@ export default function FundYourMission() {
    <section id="scout" className="space-y-4 scroll-mt-20" aria-labelledby="scout-title">
      <div className="flex items-start gap-3"><Radar className="mt-1 text-cyan-600" size={28}/><div><h2 id="scout-title" className="text-2xl font-bold">SCOUT opportunity research</h2>
        <p className="mt-1 text-sm text-muted-foreground">Provider documentation under review for future sponsor tasks. These companies are not yet verified IFund partners or payable member offers.</p></div></div>
-     <div className="grid gap-3 md:grid-cols-3">
+     <div className="ifund-card-grid grid gap-3 md:grid-cols-3">
        {SCOUT_PROVIDERS.map(p=><article key={p.id} className="space-y-3 rounded-2xl border border-border bg-card p-5">
          <div className="flex items-center justify-between gap-2"><h3 className="font-bold">{p.name}</h3><span className="rounded-full border px-2 py-1 text-[11px] font-semibold text-muted-foreground">Research only</span></div>
          <p className="text-sm">{p.evidence}</p><p className="text-xs text-muted-foreground">{p.eligibility}</p>
@@ -98,7 +98,7 @@ export default function FundYourMission() {
      <p className="text-sm text-muted-foreground">Research listings are not paid IFund tasks, endorsements, verified eligibility, or guaranteed funding.</p>
      {state.phase==="loading"&&<p role="status" className="text-sm">Loading checked sources…</p>}
      {state.error&&<p role="alert" className="text-sm">{state.error}</p>}
-     {state.items.length>0?<div className="grid gap-3 sm:grid-cols-2">
+     {state.items.length>0?<div className="ifund-card-grid grid gap-3 sm:grid-cols-2">
        {state.items.map(x=><article key={x.id} className="rounded-2xl border border-border bg-card p-5">
          <h3 className="font-bold">{x.title}</h3><p className="mt-1 text-xs text-muted-foreground">{x.provider||"External provider"} · Source checked {String(x.verified_at||"").slice(0,10)}</p>
          <p className="mt-3 line-clamp-3 text-sm text-muted-foreground">{x.description}</p>

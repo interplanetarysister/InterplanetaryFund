@@ -93,7 +93,7 @@ test("onboarding tiles carry the #459 brand color, glow, and container grid", ()
   // Ported from main's Connections repair: brand-colored icons (muted only
   // dims), glowing connected tiles, honest per-tile state, and the
   // container-sized grid so labels never spill or break mid-word.
-  assert.match(step, /grid-cols-\[repeat\(auto-fill,minmax\(112px,1fr\)\)\]/);
+  assert.match(step, /ifund-card-grid grid grid-cols-3 gap-2 sm:grid-cols-\[repeat\(auto-fill,minmax\(112px,1fr\)\)\]/);
   assert.doesNotMatch(step, /sm:grid-cols-5/);
   assert.match(step, /connectionIconState\(platform, \{ connected: verified, providerReady \}\)/);
   assert.match(step, /data-connection-state=\{state\}/);
