@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # Base44 UI and navigation parity — authoritative implementation contract
 
 Source of truth: `interplanetarysister/interplanetary-fund2` at `src/App.jsx`, `src/components/Layout.jsx`, `src/components/MobileBottomNav.jsx`, and the original pages and components. Destination: this repository's React/Vite frontend, deployed to Cloudflare Pages with Supabase/Cloudflare services. Do not import the Base44 runtime or resurrect Convex/Vercel.

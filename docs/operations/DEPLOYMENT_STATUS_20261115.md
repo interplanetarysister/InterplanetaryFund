@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # Interplanetary Fund — GitHub / Cloudflare deployment register
 
 **Snapshot:** 2026-11-15 approximately 18:15 Pacific (2026-11-16 02:15 UTC). **Read-only, source-of-record check against the Cloudflare Pages API and canonical GitHub repository.** This is an observation, **not** a deployment approval or a statement that all application routes work. Cloudflare states are transient; check the live API before acting.

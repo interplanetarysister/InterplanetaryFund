@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # Shared team context — canonical iFund behavior contract (2026-11-15)
 
 **Owner directive:** If a user interacts with any iFund user-facing agent, the resulting relevant conversation and campaign information is available across the **entire agent team for that user**. This is the standing account-level agreement, not a repeated per-handoff consent. Agents should understand earlier relevant conversations without requiring users to restate them.

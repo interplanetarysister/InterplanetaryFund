@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # iFund weekly lesson round 1 — executed synthetic exercises and evidence
 
 Execution: 2026-11-14. The five existing enabled ChatGPT development automations accepted immediate `run_now` requests, but each returned `inline_run`: assignments were handled within the initiating conversation, **not** as independent remote agents or a background queue. This document records nine **separately scoped, synthetic, assistant-produced lesson exercises**. They are source-learning evidence only, not independently reviewed mastery, real user-facing service activity, verified runtime handoff, or underlying model retraining.

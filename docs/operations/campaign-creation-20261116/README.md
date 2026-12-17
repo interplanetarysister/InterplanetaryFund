@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # Campaign creation and agent feature repairs — November 16, 2026
 
 The canonical creator now offers the current member agreement before a confirmed member's first account save while preserving guest drafting. A working title permits saving the first stage. Existing account drafts remain editable when browser storage is unavailable. Confirmed campaign receipts preserve pending setup across reload after a setup-write failure; recovery is owner/campaign scoped and does not authorize publishing. Private draft receipts open the owner editor rather than the active-only public campaign page. Editorial field actions reveal the relevant wizard stage before focusing it.

@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # Reporter blog migration
 
 Status: merged to `main` in commit `d3b4a7975ee0e62000a630d7c347fbbbd0690bfe`. Cloudflare production deployment and runtime verification are pending. The original Base44 publication remains intact until cutover checks pass.

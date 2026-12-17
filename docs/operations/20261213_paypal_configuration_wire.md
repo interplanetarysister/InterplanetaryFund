@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # PayPal configuration wire-in — 2026-12-13
 
 Dashboard-verified by Mikki's signed-in browser session 2026-12-13
@@ -19,7 +21,7 @@ Dashboard-verified by Mikki's signed-in browser session 2026-12-13
 ## Donor-cover rate
 - Sample: Nov 25 2026 Direct Card Payments (VISA), gross $5.50,
   fee $0.45, net $5.05 = 2.89% + $0.29 exactly; the prior provisional
-  2.99% + $0.49 would be ~$0.65.
+  ~~2.99% + $0.49~~ (superseded: donor fee cover 2.89% + $0.29) would be ~$0.65.
 - Server defaults and worker env set to 2.89 / 29
   (`IFUND_PAYPAL_FEE_PCT`, `IFUND_PAYPAL_FEE_FIXED_CENTS`).
 - Uncertainty: one card sample does not settle PayPal-balance/Venmo/

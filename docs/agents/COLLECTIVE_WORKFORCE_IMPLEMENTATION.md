@@ -1,3 +1,5 @@
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+
 # Collective workforce implementation record
 
 Tracking: [migration #137](https://github.com/interplanetarysister/InterplanetaryFund/issues/137). Baseline: upstream `main` at `af3acb935e577f7fd9ff021822debc5bc5f43969`. Inspected November 3, 2026 (Los Angeles). The owner supplied the complete network directive and explicitly authorized verified production increments. Workers Free was confirmed in this session; no paid adoption is authorized.
