@@ -56,6 +56,7 @@ export async function fixture({ workforce = false } = {}) {
       "20261104055345_ifund_collective_workforce.sql",
       "20261104062233_ifund_preview_workforce_isolation.sql",
       "20261106031923_ifund_isolated_story_preview_access.sql",
+      "20261217020000_ifund_workforce_secret_dual_accept.sql",
     ])
       await db.exec(
         readFileSync(

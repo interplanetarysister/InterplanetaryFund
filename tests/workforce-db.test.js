@@ -819,3 +819,43 @@ test("operator preview permission probe selects a consenting identity and rolls 
     await db.close();
   }
 });
+
+test("dual-accept: next production key accepted alongside current, promotion retires old", async () => {
+  const db = await setup();
+  const next = "d".repeat(64), preview = "c".repeat(64);
+  try {
+    await db.exec("reset role");
+    await db.query(
+      "update ifund_ops.workforce_control set preview_enabled=true,preview_worker_secret_sha256=encode(sha256(convert_to($1,'UTF8')),'hex'),next_worker_secret_sha256=encode(sha256(convert_to($2,'UTF8')),'hex')",
+      [preview, next],
+    );
+    // next key cannot duplicate current or preview digest
+    await assert.rejects(
+      db.query("update ifund_ops.workforce_control set next_worker_secret_sha256=worker_secret_sha256"),
+    );
+    await assert.rejects(
+      db.query("update ifund_ops.workforce_control set next_worker_secret_sha256=preview_worker_secret_sha256"),
+    );
+    // both current and next accepted as production; preview stays preview
+    for (const [key, channel] of [[secret, "production"], [next, "production"], [preview, "preview"]]) {
+      await actor(db, uid, key);
+      assert.equal(
+        (await db.query("select public.ifund_workforce_snapshot() r")).rows[0].r.environment,
+        channel,
+      );
+    }
+    await actor(db, uid, "f".repeat(64));
+    await assert.rejects(begin(db), /Verified executor required/);
+    // promote: old key retired, next key is the production key
+    await db.exec("reset role; update ifund_ops.workforce_control set worker_secret_sha256=next_worker_secret_sha256,next_worker_secret_sha256=null");
+    await actor(db, uid, secret);
+    await assert.rejects(begin(db), /Verified executor required/);
+    await actor(db, uid, next);
+    assert.equal(
+      (await db.query("select public.ifund_workforce_snapshot() r")).rows[0].r.environment,
+      "production",
+    );
+  } finally {
+    await db.close();
+  }
+});
