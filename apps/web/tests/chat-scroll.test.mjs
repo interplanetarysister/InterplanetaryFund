@@ -395,3 +395,51 @@ test("hook verifies the instant jump landed and retries reveal paths", () => {
   // of silently stranding the reader away from the newest message.
   assert.match(hook, /revealed/);
 });
+
+test("floating panel first open: history refresh during landing re-lands, never pills", () => {
+  // 2026-12-17 acceptance round 2: pill + Story passed, but floating
+  // Ask NEXUS first open intermittently stopped at an older message
+  // with the ↓ New pill; reopen opened at the newest. Sequence: panel
+  // opens with prefetched history (reset -> instant, positioned), then
+  // roster/status/compose layout settling shrinks the log box and the
+  // on-open history refresh merges newer/taller entries. The reader
+  // never scrolled, yet the cached pin reads unpinned — growth inside
+  // the landing window must re-land instantly, not offer the pill.
+  const box = { clientHeight: 420, scrollHeight: 9000, scrollTop: 9000 - 420 };
+  assert.equal(distanceFromBottom(box), 0);
+  // Layout settling: box shrinks, content grows, reader untouched.
+  box.clientHeight = 340;
+  box.scrollHeight += 260;
+  assert.ok(distanceFromBottom(box) > CHAT_PIN_THRESHOLD_PX);
+  assert.equal(isPinnedToBottom(box), false);
+  // Refresh growth (newest id changed) while landing: instant re-land.
+  assert.deepEqual(
+    chatScrollDecision({
+      resetChanged: false, positioned: true,
+      prevCount: chatGrowthCount(120, false),
+      nextCount: chatGrowthCount(122, false),
+      pinned: false, grew: true, hasLayout: true, landing: true,
+    }),
+    { action: "instant", positioned: true },
+  );
+  // Same growth after the reader scrolled up (landing ended by user
+  // intent): the pill contract is unchanged.
+  assert.deepEqual(
+    chatScrollDecision({
+      resetChanged: false, positioned: true,
+      prevCount: chatGrowthCount(122, false),
+      nextCount: chatGrowthCount(124, false),
+      pinned: false, grew: true, hasLayout: true, landing: false,
+    }),
+    { action: "pill", positioned: true },
+  );
+  // Hook wiring: landing window starts on reset/history-arrival and
+  // reveal positioning, ends on user scroll intent, and observers
+  // re-pin through it (not only the 1s settle window).
+  const hook = src("hooks/useChatScroll.js");
+  assert.match(hook, /landingUntilRef/);
+  assert.match(hook, /landing: !resetChanged && Date\.now\(\) < landingUntilRef\.current/);
+  assert.match(hook, /decision\.action === "instant" && \(resetChanged \|\| !wasPositioned\)/);
+  assert.match(hook, /landingUntilRef\.current = 0/);
+  assert.match(hook, /\(pinnedRef\.current \|\| landing\)/);
+});

@@ -42,6 +42,11 @@ import {
  * on the next render/observer callback instead of stranding the
  * reader at the oldest message; a <details> toggle reveal retries
  * explicitly; and revealing while scrolled up surfaces the pill.
+ * First-open landing window: growth and layout shifts shortly after
+ * the reset/open jump re-land instantly until the reader scrolls —
+ * the floating panel's history refresh + roster/status settling used
+ * to flip the pin and strand first open at an older message with
+ * the pill, while reopen (refresh already merged) landed correctly.
  * Surfaces must also give the log a definite bounded height (see
  * MemberAgentChat): a box that expands to the full history never
  * overflows, so no jump or pill logic can ever engage.
@@ -73,6 +78,14 @@ export function useChatScroll({
   // After an instant (initial/reset) jump, keep re-pinning briefly while
   // async content settles; any user scroll intent ends the settle.
   const settleUntilRef = useRef(0);
+  // Bounded first-open landing window: after a reset/open instant jump
+  // (or async history arrival) the reader has not scrolled yet, but
+  // panel layout settling (roster, service status, compose height) and
+  // the history refresh merging taller cards can flip the cached pin
+  // to unpinned. Growth/layout shifts inside the window re-land
+  // instantly at the newest message instead of offering the pill;
+  // any user scroll intent ends the window immediately.
+  const landingUntilRef = useRef(0);
   const lastBoxSizeRef = useRef({ element: null, width: 0, height: 0 });
 
   // Returns whether the jump actually landed at the bottom. Instant
@@ -139,6 +152,7 @@ export function useChatScroll({
       });
       pinnedRef.current = pinned;
     }
+    const wasPositioned = previous.positioned;
     const decision = chatScrollDecision({
       resetChanged,
       positioned: previous.positioned,
@@ -148,7 +162,10 @@ export function useChatScroll({
       followGrowth,
       grew,
       hasLayout: hasChatLayout(element),
+      landing: !resetChanged && Date.now() < landingUntilRef.current,
     });
+    if (decision.action === "instant" && (resetChanged || !wasPositioned))
+      landingUntilRef.current = Date.now() + 15000;
     if (itemCount > previous.itemCount || grew || resetChanged) forcePinRef.current = false;
     previousRef.current = {
       resetKey, itemCount, positioned: decision.positioned,
@@ -190,11 +207,15 @@ export function useChatScroll({
         // Only count as positioned once the jump verifiably lands;
         // otherwise the next reveal/resize/render retries.
         previous.positioned = jumpToBottom(true);
+        if (previous.positioned)
+          landingUntilRef.current = Date.now() + 15000;
         return;
       }
       const settling = Date.now() < settleUntilRef.current;
+      const landing = Date.now() < landingUntilRef.current;
       if (!followGrowth || programmaticRef.current) return;
-      if ((sizeChanged || settling) && pinnedRef.current &&
+      if ((sizeChanged || settling || landing) &&
+          (pinnedRef.current || landing) &&
           distanceFromBottom(current) > threshold) {
         if (!jumpToBottom(true)) previous.positioned = false;
         return;
@@ -202,7 +223,7 @@ export function useChatScroll({
       // Revealed (folded section reopened, panel shown) while the
       // reader is away from the newest message: surface the pill
       // instead of silently stranding them at older messages.
-      if (revealed && !pinnedRef.current &&
+      if (revealed && !pinnedRef.current && !landing &&
           distanceFromBottom(current) > threshold) {
         setShowNew(true);
       }
@@ -240,7 +261,8 @@ export function useChatScroll({
       // Cards/icons mounting inside the box during the settle window
       // grow the content after the initial jump; re-pin to the newest.
       mutationObserver = new MutationObserver(() => {
-        if (Date.now() < settleUntilRef.current) reposition(false);
+        if (Date.now() < settleUntilRef.current ||
+            Date.now() < landingUntilRef.current) reposition(false);
       });
       mutationObserver.observe(element, { childList: true, subtree: true });
     }
@@ -298,6 +320,7 @@ export function useChatScroll({
     programmaticDistanceRef.current = null;
     forcePinRef.current = false;
     settleUntilRef.current = 0;
+    landingUntilRef.current = 0;
     // A stale jump timer must not clear a later jump's suppression.
     window.clearTimeout(programmaticTimer.current);
     const element = scrollRef.current;
