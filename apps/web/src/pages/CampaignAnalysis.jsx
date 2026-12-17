@@ -17,7 +17,8 @@ import { plural } from "@/lib/plural.mjs";
 // color-coded stage cards with jump nav + Next/Back (no scroll wall).
 // Owner-gated: campaign/mission loads are owner-scoped and fail closed for
 // non-owners. External groups are never joined here: connect -> review ->
-// you approve. IFund communities join only on the member's own tap.
+// you approve. IFund communities connect only after the member reviews
+// and approves on their own tap; no button implies an automatic join.
 const CHANNEL_LABEL = { baseline: "Start here", explore: "Worth researching", consider_carefully: "Review risks first", optional: "Optional" };
 
 export default function CampaignAnalysis({ kind = "campaign" }) {
@@ -224,7 +225,7 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
               <div className="analysis-bar-fill h-full rounded-full" style={{ width: row.pct + "%" }} />
             </div>
             {row.earned < row.max && <p className="mt-1 text-sm text-muted-foreground">{row.tip}{" "}
-              <Link className="font-semibold text-primary underline" to={editHref(row.field)}>Fix it</Link></p>}
+              <Link className="inline-flex min-h-11 items-center font-semibold text-primary underline" to={editHref(row.field)}>Fix it</Link></p>}
           </li>)}
         </ul>
         {kind === "campaign" && <label className="flex min-h-11 items-center gap-3 rounded-xl border border-border p-3 text-sm">
@@ -303,12 +304,13 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
         <label className="block text-sm font-semibold" htmlFor="analysis-group-filter">Filter groups &amp; accounts</label>
         <input id="analysis-group-filter" type="search" value={filter} onChange={e => setFilter(e.target.value)}
           placeholder="Search communities and platforms" className="analysis-field min-h-11 w-full rounded-xl px-4 text-base" />
-        <h3 className="font-semibold">IFund communities — join now</h3>
+        <h3 className="font-semibold">IFund communities — connect, review, you approve</h3>
+        <p className="text-sm text-muted-foreground">Nothing connects on its own. Review a community first (View), then approve the connection yourself. You can disconnect any time.</p>
         {groups.phase === "loading" && <p role="status" className="text-sm text-muted-foreground">Loading communities…</p>}
         {groups.phase === "error" && <p role="alert" className="text-sm">{groups.error}</p>}
         {joinError && <p role="alert" className="text-sm">{joinError}</p>}
         {groups.phase === "ready" && (communities.length === 0
-          ? <p className="text-sm text-muted-foreground">No published IFund communities match. <Link className="font-semibold text-primary underline" to="/community">Browse communities</Link></p>
+          ? <p className="text-sm text-muted-foreground">No published IFund communities match. <Link className="inline-flex min-h-11 items-center font-semibold text-primary underline" to="/community">Browse communities</Link></p>
           : <ul className="space-y-3">{communities.map(community => <li key={community.id} className="space-y-1 rounded-xl border border-border p-3">
               <p className="font-semibold">{community.name}</p>
               {community.description && <p className="line-clamp-2 text-sm text-muted-foreground">{community.description}</p>}
@@ -316,8 +318,8 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
                 <button type="button" disabled={joinBusy === community.id || typeof groups.memberships[community.id] !== "boolean"} onClick={() => toggleJoin(community)}
                   className="ifund-stage-button min-h-11 rounded-xl px-4 text-sm font-semibold disabled:opacity-50">
                   {joinBusy === community.id ? "Working…"
-                    : groups.memberships[community.id] === true ? "Leave community"
-                    : groups.memberships[community.id] === false ? "Join community"
+                    : groups.memberships[community.id] === true ? "Connected — disconnect"
+                    : groups.memberships[community.id] === false ? "Connect — review & approve"
                     : groups.memberships[community.id] === null ? "Membership unverified"
                     : "Checking membership…"}</button>
                 <Link to={"/community/" + encodeURIComponent(community.id)} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold">View</Link>
@@ -353,7 +355,7 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
         {nexus.phase === "ready" && <div className="space-y-2 rounded-xl border border-border p-4 text-sm" aria-live="polite">
           {nexus.answer.split(/\n\s*\n/).filter(Boolean).slice(0, 2).map((para, i) => <p key={i}>{para}</p>)}
         </div>}
-        <p className="text-xs text-muted-foreground">Prefer the full workspace? <Link className="font-semibold text-primary underline" to="/agents?tab=strategy">Open Strategy</Link> — it stays available.</p>
+        <p className="text-xs text-muted-foreground">Prefer the full workspace? <Link className="inline-flex min-h-11 items-center font-semibold text-primary underline" to="/agents?tab=strategy">Open Strategy</Link> — it stays available.</p>
       </>}
     </StepCard>
 

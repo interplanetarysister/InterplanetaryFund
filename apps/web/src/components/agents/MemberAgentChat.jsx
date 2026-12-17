@@ -51,7 +51,10 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
   // messages only while pinned, otherwise offer the "↓ New" pill.
   // Count the busy row and the answer replacing it, not just messages:
   // otherwise scrolling up during the reply wait could miss the pill.
-  const chat = useChatScroll({ resetKey: selected, itemCount: chatGrowthCount(messages.length, busy) });
+  const chat = useChatScroll({ resetKey: selected, itemCount: chatGrowthCount(messages.length, busy),
+    // Newest-entry identity: an answer/error landing without a count
+    // change must still follow while pinned or offer the pill.
+    growthKey: (messages[messages.length - 1]?.id || "empty") + "|" + busy + "|" + (error ? 1 : 0) });
 
   useEffect(() => {
     inFlight.current?.abort();

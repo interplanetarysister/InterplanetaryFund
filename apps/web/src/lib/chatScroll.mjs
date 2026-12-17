@@ -23,6 +23,17 @@ export function isPinnedToBottom(metrics, threshold = CHAT_PIN_THRESHOLD_PX) {
 }
 
 /**
+ * Does the scroll box actually have layout right now? A box inside a
+ * closed <details>, a not-yet-mounted conditional branch, or a hidden
+ * panel reports 0 heights; jumping then is a no-op, so the surface must
+ * NOT be marked positioned — it has to retry when it becomes visible
+ * (2026-12-17 recheck: surfaces opened at the oldest message).
+ */
+export function hasChatLayout(metrics) {
+  return Boolean(metrics) && metrics.clientHeight > 0 && metrics.scrollHeight > 0;
+}
+
+/**
  * Was the reader pinned BEFORE the newest content grew the box?
  * At append time the new message is already in the DOM, so the live
  * distance-from-bottom includes its height; subtracting the growth
@@ -68,6 +79,12 @@ export function scrollBehaviorFor({ instant = false, reducedMotion = false } = {
  * @param {boolean} input.pinned Reader is within the pin threshold.
  * @param {boolean} [input.followGrowth] False for history browsers whose
  *   growth is older items prepended at the top (no follow, no pill).
+ * @param {boolean} [input.grew] The newest entry changed even though the
+ *   count did not (capped list dropping its oldest, busy row replaced by
+ *   the answer, an error row landing). Count-only growth misses those
+ *   arrivals entirely: no follow and no pill.
+ * @param {boolean} [input.hasLayout] The scroll box has real layout; an
+ *   instant jump into a hidden/unmounted box does not position it.
  * @returns {{action: "instant"|"smooth"|"pill"|"none", positioned: boolean}}
  */
 export function chatScrollDecision({
@@ -77,17 +94,21 @@ export function chatScrollDecision({
   nextCount,
   pinned,
   followGrowth = true,
+  grew = false,
+  hasLayout = true,
 }) {
   if (resetChanged) {
-    return { action: "instant", positioned: nextCount > 0 };
+    return { action: "instant", positioned: nextCount > 0 && hasLayout };
   }
   if (!positioned && nextCount > 0) {
     // History arrived after an empty first render: start at the newest
     // message instantly instead of smooth-sweeping through the backlog.
-    return { action: "instant", positioned: true };
+    // If the box has no layout yet (hidden panel, closed <details>,
+    // conditional branch), stay unpositioned so reveal retries.
+    return { action: "instant", positioned: hasLayout };
   }
-  if (nextCount > prevCount && followGrowth) {
+  if ((nextCount > prevCount || grew) && followGrowth) {
     return { action: pinned ? "smooth" : "pill", positioned: true };
   }
-  return { action: "none", positioned: positioned || nextCount > 0 };
+  return { action: "none", positioned: positioned || (nextCount > 0 && hasLayout) };
 }

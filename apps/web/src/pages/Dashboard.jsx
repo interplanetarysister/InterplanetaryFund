@@ -78,14 +78,14 @@ export default function Dashboard() {
       </div>
       <Sparkles size={170} strokeWidth={0.65} className="pointer-events-none absolute -right-4 -top-12 text-cyan-300/20 sm:right-10" aria-hidden="true"/>
     </header>
-    <section className="ifund-stage ifund-stage-1 ifund-stage-outline ifund-night-card ifund-dashboard-card ifund-dashboard-module space-y-3" aria-label="What If private Missions">
-      <h2 className="text-xl font-semibold">1. Start here</h2>
+    <details className="ifund-stage-card ifund-night-card ifund-dashboard-card ifund-dashboard-module space-y-3 rounded-2xl border border-border bg-card p-4">
+      <summary className="flex min-h-11 cursor-pointer items-center"><h2 className="text-xl font-semibold">1. Start here</h2></summary>
       <p className="text-sm text-muted-foreground">Private Mission from an idea. Fundraiser optional; nothing publishes without your review.</p>
       <div className="flex flex-wrap gap-3">
         <Link to="/what-if" className="ifund-interactive ifund-dashboard-primary">Open What If</Link>
         <Link to="/missions" className="ifund-interactive ifund-dashboard-secondary">My Missions</Link>
       </div>
-    </section>
+    </details>
     <div className="ifund-dashboard-shortcuts">
       <Link to="/missions" className="ifund-interactive-card ifund-dashboard-shortcut"><FolderKanban size={21}/><span>My Missions</span><ArrowUpRight size={15} className="ml-auto"/></Link>
       <Link to="/discover" className="ifund-interactive-card ifund-dashboard-shortcut"><Compass size={21}/><span>Discover</span><ArrowUpRight size={15} className="ml-auto"/></Link>
@@ -105,16 +105,16 @@ export default function Dashboard() {
         </div>
       ))}
     </div>
-    <section className="ifund-night-card ifund-dashboard-card ifund-dashboard-module" aria-labelledby="dashboard-agent-team-heading">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <details className="ifund-stage-card ifund-night-card ifund-dashboard-card ifund-dashboard-module rounded-2xl border border-border bg-card p-4">
+      <summary className="flex min-h-11 cursor-pointer items-center"><h2 id="dashboard-agent-team-heading" className="text-xl font-bold">2. Ten agents, one workspace</h2></summary>
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="ifund-dashboard-eyebrow">Your AI team</p>
-          <h2 id="dashboard-agent-team-heading" className="mt-1 text-xl font-bold">2. Ten agents, one workspace</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">One chat with NEXUS; specialists work behind it. Nothing posts, sends, pays, or publishes without your approval.</p>
         </div>
         <Link to="/agents" className="ifund-interactive ifund-dashboard-secondary">Meet the team <ArrowUpRight size={15}/></Link>
       </div>
-      <details className="ifund-stage-card mt-4 rounded-2xl border border-border p-4"><summary className="font-semibold">Meet your specialists</summary><ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      <details className="ifund-stage-card mt-4 rounded-2xl border border-border p-4"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">Meet your specialists</summary><ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {AGENT_WORKSPACES.map((role) => (
           <li key={role.identity}>
             <Link to={agentToolHref(role.identity)} className="flex h-full min-h-[96px] flex-col gap-2 rounded-2xl border border-border p-3 transition hover:border-cyan-500/60 hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500">
@@ -126,10 +126,11 @@ export default function Dashboard() {
         ))}
       </ul>
       <p className="mt-3 text-xs text-muted-foreground">AI assistance is one switch for the whole team. Manage it in <Link to="/permissions?section=ai" className="inline-flex min-h-11 items-center underline">Permissions</Link>. Turning it off stops suggestions everywhere.</p></details>
-    </section>
+    </details>
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(260px,340px)]">
-      <section className="ifund-night-card ifund-dashboard-card ifund-dashboard-module space-y-4">
-        <div><p className="ifund-dashboard-eyebrow">Build and manage</p><h2 className="text-xl font-bold">3. Your fundraising hub</h2>
+      <details className="ifund-stage-card ifund-night-card ifund-dashboard-card ifund-dashboard-module space-y-4 rounded-2xl border border-border bg-card p-4">
+        <summary className="flex min-h-11 cursor-pointer items-center"><h2 className="text-xl font-bold">3. Your fundraising hub</h2></summary>
+        <div><p className="ifund-dashboard-eyebrow">Build and manage</p>
           <p className="mt-2 text-sm text-muted-foreground">Campaigns, external fundraisers, verified finances. Only provider-confirmed totals shown.</p></div>
         <div className="grid gap-2 sm:grid-cols-2">
           <Link to="/campaigns" className="ifund-dashboard-mini-link">Manage campaigns <ArrowUpRight size={15}/></Link>
@@ -137,16 +138,16 @@ export default function Dashboard() {
           <Link to="/ledger" className="ifund-dashboard-mini-link">Verified finances <ArrowUpRight size={15}/></Link>
           <Link to="/giving" className="ifund-dashboard-mini-link">My giving <ArrowUpRight size={15}/></Link>
         </div>
-      </section>
-      <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="font-semibold">4. Following</summary><div className="mt-3"><FollowFeed ownerId={user?.id}/></div></details>
+      </details>
+      <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">4. Following</summary><div className="mt-3"><FollowFeed ownerId={user?.id}/></div></details>
     </div>
-    <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="font-semibold">5. Referrals &amp; rewards</summary><div className="mt-3"><ReferralRewards ownerId={user?.id} /></div></details>
-    <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="font-semibold">6. Plan &amp; trial</summary><div className="mt-3 space-y-4"><PremiumOpportunity context="dashboard" /><TrialCreationBalance /></div></details>
-    <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="font-semibold">7. Events &amp; experiences</summary><div className="mt-3"><EventsDashboardSection /></div></details>
+    <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">5. Referrals &amp; rewards</summary><div className="mt-3"><ReferralRewards ownerId={user?.id} /></div></details>
+    <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">6. Plan &amp; trial</summary><div className="mt-3 space-y-4"><PremiumOpportunity context="dashboard" /><TrialCreationBalance /></div></details>
+    <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">7. Events &amp; experiences</summary><div className="mt-3"><EventsDashboardSection /></div></details>
     {myCampaignError && <p role="alert">{myCampaignError}</p>}
-    {myCampaigns.length > 0 && <section aria-label="Your saved campaigns"><h2 className="mb-4 text-xl font-semibold">8. Your saved campaigns</h2><p className="mb-3 text-sm text-muted-foreground">Tap to continue, or Analyze for a full report.</p><ul className="space-y-2">{myCampaigns.map(c => <li key={c.id} className="flex items-center gap-2"><div className="min-w-0 flex-1"><CampaignPickerRow campaign={c} to={campaignCardHref(c)} /></div><AnalyzeButton id={c.id} /></li>)}</ul></section>}
+    {myCampaigns.length > 0 && <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="flex min-h-11 cursor-pointer items-center"><h2 className="text-xl font-semibold">8. Your saved campaigns ({myCampaigns.length})</h2></summary><p className="mb-3 mt-3 text-sm text-muted-foreground">Tap a campaign to continue, or Analyze for a full report.</p><ul className="space-y-2">{myCampaigns.map(c => <li key={c.id} className="flex items-center gap-2"><div className="min-w-0 flex-1"><CampaignPickerRow campaign={c} to={campaignCardHref(c)} /></div><AnalyzeButton id={c.id} /></li>)}</ul></details>}
     {campaignError && <p role="alert">{campaignError}</p>}
-    {campaigns.length > 0 && <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="font-semibold">9. Discover active campaigns</summary><div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{campaigns.map(c => <CampaignCard key={c.id} campaign={c} />)}</div></details>}
+    {campaigns.length > 0 && <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">9. Discover active campaigns</summary><div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{campaigns.map(c => <CampaignCard key={c.id} campaign={c} />)}</div></details>}
     <div className="flex justify-end"><button onClick={signOut} className="min-h-11 rounded-xl border border-border px-5 py-2 text-sm">Sign out</button></div>
   </main>;
 }

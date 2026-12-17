@@ -5,6 +5,29 @@
 .analysis-bar-track { background: hsl(var(--muted)); }
 .analysis-bar-fill { background: var(--stage); }
 
+/* Selected stage pill / badge / stage button: pin the stage fill + text.
+   Root cause of the dark-on-dark-blue selected pill: `.ifund-stage` is
+   overloaded — styles/ifund-next-cosmic.css gives it an ambient surface
+   background, and `html.dark .ifund-stage` (specificity 0,2,1) outranked
+   nav-stage.css `.ifund-stage-jump[aria-current="step"]` (0,2,0), so in
+   dark theme the selected pill kept the near-black cosmic background
+   (#09142b) under near-black stage text (#080c19) = 1.06:1. The doubled
+   class selectors below (0,3,0 / 0,3,1) win regardless of sheet order.
+   Pairs: light white on stage hues 5.18–7.10:1; dark #080c19 on the light
+   stage hues 10.56–13.18:1 — AA in both themes. */
+.ifund-stage.ifund-stage-jump[aria-current="step"],
+.ifund-stage.ifund-stage-badge,
+.ifund-stage.ifund-stage-button {
+  background: var(--stage);
+  color: var(--stage-text);
+}
+html.dark .ifund-stage.ifund-stage-jump[aria-current="step"],
+html.dark .ifund-stage.ifund-stage-badge,
+html.dark .ifund-stage.ifund-stage-button {
+  background: var(--stage);
+  color: var(--stage-text);
+}
+
 /* Entry button (My Campaigns / Workspace / Dashboard / Mission): violet,
    obviously clickable, 44px via min-h-11 at call sites. */
 .analysis-analyze-button { background: #6d28d9; color: #ffffff; }
