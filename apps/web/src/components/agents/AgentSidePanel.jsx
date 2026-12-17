@@ -57,7 +57,8 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
   const liveState=serviceStatus===undefined?"unknown":agentLiveState(serviceStatus,identity);
   // Start at the newest message on open/agent switch; follow new
   // messages only while pinned, otherwise offer the "↓ New" pill.
-  const chat = useChatScroll({ resetKey: agent ? identity : "closed", itemCount: chatGrowthCount(messages.length + (error ? 1 : 0) + (voiceError ? 1 : 0), busy) });
+  const chat = useChatScroll({ resetKey: agent ? identity : "closed", itemCount: chatGrowthCount(messages.length + (error ? 1 : 0) + (voiceError ? 1 : 0), busy),
+    growthKey: (messages[messages.length - 1]?.id || "empty") + "|" + busy + "|" + (error ? 1 : 0) + "|" + (voiceError ? 1 : 0) });
   useEffect(() => {
     if(!voiceSuggestion?.text || !agent || consumedSuggestion.current===voiceSuggestion.id)return;
     consumedSuggestion.current=voiceSuggestion.id;

@@ -192,3 +192,86 @@ test("chat contrast pairs meet WCAG targets in both themes", () => {
   assert.match(src("styles/agent-companion.css"), /\.ifund-agent-side-panel textarea \{ color:#ffffff; -webkit-text-fill-color:#ffffff; \}/);
   assert.match(src("components/agents/AgentOperationsRoom.jsx"), /bg-slate-950 p-3 text-slate-100 sm:p-4/);
 });
+
+/* 2026-12-17 signed-in recheck regressions: (1) Messaging "↓ New" pill
+   never appeared after scroll-up + reply; (8) /messaging opened at the
+   oldest message and the floating Ask panel at its intro. */
+test("same-count arrivals still follow while pinned and pill while scrolled up", () => {
+  // Capped ops room (80 items, oldest dropped), busy row replaced by the
+  // answer, or an error row: count is flat, newest entry changed.
+  for (const [pinned, action] of [[true, "smooth"], [false, "pill"]]) {
+    assert.deepEqual(
+      chatScrollDecision({
+        resetChanged: false, positioned: true, prevCount: 80, nextCount: 80,
+        pinned, grew: true,
+      }),
+      { action, positioned: true },
+    );
+  }
+  // No newest-entry change and no count growth: still no movement.
+  assert.equal(
+    chatScrollDecision({
+      resetChanged: false, positioned: true, prevCount: 80, nextCount: 80,
+      pinned: false, grew: false,
+    }).action,
+    "none",
+  );
+  // History browsers prepending older items never pill, grew or not.
+  assert.equal(
+    chatScrollDecision({
+      resetChanged: false, positioned: true, prevCount: 30, nextCount: 30,
+      pinned: false, grew: true, followGrowth: false,
+    }).action,
+    "none",
+  );
+});
+
+test("a jump into a hidden or unmounted box does not count as positioned", () => {
+  // Reset/open while the box is inside a closed <details>, a hidden
+  // panel, or a conditional branch: retry on reveal, do not open at
+  // the oldest message.
+  assert.deepEqual(
+    chatScrollDecision({
+      resetChanged: true, positioned: false, prevCount: 0, nextCount: 60,
+      pinned: true, hasLayout: false,
+    }),
+    { action: "instant", positioned: false },
+  );
+  // Async history arriving while still hidden likewise stays unpositioned.
+  assert.deepEqual(
+    chatScrollDecision({
+      resetChanged: false, positioned: false, prevCount: 0, nextCount: 60,
+      pinned: true, hasLayout: false,
+    }),
+    { action: "instant", positioned: false },
+  );
+  // Once layout exists the same states position instantly at the newest.
+  assert.deepEqual(
+    chatScrollDecision({
+      resetChanged: false, positioned: false, prevCount: 60, nextCount: 60,
+      pinned: true, hasLayout: true,
+    }),
+    { action: "instant", positioned: true },
+  );
+});
+
+test("hook retries bottom-start on reveal, remount, and layout settle", () => {
+  const hook = src("hooks/useChatScroll.js");
+  assert.match(hook, /hasChatLayout\(element\)/);
+  assert.match(hook, /element !== previous\.element/); // remounted box = fresh start
+  assert.match(hook, /new ResizeObserver/); // reveal/resize reposition
+  assert.match(hook, /new MutationObserver/); // settle-window content growth
+  assert.match(hook, /settleUntilRef/);
+  // User intent cancels the browser smooth animation and stale timers,
+  // so a scroll-up during a jump is never overridden by that jump.
+  assert.match(hook, /element\.scrollTo\(\{ top: element\.scrollTop, behavior: "auto" \}\)/);
+  assert.ok((hook.match(/clearTimeout\(programmaticTimer\.current\)/g) || []).length >= 3);
+});
+
+test("every follow surface passes a newest-entry growthKey", () => {
+  assert.match(src("components/agents/MemberAgentChat.jsx"), /growthKey: \(messages\[messages\.length - 1\]\?\.id/);
+  assert.match(src("components/agents/MemberAgentChat.jsx"), /\(error \? 1 : 0\)/);
+  assert.match(src("components/agents/AgentSidePanel.jsx"), /growthKey: \(messages\[messages\.length - 1\]\?\.id/);
+  assert.match(src("components/agents/AgentOperationsRoom.jsx"), /growthKey:items\[items\.length-1\]\?\.id/);
+  assert.match(src("components/support/SupportConversation.jsx"), /growthKey: state\.replies\[state\.replies\.length - 1\]\?\.reply_id/);
+});

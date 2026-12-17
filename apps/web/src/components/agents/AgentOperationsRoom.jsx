@@ -28,7 +28,10 @@ export default function AgentOperationsRoom({user}){
   const [trainingStatus,setTrainingStatus]=useState("");
   // Start at the newest message; follow poll/post arrivals only while
   // pinned, otherwise offer the "↓ New" pill instead of yanking.
-  const chat=useChatScroll({resetKey:ownerId,itemCount:items.length});
+  const chat=useChatScroll({resetKey:ownerId,itemCount:items.length,
+    // Poll arrivals at the 80-item cap keep the count flat; the newest
+    // id is the growth signal that follows or offers the pill.
+    growthKey:items[items.length-1]?.id||"empty"});
   const refresh=useCallback(async()=>{
     if(!ownerId)return;
     const client=authClient();

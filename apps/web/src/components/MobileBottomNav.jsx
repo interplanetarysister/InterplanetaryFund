@@ -23,9 +23,13 @@ export default function MobileBottomNav({ user, onNavigate }) {
       const selected = active === to;
       return <NavLink key={to} to={to} end onClick={() => { hapticTap(); onNavigate?.(); }}
         aria-current={selected ? "page" : undefined}
-        className="ifund-bottom-tab flex flex-1 min-w-0 flex-col items-center justify-center gap-0.5 py-2 min-h-[48px] text-xs font-semibold">
+        className="ifund-bottom-tab flex flex-1 min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-1.5 min-h-[56px] text-[11px] font-semibold">
         <Icon className="w-5 h-5 shrink-0" strokeWidth={1.75} />
-        <span className="max-w-full truncate px-0.5 text-center">{label}</span>
+        {/* Never truncate: at 320px each of 5 tabs is ~64px, too narrow for
+            "My Campaigns" on one 12px line. 11px + wrapping puts it on two
+            full lines ("My" / "Campaigns"); the 56px min-height fits icon +
+            two label lines and stays well over the 44px target minimum. */}
+        <span className="max-w-full text-center leading-[1.15] [overflow-wrap:anywhere]">{label}</span>
       </NavLink>;
     })}
   </nav>;

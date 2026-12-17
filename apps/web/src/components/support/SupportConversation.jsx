@@ -16,6 +16,7 @@ export default function SupportConversation({ ticketId, ticketStatus }) {
   const chat = useChatScroll({
     resetKey: ticketId + ":" + expanded + ":" + sequence,
     itemCount: state.replies.length,
+    growthKey: state.replies[state.replies.length - 1]?.reply_id || "empty",
   });
 
   useEffect(() => {
