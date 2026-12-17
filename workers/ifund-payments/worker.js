@@ -62,8 +62,48 @@ const SUBSCRIPTION_EVENTS = new Set([
   "PAYMENT.SALE.COMPLETED","PAYMENT.SALE.REFUNDED","PAYMENT.SALE.REVERSED"
 ]);
 
-const asJson=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json","cache-control":"no-store",...headers}});
-const asError=(code,status=400)=>asJson({ok:false,error:code},status);
+// Uniform transport marker (2026-12-17 Worker audit): health and the
+// x-ifund-worker-release header prove which bundle is serving. Bump on
+// every deploy of this Worker. No secret or member data is exposed.
+const IFUND_WORKER_RELEASE="2026.12.17-1";
+const asJson=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","x-ifund-worker-release":IFUND_WORKER_RELEASE,...headers}});
+// Additive machine-readable code mirrors the existing error token; the
+// historical {ok:false,error} shape is unchanged for existing clients.
+const asError=(code,status=400)=>asJson({ok:false,error:code,code},status);
+// Bound every upstream call (signed ledger broker, PayPal OAuth/API) so a
+// hung provider fails as a coded 503 instead of hanging until the platform
+// kills the request. The timer covers the JSON body read too. Aborting the
+// client request does not cancel provider-side work: money-moving callers
+// keep their existing unknown-outcome/reconciliation handling (see the
+// payout POST timeout branch in executePayout).
+async function upstreamJson(url,init,timeoutMs,fallback){
+  if(typeof AbortController==="undefined"||typeof setTimeout==="undefined"){
+    const response=await fetch(url,init);
+    return {response,data:await response.json().catch(()=>fallback)};
+  }
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),timeoutMs);
+  try{
+    const response=await fetch(url,{...init,signal:controller.signal});
+    const data=await response.json().catch(()=>fallback);
+    return {response,data};
+  }catch(error){
+    if(controller.signal.aborted){
+      const timeout=new Error("upstream_timeout");
+      timeout.code="upstream_timeout";timeout.status=503;
+      throw timeout;
+    }
+    throw error;
+  }finally{clearTimeout(timer)}
+}
+// A body-cap rejection must surface as 413, not be flattened into each
+// route's generic provider-failure error.
+function transportFailure(error,cors={}){
+  if(error?.code!=="payload_too_large")return null;
+  const response=asError("payload_too_large",413);
+  for(const [k,v] of Object.entries(cors))response.headers.set(k,v);
+  return response;
+}
 const cents=value=>Math.round(Number(value)*100);
 const encode64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const toHex=bytes=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
@@ -81,23 +121,22 @@ async function signLedger(env,op,data) {
   const body=JSON.stringify({op,data});
   const time=String(Math.floor(Date.now()/1000));
   const signature=encode64(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},key,new TextEncoder().encode(time+"\n"+body)));
-  const response=await fetch(String(env.IFUND_SUPABASE_URL)+EDGE_FUNCTION,{
+  const {response,data:content}=await upstreamJson(String(env.IFUND_SUPABASE_URL)+EDGE_FUNCTION,{
     method:"POST",headers:{"content-type":"application/json","x-ifund-timestamp":time,"x-ifund-signature":signature},
     body,
-  });
-  const content=await response.json().catch(()=>({ok:false}));
+  },15000,{ok:false});
   if(!response.ok||content.ok!==true){const error=new Error("ledger_rejected");error.status=response.status;throw error}
   return content;
 }
 async function oauthDetails(env) {
   const id=await getSecret(env.PAYPAL_CLIENT_ID), secret=await getSecret(env.PAYPAL_CLIENT_SECRET);
   if(!id||!secret) throw new Error("paypal_credentials_unavailable");
-  const response=await fetch(PAYPAL_API+"/v1/oauth2/token",{
+  const {response,data}=await upstreamJson(PAYPAL_API+"/v1/oauth2/token",{
     method:"POST",headers:{"authorization":"Basic "+btoa(id+":"+secret),"content-type":"application/x-www-form-urlencoded"},
     body:"grant_type=client_credentials",
-  });
+  },15000,null);
   if(!response.ok)throw new Error("paypal_oauth_rejected");
-  const data=await response.json(); if(!data.access_token)throw new Error("paypal_oauth_token_missing");
+  if(!data?.access_token)throw new Error("paypal_oauth_token_missing");
   return data;
 }
 async function accessToken(env) {
@@ -107,18 +146,20 @@ async function paypal(env,path,method="GET",body,requestId) {
   const token=await accessToken(env);
   const headers={"authorization":"Bearer "+token,"content-type":"application/json"};
   if(requestId)headers["PayPal-Request-Id"]=requestId;
-  const response=await fetch(PAYPAL_API+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok){const error=new Error("paypal_request_failed");error.status=response.status;throw error}
+  const {response,data}=await upstreamJson(PAYPAL_API+path,
+    {method,headers,body:body===undefined?undefined:JSON.stringify(body)},30000,{});
+  if(!response.ok){const error=new Error("paypal_request_failed");error.status=response.status;
+    const retryAfter=Number(response.headers.get("retry-after"));
+    if(Number.isSafeInteger(retryAfter)&&retryAfter>0)error.retry_after=Math.min(retryAfter,86400);
+    throw error}
   return data;
 }
 async function paypalDetailed(env,path,method="GET",body) {
   const token=await accessToken(env);
-  const response=await fetch(PAYPAL_API+path,{
+  const {response,data}=await upstreamJson(PAYPAL_API+path,{
     method,headers:{"authorization":"Bearer "+token,"content-type":"application/json"},
     body:body===undefined?undefined:JSON.stringify(body)
-  });
-  const data=await response.json().catch(()=>({}));
+  },30000,{});
   return {ok:response.ok,status:response.status,data};
 }
 function payoutBatchIdFromLinks(links) {
@@ -413,7 +454,8 @@ async function executePayout(req,env) {
   if(payout.current_status==="provider_status_unknown")
     return asError("payout_status_unknown_manual_provider_reconciliation_required",409);
 
-  const response=await paypalDetailed(env,"/v1/payments/payouts","POST",{
+  let response;
+  try{response=await paypalDetailed(env,"/v1/payments/payouts","POST",{
     sender_batch_header:{
       sender_batch_id:payout.sender_batch_id,recipient_type:"EMAIL",
       email_subject:"Your Interplanetary Fund withdrawal",
@@ -427,7 +469,17 @@ async function executePayout(req,env) {
       note:"Interplanetary Fund campaign withdrawal after the platform fee.",
       purpose:"DONATIONS"
     }]
-  });
+  });}catch(error){
+    // A timed-out payout POST may have succeeded provider-side. Record the
+    // unknown outcome exactly like a provider 5xx so reconciliation, never
+    // a blind resubmission, resolves it.
+    if(error?.code!=="upstream_timeout")throw error;
+    await signLedger(env,"payout_submission_outcome",{
+      withdrawal_id:payout.withdrawal_id,payout_batch_id:null,
+      outcome:"unknown",error_code:"PAYPAL_PAYOUT_TIMEOUT"
+    });
+    return asError("payout_status_unknown_reconcile_before_retry",502);
+  }
 
   if(!response.ok){
     const duplicateBatch=payoutBatchIdFromLinks(response.data?.links);
@@ -757,6 +809,7 @@ async function subscriptionStatus(req,env) {
 // signed ledger broker.
 const VAULT_TOKEN_ID = /^[A-Za-z0-9_-]{6,100}$/;
 function savedMethodFailure(error) {
+  if(error?.code==="payload_too_large")return asError("payload_too_large",413);
   // Forward only stable reason categories. Never reflect provider payloads,
   // payment details, or member identities in a public error.
   if(error?.message==="ledger_rejected"){
@@ -986,8 +1039,32 @@ async function finalize(env,reference,intent) {
   return {ok:true,status:"captured",donation_id:applied.donation_id,order_id:reference,capture_id:proof.capture_id};
 }
 async function readBody(req) {
-  const raw=await req.text();
-  if(raw.length>32768)throw new Error("payload_too_large");
+  // Hard 32 KiB cap enforced while streaming (the previous check ran only
+  // after the whole body was already in memory, in characters not bytes).
+  const tooLarge=()=>{const error=new Error("payload_too_large");
+    error.code="payload_too_large";error.status=413;return error};
+  const declared=Number(req.headers?.get?.("content-length"));
+  if(Number.isSafeInteger(declared)&&declared>32768)throw tooLarge();
+  let raw;
+  if(req.body&&typeof req.body.getReader==="function"){
+    const reader=req.body.getReader();
+    const chunks=[];let total=0;
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done)break;
+      total+=value.byteLength;
+      if(total>32768){await reader.cancel().catch(()=>null);throw tooLarge()}
+      chunks.push(value);
+    }
+    const bytes=new Uint8Array(total);let offset=0;
+    for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}
+    raw=await new Response(bytes).text();
+  }else{
+    // Non-streaming fallback (synthetic callers); real Worker requests
+    // with a body always take the streamed byte-capped path above.
+    raw=await req.text();
+    if(raw.length>32768)throw tooLarge();
+  }
   return JSON.parse(raw);
 }
 async function webhook(req,env) {
@@ -1347,6 +1424,7 @@ async function verifyPremiumOneTimeCapture(env,orderId,intent){
     provider_fee_cents:captureProviderFeeCents(capture)};
 }
 function premiumCheckoutFailure(error,phase="start"){
+  if(error?.code==="payload_too_large")return asError("payload_too_large",413);
   // Forward only stable reason categories. Do not reflect provider payloads,
   // credentials, payment details or member identities in a public error.
   if(error?.message==="ledger_rejected"){
@@ -1631,6 +1709,7 @@ async function verifyPlanetPurchaseCapture(env,orderId,intent){
     provider_fee_cents:captureProviderFeeCents(capture)};
 }
 function planetCheckoutFailure(error,phase="start"){
+  if(error?.code==="payload_too_large")return asError("payload_too_large",413);
   // Forward only stable reason categories. Do not reflect provider payloads,
   // credentials, payment details or member identities in a public error.
   if(error?.message==="ledger_rejected"){
@@ -1843,16 +1922,16 @@ async function planetPurchaseWebhook(payload,env){
   }
   return null;
 }
-export default {
-  async fetch(request,env) {
+async function paymentsFetch(request,env) {
     const url=new URL(request.url),origin=request.headers.get("origin")||"";
     const permitted=String(env.IFUND_ALLOWED_ORIGINS||"").split(",").map(x=>x.trim()).filter(Boolean);
     const cors=permitted.includes(origin)?{"access-control-allow-origin":origin,"vary":"Origin",
       "access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"Content-Type,Authorization"}:{};
     if(request.method==="OPTIONS")return new Response(null,{status:permitted.includes(origin)?204:403,headers:cors});
     const path=url.pathname;
-    if(path==="/api/payments/health")return asJson({ok:true,service:"ifund-payments",enabled:env.IFUND_PAYMENTS_ENABLED==="true",
-      mode:env.IFUND_PAYPAL_MODE||"unset",version:"verified-ledger-v1"},200,cors);
+    if(path==="/api/payments/health")return asJson({ok:true,service:"ifund-payments",release:IFUND_WORKER_RELEASE,enabled:env.IFUND_PAYMENTS_ENABLED==="true",
+      mode:env.IFUND_PAYPAL_MODE||"unset",version:"verified-ledger-v1",
+      payout_execution_enabled:env.IFUND_PAYOUT_EXECUTION_ENABLED==="true"},200,cors);
     if(path==="/api/payments/payouts/readiness"&&request.method==="GET"){
       try{
         const readiness=await payoutReadiness(env);
@@ -1860,24 +1939,24 @@ export default {
         response.headers.set("x-ifund-payouts-scope",readiness.payouts_scope?"present":"missing");
         response.headers.set("x-ifund-payout-webhook",readiness.payout_webhook_ready?"ready":"missing");
         return response;
-      }catch(_){return asJson({ok:false,error:"payout_readiness_unavailable"},503,cors)}
+      }catch(error){return transportFailure(error,cors)||asJson({ok:false,error:"payout_readiness_unavailable",code:"payout_readiness_unavailable"},503,cors)}
     }
     if(path==="/api/payments/payouts/execute"&&request.method==="POST"){
       // Explicit, independent production authorization is required for money movement.
       // Absence of this binding MUST fail closed, even when donations are live.
       if(env.IFUND_PAYOUT_EXECUTION_ENABLED!=="true")
-        return asJson({ok:false,error:"payout_execution_disabled"},503,cors);
+        return asJson({ok:false,error:"payout_execution_disabled",code:"payout_execution_disabled"},503,cors);
       if(env.IFUND_PAYMENTS_ENABLED!=="true"||env.IFUND_PAYPAL_MODE!=="live")
-        return asJson({ok:false,error:"payments_disabled"},503,cors);
-      if(!permitted.includes(origin))return asJson({ok:false,error:"origin_not_allowed"},403,cors);
+        return asJson({ok:false,error:"payments_disabled",code:"payments_disabled"},503,cors);
+      if(!permitted.includes(origin))return asJson({ok:false,error:"origin_not_allowed",code:"origin_not_allowed"},403,cors);
       try{const response=await executePayout(request,env);for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
-      catch(_){return asJson({ok:false,error:"payout_execution_unavailable"},503,cors)}
+      catch(error){return transportFailure(error,cors)||asJson({ok:false,error:"payout_execution_unavailable",code:"payout_execution_unavailable"},503,cors)}
     }
     if(path==="/api/payments/payouts/reconcile"&&request.method==="POST"){
       // Never route a read/reconcile request through executePayout: that path
       // can CREATE a new real-money payout. Await an independently accepted
       // authenticated reconciliation-only contract before enabling this route.
-      return asJson({ok:false,error:"payout_reconcile_only_contract_unavailable"},503,cors);
+      return asJson({ok:false,error:"payout_reconcile_only_contract_unavailable",code:"payout_reconcile_only_contract_unavailable"},503,cors);
     }
     // Non-mutating provider readiness check. It never grants entitlement or
     // attempts payment; expose booleans only, never merchant/secret identifiers.
@@ -1892,18 +1971,18 @@ export default {
     if(path==="/api/payments/premium-one-time/status"&&request.method==="GET"){
       try{const response=await premiumOneTimeStatus(request,env);
         for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response;
-      }catch(_){return asJson({ok:false,error:"premium_purchase_status_unavailable"},503,cors)}
+      }catch(error){return transportFailure(error,cors)||asJson({ok:false,error:"premium_purchase_status_unavailable",code:"premium_purchase_status_unavailable"},503,cors)}
     }
     if(path==="/api/payments/premium-one-time/create-order"&&request.method==="POST"){
       if(!premiumOneTimeEnabled(env)||!permitted.includes(origin))
-        return asJson({ok:false,error:"premium_one_time_unavailable"},503,cors);
+        return asJson({ok:false,error:"premium_one_time_unavailable",code:"premium_one_time_unavailable"},503,cors);
       try{const response=await startPremiumOneTime(request,env);
         for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response;
       }catch(error){const response=premiumCheckoutFailure(error,"start");for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
     }
     if(path==="/api/payments/premium-one-time/capture-order"&&request.method==="POST"){
       if(!premiumOneTimeEnabled(env)||!permitted.includes(origin))
-        return asJson({ok:false,error:"premium_one_time_unavailable"},503,cors);
+        return asJson({ok:false,error:"premium_one_time_unavailable",code:"premium_one_time_unavailable"},503,cors);
       try{const response=await capturePremiumOneTime(request,env);
         for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response;
       }catch(error){const response=premiumCheckoutFailure(error,"capture");for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
@@ -1920,35 +1999,35 @@ export default {
     if(path==="/api/payments/planets/status"&&request.method==="GET"){
       try{const response=await planetPurchaseStatus(request,env);
         for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response;
-      }catch(_){return asJson({ok:false,error:"planet_purchase_status_unavailable"},503,cors)}
+      }catch(error){return transportFailure(error,cors)||asJson({ok:false,error:"planet_purchase_status_unavailable",code:"planet_purchase_status_unavailable"},503,cors)}
     }
     if(path==="/api/payments/planets/create-order"&&request.method==="POST"){
       if(!planetPurchaseEnabled(env)||!permitted.includes(origin))
-        return asJson({ok:false,error:"planet_purchase_unavailable"},503,cors);
+        return asJson({ok:false,error:"planet_purchase_unavailable",code:"planet_purchase_unavailable"},503,cors);
       try{const response=await startPlanetPurchase(request,env);
         for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response;
       }catch(error){const response=planetCheckoutFailure(error,"start");for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
     }
     if(path==="/api/payments/planets/capture-order"&&request.method==="POST"){
       if(!planetPurchaseEnabled(env)||!permitted.includes(origin))
-        return asJson({ok:false,error:"planet_purchase_unavailable"},503,cors);
+        return asJson({ok:false,error:"planet_purchase_unavailable",code:"planet_purchase_unavailable"},503,cors);
       try{const response=await capturePlanetPurchase(request,env);
         for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response;
       }catch(error){const response=planetCheckoutFailure(error,"capture");for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
     }
     if(path==="/api/payments/platform-support/create-order"&&request.method==="POST"){
       if(env.IFUND_PAYMENTS_ENABLED!=="true"||env.IFUND_PAYPAL_MODE!=="live")
-        return asJson({ok:false,error:"payments_disabled"},503,cors);
-      if(!permitted.includes(origin))return asJson({ok:false,error:"origin_not_allowed"},403,cors);
+        return asJson({ok:false,error:"payments_disabled",code:"payments_disabled"},503,cors);
+      if(!permitted.includes(origin))return asJson({ok:false,error:"origin_not_allowed",code:"origin_not_allowed"},403,cors);
       try{const response=await createPlatformSupportOrder(request,env);for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
-      catch(_){return asJson({ok:false,error:"platform_support_start_unavailable"},503,cors)}
+      catch(error){return transportFailure(error,cors)||asJson({ok:false,error:"platform_support_start_unavailable",code:"platform_support_start_unavailable"},503,cors)}
     }
     if(path==="/api/payments/platform-support/capture-order"&&request.method==="POST"){
       if(env.IFUND_PAYMENTS_ENABLED!=="true"||env.IFUND_PAYPAL_MODE!=="live")
-        return asJson({ok:false,error:"payments_disabled"},503,cors);
-      if(!permitted.includes(origin))return asJson({ok:false,error:"origin_not_allowed"},403,cors);
+        return asJson({ok:false,error:"payments_disabled",code:"payments_disabled"},503,cors);
+      if(!permitted.includes(origin))return asJson({ok:false,error:"origin_not_allowed",code:"origin_not_allowed"},403,cors);
       try{const response=await capturePlatformSupportOrder(request,env);for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
-      catch(_){return asJson({ok:false,error:"platform_support_capture_failed_check_receipt_before_retry"},502,cors)}
+      catch(error){return transportFailure(error,cors)||asJson({ok:false,error:"platform_support_capture_failed_check_receipt_before_retry",code:"platform_support_capture_failed_check_receipt_before_retry"},502,cors)}
     }
     if(path==="/api/payments/subscriptions/provider-readiness"&&request.method==="GET"){
       if(env.IFUND_PAYPAL_MODE!=="live")
@@ -1992,38 +2071,38 @@ export default {
           monthly_purchase_ready:monthlyPurchaseReady,
           annual_purchase_ready:annualPurchaseReady,
           purchase_ready:monthlyPurchaseReady||annualPurchaseReady},200,cors);
-      }catch(_){return asJson({ok:false,error:"subscription_provider_readiness_unavailable"},503,cors)}
+      }catch(error){return transportFailure(error,cors)||asJson({ok:false,error:"subscription_provider_readiness_unavailable",code:"subscription_provider_readiness_unavailable"},503,cors)}
     }
     if(path==="/api/payments/subscriptions/plans"&&request.method==="GET"){
       try{const response=asJson(await subscriptionPlans(env),200,cors);return response}
-      catch(_){return asJson({ok:false,error:"subscription_status_unavailable"},503,cors)}
+      catch(error){return transportFailure(error,cors)||asJson({ok:false,error:"subscription_status_unavailable",code:"subscription_status_unavailable"},503,cors)}
     }
     if(path==="/api/payments/subscriptions/status"&&request.method==="GET"){
       try{const response=await subscriptionStatus(request,env);for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
-      catch(_){return asJson({ok:false,error:"subscription_status_unavailable"},503,cors)}
+      catch(error){return transportFailure(error,cors)||asJson({ok:false,error:"subscription_status_unavailable",code:"subscription_status_unavailable"},503,cors)}
     }
     if(path==="/api/payments/subscriptions/start"&&request.method==="POST"){
       if(env.IFUND_PAYMENTS_ENABLED!=="true"||env.IFUND_PAYPAL_MODE!=="live")
-        return asJson({ok:false,error:"payments_disabled"},503,cors);
-      if(!permitted.includes(origin))return asJson({ok:false,error:"origin_not_allowed"},403,cors);
+        return asJson({ok:false,error:"payments_disabled",code:"payments_disabled"},503,cors);
+      if(!permitted.includes(origin))return asJson({ok:false,error:"origin_not_allowed",code:"origin_not_allowed"},403,cors);
       try{const response=await startSubscription(request,env,origin);for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
-      catch(_){return asJson({ok:false,error:"subscription_start_unavailable"},503,cors)}
+      catch(error){return transportFailure(error,cors)||asJson({ok:false,error:"subscription_start_unavailable",code:"subscription_start_unavailable"},503,cors)}
     }
     if(path==="/api/payments/subscriptions/confirm"&&request.method==="POST"){
-      if(!permitted.includes(origin))return asJson({ok:false,error:"origin_not_allowed"},403,cors);
+      if(!permitted.includes(origin))return asJson({ok:false,error:"origin_not_allowed",code:"origin_not_allowed"},403,cors);
       try{const response=await confirmSubscription(request,env);for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
-      catch(_){return asJson({ok:false,error:"subscription_confirmation_unavailable"},503,cors)}
+      catch(error){return transportFailure(error,cors)||asJson({ok:false,error:"subscription_confirmation_unavailable",code:"subscription_confirmation_unavailable"},503,cors)}
     }
     if(path==="/api/payments/subscriptions/cancel"&&request.method==="POST"){
-      if(!permitted.includes(origin))return asJson({ok:false,error:"origin_not_allowed"},403,cors);
+      if(!permitted.includes(origin))return asJson({ok:false,error:"origin_not_allowed",code:"origin_not_allowed"},403,cors);
       try{const response=await cancelSubscription(request,env);for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
-      catch(_){return asJson({ok:false,error:"subscription_cancellation_unavailable"},503,cors)}
+      catch(error){return transportFailure(error,cors)||asJson({ok:false,error:"subscription_cancellation_unavailable",code:"subscription_cancellation_unavailable"},503,cors)}
     }
     if(path.startsWith("/api/payments/saved-methods")){
       if(env.IFUND_PAYMENTS_ENABLED!=="true"||env.IFUND_PAYPAL_MODE!=="live")
-        return asJson({ok:false,error:"payments_disabled"},503,cors);
+        return asJson({ok:false,error:"payments_disabled",code:"payments_disabled"},503,cors);
       if(request.method==="POST"&&!permitted.includes(origin))
-        return asJson({ok:false,error:"origin_not_allowed"},403,cors);
+        return asJson({ok:false,error:"origin_not_allowed",code:"origin_not_allowed"},403,cors);
       try{
         let response=null;
         if(path==="/api/payments/saved-methods"&&request.method==="GET")
@@ -2036,7 +2115,7 @@ export default {
           response=await savedMethodDelete(request,env);
         else if(path==="/api/payments/saved-methods/default"&&request.method==="POST")
           response=await savedMethodSetDefault(request,env);
-        if(!response)return asJson({ok:false,error:"not_found"},404,cors);
+        if(!response)return asJson({ok:false,error:"not_found",code:"not_found"},404,cors);
         for(const [k,v] of Object.entries(cors))response.headers.set(k,v);
         return response;
       }catch(error){const response=savedMethodFailure(error);for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
@@ -2046,19 +2125,23 @@ export default {
       // Keep live notifications available when new checkouts are paused.
       if(env.IFUND_PAYPAL_MODE!=="live")
         return asError("webhook_environment_unavailable",503);
-      try {return await webhook(request,env)}catch(_) {return asError("webhook_retry_required",503)}
+      try {return await webhook(request,env)}catch(error) {
+        if(error?.code==="payload_too_large")return asError("payload_too_large",413);
+        // PayPal redelivers on 503; Retry-After spaces the redelivery.
+        return asJson({ok:false,error:"webhook_retry_required",code:"webhook_retry_required"},503,{"retry-after":"60"});
+      }
     }
     if(path==="/api/payments/capture-order"&&request.method==="POST") {
-      if(!permitted.includes(origin))return asJson({ok:false,error:"origin_not_allowed"},403,cors);
+      if(!permitted.includes(origin))return asJson({ok:false,error:"origin_not_allowed",code:"origin_not_allowed"},403,cors);
       // Webhook verification stays available while payments are paused, but
       // a paused payment switch must never allow another provider capture.
       if(env.IFUND_PAYMENTS_ENABLED!=="true"||env.IFUND_PAYPAL_MODE!=="live")
-        return asJson({ok:false,error:"payments_disabled"},503,cors);
+        return asJson({ok:false,error:"payments_disabled",code:"payments_disabled"},503,cors);
       try {const response=await captureOrder(request,env);for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
-      catch(_){return asJson({ok:false,error:"capture_failed_check_receipt_before_retry"},502,cors)}
+      catch(error){return transportFailure(error,cors)||asJson({ok:false,error:"capture_failed_check_receipt_before_retry",code:"capture_failed_check_receipt_before_retry"},502,cors)}
     }
     if(env.IFUND_PAYMENTS_ENABLED!=="true"||env.IFUND_PAYPAL_MODE!=="live")
-      return asJson({ok:false,error:"payments_disabled"},503,cors);
+      return asJson({ok:false,error:"payments_disabled",code:"payments_disabled"},503,cors);
     if(path==="/api/payments/config"&&request.method==="GET"){
       try{
         // The processing-fee schedule is server-configured and returned here
@@ -2070,17 +2153,88 @@ export default {
         return asJson({ok:true,client_id:await getSecret(env.PAYPAL_CLIENT_ID),environment:"live",currency:"USD",
           processing_fee:{percent:fee.percent,fixed_cents:fee.fixedCents}},200,cors);
       }
-      catch(_){return asJson({ok:false,error:"paypal_config_unavailable"},503,cors)}
+      catch(error){return transportFailure(error,cors)||asJson({ok:false,error:"paypal_config_unavailable",code:"paypal_config_unavailable"},503,cors)}
     }
     if(path==="/api/payments/create-order"&&request.method==="POST"){
-      if(!permitted.includes(origin))return asJson({ok:false,error:"origin_not_allowed"},403,cors);
+      if(!permitted.includes(origin))return asJson({ok:false,error:"origin_not_allowed",code:"origin_not_allowed"},403,cors);
       try{const response=await createOrder(request,env);for(const [k,v] of Object.entries(cors))response.headers.set(k,v);return response}
-      catch(_){return asJson({ok:false,error:"checkout_start_unavailable"},503,cors)}
+      catch(error){return transportFailure(error,cors)||asJson({ok:false,error:"checkout_start_unavailable",code:"checkout_start_unavailable"},503,cors)}
     }
-    return asJson({ok:false,error:"not_found"},404,cors);
+    return asJson({ok:false,error:"not_found",code:"not_found"},404,cors);
+}
+// Known routes and their methods, for uniform 405/Allow and content-free
+// structured logs. Unknown paths are logged as /not-found only: a
+// caller-supplied path could carry member text or a token.
+const PAYMENTS_ROUTES={
+  "/api/payments/health":["GET","HEAD"],
+  "/api/payments/payouts/readiness":["GET"],
+  "/api/payments/payouts/execute":["POST"],
+  "/api/payments/payouts/reconcile":["POST"],
+  "/api/payments/premium-one-time/readiness":["GET"],
+  "/api/payments/premium-one-time/status":["GET"],
+  "/api/payments/premium-one-time/create-order":["POST"],
+  "/api/payments/premium-one-time/capture-order":["POST"],
+  "/api/payments/planets/readiness":["GET"],
+  "/api/payments/planets/status":["GET"],
+  "/api/payments/planets/create-order":["POST"],
+  "/api/payments/planets/capture-order":["POST"],
+  "/api/payments/platform-support/create-order":["POST"],
+  "/api/payments/platform-support/capture-order":["POST"],
+  "/api/payments/subscriptions/provider-readiness":["GET"],
+  "/api/payments/subscriptions/plans":["GET"],
+  "/api/payments/subscriptions/status":["GET"],
+  "/api/payments/subscriptions/start":["POST"],
+  "/api/payments/subscriptions/confirm":["POST"],
+  "/api/payments/subscriptions/cancel":["POST"],
+  "/api/payments/saved-methods":["GET"],
+  "/api/payments/saved-methods/setup-token":["POST"],
+  "/api/payments/saved-methods/exchange":["POST"],
+  "/api/payments/saved-methods/delete":["POST"],
+  "/api/payments/saved-methods/default":["POST"],
+  "/api/payments/webhook":["POST"],
+  "/api/payments/capture-order":["POST"],
+  "/api/payments/config":["GET"],
+  "/api/payments/create-order":["POST"],
+};
+export default {
+  async fetch(request,env) {
+    const started=Date.now();
+    const supplied=request.headers.get("x-request-id")||"";
+    const requestId=/^[A-Za-z0-9._-]{8,64}$/.test(supplied)?supplied:crypto.randomUUID();
+    const path=new URL(request.url).pathname;
+    const known=Object.hasOwn(PAYMENTS_ROUTES,path);
+    let response;
+    try{
+      if(known&&request.method!=="OPTIONS"&&!PAYMENTS_ROUTES[path].includes(request.method)){
+        response=asJson({ok:false,error:"method_not_allowed",code:"method_not_allowed"},405,
+          {allow:PAYMENTS_ROUTES[path].join(", ")});
+      }else{
+        response=await paymentsFetch(request,env);
+      }
+    }catch(_){
+      response=asJson({ok:false,error:"service_unavailable",code:"service_unavailable"},503);
+    }
+    const headers={};
+    response.headers.forEach((value,name)=>{headers[name]=value});
+    headers["x-request-id"]=requestId;
+    headers["x-ifund-worker-release"]??=IFUND_WORKER_RELEASE;
+    headers["x-content-type-options"]??="nosniff";
+    if(headers["access-control-allow-origin"]&&!headers["access-control-expose-headers"])
+      headers["access-control-expose-headers"]="x-request-id,x-ifund-worker-release,retry-after";
+    const headHealth=path==="/api/payments/health"&&request.method==="HEAD";
+    const decorated=new Response(headHealth?null:response.body,
+      {status:response.status,headers});
+    if(path!=="/api/payments/health"&&request.method!=="OPTIONS"){
+      console.log(JSON.stringify({event:"ifund_worker_request",service:"ifund-payments",
+        path:known?path:"/not-found",method:request.method,status:decorated.status,
+        ms:Date.now()-started,request_id:requestId,release:IFUND_WORKER_RELEASE}));
+    }
+    return decorated;
   },
   async scheduled(_event,env,ctx) {
-    ctx.waitUntil(reconcilePendingPayouts(env));
+    ctx.waitUntil(reconcilePendingPayouts(env).catch(()=>console.log(JSON.stringify(
+      {event:"ifund_worker_scheduled_error",service:"ifund-payments",
+       job:"payout_reconciliation",release:IFUND_WORKER_RELEASE}))));
     // Explicit verification path that stamps catalog readiness (GET routes
     // are read-only). Never enrolls or charges anyone.
     ctx.waitUntil(subscriptionReadiness(env,{write:true}).catch(()=>null));

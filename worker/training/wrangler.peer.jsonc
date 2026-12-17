@@ -1,9 +1,18 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
+  // Production config record for the deployed ifund-training-peer Worker
+  // (verified against Cloudflare 2026-12-17): AI + D1 (DB) bindings and
+  // the PEER_EXECUTION_MODE plain_text var, workers.dev enabled, no cron.
+  // Deploys must preserve existing bindings (keep_bindings: ai, d1,
+  // plain_text, secret_text). Note: the deployed Worker's
+  // compatibility_date is currently empty in Cloudflare; this file
+  // records the intended date and API deploys omit it rather than
+  // silently changing runtime compat.
+  "$schema": "https://json.schemastore.org/wrangler.json",
   "name": "ifund-training-peer",
   "main": "weeklyAgentPeer.js",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
+  "observability": { "enabled": true },
   "ai": { "binding": "AI" },
   "d1_databases": [
     {
