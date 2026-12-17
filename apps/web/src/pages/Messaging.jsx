@@ -27,13 +27,13 @@ export default function Messaging() {
   const [params] = useSearchParams();
   const requestedAgent = agentFromParam(params.get("agent"));
   const requestedCampaign = validCampaignSelection(params.get("campaign"));
-  return <main className="mx-auto max-w-5xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
+  return <main className="mx-auto max-w-5xl space-y-3 px-3 py-3 sm:space-y-4 sm:px-6 sm:py-6">
     <header className="space-y-1">
       <div className="flex items-center gap-3">
         <span className="rounded-xl border border-cyan-500/30 bg-slate-950 p-2 text-cyan-300"><MessagesSquare size={20}/></span>
         <h1 className="text-2xl font-bold">Messaging</h1>
       </div>
-      <p className="text-sm text-muted-foreground">
+      <p className="hidden text-sm text-muted-foreground sm:block">
         Chat with NEXUS, your single IFund agent. Drafts and saves are finished here with a receipt;
         publishing, payments, account changes, and external messages always stop for your go-ahead.{" "}
         <Link to="/help" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline">Help</Link>

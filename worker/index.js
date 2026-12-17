@@ -23,6 +23,7 @@ import { routeExecutiveRequest } from './agents/michelle.js';
 import { guardExecutiveToken, routeExecutiveCredentialAdmin } from './executiveCredentials.js';
 import { routeExecutiveExecutor } from './executiveAgentActions.js';
 import { routeAdminBuilder } from './adminBuilder.js';
+import { routeAdminTraining } from './adminTraining.js';
 import { IFUND_WORKER_RELEASE } from './agents/workerMeta.js';
 import { routeStudioRequest, routePublicStudioPage, routeStudioGenerateRequest, routeStudioStatusRequest, routeStudioVersionRequest, routePublicHelpIndex } from './studioRoutes.js';
 
@@ -48,6 +49,12 @@ export default {
       // server-side in adminBuilder.js). Executive tokens never reach
       // here: /api/admin/* is unmapped in the executive scope guard.
       return routeAdminBuilder(request, env);
+    }
+    if (pathname === '/api/admin/agents/training/run') {
+      // Super-admin agent-training trigger from the admin agent chat
+      // (verified server-side in adminTraining.js, audit-logged,
+      // reuses the existing ifund-training-research /run route).
+      return routeAdminTraining(request, env);
     }
     if (pathname === '/api/executive-agent/executor') {
       return routeExecutiveExecutor(request, env, fetch, principal);

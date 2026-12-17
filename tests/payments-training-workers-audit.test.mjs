@@ -122,7 +122,8 @@ test("research health exists and errors are coded and uncacheable", async () => 
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.service, "ifund-training-research");
-  assert.equal(body.release, RELEASE);
+  // Bumped 2026-12-17 for the super-admin training trigger.
+  assert.equal(body.release, "2026.12.17-3");
   assert.equal(body.requires_authorization, true);
 
   const wrong = await research.fetch(req("/run"), env);
@@ -178,7 +179,8 @@ test("source: bounded upstream, body caps, pricing truth, payout flag absent", (
     const src = readFileSync(new URL("../worker/training/" + file, import.meta.url), "utf8");
     assert.match(src, /readJsonCapped/, file);
     assert.match(src, /bounded\(/, file);
-    assert.match(src, /2026\.12\.17-1/, file);
+    assert.match(src, file === "weeklyAgentResearch.js"
+      ? /2026\.12\.17-3/ : /2026\.12\.17-1/, file);
     // Provider error text must never be reflected to callers.
     assert.doesNotMatch(src, /reason:String\(e\)|message:String\(e\)/, file);
   }

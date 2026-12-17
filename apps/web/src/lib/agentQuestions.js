@@ -129,8 +129,24 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
        ...(typeof a.title==="string"?{title:a.title.slice(0,160)}:{}),
        ...(typeof a.specialist==="string"&&/^[a-z]{3,20}$/.test(a.specialist)?{specialist:a.specialist}:{})}
     : null;
+  // Grounded-analysis receipt (2026-12-17): accept only the bounded
+  // server shape, and only source links on the allowlisted research
+  // hosts — the folded analysis section never links anywhere else.
+  const an=result.analysis;
+  const analysisSources=an && Array.isArray(an.sources)
+    ? an.sources.filter(s=>s && typeof s.url==="string" &&
+        /^https:\/\/(afpglobal\.org|learning\.candid\.org|www\.councilofnonprofits\.org)\//.test(s.url))
+        .slice(0,4).map(s=>({id:typeof s.id==="string"?s.id.slice(0,40):"source",url:s.url}))
+    : [];
+  const analysis=an && an.tool==="ifund_grounded_analysis" &&
+    ["ready","no_campaigns","data_unavailable"].includes(an.state)
+    ? {tool:an.tool,state:an.state,
+       campaign_count:Number.isInteger(an.campaign_count)&&an.campaign_count>=0
+         ? an.campaign_count : null,
+       sources:analysisSources}
+    : null;
   return {agent:result.agent,answer:result.answer.trim(),live:true,
     actions_performed:result.actions_performed===true,action,
     consultations,coordination_needed:result.coordination_needed===true,context_saved:result.context_saved===true,
-    dispatch,goal_knowledge:goalKnowledge};
+    dispatch,goal_knowledge:goalKnowledge,analysis};
 }

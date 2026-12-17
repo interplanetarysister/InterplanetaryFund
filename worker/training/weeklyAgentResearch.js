@@ -21,9 +21,36 @@ async function verifyPlanToken(request){
  return mismatch===0;
 }
 
+// Super-admin trigger (2026-12-17): the admin agent chat starts training
+// through the Pages API, which forwards the super administrator's JWT.
+// This Worker re-verifies it server-side against the same database RPC
+// every other super-admin surface uses — the plan token above remains
+// valid for existing automation. The publishable key is public by
+// design (it ships in the frontend); env vars may override both values.
+const SUPABASE_ORIGIN="https://ssibsfmtodgximseeqsv.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_x9AX2hyHLr_kb2mewuH69Q_T66poFyL";
+async function verifySuperAdmin(request,env,fetcher=fetch){
+ const auth=request.headers.get("authorization")||"";
+ if(!/^Bearer [A-Za-z0-9._~-]+$/.test(auth))return false;
+ const origin=typeof env?.SUPABASE_URL==="string"&&env.SUPABASE_URL?env.SUPABASE_URL:SUPABASE_ORIGIN;
+ if(origin!==SUPABASE_ORIGIN)return false;
+ const key=typeof env?.SUPABASE_PUBLISHABLE_KEY==="string"&&env.SUPABASE_PUBLISHABLE_KEY
+  ?env.SUPABASE_PUBLISHABLE_KEY:SUPABASE_PUBLISHABLE_KEY;
+ try{
+  const verified=await fetcher(origin+"/rest/v1/rpc/ifund_current_user_is_verified_super_admin",{
+   method:"POST",
+   headers:{apikey:key,Authorization:auth,"Content-Type":"application/json",Accept:"application/json"},
+   body:"{}",signal:AbortSignal.timeout(10000)});
+  return verified.ok&&(await verified.json())===true;
+ }catch{return false}
+}
+async function authorized(request,env){
+ return (await verifyPlanToken(request))||(await verifySuperAdmin(request,env));
+}
+
 const ids=Object.keys(topics);
 // Uniform transport marker (2026-12-17 Worker audit); bump on every deploy.
-const IFUND_WORKER_RELEASE="2026.12.17-1";
+const IFUND_WORKER_RELEASE="2026.12.17-3";
 // Errors keep their historical human-readable error string and gain an
 // additive machine-readable code. Only successful/pending /results reads
 // are publicly cacheable; auth, validation and launch responses must never
@@ -144,7 +171,7 @@ async function researchFetch(request,env){
      ai_binding:!!env.AI,db_binding:!!env.DB,requires_authorization:true,results_public:true},200,{cacheable:true});
   }
   if(u.pathname==="/run"&&request.method==="POST"){
-    if(!(await verifyPlanToken(request)))return sendError("Unauthorized","unauthorized",401);
+    if(!(await authorized(request,env)))return sendError("Unauthorized","unauthorized",401);
     let body;try{body=await readJsonCapped(request)}catch(error){
      if(error?.code==="payload_too_large")return sendError("Payload too large","payload_too_large",413);
      return sendError("Invalid JSON","invalid_json",400)}
@@ -156,7 +183,7 @@ async function researchFetch(request,env){
     catch(err){return sendError("Research launch failed","research_launch_failed",503,{headers:{"retry-after":"60"}})}
   }
   if(u.pathname==="/plans"&&request.method==="POST"){
-    if(!(await verifyPlanToken(request)))return sendError("Unauthorized","unauthorized",401);
+    if(!(await authorized(request,env)))return sendError("Unauthorized","unauthorized",401);
     let body;try{body=await readJsonCapped(request)}catch(error){
      if(error?.code==="payload_too_large")return sendError("Payload too large","payload_too_large",413);
      return sendError("Invalid JSON","invalid_json",400)}
