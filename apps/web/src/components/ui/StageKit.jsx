@@ -83,3 +83,17 @@ export function NextBar({ n, total, name, onBack, onNext, nextLabel = "Next", do
     </div>
   );
 }
+
+// Interactive step card (owner directive 2026-12-17): anywhere a step is
+// described, the whole card is a link to that step — never a dead panel.
+export function StepLinkCard({ n, name, hint, to, onDark = false, className = "" }) {
+  return (
+    <Link to={to} aria-label={`Step ${n}: ${name}`}
+      className={`${stageClass(n, onDark)} ifund-stage-outline ifund-night-card group block rounded-2xl border border-border bg-card p-6 transition-transform active:scale-[.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${className}`}>
+      <span aria-hidden="true" className="ifund-stage-badge inline-flex size-11 items-center justify-center rounded-full text-lg font-bold">{n}</span>
+      <span className="mt-3 block text-lg font-semibold text-foreground">{n}. {name}</span>
+      {hint ? <span className="mt-2 block text-sm leading-relaxed text-muted-foreground">{hint}</span> : null}
+      <span className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-cyan-700 underline underline-offset-4 group-hover:text-cyan-600 dark:text-cyan-300">Go to this step →</span>
+    </Link>
+  );
+}

@@ -170,9 +170,11 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
     } catch (cause) {
       if (controller.signal.aborted || ownerGuard.current !== requestOwner) return;
       setDrafts(previous => ({...previous,[requestAgent]:input}));
+      // Keep the user's action in the feed on failure (owner directive
+      // 2026-12-17): mark it not-delivered instead of removing it.
       setThreads(previous => ({
         ...previous,
-        [requestAgent]:(previous[requestAgent] || []).filter(item => item.id !== requestId)
+        [requestAgent]:(previous[requestAgent] || []).map(item => item.id === requestId ? {...item, failed:true} : item)
       }));
       setError(cause?.message || "Your message could not be delivered. It is saved in the composer for retry.");
     } finally {
@@ -222,7 +224,7 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
           (message.kind==="user"?"ml-auto bg-cyan-600/15 sm:max-w-[86%]":"mr-auto border border-border bg-card sm:max-w-[95%]")}>
         <div className="flex items-center gap-2 font-semibold">
           {message.kind==="answer"&&<AgentIdentityIcon identity={message.agent} size={28}/>}
-          {message.kind==="user"?(message.analysis?"You · Analysis request":"You"):AGENT_IDENTITIES[message.agent]?.name||"AI Agent"}
+          {message.kind==="user"?(message.analysis?"You · Analysis request":"You")+(message.failed?" · not delivered — saved in composer for retry":""):AGENT_IDENTITIES[message.agent]?.name||"AI Agent"}
         </div>
         <FoldedText text={message.text}/>
         {message.kind==="answer"&&message.analysis&&<details className="rounded-lg border border-border p-2 text-xs">
@@ -235,7 +237,11 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
         {message.kind==="answer"&&<GoalKnowledgeCard goalKnowledge={message.goalKnowledge}/>}
         {message.kind==="answer"&&<AgentActionReceiptCard action={message.action}/>}
       </article>)}
-      {busy&&<p role="status" className="text-sm text-muted-foreground">NEXUS and your team are working on it…</p>}
+      {busy&&<article role="status" aria-label="NEXUS is working" className="mr-auto flex max-w-[95%] items-center gap-2 rounded-xl border border-cyan-500/40 bg-card p-3 text-sm">
+        <AgentIdentityIcon identity="nexus" size={28}/>
+        <span><strong>NEXUS</strong> is working on it… <span className="text-muted-foreground">your message stays above; the result and receipt will land here in this feed.</span></span>
+        <span aria-hidden="true" className="ml-auto inline-flex gap-1"><span className="size-2 animate-pulse rounded-full bg-cyan-500"/><span className="size-2 animate-pulse rounded-full bg-cyan-500 [animation-delay:150ms]"/><span className="size-2 animate-pulse rounded-full bg-cyan-500 [animation-delay:300ms]"/></span>
+      </article>}
     </div>
     <ChatNewMessagePill show={chat.showNew} onClick={chat.jumpToBottom}/>
     </div>

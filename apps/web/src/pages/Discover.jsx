@@ -14,6 +14,7 @@ import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
 import { campaignMatchesSearch, normalizeCategoryParam, rankTrendingCampaigns } from "@/lib/urlState.mjs";
 import { useEnumParam, useScrollRestoration, useSearchParamInput } from "@/hooks/useUrlState";
 import Atlas from "./Atlas";
+import SearchableSelect from "@/components/ui/SearchableSelect";
 
 // Funding totals are not in the public preview data yet; show a neutral
 // placeholder instead of a misleading zero.
@@ -249,6 +250,9 @@ export default function Discover() {
         </div>
         <details className="ifund-stage ifund-stage-1 ifund-stage-outline ifund-stage-card mb-6 rounded-2xl bg-card px-4 py-2" open={category !== "all"}>
           <summary className="text-sm font-semibold text-foreground">1. Filter by category{category !== "all" ? `: ${categoryLabels[category]}` : ""}</summary>
+        <SearchableSelect label="1. Filter by category — type to find" value={category}
+          options={categories.map((c) => ({ value: c, label: c === "all" ? "All categories" : categoryLabels[c] }))}
+          onChange={setCategory} className="mt-3 max-w-md" />
         <div className="mt-3 flex flex-wrap gap-2 pb-2 mb-6" role="group" aria-label="Filter campaigns by category">
           {categories.map((c) => (
             <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)}
