@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { MapPinned, RefreshCw } from "lucide-react";
 import { listPublicAtlasCampaigns } from "@/api/publicData";
+import { plural } from "@/lib/plural.mjs";
 
 // The mobile first release uses only campaign-approved location labels.
 // It never requests the user's GPS position or publishes hidden coordinates.
@@ -30,7 +31,7 @@ export default function MobileStoreAtlas() {
     {phase==="loading"&&<p role="status">Loading opted-in locations…</p>}
     {phase==="error"&&<div className="space-y-3 rounded-xl border border-amber-300/30 p-5" role="alert"><p>{error}</p><button type="button" onClick={()=>setRefresh(x=>x+1)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-4"><RefreshCw aria-hidden="true" className="h-4 w-4"/> Retry</button></div>}
     {phase==="ready"&&<section aria-label="Public campaign locations" className="space-y-4">
-      <p role="status" className="text-sm text-slate-300">{locations.length} campaigns with opt-in location labels</p>
+      <p role="status" className="text-sm text-slate-300">{plural(locations.length, "campaign")} with opt-in location labels</p>
       {!locations.length&&<p className="rounded-xl border border-white/15 p-5 text-sm text-slate-300">No campaigns have published a matching general location. Location sharing is optional.</p>}
       {locations.map(x=><article key={x.id} className="rounded-xl border border-white/20 bg-white/5 p-5">
         <h2 className="text-lg font-bold">{x.title}</h2><p className="mt-1 text-sm text-emerald-300">{x.location}</p>

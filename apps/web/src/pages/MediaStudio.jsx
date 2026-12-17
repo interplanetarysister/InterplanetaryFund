@@ -1108,7 +1108,7 @@ export default function MediaStudio() {
                     </div>
                   </div>
                   <p className="font-mono text-xs text-slate-400">
-                    PREVIEW CHECK — frame {frame.label} · safe zone {safeZone ? "on" : "off"} · subject {anchorX}/{anchorY} · brightness {viewing.brightness}% · contrast {viewing.contrast}% · colour {viewing.saturation}% · warmth {viewing.warmth} · grade {VIEW_GRADES.find((grade) => grade.id === viewing.grade)?.label}
+                    PREVIEW CHECK — frame {frame.label} · safe zone {safeZone ? "on" : "off"} · subject {anchorX}/{anchorY} · brightness {viewing.brightness}% · contrast {viewing.contrast}% · color {viewing.saturation}% · warmth {viewing.warmth} · grade {VIEW_GRADES.find((grade) => grade.id === viewing.grade)?.label}
                   </p>
                 </div>
 
@@ -1342,7 +1342,7 @@ export default function MediaStudio() {
                 </button>
               </div>
               <p className="text-xs text-muted-foreground">Saved presets live in this browser only. Saving under an existing name replaces that preset.</p>
-              <label className="block text-sm font-medium">Left / right balance: {balance === 0 ? "Centred" : balance < 0 ? `Left ${Math.round(-balance * 100)}%` : `Right ${Math.round(balance * 100)}%`}
+              <label className="block text-sm font-medium">Left / right balance: {balance === 0 ? "Centered" : balance < 0 ? `Left ${Math.round(-balance * 100)}%` : `Right ${Math.round(balance * 100)}%`}
                 <input type="range" min={-100} max={100} value={Math.round(balance * 100)} aria-label="Left right balance"
                   className="mt-2 w-full"
                   onChange={(e) => {

@@ -8,6 +8,7 @@ import {
 } from "@/lib/planetApi";
 import { PLANET_PACKS, PLANET_PURCHASE_DISCLOSURE, planetPurchaseLine, topUpNeeded } from "@/lib/planets.mjs";
 import PlanetCheckout from "@/components/planets/PlanetCheckout";
+import { plural } from "@/lib/plural.mjs";
 
 // Buying is gated on the server readiness contract (ready, $1 unit, exact
 // packs, USD, no auto-renewal), never a hardcoded client flag. The export
@@ -75,7 +76,7 @@ export default function PlanetButton({ type, id, count: countProp, onCount }) {
       const result = await upvoteWithPlanets(type, id, amount);
       setBalance(result.balance);
       setFetchedCount(result.targetPlanets); onCount?.(result.targetPlanets);
-      setNotice(`+${amount} planets`);
+      setNotice(`+${plural(amount, "planet")}`);
       setOpen(false);
     } catch (cause) {
       setError(/not enough/i.test(cause.message) ? "Not enough planets." : cause.message);
@@ -91,14 +92,14 @@ export default function PlanetButton({ type, id, count: countProp, onCount }) {
     if (wallet) setBalance(wallet.balance);
     else if (Number.isSafeInteger(capturedBalance)) setBalance(capturedBalance);
     setError("");
-    if (planets) setNotice(`+${planets} planets`);
+    if (planets) setNotice(`+${plural(planets, "planet")}`);
   }
   const needed = balance === null ? 0 : topUpNeeded(balance, amount);
   return <span className="inline-flex flex-col gap-2">
     <button type="button" onClick={toggle} aria-expanded={open}
-      aria-label={`Upvote with planets, ${count} planets`}
+      aria-label={`Upvote with planets, ${plural(count, "planet")}`}
       className="ifund-interactive inline-flex min-h-11 items-center gap-2 text-primary">
-      <Globe size={17} aria-hidden="true" /> {count} Planets
+      <Globe size={17} aria-hidden="true" /> {plural(count, "Planet")}
     </button>
     {notice && <span role="status" className="text-sm text-primary">{notice}</span>}
     {open && (!user
@@ -112,7 +113,7 @@ export default function PlanetButton({ type, id, count: countProp, onCount }) {
               className="min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-50">
               {busy ? "Giving…" : "Upvote"}</button>
           </span>
-          {balance !== null && <span className="block text-sm text-muted-foreground">Balance: {balance} planets</span>}
+          {balance !== null && <span className="block text-sm text-muted-foreground">Balance: {plural(balance, "planet")}</span>}
           {error && <span role="alert" className="block text-sm text-destructive">{error}</span>}
           {needed > 0 && <PlanetPurchase needed={needed} onPurchased={handlePurchased} />}
         </span>)}

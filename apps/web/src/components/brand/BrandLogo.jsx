@@ -16,7 +16,7 @@ export default function BrandLogo({ size = "md", showName = true, className = ""
       <Image src={BRAND_MARK}
 
       alt="Interplanetary Fund logo"
-      className={`${dims.box} shrink-0 object-cover shadow-lg shadow-blue-500/25`} />
+      className={`${dims.box} shrink-0 object-cover shadow-lg shadow-blue-500/25 ring-1 ring-cyan-300/70 brightness-125 saturate-125`} />
       
       {showName &&
       <span className={`font-display ${dims.text} tracking-tight leading-none ${nameClassName || "text-foreground"}`}>

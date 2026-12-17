@@ -5,6 +5,7 @@ import MobileStoreEvents from "@/mobile/MobileStoreEvents";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { authClient } from "@/api/auth";
 import { blockedOrganizerIds, unblockOrganizer } from "@/mobile/organizerBlock";
+import { plural } from "@/lib/plural.mjs";
 
 export default function MobileStoreAccount() {
   const {status,user}=useAuthSession();
@@ -72,7 +73,7 @@ export default function MobileStoreAccount() {
          {blockStatus==="error"&&<p role="alert" className="text-sm text-rose-200">{blockError}</p>}
          {blockStatus==="error"&&<button type="button" onClick={()=>setBlockRefresh(n=>n+1)} className="min-h-11 rounded-lg border border-rose-300/40 px-4 text-sm">Retry safety settings</button>}
          {blockStatus==="ready"&&blockPreferencesCurrent&&<>
-           <p className="text-sm text-slate-300">{blocked.length} organizers blocked</p>
+           <p className="text-sm text-slate-300">{plural(blocked.length, "organizer")} blocked</p>
            {blocked.length===0&&<p className="text-xs text-slate-400">There are no blocked organizers.</p>}
            <ul className="space-y-2">{blocked.map(id=><li key={id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 p-2">
              <span className="break-all text-xs text-slate-300" aria-label="Blocked organizer reference">{id}</span>

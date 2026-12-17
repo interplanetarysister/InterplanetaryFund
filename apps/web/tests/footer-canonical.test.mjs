@@ -8,7 +8,7 @@ const read = (name) => readFileSync(new URL("../" + name, import.meta.url), "utf
 // Contact / Terms / Privacy / Health Privacy / Help & Legal / Get the app /
 // Templates + copyright link) as a top-level contentinfo landmark, not a
 // page-local footer variant nested inside <main>.
-for (const page of ["src/pages/DeleteAccount.jsx", "src/pages/StudioPublishedPage.jsx"]) {
+for (const page of ["src/pages/DeleteAccount.jsx", "src/pages/StudioPublishedPage.jsx", "src/pages/DownloadApp.jsx"]) {
   test(`${page} uses canonical LegalFooter outside main`, () => {
     const src = read(page);
     assert.match(src, /import LegalFooter from "@\/components\/LegalFooter"/);
@@ -38,4 +38,10 @@ test("LegalFooter carries the canonical link set", () => {
   ]) {
     assert.ok(src.includes(`to="${href}"`), `LegalFooter links ${href}`);
   }
+});
+
+test("platform support card is a labelled section, not a second contentinfo", () => {
+  const src = read("src/components/payments/PlatformSupportHostedButton.jsx");
+  assert.match(src, /<section aria-label="Optional IFund platform support"/);
+  assert.doesNotMatch(src, /<footer/);
 });

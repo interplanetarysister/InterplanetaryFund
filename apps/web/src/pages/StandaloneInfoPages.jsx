@@ -158,8 +158,8 @@ export function Volunteer() {
           A program listing is not a guarantee of an available award, vacancy, partnership, or
           eligibility. Applications stay with official providers.
         </p>
-        <Link to="/institutions" className={cta}>
-          Grants &amp; Opportunities <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        <Link to="/institutions?kind=volunteer" className={cta}>
+          Browse volunteer listings <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </CollapsibleSection>
     </main>

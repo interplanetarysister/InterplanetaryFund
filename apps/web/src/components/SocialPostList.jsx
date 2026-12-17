@@ -11,6 +11,7 @@ import { splitHashtags } from "@/lib/socialPosts.js";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import PlanetButton, { PlanetFeatureButton } from "@/components/planets/PlanetButton";
 import { getPlanetCounts, planetTargetForEntry } from "@/lib/planetApi";
+import { plural } from "@/lib/plural.mjs";
 
 const SOURCE_LABELS = Object.freeze({ bluesky: "Bluesky", facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok", twitter: "X", x: "X", youtube: "YouTube", reddit: "Reddit", linkedin: "LinkedIn" });
 
@@ -112,7 +113,7 @@ function SocialItem({ post, likes, onHidden, user, planetCount = 0, onPlanetCoun
       className="max-h-96 w-full rounded-xl object-contain" />}
     {externalUrl && <a href={externalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-primary underline">View original post</a>}
     <div className="flex flex-wrap items-center gap-4 border-t border-border pt-3 text-sm">
-      {likeId && <button type="button" disabled={!user || working} aria-pressed={liked} onClick={toggleLike} className="ifund-interactive inline-flex min-h-11 items-center gap-2 text-primary disabled:opacity-50"><Heart size={17} fill={liked ? "currentColor" : "none"} /> {count} Likes</button>}
+      {likeId && <button type="button" disabled={!user || working} aria-pressed={liked} onClick={toggleLike} className="ifund-interactive inline-flex min-h-11 items-center gap-2 text-primary disabled:opacity-50"><Heart size={17} fill={liked ? "currentColor" : "none"} /> {plural(count, "Like")}</button>}
       {id && <PlanetButton type="post" id={id} count={planetCount} onCount={onPlanetCount} />}
       {discussionId && <button type="button" onClick={showReplies} className="ifund-interactive inline-flex min-h-11 items-center gap-2 text-primary"><MessageCircle size={17} /> Replies</button>}
       <button type="button" className="ifund-interactive inline-flex min-h-11 items-center gap-2 text-primary" onClick={() => sharePost(post)}><Share2 size={17} /> Share</button>

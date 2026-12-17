@@ -308,6 +308,7 @@ function AppRoutes() {
       <Route path="/blogs" element={<LegacyRedirect to="/social?tab=stories" />} />
       <Route path="/blog" element={<Navigate to="/social" replace />} />
       <Route path="/news" element={<LegacyRedirect to="/social?tab=news" />} />
+      <Route path="/newscaster" element={<LegacyRedirect to="/social?tab=news" />} />
       <Route path="/blogs/:id" element={<BlogArticle />} />
       <Route path="/publications/:id" element={<PublicationArticle />} />
       <Route path="/publication" element={<MemberAccess><MyPublication /></MemberAccess>} />

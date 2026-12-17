@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { projectUsPoint, mainlandOutlinePath, US_REGIONS } from "@/lib/usAtlasProjection.mjs";
 import { isApprovedAtlasLocation } from "@/lib/atlasLocations.mjs";
 import { groupUSCampaignMarkers } from "@/lib/usAtlasClusters.mjs";
+import { plural } from "@/lib/plural.mjs";
 
 /** Public-safe, vendor-free geographic schematic. No inference or geocoding. */
 export default function USCampaignMap({ campaigns = [] }) {
@@ -21,7 +22,7 @@ export default function USCampaignMap({ campaigns = [] }) {
       </div>
       <span className="rounded-full border border-emerald-300/30 px-3 py-1 text-sm font-semibold text-emerald-200">{plotted} plotted</span>
     </div>
-    <svg role="group" aria-label={plotted+" approved U.S. campaigns at "+clusters.length+" locations"} viewBox="0 0 960 510" className="block w-full" xmlns="http://www.w3.org/2000/svg">
+    <svg role="group" aria-label={plural(plotted,"approved U.S. campaign")+" at "+plural(clusters.length,"location")} viewBox="0 0 960 510" className="block w-full" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <linearGradient id="us-atlas-sea" x1="0" y1="0" x2="1" y2="1">
           <stop stopColor="#102b3b"/><stop offset=".58" stopColor="#092337"/><stop offset="1" stopColor="#17213d"/>

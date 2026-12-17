@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { CreditCard, Loader2, ShieldCheck } from "lucide-react";
 import { authClient } from "@/api/auth";
 import { isNativeBundle } from "@/lib/nativeApi";
+import { plural } from "@/lib/plural.mjs";
 import {
   capturePlanetOrder, createPlanetOrder, getPlanetBuyingReadiness,
   getPlanetPaymentsConfig, getPlanetPurchaseStatus, isPlanetBuyingReady,
@@ -293,9 +294,9 @@ export default function PlanetCheckout({ pack, onPurchased, onReadinessChange, o
   if (native) return <p className="text-sm text-muted-foreground">
     In the app, planet purchases use the app store&apos;s billing.</p>;
   if (complete) return <div role="status" className="rounded-xl border border-emerald-500/30 p-4">
-    <strong>+{complete.planets} planets</strong>
+    <strong>+{plural(complete.planets, "planet")}</strong>
     {complete.balance !== undefined
-      && <p className="mt-1 text-sm">Balance: {complete.balance} planets</p>}
+      && <p className="mt-1 text-sm">Balance: {plural(complete.balance, "planet")}</p>}
   </div>;
   if (readiness === "signed-out") return <p className="text-sm">
     <Link className="text-primary underline" to="/login?returnTo=%2Fsocial">Sign in</Link> to buy planets.</p>;

@@ -11,6 +11,7 @@ import { connectionCapabilityReadiness } from "@/lib/connectionCapabilityReadine
 import { askIFundAgent } from "@/lib/agentQuestions";
 import "@/styles/analysis-report.css";
 import { StepCard, StageJumpNav, NextBar } from "@/components/ui/StageKit";
+import { plural } from "@/lib/plural.mjs";
 
 // UX Slice 2: one click ("Analyze") -> full report as named+numbered,
 // color-coded stage cards with jump nav + Next/Back (no scroll wall).
@@ -220,7 +221,7 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
               <span className="tabular-nums text-muted-foreground">{row.earned}/{row.max}</span>
             </div>
             <div className="analysis-bar-track mt-1 h-3 overflow-hidden rounded-full" role="img"
-              aria-label={`${row.label}: ${row.earned} of ${row.max} points`}>
+              aria-label={`${row.label}: ${row.earned} of ${plural(row.max, "point")}`}>
               <div className="analysis-bar-fill h-full rounded-full" style={{ width: row.pct + "%" }} />
             </div>
             {row.earned < row.max && <p className="mt-1 text-sm text-muted-foreground">{row.tip}{" "}

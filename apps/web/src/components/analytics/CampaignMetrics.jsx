@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ShieldCheck, Bot, CircleHelp } from "lucide-react";
 import { authClient } from "@/api/auth";
 import { verifiedFundingProgress } from "@/lib/fundingTotals";
+import { plural } from "@/lib/plural.mjs";
 
 // Only AG Charts Community free donut series. Enterprise chart/maps are not loaded.
 // A single deferred script is shared across the entire IFund app.
@@ -116,7 +117,7 @@ export function CampaignAgentFocus({ campaignId }) {
       const category=String(item.category || "Other");
       groups.set(category,(groups.get(category)||0)+Number(item.activity_count || 0));
     }
-    return [...groups].map(([name,value])=>({name,value,label:value+" recorded tasks"}));
+    return [...groups].map(([name,value])=>({name,value,label:plural(value,"recorded task")}));
   },[state.rows]);
   const count=state.rows.reduce((sum,row)=>sum+Number(row.activity_count || 0),0);
   return <section aria-label="Owner-only actual agent activity chart" className="ifund-chart-card">
@@ -126,7 +127,7 @@ export function CampaignAgentFocus({ campaignId }) {
     {state.phase==="private" && <p className="text-sm text-muted-foreground">{state.message}</p>}
     {state.phase==="error" && <p role="alert" className="text-sm">{state.message}</p>}
     {state.phase==="ready" && <>
-      <DonutChart data={data} title="Recorded agent tasks by campaign category" valueText={count+" task records"}/>
+      <DonutChart data={data} title="Recorded agent tasks by campaign category" valueText={plural(count,"task record")}/>
       <p className="flex items-start gap-2 text-sm text-muted-foreground"><CircleHelp size={16} className="shrink-0"/> {count} recorded task{count===1?"":"s"} across all statuses. This represents stored activity entries, not autonomous effort, hours, agent attention percentages, AI usage, or money. Pending tasks have not been completed.</p>
       <ul className="mt-3 space-y-1 text-xs text-muted-foreground">{state.rows.map((r,i)=>
         <li key={String(r.category)+String(r.status)+i}>{r.category || "Other"} · {r.status || "unknown"}: {r.activity_count}</li>)}</ul>
