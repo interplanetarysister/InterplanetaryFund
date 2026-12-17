@@ -5,6 +5,7 @@ import { useSpecialistService } from "@/hooks/useSpecialistService";
 import { campaignFromOwnedList } from "@/lib/agentFeatureRoutes.mjs";
 import { selectedRevisions, verifiedMessagePreview } from "@/lib/specialistSession";
 import { AgentIdentityIcon } from "@/components/agents/AgentIdentityIcon";
+import { plural } from "@/lib/plural.mjs";
 
 const button = "min-h-11 rounded-lg border border-border px-4 py-2 text-sm font-semibold disabled:opacity-40";
 const field = "mt-2 min-h-11 w-full rounded-lg border border-border bg-background p-3";
@@ -105,7 +106,7 @@ export function PlanningServiceWorkspace({ agent, ownerId, initialCampaignId=nul
           <button type="button" className={button} key={status} disabled={locked || !selected.length || selected.length > 50} onClick={() => prepare(status)}>{label}</button>)}</div>
         {validation && <p role="alert">{validation}</p>}
         {review && <section className="space-y-3 rounded-xl border border-cyan-500/50 p-4" aria-label="Review recommendation decisions">
-          <p>Set these {review.items.length} recommendations to <strong>{review.status}</strong>?</p><ul className="list-disc pl-5">{review.titles.map((title, index) => <li key={index}>{title}</li>)}</ul>
+          <p>Set {plural(review.items.length, "recommendation")} to <strong>{review.status}</strong>?</p><ul className="list-disc pl-5">{review.titles.map((title, index) => <li key={index}>{title}</li>)}</ul>
           <button type="button" className={button} disabled={service.locked} onClick={() => service.mutate("bulk", { operation_id: review.operation_id, status: review.status, items: review.items }, () => { setReview(null); setSelected([]); })}>Confirm decisions</button>
           <button type="button" className={button} disabled={service.locked} onClick={() => setReview(null)}>Back to recommendations</button>
         </section>}
@@ -191,7 +192,7 @@ export function CommunicationsServiceWorkspace({ ownerId, initialCampaignId=null
         </article>)}
         {outcomes.length > 0 && <section className="rounded-xl border border-border p-4 text-sm" aria-label="Last confirmed message operation"><h5 className="font-semibold">Last confirmed operation receipts</h5>
           {outcomes.map(outcome => <p key={outcome.id}>{outcome.status === "sent_in_app" && Number.isSafeInteger(outcome.delivered)
-            ? "Delivered inside IFund to " + outcome.delivered + " eligible supporters." : "Saved outcome: " + String(outcome.status || "unconfirmed")}
+            ? "Delivered inside IFund to " + plural(outcome.delivered, "eligible supporter") + "." : "Saved outcome: " + String(outcome.status || "unconfirmed")}
             {Number.isSafeInteger(outcome.excluded_since_review) && outcome.excluded_since_review > 0 ? " Excluded since review: " + outcome.excluded_since_review + "." : ""}</p>)}</section>}
       </section>
     </>}
@@ -259,7 +260,7 @@ export function ManagedConnectionsServiceWorkspace({ ownerId, initialCampaignId=
       </section>)}
       {validation && <p role="alert">{validation}</p>}
       {review && <section className="space-y-3 rounded-xl border border-cyan-500/50 p-4" aria-label="Review scoped connection changes"><h4 className="font-semibold">{review.kind === "revoke" ? "Revoke IFund help" : "Cancel help requests"}</h4>
-        <ul className="list-disc pl-5">{review.labels.map((label, index) => <li key={index}>{label}</li>)}</ul><p className="text-sm">This affects only these {review.items.length} records. It does not delete provider accounts or revoke provider-side access.</p>
+        <ul className="list-disc pl-5">{review.labels.map((label, index) => <li key={index}>{label}</li>)}</ul><p className="text-sm">This affects only {plural(review.items.length, "record")}. It does not delete provider accounts or revoke provider-side access.</p>
         <button type="button" className={button} disabled={service.locked} onClick={() => service.mutate("change-selected", { operation_id: review.operation_id, kind: review.kind, items: review.items }, after)}>Confirm {review.kind === "revoke" ? "revocation" : "cancellation"}</button>
         <button type="button" className={button} disabled={service.locked} onClick={() => setReview(null)}>Back to connections</button>
       </section>}

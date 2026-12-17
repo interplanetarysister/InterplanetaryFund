@@ -1032,6 +1032,19 @@
       "redirect_target": "/social?tab=news"
     },
     {
+      "route": "/newscaster",
+      "role": "public",
+      "component": "LegacyRedirect",
+      "source_status": "not_verified",
+      "source_evidence": "",
+      "behavior_evidence": "",
+      "backend_evidence": "",
+      "owner": "frontend",
+      "page": 24,
+      "disposition": "folded",
+      "redirect_target": "/social?tab=news"
+    },
+    {
       "route": "/notifications",
       "role": "member",
       "component": "Notifications",

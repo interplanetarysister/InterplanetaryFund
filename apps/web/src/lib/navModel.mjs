@@ -143,3 +143,15 @@ export function isNavItemActive(to, pathname, search = "", hash = "") {
 export function sectionHasActive(items, pathname, search = "", hash = "") {
   return items.some((item) => isNavItemActive(item.to, pathname, search, hash));
 }
+
+// Desktop workspace-bar kicker. Auth-aware: "Your workspace" is member
+// copy, so it requires a resolved member session (Layout's
+// showMemberNav). Signed-out visitors and unresolved sessions — which
+// render the public nav — get "Explore" on non-admin routes instead of
+// being told a public page is their workspace.
+export function workspaceSection(pathname, showMemberNav) {
+  const path = pathname || "/";
+  if (path.startsWith("/admin/")) return "Administration";
+  if (["/discover", "/campaign", "/community", "/help"].some((v) => path.startsWith(v))) return "Explore";
+  return showMemberNav ? "Your workspace" : "Explore";
+}

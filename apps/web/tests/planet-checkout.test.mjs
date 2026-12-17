@@ -165,14 +165,14 @@ test("onPurchased refreshes wallet, clears needed, re-enables Upvote", () => {
   assert.match(button, /async function handlePurchased/);
   assert.match(button, /const wallet = await getPlanetWallet\(\);/);
   assert.match(button, /if \(wallet\) setBalance\(wallet\.balance\);/);
-  assert.match(button, /setNotice\(`\+\$\{planets\} planets`\)/);
+  assert.match(button, /setNotice\(`\+\$\{plural\(planets, "planet"\)\}`\)/);
   assert.match(button, /onPurchased=\{handlePurchased\}/);
   // needed is derived from balance, so a refreshed balance clears it and
   // the Upvote button (disabled while needed > 0) re-enables.
   assert.match(button, /const needed = balance === null \? 0 : topUpNeeded\(balance, amount\);/);
   assert.match(button, /disabled=\{busy \|\| needed > 0\}/);
   assert.match(checkout, /onPurchased\?\.\(\{ planets, balance \}\)/);
-  assert.match(checkout, /<strong>\+\{complete\.planets\} planets<\/strong>/);
+  assert.match(checkout, /<strong>\+\{plural\(complete\.planets, "planet"\)\}<\/strong>/);
 });
 
 test("help article: buying open on web, app-store billing in app", () => {

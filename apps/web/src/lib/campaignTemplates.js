@@ -98,7 +98,7 @@ export const TEMPLATE_STYLES = Object.freeze([
     name: "Community impact",
     short: "Collective and forward-looking.",
     description:
-      "A shared-progress layout that emphasizes the people and places involved. Good for neighbourhood and group causes.",
+      "A shared-progress layout that emphasizes the people and places involved. Good for neighborhood and group causes.",
     surface: "from-teal-50 via-white to-blue-50",
     surfaceDark: "dark:from-teal-950 dark:via-slate-950 dark:to-blue-950",
     accent: "text-teal-800",
@@ -129,7 +129,7 @@ export const TEMPLATE_CATEGORIES = Object.freeze([
     id: "community",
     label: "Community projects",
     icon: "users",
-    blurb: "Local spaces, shared resources and neighbourhood goals.",
+    blurb: "Local spaces, shared resources and neighborhood goals.",
     style: "community",
     gradient: "from-teal-500/20 via-cyan-400/10 to-blue-500/20",
   },
@@ -185,7 +185,7 @@ export const TEMPLATE_CATEGORIES = Object.freeze([
     id: "memorial",
     label: "Memorial",
     icon: "flower",
-    blurb: "Honour a life and support the people who loved them.",
+    blurb: "Honor a life and support the people who loved them.",
     style: "editorial",
     gradient: "from-slate-500/20 via-stone-400/10 to-emerald-400/20",
   },
@@ -259,11 +259,11 @@ export const CATEGORY_DESIGNS = Object.freeze({
   },
   education: {
     hero: "clarity",
-    heroNote: "Clarity first — what the funding covers, itemised up front.",
+    heroNote: "Clarity first — what the funding covers, itemized up front.",
     sectionOrder: ["spending", "story", "goal", "progress", "milestones", "updates", "supporters", "gallery", "sharing", "creator"],
     callout: { id: "funding-covers", label: "What the funding covers", paramKeys: ["program", "institution", "term", "funding_use"] },
     choice: { id: "funding_layout", label: "Funding list layout", effect: "layout", options: [
-      { id: "list", label: "Itemised list" },
+      { id: "list", label: "Itemized list" },
       { id: "paragraph", label: "Paragraph" },
     ] },
   },
@@ -356,7 +356,7 @@ export const TEMPLATE_PARAM_FIELDS = Object.freeze([
   { id: "care_for", category: "medical", label: "Who is this care for?", kind: "text", maxLength: 100, placeholder: "e.g. My mother" },
   { id: "treatment", category: "medical", label: "Treatment or care needed", kind: "text", maxLength: 100, placeholder: "e.g. Surgery and recovery care" },
   { id: "recovery_milestone", category: "medical", label: "Recovery milestone", kind: "text", maxLength: 100, placeholder: "e.g. Walking again by spring" },
-  { id: "place", category: "community", label: "Place or neighbourhood", kind: "text", maxLength: 100, placeholder: "e.g. Our street in Everett" },
+  { id: "place", category: "community", label: "Place or neighborhood", kind: "text", maxLength: 100, placeholder: "e.g. Our street in Everett" },
   { id: "beneficiary_group", category: "community", label: "Who benefits?", kind: "text", maxLength: 100, placeholder: "e.g. Families on our block" },
   { id: "volunteers_needed", category: "community", label: "Are volunteers needed?", kind: "yesno" },
   { id: "program", category: "education", label: "Program or course", kind: "text", maxLength: 100, placeholder: "e.g. Nursing degree" },
@@ -382,7 +382,7 @@ export const TEMPLATE_PARAM_FIELDS = Object.freeze([
   // Broad public label only — reuse the Atlas public-location rules, never
   // a private address.
   { id: "affected_area", category: "disaster_relief", label: "Affected area (broad, public)", kind: "text", maxLength: 100, placeholder: "e.g. North Everett" },
-  { id: "honoree_name", category: "memorial", label: "Name of the person being honoured", kind: "text", maxLength: 100, placeholder: "e.g. Margaret Rogers" },
+  { id: "honoree_name", category: "memorial", label: "Name of the person being honored", kind: "text", maxLength: 100, placeholder: "e.g. Margaret Rogers" },
   { id: "service_or_costs", category: "memorial", label: "Service or costs", kind: "text", maxLength: 100, placeholder: "e.g. Memorial service and burial costs" },
   { id: "family_support_note", category: "memorial", label: "Note for the family", kind: "text", maxLength: 150, placeholder: "e.g. In lieu of flowers, help with costs" },
   { id: "goal_kind", category: "other", label: "Kind of goal", kind: "select", options: ["Personal goal", "Idea", "Need"] },

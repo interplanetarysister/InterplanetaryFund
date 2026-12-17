@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { DonutChart } from "@/components/analytics/CampaignMetrics";
 import { calculateCampaignReadiness } from "@/lib/campaignReadinessScore.mjs";
+import { plural } from "@/lib/plural.mjs";
 
 export default function CampaignReadinessScore({ form }) {
   const [sharingPlan,setSharingPlan]=useState(false);
   const review=useMemo(()=>calculateCampaignReadiness(form,{sharingPlan}),[form,sharingPlan]);
   const data=[
-    ...review.rows.map(row=>({name:row.label,value:row.earned,label:row.earned+" / "+row.max+" points"})),
-    {name:"Room to improve",value:100-review.total,label:(100-review.total)+" points"},
+    ...review.rows.map(row=>({name:row.label,value:row.earned,label:row.earned+" / "+plural(row.max,"point")})),
+    {name:"Room to improve",value:100-review.total,label:plural(100-review.total,"point")},
   ];
   const label=review.total>=85?"Strong editorial completeness":review.total>=60?"Good foundation — check the tips":"Keep developing your campaign";
   return <section aria-label="Campaign readiness score" className="rounded-2xl border border-emerald-400/25 bg-card p-5 sm:p-7 space-y-4">

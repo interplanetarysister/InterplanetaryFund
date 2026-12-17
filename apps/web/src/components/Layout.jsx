@@ -23,7 +23,7 @@ import { useAuthSession } from "@/hooks/useAuthSession";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { useSuperAdminAccess } from "@/hooks/useSuperAdminAccess";
 import { LifeBuoy, ArrowUpRight } from "lucide-react";
-import { PRIMARY_NAV, MORE_NAV, ADMIN_NAV, PUBLIC_PRIMARY_NAV, PUBLIC_MORE_NAV, isNavItemActive, sectionHasActive } from "@/lib/navModel.mjs";
+import { PRIMARY_NAV, MORE_NAV, ADMIN_NAV, PUBLIC_PRIMARY_NAV, PUBLIC_MORE_NAV, isNavItemActive, sectionHasActive, workspaceSection } from "@/lib/navModel.mjs";
 
 // UX Slice 3: nav destinations live in lib/navModel.mjs (pure + tested):
 // 14 primary items, the rest behind collapsible "More"/"Administration"
@@ -85,9 +85,7 @@ export default function Layout() {
       : pathname.startsWith("/community/") ? Users
       : pathname.startsWith("/blogs/") ? BookOpen
       : pathname.startsWith("/help/") ? CircleHelp : Compass);
-  const section = pathname.startsWith("/admin/") ? "Administration"
-    : ["/discover", "/campaign", "/community", "/help"].some(v => pathname.startsWith(v)) ? "Explore"
-    : "Your workspace";
+  const section = workspaceSection(pathname, showMemberNav);
   const navigate = useNavigate();
   const isRoot = ["/", "/dashboard", "/discover", "/social", "/inbox", "/mail", "/messaging",
     "/profile", "/community", "/help", "/globe", "/campaigns"].includes(pathname);

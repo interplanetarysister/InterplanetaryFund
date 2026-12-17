@@ -1,3 +1,5 @@
+import { plural } from "./plural.mjs";
+
 // Atlas only accepts campaign-provided, explicitly approved broad locations.
 // No inferred street, geocoding, payment, donation or demographic fields.
 const coordinate = (value, max) =>
@@ -34,7 +36,7 @@ export function atlasLocationRows(campaigns = []) {
     else counts.set(key,{name:label,value:1});
   }
   return [...counts.values()].sort((a,b)=>b.value-a.value||a.name.localeCompare(b.name))
-    .map(entry=>({...entry,label:entry.value+" campaigns"}));
+    .map(entry=>({...entry,label:plural(entry.value, "campaign")}));
 }
 export function atlasLocationSummary(campaigns = []) {
   const published=campaigns.filter(c=>c.status==="active");

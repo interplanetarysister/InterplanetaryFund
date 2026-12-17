@@ -5,11 +5,13 @@ import PlatformSupportDonationDialog from "./PlatformSupportDonationDialog";
 
 // Embedded platform support first, with the provider-hosted PayPal page kept
 // as the fallback below. Deliberately NOT a campaign payment: this support
-// does not fund the campaign shown on any other page.
+// does not fund the campaign shown on any other page. Rendered as a labelled
+// section element, not a footer element: pages already carry LegalFooter as
+// their single contentinfo landmark, and a second footer duplicates it.
 export default function PlatformSupportHostedButton() {
   const [open, setOpen] = useState(false);
   return (
-    <footer aria-label="Optional IFund platform support"
+    <section aria-label="Optional IFund platform support"
       className="mx-auto w-full max-w-5xl px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4">
       <div className="rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-sm sm:p-5">
         <div className="mb-3 flex items-center justify-center gap-2 text-sm font-semibold text-slate-900">
@@ -39,6 +41,6 @@ export default function PlatformSupportHostedButton() {
         </p>
       </div>
       <PlatformSupportDonationDialog open={open} onOpenChange={setOpen} />
-    </footer>
+    </section>
   );
 }

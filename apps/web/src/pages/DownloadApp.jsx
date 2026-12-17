@@ -14,6 +14,7 @@ import { Link } from "react-router-dom";
 import { Download, Smartphone, MonitorDown, ArrowLeft } from "lucide-react";
 import BrandLogo from "@/components/brand/BrandLogo";
 import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
+import LegalFooter from "@/components/LegalFooter";
 
 // Install the existing website as a browser-managed app. The site does not
 // advertise an APK until a signed, public release URL has been verified.
@@ -84,6 +85,7 @@ export default function DownloadApp() {
   };
 
   return (
+    <>
     <main className="mx-auto max-w-2xl px-5 py-12 sm:py-20 text-foreground">
       <CosmicEventBackground event="meteor-shower" />
       <div className="flex justify-center mb-6"><BrandLogo size="lg" nameClassName="text-foreground" /></div>
@@ -128,5 +130,7 @@ export default function DownloadApp() {
         <ArrowLeft className="h-4 w-4" /> Back to homepage
       </Link>
     </main>
+    <LegalFooter />
+    </>
   );
 }

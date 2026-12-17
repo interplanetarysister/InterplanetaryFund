@@ -14,6 +14,7 @@ import USCampaignMap from "@/components/atlas/USCampaignMap";
 import { DonutChart } from "@/components/analytics/CampaignMetrics";
 import FinanceDataGrid from "@/components/finance/FinanceDataGrid";
 import { mapAtlasCampaign, atlasLocationRows, atlasLocationSummary, isApprovedAtlasLocation } from "@/lib/atlasLocations.mjs";
+import { plural } from "@/lib/plural.mjs";
 import "./Atlas.css";
 
 export default function Atlas() {
@@ -110,8 +111,8 @@ export default function Atlas() {
   const locationRows = useMemo(() => atlasLocationRows(markers), [markers]);
   const coverage = useMemo(() => atlasLocationSummary(campaigns), [campaigns]);
   const coverageData = useMemo(() => [
-    {name:"Published with approved location",value:coverage.mapped,label:coverage.mapped+" campaigns"},
-    {name:"Published without location",value:coverage.unmapped,label:coverage.unmapped+" campaigns"},
+    {name:"Published with approved location",value:coverage.mapped,label:plural(coverage.mapped, "campaign")},
+    {name:"Published without location",value:coverage.unmapped,label:plural(coverage.unmapped, "campaign")},
   ], [coverage.mapped, coverage.unmapped]);
   const columns = useMemo(() => [
     { field:"title", headerName:"Campaign", minWidth:240,
@@ -176,14 +177,14 @@ export default function Atlas() {
         <div className="ifund-chart-card">
           <p className="ifund-chart-eyebrow">AG Charts Community · Approved locations</p>
           <h3>Where campaigns are located</h3>
-          <DonutChart data={locationRows} title="Published campaign count by approved location" valueText={markers.length+" opted-in campaign locations"}/>
+          <DonutChart data={locationRows} title="Published campaign count by approved location" valueText={plural(markers.length,"opted-in campaign location")}/>
           <p className="mt-3 text-sm text-muted-foreground">Categories are the actual organizer-provided city or region labels. No financial or population estimates.</p>
         </div>
         <div className="ifund-chart-card">
           <p className="ifund-chart-eyebrow">Map availability · Public location consent</p>
           <h3>Location coverage</h3>
-          <DonutChart data={coverageData} title="Public campaign location coverage" valueText={coverage.mapped+" mapped of "+coverage.published+" published campaigns"}/>
-          {scope==="mine" && <p className="mt-3 text-sm text-muted-foreground">{coverage.nonPublic} drafts or paused campaigns are not plotted publicly.</p>}
+          <DonutChart data={coverageData} title="Public campaign location coverage" valueText={coverage.mapped+" mapped of "+plural(coverage.published,"published campaign")}/>
+          {scope==="mine" && <p className="mt-3 text-sm text-muted-foreground">{plural(coverage.nonPublic,"draft or paused campaign","drafts or paused campaigns")} {coverage.nonPublic===1?"is":"are"} not plotted publicly.</p>}
           <p className="mt-3 text-xs text-muted-foreground">Location sharing is optional. Open a campaign in your editor to add or change an approved broad location.</p>
         </div>
       </section>

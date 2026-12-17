@@ -5,6 +5,7 @@ import { authClient } from "@/api/auth";
 import { loadWritingWorkspaceAccess } from "@/lib/writingWorkspace";
 import { loadOwnerCampaign } from "@/api/ownerCampaigns";
 import { analyzeStoryBrief } from "@/lib/campaignWritingChecklist.mjs";
+import { plural } from "@/lib/plural.mjs";
 import StoryVoicePreferences from "@/components/agents/StoryVoicePreferences";
 import {
   rememberWritingHandoff,
@@ -331,7 +332,7 @@ export default function StoryAgent({ initialCampaignId=null }) {
       <section className="rounded-2xl border border-border bg-card p-5" aria-label="Free campaign brief review">
         <h3 className="text-lg font-semibold">Free Story briefing checklist</h3>
         <p className="mt-2 text-sm text-muted-foreground">This local writing guide does not use an AI model, consume credits, or transmit your text. Its checks are prompts for your own review, not fact verification.</p>
-        <p className="mt-2 text-sm text-muted-foreground">Current draft: {briefAudit.words} words. Enter a draft in “What should people know?” to see suggestions.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Current draft: {plural(briefAudit.words, "word")}. Enter a draft in “What should people know?” to see suggestions.</p>
         {briefAudit.sensitive && <p role="alert" className="mt-3 rounded-lg border border-amber-500/50 p-3 text-sm">Your draft might contain sensitive credentials or identification. Remove them before generating or publishing.</p>}
         <ul className="mt-3 space-y-2">
           {briefAudit.checks.map(check => <li key={check.id} className="flex flex-wrap justify-between gap-2 text-sm">

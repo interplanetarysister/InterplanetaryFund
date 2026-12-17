@@ -35,14 +35,14 @@ export default function CampaignLocationFields({ form, change, disabled = false 
     const ticket = revision.current;
     const active = () => mounted.current && editable.current && ticket === revision.current;
     controller.current = new AbortController();
-    setSearching(true);setMessage("Finding a broad city-centre location…");
+    setSearching(true);setMessage("Finding a broad city-center location…");
     try {
       const city = await lookupCampaignCity(authClient(), cityQuery, { signal: controller.current.signal });
       if (!active()) return;
       change("public_location_label", city.display);
       change("map_latitude", String(city.lat));
       change("map_longitude", String(city.lng));
-      setMessage("Broad city-centre point selected. Verify the city before saving. Nothing has been saved or published by this lookup.");
+      setMessage("Broad city-center point selected. Verify the city before saving. Nothing has been saved or published by this lookup.");
     } catch (cause) {
       if (active() && cause?.name !== "AbortError") {
         const safeMessage = typeof cause?.message === "string" &&
@@ -68,7 +68,7 @@ export default function CampaignLocationFields({ form, change, disabled = false 
     cancelLookup();
     const ticket = revision.current;
     if (!navigator.geolocation) {
-      setMessage("Device location is unavailable. You can enter an approximate city-centre latitude and longitude manually.");
+      setMessage("Device location is unavailable. You can enter an approximate city-center latitude and longitude manually.");
       return;
     }
     setMessage("Requesting browser permission. Nothing is published until you save the campaign.");
@@ -106,7 +106,7 @@ export default function CampaignLocationFields({ form, change, disabled = false 
           </label>
           <button type="button" disabled={searching || cityQuery.trim().length < 2} onClick={searchCity}
             className="min-h-11 rounded-xl border border-cyan-500/50 px-4 text-sm font-semibold disabled:opacity-50">
-            {searching ? "Finding city…" : "Find city centre"}
+            {searching ? "Finding city…" : "Find city center"}
           </button>
           <p className="text-xs text-muted-foreground">Confirmed email sign-in is required for online search. Enter city names only, never a street address or postal code. Lookup does not save or publish a campaign.</p>
           <p className="text-xs text-muted-foreground">City search data: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">© OpenStreetMap contributors</a>. Existing U.S. presets work without online lookup.</p>
@@ -119,13 +119,13 @@ export default function CampaignLocationFields({ form, change, disabled = false 
             change("public_location_label",city.label);
             change("map_latitude",String(city.lat));
             change("map_longitude",String(city.lng));
-            setMessage("Broad "+city.label+" city-centre point selected. Verify this is the actual region of your campaign. It will be published only when you save with Atlas sharing enabled.");
+            setMessage("Broad "+city.label+" city-center point selected. Verify this is the actual region of your campaign. It will be published only when you save with Atlas sharing enabled.");
           }} className="mt-2 min-h-11 w-full rounded-xl border border-input bg-background p-3">
             <option value="">Choose a city area (optional)</option>
             {US_CITY_CENTERS.map(city=><option key={city.id} value={city.id}>{city.label}</option>)}
           </select>
         </label>
-        <p className="text-xs text-muted-foreground">This is an organizer-selected approximate city-centre marker, not a detected location. Use the fields below for other regions; never add an exact address.</p>
+        <p className="text-xs text-muted-foreground">This is an organizer-selected approximate city-center marker, not a detected location. Use the fields below for other regions; never add an exact address.</p>
         <label className="block text-sm font-medium">Public city or region label
           <input type="text" maxLength={80} value={form.public_location_label || ""}
             onChange={e => { cancelLookup(); change("public_location_label",e.target.value); }}

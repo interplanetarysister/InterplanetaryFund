@@ -33,6 +33,15 @@ export function grantsTabFromParam(value) {
   return found ? found.id : "opportunities";
 }
 
+// Kind filter state also lives in the URL (?kind=volunteer) so pages that
+// send visitors here with a specific intent — /volunteer above all — land
+// on the filtered listings instead of the unfiltered directory. Unknown or
+// missing values fall back to All.
+export function institutionsKindFromParam(value) {
+  const found = KINDS.find((kind) => kind.id === String(value || "").toLowerCase());
+  return found ? found.id : "all";
+}
+
 // Build the ?tab= search string for a tab switch, preserving every other
 // query parameter the visitor arrived with (for example ?campaign=).
 export function grantsTabSearch(currentSearch, nextTab) {
@@ -120,6 +129,13 @@ export default function Institutions() {
     nextParams.set("tab",grantsTabFromParam(next));
     setParams(nextParams,{replace:true});
   }
+  const type = institutionsKindFromParam(params.get("kind"));
+  function setType(next){
+    const kind=institutionsKindFromParam(next);
+    const nextParams=new URLSearchParams(params);
+    if(kind==="all") nextParams.delete("kind"); else nextParams.set("kind",kind);
+    setParams(nextParams,{replace:true});
+  }
   const requestedCampaign=params.get("campaign");
   const {user}=useAuthSession();
   // Client-side hint only: the tracker route itself still enforces
@@ -136,7 +152,6 @@ export default function Institutions() {
   const [watchBusy,setWatchBusy]=useState("");
   const [watchNotice,setWatchNotice]=useState("");
   const [selectedCampaign,setSelectedCampaign]=useState("");
-  const [type,setType]=useState("all");
   const [query,setQuery]=useState("");
   const [state,setState]=useState("loading");
   const [error,setError]=useState("");

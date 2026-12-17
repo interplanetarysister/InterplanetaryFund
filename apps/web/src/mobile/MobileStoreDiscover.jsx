@@ -4,6 +4,7 @@ import { Search, RefreshCw, MapPinned } from "lucide-react";
 import { listActiveCampaigns } from "@/api/publicData";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { blockedOrganizerIds, verifiedOrganizersForCampaigns } from "@/mobile/organizerBlock";
+import { plural } from "@/lib/plural.mjs";
 
 const money = value => Number.isFinite(value) && value >= 0 ?
   new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(value) : null;
@@ -99,7 +100,7 @@ export default function MobileStoreDiscover() {
         className="min-h-11 rounded-lg border px-4">Retry safety check</button>
     </section>}
     {phase==="ready"&&sessionStatus!=="loading"&&blockState==="ready"&&matchingIdentity&&<section aria-label="Published campaigns" className="space-y-4">
-      <p className="text-sm text-slate-300" aria-live="polite">{visible.length} campaigns matching your filters</p>
+      <p className="text-sm text-slate-300" aria-live="polite">{plural(visible.length, "campaign")} matching your filters</p>
       {!visible.length&&<p className="rounded-xl border border-white/15 p-5 text-sm text-slate-300">
         No published campaigns match this search. Try different words or clear hidden campaigns.
       </p>}

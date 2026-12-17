@@ -73,7 +73,7 @@ export default function PrepublicationGate({ form, campaignId, onApply, onApplyF
       <p className="mt-1 text-sm text-muted-foreground">Story length and paragraph structure are your choice. Suggestions never change campaign claims on their own.</p>
     </div>
     <div className="rounded-xl bg-muted/30 p-4" role="status" aria-live="polite">
-      <p className="font-semibold">Story length: {audit.storyCharacters.toLocaleString()} characters (no minimum)</p>
+      <p className="font-semibold">Story length: {audit.storyCharacters.toLocaleString()} character{audit.storyCharacters===1?"":"s"} (no minimum)</p>
       <p className="mt-1 text-sm">"Check punctuation, clarity, and factual accuracy if helpful. These are recommendations, not publishing requirements."</p>
     </div>
     {audit.blockers.length > 0 && <ul className="list-disc space-y-1 pl-6 text-sm text-amber-700">{audit.blockers.map(v=><li key={v}>{v}</li>)}</ul>}

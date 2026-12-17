@@ -61,13 +61,13 @@ export default function Blogs({ news = false }) {
         : <p role="status" className="mt-2 text-sm text-muted-foreground">No dated official updates are available yet.</p>)}
     </header>
     <nav aria-label="Editorial pages" className="flex flex-wrap gap-x-5 gap-y-2 border-b border-border pb-3 text-primary underline">
-      <Link className="inline-flex min-h-11 items-center" to="/blogs" aria-current={news ? undefined : "page"}>Stories &amp; Blogs</Link>
-      <Link className="inline-flex min-h-11 items-center" to="/news" aria-current={news ? "page" : undefined}>Newscaster</Link>
+      <Link className="inline-flex min-h-11 items-center" to="/social?tab=stories" aria-current={news ? undefined : "page"}>Stories &amp; Blogs</Link>
+      <Link className="inline-flex min-h-11 items-center" to="/social?tab=news" aria-current={news ? "page" : undefined}>Newscaster</Link>
       <Link className="inline-flex min-h-11 items-center" to="/my-blog">My Blog</Link>
       <Link className="inline-flex min-h-11 items-center" to="/social">IFund Social</Link>
     </nav>
-    {author && <Link to="/blogs" className="inline-flex min-h-11 items-center text-primary underline">See all stories</Link>}
-    {result.loading && <p role="status">Loading stories…</p>}
+    {author && <Link to="/social?tab=stories" className="inline-flex min-h-11 items-center text-primary underline">See all stories</Link>}
+    {result.loading && <p role="status">{news ? "Loading news…" : "Loading stories…"}</p>}
     {hasError && <p role="alert">Some content could not be loaded. <button type="button" className="min-h-11 text-primary underline" onClick={() => retry(n => n + 1)}>Retry</button></p>}
     {result.stories?.status === "fulfilled" && <>
       {(!author || reporter.length > 0) && <StorySection title="Interplanetary Fund Reporter" icon={Newspaper}

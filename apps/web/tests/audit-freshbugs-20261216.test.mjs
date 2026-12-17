@@ -148,7 +148,7 @@ test("Tab lists get arrow-key handling, Blogs links are 44px", () => {
     assert.match(code, /tabIndex=\{tab ?===/, file);
   }
   const blogs = src("pages/Blogs.jsx");
-  assert.equal((blogs.match(/inline-flex min-h-11 items-center" to="\/(blogs|news|my-blog|social)"/g) || []).length, 4);
+  assert.equal((blogs.match(/inline-flex min-h-11 items-center" to="\/(social\?tab=(stories|news)|my-blog|social)"/g) || []).length, 4);
 });
 
 test("Video thumb is decorative; stable keys; unique radio name", () => {

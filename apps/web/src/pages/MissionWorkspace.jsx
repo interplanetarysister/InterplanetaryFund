@@ -5,6 +5,7 @@ import { authClient } from "@/api/auth";
 import MissionBudget from "@/components/missions/MissionBudget";
 import AnalyzeButton from "@/components/campaigns/AnalyzeButton";
 import { useAuthSession } from "@/hooks/useAuthSession";
+import { plural } from "@/lib/plural.mjs";
 import {
  loadMission,listMissionPlans,listMissionTasks,listMissionCampaignLinks,
  addMissionTask,setMissionTaskState,saveReviewedMissionPlan,suggestMissionPlan,
@@ -160,7 +161,7 @@ export default function MissionWorkspace(){
      <button className="min-h-12 rounded-xl bg-cyan-400 px-4 font-semibold text-slate-950 disabled:opacity-50" type="button" disabled={!!busy||!titleDraft.trim()||titleDraft===mission.title} onClick={updateTitle}><Save size={17} className="mr-2 inline"/> Save</button>
     </div>
     <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200">{mission.original_prompt}</p>
-    <div className="mt-5 flex flex-wrap items-center gap-3 text-xs text-slate-300"><span className="rounded-full border border-white/20 px-3 py-1 capitalize">{mission.status.replaceAll("_"," ")}</span><span>{done} of {tasks.length} tasks completed</span><span>Saved plan</span><AnalyzeButton kind="mission" id={mission.id} label="Analyze goal" /></div>
+    <div className="mt-5 flex flex-wrap items-center gap-3 text-xs text-slate-300"><span className="rounded-full border border-white/20 px-3 py-1 capitalize">{mission.status.replaceAll("_"," ")}</span><span>{done} of {plural(tasks.length, "task")} completed</span><span>Saved plan</span><AnalyzeButton kind="mission" id={mission.id} label="Analyze goal" /></div>
   </header>
   {error&&<div role="alert" className="rounded-xl border border-rose-400/40 bg-rose-950/10 p-4 text-sm text-rose-600 dark:text-rose-200">{error}</div>}
   {notice&&<p role="status" className="rounded-xl border border-cyan-400/30 bg-cyan-500/5 p-4 text-sm">{notice}</p>}
@@ -222,7 +223,7 @@ export default function MissionWorkspace(){
     <section className="space-y-3 rounded-2xl border border-border bg-card p-5">
      <h2 className="text-lg font-semibold">Opportunities and connections</h2>
      <p className="text-sm text-muted-foreground">Programs and partners need real source checks. A website link alone never proves a verified connection or approved support.</p>
-     <p className="text-xs text-muted-foreground">{integration?.opportunities?.length||0} opportunity matches · {integration?.connections?.length||0} connection requests · {integration?.agents?.length||0} agents</p>
+     <p className="text-xs text-muted-foreground">{plural(integration?.opportunities?.length||0, "opportunity match", "opportunity matches")} · {plural(integration?.connections?.length||0, "connection request")} · {plural(integration?.agents?.length||0, "agent")}</p>
      <div className="space-y-3 border-t border-border pt-4" aria-label="Potential outside resources">
        <h3 className="font-semibold">Programs and resources to investigate</h3>
        <p className="text-xs text-muted-foreground">These are checked official website links — not offers or grants to your Mission. Eligibility, deadlines, availability, and benefits are not confirmed for you. Visiting an external site is your choice.</p>

@@ -7,6 +7,7 @@ import TrialCreationBalance from "@/components/subscriptions/TrialCreationBalanc
 import VideoWithSoundtrack from "@/components/media/VideoWithSoundtrack";
 import SoundtrackPicker from "@/components/media/SoundtrackPicker";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
+import { plural } from "@/lib/plural.mjs";
 import MediaLibraryLink from "@/components/media/MediaLibraryLink";
 
 const field = "mt-2 w-full min-h-11 rounded-xl border border-input bg-background px-4 py-2";
@@ -281,7 +282,7 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
       {pilot && pilot.entries.length > 0 && (
         <p role="status" className="text-sm text-muted-foreground">
           Free pilot: {pilot.entries.map((entry) =>
-            `${entry.remaining_seconds} of ${entry.quota_seconds} seconds left (${entry.model})`).join(" · ")}
+            `${entry.remaining_seconds} of ${plural(entry.quota_seconds,"second")} left (${entry.model})`).join(" · ")}
           {pilot.expiresAt ? ` · pilot ends ${new Date(pilot.expiresAt).toLocaleDateString()}` : ""}.
           When the pilot fills, generation pauses — it never switches to paid generation on its own.
         </p>
