@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { BookOpen, Newspaper, Radio } from "lucide-react";
 import { listFinalPublications, listPublishedStories } from "@/lib/editorial";
+import { approvedCoverMedia } from "@/lib/editorialContracts.js";
 import { Image } from "@/components/ui/image";
 import PlanetButton from "@/components/planets/PlanetButton";
 
@@ -79,6 +80,9 @@ export default function Blogs({ news = false }) {
       <h3 id="publications-heading" className="flex items-center gap-2 text-xl font-semibold"><Radio aria-hidden="true" /> Official publications</h3>
       {publications.length ? <div className="grid gap-4 sm:grid-cols-2">{publications.map(item =>
         <Link className="block rounded-2xl border border-border bg-card p-5 hover:border-primary" key={item.id} to={`/publications/${encodeURIComponent(item.id)}`}>
+          {(() => { const cover = approvedCoverMedia(item.cover_image_url); return cover ? (cover.kind === "video"
+            ? <video src={cover.url} muted playsInline preload="metadata" aria-hidden="true" className="mb-3 h-36 w-full rounded-xl object-cover" />
+            : <Image src={cover.url} alt="" loading="lazy" className="mb-3 h-36 w-full rounded-xl object-cover" />) : null; })()}
           <h4 className="break-words text-lg font-semibold">{item.title}</h4>
           {item.summary && <p className="mt-2 line-clamp-3 text-muted-foreground">{item.summary}</p>}
           {item.published_at && <time className="mt-3 block text-xs text-muted-foreground" dateTime={item.published_at}>{new Date(item.published_at).toLocaleDateString()}</time>}
