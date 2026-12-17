@@ -44,7 +44,7 @@ BEGIN
      NOT EXISTS (
        SELECT 1 FROM public.ifund_legal_acceptances AS accepted
        WHERE accepted.owner_id = v_owner
-         AND accepted.terms_version = '2026-12-15-v5'
+         AND accepted.terms_version IN ('2026-12-15-v5', '2026-12-17-v6')
          AND accepted.explicit_consent IS TRUE
      )
   THEN

@@ -32,7 +32,7 @@ const LONG_STORY = [
   "If you are able to give, thank you. If giving is not possible right now, sharing this campaign with people who care about causes like this one helps just as much. Thank you for reading, for caring, and for any help you can give.",
 ].join("\n\n");
 
-function harness({ campaigns = [], failAgentRecords = 0 } = {}) {
+function harness({ campaigns = [], failAgentRecords = 0, termsVersion = "2026-12-15-v5" } = {}) {
   const calls = [];
   let agentRecordAttempts = 0;
   const fetcher = async (url, options = {}) => {
@@ -58,7 +58,7 @@ function harness({ campaigns = [], failAgentRecords = 0 } = {}) {
       return Response.json(RECORD);
     }
     if (url.includes("/ifund_legal_acceptances?"))
-      return Response.json([{ owner_id: UID, terms_version: "2026-12-15-v5", explicit_consent: true }]);
+      return Response.json([{ owner_id: UID, terms_version: termsVersion, explicit_consent: true }]);
     if (url.endsWith("/rpc/ifund_communications_save"))
       return Response.json({ message: { id: MSG } });
     if (url.includes("/rpc/ifund_training_approved_skills")) return Response.json([]);
@@ -342,4 +342,16 @@ test("single-agent UI: NEXUS chat, team roster, no picker, one team permission",
   assert.deepEqual(Object.keys(grouped), ["nexus"]);
   assert.equal(grouped.nexus.length, 2);
   assert.equal(grouped.nexus[1].agent, "story");
+});
+
+test("Terms v6 acceptance fixture: dispatch still executes and saves", async () => {
+  const h = harness({ campaigns: [ownCampaign], termsVersion: "2026-12-17-v6" });
+  const res = await routeTeamQuestion(request("Draft my story and save it"), h.env, h.fetcher);
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.actions_performed, true);
+  assert.equal(body.dispatch.status, "completed");
+  const termsCall = h.calls.find(([url]) => url.includes("/ifund_legal_acceptances?"));
+  assert.ok(termsCall, "legal acceptance was checked");
+  assert.match(termsCall[0], /2026-12-17-v6/, "v6 accepted alongside v5");
 });
