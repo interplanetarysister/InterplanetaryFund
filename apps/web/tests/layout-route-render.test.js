@@ -91,7 +91,7 @@ test("App error boundary resets when the route changes", () => {
   const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
   assert.match(
     app,
-    /<ErrorBoundary[^>]*(key=\{location\.pathname\}|resetKey=\{location\.pathname\})/,
+    /<ErrorBoundary[^>]*(key=\{location\.pathname\}|resetKey=\{location\.pathname( \+ location\.search)?\})/,
   );
 });
 
