@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCcw, FileText, CalendarClock, CheckCircle2, AlertCircle, Archive } from "lucide-react";
+import { RefreshCcw, FileText } from "lucide-react";
 import { authClient } from "@/api/auth";
 
 const FILTERS = ["all", "draft", "approved", "scheduled", "posted", "failed", "archived"];
