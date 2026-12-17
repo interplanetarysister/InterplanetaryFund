@@ -1,11 +1,16 @@
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
   'cache-control': 'no-store',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
 };
 
 /** Build a sanitized JSON response without leaking upstream secrets. */
-export function response(status, payload) {
-  return new Response(JSON.stringify(payload), { status, headers: JSON_HEADERS });
+export function response(status, payload, extraHeaders = {}) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { ...JSON_HEADERS, ...extraHeaders },
+  });
 }
 
 /** Convert an upstream authorization-state failure into a fail-closed response. */
@@ -42,6 +47,7 @@ export async function authenticatedUser(request, env, fetcher = fetch) {
   const jwt = value.slice(7);
   const res = await fetcher(env.SUPABASE_URL + '/auth/v1/user', {
     headers: providerHeaders(env, jwt),
+    signal: AbortSignal.timeout(10000),
   });
   if (!res.ok) return null;
   const account = await res.json();
@@ -91,6 +97,7 @@ export async function authenticatedStudioUser(request, env, fetcher = fetch) {
       method: 'POST',
       headers: { ...providerHeaders(env, account.jwt), 'Content-Type': 'application/json' },
       body: '{}',
+      signal: AbortSignal.timeout(10000),
     },
   );
   if (!verified.ok) throw new Error('Verified administrator check unavailable.');

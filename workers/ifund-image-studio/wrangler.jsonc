@@ -1,0 +1,25 @@
+{
+  // Production config record for the deployed ifund-image-studio Worker
+  // (verified against Cloudflare 2026-12-16). Reached only through the
+  // Pages IFUND_IMAGE_STUDIO service binding: no zone route, no custom
+  // domain, workers.dev disabled. Do not enable workers_dev without an
+  // owner decision — it would expose these member endpoints publicly.
+  //
+  // SUPABASE_PUBLISHABLE_KEY is intentionally NOT recorded here. The
+  // deployed Worker carries it as a plain_text binding; deploys must
+  // preserve existing bindings (keep_bindings) or set it in the
+  // dashboard. Deploying this file alone to a fresh Worker fails closed
+  // (503 not_configured) until that binding is set — it never runs
+  // unauthenticated.
+  "$schema": "https://json.schemastore.org/wrangler.json",
+  "name": "ifund-image-studio",
+  "main": "index.mjs",
+  "compatibility_date": "2026-10-23",
+  "workers_dev": false,
+  "observability": { "enabled": true },
+  "ai": { "binding": "AI" },
+  "vars": {
+    "SUPABASE_URL": "https://ssibsfmtodgximseeqsv.supabase.co",
+    "IFUND_IMAGE_AI_ENABLED": "enabled"
+  }
+}

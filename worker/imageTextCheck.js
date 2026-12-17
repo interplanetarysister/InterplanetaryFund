@@ -20,6 +20,8 @@
  * nothing parseable, the artwork is "unavailable" for verification and the
  * routes refuse to present it as a finished, verified result.
  */
+import { bounded } from './agents/workerMeta.js';
+
 export const IMAGE_TEXT_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
 
 /** Bounded correction policy shared by both image routes: the first render
@@ -175,12 +177,12 @@ export async function verifyImageLettering(env, imageBase64, intendedText = '') 
     return { state: 'unavailable' };
   let result;
   try {
-    result = await env.AI.run(IMAGE_TEXT_MODEL, {
+    result = await bounded(env.AI.run(IMAGE_TEXT_MODEL, {
       messages: TRANSCRIPTION_MESSAGES,
       image: 'data:image/jpeg;base64,' + imageBase64,
       max_tokens: 220,
       temperature: 0,
-    });
+    }), 60000);
   } catch {
     return { state: 'unavailable' };
   }

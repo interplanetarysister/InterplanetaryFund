@@ -22,6 +22,8 @@
 //   models stay on Workers AI (see provider-design.md in the
 //   codex-cloud-hosting/ifund-backend package).
 
+import { bounded } from "../agents/workerMeta.js";
+
 export const LOCAL_LLM_DEFAULT_MODEL = "ifund-local";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
@@ -227,10 +229,12 @@ export async function runTextModel(
       console.warn(
         `[llm-provider] local endpoint unavailable; hosted Workers AI fallback route=${safeRoute} model=${safeModel}`,
       );
-      return env.AI.run(workersAiModel, input);
+      return bounded(env.AI.run(workersAiModel, input), timeoutMs || 180000);
     }
   }
   if (typeof env.AI?.run !== "function")
     throw new Error("Text inference is unavailable.");
-  return env.AI.run(workersAiModel, input);
+  // Hosted inference is bounded too (generous: long story drafts), so a
+  // hung provider call fails as a coded 503 instead of hanging the request.
+  return bounded(env.AI.run(workersAiModel, input), timeoutMs || 180000);
 }

@@ -20,6 +20,7 @@
 // configuration. Caption drafting is wording help attached to an
 // already allowance-gated creation; it does not consume a creation credit.
 import { response } from './reads.js';
+import { bounded } from './agents/workerMeta.js';
 import { verifyOwnerAIConsent } from './aiConsent.js';
 import { readJsonBody, BodyError } from './bodyLimit.js';
 import { member } from './media/privateDocuments.js';
@@ -111,16 +112,16 @@ function captionMessages(context, correction) {
 }
 
 async function draftCaption(env, context, correction) {
-  const result = await env.AI.run(captionModel(env), {
+  const result = await bounded(env.AI.run(captionModel(env), {
     messages: captionMessages(context, correction),
     max_tokens: 120, temperature: correction ? 0.3 : 0.7,
-  });
+  }), 60000);
   return cleanCaptionCandidate(result?.response ?? result?.result?.response ?? '');
 }
 
 async function generateCaption(request, env, fetcher) {
   if (!captionAIReady(env))
-    return response(503, { error: 'AI caption suggestions are not currently available.' });
+    return response(503, { error: 'AI caption suggestions are not currently available.', code: 'not_configured' });
   const context = validateCaptionRequest(await readJsonBody(request, 3000));
   const actor = await member(request, env, fetcher);
   const aiConsent = await verifyOwnerAIConsent(env, { uid: actor.id, jwt: actor.jwt }, fetcher);
@@ -155,17 +156,17 @@ export async function routeCaptionGeneration(request, env, fetcher = fetch) {
   const path = new URL(request.url).pathname;
   try {
     if (path === '/api/ai/captions/status') {
-      if (request.method !== 'GET') return response(405, { error: 'Method not allowed.' });
+      if (request.method !== 'GET') return response(405, { error: 'Method not allowed.', code: 'method_not_allowed' }, { allow: 'GET' });
       return response(200, {
         captionAi: captionAIReady(env) ? 'enabled' : 'not_configured',
         model: captionModel(env),
       });
     }
     if (path === '/api/ai/captions/generate') {
-      if (request.method !== 'POST') return response(405, { error: 'Method not allowed.' });
+      if (request.method !== 'POST') return response(405, { error: 'Method not allowed.', code: 'method_not_allowed' }, { allow: 'POST' });
       return await generateCaption(request, env, fetcher);
     }
-    return response(404, { error: 'Not found.' });
+    return response(404, { error: 'Not found.', code: 'not_found' });
   } catch (error) {
     if (error instanceof BodyError) return response(error.status, { error: error.message });
     const status = Number.isInteger(error?.status) && error.status >= 400 && error.status <= 503

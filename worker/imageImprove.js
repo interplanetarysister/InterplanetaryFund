@@ -4,6 +4,7 @@ import { reserveTrialContent, completeTrialContent, releaseTrialContent } from '
 import { readJsonBody, BodyError } from './bodyLimit.js';
 import { imageAIReady, consumeImageQuota, validateImageRequest, validImageBase64 } from './imageStudio.js';
 import { verifyImageLettering, MAX_IMAGE_GENERATIONS } from './imageTextCheck.js';
+import { bounded } from './agents/workerMeta.js';
 
 export const IMAGE_EDIT_MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
 const MAX_REFERENCE_BASE64 = 1_050_000;
@@ -42,9 +43,9 @@ export async function routeImageImprove(request, env, fetcher = fetch) {
   if (new URL(request.url).pathname !== '/api/ai/images/improve')
     return response(404, { error: 'Not found.' });
   if (request.method !== 'POST')
-    return response(405, { error: 'Method not allowed.' });
+    return response(405, { error: 'Method not allowed.', code: 'method_not_allowed' }, { allow: 'POST' });
   if (!imageAIReady(env))
-    return response(503, { error: 'AI image improvement is not currently available.' });
+    return response(503, { error: 'AI image improvement is not currently available.', code: 'not_configured' });
   let trialReceipt = null;
   let trialJwt = null;
   try {
@@ -65,12 +66,17 @@ export async function routeImageImprove(request, env, fetcher = fetch) {
     if (!aiConsent.allowed) return response(aiConsent.status, {error: aiConsent.status === 403 ? "Turn on AI Assistance in My Account to use AI artwork." : "AI permission could not be verified."});
     trialReceipt = await reserveTrialContent(env,account.jwt,"image_edit",crypto.randomUUID(),fetcher);
     if (!trialReceipt.allowed) return response(
-      trialReceipt.code==="trial_limit"?429:trialReceipt.code==="membership_required"?403:503,
-      {error:trialReceipt.code==="trial_limit"
+      trialReceipt.code==="trial_limit"||trialReceipt.code==="monthly_limit"?429:trialReceipt.code==="membership_required"?403:503,
+      {code:trialReceipt.code,error:trialReceipt.code==="trial_limit"
         ?"Your 15 free AI creations for this week are used. They refresh on a rolling 7-day cycle. Subscribe to keep creating, or use manual campaign tools for free."
-        :"Your AI generation allowance is unavailable. Manual uploads and editing remain available."});
+        :trialReceipt.code==="monthly_limit"
+        ?"You have reached this month's AI creation limit for your plan. Manual uploads and editing remain available."
+        :"Your AI generation allowance is unavailable. Manual uploads and editing remain available."},
+      trialReceipt.code==="trial_limit"||trialReceipt.code==="monthly_limit"?{"retry-after":"3600"}:{});
     const quotaError = await consumeImageQuota(env, account, fetcher);
-    if (quotaError) return response(quotaError.status, { error: quotaError.error });
+    if (quotaError) return response(quotaError.status,
+      { error: quotaError.error, ...(quotaError.code ? { code: quotaError.code } : {}) },
+      quotaError.retryAfter ? { 'retry-after': String(quotaError.retryAfter) } : {});
 
     // The edit model redraws existing lettering as often as it removes it,
     // and what it redraws is frequently misspelled, so every render is read
@@ -91,12 +97,12 @@ export async function routeImageImprove(request, env, fetcher = fetch) {
       form.append('width', '768');
       form.append('height', '768');
       const wrapped = new Response(form);
-      const generated = await env.AI.run(IMAGE_EDIT_MODEL, {
+      const generated = await bounded(env.AI.run(IMAGE_EDIT_MODEL, {
         multipart: {
           body: wrapped.body,
           contentType: wrapped.headers.get('content-type'),
         },
-      });
+      }), 120000);
       const image = generated?.image;
       if (!validImageBase64(image))
         return response(502, { error: 'Improved artwork could not be verified.' });
