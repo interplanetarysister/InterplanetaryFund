@@ -31,7 +31,11 @@ test("enabled user messages require the trusted iFund Worker executor",async()=>
   assert.equal(body.p_event_key,ID);
 });
 test("agent reply requires the configured server executor",async()=>{
-  await assert.rejects(appendTeamContext({env:{...ENV,IFUND_WORKFORCE_EXECUTOR_KEY:""},jwt:"valid.member.jwt",...candidate,speaker:"agent",fetcher:async()=>{throw Error("Must not request");}}),/executor/);
+  // Regression 2026-12-17: a deploy dropped the Story Worker secret
+  // binding and this plain throw collapsed into the route catch-all.
+  // It must stay a coded 503 so logs/responses name the cause class.
+  await assert.rejects(appendTeamContext({env:{...ENV,IFUND_WORKFORCE_EXECUTOR_KEY:""},jwt:"valid.member.jwt",...candidate,speaker:"agent",fetcher:async()=>{throw Error("Must not request");}}),
+    (error)=>error.status===503&&error.code==="executor_not_configured");
 });
 test("trusted agent reply sends worker proof without claiming success before receipt",async()=>{
   let headers;
@@ -69,7 +73,7 @@ test("user messages also reject a missing trusted executor",async()=>{
   await assert.rejects(appendTeamContext({
     env:{...ENV,IFUND_WORKFORCE_EXECUTOR_KEY:""},jwt:"valid.member.jwt",...candidate,speaker:"user",
     fetcher:async()=>{throw Error("No request permitted");}
-  }),/executor/);
+  }),(error)=>error.status===503&&error.code==="executor_not_configured");
 });
 
 test("agent document context requires authenticated owner token and a saved campaign",async()=>{

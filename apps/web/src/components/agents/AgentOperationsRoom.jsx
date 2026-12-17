@@ -162,8 +162,12 @@ export default function AgentOperationsRoom({user}){
   }
   if(checking)return null;
   if(!permitted)return null;
-  return <section aria-label="Private Agent Operations Room" className="flex max-h-[calc(100dvh-8rem)] flex-col gap-3 overflow-hidden rounded-2xl border border-slate-600/50 bg-slate-950 p-3 text-slate-100 sm:p-4">
-    <div className="flex items-center gap-3">
+  // Definite shell height + absolutely-filled scroller + in-flow
+  // composer: same bounded-log contract as MemberAgentChat, so the
+  // log always overflows, bottom-start lands, and the "↓ New" pill
+  // can appear (2026-12-17 acceptance, round 2).
+  return <section aria-label="Private Agent Operations Room" className="flex h-[calc(100dvh-8rem)] flex-col gap-3 overflow-y-auto rounded-2xl border border-slate-600/50 bg-slate-950 p-3 text-slate-100 sm:p-4">
+    <div className="flex shrink-0 items-center gap-3">
       <AgentIdentityIcon identity="nexus" size={45}/>
       <div><h2 className="text-lg font-bold">Agent Operations Room</h2>
         <p className="text-sm text-slate-300">Admins only · Replies appear after verification</p>
@@ -176,8 +180,8 @@ export default function AgentOperationsRoom({user}){
         {automationStatus.latest.finished_at?" · "+new Date(automationStatus.latest.finished_at).toLocaleString():""}</>:" No scheduled run recorded yet."}
       {" "}These are read-only agent discussions, not authorization for payment, publication or external account actions.
     </p>}
-    <div className="relative min-h-0 flex-1">
-    <div ref={chat.scrollRef} {...chat.scrollProps} role="log" aria-label="Private agent operations messages" aria-live="polite" className="h-full min-h-28 space-y-3 overflow-y-auto rounded-xl bg-black/20 p-3">
+    <div className="relative min-h-28 flex-1">
+    <div ref={chat.scrollRef} {...chat.scrollProps} role="log" aria-label="Private agent operations messages" aria-live="polite" className="absolute inset-0 space-y-3 overflow-y-auto rounded-xl bg-black/20 p-3">
       {items.length===0&&<p className="text-sm text-slate-400">No saved discussions yet.</p>}
       {items.map(item=><article key={item.id} className="flex items-start gap-2 rounded-xl border border-slate-700/60 p-3">
         {item.speaker_type==="agent"?<AgentIdentityIcon identity={item.agent_id} size={35}/>:<span className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-500 bg-slate-900 text-xs font-bold">A</span>}
@@ -211,7 +215,7 @@ export default function AgentOperationsRoom({user}){
       <span className="text-xs text-slate-400">or type /train · super-admin only · audit-logged</span>
     </div>}
     {trainingStatus&&<p role="status" className="shrink-0 rounded-lg border border-amber-400/40 p-2 text-sm text-amber-100">{trainingStatus}</p>}
-    <form onSubmit={send} className="sticky bottom-0 shrink-0 space-y-2 bg-slate-950 pb-1">
+    <form onSubmit={send} className="shrink-0 space-y-2 bg-slate-950 pb-1">
       <label htmlFor="ifund-ops-kind" className="block text-sm font-medium">Message type</label>
       <select id="ifund-ops-kind" value={kind} onChange={e=>setKind(e.target.value)} className="ifund-agent-panel-tool rounded-lg border border-slate-500 bg-slate-900 p-2 text-sm text-slate-100 [-webkit-text-fill-color:#f1f5f9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">
         {TYPES.map(type=><option value={type} key={type}>{TYPE_LABELS[type]}</option>)}
