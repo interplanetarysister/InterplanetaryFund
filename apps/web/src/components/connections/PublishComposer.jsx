@@ -59,7 +59,7 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
 
   useEffect(() => {
     let active = true;
-    setReady(null); setTargets([]); setTargetId(""); setReceipts(null);
+    setReady(null); setTargets([]); setTargetId(""); setReceipts(null); setScheduled([]);
     if (!user?.id) return () => { active = false; };
     (async () => {
       try {
@@ -69,7 +69,10 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
       } catch {
         if (active) setReady({ enabled: false, providers: {} });
       }
-      try { await dispatchDueScheduledPosts(); setScheduled(await listScheduledPosts()); } catch { /* scheduling is Premium; ignore */ }
+      if (!active) return;
+      try { await dispatchDueScheduledPosts(); } catch { /* dispatch requires Premium */ }
+      if (!active) return;
+      try { const rows = await listScheduledPosts(); if (active) setScheduled(rows); } catch { /* list unavailable */ }
       try {
         const { data, error: issue } = await authClient().rpc("ifund_my_publish_receipts");
         if (active && !issue && Array.isArray(data)) setReceipts(data);
@@ -112,7 +115,7 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
       setPostedUrl(payload.post_url || postUrlFor(payload.provider_post_id) || "");
       setNotice("Posted to " + (PUBLISHABLE.find((p) => p.id === provider)?.name || provider) + ".");
       setText(""); setLink(""); setCampaignId("");
-      try { await dispatchDueScheduledPosts(); setScheduled(await listScheduledPosts()); } catch { /* scheduling is Premium; ignore */ }
+      try { setScheduled(await listScheduledPosts()); } catch { /* list unavailable */ }
       try {
         const { data, error: issue } = await authClient().rpc("ifund_my_publish_receipts");
         if (!issue && Array.isArray(data)) setReceipts(data);
@@ -130,8 +133,9 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
     try {
       await schedulePost({ provider, target_id: targetId || null, text: text.trim(), link: link.trim() || null,
         campaign_id: campaignId, scheduled_at: new Date(scheduleAt).toISOString() });
-      setNotice("Scheduled. It publishes when due; opening Connections or Mail also triggers due posts.");
-      setText(""); setScheduleAt(""); setScheduled(await listScheduledPosts());
+      setNotice("Queued. Due posts are attempted when you open Connections with an eligible account; automatic background delivery is not confirmed.");
+      setText(""); setScheduleAt("");
+      try { setScheduled(await listScheduledPosts()); } catch { /* queued successfully; list refresh is best-effort */ }
     } catch (cause) { setError(cause.message || "This post could not be scheduled."); }
     finally { busyLock.current = false; setBusy(""); }
   }
