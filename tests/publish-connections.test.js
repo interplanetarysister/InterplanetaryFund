@@ -114,7 +114,7 @@ function makeFetcher(scenario = {}) {
     }
     if (s.includes('/rpc/ifund_publish_complete')) {
       calls.rpc.complete = JSON.parse(options.body);
-      return Response.json(true);
+      return Response.json(scenario.receiptCompletion !== false);
     }
     if (s.includes('/rpc/ifund_schedule_post')) {
       calls.rpc.schedule = JSON.parse(options.body);
@@ -634,4 +634,28 @@ test('the auto-post migration gates opt-in on premium entitlement', () => {
   assert.match(migration, /p_provider not in \('facebook','facebook_pages'\)/);
   assert.match(migration, /p_choice not in \('manual','draft','review','off','auto'\)/);
   assert.match(migration, /grant execute on function public\.ifund_set_share_choice\(text,text\) to authenticated/);
+});
+
+
+test('provider acceptance without persisted receipt is not reported as success', async () => {
+  const { fetcher, calls } = makeFetcher({ receiptCompletion: false });
+  const result = await routePublishRequest(publishRequest(validBody()), env, fetcher);
+  assert.equal(result.status, 503);
+  const payload = await json(result);
+  assert.equal(payload.status, 'completion_unverified');
+  assert.equal(payload.receipt_recorded, false);
+  assert.equal(calls.graph.filter(call => call.url.includes('/111/feed')).length, 1);
+});
+
+test('scheduled dispatch refuses disabled publishing before claiming rows', async () => {
+  const { IFUND_PUBLISH_ENABLED, ...disabledEnv } = env;
+  const { fetcher } = makeFetcher({ subscription: subscriber });
+  const result = await routePublishRequest(publishRequest({}, '/api/publish/scheduled/dispatch'), disabledEnv, fetcher);
+  assert.equal(result.status, 503);
+});
+
+test('scheduled dispatch refuses lapsed or trial entitlement before claiming rows', async () => {
+  const { fetcher } = makeFetcher({ subscription: trialMember });
+  const result = await routePublishRequest(publishRequest({}, '/api/publish/scheduled/dispatch'), env, fetcher);
+  assert.equal(result.status, 403);
 });
