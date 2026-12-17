@@ -93,7 +93,7 @@ export default function Dashboard() {
       <Link to="/messaging" className="ifund-interactive-card ifund-dashboard-shortcut"><Bot size={21}/><span>Messaging</span><ArrowUpRight size={15} className="ml-auto"/></Link>
       <Link to="/analytics" className="ifund-interactive-card ifund-dashboard-shortcut"><Sparkles size={21}/><span>Command Center</span><ArrowUpRight size={15} className="ml-auto"/></Link>
     </div>
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Campaign snapshot">
+    <div className="ifund-card-grid grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Campaign snapshot">
       {[
         { label: "Saved campaigns", value: myCampaigns.length },
         { label: "Active campaigns", value: myCampaigns.filter(c => c.status === "active").length },
@@ -117,7 +117,7 @@ export default function Dashboard() {
       <details className="ifund-stage-card mt-4 rounded-2xl border border-border p-4"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">Meet your specialists</summary><ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {AGENT_WORKSPACES.map((role) => (
           <li key={role.identity}>
-            <Link to={agentToolHref(role.identity)} className="flex h-full min-h-[96px] flex-col gap-2 rounded-2xl border border-border p-3 transition hover:border-cyan-500/60 hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500">
+            <Link to={agentToolHref(role.identity)} className="flex min-h-[76px] flex-col gap-1.5 rounded-2xl border border-border p-3 transition hover:border-cyan-500/60 hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500">
               <AgentIdentityIcon identity={role.identity} size={40} />
               <span className="text-sm font-bold leading-none">{AGENT_IDENTITIES[role.identity].name}</span>
               <span className="text-xs leading-snug text-muted-foreground">{AGENT_IDENTITIES[role.identity].role}</span>
@@ -132,7 +132,7 @@ export default function Dashboard() {
         <summary className="flex min-h-11 cursor-pointer items-center"><h2 className="text-xl font-bold">3. Your fundraising hub</h2></summary>
         <div><p className="ifund-dashboard-eyebrow">Build and manage</p>
           <p className="mt-2 text-sm text-muted-foreground">Campaigns, external fundraisers, verified finances. Only provider-confirmed totals shown.</p></div>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="ifund-card-grid grid gap-2 sm:grid-cols-2">
           <Link to="/campaigns" className="ifund-dashboard-mini-link">Manage campaigns <ArrowUpRight size={15}/></Link>
           <Link to="/fundraising-hub" className="ifund-dashboard-mini-link">Connected fundraisers <ArrowUpRight size={15}/></Link>
           <Link to="/ledger" className="ifund-dashboard-mini-link">Verified finances <ArrowUpRight size={15}/></Link>
@@ -147,7 +147,7 @@ export default function Dashboard() {
     {myCampaignError && <p role="alert">{myCampaignError}</p>}
     {myCampaigns.length > 0 && <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="flex min-h-11 cursor-pointer items-center"><h2 className="text-xl font-semibold">8. Your saved campaigns ({myCampaigns.length})</h2></summary><p className="mb-3 mt-3 text-sm text-muted-foreground">Tap a campaign to continue, or Analyze for a full report.</p><ul className="space-y-2">{myCampaigns.map(c => <li key={c.id} className="flex items-center gap-2"><div className="min-w-0 flex-1"><CampaignPickerRow campaign={c} to={campaignCardHref(c)} /></div><AnalyzeButton id={c.id} /></li>)}</ul></details>}
     {campaignError && <p role="alert">{campaignError}</p>}
-    {campaigns.length > 0 && <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">9. Discover active campaigns</summary><div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{campaigns.map(c => <CampaignCard key={c.id} campaign={c} />)}</div></details>}
+    {campaigns.length > 0 && <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">9. Discover active campaigns</summary><div className="mt-4 ifund-card-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{campaigns.map(c => <CampaignCard key={c.id} campaign={c} />)}</div></details>}
     <div className="flex justify-end"><button onClick={signOut} className="min-h-11 rounded-xl border border-border px-5 py-2 text-sm">Sign out</button></div>
   </main>;
 }

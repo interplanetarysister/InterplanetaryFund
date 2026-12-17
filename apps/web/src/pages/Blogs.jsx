@@ -122,7 +122,7 @@ export default function Blogs({ news = false }) {
       <h3 id="publications-heading" className="flex items-center gap-2 text-xl font-semibold"><Radio aria-hidden="true" /> Official publications</h3>
       {result.loading
         ? <p role="status" className="text-muted-foreground">Loading official publications…</p>
-        : publications.length ? <div className="grid gap-4 sm:grid-cols-2">{publications.map(item =>
+        : publications.length ? <div className="ifund-card-grid grid gap-4 sm:grid-cols-2">{publications.map(item =>
         <Link className="block rounded-2xl border border-border bg-card p-5 hover:border-primary" key={item.id} to={`/publications/${encodeURIComponent(item.id)}`}>
           {(() => { const cover = approvedCoverMedia(item.cover_image_url); return cover ? (cover.kind === "video"
             ? <video src={cover.url} muted playsInline preload="metadata" aria-hidden="true" className="mb-3 h-36 w-full rounded-xl object-cover" />
@@ -139,7 +139,7 @@ export default function Blogs({ news = false }) {
 function StorySection({ title, icon: Icon, entries, empty }) {
   return <section className="space-y-3">
     <h3 className="flex items-center gap-2 text-xl font-semibold"><Icon aria-hidden="true" /> {title}</h3>
-    {entries.length ? <div className="grid gap-4 sm:grid-cols-2">{entries.map(entry =>
+    {entries.length ? <div className="ifund-card-grid grid gap-4 sm:grid-cols-2">{entries.map(entry =>
       <article key={entry.id} className="rounded-2xl border border-border bg-card p-5">
         <Link to={`/blogs/${encodeURIComponent(entry.id)}`} className="block hover:text-primary">
         {typeof entry.blog?.cover_image_url === "string" && entry.blog?.cover_image_url && <Image src={entry.blog?.cover_image_url} alt="" loading="lazy" className="mb-3 h-36 w-full rounded-xl object-cover" />}

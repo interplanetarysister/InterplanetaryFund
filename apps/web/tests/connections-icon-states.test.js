@@ -104,22 +104,22 @@ test("colored-available and glowing-connected states are wired into the page", (
 });
 
 test("the platform grid sizes to its container, not the viewport", () => {
-  assert.match(page, /grid-cols-\[repeat\(auto-fill,minmax\(112px,1fr\)\)\]/);
+  assert.match(page, /ifund-card-grid grid grid-cols-3 gap-2 sm:grid-cols-\[repeat\(auto-fill,minmax\(112px,1fr\)\)\]/);
   assert.doesNotMatch(page, /md:grid-cols-7/);
   assert.doesNotMatch(page, /lg:grid-cols-8/);
   assert.doesNotMatch(page, /sm:grid-cols-5/);
   // A label can never spill into the next tile, however narrow the column,
   // and never breaks mid-word: break-normal wraps only between words and
   // the 112px tile fits the longest single-word name ("WordPress.com").
-  assert.match(page, /min-h-28 min-w-0 flex-col items-center justify-start gap-2 overflow-hidden/);
+  assert.match(page, /min-h-\[5\.25rem\] min-w-0 flex-col items-center justify-center gap-1\.5 overflow-hidden/);
   assert.match(page, /<span title=\{platform\.name\} className="w-full min-w-0 break-normal">\{platform\.name\}<\/span>/);
 });
 
 test("the overview stats cannot wrap mid-word when the column narrows", () => {
-  assert.match(page, /grid-cols-\[repeat\(auto-fill,minmax\(160px,1fr\)\)\]/);
+  assert.match(page, /ifund-card-grid grid max-w-2xl grid-cols-3 gap-2/);
   assert.doesNotMatch(page, /col-span-2/);
-  assert.match(page, /min-w-0 rounded-2xl border border-border bg-card p-4"><p className="break-words text-xs text-muted-foreground">Actively connected/);
-  assert.match(page, /min-w-0 rounded-2xl border border-border bg-card p-4"><p className="break-words text-xs text-muted-foreground">Saved public pages/);
+  assert.match(page, /min-w-0 rounded-2xl border border-border bg-card p-3"><p className="break-words text-\[11px\] leading-tight text-muted-foreground">Actively connected/);
+  assert.match(page, /min-w-0 rounded-2xl border border-border bg-card p-3"><p className="break-words text-\[11px\] leading-tight text-muted-foreground">Saved public pages/);
 });
 
 test("page bottom clears the fixed Account / Ask IFund pills", () => {

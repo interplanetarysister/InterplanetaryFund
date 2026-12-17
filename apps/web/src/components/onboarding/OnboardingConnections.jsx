@@ -88,10 +88,8 @@ export default function OnboardingConnections({ onExit }) {
         <div key={group.id} className="space-y-2">
           <h3 className="font-semibold">{group.title}</h3>
           <p className="text-xs text-muted-foreground">{group.note}</p>
-          {/* Container-sized grid (PR #459): auto-fill/minmax(112px,1fr) keeps
-            tiles >=112px at any column width; overflow-hidden + break-normal
-            keep labels inside their tile. */}
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-3" aria-label={group.title}>
+          {/* Compact tiles (owner 2026-12-17): 3 across on phones, auto-fill from sm. */}
+          <div className="ifund-card-grid grid grid-cols-3 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(112px,1fr))]" aria-label={group.title}>
             {group.ids.map((id) => {
               const platform = selectedConnectionPlatform(id);
               if (!platform) return null;
@@ -111,11 +109,11 @@ export default function OnboardingConnections({ onExit }) {
                   title={"View " + platform.name + " connection steps" + (state === "unavailable" ? " — secure sign-in is not set up yet" : "")}
                   style={state === "connected" ? connectedGlowStyle(platform) : undefined}
                   className={
-                    "relative flex min-h-28 min-w-0 flex-col items-center justify-start gap-2 overflow-hidden rounded-2xl border bg-card px-2 py-3 text-center text-xs font-semibold leading-tight hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " +
+                    "relative flex min-h-[5.25rem] min-w-0 flex-col items-center justify-center gap-1.5 overflow-hidden rounded-2xl border bg-card px-1.5 py-2 text-center text-xs font-semibold leading-tight hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " +
                     (active ? "border-primary ring-2 ring-primary/30" : state === "connected" ? "border-emerald-500/50" : "border-border")
                   }
                 >
-                  <BrandMark platform={platform} tone={state === "unavailable" ? "muted" : "color"} />
+                  <BrandMark platform={platform} size="tile" tone={state === "unavailable" ? "muted" : "color"} />
                   <span title={platform.name} className="w-full min-w-0 break-normal">{platform.name}</span>
                   {(verified || savedLink) && (
                     <span className={"absolute right-1 top-1 size-2.5 rounded-full " + (verified ? "bg-emerald-500" : "bg-cyan-500")} aria-label={verified ? "Securely connected" : "Saved page link"} />

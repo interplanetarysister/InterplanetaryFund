@@ -60,6 +60,6 @@ test("discover grid excludes trending/editorial highlight cards", () => {
 test("plans comparison is labeled and cards are equal-height", () => {
   const plans = read("src/pages/PublicSubscriptionPlans.jsx");
   assert.match(plans, /Compare Free, Premium and Unlimited/);
-  assert.match(plans, /grid items-stretch gap-4 sm:grid-cols-3/);
-  assert.equal((plans.match(/flex h-full flex-col/g) || []).length, 4);
+  assert.match(plans, /ifund-card-grid mt-4 grid gap-3 sm:grid-cols-3/); // equal-height stretch retired owner 2026-12-17
+  assert.equal((plans.match(/flex h-full flex-col/g) || []).length, 0);
 });

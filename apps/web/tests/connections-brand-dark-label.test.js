@@ -87,7 +87,7 @@ test("platform names never break mid-word", () => {
   assert.match(label[1], /break-normal/);
   assert.doesNotMatch(label[1], /break-words|break-all|anywhere/);
   assert.doesNotMatch(page, /break-all/);
-  assert.match(page, /grid-cols-\[repeat\(auto-fill,minmax\(112px,1fr\)\)\]/);
+  assert.match(page, /ifund-card-grid grid grid-cols-3 gap-2 sm:grid-cols-\[repeat\(auto-fill,minmax\(112px,1fr\)\)\]/);
   const longest = Math.max(
     ...CONNECTION_PLATFORMS.flatMap((p) => p.name.split(/\s+/)).map((word) => word.length),
   );

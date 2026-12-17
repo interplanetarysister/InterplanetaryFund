@@ -20,7 +20,7 @@ export default function Contact() {
       </div>
     </section>
     <main className="mx-auto max-w-2xl px-5 py-14 sm:px-8 sm:py-20">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="ifund-card-grid grid gap-4 sm:grid-cols-2">
         <a href={`mailto:${CONTACT_EMAIL}`} className="flex min-h-20 items-center gap-3 rounded-xl border border-border bg-card p-5 hover:bg-accent">
           <Mail className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
           <span className="min-w-0"><strong className="block text-sm">Email us</strong><span className="block break-all text-sm text-muted-foreground">{CONTACT_EMAIL}</span></span>

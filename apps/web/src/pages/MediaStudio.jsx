@@ -1244,7 +1244,7 @@ export default function MediaStudio() {
               Three tracks: voice, music, effects. Mix stays in this browser, never claimed to be split into layers; sound clips attach below. Download WAV below.
             </p>
 
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="ifund-card-grid grid gap-4 md:grid-cols-3">
               {AUDIO_LAYERS.map((layer) => (
                 <div key={layer.id} className="space-y-2 rounded-xl border border-border p-4">
                   <h3 className="font-semibold">{layer.label} track</h3>

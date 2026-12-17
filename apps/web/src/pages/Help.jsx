@@ -125,7 +125,7 @@ export default function Help() {
         <SearchableSelect label="Topic — type to find an answer area" value={category}
           options={[{ value: "", label: "All topics" }, ...HELP_CATEGORIES.map((item) => ({ value: item.name, label: item.name, hint: item.description }))]}
           onChange={(value) => updateFilter("category", value)} className="mb-4 max-w-md" />
-        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="ifund-card-grid grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-3">
           {HELP_CATEGORIES.map((item) => {
             const Icon = CATEGORY_ICONS[item.icon] || BookOpen;
             const selected = category === item.name;
@@ -143,7 +143,7 @@ export default function Help() {
 
       <CollapsibleSection title="2. Legal documents &amp; rights" accent="cyan" headingId="help-legal-heading" defaultOpen={false} storageKey="help-legal"
         description="Public IFund agreements and privacy information. No sign-in required.">
-        <ul className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <ul className="ifund-card-grid mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
           {[["/terms", "Terms of Service"], ["/privacy", "Privacy Policy"]].map(([path, label]) =>
             <li key={path}><Link to={path}
               className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-4 py-3 font-medium text-foreground hover:border-cyan-500">

@@ -163,7 +163,7 @@ export default function WhatIfStart(){
    </section>
    <section aria-label="Example ideas" className="space-y-4">
      <h2 className="text-lg font-semibold">Not sure where to begin?</h2>
-     <div className="grid gap-3 md:grid-cols-3">{EXAMPLES.map(example=><button key={example} type="button" onClick={()=>update(example)} className="ifund-interactive-card min-h-24 rounded-2xl border border-border bg-card p-5 text-left text-sm leading-relaxed shadow-sm transition hover:border-cyan-400/60 focus-visible:ring-2 focus-visible:ring-cyan-500">{example}</button>)}</div>
+     <div className="ifund-card-grid grid gap-3 md:grid-cols-3">{EXAMPLES.map(example=><button key={example} type="button" onClick={()=>update(example)} className="ifund-interactive-card rounded-2xl border border-border bg-card p-4 text-left text-sm leading-relaxed shadow-sm transition hover:border-cyan-400/60 focus-visible:ring-2 focus-visible:ring-cyan-500">{example}</button>)}</div>
    </section>
    <div className="flex flex-wrap items-center gap-5 text-sm">
      <Link className="inline-flex min-h-11 items-center gap-2 font-medium text-primary underline-offset-4 hover:underline" to="/missions">My private Missions <ArrowRight size={16}/></Link>

@@ -61,7 +61,7 @@ export function BrandMark({ platform, size = "small", tone = "muted", glow = fal
       .map((x) => x[0])
       .join("")
       .toUpperCase() || "?";
-  const iconSize = size === "large" ? "size-9" : "size-7";
+  const iconSize = size === "large" ? "size-9" : size === "tile" ? "size-6" : "size-7";
   // Instagram is the one gradient brand: an inline SVG filled with its
   // official gradient. Every other platform uses the colored Iconify SVG;
   // the letters fallback keeps the brand color too.
@@ -86,7 +86,7 @@ export function BrandMark({ platform, size = "small", tone = "muted", glow = fal
       aria-hidden="true"
       className={
         "brand-mark-disc inline-flex shrink-0 items-center justify-center rounded-2xl border border-border/70 shadow-sm " +
-        (size === "large" ? "size-16" : "size-12") + (tone === "muted" ? " opacity-60" : "")
+        (size === "large" ? "size-16" : size === "tile" ? "size-10" : "size-12") + (tone === "muted" ? " opacity-60" : "")
       }
       style={{ borderBottomColor: platform.accent, ...(glow ? connectedGlowStyle(platform) : {}) }}
     >

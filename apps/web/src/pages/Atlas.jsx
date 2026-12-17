@@ -173,7 +173,7 @@ export default function Atlas() {
           className={`min-h-11 rounded-xl border px-4 text-sm font-semibold ${mapView==="earth"?"border-emerald-400 bg-emerald-500/10":"border-border"}`}>Earth globe</button>
       </div>
       {mapView==="usa" ? <USCampaignMap key={mapScopeKey} campaigns={markers}/> : <CampaignGlobe key={mapScopeKey} campaigns={markers}/>}
-      <section className="grid gap-5 lg:grid-cols-2" aria-label="Campaign location charts">
+      <section className="ifund-card-grid grid gap-5 lg:grid-cols-2" aria-label="Campaign location charts">
         <div className="ifund-chart-card">
           <p className="ifund-chart-eyebrow">AG Charts Community · Approved locations</p>
           <h3>Where campaigns are located</h3>
@@ -197,7 +197,7 @@ export default function Atlas() {
         <section className="space-y-3 rounded-xl border border-emerald-500/25 bg-card p-5" aria-label="Campaigns missing map locations">
           <h3 className="text-xl font-semibold">Place your campaigns on the Atlas</h3>
           <p className="text-sm text-muted-foreground">These published campaigns have no approved public map location. Open each campaign to choose a broad city or region, then explicitly opt in. No location is assigned automatically.</p>
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <ul className="ifund-card-grid grid gap-2 sm:grid-cols-2">
             {campaigns.filter(c=>c.status==="active"&&!isApprovedAtlasLocation(c)).map(c=>(
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3">
                 <span className="min-w-0 font-medium">{c.title}</span>
@@ -214,7 +214,7 @@ export default function Atlas() {
       </div>}
       {markers.length>0 && <section className="space-y-3 rounded-xl border border-border bg-card p-5">
         <h3 className="text-xl font-semibold">Campaign locations</h3>
-        <ul className="grid gap-2 sm:grid-cols-2">{markers.map(c=><li key={c.id} className="rounded-lg border border-border p-3">
+        <ul className="ifund-card-grid grid gap-2 sm:grid-cols-2">{markers.map(c=><li key={c.id} className="rounded-lg border border-border p-3">
           <Link to={"/campaign/"+encodeURIComponent(c.id)} className="font-semibold underline">{c.title}</Link>
           <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3.5 w-3.5"/> {c.location} · approximate</p>
         </li>)}</ul>

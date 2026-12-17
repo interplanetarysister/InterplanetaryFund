@@ -132,10 +132,10 @@ export default function AdminHub() {
       {tab === "overview" && (
         <div role="tabpanel" id="admin-panel-overview" aria-labelledby="admin-tab-overview" className="space-y-7">
           <CollapsibleSection title="Administrative destinations" accent="emerald" ariaLabel="Administrative destinations" description="Every administration tool you are authorized to open.">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="ifund-card-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {items.map(({ to, title, detail, icon: Icon }) => (
               <Link key={to} to={to}
-                className="group flex min-h-36 flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-sm transition hover:border-emerald-500/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500">
+                className="group flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 shadow-sm transition hover:border-emerald-500/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500">
                 <span className="flex items-center gap-3 font-semibold"><Icon aria-hidden="true" className="h-6 w-6 text-emerald-500" />{title}</span>
                 <span className="mt-3 text-sm text-muted-foreground">{detail}</span>
                 <span className="mt-3 flex items-center gap-2 text-xs font-semibold text-primary">Open <ArrowRight aria-hidden="true" className="h-4 w-4" /></span>

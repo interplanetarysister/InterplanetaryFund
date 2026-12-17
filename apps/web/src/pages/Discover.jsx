@@ -281,7 +281,7 @@ export default function Discover() {
             <p className="mt-1 text-sm text-muted-foreground">
               Paid Premium campaigns chosen by IFund editors. Featuring does not guarantee donations.
             </p>
-            <div className="mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="ifund-card-grid mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {editorialCampaigns.map((c) => (
                 <div key={c.id} className="min-w-0">
                   <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-cyan-700 dark:text-cyan-300">Editorial pick</p>
@@ -330,7 +330,7 @@ export default function Discover() {
             </div>
           </div>
         ) : gridCampaigns.length === 0 ? null : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="ifund-card-grid grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {gridCampaigns.map((c) => <div key={c.id} className="min-w-0"><CampaignCard campaign={c} /><button type="button" onClick={() => toggleCompare(c)} disabled={!compareIds.includes(c.id) && compareIds.length >= 3} aria-pressed={compareIds.includes(c.id)} aria-label={compareIds.includes(c.id) ? `Remove ${c.title} from comparison` : `Compare ${c.title}`} className="ifund-interactive mt-2 min-h-11 w-full rounded-xl border border-cyan-400/40 bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60">{compareIds.includes(c.id) ? "Remove from comparison" : "Compare campaign"}</button></div>)}
           </div>
         )}

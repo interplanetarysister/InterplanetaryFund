@@ -42,7 +42,7 @@ export default function GoalSuccessAnalysis({campaign}) {
       </div>
       <span className="rounded-full border border-border px-3 py-1 text-xs font-semibold">NEXUS · Team planning</span>
     </div>
-    <div className="grid gap-3 sm:grid-cols-3">
+    <div className="ifund-card-grid grid gap-3 sm:grid-cols-3">
       <div className="rounded-xl border border-border bg-card p-3">
         <p className="text-xs text-muted-foreground">Campaign cash target</p>
         <p className="mt-1 font-semibold">{analysis.target===null?"Not specified":money.format(analysis.target)}</p>
@@ -76,7 +76,7 @@ export default function GoalSuccessAnalysis({campaign}) {
       <button type="button" onClick={()=>window.dispatchEvent(new CustomEvent("ifund-open-agent",{detail:{agent:"nexus",prefill:"Help me evaluate realistic, verified options to achieve this campaign goal: "+analysis.title+". Check eligibility before recommending any grant, sponsor, earning task, donations or noncash resources."}}))}
         className="min-h-11 rounded-xl border border-violet-400/40 bg-violet-500/10 px-4 text-sm font-semibold">Ask NEXUS to interpret my options</button>
     </section>
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="ifund-card-grid grid gap-3 sm:grid-cols-2">
       {analysis.channels.map(channel=><article key={channel.id} className="rounded-xl border border-border bg-card p-4 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <h4 className="font-semibold">{channel.title}</h4>

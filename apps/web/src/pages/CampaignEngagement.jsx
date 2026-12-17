@@ -46,11 +46,11 @@ export default function CampaignEngagement({ embedded = false }) {
     </section>}
     {state.phase === "ready" && (state.rows.length === 0
       ? <p className="rounded-xl border border-border p-5">No owned campaigns are available for engagement reporting.</p>
-      : <div className="grid gap-4 sm:grid-cols-2">{state.rows.map(row =>
+      : <div className="ifund-card-grid grid gap-4 sm:grid-cols-2">{state.rows.map(row =>
         <article key={row.campaign_id} className="space-y-3 rounded-xl border border-border bg-card p-5">
           <h2 className="text-lg font-semibold"><Link className="underline" to={"/campaign/" + row.campaign_id}>{row.campaign_title || "Campaign"}</Link></h2>
           <p className="text-sm capitalize text-muted-foreground">{row.campaign_status || "Unknown status"}</p>
-          <dl className="grid grid-cols-2 gap-3">
+          <dl className="ifund-card-grid grid grid-cols-2 gap-3">
             <div><dt className="text-xs text-muted-foreground">Active followers</dt><dd className="text-2xl font-semibold">{count(row.active_followers)}</dd></div>
             <div><dt className="text-xs text-muted-foreground">Verified captures</dt><dd className="text-2xl font-semibold">{count(row.verified_captures)}</dd></div>
             <div><dt className="text-xs text-muted-foreground">Recurring captures</dt><dd className="text-2xl font-semibold">{count(row.verified_recurring_captures)}</dd></div>
