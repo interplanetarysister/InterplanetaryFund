@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { publicShareOrigin } from "@/lib/campaignShare";
+import { publicShareOrigin, shareWithImage } from "@/lib/campaignShare";
 import { isNativeBundle, shareWithDevice } from "@/lib/nativeApi";
 import { Link } from "react-router-dom";
 import { Heart, MessageCircle, Flag, Share2 } from "lucide-react";
@@ -25,10 +25,22 @@ function safeExternalUrl(raw) {
 }
 
 async function sharePost(post) {
-  const url = `${publicShareOrigin(window.location.origin)}/social/post/${encodeURIComponent(post.id)}`;
+  const origin = publicShareOrigin(window.location.origin);
+  const url = `${origin}/social/post/${encodeURIComponent(post.id)}`;
   const data = { title: "Interplanetary Fund community update", text: post.body, url };
-  if (isNativeBundle() || typeof navigator.share === "function") {
+  if (isNativeBundle()) {
     try { await shareWithDevice(data); return; }
+    catch (error) {
+      if (error?.name === "AbortError" || /cancel/i.test(String(error?.message || ""))) return;
+    }
+  } else if (typeof navigator.share === "function") {
+    try {
+      // Attach the post's image when supported; link preview carries the
+      // same image via server-injected og:image either way.
+      const media = safeExternalUrl(resolvePublicMediaUrl(post.media_url, window.location.origin));
+      await shareWithImage({ ...data, imageUrl: media || "", origin });
+      return;
+    }
     catch (error) {
       if (error?.name === "AbortError" || /cancel/i.test(String(error?.message || ""))) return;
     }

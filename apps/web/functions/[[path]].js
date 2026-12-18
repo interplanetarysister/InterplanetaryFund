@@ -23,6 +23,8 @@
 // routing-titles-meta.test.mjs parses App.jsx and fails if a route is
 // missing here.
 
+import { parseShareRoute, fetchShareMeta, injectShareMeta } from "../src/lib/shareMetaServer.mjs";
+
 const CANONICAL_HOST = "interplanetaryfund.com";
 const WWW_HOST = "www.interplanetaryfund.com";
 
@@ -127,7 +129,26 @@ export async function onRequest(context) {
   if (!isHtml) return response; // real asset/file response
 
   const path = normalizePathname(url.pathname);
-  if (isKnownSpaPath(path) || isStaticPath(path)) return response;
+  if (isKnownSpaPath(path)) {
+    // Shared story/campaign links must preview with the item's own image:
+    // unfurl bots do not run JS, so inject per-item og/twitter meta into
+    // the shell here. Published items only; any miss serves the generic
+    // shell untouched (see src/lib/shareMetaServer.mjs).
+    const shareRoute = method === "GET" ? parseShareRoute(path) : null;
+    if (shareRoute) {
+      const meta = await fetchShareMeta(context.env, shareRoute);
+      if (meta) {
+        const html = await response.text();
+        const headers = new Headers(response.headers);
+        headers.delete("content-length");
+        return new Response(injectShareMeta(html, meta), {
+          status: response.status, headers,
+        });
+      }
+    }
+    return response;
+  }
+  if (isStaticPath(path)) return response;
   // Real .html files in public/ (mobile-offline.html, docs/index.html…)
   // are indistinguishable from the fallback by content type alone; a
   // missing .html staying a soft-404 is the safe trade-off.

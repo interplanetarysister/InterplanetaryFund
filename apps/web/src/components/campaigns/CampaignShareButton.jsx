@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Share2, Copy, Check, Mail, Code2 } from "lucide-react";
 import {
-  campaignShareUrl, campaignEmbedSnippet, shareTargets, buildSharePayload, canUseWebShare, publicShareOrigin,
+  campaignShareUrl, campaignEmbedSnippet, shareTargets, buildSharePayload, canUseWebShare, publicShareOrigin, shareWithImage,
 } from "@/lib/campaignShare";
 import { isNativeBundle, shareWithDevice } from "@/lib/nativeApi";
 
@@ -61,7 +61,15 @@ export default function CampaignShareButton({ campaign, ownerView = false }) {
   async function nativeShare() {
     setNotice("");
     try {
-      await shareWithDevice(buildSharePayload(campaign, url));
+      const payload = buildSharePayload(campaign, url);
+      if (isNativeBundle()) {
+        await shareWithDevice(payload);
+      } else {
+        // Attach the campaign's cover image when the device supports file
+        // sharing; falls back to the link (preview carries the same image
+        // via server-injected og:image).
+        await shareWithImage({ ...payload, imageUrl: campaign?.cover_image_url, origin: shareOrigin });
+      }
     } catch (cause) {
       // A user dismissing the sheet is not an error worth reporting.
       if (alive.current && cause?.name !== "AbortError" && !/cancel/i.test(String(cause?.message || ""))) {
