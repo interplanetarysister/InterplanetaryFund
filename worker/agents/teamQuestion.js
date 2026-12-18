@@ -4,6 +4,7 @@
 // of refusing or only explaining. Money movement and external publishing
 // still require their own verified workflows and the member's go-ahead.
 import { memberApi, reply, fail } from "./memberApi.js";
+import { runNexusMcpAction } from "../services/nexus-mcp-host.mjs";
 import { IFUND_MEMBER_FIRST_AGENT_POLICY } from "./memberFirstPolicy.js";
 import { IFUND_COMMUNICATION_STYLE } from "./communicationStyle.js";
 import { readJsonBody, BodyError } from "../bodyLimit.js";
@@ -313,7 +314,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
       } catch { /* the verified save/receipt stands; only this record failed */ }
       return record;
     }
-    async function finishWithDispatch({answer,actionsPerformed,action,dispatchRecord,storyExempt=false}) {
+    async function finishWithDispatch({answer,actionsPerformed,action,dispatchRecord,storyExempt=false,mcp}) {
       const bounded = limitParagraphs(redactTeamCredentials(answer), {exempt:storyExempt});
       if (teamContextOn) {
         await appendTeamContext({env,jwt:api.jwt,eventKey:replyEventKey(input.requestId),
@@ -327,6 +328,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
         answer:bounded,type:actionsPerformed?"action":"advisory",
         actions_performed:actionsPerformed===true,
         ...(action?{action}:{}),
+        ...(mcp?{mcp}:{}),
         ...(dispatchRecord?{dispatch:dispatchRecord}:{}),
         consultations:[],context_saved:teamContextOn,
         suggested_agent:frontAgentForSpecialist(input.recommendation.target),
@@ -405,6 +407,13 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     // here with the member's verified JWT (RLS authoritative) and returns
     // a receipt, instead of advisory text telling the member to do it.
     const detectedAction=detectAgentAction(input.question);
+    // The request-scoped MCP bridge runs only in member chat, after auth,
+    // quota reservation and owner-context checks. It never receives an
+    // executive principal or a model-selected action.
+    const mcpOutcome = !detectedAction ? await runNexusMcpAction({api,env,input,action:null}) : null;
+    if (mcpOutcome) return finishWithDispatch({answer:mcpOutcome.answer,
+      actionsPerformed:mcpOutcome.actions_performed===true,action:mcpOutcome.action,
+      dispatchRecord:null,mcp:mcpOutcome.mcp,storyExempt:detectedAction?.kind==="write_story"});
     // Phase 1: NEXUS executes a planned specialist draft/save dispatch in
     // this reply. A goal-knowledge plan keeps the advisory path so its
     // tier notice is never swallowed by a draft receipt.
@@ -425,11 +434,15 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     if (detectedAction) {
       let outcome;
       try {
-        outcome=await executeAgentAction({api,env,action:detectedAction,
+        outcome=await runNexusMcpAction({api,env,input,action:detectedAction,execute:executeAgentAction});
+        if (!outcome) outcome=await executeAgentAction({api,env,action:detectedAction,
           campaignId:input.campaignId,requestId:input.requestId});
       } catch {
         fail(503,"I couldn't finish that just now — nothing was changed. Please try again in a moment.");
       }
+      if (outcome.mcp && !outcome.actions_performed) return finishWithDispatch({
+        answer:outcome.answer,actionsPerformed:false,action:outcome.action,dispatchRecord:null,mcp:outcome.mcp,
+        storyExempt:detectedAction.kind==="write_story"});
       const storyExempt=detectedAction.kind==="write_story" ||
         (detectedAction.kind==="update_campaign" && detectedAction.field==="story");
       // Draft/save kinds a specialist dispatch may claim as its verified
@@ -457,7 +470,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
           answer += " " + dispatch.specialist.toUpperCase() +
             " did this work; NEXUS verified the save.";
         return finishWithDispatch({answer,actionsPerformed:true,
-          action:outcome.action,dispatchRecord:record,storyExempt});
+          action:outcome.action,dispatchRecord:record,storyExempt,mcp:outcome.mcp});
       }
       if (dispatchClaimable && !outcome.actions_performed &&
           ["write_story","save_message_draft"].includes(detectedAction.kind)) {
@@ -484,7 +497,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
       }
       return finishWithDispatch({answer:outcome.answer,
         actionsPerformed:outcome.actions_performed===true,
-        action:outcome.action,dispatchRecord:null,storyExempt});
+        action:outcome.action,dispatchRecord:null,storyExempt,mcp:outcome.mcp});
     }
     if (dispatch) await recordDispatch(dispatch);
     // Each specialist entry below is an actual bounded model invocation, not
