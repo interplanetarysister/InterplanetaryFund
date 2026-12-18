@@ -39,7 +39,11 @@ export default function Walkthrough() {
       return next;
     });
   }
-  const step = WALKTHROUGH_STEPS[current - 1];
+  const steps = signedIn ? WALKTHROUGH_STEPS.map(s => s.n === 1
+    ? { ...s, name: "You're signed in", hint: "Account ready. Keep going.", to: "/dashboard", cta: "Go to my dashboard",
+        detail: "Your account is ready — drafts, campaigns and your AI team are saved to it. Free plan: 7% withdrawal fee, 15 AI creations a week." }
+    : s) : WALKTHROUGH_STEPS;
+  const step = steps[current - 1];
   return <main className="mx-auto max-w-3xl space-y-5 px-5 py-9 text-foreground sm:px-8">
     <header className="space-y-3 text-center">
       <p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-300">New here? Start here</p>
@@ -53,7 +57,7 @@ export default function Walkthrough() {
         <Link to="/download" className="inline-flex min-h-12 items-center gap-2 rounded-xl border-2 border-input px-5 font-semibold"><Download className="h-5 w-5" /> Get the app</Link>
       </div>
     </header>
-    <StageJumpNav stages={WALKTHROUGH_STEPS} current={current} onSelect={setCurrent} label="Walkthrough steps" />
+    <StageJumpNav stages={steps} current={current} onSelect={setCurrent} label="Walkthrough steps" />
     <StepCard n={step.n} name={step.name} hint={step.hint}>
       <details className="rounded-xl border border-border p-3">
         <summary className="flex min-h-11 cursor-pointer items-center font-semibold">How this step works</summary>
@@ -69,7 +73,7 @@ export default function Walkthrough() {
       </div>
     </StepCard>
     <section aria-label="All walkthrough steps" className="ifund-card-grid grid gap-3 sm:grid-cols-2">
-      {WALKTHROUGH_STEPS.map(s => <button key={s.n} type="button" onClick={() => setCurrent(s.n)} aria-current={current === s.n ? "step" : undefined}
+      {steps.map(s => <button key={s.n} type="button" onClick={() => setCurrent(s.n)} aria-current={current === s.n ? "step" : undefined}
         className="min-h-11 rounded-2xl border border-border bg-card p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <span className="font-bold">{s.n}. {s.name}</span>
         <span className="mt-1 block text-sm text-muted-foreground">{s.hint}{done.includes(s.n) ? " · Done ✓" : ""}</span>

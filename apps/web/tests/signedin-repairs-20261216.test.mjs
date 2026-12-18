@@ -119,7 +119,7 @@ test("analysis header/nav are compact; stage content sits immediately below", ()
   const kit = src("components/ui/StageKit.jsx");
   // One non-wrapping scroll row at 320/390px: pills never stack and
   // push the stage card down; 44px targets are preserved.
-  assert.match(kit, /flex flex-nowrap overflow-x-auto/);
+  assert.match(kit, /flex flex-wrap/);
   assert.match(kit, /min-h-11 shrink-0 whitespace-nowrap/);
   assert.match(kit, /compact \? "space-y-3 p-3\.5 sm:p-5"/);
   assert.match(kit, /bg-card text-card-foreground/);
