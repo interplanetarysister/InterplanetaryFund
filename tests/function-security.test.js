@@ -408,6 +408,15 @@ const MUTATING_DEFINER_FUNCTIONS = new Set([
   // tests/tier-access-db.test.js denial paths.
   "public.ifund_member_mail_set_read",
   "public.ifund_member_mail_compose",
+  // Campaign Manager (migration 20261218093513): caller from auth.uid(),
+  // active, current terms and verified email required; owner campaign locked
+  // to explicit ID, bounded action/payload allowlist, transactional idempotency
+  // receipt, optimistic update checks. Create only adds private drafts.
+  // Reported funding is not a payment, consent is not a provider grant.
+  // No raw table write rights or anon execution; verified in
+  // tests/campaign-manager-db-contract.test.mjs and live grants.
+  "public.ifund_campaign_manager_create",
+  "public.ifund_campaign_manager_write",
 ]);
 
 /** Every create [or replace] function header, with its body terminator. */
