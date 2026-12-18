@@ -263,8 +263,10 @@ async function readProviderJson(res, maxBytes = 32768) {
 }
 
 function graphErrorMessage(data) {
-  const message = data?.error?.message;
-  return typeof message === 'string' && message ? message.slice(0, 200) : '';
+  const code = data?.error?.code;
+  if (code === 190) return 'The provider connection needs to be reconnected.';
+  if (code === 200 || code === 10) return 'Facebook refused the pages_manage_posts permission.';
+  return '';
 }
 
 async function graphFetch(path, token, fetcher, options = {}) {
@@ -458,7 +460,7 @@ async function claimReceipt(env, account, input, fetcher) {
   }, fetcher);
   // PostgREST returns a one-row array for a RETURNS TABLE function.
   const rows = await res.json();
-  return Array.isArray(rows) ? rows[0] || null : rows;
+  return Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
 }
 
 async function completeReceipt(env, account, input, status, providerPostId, providerError, fetcher) {
@@ -557,7 +559,8 @@ async function executePublish(env, account, input, fetcher) {
       receipt.post_text !== input.text || receipt.post_link !== (input.link || null) ||
       receipt.draft_id !== (input.draft_id || null))
     return response(409, { error: 'The post reference does not match the approved payload.' });
-  if (receipt.status === 'posted' && facebookPostUrl(receipt.provider_post_id))
+  if (receipt.status === 'posted' && facebookPostUrl(receipt.provider_post_id) &&
+      receipt.provider_post_id.startsWith(receipt.target_id + '_'))
     return response(200, { ...receiptResponse(receipt), receipt_recorded: true });
   if (receipt.status === 'failed') {
     return response(502, { ...receiptResponse(receipt), error: receipt.provider_error || 'The earlier post attempt failed.' });
@@ -583,11 +586,11 @@ async function executePublish(env, account, input, fetcher) {
       ? 'The provider connection needs to be reconnected.'
       : e?.code === 'target'
         ? e.message
-        : e?.providerMessage || e?.message || 'The provider did not accept this post.';
+        : e?.providerMessage || 'The provider did not accept this post.';
     const failedRecorded = await completeReceipt(env, account, input, 'failed', null, providerError.slice(0, 200), fetcher);
     if (!failedRecorded) return response(503,{error:'The refusal could not be verified in saved receipts. Check before retrying.',status:'completion_unverified',receipt_recorded:false});
-    if (e?.code === 'reconnect' || e?.code === 'target') return response(409, { error: providerError });
-    return response(502, { error: providerError });
+    if (e?.code === 'reconnect' || e?.code === 'target') return response(409, { error: providerError, status: 'failed', receipt_recorded: true });
+    return response(502, { error: providerError, status: 'failed', receipt_recorded: true });
   }
   const recorded = await completeReceipt(env, account, input, 'posted', published.providerPostId, null, fetcher);
   if (!recorded) return response(503, {
@@ -714,7 +717,7 @@ export async function routePublishRequest(request, env, fetcher = fetch, princip
       }
       const posted = status === 200 && payload.status === 'posted';
       const completed = await memberRpc(env, account, 'ifund_complete_scheduled_post', {
-        p_id: row.id, p_status: posted ? 'posted' : (row.attempts >= 3 ? 'failed' : 'queued'),
+        p_id: row.id, p_status: posted ? 'posted' : (payload.status === 'failed' || row.attempts >= 3 ? 'failed' : 'queued'),
         p_provider_post_id: payload.provider_post_id || null,
         p_post_url: payload.post_url || null,
         p_error: posted ? null : (payload.error || 'No posting target resolved.'),
@@ -723,7 +726,7 @@ export async function routePublishRequest(request, env, fetcher = fetch, princip
         results.push({ id: row.id, status: 'completion_unverified' });
         continue;
       }
-      results.push({ id: row.id, status: posted ? 'posted' : 'retry_or_failed' });
+      results.push({ id: row.id, status: posted ? 'posted' : (payload.status === 'failed' || row.attempts >= 3 ? 'failed' : 'queued') });
     }
     return response(200, { dispatched: results });
   }

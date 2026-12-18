@@ -116,6 +116,13 @@ function makeFetcher(scenario = {}) {
       calls.rpc.complete = JSON.parse(options.body);
       return Response.json(scenario.receiptCompletion !== false);
     }
+    if (s.includes('/rpc/ifund_claim_due_scheduled_posts')) {
+      return Response.json(scenario.dueRows || []);
+    }
+    if (s.includes('/rpc/ifund_complete_scheduled_post')) {
+      calls.rpc.scheduledComplete = JSON.parse(options.body);
+      return Response.json(scenario.scheduledComplete !== false);
+    }
     if (s.includes('/rpc/ifund_schedule_post')) {
       calls.rpc.schedule = JSON.parse(options.body);
       return Response.json({ ok: true, id: '55555555-5555-4555-8555-555555555555', status: 'queued', scheduled_at: calls.rpc.schedule.p_scheduled_at, provider: 'facebook_pages' });
@@ -680,4 +687,48 @@ test('unknown provider outcome never becomes failed or eligible for blind retry'
   assert.equal((await json(result)).status,'completion_unverified');
   assert.equal(calls.rpc.complete,undefined);
   assert.equal(calls.graph.filter(x=>x.url.includes('/feed')).length,1);
+});
+
+test('a saved provider reference for another page is not publication evidence', async () => {
+  const {fetcher,calls}=makeFetcher({claimReceipt:{
+    id:'c1',owner_id:uid,provider:'facebook_pages',operation_id:operationId,
+    campaign_id:null,target_id:'111',post_text:'hello',post_link:'https://interplanetaryfund.com/campaign/abc',
+    draft_id:null,status:'posted',provider_post_id:'222_777',
+  }});
+  const result=await routePublishRequest(publishRequest(validBody()),env,fetcher);
+  assert.equal(result.status,409);
+  assert.equal((await json(result)).status,'completion_unverified');
+  assert.equal(calls.graph.filter(x=>x.url.includes('/feed')).length,0);
+});
+
+test('raw provider error messages are not returned or persisted',async()=>{
+  const fixture=makeFetcher();
+  const fetcher=async(url,options)=>{
+    if(String(url).includes('/111/feed')) return Response.json({error:{code:200,message:'credential-canary'}},{status:400});
+    return fixture.fetcher(url,options);
+  };
+  const result=await routePublishRequest(publishRequest(validBody()),env,fetcher);
+  assert.equal(result.status,502);
+  assert.doesNotMatch(await result.text(),/credential-canary/);
+  assert.doesNotMatch(JSON.stringify(fixture.calls.rpc.complete),/credential-canary/);
+});
+
+test('scheduled dispatch does not queue a terminal failed operation for retry',async()=>{
+  const row={id:draftId,operation_id:operationId,provider:'facebook_pages',target_id:'111',
+    text:'hello',link:null,campaign_id:campaignId,attempts:1};
+  const {fetcher,calls}=makeFetcher({subscription:subscriber,dueRows:[row],feedError:true});
+  const response=await routePublishRequest(publishRequest({},'/api/publish/scheduled/dispatch'),env,fetcher);
+  assert.equal(response.status,200);
+  assert.equal((await json(response)).dispatched[0].status,'failed');
+  assert.equal(calls.rpc.scheduledComplete.p_status,'failed');
+});
+
+test('scheduled dispatch does not complete or requeue unknown provider outcome',async()=>{
+  const row={id:draftId,operation_id:operationId,provider:'facebook_pages',target_id:'111',
+    text:'hello',link:null,campaign_id:campaignId,attempts:1};
+  const {fetcher,calls}=makeFetcher({subscription:subscriber,dueRows:[row],feedTimeout:true});
+  const response=await routePublishRequest(publishRequest({},'/api/publish/scheduled/dispatch'),env,fetcher);
+  assert.equal(response.status,200);
+  assert.equal((await json(response)).dispatched[0].status,'completion_unverified');
+  assert.equal(calls.rpc.scheduledComplete,undefined);
 });
