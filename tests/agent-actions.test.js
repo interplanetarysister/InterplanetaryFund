@@ -466,3 +466,36 @@ test("audit 2026-12-14: authored story fallback meets the story floor", async ()
   assert.ok(story.length >= 1000, String(story.length));
   assert.ok(story.split(/\n\s*\n/).filter(Boolean).length >= 2);
 });
+
+test("Nexus authenticated chat invokes MCP read and real story write executor with separate receipts", async () => {
+  const proof = {available:true,tested_revision:"nexus-member-mcp-v1",
+    implementation_revision:"nexus-member-mcp-v1",cost_status:"verified_free",
+    valid_until:new Date(Date.now()+86400000).toISOString()};
+  const adaptedEnv={...env,IFUND_NEXUS_MCP_ENABLED:"enabled",
+    IFUND_NEXUS_MCP_EVIDENCE:JSON.stringify({campaign_reads:proof,content_writes:proof})};
+  const base=backend({campaigns:[ownCampaign]});
+  const fetcher=async(url,opts)=>url.endsWith("/rpc/ifund_story_subscription")
+    ? Response.json({active:true,level:1}) : base.fetcher(url,opts);
+  const read=await (await routeTeamQuestion(request("campaign status",{agent:"nexus",campaign_id:CAMP}),adaptedEnv,fetcher)).json();
+  assert.equal(read.mcp.status,"read_verified");
+  assert.equal(read.actions_performed,false);
+  const write=await (await routeTeamQuestion(request("Write a story for my campaign about accessible medical transport",{agent:"nexus",campaign_id:CAMP}),adaptedEnv,fetcher)).json();
+  assert.equal(write.mcp.status,"receipt_verified",JSON.stringify(write));
+  assert.equal(write.actions_performed,true);
+  assert.equal(write.action.campaign_id,CAMP);
+  assert.equal(base.calls.filter(([url,method])=>url.includes("/ifund_campaigns?")&&method==="PATCH").length,1);
+});
+test("Nexus MCP routes external publication request only to authorized review queue, not direct publishing",async()=>{
+  const proof={available:true,tested_revision:"nexus-member-mcp-v1",implementation_revision:"nexus-member-mcp-v1",cost_status:"verified_free",valid_until:new Date(Date.now()+86400000).toISOString()};
+  const adaptedEnv={...env,IFUND_NEXUS_MCP_ENABLED:"enabled",IFUND_NEXUS_MCP_EVIDENCE:JSON.stringify({content_writes:proof})};
+  const base=backend({campaigns:[ownCampaign]});let queues=0;
+  const fetcher=async(url,opts)=>{
+    if(url.endsWith("/rpc/ifund_story_subscription"))return Response.json({active:true,level:1});
+    if(url.endsWith("/rpc/ifund_submit_post_draft")) {queues++;const body=JSON.parse(opts.body);assert.equal(body.p_campaign_id,CAMP);assert.equal(body.p_provider,"facebook_pages");return Response.json({review_id:"77777777-7777-4777-8777-777777777777",review_status:"queued"});}
+    return base.fetcher(url,opts);
+  };
+  const result=await (await routeTeamQuestion(request('Post "Help us reach our goal" to Facebook',{agent:"nexus",campaign_id:CAMP}),adaptedEnv,fetcher)).json();
+  assert.equal(result.mcp.status,"receipt_verified",JSON.stringify(result));
+  assert.equal(result.action.published,false);
+  assert.equal(queues,1);
+});
