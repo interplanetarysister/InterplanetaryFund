@@ -24,3 +24,20 @@ test("external content saves review only; rejects false published receipt",async
 test("revoked and denied consent do not invoke or return fallback sentinel",async()=>{const f=fixture();f.revoke();const r=await runNexusMcpAction(f);assert.equal(r.mcp.status,"not_confirmed");assert.equal(f.calls(),0);const g=fixture();g.disable();assert.equal((await runNexusMcpAction(g)).mcp.status,"not_authorized");assert.equal(g.calls(),0);});
 test("ambiguous write receipt never returns fallback sentinel or retries",async()=>{const f=fixture();let count=0;const r=await runNexusMcpAction({...f,execute:async()=>{count++;throw Error("sensitive");}});assert.equal(count,1);assert.equal(r.actions_performed,false);assert.equal(r.mcp.status,"not_confirmed");assert.doesNotMatch(r.answer,/sensitive/);});
 test("disabled stale feature, unrelated roles and destructive actions preserve native route",async()=>{const f=fixture();assert.equal(await runNexusMcpAction({...f,env:{}}),null);assert.equal(await runNexusMcpAction({...f,clock:()=>now+2*86400000}),null);assert.equal(await runNexusMcpAction({...f,input:{...f.input,selected:"story"}}),null);assert.equal(await runNexusMcpAction({...f,action:{kind:"delete_draft_campaign"}}),null);assert.equal(f.calls(),0);assert.equal(nexusMcpReadIntent("don't show campaign status"),null);});
+
+test("Nexus reports owner-scoped publishing receipts without submitting or retrying posts",async()=>{
+ const f=fixture(),original=f.api.rpc;
+ f.api.rpc=async(name,...args)=>name==="ifund_my_publish_receipts"?[
+  {provider:"facebook_pages",operation_id:requestId,status:"posted",target_id:"111",provider_post_id:"111_999",provider_error:"private token"},
+  {provider:"facebook_pages",operation_id:saved,status:"pending",target_id:"111",provider_post_id:null},
+  {provider:"facebook_pages",operation_id:campaign,status:"posted",target_id:"111",provider_post_id:"222_999"}
+ ]:original(name,...args);
+ f.env.IFUND_NEXUS_MCP_EVIDENCE=JSON.stringify({publish_receipts:evidence});
+ const result=await runNexusMcpAction({...f,action:null,input:{...f.input,campaignId:null,question:"show my publishing receipts"}});
+ assert.equal(result.mcp.status,"read_verified");
+ assert.equal(result.actions_performed,false);
+ assert.match(result.answer,/facebook\.com\/111\/posts\/999/);
+ assert.match(result.answer,/Completion unverified/);
+ assert.doesNotMatch(result.answer,/private token|facebook\.com\/222/);
+ assert.equal(f.calls(),0);
+});
