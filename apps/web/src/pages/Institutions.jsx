@@ -9,6 +9,7 @@ import { useSuperAdminAccess } from "@/hooks/useSuperAdminAccess";
 import { matchOpportunity } from "@/lib/opportunityMatch";
 import OpportunityEligibilityReview from "@/components/agents/OpportunityEligibilityReview";
 import PulseApplicationPreparation from "@/components/agents/PulseApplicationPreparation";
+import SearchableSelect from "@/components/ui/SearchableSelect";
 
 const KINDS = [
   {id:"all",label:"All research sources"},
@@ -285,11 +286,9 @@ export default function Institutions() {
         <strong>Agent-guided campaign matching</strong>
         <p className="mt-1 text-sm text-muted-foreground">Select a published campaign or one of your private drafts to preview category relevance. Matching runs locally in your browser: private draft content is not sent to external providers. This is not a guarantee of eligibility or an automatic application.</p>
       </div></div>
-      <label className="mt-4 block text-sm font-semibold" htmlFor="inst-campaign">Compare with campaign</label>
-      <select id="inst-campaign" value={selectedCampaign} onChange={e=>setSelectedCampaign(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-border bg-background px-3">
-        <option value="">Browse all research sources</option>
-        {campaigns.map(c=><option key={c.id} value={c.id}>{c.isOwned?"Your campaign · ":""}{c.title||"Untitled campaign"}{c.isOwned&&c.status!=="active"?" (private or unpublished)":""}</option>)}
-      </select>
+      <SearchableSelect label="Compare with campaign — type to find" value={selectedCampaign}
+        options={[{ value: "", label: "Browse all research sources" }, ...campaigns.map(c => ({ value: c.id, label: `${c.isOwned ? "Your campaign · " : ""}${c.title || "Untitled campaign"}${c.isOwned && c.status !== "active" ? " (private or unpublished)" : ""}` }))]}
+        onChange={setSelectedCampaign} className="mt-4" />
       {ownerLoadWarning&&<p role="status" className="mt-2 text-xs text-amber-700">{ownerLoadWarning}</p>}
       {watchNotice&&<p role="status" className="mt-2 text-xs">{watchNotice}</p>}
     </section>
@@ -308,12 +307,12 @@ export default function Institutions() {
         <p className="text-sm text-muted-foreground">{matchedOpportunities.length} independently sourced program{matchedOpportunities.length===1?"":"s"}.
           A program listing is not a guarantee of an available award, vacancy, partnership, or eligibility. Applications stay with official providers.</p>
         {matchedOpportunities.length===0 ? <p className="rounded-xl border border-border p-4">No source-verified programs match these filters. Broader research directories appear below.</p> :
-          <div className="grid gap-4 md:grid-cols-2">{matchedOpportunities.map(o=><OpportunityCard key={o.id} opportunity={o} campaign={selected} watched={watched.includes(o.id)} watchStatus={watchStatus} watchBusy={watchBusy} onWatch={toggleOpportunityWatch}/>)}</div>}
+          <div className="ifund-card-grid grid gap-4 md:grid-cols-2">{matchedOpportunities.map(o=><OpportunityCard key={o.id} opportunity={o} campaign={selected} watched={watched.includes(o.id)} watchStatus={watchStatus} watchBusy={watchBusy} onWatch={toggleOpportunityWatch}/>)}</div>}
       </section>
       <h2 className="text-xl font-bold">Additional research directories</h2>
       <p className="text-sm text-muted-foreground">{visible.length} verified research source{visible.length===1?"":"s"} · Specific offers must be checked on the linked provider.</p>
       {visible.length===0?<p role="status" className="rounded-xl border border-border p-5">No sources match those filters. Try another cause or category.</p>:
-      <div className="grid gap-4 md:grid-cols-2">{visible.map(s=><SourceCard key={s.id} source={s} campaign={selected}/>)}</div>}
+      <div className="ifund-card-grid grid gap-4 md:grid-cols-2">{visible.map(s=><SourceCard key={s.id} source={s} campaign={selected}/>)}</div>}
     </>}
     <p className="flex items-start gap-2 rounded-xl border border-border bg-card p-4 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4 shrink-0"/> Private donor information, draft campaign content and precise organizer locations are not used. Do not submit applications or contact providers without the campaign owner's permission. IFund is a research and matching interface, not the issuer of these programs.</p>
     </div>)}

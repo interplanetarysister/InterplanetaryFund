@@ -8,6 +8,7 @@ import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { moderationQueue } from "@/lib/socialCommunity";
 import { readMemberMailAccess, loadMemberMail, setMemberMailRead, composeMemberMail, cancelMemberMail } from "@/lib/memberMail.mjs";
+import SearchableSelect from "@/components/ui/SearchableSelect";
 
 function localDestination(value) {
   const safe = safeNoticeDestination(value);
@@ -310,11 +311,9 @@ export default function Inbox() {
           <option value="all">All platforms</option>
           {platforms.map(name => <option key={name} value={name}>{name}</option>)}
         </select>
-        <select value={campaignFilter} onChange={event => setCampaignFilter(event.target.value)} aria-label="Filter by campaign"
-          className="min-h-11 max-w-48 rounded-xl border border-border bg-background px-3 text-sm">
-          <option value="all">All campaigns</option>
-          {campaigns.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
-        </select>
+        <SearchableSelect label="Filter by campaign — type to find" value={campaignFilter}
+          options={[{ value: "all", label: "All campaigns" }, ...campaigns.map(([id, title]) => ({ value: id, label: title }))]}
+          onChange={setCampaignFilter} className="min-w-56 flex-1 sm:max-w-72" />
         <button type="button" onClick={load} disabled={loading}
           className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm hover:bg-muted disabled:opacity-50">
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh

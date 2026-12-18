@@ -7,6 +7,7 @@ import { loadOwnerCampaign } from "@/api/ownerCampaigns";
 import { analyzeStoryBrief } from "@/lib/campaignWritingChecklist.mjs";
 import { plural } from "@/lib/plural.mjs";
 import StoryVoicePreferences from "@/components/agents/StoryVoicePreferences";
+import SearchableSelect from "@/components/ui/SearchableSelect";
 import {
   rememberWritingHandoff,
   WritingHandoffError,
@@ -121,14 +122,33 @@ export default function StoryAgent({ initialCampaignId=null }) {
     alive.current = true;
     let active = true;
     (async () => {
-      const workspace = await loadWritingWorkspaceAccess(api);
+      // Server-authoritative admin fallback, asked directly of Supabase so
+      // it still answers when the Story worker/binding is unreachable: a
+      // verified admin/super_admin always has writing access (their only
+      // entitlement may be the admin bypass, with no subscription row).
+      // Fail-closed: any error or account change returns false.
+      const verifyAdmin = async () => {
+        const client = authClient();
+        const first = await client.auth.getUser();
+        if (first.error || !first.data?.user?.id) return false;
+        const actorId = first.data.user.id;
+        const { data, error } = await client.rpc(
+          "ifund_current_user_is_verified_admin",
+        );
+        if (error || data !== true) return false;
+        const current = await client.auth.getUser();
+        return !current.error && current.data?.user?.id === actorId;
+      };
+      const workspace = await loadWritingWorkspaceAccess(api, verifyAdmin);
       if (!active) return;
       setQueuedRequests(workspace.queued_requests);
       const access = workspace.access;
       if (!access) {
-        setEligible(false);
+        // The eligibility probe itself failed: eligibility is unknown,
+        // not denied. Never claim this account lacks verified access.
+        setEligible(null);
         throw Error(
-          "Writing suggestions are temporarily unavailable. You can still remove your saved requests.",
+          "Writing suggestions are temporarily unavailable. Your access could not be checked just now — please retry. You can still remove your saved requests.",
         );
       }
       setEligible(access.active === true && access.level >= 1);
@@ -417,6 +437,14 @@ export default function StoryAgent({ initialCampaignId=null }) {
           not have verified access yet.
         </p>
       )}
+      {eligible === null && !loading && error && (
+        <button
+          className="min-h-11 rounded-lg border px-3 py-2"
+          onClick={() => window.location.reload()}
+        >
+          Retry writing access check
+        </button>
+      )}
       <button
         disabled={busy}
         onClick={async () => {
@@ -439,23 +467,9 @@ export default function StoryAgent({ initialCampaignId=null }) {
       </button>
       {eligible === true && (
         <form onSubmit={generate} className="space-y-5 rounded-2xl border p-5">
-          <label className="block">
-            Campaign (optional)
-            <select
-              aria-label="Campaign (optional)"
-              disabled={busy}
-              value={campaignId}
-              onChange={(e) => setCampaignId(e.target.value)}
-              className="mt-2 min-h-12 w-full rounded-xl border bg-background px-3"
-            >
-              <option value="">Start a new campaign idea</option>
-              {campaigns.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title || "Untitled campaign"}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SearchableSelect label="Campaign (optional) — type to find" value={campaignId} disabled={busy}
+            options={[{ value: "", label: "Start a new campaign idea" }, ...campaigns.map((c) => ({ value: c.id, label: c.title || "Untitled campaign" }))]}
+            onChange={setCampaignId} />
           <label className="block">
             What should people know?
             <textarea
@@ -690,22 +704,9 @@ export function StoryDraft({
           )}
           {!cancelled && draft.payload?.titles && (
             <div className="space-y-3">
-              <label className="block">
-                Campaign for this wording
-                <select
-                  disabled={busy || Boolean(draft.campaign_id)}
-                  value={target}
-                  onChange={(e) => setTarget(e.target.value)}
-                  className="mt-2 min-h-12 w-full rounded-xl border bg-background px-3"
-                >
-                  <option value="">Start a new campaign</option>
-                  {campaigns.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.title || "Untitled campaign"}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <SearchableSelect label="Campaign for this wording — type to find" value={target} disabled={busy || Boolean(draft.campaign_id)}
+                options={[{ value: "", label: "Start a new campaign" }, ...campaigns.map((c) => ({ value: c.id, label: c.title || "Untitled campaign" }))]}
+                onChange={setTarget} />
               <button
                 disabled={busy || !target || !draft.updated_at}
                 onClick={choose}

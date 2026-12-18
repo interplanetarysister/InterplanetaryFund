@@ -6,6 +6,7 @@ import { categoryLabels } from "@/components/campaigns/CampaignCard";
 import { Image } from "@/components/ui/image";
 import { Heart, Pin, Archive, Search } from "lucide-react";
 import EmptyState, { emptyStatePrimaryCta, emptyStateSecondaryCta } from "@/components/ui/EmptyState";
+import SearchableSelect from "@/components/ui/SearchableSelect";
 
 const SORTS=[
   ["newest","Newest followed"],["recently_updated","Recently updated"],
@@ -111,13 +112,9 @@ export default function FollowedCampaigns(){
             {SORTS.map(([id,label])=><option key={id} value={id}>{label}</option>)}
           </select>
         </label>
-        <label className="text-sm">Category
-          <select value={category} onChange={event=>setCategory(event.target.value)}
-            className="mt-1 block rounded-lg border border-input bg-background p-2">
-            <option value="all">All categories</option>
-            {categories.map(value=><option value={value} key={value}>{categoryLabels[value]||value}</option>)}
-          </select>
-        </label>
+        <SearchableSelect label="Category — type to find" value={category}
+          options={[{ value: "all", label: "All categories" }, ...categories.map(value => ({ value, label: categoryLabels[value] || value }))]}
+          onChange={setCategory} className="min-w-52" />
         <label className="flex min-w-48 flex-1 items-center gap-2 rounded-lg border border-input px-3 py-2">
           <Search aria-hidden="true" className="h-4 w-4 text-muted-foreground"/>
           <span className="sr-only">Search follows</span>
