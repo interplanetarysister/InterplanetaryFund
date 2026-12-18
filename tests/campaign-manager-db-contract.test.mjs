@@ -12,7 +12,7 @@ create function ifund_private.verified_email_creator() returns boolean language 
 create table public.ifund_campaigns(id uuid primary key default gen_random_uuid(),owner_id uuid not null references auth.users,title text,summary text,story text,category text,goal_amount numeric,status text);
 insert into auth.users values ('${a}'),('${b}');insert into public.ifund_campaigns(id,owner_id) values ('${c}','${a}');
 grant usage on schema auth to authenticated; grant select on public.ifund_campaigns to authenticated;`);
-await db.exec(await readFile(new URL('../supabase/migrations/20261218051000_ifund_campaign_manager_actions.sql',import.meta.url),'utf8'));
+await db.exec(await readFile(new URL('../supabase/migrations/20261218093513_ifund_campaign_manager_actions.sql',import.meta.url),'utf8'));
 function req(i){return '00000000-0000-4000-8000-'+String(i).padStart(12,'0')}
 await db.exec(`set role authenticated;set fixture.uid='${a}'`);
 async function call(i,op,input){return (await db.query('select public.ifund_campaign_manager_write($1,$2,$3,$4::jsonb) result',[c,req(i),op,JSON.stringify(input)])).rows[0].result}
