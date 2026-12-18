@@ -329,3 +329,61 @@ test("incident and builder approval or deployment remains a protected owner acti
     );
   assert.equal(calls, 0);
 });
+
+test("member MCP discovery projects only eligible registry tools and rechecks invocation", async () => {
+  let permitted = true, calls = 0;
+  const r = createToolRegistry({
+    bindings: [binding({ invoke: async () => { calls++; return { safe: true }; } })],
+    authorize: async () => ({ ...scope("story_agent"), allowed: permitted }),
+  });
+  const session = r.createMemberMcpSession({
+    role: "story_agent", requestContext: {},
+    discoverScope: async () => scope("story_agent"),
+  });
+  assert.deepEqual((await session.listTools()).tools, [{
+    name: "getAgentAccountContext",
+    description: "Perform an authorized IFund operation.",
+    inputSchema: schema,
+  }]);
+  assert.deepEqual(await session.callTool({ name: "getAgentAccountContext" }), {
+    content: [{ type: "text", text: '{"safe":true}' }],
+  });
+  permitted = false;
+  assert.equal((await session.callTool({ name: "getAgentAccountContext" })).isError, true);
+  assert.equal(calls, 1);
+});
+test("member MCP sessions cannot call administrative, unknown, or owner-spoofed tools", async () => {
+  let calls = 0;
+  const r = createToolRegistry({
+    bindings: [binding({ name: "getStripeIntegrationAudit", roles: ["outreach_agent"],
+      invoke: async () => { calls++; return {}; } })],
+    authorize: async () => ({ ...scope("outreach_agent"), verified_admin: true }),
+  });
+  const session = r.createMemberMcpSession({
+    role: "outreach_agent", requestContext: {},
+    discoverScope: async () => ({ ...scope("outreach_agent"), verified_admin: true }),
+  });
+  assert.deepEqual(await session.listTools(), { tools: [] });
+  assert.equal((await session.callTool({ name: "getStripeIntegrationAudit" })).isError, true);
+  assert.equal((await session.callTool({ name: "notRegistered" })).isError, true);
+  assert.equal(calls, 0);
+  assert.throws(() => r.createMemberMcpSession({
+    role: "admin_builder_agent", discoverScope: async () => scope("admin_builder_agent"),
+  }));
+});
+test("member MCP discovery and execution cannot change owner", async () => {
+  let current = uid, calls = 0;
+  const r = createToolRegistry({
+    bindings: [binding({ invoke: async () => { calls++; return {}; } })],
+    authorize: async () => ({ ...scope("story_agent"), owner_id: "other-owner" }),
+  });
+  const session = r.createMemberMcpSession({
+    role: "story_agent", requestContext: {},
+    discoverScope: async () => ({ ...scope("story_agent"), owner_id: current }),
+  });
+  await session.listTools();
+  assert.equal((await session.callTool({ name: "getAgentAccountContext" })).isError, true);
+  current = "other-owner";
+  await assert.rejects(session.listTools(), /authorization/);
+  assert.equal(calls, 0);
+});
