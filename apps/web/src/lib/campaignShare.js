@@ -108,3 +108,99 @@ export function buildSharePayload(campaign = {}, url = "") {
 export function canUseWebShare(navigatorLike) {
   return Boolean(navigatorLike && typeof navigatorLike.share === "function");
 }
+
+// --- Share with the item's image attached (2026-12-18) ---------------------
+// Owner directive: when a story is shared, the image of the story is shared;
+// same for campaigns. Intent links (Facebook/X/…) get the image from the
+// server-injected og:image on the canonical URL. The device share sheet can
+// do better: attach the actual image file when the platform supports file
+// sharing (navigator.canShare({ files }), mainly mobile). Every failure —
+// no image, video cover, credential-bearing or non-https URL, fetch/CORS
+// error, oversized or non-image response, canShare refusal — falls back to
+// the plain link share, and a user-cancelled sheet (AbortError) is silent.
+
+const SHARE_IMAGE_VIDEO = /\.(mp4|webm|ogg|mov|m4v)(\?|#|$)/i;
+const SHARE_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+const SHARE_IMAGE_EXT = {
+  "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
+  "image/gif": "gif", "image/avif": "avif",
+};
+
+/** Absolute https image URL safe to fetch for sharing, or "" if unusable. */
+export function shareableImageUrl(value, origin = CANONICAL_ORIGIN) {
+  const raw = String(value || "").trim();
+  if (!raw || SHARE_IMAGE_VIDEO.test(raw)) return "";
+  if (!raw.startsWith("/") && !/^https:\/\//i.test(raw)) return "";
+  try {
+    const url = new URL(raw, normalizeOrigin(origin));
+    if (url.protocol !== "https:" || url.username || url.password) return "";
+    return url.href;
+  } catch {
+    return "";
+  }
+}
+
+function shareImageFileName(imageUrl, contentType) {
+  const ext = SHARE_IMAGE_EXT[String(contentType || "").split(";")[0].trim().toLowerCase()];
+  let base = "interplanetary-fund";
+  try {
+    const name = new URL(imageUrl).pathname.split("/").filter(Boolean).pop() || "";
+    base = name.replace(/\.[a-z0-9]+$/i, "").replace(/[^a-z0-9_-]+/gi, "-").slice(0, 60) || base;
+  } catch { /* keep default base */ }
+  return `${base}.${ext || "jpg"}`;
+}
+
+/**
+ * Fetch the item's image as a File for navigator.share({ files }).
+ * Returns null when the image cannot or should not be attached.
+ */
+export async function fetchShareImageFile(imageUrl, {
+  fetchImpl = globalThis.fetch, FileCtor = globalThis.File, origin,
+} = {}) {
+  const url = shareableImageUrl(imageUrl, origin);
+  if (!url || typeof fetchImpl !== "function" || typeof FileCtor !== "function") return null;
+  try {
+    const response = await fetchImpl(url, { credentials: "omit" });
+    if (!response?.ok) return null;
+    const blob = await response.blob();
+    const type = String(blob?.type || response.headers?.get?.("content-type") || "")
+      .split(";")[0].trim().toLowerCase();
+    if (!type.startsWith("image/") || !blob.size || blob.size > SHARE_IMAGE_MAX_BYTES) return null;
+    return new FileCtor([blob], shareImageFileName(url, type), { type });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Device share that attaches the story/campaign image when supported.
+ * Resolves "files" | "link" | "cancelled"; rejects only when even the
+ * link share fails for a reason other than user cancellation.
+ */
+export async function shareWithImage({
+  navigatorLike = globalThis.navigator, fetchImpl, FileCtor, origin,
+  title = "", text = "", url = "", imageUrl = "",
+} = {}) {
+  if (!navigatorLike || typeof navigatorLike.share !== "function") {
+    throw new Error("Device sharing is not available.");
+  }
+  const base = { title: String(title || "Interplanetary Fund"), text: String(text || ""), url };
+  try {
+    const file = await fetchShareImageFile(imageUrl, { fetchImpl, FileCtor, origin });
+    if (file && typeof navigatorLike.canShare === "function" &&
+        navigatorLike.canShare({ files: [file] })) {
+      try {
+        await navigatorLike.share({ ...base, files: [file] });
+        return "files";
+      } catch (cause) {
+        if (cause?.name === "AbortError") return "cancelled";
+        // Some sheets reject files+url together; retry link-only below.
+      }
+    }
+    await navigatorLike.share(base);
+    return "link";
+  } catch (cause) {
+    if (cause?.name === "AbortError") return "cancelled";
+    throw cause;
+  }
+}

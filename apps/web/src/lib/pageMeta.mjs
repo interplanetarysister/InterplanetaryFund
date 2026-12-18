@@ -3,12 +3,11 @@
 // Pure functions only (no DOM, no network) so node:test can import this
 // directly; the DOM side lives in hooks/usePageMeta.js and App.jsx.
 //
-// Crawler honesty note: meta set from client-side JS after data loads helps
-// JS-rendering crawlers and in-app/browser surfaces, but link-unfurl bots
-// that do not run JS still see the static defaults in index.html. True
-// per-campaign unfurls would need server-rendered meta (a Pages Function
-// rewriting the shell per campaign), which is a hosting-surface change
-// beyond this batch; nothing here claims otherwise.
+// Crawler note: meta set from client-side JS after data loads helps
+// JS-rendering crawlers and in-app/browser surfaces. Link-unfurl bots that
+// do not run JS get per-item story/campaign meta injected server-side by
+// the catch-all Pages Function via lib/shareMetaServer.mjs, which reuses
+// campaignMeta/articleMeta below so client and server agree.
 
 export const CANONICAL_ORIGIN = "https://interplanetaryfund.com";
 export const BRAND_TITLE = "Interplanetary Fund — What If?";
@@ -249,7 +248,7 @@ export function metaImageUrl(value) {
   if (raw.startsWith("/")) return CANONICAL_ORIGIN + raw;
   try {
     const url = new URL(raw);
-    return url.protocol === "https:" ? url.href : "";
+    return url.protocol === "https:" && !url.username && !url.password ? url.href : "";
   } catch {
     return "";
   }

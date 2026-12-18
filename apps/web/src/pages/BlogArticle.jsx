@@ -30,7 +30,7 @@ export default function BlogArticle(){
   })();
   return()=>{active=false;};
  },[id]);
- usePageMeta(data ? articleMeta({ title: data.title, summary: data.summary, path: `/blogs/${data.id || id}`, publishedAt: data.published_at }) : null);
+ usePageMeta(data ? articleMeta({ title: data.title, summary: data.summary, path: `/blogs/${data.id || id}`, publishedAt: data.published_at, image: data.blog?.cover_image_url }) : null);
  if(loading)return <div role="status" className="flex justify-center gap-2 py-20">
   <Loader2 aria-hidden="true" className="animate-spin"/>Loading story…</div>;
  if(error||!data)return <p role="alert" className="max-w-3xl mx-auto p-8 text-red-700">
@@ -50,7 +50,7 @@ export default function BlogArticle(){
    <CampaignEmbeddedText body={entry.body} campaigns={campaigns}/>
    <div className="border-t border-stone-200 mt-8 pt-4 flex flex-wrap items-center gap-3">
     <Link to={`/social?shareStory=${encodeURIComponent(entry.id)}`} className="inline-flex min-h-11 items-center rounded-xl bg-cyan-700 px-4 py-2 text-sm text-white">Discuss this story on Social Feed</Link>
-    <ArticleShare title={entry.title} summary={entry.summary||""} path={`/blogs/${encodeURIComponent(entry.id)}`}/>
+    <ArticleShare title={entry.title} summary={entry.summary||""} path={`/blogs/${encodeURIComponent(entry.id)}`} image={blog?.cover_image_url||""}/>
    </div>
   </div>
  </article></main>;
