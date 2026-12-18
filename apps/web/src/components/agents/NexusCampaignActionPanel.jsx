@@ -18,7 +18,7 @@ export default function NexusCampaignActionPanel({ownerId,campaignId=null,disabl
  const [fields,setFields]=useState(empty),[receipts,setReceipts]=useState([]);
  const [loading,setLoading]=useState(false),[grantLoading,setGrantLoading]=useState(false);
  const [busy,setBusy]=useState(false),[issue,setIssue]=useState(""),[receiptIssue,setReceiptIssue]=useState("");
- const [recovered,setRecovered]=useState(null);
+ const [recovered,setRecovered]=useState(null),[campaignIssue,setCampaignIssue]=useState("");
  const [receiptLoading,setReceiptLoading]=useState(false),[refresh,setRefresh]=useState(0);
  const pending=useRef(null),running=useRef(false);
  function restorePending(){
@@ -31,19 +31,19 @@ export default function NexusCampaignActionPanel({ownerId,campaignId=null,disabl
  useEffect(()=>{
   owner.current=ownerId;
   setOpen(false);setTool("campaign_create");setCampaigns([]);setSelected("");setGrants([]);setGrantId("");setFields(empty);
-  setReceipts([]);setRecovered(null);setIssue("");setReceiptIssue("");setBusy(false);pending.current=null;running.current=false;
+  setReceipts([]);setRecovered(null);setIssue("");setReceiptIssue("");setCampaignIssue("");setBusy(false);pending.current=null;running.current=false;
   return()=>{owner.current=null;};
  },[ownerId]);
  useEffect(()=>{
   if(!open||!ownerId)return;
   restorePending();
-  let retired=false;setLoading(true);
+  let retired=false;setLoading(true);setCampaignIssue("");
   listOwnerCampaigns(authClient()).then(rows=>{
    if(retired||owner.current!==ownerId)return;
    if(rows.some(row=>row.owner_id!==ownerId))throw Error("Campaign ownership could not be verified.");
    setCampaigns(rows);
    setSelected(current=>rows.some(row=>row.id===current)?current:rows.some(row=>row.id===campaignId)?campaignId:"");
-  }).catch(()=>{if(!retired){setCampaigns([]);setSelected("");setIssue("Could not load your campaigns. You can still create a private draft.");}})
+  }).catch(()=>{if(!retired){setCampaigns([]);setSelected("");setCampaignIssue("Could not load your campaigns. You can still create a private draft.");}})
   .finally(()=>{if(!retired)setLoading(false);});
   return()=>{retired=true;};
  },[open,ownerId,campaignId,refresh]);
@@ -127,6 +127,7 @@ export default function NexusCampaignActionPanel({ownerId,campaignId=null,disabl
   <summary className="min-h-11 cursor-pointer py-2 font-semibold">Campaign actions and saved receipts</summary>
   {open&&<div className="space-y-3">
     <p className="text-sm text-muted-foreground">Choose an action for NEXUS. These requests only manage private IFund records; they never process a payment, submit a grant or publish a campaign.</p>
+    {campaignIssue&&<p role="status" className="text-sm break-words">{campaignIssue}</p>}
     <form onSubmit={run} className="space-y-3">
      <label className="block text-sm font-medium" htmlFor={uid+"-action"}>Action<select id={uid+"-action"} className={control} value={tool} disabled={busy||disabled} onChange={e=>changeTool(e.target.value)}>{Object.entries(ACTION_LABELS).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
      {tool!=="campaign_create"&&<label className="block text-sm font-medium" htmlFor={uid+"-campaign"}>Your campaign<select id={uid+"-campaign"} className={control} value={selected} required disabled={busy||disabled||loading} onChange={e=>{setSelected(e.target.value);setIssue("");}}><option value="">{loading?"Loading your campaigns…":"Choose a campaign"}</option>{campaigns.map(c=><option key={c.id} value={c.id}>{c.title} · {c.status}</option>)}</select></label>}
