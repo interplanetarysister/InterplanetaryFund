@@ -30,7 +30,7 @@
 //   executive token follow the exact previous paths.
 
 import { readJsonBody, BodyError } from './bodyLimit.js';
-import { authenticatedStudioUser, response, executiveServiceHeaders, executiveReady } from './reads.js';
+import { authenticatedStudioUser, authenticatedUser, response, executiveServiceHeaders, executiveReady } from './reads.js';
 
 export { executiveServiceHeaders, executiveReady } from './reads.js';
 
@@ -47,6 +47,21 @@ export const EXECUTIVE_SCOPES = Object.freeze([
   'admin:access',
 ]);
 const SCOPE_SET = new Set(EXECUTIVE_SCOPES);
+
+// User-issued agent social-post credentials (owner directive 2026-12-18):
+// a user authorizes the platform agents (NEXUS + specialists) to post on
+// the IFund feed on their behalf, authored as the user. Restricted scope
+// set only — never admin/payout/payment/campaign/profile/chat/media.
+// media:generate is excluded because credential principals bypass member
+// AI quota metering. Enforced again by DB CHECK constraint.
+export const USER_AGENT_SCOPES = Object.freeze([
+  'social:post', 'social:draft', 'agent:executor',
+]);
+const USER_AGENT_SCOPE_SET = new Set(USER_AGENT_SCOPES);
+export const PLATFORM_AGENTS = Object.freeze([
+  'nexus', 'story', 'echo', 'polaris', 'orbit',
+  'forge', 'pulse', 'link', 'reach', 'discover',
+]);
 
 // Token shape: ifund_exec_<12-char prefix>_<43-char base64url secret>.
 // The prefix is a non-secret lookup key; the secret is 32 random bytes.
@@ -109,6 +124,16 @@ export function validateExecutiveScopes(scopes) {
 }
 
 
+/** Validate scopes for a user_agent credential against its restricted set. */
+export function validateUserAgentScopes(scopes) {
+  if (!Array.isArray(scopes) || scopes.length === 0 ||
+      scopes.length > USER_AGENT_SCOPES.length) return null;
+  if (scopes.some((scope) => typeof scope !== 'string' ||
+      !USER_AGENT_SCOPE_SET.has(scope))) return null;
+  if (new Set(scopes).size !== scopes.length) return null;
+  return [...scopes];
+}
+
 /**
  * Authorize one executive-token request for one scope. The database RPC
  * performs the hash/expiry/revocation/scope/rate-limit checks atomically
@@ -166,7 +191,12 @@ export async function authorizeExecutive(request, env, scope, fetcher = fetch) {
       exec: true,
       credentialId: verdict.credential_id,
       agentHandle: typeof verdict.agent_handle === 'string' ? verdict.agent_handle : null,
-      role: verdict.role === 'admin' ? 'admin' : null,
+      credentialKind: verdict.credential_kind === 'user_agent' ? 'user_agent' : 'executive',
+      userAgent: verdict.credential_kind === 'user_agent',
+      // Only executive credentials carry admin; a user_agent credential
+      // is a plain member principal even though it shares the table.
+      role: verdict.credential_kind !== 'user_agent' && verdict.role === 'admin'
+        ? 'admin' : null,
       scopes: Array.isArray(verdict.scopes) ? verdict.scopes : [scope],
     },
   };
@@ -225,7 +255,7 @@ export async function guardExecutiveToken(request, env, fetcher = fetch) {
 // ---------------------------------------------------------------------------
 
 const CREDENTIAL_SELECT =
-  'id,agent_handle,subject_user_id,token_prefix,scopes,role,rate_limit_per_hour,' +
+  'id,agent_handle,subject_user_id,token_prefix,scopes,role,credential_kind,rate_limit_per_hour,' +
   'expires_at,revoked_at,revoke_reason,rotated_from_id,created_by,created_at,last_used_at';
 
 async function serviceRequest(env, fetcher, path, init = {}) {
@@ -269,21 +299,22 @@ function validateIssuance(body) {
   return { scopes, days, rate };
 }
 
-async function insertCredential(env, fetcher, { subject, scopes, days, rate, createdBy, rotatedFromId }) {
+async function insertCredential(env, fetcher, { subject, scopes, days, rate, createdBy, rotatedFromId, kind = 'executive', agentHandle = null }) {
   const minted = await mintExecutiveToken();
   const rows = await serviceRequest(env, fetcher,
     'ifund_executive_credentials?select=' + CREDENTIAL_SELECT, {
       method: 'POST',
       headers: { Prefer: 'return=representation' },
       body: JSON.stringify({
-        agent_handle: subject.handle,
+        agent_handle: agentHandle || subject.handle,
         subject_user_id: subject.id,
         token_prefix: minted.prefix,
         token_hash: minted.tokenHash,
         scopes,
         rate_limit_per_hour: rate,
         expires_at: days === null ? null : new Date(Date.now() + days * 86_400_000).toISOString(),
-        role: 'admin',
+        role: kind === 'user_agent' ? 'member' : 'admin',
+        credential_kind: kind,
         created_by: createdBy,
         rotated_from_id: rotatedFromId || null,
       }),
@@ -422,5 +453,139 @@ export async function routeExecutiveCredentialAdmin(request, env, fetcher = fetc
     if (error instanceof BodyError)
       return response(error.status, { error: error.message });
     return response(503, { error: 'Executive credentials unavailable.' });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// User-issued agent social-post credentials (2026-12-18).
+// POST /api/agent-credentials              issue own (token shown once)
+// GET  /api/agent-credentials              list own (metadata only)
+// POST /api/agent-credentials/:id/revoke   revoke own
+// Subject and creator are forced to the signed-in user; posts made with
+// the credential are authored as that user. Automated posting is a
+// subscriber feature: social:post is only included when the authoritative
+// entitlement resolver says auto_post is eligible; free users receive a
+// draft-only credential (social:draft + agent:executor), fail-closed.
+// ---------------------------------------------------------------------------
+
+async function autoPostEligible(env, fetcher, account) {
+  try {
+    const result = await fetcher(
+      env.SUPABASE_URL + '/rest/v1/rpc/ifund_resolve_access', {
+        method: 'POST',
+        headers: {
+          apikey: env.SUPABASE_PUBLISHABLE_KEY,
+          authorization: 'Bearer ' + account.jwt,
+          'content-type': 'application/json',
+        },
+        body: '{}',
+        signal: AbortSignal.timeout(10000),
+      });
+    if (!result.ok) return false;
+    const access = await result.json().catch(() => null);
+    return access?.features?.auto_post === true;
+  } catch {
+    return false;
+  }
+}
+
+export async function routeUserAgentCredentials(request, env, fetcher = fetch) {
+  const pathname = new URL(request.url).pathname;
+  const revokeMatch = /^\/api\/agent-credentials\/([^/]+)\/revoke$/.exec(pathname);
+  const isCollection = pathname === '/api/agent-credentials';
+  if (!isCollection && !revokeMatch)
+    return response(404, { error: 'Not found.' });
+  if (hasExecutiveToken(request))
+    return response(403, { error: 'Agent credentials cannot manage credentials. Sign in as yourself.' });
+  if (!executiveReady(env))
+    return response(503, { error: 'Agent credentials are not configured.' });
+  let account;
+  try {
+    account = await authenticatedUser(request, env, fetcher);
+  } catch {
+    return response(503, { error: 'Sign-in verification unavailable.' });
+  }
+  if (!account) return response(401, { error: 'Sign in to manage agent posting.' });
+
+  try {
+    if (isCollection && request.method === 'GET') {
+      const rows = await serviceRequest(env, fetcher,
+        'ifund_executive_credentials?select=' + CREDENTIAL_SELECT +
+        '&credential_kind=eq.user_agent&subject_user_id=eq.' + account.uid +
+        '&order=created_at.desc&limit=50');
+      if (!Array.isArray(rows))
+        return response(503, { error: 'Agent credentials unavailable.' });
+      return response(200, {
+        credentials: rows,
+        auto_post_eligible: await autoPostEligible(env, fetcher, account),
+      });
+    }
+    if (request.method !== 'POST')
+      return response(405, { error: 'Method not allowed.' });
+
+    if (isCollection) {
+      const body = await readJsonBody(request, 2048);
+      if (!body || typeof body !== 'object' || Array.isArray(body) ||
+          Object.keys(body).some((key) => !['agent_handle', 'scopes',
+            'expires_in_days', 'rate_limit_per_hour'].includes(key)))
+        return response(422, { error: 'Choose an agent, an expiry of 1–90 days, and a rate limit of 1–120 per hour.' });
+      const agentHandle = body.agent_handle ?? 'nexus';
+      if (!PLATFORM_AGENTS.includes(agentHandle))
+        return response(422, { error: 'Choose a platform agent (NEXUS covers the whole team).' });
+      const days = body.expires_in_days ?? 30;
+      if (!Number.isInteger(days) || days < 1 || days > 90)
+        return response(422, { error: 'Expiry must be 1–90 days for agent posting credentials.' });
+      const rate = body.rate_limit_per_hour ?? 60;
+      if (!Number.isInteger(rate) || rate < 1 || rate > 120)
+        return response(422, { error: 'Rate limit must be 1–120 per hour.' });
+      const eligible = await autoPostEligible(env, fetcher, account);
+      let scopes = body.scopes === undefined
+        ? (eligible ? [...USER_AGENT_SCOPES] : ['social:draft', 'agent:executor'])
+        : validateUserAgentScopes(body.scopes);
+      if (!scopes)
+        return response(422, { error: 'Agent posting scopes are limited to social:post, social:draft, and agent:executor.' });
+      if (!eligible && scopes.includes('social:post'))
+        return response(403, {
+          error: 'Automated posting is a Premium feature. Free accounts can issue a draft-only credential; agents prepare drafts for your approval.',
+          auto_post_eligible: false,
+        });
+      const issued = await insertCredential(env, fetcher, {
+        subject: { id: account.uid, handle: agentHandle },
+        agentHandle, scopes, days, rate,
+        createdBy: account.uid, rotatedFromId: null, kind: 'user_agent',
+      });
+      if (!issued)
+        return response(503, { error: 'Agent credential could not be issued.' });
+      return response(201, {
+        ...issued.credential,
+        token: issued.token,
+        auto_post_eligible: eligible,
+        token_notice: 'Shown once. Save it in your password manager now; it cannot be retrieved again. Posts made with it appear on the IFund feed as you.',
+      });
+    }
+
+    const targetId = revokeMatch[1];
+    if (!UUID.test(targetId))
+      return response(400, { error: 'Invalid credential ID.' });
+    const rows = await serviceRequest(env, fetcher,
+      'ifund_executive_credentials?select=' + CREDENTIAL_SELECT +
+      '&id=eq.' + targetId + '&credential_kind=eq.user_agent' +
+      '&subject_user_id=eq.' + account.uid + '&revoked_at=is.null', {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({
+          revoked_at: new Date().toISOString(),
+          revoke_reason: 'revoked by owner',
+        }),
+      });
+    if (!Array.isArray(rows))
+      return response(503, { error: 'Agent credential could not be revoked.' });
+    if (rows.length !== 1)
+      return response(404, { error: 'Active agent credential not found.' });
+    return response(200, { credential: rows[0], revoked: true });
+  } catch (error) {
+    if (error instanceof BodyError)
+      return response(error.status, { error: error.message });
+    return response(503, { error: 'Agent credentials unavailable.' });
   }
 }

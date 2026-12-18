@@ -117,3 +117,33 @@ Needed from Mikki: Hera's GitHub username (or the email to invite) so
 she can be added as an admin collaborator. Personal repos have no
 super_admin tier; admin collaborator is the maximum grantable role.
 No account will be invented.
+
+## User-issued agent social-post credentials (2026-12-18)
+
+Owner directive: platform agents (NEXUS + specialists) get social-post
+credentials to automated-post on behalf of users who authorized them,
+authored as the user.
+
+- Migration `20261218123000_ifund_user_agent_social_credentials.sql` adds
+  `credential_kind`: `executive` (above, unchanged) vs `user_agent`
+  (self-issued, subject = creator = the user, role `member` never admin,
+  mandatory expiry ≤90 days enforced in Worker, scopes restricted by DB
+  CHECK to `social:post` / `social:draft` / `agent:executor`).
+  `media:generate` is excluded: credential principals bypass member AI
+  quota metering.
+- Endpoints (signed-in member only; agent tokens rejected):
+  `POST/GET /api/agent-credentials`,
+  `POST /api/agent-credentials/:id/revoke`. Token shown once, hashed at
+  rest, rate limit ≤120/hr, audit via the same authorize RPC.
+- Subscriber gate preserved: `social:post` is included only when
+  `ifund_resolve_access` reports `auto_post` eligible at issuance; free
+  users get draft-only credentials and explicit `social:post` requests
+  fail closed 403. External posting remains behind the human-approved
+  draft queue; `social:post` is the on-platform IFund feed, authored as
+  the issuing user.
+- UI: Settings → AI Assistance → "Agent posting" card
+  (`AgentSocialCredentials.jsx`): issue (30/90-day expiry), token shown
+  once, list, revoke.
+- Apply order: migration first, then Pages deploy (Worker ships inside
+  Pages Functions). Until the migration lands, issuance fails closed 503;
+  executive credentials and member paths are unaffected.
