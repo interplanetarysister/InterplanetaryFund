@@ -10,6 +10,7 @@ import AIImageStudio from "./AIImageStudio";
 import AIVideoStudio from "./AIVideoStudio";
 import VideoSoundtrackSection from "@/components/media/VideoSoundtrackSection";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
+import SearchableSelect from "@/components/ui/SearchableSelect";
 import {
   AUDIO_LAYERS,
   AUDIO_PRESETS,
@@ -1022,15 +1023,9 @@ export default function MediaStudio() {
                   }} />
               </label>
               {items.length > 0 && (
-                <label className="block text-sm font-medium">Open an item from the Library
-                  <select className="mt-2 min-h-11 w-full rounded-xl border border-slate-500 bg-slate-900 px-3 py-2 text-slate-100 sm:w-auto"
-                    value={selectedId} onChange={(e) => { setSelectedId(e.target.value); setVideoMeta(null); }}>
-                    <option value="">Choose media…</option>
-                    {items.filter((item) => item.kind !== "audio").map((item) => (
-                      <option key={item.id} value={item.id}>{item.name} ({item.kind})</option>
-                    ))}
-                  </select>
-                </label>
+                <SearchableSelect label="Open an item from the Library — type to find" value={selectedId}
+                  options={[{ value: "", label: "Choose media…" }, ...items.filter((item) => item.kind !== "audio").map((item) => ({ value: item.id, label: `${item.name} (${item.kind})` }))]}
+                  onChange={(value) => { setSelectedId(value); setVideoMeta(null); }} className="sm:max-w-md" />
               )}
             </div>
             <details className="rounded-xl border-2 border-slate-500 p-3">
@@ -1492,14 +1487,9 @@ export default function MediaStudio() {
               </p>
             ) : (
               <>
-                <label className="block text-sm font-medium">Choose the finished item
-                  <select className={field} value={selectedId} onChange={(e) => setSelectedId(e.target.value)}>
-                    <option value="">Choose media…</option>
-                    {items.map((item) => (
-                      <option key={item.id} value={item.id}>{item.name} ({item.kind})</option>
-                    ))}
-                  </select>
-                </label>
+                <SearchableSelect label="Choose the finished item — type to find" value={selectedId}
+                  options={[{ value: "", label: "Choose media…" }, ...items.map((item) => ({ value: item.id, label: `${item.name} (${item.kind})` }))]}
+                  onChange={setSelectedId} />
                 {selected && selected.kind === "image" && selected.savedUrl && (
                   <div className="space-y-3">
                     <label className="block text-sm font-medium">Saved cover link

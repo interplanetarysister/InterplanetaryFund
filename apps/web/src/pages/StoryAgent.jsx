@@ -7,6 +7,7 @@ import { loadOwnerCampaign } from "@/api/ownerCampaigns";
 import { analyzeStoryBrief } from "@/lib/campaignWritingChecklist.mjs";
 import { plural } from "@/lib/plural.mjs";
 import StoryVoicePreferences from "@/components/agents/StoryVoicePreferences";
+import SearchableSelect from "@/components/ui/SearchableSelect";
 import {
   rememberWritingHandoff,
   WritingHandoffError,
@@ -466,23 +467,9 @@ export default function StoryAgent({ initialCampaignId=null }) {
       </button>
       {eligible === true && (
         <form onSubmit={generate} className="space-y-5 rounded-2xl border p-5">
-          <label className="block">
-            Campaign (optional)
-            <select
-              aria-label="Campaign (optional)"
-              disabled={busy}
-              value={campaignId}
-              onChange={(e) => setCampaignId(e.target.value)}
-              className="mt-2 min-h-12 w-full rounded-xl border bg-background px-3"
-            >
-              <option value="">Start a new campaign idea</option>
-              {campaigns.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title || "Untitled campaign"}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SearchableSelect label="Campaign (optional) — type to find" value={campaignId} disabled={busy}
+            options={[{ value: "", label: "Start a new campaign idea" }, ...campaigns.map((c) => ({ value: c.id, label: c.title || "Untitled campaign" }))]}
+            onChange={setCampaignId} />
           <label className="block">
             What should people know?
             <textarea
@@ -717,22 +704,9 @@ export function StoryDraft({
           )}
           {!cancelled && draft.payload?.titles && (
             <div className="space-y-3">
-              <label className="block">
-                Campaign for this wording
-                <select
-                  disabled={busy || Boolean(draft.campaign_id)}
-                  value={target}
-                  onChange={(e) => setTarget(e.target.value)}
-                  className="mt-2 min-h-12 w-full rounded-xl border bg-background px-3"
-                >
-                  <option value="">Start a new campaign</option>
-                  {campaigns.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.title || "Untitled campaign"}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <SearchableSelect label="Campaign for this wording — type to find" value={target} disabled={busy || Boolean(draft.campaign_id)}
+                options={[{ value: "", label: "Start a new campaign" }, ...campaigns.map((c) => ({ value: c.id, label: c.title || "Untitled campaign" }))]}
+                onChange={setTarget} />
               <button
                 disabled={busy || !target || !draft.updated_at}
                 onClick={choose}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { authClient } from "@/api/auth";
 import { fetchPublishReadiness, listPublishTargets, publishPost, schedulePost, listScheduledPosts, cancelScheduledPost, dispatchDueScheduledPosts } from "@/lib/publishClient";
+import SearchableSelect from "@/components/ui/SearchableSelect";
 
 // Manual posting automation for every member (free): the composer plus
 // agent drafts approved one post at a time. Nothing here posts until the
@@ -181,13 +182,9 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
         permission and IFund&apos;s app credentials are connected. Manual sharing still works meanwhile.
       </p>}
       {selectedReady && <>
-        <label className="block space-y-2 text-sm font-medium">Choose the Page to post to
-          <select className={INPUT} value={targetId} disabled={targets.length === 0}
-            onChange={(event) => setTargetId(event.target.value)}>
-            <option value="">{targets.length === 0 ? "No Pages available" : "Choose a Page…"}</option>
-            {targets.map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}
-          </select>
-        </label>
+        <SearchableSelect label="Choose the Page to post to — type to find" value={targetId} disabled={targets.length === 0}
+          options={[{ value: "", label: targets.length === 0 ? "No Pages available" : "Choose a Page…" }, ...targets.map((target) => ({ value: target.id, label: target.name }))]}
+          onChange={setTargetId} />
         {targets.length === 0 && !error && <p className="text-sm text-muted-foreground">No Pages with posting access were found on this account.</p>}
         <form className="space-y-3" onSubmit={postNow}>
           <label className="block space-y-2 text-sm font-medium">Post text
@@ -200,12 +197,9 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
             <input type="url" className={INPUT} value={link} maxLength={2000}
               onChange={(event) => setLink(event.target.value)} placeholder="https://interplanetaryfund.com/campaign/…" />
           </label>
-          <label className="block space-y-2 text-sm font-medium">Pair with an IFund campaign (optional)
-            <select className={INPUT} value={campaignId} onChange={(event) => setCampaignId(event.target.value)}>
-              <option value="">No campaign</option>
-              {campaigns.map((item) => <option key={item.id} value={item.id}>{item.title || "Untitled campaign"}</option>)}
-            </select>
-          </label>
+          <SearchableSelect label="Pair with an IFund campaign (optional) — type to find" value={campaignId}
+            options={[{ value: "", label: "No campaign" }, ...campaigns.map((item) => ({ value: item.id, label: item.title || "Untitled campaign" }))]}
+            onChange={setCampaignId} />
           <div className="flex flex-wrap items-center gap-3">
             <button type="submit" disabled={Boolean(busy) || !targetId || !text.trim()} className={PRIMARY}>
               {busy === "post" ? "Posting…" : "Post now"}

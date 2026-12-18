@@ -36,3 +36,9 @@ test("audio editor tab and campaign card sections exist", () => {
   for (const id of ["campaign-story", "campaign-updates", "campaign-images", "campaign-support"])
     assert.match(detail, new RegExp(id));
 });
+
+test("campaign and media pickers have searchable dropdowns", () => {
+  for (const p of ["../src/pages/Inbox.jsx", "../src/pages/Institutions.jsx", "../src/pages/FollowedCampaigns.jsx", "../src/pages/MediaStudio.jsx", "../src/pages/StoryAgent.jsx", "../src/components/connections/CampaignShareConnections.jsx", "../src/components/connections/PublishComposer.jsx"])
+    assert.match(read(p), /SearchableSelect/, p);
+  assert.match(read("../src/components/ui/SearchableSelect.jsx"), /disabled/);
+});

@@ -6,7 +6,7 @@ import { filterListOptions } from "@/lib/listSearch.mjs";
 // the member can type into to find an answer. Combobox pattern: input
 // filters options live, arrow keys + Enter select, Esc closes, 44px+
 // targets, listbox semantics for screen readers.
-export default function SearchableSelect({ label, value, options, onChange, placeholder = "Type to find…", className = "" }) {
+export default function SearchableSelect({ label, value, options, onChange, placeholder = "Type to find…", className = "", disabled = false }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -32,7 +32,7 @@ export default function SearchableSelect({ label, value, options, onChange, plac
       <label className="mb-1 block text-sm font-semibold" htmlFor={listId}>{label}</label>
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        <input id={listId} ref={inputRef} type="text" role="combobox" aria-expanded={open}
+        <input id={listId} ref={inputRef} type="text" role="combobox" aria-expanded={open} disabled={disabled}
           aria-controls={`${listId}-list`} aria-autocomplete="list"
           aria-activedescendant={open && visible[active] ? `${listId}-${visible[active].value}` : undefined}
           value={open ? query : (selected?.label ?? "")}
@@ -41,7 +41,7 @@ export default function SearchableSelect({ label, value, options, onChange, plac
           onBlur={() => setTimeout(() => { setOpen(false); setQuery(""); }, 150)}
           onChange={(e) => { setQuery(e.target.value); setOpen(true); setActive(0); }}
           onKeyDown={onKeyDown}
-          className="min-h-12 w-full rounded-xl border border-input bg-background py-2 pl-9 pr-10 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+          className="min-h-12 w-full rounded-xl border border-input bg-background py-2 pl-9 pr-10 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" />
         <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
       </div>
       {open && (

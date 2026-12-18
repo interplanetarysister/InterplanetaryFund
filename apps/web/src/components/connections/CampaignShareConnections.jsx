@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { campaignShareUrl, shareTargets } from "@/lib/campaignShare";
+import SearchableSelect from "@/components/ui/SearchableSelect";
 
 const LINK = "inline-flex min-h-11 items-center rounded-xl border border-border px-4 py-2 text-sm font-semibold text-primary hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
@@ -27,12 +28,9 @@ export default function CampaignShareConnections({ campaigns = [] }) {
    <p className="text-sm text-muted-foreground">Choose a published IFund campaign. Each option opens a draft or share screen for you to review. Nothing is posted automatically.</p>
    {!publicCampaigns.length ? <p className="text-sm text-muted-foreground">Publish a campaign first, then return here to share it. <Link className="text-primary underline" to="/campaigns">Manage campaigns</Link></p> :
     <>
-      <label className="block space-y-2 text-sm font-medium">My published campaign
-       <select className="min-h-11 w-full max-w-lg rounded-xl border border-input bg-background px-3" value={campaign?.id||""}
-        onChange={event=>{setSelectedId(event.target.value);setMessage("");}}>
-        {publicCampaigns.map(c=><option key={c.id} value={c.id}>{c.title||"Untitled campaign"}</option>)}
-       </select>
-      </label>
+      <SearchableSelect label="My published campaign — type to find" value={campaign?.id || ""}
+        options={publicCampaigns.map(c => ({ value: c.id, label: c.title || "Untitled campaign" }))}
+        onChange={value => { setSelectedId(value); setMessage(""); }} className="max-w-lg" />
       <div className="flex flex-wrap gap-2">
        <Link className={LINK} to={"/social?shareCampaign="+encodeURIComponent(campaign.id)+"&kind=update"}>Draft a Social Feed update</Link>
        {shareTargets(campaign,url).map(item=><a key={item.id} className={LINK} href={item.href} target={item.id==="email"?undefined:"_blank"} rel="noopener noreferrer">{item.label}</a>)}
