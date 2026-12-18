@@ -10,6 +10,7 @@ const ownerOnly = new Set([
 ]);
 const readTools = new Set([
   ...campaignManagerReadTools,
+  "campaign_list_grants",
   "discoverConnectionMethods",
   "getAgentAccountContext",
   "getStripeIntegrationAudit",
@@ -30,6 +31,7 @@ const oboTools = new Set([
   "runBrowserConnection",
 ]);
 const exactApprovalTools = new Set([
+  "campaign_outreach_opt_in",
   "sendCommunication",
   "repairStripeWebhookEvents",
 ]);

@@ -115,3 +115,99 @@ export function campaignManagerReadBindings({ apiForScope, evidence }) {
     redact:result=>result
   }));
 }
+
+// Private owner data mutations. The trusted member host still must verify
+// current consent and eligibility before invoking these registry bindings.
+// The receipt is from a single transactional Supabase RPC, never model text.
+const writeFields = Object.freeze({
+  campaign_create:["request_id","name","description","goal","currency","audience","location","impact"],
+  campaign_add_grant:["campaign_id","request_id","name","funder","deadline","notes"],
+  campaign_update_grant:["campaign_id","request_id","grant_id","expected_revision","status","notes"],
+  campaign_record_funding:["campaign_id","request_id","amount","currency","source","source_reference"],
+  campaign_outreach_opt_in:["campaign_id","request_id","channel","enabled","expected_revision"]
+});
+export const campaignManagerWriteTools=Object.freeze(Object.keys(writeFields));
+export const campaignManagerPrivateTools=Object.freeze([...campaignManagerWriteTools,"campaign_list_grants"]);
+const scopedRoles={
+ campaign_create:["chief_of_staff"],
+ campaign_add_grant:["chief_of_staff","strategy_agent","connection_discovery_agent","finance_agent"],
+ campaign_update_grant:["chief_of_staff","strategy_agent","connection_discovery_agent","finance_agent"],
+ campaign_list_grants:["chief_of_staff","strategy_agent","connection_discovery_agent","finance_agent"],
+ campaign_record_funding:["chief_of_staff","finance_agent"],
+ campaign_outreach_opt_in:["chief_of_staff","outreach_agent","communications_agent"]
+};
+export function campaignPrivateToolsForRole(id){return campaignManagerPrivateTools.filter(name=>scopedRoles[name].includes(id));}
+function revision(value, allowZero=false){
+ if(!Number.isSafeInteger(value)||value<(allowZero?0:1)||value>999999999999999)throw Error("Reload the saved record.");
+ return value;
+}
+export function validateCampaignPrivate(name,input){
+ if(name==="campaign_list_grants"){
+   object(input,["campaign_id"]);return {campaign_id:campaignId(input.campaign_id)};
+ }
+ if(!Object.hasOwn(writeFields,name))throw Error("Unsupported action.");
+ object(input,writeFields[name]);
+ if(name==="campaign_create"){
+   const {request_id,...rest}=input;const v=validateCampaignCreate(rest);
+   return {request_id:campaignId(request_id),payload:{name:v.name,description:v.description,goal_cents:v.goalCents,currency:v.currency,audience:v.audience,location:v.location,impact:v.impact}};
+ }
+ const normalized={campaign_id:campaignId(input.campaign_id),request_id:campaignId(input.request_id)};
+ if(name==="campaign_add_grant"){
+   const deadline=text(input.deadline,10,true);
+   if(deadline&&(!/^\d{4}-\d{2}-\d{2}$/.test(deadline)||!Number.isFinite(Date.parse(deadline))||new Date(deadline).toISOString().slice(0,10)!==deadline))throw Error("Invalid deadline.");
+   return {...normalized,payload:{name:text(input.name,100),funder:text(input.funder,100),deadline,notes:text(input.notes,500,true)}};
+ }
+ if(name==="campaign_update_grant"){
+   const update=validateCampaignGrantUpdate({campaign_id:input.campaign_id,grant_id:input.grant_id,status:input.status,notes:input.notes});
+   return {...normalized,payload:{grant_id:update.grant_id,status:update.status,...(input.notes===undefined?{}:{notes:update.notes}),expected_revision:revision(input.expected_revision)}};
+ }
+ if(name==="campaign_record_funding"){
+   if(input.currency!=="USD")throw Error("Choose USD.");
+   return {...normalized,payload:{amount_cents:positiveUsdCents(input.amount),currency:"USD",source:text(input.source,200),source_reference:text(input.source_reference,200)}};
+ }
+ if(!["email","facebook","instagram","linkedin","youtube","manual"].includes(input.channel)||typeof input.enabled!=="boolean")throw Error("Choose an outreach preference.");
+ return {...normalized,payload:{channel:input.channel,enabled:input.enabled,expected_revision:revision(input.expected_revision,true)}};
+}
+function receiptMatches(name,result,input){
+ if(!result||result.operation!==name||result.request_id!==input.request_id)return false;
+ if(name==="campaign_create")return UUID.test(result.campaign_id||"")&&result.status==="draft"&&result.goal_cents===input.payload.goal_cents&&result.currency==="USD";
+ if(result.campaign_id!==input.campaign_id)return false;
+ const p=input.payload;
+ if(name==="campaign_record_funding")return UUID.test(result.funding_id||"")&&result.amount_cents===p.amount_cents&&result.currency==="USD"&&result.provenance==="owner_reported"&&result.payment_processed===false;
+ if(name==="campaign_add_grant")return UUID.test(result.grant_id||"")&&result.revision===1&&result.status==="Researching"&&result.provenance==="owner_reported";
+ if(name==="campaign_update_grant")return result.grant_id===p.grant_id&&result.revision===p.expected_revision+1&&result.status===p.status&&result.provenance==="owner_reported";
+ return result.channel===p.channel&&result.enabled===p.enabled&&result.revision===p.expected_revision+1&&result.external_action_authorized===false;
+}
+const prop={
+ campaign_id:{type:"string",format:"uuid"},request_id:{type:"string",format:"uuid"},grant_id:{type:"string",format:"uuid"},
+ name:{type:"string",maxLength:100},description:{type:"string",maxLength:700},goal:{anyOf:[{type:"number"},{type:"string"}]},audience:{type:"string",maxLength:300},location:{type:"string",maxLength:200},impact:{type:"string",maxLength:400},funder:{type:"string",maxLength:100},deadline:{type:"string",maxLength:10},notes:{type:"string",maxLength:500},
+ status:{type:"string",enum:["Researching","Preparing","Submitted","Awarded","Declined","Withdrawn"]},expected_revision:{type:"integer",minimum:0},
+ amount:{anyOf:[{type:"number"},{type:"string"}]},currency:{const:"USD"},source:{type:"string",maxLength:200},source_reference:{type:"string",maxLength:200},
+ channel:{enum:["email","facebook","instagram","linkedin","youtube","manual"]},enabled:{type:"boolean"}
+};
+export function campaignManagerPrivateBindings({apiForScope,evidence}){
+ if(typeof apiForScope!=="function")throw Error("Trusted member API required.");
+ return campaignManagerPrivateTools.map(name=>{
+  const fields=writeFields[name]||["campaign_id"],read=name==="campaign_list_grants";
+  return {name,description:read?"List private tracked grants for the selected owned campaign.":"Perform the named private campaign action only after current owner authorization. No external action or payment processing.",
+   roles:scopedRoles[name],effect:read?"read":"write",input_schema:{type:"object",additionalProperties:false,required:fields.filter(f=>!["deadline","notes","audience","location","impact"].includes(f)),properties:Object.fromEntries(fields.map(f=>[f,prop[f]]))},
+   available:evidence?.available===true,tested_revision:evidence?.tested_revision,implementation_revision:evidence?.implementation_revision,cost_status:evidence?.cost_status,valid_until:evidence?.valid_until,
+   validateInput:input=>validateCampaignPrivate(name,input),
+   async invoke({input,scope}){
+    const api=await apiForScope(scope);
+    if(api?.user?.id!==scope.owner_id||!UUID.test(scope.owner_id||""))throw Error("Member authorization required.");
+    if(read){
+     await readCampaignManagerRecord(api,scope.owner_id,input.campaign_id);
+     const rows=await api.rest("GET","/rest/v1/ifund_campaign_grant_tracker?select=id,owner_id,campaign_id,name,funder,deadline,notes,status,provenance,revision&owner_id=eq."+scope.owner_id+"&campaign_id=eq."+input.campaign_id+"&order=updated_at.desc,id&limit=100");
+     if(!Array.isArray(rows)||rows.length>100||rows.some(r=>r.owner_id!==scope.owner_id||r.campaign_id!==input.campaign_id||!UUID.test(r.id||"")||r.provenance!=="owner_reported"))throw Error("Grant read unavailable.");
+     return {campaign_id:input.campaign_id,grants:rows.map(({id,name,funder,deadline,notes,status,provenance,revision})=>({id,name,funder,deadline,notes,status,provenance,revision}))};
+    }
+    if(typeof api.rpc!=="function")throw Error("Campaign mutation unavailable.");
+    if(name==="campaign_create")return api.rpc("ifund_campaign_manager_create",{p_request_id:input.request_id,p_input:input.payload});
+    return api.rpc("ifund_campaign_manager_write",{p_campaign_id:input.campaign_id,p_request_id:input.request_id,p_operation:name,p_input:input.payload});
+   },
+   ...(read?{}:{verifyReceipt:(result,scope,input)=>receiptMatches(name,result,input)}),
+   redact:r=>r
+  };
+ });
+}
