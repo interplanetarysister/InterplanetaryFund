@@ -1,0 +1,26 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {runNexusMcpAction,nexusMcpReadIntent} from "../worker/services/nexus-mcp-host.mjs";
+const owner="11111111-1111-4111-8111-111111111111";
+const campaign="22222222-2222-4222-8222-222222222222";
+const requestId="33333333-3333-4333-8333-333333333333";
+const saved="44444444-4444-4444-8444-444444444444";
+const now=Date.parse("2026-12-17T12:00:00Z");
+const evidence={available:true,tested_revision:"nexus-member-mcp-v1",implementation_revision:"nexus-member-mcp-v1",cost_status:"verified_free",valid_until:new Date(now+86400000).toISOString()};
+function fixture() {
+  let active=true, allowed=true, count=0, calls=0, revokeOn=Infinity, other=false;
+  const api={user:{id:owner},async rpc(name){if(name==="ifund_current_account_is_active"){count++;return active&&count<revokeOn;}if(name==="ifund_story_subscription")return {active:true,level:1};throw Error("unexpected RPC");},
+    async aiPermission(){return allowed;},
+    async rest(method,path){assert.equal(method,"GET");assert.ok(path.includes("owner_id=eq."+owner));assert.ok(path.includes("id=eq."+campaign));return [{id:campaign,owner_id:other?saved:owner,title:"Campaign",summary:"A member's summary",category:"community",goal_amount:100,status:"draft"}];}};
+  const env={IFUND_NEXUS_MCP_ENABLED:"enabled",IFUND_NEXUS_MCP_EVIDENCE:JSON.stringify({campaign_reads:evidence,content_writes:evidence})};
+  const input={selected:"nexus",requestId,campaignId:campaign,question:"campaign status"};
+  const action={kind:"save_document_draft",brief:"Write a personal document"};
+  const execute=async args=>{calls++;assert.equal(args.api,api);assert.equal(args.action,action);assert.equal(args.requestId,requestId);return {answer:"Saved for review.",actions_performed:true,action:{kind:action.kind,saved_record_id:saved,published:false}};};
+  return {api,env,input,action,execute,clock:()=>now,calls:()=>calls,disable:()=>{allowed=false;},revoke:()=>{revokeOn=3;},other:()=>{other=true;}};
+}
+test("Nexus reads verified status without claiming donations or mutation",async()=>{const f=fixture();const r=await runNexusMcpAction({...f,action:null});assert.equal(r.mcp.status,"read_verified");assert.equal(r.actions_performed,false);assert.match(r.answer,/USD 100.00/);assert.match(r.answer,/donation totals are not available/i);f.other();const bad=await runNexusMcpAction({...f,action:null});assert.equal(bad.mcp.status,"not_confirmed");assert.doesNotMatch(bad.answer,/Campaign —/);});
+test("Nexus routes user content writes through registry with receipt, once",async()=>{const f=fixture();const r=await runNexusMcpAction(f);assert.equal(r.actions_performed,true);assert.equal(r.mcp.status,"receipt_verified");assert.equal(f.calls(),1);});
+test("external content saves review only; rejects false published receipt",async()=>{const f=fixture();const action={kind:"queue_external_publish",platform:"instagram",quoted:"My update"};const run=async published=>runNexusMcpAction({...f,action,execute:async()=>({answer:"Saved",actions_performed:true,action:{kind:action.kind,platform:"instagram",saved_record_id:saved,published}})});assert.equal((await run(false)).mcp.status,"receipt_verified");assert.equal((await run(true)).mcp.status,"not_confirmed");});
+test("revoked and denied consent do not invoke or return fallback sentinel",async()=>{const f=fixture();f.revoke();const r=await runNexusMcpAction(f);assert.equal(r.mcp.status,"not_confirmed");assert.equal(f.calls(),0);const g=fixture();g.disable();assert.equal((await runNexusMcpAction(g)).mcp.status,"not_authorized");assert.equal(g.calls(),0);});
+test("ambiguous write receipt never returns fallback sentinel or retries",async()=>{const f=fixture();let count=0;const r=await runNexusMcpAction({...f,execute:async()=>{count++;throw Error("sensitive");}});assert.equal(count,1);assert.equal(r.actions_performed,false);assert.equal(r.mcp.status,"not_confirmed");assert.doesNotMatch(r.answer,/sensitive/);});
+test("disabled stale feature, unrelated roles and destructive actions preserve native route",async()=>{const f=fixture();assert.equal(await runNexusMcpAction({...f,env:{}}),null);assert.equal(await runNexusMcpAction({...f,clock:()=>now+2*86400000}),null);assert.equal(await runNexusMcpAction({...f,input:{...f.input,selected:"story"}}),null);assert.equal(await runNexusMcpAction({...f,action:{kind:"delete_draft_campaign"}}),null);assert.equal(f.calls(),0);assert.equal(nexusMcpReadIntent("don't show campaign status"),null);});
