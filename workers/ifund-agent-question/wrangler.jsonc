@@ -1,9 +1,9 @@
 {
-  // Production config record (verified against Cloudflare 2026-12-17).
+  // Production config record (verified against Cloudflare 2026-12-18).
   // Binding VALUES are not recorded: deploys must preserve existing
   // bindings (API keep_bindings / wrangler keep_vars) so plain_text and
   // secret bindings survive. Observability is uniform across active
-  // Workers: logs 1.0 persisted, traces 0.1, issues, redacted query.
+  // Workers: this agent service logs 0.01 persisted, traces 0.1, issues, redacted query.
   // Bindings: AI (ai); plain_text IFUND_TEAM_CONTEXT_ENABLED,
   // IFUND_TEAM_QUESTIONS_ENABLED, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL;
   // secret_text IFUND_WORKFORCE_EXECUTOR_KEY.
@@ -14,11 +14,13 @@
   "workers_dev": true,
   "observability": {
     "enabled": true,
-    "head_sampling_rate": 1,
+    "head_sampling_rate": 0.01,
     "redact_query_string": true,
-    "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": true },
+    "logs": { "enabled": true, "head_sampling_rate": 0.01, "persist": true, "invocation_logs": true },
     "traces": { "enabled": true, "persist": true, "head_sampling_rate": 0.1 },
     "issues": { "enabled": true }
   },
+  // Inert until the approved, verified-free runtime flag is enabled.
+  "d1_databases": [{"binding":"IFUND_AGENT_OPERATIONS_DB","database_name":"ifund-agent-operations","database_id":"ff610eeb-e18f-477a-b7f1-99896f31a24e"}],
   "ai": { "binding": "AI" }
 }
