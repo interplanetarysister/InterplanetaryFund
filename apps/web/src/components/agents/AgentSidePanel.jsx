@@ -293,7 +293,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
         // The server saved this exchange: on the next history refresh the
         // saved rendering replaces these local copies (no duplicates).
         setMessages(items => [...items.map(item => item.id === userMessageId ? { ...item, recorded: true } : item),
-          { id: crypto.randomUUID(), agent: response.agent, kind: "answer", text: response.answer, consultations:response.consultations, dispatch:response.dispatch, goalKnowledge:response.goal_knowledge, action:response.action, recorded: true }]);
+          { id: crypto.randomUUID(), agent: response.agent, kind: "answer", text: response.answer, consultations:response.consultations, dispatch:response.dispatch, goalKnowledge:response.goal_knowledge, action:response.action,mcp:response.mcp, recorded: true }]);
         if (voiceEnabled && speakAgent(response.answer, response.agent, {onEnd: () => setSpeaking(false)})) setSpeaking(true);
       }
     } catch (cause) {
@@ -337,7 +337,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
         {message.kind==="answer" && <AgentDispatchCard dispatch={message.dispatch} onDark/>}
         {message.kind==="answer" && <GoalKnowledgeCard goalKnowledge={message.goalKnowledge} onDark/>}
         <p className="whitespace-pre-wrap break-words">{message.text}</p>
-        {message.kind==="answer" && <AgentActionReceiptCard action={message.action}/>}
+        {message.kind==="answer" && <AgentActionReceiptCard action={message.action} mcp={message.mcp}/>}
       </div>)}
       {busy && <p role="status" className="text-sm text-slate-400">Checking your question…</p>}
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}

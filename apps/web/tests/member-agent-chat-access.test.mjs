@@ -61,3 +61,36 @@ test("member chat rejects signed-out or mismatched sessions without calling back
   }),/account changed/i);
   assert.equal(touched,false);
 });
+
+test("Nexus retains only matching private receipt evidence and rejects spoofed completion",async()=>{
+  const campaign="22222222-2222-4222-8222-222222222222";
+  const grant="33333333-3333-4333-8333-333333333333";
+  const client={auth:{getUser:async()=>({data:{user}}),getSession:async()=>({data:{session:{user,access_token:"synthetic"}}})}};
+  async function run(overrides={},mcp={tool:"campaign_add_grant",status:"receipt_verified"},performed=true) {
+    return askIFundAgent(client,{question:"Add a grant",agent:"nexus",ownerId:UID,campaignId:campaign,fetcher:async(_,init)=>{
+      const id=JSON.parse(init.body).request_id;
+      return Response.json({agent:"nexus",answer:"Grant saved",actions_performed:performed,inference_completed:true,mcp,action:{kind:"campaign_add_grant",operation:"campaign_add_grant",request_id:id,campaign_id:campaign,grant_id:grant,status:"Researching",revision:1,provenance:"owner_reported",access_token:"must-not-propagate",...overrides}});
+    }});
+  }
+  const ok=await run();
+  assert.equal(ok.actions_performed,true);
+  assert.deepEqual(ok.mcp,{tool:"campaign_add_grant",status:"receipt_verified",campaign_id:campaign,grant_id:grant,grant_status:"Researching",revision:1});
+  assert.doesNotMatch(JSON.stringify(ok),/must-not-propagate/);
+  for(const invalid of [{request_id:grant},{campaign_id:grant},{grant_id:"bad"},{provenance:"provider_verified"}]){
+    const bad=await run(invalid);
+    assert.equal(bad.actions_performed,false);assert.equal(bad.mcp,null);assert.match(bad.answer,/could not be verified/);
+  }
+  assert.equal((await run({}, {tool:"campaign_status",status:"receipt_verified"})).actions_performed,false);
+  const pending=await run({}, {tool:"campaign_add_grant",status:"not_confirmed"},false);
+  assert.equal(pending.mcp.status,"not_confirmed");assert.equal(pending.action,null);
+});
+
+test("Nexus saved content links are strictly bound to the verified record ID",async()=>{
+  const saved="44444444-4444-4444-8444-444444444444";
+  const client={auth:{getUser:async()=>({data:{user}}),getSession:async()=>({data:{session:{user,access_token:"synthetic"}}})}};
+  const run=path=>askIFundAgent(client,{question:"Save a draft",agent:"nexus",ownerId:UID,fetcher:async()=>Response.json({agent:"nexus",answer:"Saved",actions_performed:true,inference_completed:true,mcp:{tool:"manageAgentContentDraft",status:"receipt_verified"},action:{kind:"save_document_draft",saved_record_id:saved,published:false,receipt_path:path}})});
+  const path="/agents?saved="+saved+"#saved-work";
+  assert.equal((await run(path)).action.receipt_path,path);
+  assert.equal((await run("https://bad.invalid")).action.receipt_path,undefined);
+  assert.equal((await run("/agents?saved=other#saved-work")).action.receipt_path,undefined);
+});

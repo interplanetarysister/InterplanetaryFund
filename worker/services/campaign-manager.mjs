@@ -207,7 +207,14 @@ export function campaignManagerPrivateBindings({apiForScope,evidence}){
     return api.rpc("ifund_campaign_manager_write",{p_campaign_id:input.campaign_id,p_request_id:input.request_id,p_operation:name,p_input:input.payload});
    },
    ...(read?{}:{verifyReceipt:(result,scope,input)=>receiptMatches(name,result,input)}),
-   redact:r=>r
+   redact:r=>{
+    if(read)return r;
+    const base={operation:r.operation,request_id:r.request_id,campaign_id:r.campaign_id};
+    if(name==="campaign_create")return {...base,status:r.status,goal_cents:r.goal_cents,currency:r.currency};
+    if(name==="campaign_record_funding")return {...base,funding_id:r.funding_id,amount_cents:r.amount_cents,currency:r.currency,provenance:r.provenance,payment_processed:r.payment_processed};
+    if(name==="campaign_outreach_opt_in")return {...base,channel:r.channel,enabled:r.enabled,revision:r.revision,external_action_authorized:r.external_action_authorized};
+    return {...base,grant_id:r.grant_id,revision:r.revision,status:r.status,provenance:r.provenance};
+   }
   };
  });
 }

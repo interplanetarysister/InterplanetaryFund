@@ -4,6 +4,42 @@
 import { memberIdentity } from "./guestAccess.js";
 
 export const TEAM_QUESTION_LIMIT=2000;
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const privateTools=new Set(["campaign_create","campaign_add_grant","campaign_update_grant","campaign_record_funding"]);
+const mcpTools=new Set([...privateTools,"campaign_list_grants","campaign_status","campaign_story_draft","campaign_recommendations","campaign_implementation_plan","campaign_funding_search_queries","campaign_promo_draft","manageAgentContentDraft","getVerifiedIFundIntegrationContext"]);
+function projectMcp(result, requestId, campaignId) {
+  const m=result.mcp, a=result.action;
+  if(result.agent!=="nexus" || !mcpTools.has(m?.tool) ||
+    !["receipt_verified","read_verified","not_authorized","not_confirmed"].includes(m.status)) return null;
+  if(m.status==="receipt_verified" && result.actions_performed!==true ||
+    m.status!=="receipt_verified" && result.actions_performed!==false) return null;
+  const writeTool=privateTools.has(m.tool)||m.tool==="manageAgentContentDraft";
+  if((m.status==="receipt_verified"&&!writeTool)||(m.status==="read_verified"&&writeTool)) return null;
+  if(m.status==="receipt_verified" && m.tool==="manageAgentContentDraft") {
+    if(a?.kind==="write_story") {
+      if(!UUID.test(a.campaign_id||"")||a.campaign_id!==campaignId||a.story_saved_verified!==true) return null;
+    } else if(a?.kind==="save_message_draft") {
+      if(!UUID.test(a.message_id||"")||a.campaign_id!==campaignId) return null;
+    } else if(a?.kind==="queue_external_publish") {
+      if(a.published!==false||(!UUID.test(a.saved_record_id||"")&&!(a.platform==="facebook"&&UUID.test(a.review_id||"")))) return null;
+    } else if(!["save_document_draft","save_budget_draft","save_media_brief","save_application_draft","create_owner_task"].includes(a?.kind)||
+      a.published!==false||!UUID.test(a.saved_record_id||"")) return null;
+  }
+  if(m.status==="receipt_verified" && privateTools.has(m.tool)) {
+    if(a?.kind!==m.tool || a.operation!==m.tool || a.request_id!==requestId || !UUID.test(a.campaign_id||"") ||
+      (m.tool!=="campaign_create" && a.campaign_id!==campaignId)) return null;
+    if(m.tool==="campaign_create" && (a.status!=="draft" || a.currency!=="USD" || !Number.isSafeInteger(a.goal_cents) || a.goal_cents<1)) return null;
+    if(m.tool==="campaign_record_funding" && (!UUID.test(a.funding_id||"") || a.payment_processed!==false ||
+      a.provenance!=="owner_reported" || a.currency!=="USD" || !Number.isSafeInteger(a.amount_cents) || a.amount_cents<1)) return null;
+    if(["campaign_add_grant","campaign_update_grant"].includes(m.tool) && (!UUID.test(a.grant_id||"") ||
+      a.provenance!=="owner_reported" || !Number.isSafeInteger(a.revision) || a.revision<1 ||
+      !["Researching","Preparing","Submitted","Awarded","Declined","Withdrawn"].includes(a.status))) return null;
+    return {tool:m.tool,status:m.status,campaign_id:a.campaign_id,
+      ...(m.tool==="campaign_record_funding"?{funding_id:a.funding_id,amount_cents:a.amount_cents}:{}),
+      ...(m.tool==="campaign_add_grant"||m.tool==="campaign_update_grant"?{grant_id:a.grant_id,revision:a.revision,grant_status:a.status}:{})};
+  }
+  return {tool:m.tool,status:m.status};
+}
 export async function askIFundAgent(client,{question,agent="auto",ownerId,campaignId=null,goalTitle=null,fetcher=fetch,signal}){
   if(typeof question!=="string" || question.trim().length<1 ||
      question.length>TEAM_QUESTION_LIMIT)
@@ -16,11 +52,12 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
   if(session.error || session.data?.session?.user?.id!==ownerId ||
      !session.data.session.access_token)
     throw Error("Your session could not be confirmed.");
+  const requestId=crypto.randomUUID();
   const response=await fetcher("/api/agents/team/question",{
     method:"POST",
     headers:{"Content-Type":"application/json",
       Authorization:"Bearer "+session.data.session.access_token},
-    body:JSON.stringify({request_id:crypto.randomUUID(),question:question.trim(),agent,
+    body:JSON.stringify({request_id:requestId,question:question.trim(),agent,
       // Optional subject context: when the surface is discussing one
       // campaign/goal, naming it lets the team scope refined knowledge and
       // history to that subject instead of the member's latest activity.
@@ -110,6 +147,8 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
   // work on the member's own campaigns/content and report the receipt.
   // Accept only the bounded server shape; anything else is dropped.
   const a=result.action;
+  const mcp=projectMcp(result,requestId,campaignId);
+  const trustedSuccess=result.actions_performed===true&&(!result.mcp||mcp?.status==="receipt_verified");
   // Campaign receipt link: accept only the canonical owner-workspace or
   // public campaign path for the receipt's own campaign id, so a receipt
   // can never point the member at an arbitrary URL.
@@ -118,9 +157,10 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
     (a.campaign_path==="/workspace/campaign/"+encodeURIComponent(a.campaign_id) ||
      a.campaign_path==="/campaign/"+encodeURIComponent(a.campaign_id))
     ? a.campaign_path : null;
-  const action=a && typeof a.kind==="string" && /^[a-z_]{3,40}$/.test(a.kind)
+  const action=trustedSuccess && a && typeof a.kind==="string" && /^[a-z_]{3,40}$/.test(a.kind)
     ? {kind:a.kind,
        ...(typeof a.campaign_id==="string"?{campaign_id:a.campaign_id.slice(0,64)}:{}),
+       ...(UUID.test(a.saved_record_id||"") && a.published===false && a.receipt_path==="/agents?saved="+a.saved_record_id+"#saved-work"?{saved_record_id:a.saved_record_id,receipt_path:a.receipt_path,published:false}:{}),
        ...(campaignPath?{campaign_path:campaignPath,
          campaign_url:"https://interplanetaryfund.com"+campaignPath}:{}),
        ...(typeof a.post_id==="string"?{post_id:a.post_id.slice(0,64)}:{}),
@@ -145,8 +185,8 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
          ? an.campaign_count : null,
        sources:analysisSources}
     : null;
-  return {agent:result.agent,answer:result.answer.trim(),live:true,
-    actions_performed:result.actions_performed===true,action,
+  return {agent:result.agent,answer:result.mcp&&!mcp?"The tool result could not be verified. Check your saved work before trying again.":result.answer.trim(),live:true,
+    actions_performed:trustedSuccess,action,mcp,
     consultations,coordination_needed:result.coordination_needed===true,context_saved:result.context_saved===true,
     dispatch,goal_knowledge:goalKnowledge,analysis};
 }

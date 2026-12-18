@@ -62,14 +62,16 @@ test("private write binding checks actual transaction receipt and rejects forged
  let authorized=true,wrong=false,calls=0;
  const api={user:{id:owner},async rpc(name,args){
   assert.equal(name,"ifund_campaign_manager_write");assert.equal(args.p_campaign_id,id);calls++;
-  return {operation:args.p_operation,request_id:args.p_request_id,campaign_id:wrong?other:id,grant_id:other,revision:1,status:"Researching",provenance:"owner_reported"};
+  return {operation:args.p_operation,request_id:args.p_request_id,campaign_id:wrong?other:id,grant_id:other,revision:1,status:"Researching",provenance:"owner_reported",access_token:"must not appear",owner_id:owner};
  }};
  const bindings=campaignManagerPrivateBindings({apiForScope:async()=>api,evidence:{available:true,tested_revision:"fixture",implementation_revision:"fixture",cost_status:"verified_free",valid_until:"2099-01-01"}});
  const scope={allowed:true,owner_id:owner,role:"chief_of_staff",plan_level:1};
  const registry=createToolRegistry({bindings,authorize:async()=>({...scope,allowed:authorized})});
  const session=registry.createMemberMcpSession({role:"chief_of_staff",requestContext:{},discoverScope:async()=>({...scope,allowed:authorized})});
  assert.equal((await session.listTools()).tools.length,6);
- assert(!(await session.callTool({name:"campaign_add_grant",arguments:requestInput})).isError);
+ const verified=await session.callTool({name:"campaign_add_grant",arguments:requestInput});
+ assert(!verified.isError);
+ assert.doesNotMatch(verified.content[0].text,/must not appear|owner_id|access_token/);
  wrong=true;assert((await session.callTool({name:"campaign_add_grant",arguments:requestInput})).isError);
  assert((await session.callTool({name:"campaign_outreach_opt_in",arguments:{campaign_id:id,request_id:request,channel:"email",enabled:true,expected_revision:0}})).isError);
  assert.equal(calls,2);

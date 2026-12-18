@@ -309,7 +309,7 @@ export default function AgentsTeam() {
         <AgentConsultationTrail consultations={agentReply.consultations}/>
         <AgentDispatchCard dispatch={agentReply.dispatch}/>
         <GoalKnowledgeCard goalKnowledge={agentReply.goal_knowledge}/>
-        <AgentActionReceiptCard action={agentReply.action}/>
+        <AgentActionReceiptCard action={agentReply.action} mcp={agentReply.mcp}/>
         <p className="ifund-agents-reply-body text-sm">{agentReply.answer}</p>
         <button type="button" onClick={reviewAnswerInCampaign} className="ifund-agents-action">Review this answer in a campaign editor</button>
         <p className="text-xs text-muted-foreground">Nothing here sends messages, moves money or publishes content without your go-ahead; saved drafts carry their receipt above.</p>

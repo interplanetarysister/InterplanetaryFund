@@ -167,7 +167,7 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
         ...previous,
         [requestAgent]:[...(previous[requestAgent] || []),{
           id:crypto.randomUUID(),kind:"answer",agent:result.agent,
-          text:result.answer,consultations:result.consultations,dispatch:result.dispatch,goalKnowledge:result.goal_knowledge,action:result.action,analysis:result.analysis
+          text:result.answer,consultations:result.consultations,dispatch:result.dispatch,goalKnowledge:result.goal_knowledge,action:result.action,mcp:result.mcp,analysis:result.analysis
         }]
       }));
     } catch (cause) {
@@ -247,7 +247,7 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
         {message.kind==="answer"&&<AgentConsultationTrail consultations={message.consultations}/>}
         {message.kind==="answer"&&<AgentDispatchCard dispatch={message.dispatch}/>}
         {message.kind==="answer"&&<GoalKnowledgeCard goalKnowledge={message.goalKnowledge}/>}
-        {message.kind==="answer"&&<AgentActionReceiptCard action={message.action}/>}
+        {message.kind==="answer"&&<AgentActionReceiptCard action={message.action} mcp={message.mcp}/>}
       </article>)}
       {busy&&<article role="status" aria-label="NEXUS is working" className="mr-auto flex max-w-[95%] items-center gap-2 rounded-xl border border-cyan-500/40 bg-card p-3 text-sm">
         <AgentIdentityIcon identity="nexus" size={28}/>
