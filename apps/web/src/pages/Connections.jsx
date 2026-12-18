@@ -142,7 +142,7 @@ export default function Connections() {
         </div>
         <label className="relative block max-w-lg">
           <Search size={17} className="pointer-events-none absolute left-3 top-3 text-muted-foreground" />
-          <input type="search" aria-label="Search platforms" className={INPUT + " pl-10"} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find a platform…" />
+          <input type="search" inputMode="search" autoComplete="off" aria-label="Search platforms" className={INPUT + " pl-10"} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find a platform…" />
         </label>
         {/* Compact tiles (owner 2026-12-17): 3 across on phones, container-sized
           auto-fill from sm; cards size to content, never row-stretched. */}

@@ -99,7 +99,7 @@ function VerifiedLabel({ row, link }) {
   if (row?.status === "connected" && row.verified_at)
     return (
       <span className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
-        <CheckCircle2 size={15} /> Securely connected
+        <CheckCircle2 size={15} aria-hidden="true" /> Securely connected
       </span>
     );
   if (row && row.status !== "disconnected") return <span className="text-sm text-amber-700 dark:text-amber-300">Finish connecting</span>;
@@ -155,6 +155,7 @@ export default function ConnectionDetailPanel({ workspace }) {
     removeLink,
     saveChoice,
   } = workspace;
+  const disconnectConfirmId = useId();
   const sharingChoices = selected && AUTO_POST_PLATFORMS.has(selected.id)
     ? [...SHARING_CHOICES.slice(0, 3), AUTO_POST_CHOICE, SHARING_CHOICES[3]]
     : SHARING_CHOICES;
@@ -193,17 +194,17 @@ export default function ConnectionDetailPanel({ workspace }) {
       </div>
       <div className="flex flex-wrap gap-3">
         {canStart && <button type="button" className={PRIMARY} disabled={Boolean(busy)||loading} onClick={()=>requestConnect()}>
-          <ShieldCheck size={17} />
+          <ShieldCheck size={17} aria-hidden="true" />
           {busy === "start" ? "Opening sign-in…" : consentOpen ? (consentChecked ? "Continue to " + selected.name + " sign-in" : "Review the request below") : isLinked ? "Reconnect securely" : "Connect securely"}
         </button>}
         {selected.site && (
           <a href={selected.site} target="_blank" rel="noopener noreferrer" className={BUTTON}>
-            Open {selected.name} <ChevronRight size={16} />
+            Open {selected.name} <ChevronRight size={16} aria-hidden="true" />
           </a>
         )}
         {isLinked && (
           <button type="button" className={BUTTON} disabled={Boolean(busy)} onClick={() => manage("refresh")}>
-            <RefreshCw size={16} />
+            <RefreshCw size={16} aria-hidden="true" />
             {busy === "refresh" ? "Checking…" : "Check connection"}
           </button>
         )}
@@ -230,7 +231,7 @@ export default function ConnectionDetailPanel({ workspace }) {
           </label>
           <div className="flex flex-wrap gap-3">
             <button type="button" className={PRIMARY} disabled={!consentChecked || Boolean(busy) || loading} onClick={() => manage("start")}>
-              <ShieldCheck size={17} />Continue to {selected.name} sign-in
+              <ShieldCheck size={17} aria-hidden="true" />Continue to {selected.name} sign-in
             </button>
             <button
               type="button"
@@ -258,19 +259,19 @@ export default function ConnectionDetailPanel({ workspace }) {
       {account && (
         <div className="space-y-3 rounded-xl border border-border p-4">
           {confirmDisconnect ? (
-            <>
+            <div id={disconnectConfirmId} className="space-y-3">
               <p className="text-sm">Disconnect {selected.name} from IFund? Your existing posts on {selected.name} will remain there.</p>
               <div className="flex flex-wrap gap-3">
                 <button type="button" onClick={() => manage("disconnect")} disabled={Boolean(busy)} className={BUTTON + " text-destructive"}>
-                  <Unplug size={16} /> {busy === "disconnect" ? "Disconnecting…" : "Confirm disconnect"}
+                  <Unplug size={16} aria-hidden="true" /> {busy === "disconnect" ? "Disconnecting…" : "Confirm disconnect"}
                 </button>
                 <button type="button" className={BUTTON} onClick={() => setConfirmDisconnect(false)}>
                   Keep connected
                 </button>
               </div>
-            </>
+            </div>
           ) : (
-            <button type="button" className={BUTTON} onClick={() => setConfirmDisconnect(true)}>
+            <button type="button" className={BUTTON} aria-expanded={confirmDisconnect} aria-controls={disconnectConfirmId} onClick={() => setConfirmDisconnect(true)}>
               Disconnect {selected.name}
             </button>
           )}
@@ -286,14 +287,13 @@ export default function ConnectionDetailPanel({ workspace }) {
           <label className="block space-y-1 text-sm font-medium">
             Public page address
             <input
-              type="url" autoComplete="off" autoCapitalize="off" spellCheck={false}
+              type="url" autoComplete="url" autoCapitalize="off" spellCheck={false} inputMode="url"
               required
               value={linkInput}
               maxLength={1500}
               placeholder={selected.site || "https://example.com/my-page"}
               onChange={(event) => setLinkInput(event.target.value)}
               className={INPUT}
-              autoComplete="url"
             />
           </label>
           <label className="block space-y-1 text-sm font-medium">
@@ -314,7 +314,7 @@ export default function ConnectionDetailPanel({ workspace }) {
           <div className="flex flex-wrap items-center gap-3">
             {user ? (
               <button disabled={Boolean(busy) || loading} className={PRIMARY} type="submit">
-                <Link2 size={16} />
+                <Link2 size={16} aria-hidden="true" />
                 {busy === "save-link" ? "Saving…" : saved ? "Update saved link" : "Save public link"}
               </button>
             ) : (
@@ -360,7 +360,7 @@ export default function ConnectionDetailPanel({ workspace }) {
       {selected.kind === "crowdfunding" && (
         <div className="flex flex-wrap gap-3">
           <Link to="/campaigns" className={BUTTON}>
-            <UsersRound size={16} /> Manage IFund campaigns
+            <UsersRound size={16} aria-hidden="true" /> Manage IFund campaigns
           </Link>
           <Link to="/discover" className={BUTTON}>
             Explore campaigns

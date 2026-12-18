@@ -26,7 +26,7 @@ export default function MobileStoreAtlas() {
       <h1 className="text-3xl font-bold">Explore by location</h1>
       <p className="text-sm leading-6 text-slate-300">Find published campaigns that have opted into displaying a general public location. Exact personal or private addresses are not shown.</p>
       <label htmlFor="mobile-place-search" className="block text-sm font-semibold">Search places or causes</label>
-      <input id="mobile-place-search" type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="City, state or campaign" className="min-h-12 w-full rounded-xl border border-emerald-300/30 bg-white/10 px-4 text-sm text-white placeholder:text-slate-400"/>
+      <input id="mobile-place-search" type="search" inputMode="search" autoComplete="off" value={query} onChange={e=>setQuery(e.target.value)} placeholder="City, state or campaign" className="min-h-12 w-full rounded-xl border border-emerald-300/30 bg-white/10 px-4 text-sm text-white placeholder:text-slate-400"/>
     </header>
     {phase==="loading"&&<p role="status">Loading opted-in locations…</p>}
     {phase==="error"&&<div className="space-y-3 rounded-xl border border-amber-300/30 p-5" role="alert"><p>{error}</p><button type="button" onClick={()=>setRefresh(x=>x+1)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-4"><RefreshCw aria-hidden="true" className="h-4 w-4"/> Retry</button></div>}

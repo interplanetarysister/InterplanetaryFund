@@ -172,13 +172,13 @@ export default function CampaignDetail() {
           </div>
           {displayed.story && (
             <div id="campaign-story" tabIndex={-1} className="scroll-mt-24 bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm">
-              <h3 className={`font-display text-xl mb-3 ${cardAccent}`}>1. The story</h3>
+              <h2 className={`font-display text-xl mb-3 ${cardAccent}`}>1. The story</h2>
               <p dir={textDirection} className="text-stone-600 leading-relaxed whitespace-pre-wrap">{displayed.story}</p>
             </div>
           )}
           {detailCallout && !detailCallout.empty && (
             <div className="bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm">
-              <h3 className={`font-display text-xl mb-3 ${cardAccent}`}>{detailCallout.heading}</h3>
+              <h2 className={`font-display text-xl mb-3 ${cardAccent}`}>{detailCallout.heading}</h2>
               {detailCallout.layout === "paragraph" ? (
                 <p className="text-sm leading-relaxed text-stone-600">
                   {detailCallout.lines.map((line) => (line.list ? line.value.join(", ") : line.value)).join(" · ")}
@@ -196,7 +196,7 @@ export default function CampaignDetail() {
             </div>
           )}
           <section id="campaign-updates" tabIndex={-1} className="scroll-mt-24 bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm" aria-label="Campaign updates">
-            <h3 className={`font-display text-xl mb-3 ${cardAccent}`}>2. Updates</h3>
+            <h2 className={`font-display text-xl mb-3 ${cardAccent}`}>2. Updates</h2>
             {Array.isArray(campaign.updates) && campaign.updates.length > 0 ? (
               <ol className="space-y-4">{campaign.updates.map((u, i) => (
                 <li key={u.id || i} className="rounded-xl border border-stone-200/70 p-4">
@@ -207,7 +207,7 @@ export default function CampaignDetail() {
             ) : <p className="text-sm text-stone-600">No updates yet — follow this campaign to hear when the creator posts one.</p>}
           </section>
           <section id="campaign-images" tabIndex={-1} className="scroll-mt-24 bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm" aria-label="Campaign images">
-            <h3 className={`font-display text-xl mb-3 ${cardAccent}`}>3. Images</h3>
+            <h2 className={`font-display text-xl mb-3 ${cardAccent}`}>3. Images</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {[campaign.cover_image_url, ...(Array.isArray(campaign.gallery_images) ? campaign.gallery_images : []), ...(Array.isArray(campaign.images) ? campaign.images : [])].filter(Boolean).map((src, i) => (
                 isVideo(src)
@@ -264,6 +264,7 @@ export default function CampaignDetail() {
       <button
         onClick={campaignCanDonate ? () => setDonationOpen(true) : scrollToFunding}
         className="lg:hidden fixed right-4 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-40 h-14 px-6 rounded-full bg-gradient-to-r from-cyan-700 to-blue-700 text-white font-semibold shadow-lg shadow-blue-500/30 flex items-center gap-2 active:scale-95 transition-transform"
+        aria-haspopup={campaignCanDonate ? "dialog" : undefined}
         aria-label={campaignCanDonate ? "Donate to this campaign" : "Donations are unavailable. Show funding details"}
       >
         <span className="flex items-center gap-2"><Heart className="w-5 h-5" /> {campaignCanDonate ? "Donate Now" : "Funding details"}</span>

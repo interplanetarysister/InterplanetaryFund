@@ -37,7 +37,7 @@ export default function StudioPublishedPage() {
             {block.type === "image" && block.imageUrl && <img src={block.imageUrl} alt={block.heading || ""} loading="lazy" />}
             {block.heading && <h2>{block.heading}</h2>}
             {block.body && <p>{block.body}</p>}
-            {block.type === "button" && block.url && <a className="studio-preview-button" href={block.url} target={/^https?:/i.test(block.url) ? "_blank" : undefined} rel="noopener noreferrer">{block.label || "Learn more"}</a>}
+            {block.type === "button" && block.url && <a className="studio-preview-button" aria-label={(block.label || "Learn more") === "Learn more" ? "Learn more" + (block.heading ? ": " + block.heading : page.title ? " about " + page.title : "") : undefined} href={block.url} target={/^https?:/i.test(block.url) ? "_blank" : undefined} rel="noopener noreferrer">{block.label || "Learn more"}</a>}
           </section>
         ))}
       </article>

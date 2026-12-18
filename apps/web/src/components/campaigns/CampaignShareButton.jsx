@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Share2, Copy, Check, Mail, Code2 } from "lucide-react";
 import {
@@ -16,6 +16,12 @@ export default function CampaignShareButton({ campaign, ownerView = false }) {
   const [embedCopied, setEmbedCopied] = useState(false);
   const [notice, setNotice] = useState("");
   const alive = useRef(true);
+  // Per-instance ids: MyCampaigns renders one share kit per active
+  // campaign, so literal panel/embed ids would duplicate in the list.
+  const uid = useId();
+  const panelId = `campaign-share-panel-${uid}`;
+  const embedHeadingId = `campaign-embed-heading-${uid}`;
+  const embedCodeId = `campaign-embed-code-${uid}`;
 
   useEffect(() => {
     alive.current = true;
@@ -84,7 +90,7 @@ export default function CampaignShareButton({ campaign, ownerView = false }) {
         type="button"
         onClick={() => { setOpen((value) => !value); setNotice(""); }}
         aria-expanded={open}
-        aria-controls="campaign-share-panel"
+        aria-controls={panelId}
         className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-stone-200 px-4 py-3 font-semibold text-stone-800 hover:border-primary/40"
       >
         <Share2 aria-hidden="true" className="h-4 w-4" />
@@ -92,7 +98,7 @@ export default function CampaignShareButton({ campaign, ownerView = false }) {
       </button>
 
       {open && (
-        <div id="campaign-share-panel" className="mt-3 space-y-3">
+        <div id={panelId} className="mt-3 space-y-3">
           <p className="text-xs text-stone-500">
             {ownerView
               ? "Share this published campaign now, or manage your connected accounts to prepare updates. Opening a share option does not publish a post."
@@ -136,13 +142,13 @@ export default function CampaignShareButton({ campaign, ownerView = false }) {
             </li>
           </ul>
           <p className="break-all rounded-xl bg-stone-50 px-3 py-2 text-xs text-stone-600">{url}</p>
-          <section aria-labelledby="campaign-embed-heading" className="space-y-2 border-t border-stone-200 pt-3">
-            <h3 id="campaign-embed-heading" className="text-sm font-semibold text-stone-800">Embed this campaign</h3>
+          <section aria-labelledby={embedHeadingId} className="space-y-2 border-t border-stone-200 pt-3">
+            <h3 id={embedHeadingId} className="text-sm font-semibold text-stone-800">Embed this campaign</h3>
             <p className="text-xs text-stone-500">
               Paste this code into your own website to show a live campaign card. It is a plain iframe with no script. It always links back to the public campaign page.
             </p>
-            <label htmlFor="campaign-embed-code" className="sr-only">Embed code</label>
-            <textarea id="campaign-embed-code" readOnly rows={3} value={embedSnippet} onFocus={(event) => event.target.select()} className="w-full resize-none rounded-xl border border-stone-200 bg-stone-50 p-3 font-mono text-xs text-stone-700" />
+            <label htmlFor={embedCodeId} className="sr-only">Embed code</label>
+            <textarea id={embedCodeId} readOnly rows={3} value={embedSnippet} onFocus={(event) => event.target.select()} className="w-full resize-none rounded-xl border border-stone-200 bg-stone-50 p-3 font-mono text-xs text-stone-700" />
             <button type="button" onClick={copyEmbed} className="inline-flex min-h-11 w-full items-center gap-2 rounded-xl border border-stone-200 px-4 py-2 text-sm font-medium">
               {embedCopied ? <Check aria-hidden="true" className="h-4 w-4" /> : <Code2 aria-hidden="true" className="h-4 w-4" />}
               {embedCopied ? "Embed code copied" : "Copy embed code"}

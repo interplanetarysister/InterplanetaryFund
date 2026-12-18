@@ -1010,9 +1010,9 @@ export default function MediaStudio() {
             <p className="text-sm text-slate-300">Your real file, real settings — no audience scores, no invented reach.</p>
 
             <div className="flex flex-wrap items-center gap-3">
-              <label className="ifund-interactive inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-yellow-400 px-4 font-semibold text-black">
+              <label className="ifund-interactive inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-yellow-400 px-4 font-semibold text-black has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cyan-500">
                 Upload video or image
-                <input type="file" accept="video/*,image/*" className="hidden"
+                <input type="file" accept="video/*,image/*" className="sr-only"
                   onChange={async (e) => {
                     const file = e.currentTarget.files?.[0] || null;
                     e.currentTarget.value = "";
@@ -1203,7 +1203,7 @@ export default function MediaStudio() {
                     </button>
                   )}
                   {selected.embed ? (
-                    <a href={selected.sourceUrl || selected.url} target="_blank" rel="noreferrer"
+                    <a href={selected.sourceUrl || selected.url} target="_blank" rel="noopener noreferrer"
                       className={`${button} inline-flex items-center text-slate-100`}>
                       Open on {selected.provider || "the video site"}
                     </a>
@@ -1371,7 +1371,7 @@ export default function MediaStudio() {
             description="Measured live. Tone check inside.">
             <div className="space-y-2">
               <h3 className="font-semibold">Sound check — measured live from your mix</h3>
-              <canvas ref={spectrumRef} width={640} height={120} className="w-full rounded-xl border border-border" aria-label="Live sound spectrum of the playing mix" />
+              <canvas ref={spectrumRef} width={640} height={120} className="w-full rounded-xl border border-border" role="img" aria-label="Live sound spectrum of the playing mix" />
               <p className="text-sm" role="status">
                 {playing ? `${mixCheck.level}: ${mixCheck.note}` : "Press Play mix to measure the sound. The spectrum and level come from the audio actually playing — not from a stored score."}
               </p>
@@ -1413,9 +1413,9 @@ export default function MediaStudio() {
             <p className="text-sm text-muted-foreground">
               Local items stay on this device. Deleting a local item does not delete a stored cover image or cloud file.
             </p>
-            <label className="ifund-interactive inline-flex min-h-11 cursor-pointer items-center rounded-xl border-2 border-input px-4 font-semibold">
+            <label className="ifund-interactive inline-flex min-h-11 cursor-pointer items-center rounded-xl border-2 border-input px-4 font-semibold has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cyan-500">
               Upload media
-              <input type="file" accept="video/*,image/*,audio/*" className="hidden"
+              <input type="file" accept="video/*,image/*,audio/*" className="sr-only"
                 onChange={async (e) => {
                   const file = e.currentTarget.files?.[0] || null;
                   e.currentTarget.value = "";
@@ -1456,7 +1456,7 @@ export default function MediaStudio() {
                         </button>
                       )}
                       {item.embed ? (
-                        <a href={item.sourceUrl || item.url} target="_blank" rel="noreferrer" className={`${button} inline-flex items-center`}>
+                        <a href={item.sourceUrl || item.url} target="_blank" rel="noopener noreferrer" className={`${button} inline-flex items-center`}>
                           Open on {item.provider || "the video site"}
                         </a>
                       ) : (

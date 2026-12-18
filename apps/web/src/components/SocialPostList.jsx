@@ -125,31 +125,31 @@ function SocialItem({ post, likes, onHidden, user, planetCount = 0, onPlanetCoun
       className="max-h-72 w-full rounded-xl object-contain" />}
     {externalUrl && <a href={externalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-primary underline">View original post</a>}
     <div className="flex flex-wrap items-center gap-4 border-t border-border pt-3 text-sm">
-      {likeId && <button type="button" disabled={!user || working} aria-pressed={liked} onClick={toggleLike} className="ifund-interactive inline-flex min-h-11 items-center gap-2 text-primary disabled:opacity-50"><Heart size={17} fill={liked ? "currentColor" : "none"} /> {plural(count, "Like")}</button>}
+      {likeId && <button type="button" disabled={!user || working} aria-pressed={liked} onClick={toggleLike} className="ifund-interactive inline-flex min-h-11 items-center gap-2 text-primary disabled:opacity-50"><Heart size={17} fill={liked ? "currentColor" : "none"} aria-hidden="true" /> {plural(count, "Like")}</button>}
       {id && <PlanetButton type="post" id={id} count={planetCount} onCount={onPlanetCount} />}
-      {discussionId && <button type="button" onClick={showReplies} className="ifund-interactive inline-flex min-h-11 items-center gap-2 text-primary"><MessageCircle size={17} /> Replies</button>}
-      <button type="button" className="ifund-interactive inline-flex min-h-11 items-center gap-2 text-primary" onClick={() => sharePost(post)}><Share2 size={17} /> Share</button>
+      {discussionId && <button type="button" aria-expanded={replyOpen} aria-controls={descriptionId+"-replies"} onClick={showReplies} className="ifund-interactive inline-flex min-h-11 items-center gap-2 text-primary"><MessageCircle size={17} aria-hidden="true" /> Replies</button>}
+      <button type="button" className="ifund-interactive inline-flex min-h-11 items-center gap-2 text-primary" onClick={() => sharePost(post)}><Share2 size={17} aria-hidden="true" /> Share</button>
       {post.profile_id && <Link className="inline-flex min-h-11 items-center text-primary underline" to={`/u/${post.profile_id}`}>View member</Link>}
       {id && user && post.profile_id === user.id && <PlanetFeatureButton type="post" id={id} />}
-      {(id || post.id?.startsWith("archive-")) && user && <button type="button" onClick={() => setReportOpen(v => !v)} className="ml-auto inline-flex min-h-11 items-center gap-1 text-muted-foreground"><Flag size={16} /> Report</button>}
+      {(id || post.id?.startsWith("archive-")) && user && <button type="button" aria-expanded={reportOpen} aria-controls={descriptionId+"-report"} onClick={() => setReportOpen(v => !v)} className="ml-auto inline-flex min-h-11 items-center gap-1 text-muted-foreground"><Flag size={16} aria-hidden="true" /> Report</button>}
     </div>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    {reportOpen && <form onSubmit={submitReport} className="space-y-2 rounded-xl border border-border p-3">
+    {reportOpen && <form id={descriptionId+"-report"} onSubmit={submitReport} className="space-y-2 rounded-xl border border-border p-3">
       <label htmlFor={`report-${post.id}`} className="block text-sm font-medium">Why are you reporting this post?</label>
       <textarea id={`report-${post.id}`} required minLength={15} maxLength={1500} rows={3} value={reason} onChange={e => setReason(e.target.value)}
         className="w-full rounded-lg border border-input bg-background p-3" />
       <p className="text-xs text-muted-foreground">Reports temporarily hide the post pending an administrator review. Misuse may be restricted.</p>
-      <div className="flex gap-2"><button disabled={working || reason.trim().length < 15} className="rounded-lg bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50">Submit report</button>
+      <div className="flex gap-2"><button type="submit" disabled={working || reason.trim().length < 15} className="rounded-lg bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50">Submit report</button>
         <button type="button" onClick={() => setReportOpen(false)} className="rounded-lg border px-4 py-2">Cancel</button></div>
     </form>}
-    {replyOpen && <div className="space-y-3 rounded-xl border border-border p-3">
+    {replyOpen && <div id={descriptionId+"-replies"} className="space-y-3 rounded-xl border border-border p-3">
       <h3 className="font-semibold">Public discussion</h3>
       {replies.map(item => <div key={item.id} className="flex flex-wrap items-center gap-3"><p className="min-w-0 flex-1 break-words text-sm"><strong>{item.display_name || "IFund member"}:</strong> {item.body}</p><PlanetButton type="thread" id={item.id} /></div>)}
       {!replies.length && <p className="text-sm text-muted-foreground">No replies yet.</p>}
       {user ? <form onSubmit={sendReply} className="flex flex-wrap gap-2">
         <input aria-label="Public reply" maxLength={1000} required value={reply} onChange={e => setReply(e.target.value)}
           className="min-h-11 min-w-0 flex-1 rounded-lg border border-input bg-background px-3" placeholder="Join the discussion…" />
-        <button disabled={working || !reply.trim()} className="rounded-lg bg-primary px-4 text-primary-foreground disabled:opacity-50">Reply</button>
+        <button type="submit" disabled={working || !reply.trim()} className="rounded-lg bg-primary px-4 text-primary-foreground disabled:opacity-50">Reply</button>
       </form> : <Link className="text-primary underline" to="/login?returnTo=%2Fsocial">Sign in to reply</Link>}
     </div>}
   </article>;

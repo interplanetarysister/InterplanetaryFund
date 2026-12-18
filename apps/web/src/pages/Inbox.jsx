@@ -40,6 +40,13 @@ export default function Inbox() {
   const [memberMailError, setMemberMailError] = useState("");
   const [compose, setCompose] = useState({ to: "", subject: "", body: "", inReplyTo: null });
   const [composeBusy, setComposeBusy] = useState(false);
+  // Only the server's combined compose validation blames fields; split
+  // it by the same ranges ifund_member_mail_compose checks. Every other
+  // member-mail failure (read toggle, cancel, generic) stays section-level.
+  const composeValidationError = memberMailError === "Check the recipient, subject, message, and retry key";
+  const recipientInvalid = composeValidationError && (!/^[a-z0-9][a-z0-9._%+-]*@[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/.test(compose.to.trim().toLowerCase()) || compose.to.trim().length > 254);
+  const subjectInvalid = composeValidationError && compose.subject.trim().length > 240;
+  const bodyInvalid = composeValidationError && (compose.body.trim().length < 1 || compose.body.length > 12000);
   const [composeNotice, setComposeNotice] = useState("");
 
   const loadMemberMailbox = useCallback(async () => {
@@ -226,7 +233,7 @@ export default function Inbox() {
           </article>
         ))}
       </section>}
-      <section aria-label="Your IFund mailbox" className="space-y-3 rounded-2xl border border-cyan-700/30 bg-card p-4">
+      <section aria-label="Your IFund mailbox" aria-describedby={memberMailError && !recipientInvalid && !subjectInvalid && !bodyInvalid ? "member-mail-error" : undefined} className="space-y-3 rounded-2xl border border-cyan-700/30 bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-semibold">Your @interplanetaryfund.com mailbox</h2>
@@ -235,7 +242,7 @@ export default function Inbox() {
           <button type="button" className="min-h-11 rounded-xl border border-border px-3 text-sm"
             onClick={loadMemberMailbox} disabled={memberMailStatus === "loading"}>Refresh mailbox</button>
         </div>
-        {memberMailError && <p role="alert" className="text-sm text-red-700">{memberMailError}</p>}
+        {memberMailError && <p id="member-mail-error" role="alert" className="text-sm text-red-700">{memberMailError}</p>}
         {composeNotice && <p role="status" className="text-sm text-emerald-700">{composeNotice}</p>}
         {memberMailStatus === "loading" && <p role="status" className="text-sm text-muted-foreground">Checking your mailbox…</p>}
         {memberMailStatus === "unavailable" && <p className="text-sm text-muted-foreground">Mailbox status could not be verified right now.</p>}
@@ -273,13 +280,13 @@ export default function Inbox() {
           </div>}
           <form onSubmit={submitCompose} className="space-y-2" aria-label="Compose mail">
             <h3 className="text-sm font-semibold">{compose.inReplyTo ? "Reply" : "Compose"}</h3>
-            <input required type="email" autoComplete="off" value={compose.to} aria-label="Recipient"
+            <input required type="email" autoComplete="off" inputMode="email" value={compose.to} aria-label="Recipient" aria-invalid={recipientInvalid || undefined} aria-errormessage={recipientInvalid ? "member-mail-error" : undefined} aria-describedby={recipientInvalid ? "member-mail-error" : undefined}
               onChange={e => setCompose(c => ({ ...c, to: e.target.value }))}
               placeholder="Recipient email" className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" />
-            <input value={compose.subject} aria-label="Subject" maxLength={240}
+            <input value={compose.subject} aria-label="Subject" maxLength={240} aria-invalid={subjectInvalid || undefined} aria-errormessage={subjectInvalid ? "member-mail-error" : undefined} aria-describedby={subjectInvalid ? "member-mail-error" : undefined}
               onChange={e => setCompose(c => ({ ...c, subject: e.target.value }))}
               placeholder="Subject" className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" />
-            <textarea required value={compose.body} aria-label="Message" maxLength={12000} rows={5}
+            <textarea required value={compose.body} aria-label="Message" maxLength={12000} rows={5} aria-invalid={bodyInvalid || undefined} aria-errormessage={bodyInvalid ? "member-mail-error" : undefined} aria-describedby={bodyInvalid ? "member-mail-error" : undefined}
               onChange={e => setCompose(c => ({ ...c, body: e.target.value }))}
               placeholder="Write your message…" className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" />
             <button type="submit" disabled={composeBusy}

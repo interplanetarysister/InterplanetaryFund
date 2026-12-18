@@ -34,7 +34,7 @@ export default function ExternalFundingHub() {
       <form onSubmit={add} className="space-y-3">
         <label htmlFor="external-link" className="font-semibold">Paste your fundraiser link</label>
         <div className="flex flex-col gap-3 sm:flex-row">
-          <input id="external-link" type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} required value={link} onChange={e=>setLink(e.target.value)} placeholder="https://…" className="min-h-12 min-w-0 flex-1 rounded-xl border border-input bg-background px-4" />
+          <input id="external-link" type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} inputMode="url" required value={link} onChange={e=>setLink(e.target.value)} placeholder="https://…" className="min-h-12 min-w-0 flex-1 rounded-xl border border-input bg-background px-4" />
           <button disabled={busy||!link.trim()} type="submit" className="min-h-12 rounded-xl bg-primary px-6 font-semibold text-primary-foreground disabled:opacity-50">Add to IFund</button>
         </div>
         {hub.groups.length>0&&<details className="text-sm text-muted-foreground">

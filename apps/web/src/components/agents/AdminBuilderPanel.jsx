@@ -170,6 +170,7 @@ export default function AdminBuilderPanel() {
       </li>)}
     </ol>
     <div ref={scrollRef} onScroll={onScroll} tabIndex={0}
+      role="region"
       aria-label="Builder conversation"
       className="mt-4 max-h-80 space-y-3 overflow-y-auto rounded-lg border border-border bg-background p-3">
       {messages.map((m) => <div key={m.id}

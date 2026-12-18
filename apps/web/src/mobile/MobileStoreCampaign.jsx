@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Share2, Flag, EyeOff, Bookmark } from "lucide-react";
 import { getCampaignDetail } from "@/api/publicData";
@@ -26,6 +26,7 @@ export default function MobileStoreCampaign() {
   const [campaign,setCampaign]=useState(null),[phase,setPhase]=useState("loading"),[error,setError]=useState("");
   const [notice,setNotice]=useState(""),[reporting,setReporting]=useState(false),[reason,setReason]=useState("");
   const [reportBusy,setReportBusy]=useState(false);
+  const reportPanelId=useId();
   useEffect(()=>{
     if(!UUID.test(id||"")){setPhase("missing");return;}
     let live=true;setPhase("loading");setError("");
@@ -151,12 +152,12 @@ export default function MobileStoreCampaign() {
     <div className="flex flex-wrap gap-3">
       <button type="button" onClick={share} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-emerald-200 px-5 text-sm font-bold text-slate-950"><Share2 aria-hidden="true" className="h-5 w-5"/> Share campaign</button>
       <button type="button" onClick={bookmark} aria-pressed={saved} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-emerald-300/40 px-4 text-sm"><Bookmark aria-hidden="true" className="h-4 w-4"/>{saved?"Saved":"Save campaign"}</button>
-      <button type="button" onClick={()=>setReporting(x=>!x)} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/30 px-4 text-sm"><Flag aria-hidden="true" className="h-4 w-4"/> Report content</button>
+      <button type="button" aria-expanded={reporting} aria-controls={reportPanelId} onClick={()=>setReporting(x=>!x)} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/30 px-4 text-sm"><Flag aria-hidden="true" className="h-4 w-4"/> Report content</button>
       <button type="button" onClick={block} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/30 px-4 text-sm"><EyeOff aria-hidden="true" className="h-4 w-4"/> Hide campaign</button>
       {user?.id&&organizerId&&organizerId!==user.id&&<button type="button" onClick={blockAuthor} disabled={blockBusy} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-rose-300/40 px-4 text-sm"><EyeOff aria-hidden="true" className="h-4 w-4"/> {blockBusy?"Blocking…":"Block organizer"}</button>}
     </div>
     {notice&&<p role="status" aria-live="polite" className="rounded-xl border border-emerald-300/30 p-4 text-sm">{notice}</p>}
-    {reporting&&<form onSubmit={report} className="space-y-3 rounded-2xl border border-amber-300/30 p-5">
+    {reporting&&<form id={reportPanelId} onSubmit={report} className="space-y-3 rounded-2xl border border-amber-300/30 p-5">
       <h2 className="text-lg font-bold">Report this campaign</h2>
       <p className="text-sm text-slate-300">IFund reviews reports concerning misleading, abusive, unsafe or infringing content. You must be signed in to file a tracked report.</p>
       <label className="block text-sm font-semibold" htmlFor="report-details">What is the concern?</label>

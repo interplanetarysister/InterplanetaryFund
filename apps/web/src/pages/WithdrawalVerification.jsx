@@ -377,7 +377,7 @@ function WithdrawalMfaGate({ authUser }) {
           value={code} disabled={busy} onChange={e=>setCode(e.target.value.replace(/\D/g,"").slice(0,6))}
           className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-4"/>
       </label>
-      <button disabled={busy || code.length !== 6} className="min-h-12 rounded-xl bg-cyan-700 px-5 py-3 font-semibold text-white disabled:opacity-50">
+      <button type="submit" disabled={busy || code.length !== 6} className="min-h-12 rounded-xl bg-cyan-700 px-5 py-3 font-semibold text-white disabled:opacity-50">
         {busy ? "Verifying…" : "Verify second factor"}
       </button>
     </form>}

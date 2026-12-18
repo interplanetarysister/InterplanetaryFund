@@ -81,7 +81,10 @@ test("URL inputs guard against mobile autocorrect", () => {
   for (const file of files) {
     const code = src(file);
     const urlInputs = code.match(/type="url"/g)?.length ?? 0;
-    const guarded = code.match(/autoComplete="off" autoCapitalize="off" spellCheck=\{false\}/g)?.length ?? 0;
+    // Chunk 10: ConnectionDetailPanel's own-page-link field declares
+    // autoComplete="url" (once; it was a duplicate prop) — the exact
+    // autoComplete per file is pinned in a11y-chunk10.test.mjs.
+    const guarded = code.match(/autoComplete="(?:off|url)" autoCapitalize="off" spellCheck=\{false\}/g)?.length ?? 0;
     assert.equal(guarded, urlInputs, `${file}: every type=url input needs the autocorrect guard`);
   }
 });

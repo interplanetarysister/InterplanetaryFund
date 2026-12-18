@@ -116,7 +116,7 @@ export default function CampaignEmailAddon(){
  const basic=status?.paid_tier==="basic";
  const included=status?.email_included===true||status?.paid_tier==="unlimited";
  const saved=status?.opted_in===true;
- return <section aria-label="Campaign email add-on" className="relative overflow-hidden rounded-2xl border border-cyan-500/30 bg-card p-5 sm:p-7">
+ return <section aria-label="Campaign email add-on" aria-describedby={error?"campaign-email-addon-error":undefined} className="relative overflow-hidden rounded-2xl border border-cyan-500/30 bg-card p-5 sm:p-7">
    <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 size-64 rounded-full border border-cyan-400/20 shadow-[0_0_0_35px_rgba(53,213,219,0.04),0_0_0_70px_rgba(131,98,225,0.04)]"/>
    <div className="relative space-y-4">
      <div className="flex flex-wrap items-start justify-between gap-3">
@@ -158,7 +158,7 @@ export default function CampaignEmailAddon(){
            <button type="submit" disabled={busy||(optIn&&handle.trim().length<3)||
              (saved===optIn&&(!optIn||handle===status.requested_handle))}
              className="min-h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
-             {busy?<span className="inline-flex items-center gap-2"><Loader2 className="size-4 animate-spin"/>Verifying…</span>
+             {busy?<span className="inline-flex items-center gap-2"><Loader2 className="size-4 animate-spin" aria-hidden="true"/>Verifying…</span>
                :optIn?"Save email add-on selection":"Turn off email add-on"}
            </button>
            {saved&&status.requested_address&&<span className="break-all text-sm font-medium">{status.requested_address}</span>}
@@ -184,10 +184,10 @@ export default function CampaignEmailAddon(){
              :<p role="status" className="mt-2 text-amber-600">The separate recurring PayPal checkout is not yet available. Your address is reserved only; selecting this add-on does not charge you or enable mail delivery.</p>}
          <p className="mt-2 text-xs text-muted-foreground">No one-time payment link or approval redirect counts as a recurring add-on payment.</p>
        </div>}
-       {saved&&eligible&&<form onSubmit={connectCampaign} className="space-y-3 rounded-xl border border-cyan-500/25 bg-background/70 p-4">
+       {saved&&eligible&&<form onSubmit={connectCampaign} aria-describedby={campaignError?"campaign-email-campaign-error":undefined} className="space-y-3 rounded-xl border border-cyan-500/25 bg-background/70 p-4">
          <div><h3 className="font-semibold">Connect your address to a campaign</h3>
            <p className="mt-1 text-xs text-muted-foreground">Choose one of your own campaigns. This labels future incoming messages in your private IFund Inbox. Linking does not activate delivery or publish anything.</p></div>
-         {campaignError&&<p role="alert" className="text-sm text-destructive">{campaignError}</p>}
+         {campaignError&&<p id="campaign-email-campaign-error" role="alert" className="text-sm text-destructive">{campaignError}</p>}
          <label htmlFor="ifund-email-campaign" className="block text-sm font-semibold">Campaign</label>
          <select id="ifund-email-campaign" value={linkedCampaign} onChange={e=>{setLinkedCampaign(e.target.value);setNotice("");}}
            disabled={busy||linkBusy||!!campaignError}
@@ -211,7 +211,7 @@ export default function CampaignEmailAddon(){
        </div>}
      </>}
      {notice&&<p role="status" className="rounded-xl border border-cyan-500/40 bg-cyan-500/5 p-3 text-sm">{notice}</p>}
-     {error&&<p role="alert" className="rounded-xl border border-red-500/40 p-3 text-sm text-red-600">{error}</p>}
+     {error&&<p id="campaign-email-addon-error" role="alert" className="rounded-xl border border-red-500/40 p-3 text-sm text-red-600">{error}</p>}
      <p className="flex items-start gap-2 text-xs text-muted-foreground"><ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0"/>This option cannot activate a mailbox, send email, publish to connected accounts or charge PayPal until separate provider-backed billing and receiver provisioning succeed.</p>
    </div>
  </section>;

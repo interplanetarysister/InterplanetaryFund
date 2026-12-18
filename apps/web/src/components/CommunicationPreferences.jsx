@@ -112,7 +112,7 @@ export default function CommunicationPreferences() {
             />
             Allow email campaign updates when email delivery is available
           </label>
-          <button
+          <button type="submit"
             disabled={busy}
             className="min-h-11 rounded-lg border px-4 py-2"
           >

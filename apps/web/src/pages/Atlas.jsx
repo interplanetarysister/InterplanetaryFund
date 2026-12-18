@@ -163,7 +163,7 @@ export default function Atlas() {
         <label className="relative block w-full max-w-sm text-sm">
           <span className="sr-only">Filter campaigns by title, cause or location</span>
           <Search className="absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" aria-hidden="true"/>
-          <input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search titles, causes or cities…" className="min-h-11 w-full rounded-xl border border-input bg-background py-2 pl-10 pr-3"/>
+          <input type="search" value={query} inputMode="search" autoComplete="off" onChange={e=>setQuery(e.target.value)} placeholder="Search titles, causes or cities…" className="min-h-11 w-full rounded-xl border border-input bg-background py-2 pl-10 pr-3"/>
         </label>
       </div>
       <div role="group" aria-label="Select Atlas map view" className="flex flex-wrap gap-2">
