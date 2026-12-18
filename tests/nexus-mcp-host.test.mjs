@@ -69,3 +69,29 @@ test("private Nexus grant reads are owner scoped and outreach mutation needs sep
  const blocked=await runNexusCampaignPrivateAction({...f,input:{...f.input,question:'campaign manager campaign_outreach_opt_in {"enabled":true}'}});
  assert.equal(blocked.actions_performed,false);assert.equal(blocked.mcp.status,"not_authorized");
 });
+
+
+test("Nexus Story call requires an exact native save proof before D1 marks completion verified", async () => {
+  for (const proof of [undefined, true]) {
+    const f = fixture();
+    let executed = 0;
+    const d1 = [];
+    f.env.IFUND_AGENT_OPERATIONS_D1_ENABLED = "enabled";
+    f.env.IFUND_AGENT_OPERATIONS_D1_COST_STATUS = "verified_free";
+    f.env.IFUND_AGENT_OPERATIONS_DB = { prepare(query) {
+      return { bind(...args) { return { async run() {
+        d1.push([query.startsWith("INSERT") ? "start" : "finish", args[0]]);
+        return { success: true, meta: { changes: 1 } };
+      } }; } };
+    } };
+    const result = await runNexusMcpAction({...f, action:{kind:"write_story"}, execute:async () => {
+      executed++;
+      return {answer:"Saved.",actions_performed:true,action:{kind:"write_story",campaign_id:campaign,story_saved_verified:proof}};
+    }});
+    assert.equal(executed, 1);
+    assert.equal(result.actions_performed, proof === true);
+    assert.equal(result.mcp.status, proof ? "receipt_verified" : "not_confirmed");
+    assert.deepEqual(d1.map(x => x[0]), ["start", "finish"]);
+    assert.equal(d1[1][1], proof ? "write_verified" : "not_confirmed");
+  }
+});

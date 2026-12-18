@@ -45,7 +45,7 @@ function receiptVerified(result, action, campaignId) {
   if (action.kind === "save_message_draft")
     return r.campaign_id === campaignId && validId(r.message_id);
   if (action.kind === "write_story")
-    return r.campaign_id === campaignId && validId(campaignId);
+    return r.campaign_id === campaignId && validId(campaignId) && r.story_saved_verified === true;
   return r.published === false && validId(r.saved_record_id);
 }
 const unconfirmed = () => ({answer:"I could not verify completion of that request. Check your saved work or review queue before trying again; I have not confirmed a publication or send.",actions_performed:false});

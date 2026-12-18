@@ -18,6 +18,14 @@ const CATEGORIES = ["medical","emergency","education","community","animals",
 const CAMPAIGN_COLUMNS =
   "id,owner_id,title,summary,story,category,goal_amount,status,created_at,updated_at";
 
+// Verify the mutation response, not just the campaign selected before writing.
+export function verifiedCampaignStoryRow(rows, campaignId, ownerId, story) {
+  if (!Array.isArray(rows) || rows.length !== 1 || !campaignId || !ownerId || !story)
+    return null;
+  const row = rows[0];
+  return row?.id === campaignId && row.owner_id === ownerId && row.story === story ? row : null;
+}
+
 const clean = value => String(value || "").replace(/\s+/g, " ").trim();
 const lower = value => clean(value).toLocaleLowerCase("en-US");
 
@@ -933,15 +941,16 @@ export async function executeAgentAction({ api, env, action, campaignId, request
           campaign?.goal_amount, campaign?.title);
     if (campaign) {
       if (!await legalAcceptanceOk(api)) return notDone(LEGAL_ANSWER);
+      const storyToSave = text.slice(0, 15000);
       const updated = await api.rest("PATCH",
         `/rest/v1/ifund_campaigns?id=eq.${campaign.id}&owner_id=eq.${api.user.id}&select=${CAMPAIGN_COLUMNS}`,
-        { story: text.slice(0, 15000) });
-      const saved = Array.isArray(updated) ? updated[0] : null;
-      if (!saved || saved.owner_id !== api.user.id) throw Error("story_save_unverified");
+        { story: storyToSave });
+      const saved = verifiedCampaignStoryRow(updated, campaign.id, api.user.id, storyToSave);
+      if (!saved) throw Error("story_save_unverified");
       const link = campaignLink(campaign.id, saved.status || campaign.status);
       return { answer: `Done — I wrote this story and saved it to "${clean(campaign.title)}" (${link.campaign_url}):\n\n${text}`,
         actions_performed: true,
-        action: { kind: action.kind, campaign_id: campaign.id, ...link } };
+        action: { kind: action.kind, campaign_id: campaign.id, story_saved_verified: true, ...link } };
     }
     return { answer: text, actions_performed: false, action: { kind: action.kind } };
   }
