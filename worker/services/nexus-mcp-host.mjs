@@ -8,6 +8,7 @@ const role = "chief_of_staff";
 const revision = "nexus-member-mcp-v1";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const writeName = "manageAgentContentDraft";
+const receiptReadName = "getVerifiedIFundIntegrationContext";
 const draftKinds = new Set(["save_document_draft","save_budget_draft","save_media_brief",
   "save_application_draft","create_owner_task","save_message_draft","write_story","queue_external_publish"]);
 const readCommands = new Map([
@@ -16,7 +17,8 @@ const readCommands = new Map([
   ["preview campaign recommendations","campaign_recommendations"],
   ["preview campaign implementation plan","campaign_implementation_plan"],
   ["suggest campaign funding search queries","campaign_funding_search_queries"],
-  ["preview campaign promotion copy","campaign_promo_draft"]
+  ["preview campaign promotion copy","campaign_promo_draft"],
+  ["publishing status",receiptReadName], ["show my publishing receipts",receiptReadName]
 ]);
 const validId = x => typeof x === "string" && UUID.test(x);
 export function nexusMcpReadIntent(question) {
@@ -56,17 +58,18 @@ export async function runNexusMcpAction({api, env, input, action, execute, clock
   const write = !!action && draftKinds.has(action.kind) && typeof execute === "function";
   if (!read && !write) return null;
   if (write && ["write_story","save_message_draft"].includes(action.kind) && !validId(input.campaignId)) return null;
-  const evidence = currentEvidence(env, write ? "content_writes" : "campaign_reads", clock());
+  const receiptRead = read === receiptReadName;
+  const evidence = currentEvidence(env, write ? "content_writes" : receiptRead ? "publish_receipts" : "campaign_reads", clock());
   if (!evidence) return null;
   const name = write ? writeName : read;
-  if (read && !validId(input.campaignId))
+  if (read && !receiptRead && !validId(input.campaignId))
     return {answer:"Choose the saved campaign you want me to review, then ask again.",actions_performed:false};
   const owner = api.user.id;
   // Fresh checks for discovery and invocation; use exactly the JWT-bound
   // member API supplied by the enclosing chat route. Never elevate admin.
   const scope = async () => {
     if (api.user.id !== owner || await api.rpc("ifund_current_account_is_active") !== true ||
-        await api.aiPermission(write && action.kind === "queue_external_publish" ? "outreach" : "campaign", false) !== true)
+        await api.aiPermission((receiptRead || (write && action.kind === "queue_external_publish")) ? "outreach" : "campaign", false) !== true)
       return {allowed:false};
     const sub = await api.rpc("ifund_story_subscription",{});
     const level = sub?.admin_granted === true ? Math.max(1, Number.isInteger(sub.level) ? sub.level : 0)
@@ -87,6 +90,26 @@ export async function runNexusMcpAction({api, env, input, action, execute, clock
     },
     verifyReceipt:result=>receiptVerified(result,action,input.campaignId),
     redact:result=>({actions_performed:true,action:result.action})
+  }] : receiptRead ? [{
+    name:receiptReadName, description:"Read saved publishing receipts for the authenticated member; never posts, retries or reads tokens.",
+    roles:[role],effect:"read", ...evidence,
+    input_schema:{type:"object",properties:{},additionalProperties:false},
+    validateInput(value) { if (Object.keys(value).length) throw Error("Unexpected options."); return {}; },
+    async invoke({scope:authorized}) {
+      if (authorized.owner_id !== owner) throw Error("Invalid scope.");
+      const rows=await api.rpc("ifund_my_publish_receipts",{});
+      if (!Array.isArray(rows)) throw Error("Receipt read unavailable.");
+      return rows.slice(0,5).map(row => {
+        if (row?.provider !== "facebook_pages" || !validId(row.operation_id) ||
+            !["pending","posted","failed"].includes(row.status)) throw Error("Invalid receipt.");
+        const match=typeof row.provider_post_id==="string" && /^(\d+)_(\d+)$/.exec(row.provider_post_id);
+        const verified=row.status==="posted" && match && match[1]===row.target_id;
+        return {operation_id:row.operation_id,provider:"facebook_pages",
+          status:verified?"posted":row.status==="failed"?"failed":"completion_unverified",
+          post_url:verified?"https://www.facebook.com/"+match[1]+"/posts/"+match[2]:null};
+      });
+    },
+    redact:result=>result
   }] : campaignManagerReadBindings({apiForScope:async authorized=>{
     if (authorized.owner_id !== owner) throw Error("Invalid scope.");
     return api;
@@ -94,12 +117,12 @@ export async function runNexusMcpAction({api, env, input, action, execute, clock
   try {
     const registry=createToolRegistry({bindings,authorize:scope,clock});
     const session=registry.createMemberMcpSession({role,requestContext:{requestId:input.requestId},discoverScope:scope});
-    const handle=createMemberMcpWire({session,allowedCallNames:write?[writeName]:campaignManagerReadTools});
+    const handle=createMemberMcpWire({session,allowedCallNames:write?[writeName]:receiptRead?[receiptReadName]:campaignManagerReadTools});
     await handle({jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"ifund-nexus",version:revision}}});
     await handle({jsonrpc:"2.0",method:"notifications/initialized"});
     const listed=await handle({jsonrpc:"2.0",id:2,method:"tools/list"});
     if (!listed?.result?.tools?.some(t=>t.name===name)) return {answer:"Your current permission or MCP tool eligibility could not be verified. No MCP action was executed.",actions_performed:false,mcp:{tool:name,status:"not_authorized"}};
-    const result=await handle({jsonrpc:"2.0",id:3,method:"tools/call",params:{name,arguments:write?{}:{campaign_id:input.campaignId}}});
+    const result=await handle({jsonrpc:"2.0",id:3,method:"tools/call",params:{name,arguments:(write||receiptRead)?{}:{campaign_id:input.campaignId}}});
     if (result?.error || result?.result?.isError || !result?.result?.content?.[0]?.text) {
       // A denied or ambiguous write must never fall through to a second execution.
       if (attempted && outcome?.actions_performed === false && typeof outcome.answer === "string")
@@ -108,6 +131,13 @@ export async function runNexusMcpAction({api, env, input, action, execute, clock
     }
     if (write) return {...outcome,mcp:{tool:name,status:"receipt_verified"}};
     const data=JSON.parse(result.result.content[0].text);
+    if (receiptRead) {
+      if (!Array.isArray(data)) return unconfirmed();
+      const answer=data.length ? data.map(row=>"Facebook Pages • "+row.operation_id+": "+
+        (row.status==="posted"?"Posted — "+row.post_url:row.status==="failed"?"Recorded refusal":"Completion unverified; check the provider before retrying")).join("\n") :
+        "No recorded publishing attempts were returned for your account.";
+      return {answer,actions_performed:false,mcp:{tool:name,status:"read_verified"}};
+    }
     if (data.campaign_id !== input.campaignId.toLowerCase()) return unconfirmed();
     let answer;
     if (name==="campaign_status") {
