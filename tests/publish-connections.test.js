@@ -105,10 +105,10 @@ function makeFetcher(scenario = {}) {
       // the receipt is the canonical post content.
       const claimed = calls.rpc.claim;
       return Response.json([scenario.claimReceipt || {
-        id: 'c1', owner_id: uid, provider: 'facebook_pages', operation_id: operationId,
+        id: 'c1', owner_id: uid, provider: 'facebook_pages', operation_id: claimed.p_operation_id,
         campaign_id: claimed.p_campaign_id || null, target_id: claimed.p_target_id,
         post_text: claimed.p_text, post_link: claimed.p_link || null,
-        draft_id: claimed.p_draft_id || null, status: 'pending', provider_post_id: null,
+        draft_id: claimed.p_draft_id || null, status: 'pending', claimed_new: true, provider_post_id: null,
         provider_error: null, created_at: '2026-11-28T00:00:00.000Z',
       }]);
     }
@@ -153,6 +153,7 @@ function makeFetcher(scenario = {}) {
     if (s.startsWith('https://graph.facebook.com/v26.0/111/feed')) {
       calls.order.push('feed');
       calls.graph.push({ url: s, method: options.method, body: options.body });
+      if (scenario.feedTimeout) throw Error('network timeout');
       if (scenario.feedError) {
         return new Response(JSON.stringify({ error: { message: '(#200) Requires pages_manage_posts permission.', code: 200 } }), {
           status: 400, headers: { 'content-type': 'application/json' },
@@ -287,7 +288,7 @@ test('publish returns the stored receipt instead of posting twice', async () => 
   const { fetcher, calls } = makeFetcher({
     claimReceipt: {
       id: 'c1', owner_id: uid, provider: 'facebook_pages', operation_id: operationId,
-      campaign_id: null, target_id: '111', post_text: 'hello', post_link: null,
+      campaign_id: null, target_id: '111', post_text: 'hello', post_link: 'https://interplanetaryfund.com/campaign/abc',
       draft_id: null, status: 'posted', provider_post_id: '111_777', provider_error: null,
       created_at: '2026-11-28T00:00:00.000Z',
     },
@@ -658,4 +659,25 @@ test('scheduled dispatch refuses lapsed or trial entitlement before claiming row
   const { fetcher } = makeFetcher({ subscription: trialMember });
   const result = await routePublishRequest(publishRequest({}, '/api/publish/scheduled/dispatch'), env, fetcher);
   assert.equal(result.status, 403);
+});
+
+test('existing pending receipt never reaches provider; incompatible receipt denied', async () => {
+  const baseReceipt={id:'c1',owner_id:uid,provider:'facebook_pages',operation_id:operationId,
+    campaign_id:null,target_id:'111',post_text:'hello',post_link:'https://interplanetaryfund.com/campaign/abc',
+    draft_id:null,status:'pending',claimed_new:false};
+  for(const receipt of [baseReceipt,{...baseReceipt,claimed_new:undefined},{...baseReceipt,claimed_new:true,owner_id:'other'},{...baseReceipt,claimed_new:true,post_text:'changed'}]){
+    const {fetcher,calls}=makeFetcher({claimReceipt:receipt});
+    const result=await routePublishRequest(publishRequest(validBody()),env,fetcher);
+    assert.equal(result.status,409);
+    assert.equal(calls.graph.filter(x=>x.url.includes('/feed')).length,0);
+    assert.equal(calls.rpc.complete,undefined);
+  }
+});
+test('unknown provider outcome never becomes failed or eligible for blind retry',async()=>{
+  const {fetcher,calls}=makeFetcher({feedTimeout:true});
+  const result=await routePublishRequest(publishRequest(validBody()),env,fetcher);
+  assert.equal(result.status,503);
+  assert.equal((await json(result)).status,'completion_unverified');
+  assert.equal(calls.rpc.complete,undefined);
+  assert.equal(calls.graph.filter(x=>x.url.includes('/feed')).length,1);
 });
