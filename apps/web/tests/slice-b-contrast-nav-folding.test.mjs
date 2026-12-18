@@ -103,7 +103,7 @@ test("messaging: intro folded, numbered folded stages, chat logic untouched", ()
 test("analysis selected pill: pinned fill/text outranks cosmic .ifund-stage surface", () => {
   // The overload that caused dark-on-dark-blue in dark theme still exists in
   // the cosmic sheet, so the pin must keep winning by specificity.
-  assert.match(cosmicCss, /html\.dark \.ifund-stage \{/);
+  assert.match(cosmicCss, /html\.dark \.ifund-experience\.ifund-stage \{/);
   assert.match(analysisCss, /\.ifund-stage\.ifund-stage-jump\[aria-current="step"\]/);
   assert.match(analysisCss, /html\.dark \.ifund-stage\.ifund-stage-jump\[aria-current="step"\]/);
   assert.match(analysisCss, /background: var\(--stage\);\s*\n\s*color: var\(--stage-text\);/);

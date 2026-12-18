@@ -106,11 +106,11 @@ function SocialItem({ post, likes, onHidden, user, planetCount = 0, onPlanetCoun
     <p id={descriptionId} className="whitespace-pre-wrap break-words">{splitHashtags(post.body).map((segment, index) => segment.tag
       ? <Link key={index} className="text-primary underline" to={`/social?tag=${encodeURIComponent(segment.tag)}`}>{segment.text}</Link>
       : <span key={index}>{segment.text}</span>)}</p>
-    {video && <div className="mx-auto max-w-sm overflow-hidden rounded-xl" aria-label="Video shared with this post">
+    {video && <div className="mx-auto max-w-[240px] overflow-hidden rounded-xl" aria-label="Video shared with this post">
       <ShortsVideo key={post.id+":"+video.src} descriptionId={descriptionId} item={{ id: "post-"+post.id, kind:"Community", title: post.body?.slice(0, 160) || "Public video", video }} />
     </div>}
     {mediaUrl && !mediaVideo && <Image src={mediaUrl} alt="Image shared with this post" loading="lazy"
-      className="max-h-96 w-full rounded-xl object-contain" />}
+      className="max-h-72 w-full rounded-xl object-contain" />}
     {externalUrl && <a href={externalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-primary underline">View original post</a>}
     <div className="flex flex-wrap items-center gap-4 border-t border-border pt-3 text-sm">
       {likeId && <button type="button" disabled={!user || working} aria-pressed={liked} onClick={toggleLike} className="ifund-interactive inline-flex min-h-11 items-center gap-2 text-primary disabled:opacity-50"><Heart size={17} fill={liked ? "currentColor" : "none"} /> {plural(count, "Like")}</button>}
@@ -151,10 +151,10 @@ function PublicCampaignVideoCard({ item, planetCount = 0, onPlanetCount }) {
     </div>
     <h2 className="text-xl font-semibold">{item.title}</h2>
     {item.description && <p className="break-words text-sm text-muted-foreground">{item.description}</p>}
-    {item.video && <div className="mx-auto max-w-sm overflow-hidden rounded-xl">
+    {item.video && <div className="mx-auto max-w-[240px] overflow-hidden rounded-xl">
       <ShortsVideo item={{ id: item.id, title: item.title, video: item.video }} />
     </div>}
-    {item.image && <Image src={item.image} alt={`Cover image for ${item.title}`} loading="lazy" className="max-h-96 w-full rounded-xl object-contain" />}
+    {item.image && <Image src={item.image} alt={`Cover image for ${item.title}`} loading="lazy" className="max-h-72 w-full rounded-xl object-contain" />}
     <div className="flex flex-wrap items-center gap-4">
       <Link to={item.href} className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 font-semibold text-primary-foreground">
         View campaign

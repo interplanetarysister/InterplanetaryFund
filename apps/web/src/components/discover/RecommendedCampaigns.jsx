@@ -25,7 +25,7 @@ export default function RecommendedCampaigns({ allCampaigns, campaigns }) {
         <TrendingUp className="w-4 h-4 text-primary" /> Trending campaigns
       </h2>
       <p className="text-xs text-muted-foreground mb-4">Gaining the most momentum right now.</p>
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="ifund-card-grid grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {recs.map((c) => <CampaignCard key={c.id} campaign={c} />)}
       </div>
     </section>

@@ -1081,7 +1081,7 @@ export default function MediaStudio() {
                     Edit
                   </button>
                   <div className="mx-auto w-full overflow-hidden rounded-xl border border-slate-500 bg-black"
-                    style={{ aspectRatio: frame.aspect, maxWidth: frame.id === "16:9" ? "100%" : "540px" }}>
+                    style={{ aspectRatio: frame.aspect, maxWidth: { "16:9": "100%", "1:1": "420px", "4:5": "360px", "9:16": "270px" }[frame.id] || "420px" }}>
                     <div className="relative h-full w-full">
                       {selected.embed ? (
                         <iframe src={selected.url} title={`Preview of ${selected.name} on ${selected.provider}`}

@@ -11,6 +11,15 @@ test("card grids never stretch cards to row height (owner 2026-12-17)",()=>{
  assert.doesNotMatch(read("../src/pages/PublicSubscriptionPlans.jsx"),/items-stretch|flex h-full flex-col/);
  assert.doesNotMatch(read("../src/pages/Connections.jsx"),/min-h-28|minmax\(160px/);
  assert.doesNotMatch(read("../src/pages/AdminHub.jsx"),/min-h-36/);
- assert.doesNotMatch(read("../src/pages/MyMissions.jsx"),/min-h-48/);
+ assert.doesNotMatch(read("../src/pages/MyMissions.jsx"),/min-h-(48|32)/);
  assert.match(read("../src/components/campaigns/CampaignCard.jsx"),/aspect-\[16\/9\] max-h-44/);
+ // Permission-category buttons carry the stage-color token class; the
+ // page-shell gradient/min-height must stay scoped to the shell, or the
+ // six buttons render 100dvh tall with empty gradient (owner 2026-12-17).
+ const cosmic=read("../src/styles/ifund-next-cosmic.css");
+ assert.match(cosmic,/\.ifund-experience\.ifund-stage \{/);
+ assert.doesNotMatch(cosmic,/(^|\n)(html\.dark )?\.ifund-stage \{/);
+ assert.match(read("../src/pages/MediaStudio.jsx"),/"9:16": "270px"/);
+ assert.match(read("../src/styles/agent-companion.css"),/\.ifund-dashboard-shortcuts \{ display:grid; align-items:start;/);
+ assert.match(read("../src/styles/agent-companion.css"),/\.ifund-dashboard-shortcut \{[^}]*min-height:52px/);
 });

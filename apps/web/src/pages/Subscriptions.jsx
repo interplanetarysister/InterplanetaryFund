@@ -277,7 +277,7 @@ export default function Subscriptions(){
 
     <SavedPaymentMethods />
 
-    {!adminEntitlement && <section className="grid gap-4 sm:grid-cols-2">
+    {!adminEntitlement && <section className="ifund-card-grid grid gap-3 sm:grid-cols-2">
       {plans.filter(plan=>["basic","unlimited"].includes(plan.tier)).map(plan=>{
         const name=PLAN_NAMES[plan.tier]||plan.tier;
         const available=plan.available===true&&plan.verified===true;
