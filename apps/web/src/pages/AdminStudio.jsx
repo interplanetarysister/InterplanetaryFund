@@ -322,8 +322,8 @@ export default function AdminStudio() {
                         </div>
                       </div>
                       <label>Heading<input value={block.heading || ""} maxLength={180} onChange={(event) => updateBlock(block.id, { heading: event.target.value })} /></label>
-                      {block.type === "image" && <label>Image URL<input type="url" value={block.imageUrl || ""} onChange={(event) => updateBlock(block.id, { imageUrl: event.target.value })} placeholder="https://…" /></label>}
-                      {block.type === "button" && <><label>Button label<input value={block.label || ""} onChange={(event) => updateBlock(block.id, { label: event.target.value })} /></label><label>Destination URL<input type="url" value={block.url || ""} onChange={(event) => updateBlock(block.id, { url: event.target.value })} placeholder="https://… or /path" /></label></>}
+                      {block.type === "image" && <label>Image URL<input type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} value={block.imageUrl || ""} onChange={(event) => updateBlock(block.id, { imageUrl: event.target.value })} placeholder="https://…" /></label>}
+                      {block.type === "button" && <><label>Button label<input value={block.label || ""} onChange={(event) => updateBlock(block.id, { label: event.target.value })} /></label><label>Destination URL<input type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} value={block.url || ""} onChange={(event) => updateBlock(block.id, { url: event.target.value })} placeholder="https://… or /path" /></label></>}
                       <label>Body<textarea rows={3} maxLength={4000} value={block.body || ""} onChange={(event) => updateBlock(block.id, { body: event.target.value })} /></label>
                     </article>
                   ))}

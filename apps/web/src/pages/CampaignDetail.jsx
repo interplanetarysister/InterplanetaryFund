@@ -91,8 +91,8 @@ export default function CampaignDetail() {
   }, [campaign?.id, location.hash, location.key]);
 
   if (error) return <PageError message={error} onRetry={load} />;
-  if (notFound) return <div className="text-center py-24 text-stone-500">Campaign not found.</div>;
-  if (!campaign) return <div className="flex items-center justify-center h-[60vh]"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
+  if (notFound) return <div role="status" className="text-center py-24 text-stone-500">Campaign not found.</div>;
+  if (!campaign) return <div role="status" className="flex items-center justify-center h-[60vh]"><Loader2 className="w-6 h-6 animate-spin text-primary" aria-hidden="true" /><span className="sr-only">Loading campaign…</span></div>;
 
   const displayed = campaign;
   // The published page keeps the owner's chosen look: a deliberately picked
@@ -134,9 +134,9 @@ export default function CampaignDetail() {
             <p className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white">Urgent · Emergency assistance</p>
           )}
           {isVideo(campaign.cover_image_url) ? (
-            <video src={campaign.cover_image_url} controls className="w-full max-h-[36rem] rounded-2xl object-contain bg-slate-950" />
+            <video src={campaign.cover_image_url} controls playsInline preload="metadata" aria-label={`Video for ${displayed.title}`} className="w-full max-h-[36rem] rounded-2xl object-contain bg-slate-950" />
           ) : (
-            <><Image src={campaign.cover_image_url || FALLBACK_IMAGE} alt={displayed.title} className="w-full max-h-[36rem] rounded-2xl object-contain bg-slate-950" /> {campaign.cover_image_is_ai && <p className="text-xs text-muted-foreground mt-2">AI-generated illustration · People shown may represent the campaign subjects.</p>}</>
+            <><Image src={campaign.cover_image_url || FALLBACK_IMAGE} alt={displayed.title} loading="eager" fetchpriority="high" className="w-full max-h-[36rem] rounded-2xl object-contain bg-slate-950" /> {campaign.cover_image_is_ai && <p className="text-xs text-muted-foreground mt-2">AI-generated illustration · People shown may represent the campaign subjects.</p>}</>
           )}
           {/* Hero: the template surface carries a dark-mode gradient
               (detailStyle.surfaceDark) — without it the global dark-mode
@@ -211,7 +211,7 @@ export default function CampaignDetail() {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {[campaign.cover_image_url, ...(Array.isArray(campaign.gallery_images) ? campaign.gallery_images : []), ...(Array.isArray(campaign.images) ? campaign.images : [])].filter(Boolean).map((src, i) => (
                 isVideo(src)
-                  ? <video key={i} src={src} controls className="aspect-square w-full rounded-xl object-cover bg-slate-950" />
+                  ? <video key={i} src={src} controls playsInline preload="metadata" aria-label={`${displayed.title} video ${i + 1}`} className="aspect-square w-full rounded-xl object-cover bg-slate-950" />
                   : <Image key={i} src={src} alt={`${displayed.title} image ${i + 1}`} className="aspect-square w-full rounded-xl object-cover bg-slate-950" />
               ))}
             </div>

@@ -328,7 +328,7 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
             placeholder="A slow sunrise over a community garden, volunteers setting up a free book stall, warm morning light" />
         </label>
         <label className="block text-sm font-medium">Starting image link (optional — image-to-video)
-          <input className={field} type="url" inputMode="url" maxLength={2048}
+          <input className={field} type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} inputMode="url" maxLength={2048}
             value={imageUrl} disabled={Boolean(busy)}
             onChange={(e) => setImageUrl(e.target.value)}
             placeholder="https://… a public link to an image you have the right to animate" />

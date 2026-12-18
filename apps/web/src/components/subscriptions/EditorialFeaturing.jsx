@@ -122,7 +122,7 @@ export function EditorialFeaturingAdmin() {
       </label>
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <label className="text-sm font-semibold">Days (1–30)
-          <input type="number" min="1" max="30" value={days} onChange={(e) => setDays(e.target.value)}
+          <input type="number" inputMode="numeric" min="1" max="30" value={days} onChange={(e) => setDays(e.target.value)}
             className="mt-1 block min-h-11 w-24 rounded-xl border border-border bg-background px-3 text-sm" />
         </label>
         <label className="flex min-h-11 items-center gap-2 text-sm">

@@ -286,7 +286,7 @@ export default function ConnectionDetailPanel({ workspace }) {
           <label className="block space-y-1 text-sm font-medium">
             Public page address
             <input
-              type="url"
+              type="url" autoComplete="off" autoCapitalize="off" spellCheck={false}
               required
               value={linkInput}
               maxLength={1500}

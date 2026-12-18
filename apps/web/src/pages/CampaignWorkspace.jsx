@@ -491,7 +491,7 @@ export default function CampaignWorkspace() {
       {tab === "media" && (
         <div role="tabpanel" id="workspace-panel-media" aria-labelledby="workspace-tab-media" className="space-y-5">
           <label className="block font-semibold">Cover image URL (optional)
-            <input id="campaign-cover" type="url" maxLength={COVER_URL_MAX} value={form.cover_image_url} disabled={disabled}
+            <input id="campaign-cover" type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={COVER_URL_MAX} value={form.cover_image_url} disabled={disabled}
               onChange={(e) => change("cover_image_url", e.target.value)} className={fieldClass} />
           </label>
           <CampaignLocationFields form={form} change={change} disabled={disabled} />
