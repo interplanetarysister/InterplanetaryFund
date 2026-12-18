@@ -57,3 +57,33 @@ test('maintenance purges only expired D1 operational metadata',async()=>{
  assert.equal(db.prepare('SELECT call_id FROM agent_call_receipts').get().call_id,fresh);
  db.close();
 });
+
+test('MCP preserves a verified D1 write when redaction fails, without exposing payload or retrying',async()=>{
+ const {db,audit}=setup();
+ try {
+  let calls=0;
+  let receiptVerified=true;
+  const scope={allowed:true,role:'chief_of_staff',owner_id:'fixture-user',plan_level:1};
+  const name='manageAgentContentDraft';
+  const registry=createToolRegistry({audit,authorize:async()=>scope,bindings:[{
+   name,roles:[scope.role],effect:'write',available:true,
+   implementation_revision:'test-v1',tested_revision:'test-v1',cost_status:'verified_free',
+   valid_until:'2099-01-01',input_schema:{type:'object'},validateInput:i=>i,
+   invoke:async()=>{calls++;return {private:'must not leak'}},
+   verifyReceipt:()=>receiptVerified,
+   redact:()=>{throw Error('must not leak')},
+  }]});
+  const mcp=registry.createMemberMcpSession({role:scope.role,requestContext:{},discoverScope:async()=>scope});
+  assert.deepEqual(await mcp.callTool({name}),{
+   isError:true,content:[{type:'text',text:'Operation not confirmed; check authorization and execution receipts before retrying.'}],
+  });
+  assert.equal(calls,1);
+  const receipts=()=>db.prepare('SELECT status,finished_at FROM agent_call_receipts ORDER BY rowid').all();
+  assert.deepEqual(receipts().map(x=>x.status),['write_verified']);
+  assert.ok(receipts()[0].finished_at);
+  receiptVerified=false;
+  assert.equal((await mcp.callTool({name})).isError,true);
+  assert.equal(calls,2);
+  assert.deepEqual(receipts().map(x=>x.status),['write_verified','not_confirmed']);
+ } finally {db.close();}
+});

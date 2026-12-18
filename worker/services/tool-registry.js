@@ -264,8 +264,11 @@ export function createToolRegistry({
         const result = await b.invoke({ input: normalized, scope });
         if (b.effect === "write" && (await b.verifyReceipt(result, scope, normalized)) !== true)
           throw Error("This action has not been confirmed.");
+        // Record a verified write even when rendering the safe response fails:
+        // the receipt describes the effect, not whether the client saw it.
+        if (b.effect === "write") status = "write_verified";
         const redacted = b.redact(result, scope);
-        status = b.effect === "write" ? "write_verified" : "read_verified";
+        if (b.effect === "read") status = "read_verified";
         return redacted;
       } finally {
         if (auditId) {
