@@ -97,7 +97,7 @@ export default function MemberOnboarding({ embedded = false }) {
       </div>
       <p className="mt-3 text-sm">Look for <strong>Log in / Account</strong> and <strong>Ask IFund</strong> floating side by side at the bottom right. Log in / Account is on the homepage too; agent chat appears on other pages. The <strong>+</strong> button at bottom left opens quick actions.</p>
       <p className="mt-2 text-sm text-muted-foreground">A short guide pops up the first time you visit each main page after onboarding. Select Got it to dismiss that page's tip permanently in this browser.</p>
-      <div className="mt-4 flex flex-wrap gap-3"><Link to="/agents" className={buttonClass}>Meet all agents</Link><Link to="/dashboard" className={buttonClass}>Explore your dashboard</Link></div>
+      <div className="mt-4 flex flex-wrap gap-3"><Link to="/walkthrough" className={buttonClass}>Open the walkthrough guide</Link><Link to="/agents" className={buttonClass}>Meet all agents</Link><Link to="/dashboard" className={buttonClass}>Explore your dashboard</Link></div>
     </section>
     {phase === "loading" && <p role="status">Loading your private profile…</p>}
     {phase === "error" && <section className="space-y-3 rounded-xl border border-destructive/40 p-5" role="alert">

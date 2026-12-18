@@ -1680,8 +1680,34 @@
       "page": 47,
       "disposition": "standalone",
       "redirect_target": null
-    }
-  ],
+    },
+  {
+   "route": "/walkthrough",
+   "role": "public",
+   "component": "Walkthrough",
+   "source_status": "not_verified",
+   "source_evidence": "",
+   "behavior_evidence": "",
+   "backend_evidence": "",
+   "owner": "frontend",
+   "page": 48,
+   "disposition": "kept",
+   "redirect_target": null
+  },
+  {
+   "route": "/guide",
+   "role": "public",
+   "component": "Navigate",
+   "source_status": "not_verified",
+   "source_evidence": "",
+   "behavior_evidence": "",
+   "backend_evidence": "",
+   "owner": "frontend",
+   "page": 48,
+   "disposition": "folded",
+   "redirect_target": "/walkthrough"
+  }
+ ],
   "target_pages": [
     {
       "page": 1,

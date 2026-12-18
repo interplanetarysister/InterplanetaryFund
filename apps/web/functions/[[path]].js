@@ -31,7 +31,7 @@ export const KNOWN_PATHS = new Set([
   "/privacy", "/delete-account", "/health-privacy", "/contact", "/login",
   "/register", "/forgot-password", "/reset-password", "/auth/callback",
   "/auth/mobile-callback", "/onboarding", "/activate", "/founding-members",
-  "/download", "/oauth/consent", "/discover", "/shorts", "/globe",
+  "/download", "/walkthrough", "/guide", "/oauth/consent", "/discover", "/shorts", "/globe",
   "/institutions", "/fund-your-mission", "/sponsor", "/atlas", "/agents",
   "/messaging", "/mission", "/media-studio", "/ai-images", "/devices",
   "/ops", "/platform", "/analytics", "/donors", "/connect", "/dashboard",
