@@ -69,7 +69,7 @@ export default function Home() {
         </nav>
       </header>
       <main id="main-content" tabIndex={-1} className="relative z-10">
-      <section aria-label="Start a campaign" className="mx-auto flex min-h-[calc(min(850px,100dvh)-5.25rem)] max-w-5xl flex-col items-center px-5 pb-20 pt-12 text-center sm:px-8 sm:pt-24">
+      <section aria-label="Start a campaign" className="mx-auto flex max-w-5xl flex-col items-center px-5 py-14 text-center sm:px-8 sm:py-20">
         <p className="mb-6 rounded-full border border-cyan-200/20 bg-cyan-100/5 px-4 py-2 text-xs font-semibold uppercase tracking-[.19em] text-cyan-200">Interplanetary Fund</p>
         <h1 className="ifund-marketing-hero max-w-4xl font-semibold tracking-tight">
           What if <span className="brand-gradient-text">anything</span> were possible?

@@ -100,7 +100,7 @@ test("Unlimited consent gate and admin checkout hiding", () => {
   const page = src("pages/Subscriptions.jsx");
   assert.match(page, /function UnlimitedCard/);
   assert.match(page, /disabled=\{!canBegin\|\|!renewalConsent\}/);
-  assert.match(page, /\{!adminEntitlement && <section className="grid/);
+  assert.match(page, /\{!adminEntitlement && <section className="ifund-card-grid grid/);
   assert.match(page, /adminEntitlement\?<p role="status"/);
   assert.match(page, /\{!adminEntitlement&&basicAnnual&&<AnnualPremiumCard/);
 });

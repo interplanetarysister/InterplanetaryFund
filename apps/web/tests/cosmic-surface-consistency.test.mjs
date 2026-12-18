@@ -19,7 +19,7 @@ test("private Mission and campaign editor surfaces use the shared cosmic panel",
   // Night-sky cards (owner decision 2026-12-01): the night class sits
   // ALONGSIDE bg-card / border-border and the cosmic panel, never instead.
   assert.match(missions, /ifund-night-card ifund-cosmic-panel space-y-4 rounded-2xl/);
-  assert.match(missions, /ifund-night-card ifund-cosmic-panel group flex min-h-32/);
+  assert.match(missions, /ifund-night-card ifund-cosmic-panel group flex flex-col justify-start/);
   assert.match(editor,/stepNames=\["Your idea","Your story","Ready to share"\]/);
   // Slice 3: wizard card outline is the color-coded stage outline
   // (2px, AA on slate-950) instead of the faint cyan-300/25 border.

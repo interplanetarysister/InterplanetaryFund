@@ -87,7 +87,7 @@ function EventCard({event,onOpen}) {
       {event.status==="published"&&<span className="text-xs text-emerald-700 dark:text-emerald-300">Published</span>}
     </div>
     <h3 className="mt-3 text-lg font-semibold">{event.title}</h3>
-    <p className="mt-2 line-clamp-3 flex-1 text-sm text-muted-foreground">{event.description||"An event supporting a community cause."}</p>
+    <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{event.description||"An event supporting a community cause."}</p>
     <div className="mt-4 space-y-2 text-sm text-muted-foreground">
       <p className="flex items-start gap-2"><CalendarDays size={16} className="mt-0.5 shrink-0"/><span>{dateTime(event.starts_at,event.timezone)}</span></p>
       {(event.venue_name||event.location_label)&&<p className="flex items-start gap-2"><MapPin size={16} className="mt-0.5 shrink-0"/><span>{[event.venue_name,event.location_label].filter(Boolean).join(" · ")}</span></p>}
@@ -377,13 +377,13 @@ export default function Events() {
 
     {showCreator&&<section className="rounded-2xl border border-border bg-card p-5"><EventForm form={form} setForm={setForm} campaigns={campaigns} saving={saving} onSave={submitEvent} onClose={()=>setShowCreator(false)}/></section>}
 
-    {user?.email_confirmed_at&&!user?.is_anonymous&&<section className="grid gap-3 sm:grid-cols-3">
+    {user?.email_confirmed_at&&!user?.is_anonymous&&<section className="ifund-card-grid grid gap-3 sm:grid-cols-3">
       <div className="rounded-xl border border-border p-4"><p className="text-xs text-muted-foreground">Your RSVPs</p><p className="mt-1 text-2xl font-semibold">{rsvpCount}</p></div>
       <div className="rounded-xl border border-border p-4"><p className="text-xs text-muted-foreground">Purchases you reported</p><p className="mt-1 text-2xl font-semibold">{reportedCount}</p><p className="mt-1 text-xs text-muted-foreground">Not provider-verified</p></div>
       <div className="rounded-xl border border-border p-4"><p className="text-xs text-muted-foreground">Events you organize</p><p className="mt-1 text-2xl font-semibold">{ownedEvents.length}</p></div>
     </section>}
 
-    {user?.email_confirmed_at&&!user?.is_anonymous&&ownedEvents.length>0&&<section className="space-y-3"><h2 className="text-xl font-semibold">1. Events you organize</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{ownedEvents.map(row=><EventCard key={row.id} event={row} onOpen={()=>navigate("/events/"+row.id)}/>)}</div></section>}
+    {user?.email_confirmed_at&&!user?.is_anonymous&&ownedEvents.length>0&&<section className="space-y-3"><h2 className="text-xl font-semibold">1. Events you organize</h2><div className="ifund-card-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{ownedEvents.map(row=><EventCard key={row.id} event={row} onOpen={()=>navigate("/events/"+row.id)}/>)}</div></section>}
 
     <section className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl font-semibold">{user?.email_confirmed_at&&!user?.is_anonymous&&ownedEvents.length>0?"2":"1"}. Upcoming fundraisers</h2><p className="text-sm text-muted-foreground">Published by IFund members.</p></div><input aria-label="Search events" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search events or locations" className="min-h-11 w-full max-w-sm rounded-xl border border-input bg-background px-3 text-sm"/></div>

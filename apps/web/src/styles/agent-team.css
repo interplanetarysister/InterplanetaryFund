@@ -83,10 +83,10 @@
 .ifund-agents-submit:enabled:hover { transform:translateY(-2px); filter:brightness(1.07); }
 .ifund-agents-submit:disabled { opacity:.78; filter:saturate(.55); box-shadow:none; cursor:not-allowed; }
 .ifund-agents-console a { color:#82e7f6; text-underline-offset:3px; }
-.ifund-agents-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.85rem; }
+.ifund-agents-grid { display:grid; align-items:start; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.85rem; }
 .ifund-agents-card {
   --agent-accent:#8de5e5; position:relative; display:flex; flex-direction:column; align-items:flex-start; text-align:left;
-  gap:.35rem; overflow:hidden; min-height:168px; padding:1.05rem;
+  gap:.35rem; overflow:hidden; padding:1rem;
   border:1px solid rgba(157,187,227,.19); border-radius:21px;
   background:linear-gradient(145deg,#0b1424,#111b30 80%,#131b31);
   color:#eff6ff; box-shadow:0 12px 27px rgba(6,16,39,.10);
@@ -114,9 +114,9 @@
 .ifund-agents-writing a { color:#85eaf5; }
 .ifund-agents-page .ifund-agents-action:focus-visible,.ifund-agents-page button:focus-visible { outline:3px solid #6be9dc; outline-offset:3px; }
 .ifund-agents-page button:disabled { cursor:not-allowed; }
-@media (min-width:640px) { .ifund-agents-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } .ifund-agents-card { min-height:178px; padding:1.3rem; } }
+@media (min-width:640px) { .ifund-agents-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } .ifund-agents-card { padding:1.1rem; } }
 @media (min-width:1000px) { .ifund-agents-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:1rem; } }
-@media (max-width:420px) { .ifund-agents-card { min-height:151px; padding:.9rem; } .ifund-agents-card .ifund-agents-name { font-size:.84rem; } .ifund-agents-hero { border-radius:22px; } }
+@media (max-width:420px) { .ifund-agents-card { padding:.9rem; } .ifund-agents-card .ifund-agents-name { font-size:.84rem; } .ifund-agents-hero { border-radius:22px; } }
 @media (prefers-reduced-motion:reduce) { .ifund-agents-card,.ifund-agents-submit { transition:none; } .ifund-agents-card:hover,.ifund-agents-submit:enabled:hover { transform:none; } }
 
 /* Batch accessibility: maintain readable agent cards on narrow touch screens. */
@@ -128,7 +128,7 @@
 .ifund-agents-writing,.ifund-agents-reply{min-inline-size:0;}
 @media(max-width:390px){
  .ifund-agents-grid{grid-template-columns:minmax(0,1fr);}
- .ifund-agents-card{min-height:140px;min-width:0;}
+ .ifund-agents-card{min-width:0;}
  .ifund-agents-detail{padding:16px;}
 }
 @media(prefers-contrast:more){

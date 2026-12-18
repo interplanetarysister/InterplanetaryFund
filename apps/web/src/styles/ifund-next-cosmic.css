@@ -8,7 +8,9 @@
   --ifund-deep-ink: #071123;
 }
 
-.ifund-stage {
+/* Page shell only: .ifund-stage alone is the stage-color token class
+   (nav-stage.css) used on buttons/cards — it must never size them. */
+.ifund-experience.ifund-stage {
   background:
     radial-gradient(52rem 30rem at 11% 12%, rgb(35 196 228 / .10), transparent 67%),
     radial-gradient(58rem 28rem at 92% 36%, rgb(157 99 242 / .10), transparent 67%),
@@ -17,7 +19,7 @@
   background-attachment: scroll;
   min-height: 100dvh;
 }
-html.dark .ifund-stage {
+html.dark .ifund-experience.ifund-stage {
   background:
     radial-gradient(50rem 32rem at 10% 9%, rgb(32 176 220 / .20), transparent 68%),
     radial-gradient(57rem 28rem at 93% 35%, rgb(149 99 237 / .21), transparent 73%),
