@@ -306,11 +306,14 @@ export function facebookPostUrl(providerPostId) {
 }
 
 export async function publishToFacebookPage({ userToken, pageId, text, link }, fetcher) {
-  const targets = await listFacebookPageTargets(userToken, fetcher);
+  let targets;
+  try { targets = await listFacebookPageTargets(userToken, fetcher); }
+  catch (error) { throw Object.assign(error, { definiteRejection: true }); }
   const target = targets.find((page) => page.id === pageId);
   if (!target) {
     const error = new Error('That Page is not available to post to. Choose a Page you manage with posting access.');
     error.code = 'target';
+    error.definiteRejection = true;
     throw error;
   }
   const form = new URLSearchParams({ message: text });
@@ -326,8 +329,13 @@ export async function publishToFacebookPage({ userToken, pageId, text, link }, f
     const error = new Error(message || 'Facebook did not accept this post.');
     error.code = data?.error?.code === 190 ? 'reconnect' : 'provider';
     error.providerMessage = message;
+    // A timeout, invalid success body or server error may have accepted the
+    // post. Only a structured 4xx refusal is considered safe to retry.
+    error.definiteRejection = res.status >= 400 && res.status < 500 && !!data?.error;
     throw error;
   }
+  if (!facebookPostUrl(data.id) || !data.id.startsWith(pageId + '_'))
+    throw new Error('Provider returned an unverifiable post reference.');
   return { providerPostId: data.id, postUrl: facebookPostUrl(data.id) };
 }
 
@@ -435,7 +443,7 @@ function receiptResponse(receipt) {
 }
 
 async function claimReceipt(env, account, input, fetcher) {
-  const res = await supabaseRequest(env, 'rpc/ifund_publish_claim', {
+  const res = await supabaseRequest(env, 'rpc/ifund_publish_claim_v2', {
     method: 'POST',
     body: JSON.stringify({
       p_owner_id: account.uid,
@@ -445,7 +453,7 @@ async function claimReceipt(env, account, input, fetcher) {
       p_target_id: input.target_id,
       p_text: input.text,
       p_link: input.link,
-      p_draft_id: input.draft_id,
+      p_draft_id: input.draft_id || null,
     }),
   }, fetcher);
   // PostgREST returns a one-row array for a RETURNS TABLE function.
@@ -463,7 +471,7 @@ async function completeReceipt(env, account, input, status, providerPostId, prov
         p_status: status,
         p_provider_post_id: providerPostId,
         p_provider_error: providerError,
-        p_draft_id: input.draft_id,
+        p_draft_id: input.draft_id || null,
       }),
     }, fetcher);
     return (await res.json()) === true;
@@ -544,12 +552,18 @@ async function executePublish(env, account, input, fetcher) {
   if (!receipt || typeof receipt !== 'object') {
     return response(503, { error: 'Posting records are not available yet.' });
   }
-  if (receipt.status === 'posted') return response(200, receiptResponse(receipt));
+  if (receipt.owner_id !== account.uid || receipt.provider !== input.provider ||
+      receipt.campaign_id !== (input.campaign_id || null) || receipt.target_id !== input.target_id ||
+      receipt.post_text !== input.text || receipt.post_link !== (input.link || null) ||
+      receipt.draft_id !== (input.draft_id || null))
+    return response(409, { error: 'The post reference does not match the approved payload.' });
+  if (receipt.status === 'posted' && facebookPostUrl(receipt.provider_post_id))
+    return response(200, { ...receiptResponse(receipt), receipt_recorded: true });
   if (receipt.status === 'failed') {
     return response(502, { ...receiptResponse(receipt), error: receipt.provider_error || 'The earlier post attempt failed.' });
   }
-  if (receipt.status !== 'pending') {
-    return response(409, { error: 'A post with this reference is already in progress.' });
+  if (receipt.status !== 'pending' || receipt.claimed_new !== true || receipt.operation_id !== input.operation_id) {
+    return response(409, { error: 'An earlier post attempt may be in progress. Check the provider and saved receipt before trying again.', status: 'completion_unverified', receipt_recorded: false });
   }
 
   let published;
@@ -563,12 +577,15 @@ async function executePublish(env, account, input, fetcher) {
       link: receipt.post_link,
     }, fetcher);
   } catch (e) {
+    if (e?.definiteRejection !== true)
+      return response(503, {error:'The provider outcome could not be verified. Check the provider before attempting another post.',status:'completion_unverified',receipt_recorded:false});
     const providerError = e?.code === 'reconnect'
       ? 'The provider connection needs to be reconnected.'
       : e?.code === 'target'
         ? e.message
         : e?.providerMessage || e?.message || 'The provider did not accept this post.';
-    await completeReceipt(env, account, input, 'failed', null, providerError.slice(0, 200), fetcher);
+    const failedRecorded = await completeReceipt(env, account, input, 'failed', null, providerError.slice(0, 200), fetcher);
+    if (!failedRecorded) return response(503,{error:'The refusal could not be verified in saved receipts. Check before retrying.',status:'completion_unverified',receipt_recorded:false});
     if (e?.code === 'reconnect' || e?.code === 'target') return response(409, { error: providerError });
     return response(502, { error: providerError });
   }
