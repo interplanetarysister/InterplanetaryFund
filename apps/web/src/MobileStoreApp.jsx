@@ -1,23 +1,25 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, NavLink, Link, Navigate, useLocation } from "react-router-dom";
 import { Compass, Home, Leaf, UserCircle, Bookmark } from "lucide-react";
 import BrandLogo from "@/components/brand/BrandLogo";
-import AuthPage from "@/pages/AuthPage";
-import ResetPassword from "@/pages/ResetPassword";
-import MemberOnboarding from "@/pages/MemberOnboarding";
-import Privacy from "@/pages/Privacy";
-import Terms from "@/pages/Terms";
-import HealthPrivacy from "@/pages/HealthPrivacy";
-import MobileStoreDiscover from "@/mobile/MobileStoreDiscover";
-import MobileStoreSaved from "@/mobile/MobileStoreSaved";
-import MobileStoreCampaign from "@/mobile/MobileStoreCampaign";
-import MobileStoreAccount from "@/mobile/MobileStoreAccount";
-import MobileStoreDeleteAccount from "@/mobile/MobileStoreDeleteAccount";
-import MobileReadiness from "@/mobile/MobileReadiness";
 import MobileStoreHome from "@/mobile/MobileStoreHome";
-import MobileStoreHelp from "@/mobile/MobileStoreHelp";
-import MobileMyCampaigns from "@/mobile/MobileMyCampaigns";
-import MobileStoreAtlas from "@/mobile/MobileStoreAtlas";
-import MobileStoreEvents from "@/mobile/MobileStoreEvents";
+
+const AuthPage = lazy(() => import("@/pages/AuthPage"));
+const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
+const MemberOnboarding = lazy(() => import("@/pages/MemberOnboarding"));
+const Privacy = lazy(() => import("@/pages/Privacy"));
+const Terms = lazy(() => import("@/pages/Terms"));
+const HealthPrivacy = lazy(() => import("@/pages/HealthPrivacy"));
+const MobileStoreDiscover = lazy(() => import("@/mobile/MobileStoreDiscover"));
+const MobileStoreSaved = lazy(() => import("@/mobile/MobileStoreSaved"));
+const MobileStoreCampaign = lazy(() => import("@/mobile/MobileStoreCampaign"));
+const MobileStoreAccount = lazy(() => import("@/mobile/MobileStoreAccount"));
+const MobileStoreDeleteAccount = lazy(() => import("@/mobile/MobileStoreDeleteAccount"));
+const MobileReadiness = lazy(() => import("@/mobile/MobileReadiness"));
+const MobileStoreHelp = lazy(() => import("@/mobile/MobileStoreHelp"));
+const MobileMyCampaigns = lazy(() => import("@/mobile/MobileMyCampaigns"));
+const MobileStoreAtlas = lazy(() => import("@/mobile/MobileStoreAtlas"));
+const MobileStoreEvents = lazy(() => import("@/mobile/MobileStoreEvents"));
 
 const tabs = [
   ["/", "Home", Home],
@@ -42,6 +44,7 @@ function Frame() {
       </div>
     </header>
     <main id="mobile-main" className="mx-auto w-full max-w-3xl px-4 pb-28 pt-5 sm:px-6">
+      <Suspense fallback={<p className="py-12 text-center text-sm text-slate-300" role="status">Loading page…</p>}>
       <Routes>
         <Route path="/" element={<MobileStoreHome/>}/>
         <Route path="/discover" element={<MobileStoreDiscover/>}/>
@@ -73,6 +76,7 @@ function Frame() {
           <Link className="inline-flex min-h-11 items-center rounded-lg bg-emerald-200 px-4 py-2 font-semibold text-slate-950" to="/discover">Explore campaigns</Link>
         </section>}/>
       </Routes>
+      </Suspense>
     </main>
     {!authentication && <nav aria-label="Mobile app navigation" className="fixed inset-x-0 bottom-0 z-50 border-t border-emerald-300/20 bg-[#0b1d28]/95 px-3 pt-2 backdrop-blur" style={{paddingBottom:"max(env(safe-area-inset-bottom), 8px)"}}>
       <div className="mx-auto grid max-w-3xl grid-cols-5 gap-1 sm:gap-2">
