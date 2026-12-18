@@ -13,27 +13,36 @@ These are **NEW**, independently packaged Capacitor apps for iOS and Android. Th
 
 ## Build candidate (do not publish until web-route and financial release QA passes)
 
+From the repository root, use Node 24 and the committed lockfiles. For Android, install JDK 21 and the Android SDK; for iOS, use macOS with Xcode 26 or later.
+
 ```sh
+node apps/mobile/scripts/verify-mobile.mjs --candidate || exit 1
+
 cd apps/web
-npm ci --no-audit --no-fund
-npm test
-npm run build
+# Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY for the
+# canonical IFund project, using only the public publishable key.
+export VITE_SUPABASE_OAUTH_PROVIDERS='' VITE_NATIVE_OAUTH_VERIFIED=0 VITE_NATIVE_APPLE_SIGNIN_READY=0
+test -n "$VITE_SUPABASE_URL" && test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || exit 1
+
+npm ci --legacy-peer-deps --no-audit --no-fund || exit 1
+npm run test:mobile || exit 1
+npm run build:mobile || exit 1
+test -s dist-mobile/index.html || exit 1
+
 cd ../mobile
-npm install --no-audit --no-fund
-npx cap add android
-npx cap sync android
-# Build and test Android in Android Studio (requires SDK/JDK).
-# For iOS use macOS with Xcode:
-npx cap add ios
-npx cap sync ios
-# Build and test in Xcode on actual devices.
+npm ci --legacy-peer-deps --no-audit --no-fund || exit 1
 ```
 
-Both native binaries bundle the website's built React assets instead of relying on the development-only `server.url`. Runtime API requests use the canonical Cloudflare HTTPS transport; Supabase uses the existing live project. These candidates still need real-device testing, secure native OAuth deep links, verified financial restrictions, native-specific utility review and store signing before distribution.
+Then choose **one** platform. Run `cap add` only if the native project does not already exist. Follow the matching manual workflow below for platform configuration and icon generation before syncing.
+
+- **Android:** `npx cap add android`, `node scripts/verify-android-sdk.mjs`, `node scripts/configure-native-project.mjs android`, then `npx cap sync android`. Build and test the debug APK with Android Studio or Gradle.
+- **iOS:** `npx cap add ios`, `node scripts/configure-native-project.mjs ios` (requires Ruby's `xcodeproj`), then `npx cap sync ios`. Build the simulator candidate in Xcode and arrange separate real-device testing.
+
+The native binaries bundle the dedicated mobile assets, not the normal website build or a remote WebView. A candidate build does not authorize store signing, submission, or release.
 
 ## Native runtime and offline safety
 
-The current `capacitor.config.json` serves `apps/web/dist` via the secure local Capacitor WebView origin (`capacitor://localhost` on iOS, `https://localhost` on Android). It does not load the site with a development `server.url`. The UI still requires live connectivity for current campaign/member data; no financial records are cached offline.
+The current `capacitor.config.json` serves `apps/web/dist-mobile` via the secure local Capacitor WebView origin (`capacitor://localhost` on iOS, `https://localhost` on Android). It does not load the site with a development `server.url`. The UI still requires live connectivity for current campaign/member data; no financial records are cached offline.
 
 The `server.errorPath` entry loads `mobile-offline.html` from copied web assets on load failure. This fallback is accessible and read-only; it never caches financial balances or stages payment actions.
 
@@ -54,7 +63,7 @@ key is embedded in the native apps.
 
 - `.github/workflows/ifund-native-android.yml` compiles an **installable debug APK** and an **unsigned release AAB**. The AAB cannot be submitted to Play without a separate verified release keystore; the debug APK must not be marketed as a Play Store release.
 - `.github/workflows/ifund-native-ios.yml` requires **Xcode 26+**, compiles an unsigned iOS Simulator `.app`, and packages it as `IFund-iOS-Simulator.zip`. This is **not** an iPhone-installable IPA, TestFlight build, or App Store submission.
-- The candidate workflows generate a dependency lockfile and attach it to the test artifacts. A reviewed lockfile must be committed before `--store` can succeed. Until the owner authorizes manual native builds, neither workflow has executed.
+- The candidate workflows install from committed web and mobile lockfiles with `npm ci` and attach the mobile lockfile alongside the artifacts. A lockfile attachment is build evidence, not store-readiness approval. Check the workflow run and artifact for the exact commit before claiming a candidate exists.
 - `apps/web/src/components/native/NativeConnectivityBanner.jsx` reports offline/network failures in native packages without pretending server/ledger data has been cached. `nativeApi.js` supports request-abort responsiveness without claiming to cancel a native socket.
 - Current outstanding store prerequisites include genuine Apple Developer and Google Play Console identities; independent signing artifacts; verified release app IDs; app/site association; public/user authentication acceptance; policy-compliant payments; actual iOS/Android device testing; and the website's complete route-release evidence.
 
