@@ -49,7 +49,7 @@ test("home has one main landmark covering hero, campaigns and explainer", () => 
 
 test("discover grid excludes trending/editorial highlight cards", () => {
   const discover = read("src/pages/Discover.jsx");
-  assert.match(discover, /rankTrendingCampaigns\(campaigns, 3\)/);
+  assert.match(discover, /buildDiscoverHighlights\(campaigns, editorialIds, unfiltered\)/);
   assert.match(discover, /highlightedIds/);
   assert.match(discover, /gridCampaigns\.map/);
   assert.doesNotMatch(discover, /\{filtered\.map\(\(c\) => <div key=\{c\.id\}/);

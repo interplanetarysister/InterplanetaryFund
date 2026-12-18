@@ -2,12 +2,24 @@ import { plural } from "./plural.mjs";
 
 // Atlas only accepts campaign-provided, explicitly approved broad locations.
 // No inferred street, geocoding, payment, donation or demographic fields.
-const coordinate = (value, max) =>
-  value === null || value === undefined || value === "" ||
-  !Number.isFinite(Number(value)) || Math.abs(Number(value)) > max ? null : Number(value);
+function coordinate(value, max) {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (typeof value !== "number" && !/^[+-]?\d+(?:\.\d+)?$/u.test(text)) return null;
+  const number = typeof value === "number" ? value : Number(text);
+  if (!Number.isFinite(number) || Math.abs(number) > max) return null;
+  // The storage contract publishes at most one decimal place. Do not round
+  // a more precise upstream value into an apparent organizer-approved pin.
+  const tenths = Math.round(number * 10);
+  return Math.abs(number * 10 - tenths) <= 1e-9 ? tenths / 10 : null;
+}
 
 export function mapAtlasCampaign(row = {}) {
   const approved = row.map_opt_in === true;
+  const label = approved && typeof row.public_location_label === "string"
+    ? row.public_location_label.trim() : "";
+  const lat = approved ? coordinate(row.map_latitude, 90) : null;
+  const lng = approved ? coordinate(row.map_longitude, 180) : null;
+  const canShow = approved && isBroadPublicLocationLabel(label) && lat !== null && lng !== null;
   return {
     id:String(row.id || ""),
     title:String(row.title || "Untitled campaign"),
@@ -15,10 +27,13 @@ export function mapAtlasCampaign(row = {}) {
     category:String(row.category || "other"),
     status:String(row.status || "draft"),
     map_opt_in:approved,
-    location:approved ? String(row.public_location_label || "").trim() : "",
-    latitude:approved ? coordinate(row.map_latitude,90) : null,
-    longitude:approved ? coordinate(row.map_longitude,180) : null,
+    location:canShow ? label : "",
+    latitude:canShow ? lat : null,
+    longitude:canShow ? lng : null,
   };
+}
+export function mapPublicAtlasRows(rows) {
+  return rows.filter(row => row?.status === "active").map(mapAtlasCampaign);
 }
 export function isApprovedAtlasLocation(row) {
   return row?.map_opt_in === true &&

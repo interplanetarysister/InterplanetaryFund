@@ -11,9 +11,10 @@ import { CampaignGridSkeleton } from "@/components/mobile/Skeletons";
 import PageError from "@/components/PageError";
 import PageTips from "@/components/coach/PageTips";
 import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
-import { campaignMatchesSearch, normalizeCategoryParam, rankTrendingCampaigns } from "@/lib/urlState.mjs";
+import { campaignMatchesSearch, normalizeCategoryParam } from "@/lib/urlState.mjs";
 import { useEnumParam, useScrollRestoration, useSearchParamInput } from "@/hooks/useUrlState";
 import Atlas from "./Atlas";
+import { buildDiscoverHighlights } from "@/lib/discoverHighlights.mjs";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 
 // Funding totals are not in the public preview data yet; show a neutral
@@ -190,16 +191,11 @@ export default function Discover() {
   // sortDisasterReliefFirst); the section below names them so a visitor can
   // reach them directly, and the grid keeps them in the same order.
   const reliefCampaigns = filtered.filter((c) => c.disaster_relief === true);
-  const editorialCampaigns = editorialIds
-    .map((id) => campaigns.find((c) => c.id === id)).filter(Boolean);
-  // Audit repair 2026-12-15: trending/editorial highlights must not repeat
-  // as cards in the grid below. On the unfiltered view the grid excludes
-  // highlighted ids (search/category views show every match, highlights
-  // hidden). Relief list is text links, not cards, so it stays.
+  // Unfiltered highlights occupy one card slot per campaign. Filtered
+  // views show every match in the grid, without highlighting.
   const unfiltered = !search && category === "all";
-  const trendingCampaigns = unfiltered ? rankTrendingCampaigns(campaigns, 3) : [];
-  const highlightedIds = new Set(unfiltered
-    ? [...trendingCampaigns, ...editorialCampaigns].map((c) => c.id) : []);
+  const { editorialCampaigns, trendingCampaigns, highlightedIds } =
+    buildDiscoverHighlights(campaigns, editorialIds, unfiltered);
   const gridCampaigns = filtered.filter((c) => !highlightedIds.has(c.id));
   const categories = ["all", ...Object.keys(categoryLabels)];
   const compared = compareIds.map((id) => campaigns.find((campaign) => campaign.id === id)).filter(Boolean);

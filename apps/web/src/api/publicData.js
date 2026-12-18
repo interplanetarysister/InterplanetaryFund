@@ -2,6 +2,7 @@
 // Supabase project. RLS exposes only active rows to anonymous visitors.
 // No Base44 SDK, legacy preview RPC or fallback cross-project connection.
 import { createClient } from "@supabase/supabase-js";
+import { mapPublicAtlasRows } from "../lib/atlasLocations.mjs";
 import { coverImageUrl, coverIsAI } from "../lib/campaignLifecycle.js";
 import { normalizeSupportTypes } from "../lib/supportNeeds.mjs";
 import { validateTemplateParams, validateTemplateStyle } from "../lib/campaignTemplates.js";
@@ -151,7 +152,7 @@ export async function listPublicAtlasCampaigns({ limit = 500 } = {}) {
     .order("id",{ascending:false})
     .limit(max);
   if(error || !Array.isArray(data)) throw new Error("Public Atlas campaigns could not be loaded.");
-  return data.map(row=>mapCampaign(row));
+  return mapPublicAtlasRows(data);
 }
 
 // Shorts discovery is public content, independent of financial ledger readiness.

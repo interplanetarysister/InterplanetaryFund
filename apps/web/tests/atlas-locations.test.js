@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mapAtlasCampaign, atlasLocationRows, atlasLocationSummary, isApprovedAtlasLocation, isBroadPublicLocationLabel } from "../src/lib/atlasLocations.mjs";
+import { mapAtlasCampaign, mapPublicAtlasRows, atlasLocationRows, atlasLocationSummary, isApprovedAtlasLocation, isBroadPublicLocationLabel } from "../src/lib/atlasLocations.mjs";
 
 const campaign=(overrides={})=>({
  id:"00000000-0000-4000-8000-000000000001",title:"Community Garden",
@@ -50,4 +50,25 @@ test("precise-looking street labels are excluded even if map opt-in is true",()=
   for(const label of ["Seattle area, Washington","Portland, Oregon","District 9, Seattle"]){
     assert.equal(isBroadPublicLocationLabel(label),true,label);
   }
+});
+
+test("public Atlas drops non-active rows and strips invalid location tuples",()=>{
+  const rows = mapPublicAtlasRows([
+    campaign({status:"draft",title:"Private draft"}),
+    campaign({status:"paused",title:"Paused"}),
+    campaign({title:"Visible",map_latitude:"47.60",map_longitude:"-122.30"}),
+    campaign({title:"Precise",map_latitude:47.6123}),
+    campaign({title:"Street address",public_location_label:"121 Main Street"}),
+    campaign({title:"Boolean",map_latitude:true}),
+    campaign({title:"Blank",map_latitude:"  "}),
+    campaign({title:"Coerced",map_longitude:"0x20"}),
+    campaign({title:"Bad label",public_location_label:{length:40}}),
+  ]);
+  assert.deepEqual(rows.map(r=>r.title),["Visible","Precise","Street address","Boolean","Blank","Coerced","Bad label"]);
+  assert.deepEqual([rows[0].location,rows[0].latitude,rows[0].longitude],["Seattle area, Washington",47.6,-122.3]);
+  for (const r of rows.slice(1)) {
+    assert.deepEqual([r.location,r.latitude,r.longitude],["",null,null],r.title);
+    assert.equal(isApprovedAtlasLocation(r),false,r.title);
+  }
+  assert.equal(isApprovedAtlasLocation({map_opt_in:true,location:"Seattle",latitude:47.6123,longitude:-122.3}),false);
 });
