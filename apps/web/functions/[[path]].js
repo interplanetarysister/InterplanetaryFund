@@ -105,7 +105,7 @@ export function isAssetLikePath(pathname) {
 
 function isStaticPath(pathname) {
   const path = normalizePathname(pathname);
-  return STATIC_PREFIXES.some((prefix) => path === prefix.replace(/\/$/, "") || path.startsWith(prefix));
+  return STATIC_PREFIXES.some((prefix) => (path === prefix.replace(/\/$/, "") || path.startsWith(prefix.replace(/\/$/, "") + "/")));
 }
 
 export async function onRequest(context) {
