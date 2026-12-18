@@ -10,6 +10,7 @@ import { routeVideoGeneration } from './videoGeneration.js';
 import { routeAudioClips } from './audioClips.js';
 import { routeCaptionGeneration } from './captionGeneration.js';
 import { routeGeocodeCity } from './geocodeCity.js';
+import { routeNexusMaps } from './nexusMaps.js';
 import { strategyRoute } from './agents/strategy.js';
 import { routeTeamQuestion } from './agents/teamQuestion.js';
 import { routeMissionExplore } from './missions/explore.js';
@@ -80,6 +81,7 @@ export default {
       return routeMissionPlan(request, env);
     }
     if (pathname === '/api/geocode/city') return routeGeocodeCity(request, env);
+    if (pathname === '/api/nexus/maps') return routeNexusMaps(request, env);
     if (pathname.startsWith('/api/executive/') || pathname.startsWith('/api/investor-meeting/')) {
       return routeExecutiveRequest(request, env, fetch, principal);
     }

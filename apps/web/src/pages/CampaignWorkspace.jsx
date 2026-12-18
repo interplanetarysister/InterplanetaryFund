@@ -494,13 +494,26 @@ export default function CampaignWorkspace() {
             <input id="campaign-cover" type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={COVER_URL_MAX} value={form.cover_image_url} disabled={disabled}
               onChange={(e) => change("cover_image_url", e.target.value)} className={fieldClass} />
           </label>
-          <CampaignLocationFields form={form} change={change} disabled={disabled} />
           <CampaignDocuments key={(user?.id||"guest")+":"+id} campaignId={id} ownerId={user?.id||null} />
           <p className="text-sm text-muted-foreground">
             Image and video tools live in Media Studio. Make images in{" "}
             <Link to="/media-studio?tab=generator" className="font-semibold text-primary underline">Media Studio</Link>{" "}
             and paste the cover link above.
           </p>
+        </div>
+      )}
+
+      {tab === "map" && (
+        <div role="tabpanel" id="workspace-panel-map" aria-labelledby="workspace-tab-map" className="space-y-5">
+          <h2 className="text-xl font-semibold">Campaign map</h2>
+          <p className="text-sm text-muted-foreground">Approximate city-level location only — never your home address. Ask Nexus in the existing agent chat to find nearby opt-in campaigns; sponsor/venue discovery and routing stay off until a compliant free provider is enabled.</p>
+          <CampaignLocationFields form={form} change={change} disabled={disabled} />
+          <ul className="space-y-2 text-sm" aria-label="Map capability status">
+            <li className="rounded-xl border border-border p-3">Nearby IFund campaigns: available (opt-in, approximate)</li>
+            <li className="rounded-xl border border-border p-3">Sponsors, venues, routes: unavailable — no compliant $0 provider enabled yet</li>
+            <li className="rounded-xl border border-border p-3">Events and service areas: awaiting database migration</li>
+          </ul>
+          <p className="text-xs text-muted-foreground">Map data © OpenStreetMap contributors where shown. Location does not verify a campaign.</p>
         </div>
       )}
 
