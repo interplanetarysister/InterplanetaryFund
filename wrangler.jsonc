@@ -14,5 +14,7 @@
       "enabled": false
     }
   },
+  // Audit binding is inert until explicit verified-free evidence enables it.
+  "d1_databases": [{"binding":"IFUND_AGENT_OPERATIONS_DB","database_name":"ifund-agent-operations","database_id":"ff610eeb-e18f-477a-b7f1-99896f31a24e"}],
   "ai": { "binding": "AI" }
 }

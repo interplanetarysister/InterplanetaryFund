@@ -1,7 +1,8 @@
 // Request-scoped Nexus adapter. No public MCP transport or model-supplied
 // identity. Existing chat authentication, quota and approval paths remain.
+import { agentOperationsD1 } from "./agent-operations-d1.mjs";
 import { createToolRegistry } from "./tool-registry.js";
-import { campaignManagerReadBindings, campaignManagerReadTools } from "./campaign-manager.mjs";
+import { campaignManagerReadBindings, campaignManagerReadTools, campaignManagerPrivateBindings } from "./campaign-manager.mjs";
 import { createMemberMcpWire } from "./member-mcp-wire.mjs";
 
 const role = "chief_of_staff";
@@ -115,7 +116,7 @@ export async function runNexusMcpAction({api, env, input, action, execute, clock
     return api;
   },evidence});
   try {
-    const registry=createToolRegistry({bindings,authorize:scope,clock});
+    const registry=createToolRegistry({bindings,authorize:scope,clock,audit:agentOperationsD1(env)});
     const session=registry.createMemberMcpSession({role,requestContext:{requestId:input.requestId},discoverScope:scope});
     const handle=createMemberMcpWire({session,allowedCallNames:write?[writeName]:receiptRead?[receiptReadName]:campaignManagerReadTools});
     await handle({jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"ifund-nexus",version:revision}}});
@@ -151,4 +152,52 @@ export async function runNexusMcpAction({api, env, input, action, execute, clock
   } catch {
     return {...unconfirmed(),mcp:{tool:name,status:"not_confirmed"}};
   }
+}
+
+// Private campaign operations use the same authenticated chat host. This
+// bounded command contract is explicit user input, not model-selected JSON.
+// A future mobile form can generate it. Consent changes require a separate
+// exact owner-approval flow and are deliberately not callable here yet.
+const privateWriteNames = new Set(["campaign_create","campaign_add_grant","campaign_update_grant","campaign_record_funding"]);
+export async function runNexusCampaignPrivateAction({api,env,input,clock=Date.now}) {
+  if(input?.selected!=="nexus"||!validId(api?.user?.id)||!validId(input.requestId)||typeof input.question!=="string")return null;
+  const q=input.question.trim(), list=/^(?:list|show)(?: my| tracked)? grants[?.!]?$/i.test(q);
+  const cmd=/^campaign manager (campaign_[a-z_]+) (\{[\s\S]*\})$/.exec(q);
+  if(!list&&!q.toLowerCase().startsWith("campaign manager campaign_"))return null;
+  const blocked=answer=>({answer,actions_performed:false,mcp:{tool:cmd?.[1]||"campaign_list_grants",status:"not_authorized"}});
+  const name=list?"campaign_list_grants":cmd?.[1];
+  if(!list&&(!cmd||!privateWriteNames.has(name)))return blocked("This campaign manager command is unavailable. Use the campaign workspace for preferences and other protected actions.");
+  const evidence=currentEvidence(env,"campaign_private",clock());
+  if(!evidence)return blocked("Campaign manager actions are not verified for this environment yet.");
+  if(name!=="campaign_create"&&!validId(input.campaignId))return blocked("Choose the saved campaign first.");
+  let args;
+  try {
+    args=list?{campaign_id:input.campaignId}:JSON.parse(cmd[2]);
+    if(!args||typeof args!=="object"||Array.isArray(args)||(!list&&Object.keys(args).some(k=>["owner_id","campaign_id","request_id","__proto__","constructor","prototype"].includes(k))))throw Error("invalid input");
+    if(!list)args={...args,request_id:input.requestId,...(name==="campaign_create"?{}:{campaign_id:input.campaignId})};
+    else args={campaign_id:input.campaignId};
+  }catch{return blocked("Use the campaign manager command with valid action fields only.");}
+  const owner=api.user.id;
+  const scope=async()=>{
+    if(api.user.id!==owner||await api.rpc("ifund_current_account_is_active")!==true||await api.aiPermission("campaign",false)!==true)return {allowed:false};
+    const sub=await api.rpc("ifund_story_subscription",{});
+    const level=sub?.admin_granted===true?Math.max(1,Number.isInteger(sub.level)?sub.level:0):sub?.active===true&&Number.isInteger(sub.level)?sub.level:0;
+    return {allowed:level>=1,owner_id:owner,role,plan_level:level};
+  };
+  try{
+    const bindings=campaignManagerPrivateBindings({evidence,apiForScope:async authorized=>{if(authorized.owner_id!==owner)throw Error("Invalid scope");return api;}}).filter(b=>b.name===name);
+    const registry=createToolRegistry({bindings,authorize:scope,clock,audit:agentOperationsD1(env)});
+    const session=registry.createMemberMcpSession({role,requestContext:{requestId:input.requestId},discoverScope:scope});
+    const wire=createMemberMcpWire({session,allowedCallNames:[name]});
+    await wire({jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"ifund-nexus",version:revision}}});
+    await wire({jsonrpc:"2.0",method:"notifications/initialized"});
+    const result=await wire({jsonrpc:"2.0",id:2,method:"tools/call",params:{name,arguments:args}});
+    if(result?.error||result?.result?.isError||!result?.result?.content?.[0]?.text)return {...unconfirmed(),mcp:{tool:name,status:"not_confirmed"}};
+    const data=JSON.parse(result.result.content[0].text);
+    if(list){
+      const grants=data.grants||[];
+      return {answer:grants.length?grants.map(g=>g.name+" — "+g.funder+" ("+g.status+", revision "+g.revision+", ID "+g.id+")").join("\n").slice(0,5000):"No tracked grants for this campaign.",actions_performed:false,mcp:{tool:name,status:"read_verified"}};
+    }
+    return {answer:name==="campaign_create"?"Campaign draft created.":name==="campaign_record_funding"?"Owner-reported funding recorded. No payment was processed.": "Grant record saved.",actions_performed:true,action:{kind:name,...data},mcp:{tool:name,status:"receipt_verified"}};
+  }catch{return {...unconfirmed(),mcp:{tool:name,status:"not_confirmed"}};}
 }

@@ -4,7 +4,7 @@
 // of refusing or only explaining. Money movement and external publishing
 // still require their own verified workflows and the member's go-ahead.
 import { memberApi, reply, fail } from "./memberApi.js";
-import { runNexusMcpAction } from "../services/nexus-mcp-host.mjs";
+import { runNexusMcpAction, runNexusCampaignPrivateAction } from "../services/nexus-mcp-host.mjs";
 import { IFUND_MEMBER_FIRST_AGENT_POLICY } from "./memberFirstPolicy.js";
 import { IFUND_COMMUNICATION_STYLE } from "./communicationStyle.js";
 import { readJsonBody, BodyError } from "../bodyLimit.js";
@@ -410,7 +410,8 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     // The request-scoped MCP bridge runs only in member chat, after auth,
     // quota reservation and owner-context checks. It never receives an
     // executive principal or a model-selected action.
-    const mcpOutcome = !detectedAction ? await runNexusMcpAction({api,env,input,action:null}) : null;
+    const privateOutcome = await runNexusCampaignPrivateAction({api,env,input});
+    const mcpOutcome = privateOutcome || (!detectedAction ? await runNexusMcpAction({api,env,input,action:null}) : null);
     if (mcpOutcome) return finishWithDispatch({answer:mcpOutcome.answer,
       actionsPerformed:mcpOutcome.actions_performed===true,action:mcpOutcome.action,
       dispatchRecord:null,mcp:mcpOutcome.mcp,storyExempt:detectedAction?.kind==="write_story"});

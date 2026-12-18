@@ -106,6 +106,7 @@ export function createToolRegistry({
   bindings,
   authorize,
   clock = () => Date.now(),
+  audit,
 }) {
   if (typeof authorize !== "function")
     throw Error("A current backend authorization check is required.");
@@ -254,13 +255,24 @@ export function createToolRegistry({
       )
         throw Error("Choose an allowed specialist.");
       if (!available(b)) throw Error("This tool needs fresh verification.");
-      const result = await b.invoke({ input: normalized, scope });
-      if (
-        b.effect === "write" &&
-        (await b.verifyReceipt(result, scope, normalized)) !== true
-      )
-        throw Error("This action has not been confirmed.");
-      return b.redact(result, scope);
+      // No payload, user identifiers or credentials leave the authorized
+      // request context. If enabled, fail before execution when no audit start
+      // can be persisted. Completion failure must not cause an action retry.
+      const auditId = audit ? await audit.start({role,name,effect:b.effect,revision:b.implementation_revision}) : null;
+      let status = "not_confirmed";
+      try {
+        const result = await b.invoke({ input: normalized, scope });
+        if (b.effect === "write" && (await b.verifyReceipt(result, scope, normalized)) !== true)
+          throw Error("This action has not been confirmed.");
+        const redacted = b.redact(result, scope);
+        status = b.effect === "write" ? "write_verified" : "read_verified";
+        return redacted;
+      } finally {
+        if (auditId) {
+          try { await audit.finish(auditId,status); }
+          catch { /* A started record is unresolved, never evidence to retry. */ }
+        }
+      }
     },
   };
 

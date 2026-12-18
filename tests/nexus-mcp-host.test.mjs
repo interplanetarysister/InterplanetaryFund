@@ -41,3 +41,31 @@ test("Nexus reports owner-scoped publishing receipts without submitting or retry
  assert.doesNotMatch(result.answer,/private token|facebook\.com\/222/);
  assert.equal(f.calls(),0);
 });
+
+test("private Nexus grant creation invokes the bound owner RPC once and verifies the receipt",async()=>{
+ const {runNexusCampaignPrivateAction}=await import("../worker/services/nexus-mcp-host.mjs");
+ const f=fixture(),rpc=f.api.rpc;let calls=0;
+ f.env.IFUND_NEXUS_MCP_EVIDENCE=JSON.stringify({campaign_private:evidence});
+ f.api.rpc=async(name,args)=>{
+  if(name!=="ifund_campaign_manager_write")return rpc(name,args);
+  calls++;assert.equal(args.p_campaign_id,campaign);assert.equal(args.p_request_id,requestId);
+  assert.equal(args.p_operation,"campaign_add_grant");
+  return {operation:args.p_operation,request_id:requestId,campaign_id:campaign,grant_id:saved,revision:1,status:"Researching",provenance:"owner_reported"};
+ };
+ const input={...f.input,question:'campaign manager campaign_add_grant {"name":"A","funder":"B"}'};
+ const result=await runNexusCampaignPrivateAction({...f,input});
+ assert.equal(result.mcp.status,"receipt_verified");assert.equal(result.actions_performed,true);assert.equal(calls,1);
+ const spoof=await runNexusCampaignPrivateAction({...f,input:{...input,question:'campaign manager campaign_add_grant {"name":"A","funder":"B","owner_id":"fake"}'}});
+ assert.equal(spoof.actions_performed,false);assert.equal(calls,1);
+ f.disable();assert.equal((await runNexusCampaignPrivateAction({...f,input})).actions_performed,false);assert.equal(calls,1);
+});
+test("private Nexus grant reads are owner scoped and outreach mutation needs separate approval",async()=>{
+ const {runNexusCampaignPrivateAction}=await import("../worker/services/nexus-mcp-host.mjs");
+ const f=fixture(),rest=f.api.rest;
+ f.env.IFUND_NEXUS_MCP_EVIDENCE=JSON.stringify({campaign_private:evidence});
+ f.api.rest=async(method,path)=>path.includes("ifund_campaign_grant_tracker")?[{id:saved,owner_id:owner,campaign_id:campaign,name:"Grant",funder:"Foundation",status:"Researching",revision:1,provenance:"owner_reported"}]:rest(method,path);
+ const result=await runNexusCampaignPrivateAction({...f,input:{...f.input,question:"list my grants"}});
+ assert.equal(result.mcp.status,"read_verified");assert.match(result.answer,/Grant — Foundation/);
+ const blocked=await runNexusCampaignPrivateAction({...f,input:{...f.input,question:'campaign manager campaign_outreach_opt_in {"enabled":true}'}});
+ assert.equal(blocked.actions_performed,false);assert.equal(blocked.mcp.status,"not_authorized");
+});
