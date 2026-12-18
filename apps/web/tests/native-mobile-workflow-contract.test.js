@@ -73,3 +73,24 @@ test("manual Pages release and source security QA use Node 24", () => {
     manualOnly(source);
   }
 });
+
+test("native build instructions use locked installs and verify mobile output before sync", () => {
+  const readme = readFileSync(new URL("../../mobile/README.md", import.meta.url), "utf8");
+  const build = readme.split("## Build candidate")[1].split("## Native runtime")[0];
+  assert.equal((build.match(/npm ci --legacy-peer-deps --no-audit --no-fund/g) ?? []).length, 2);
+  assert.doesNotMatch(build, /npm install|npm run build\s*$/m);
+  const outputCheck = build.indexOf("test -s dist-mobile/index.html");
+  assert.ok(outputCheck > build.indexOf("npm run build:mobile"));
+  assert.ok(build.indexOf("npx cap sync android") > outputCheck);
+  assert.ok(build.indexOf("npx cap sync ios") > outputCheck);
+});
+
+test("connection address keeps one URL autocomplete hint without auto-capitalization", () => {
+  const panel = readFileSync(new URL("../src/components/connections/ConnectionDetailPanel.jsx", import.meta.url), "utf8");
+  const field = [...panel.matchAll(/<input\b[\s\S]*?\/>/g)].find(([tag]) => tag.includes("value={linkInput}"))?.[0];
+  assert.ok(field, "Missing public page address field");
+  assert.match(field, /\btype="url"/);
+  assert.match(field, /\bautoComplete="url"/);
+  assert.match(field, /\bautoCapitalize="off"/);
+  assert.equal((field.match(/\bautoComplete=/g) ?? []).length, 1);
+});
