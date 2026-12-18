@@ -1,4 +1,5 @@
 import { serviceSkill } from "./skills/index.js";
+import { campaignManagerReadTools } from "./campaign-manager.mjs";
 import { CONNECTION_POLICY_VERSION } from "../connections/catalog.js";
 const ownerOnly = new Set([
   "applyAgentContentDraft",
@@ -8,6 +9,7 @@ const ownerOnly = new Set([
   "executeIntegrationChange",
 ]);
 const readTools = new Set([
+  ...campaignManagerReadTools,
   "discoverConnectionMethods",
   "getAgentAccountContext",
   "getStripeIntegrationAudit",
