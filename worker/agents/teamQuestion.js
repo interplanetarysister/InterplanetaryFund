@@ -342,6 +342,19 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     if(privateIntent){
       const outcome=await runNexusCampaignPrivateAction({api,env,input});
       if(!outcome)fail(400,"Private campaign request could not be verified.");
+      // These deterministic calls do not consume inference. Do not complete
+      // the question reservation when no receipt was verified: a later retry
+      // must reserve the SAME id/hash and the native RPC remains idempotent.
+      // Do not save a terminal agent reply under that same event key yet.
+      if(["not_confirmed","not_authorized"].includes(outcome.mcp?.status)){
+        const released=await api.rpc("ifund_release_agent_question",quotaReservation);
+        if(released!==true)fail(503,"Your request is unconfirmed. Check saved receipts before retrying the same reference.");
+        quotaCompleted=true; // settled by release, not by consumption
+        return noStore(200,{agent:input.selected,agent_name:SPECIALISTS[input.selected],
+          answer:limitParagraphs(redactTeamCredentials(outcome.answer)),type:"advisory",
+          actions_performed:false,mcp:outcome.mcp,consultations:[],context_saved:false,
+          coordination_needed:false,inference_completed:true});
+      }
       return finishWithDispatch({answer:outcome.answer,actionsPerformed:outcome.actions_performed===true,action:outcome.action,mcp:outcome.mcp,dispatchRecord:null});
     }
     const generateDispatchDraft = async (messages) => {

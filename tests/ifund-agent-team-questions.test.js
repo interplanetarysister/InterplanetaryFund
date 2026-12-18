@@ -285,4 +285,27 @@ test("explicit campaign command is isolated from model and unrelated knowledge a
  const result=await response.json();
  assert.equal(result.mcp.status,"not_authorized");assert.equal(result.actions_performed,false);assert.equal(modelCalls,0);
  assert.ok(!f.calls.some(([url])=>url.includes("story_subscription")));
+ assert.ok(f.calls.some(([url])=>url.endsWith("/rpc/ifund_release_agent_question")));
+ assert.ok(!f.calls.some(([url])=>url.endsWith("/rpc/ifund_complete_agent_question")));
+});
+
+test("unconfirmed deterministic private write releases a reservation for exact-reference retry without inference",async()=>{
+ const question='campaign manager campaign_create {"name":"Fixture","description":"Private fixture","goal":"10","currency":"USD"}';
+ const backend=mockBackend();let attempts=0,models=0;const refs=[];
+ const fetcher=async(url,options={})=>{
+  if(url.endsWith("/rpc/ifund_story_subscription"))return Response.json({active:true,level:1});
+  if(url.endsWith("/rpc/ifund_reserve_agent_question"))refs.push(JSON.parse(options.body));
+  return backend.fetcher(url,options);
+ };
+ const evidence={available:true,tested_revision:"nexus-campaign-private-v2",implementation_revision:"nexus-campaign-private-v2",cost_status:"verified_free",valid_until:new Date(Date.now()+3600000).toISOString()};
+ const blockedEnv={...env,AI:{run:async()=>{models++;throw Error("model not expected");}},
+  IFUND_NEXUS_MCP_ENABLED:"enabled",IFUND_NEXUS_MCP_EVIDENCE:JSON.stringify({campaign_private:evidence}),IFUND_AGENT_OPERATIONS_D1_ENABLED:"enabled",IFUND_AGENT_OPERATIONS_D1_COST_STATUS:"verified_free",
+  IFUND_AGENT_OPERATIONS_DB:{prepare(){return {bind(){return {async run(){attempts++;throw Error("Audit budget exhausted");}};}};}}};
+ for(let i=0;i<2;i++){
+  const result=await routeTeamQuestion(request(question),blockedEnv,fetcher);
+  assert.equal(result.status,200);const body=await result.json();assert.equal(body.mcp.status,"not_confirmed");assert.equal(body.actions_performed,false);
+ }
+ assert.equal(attempts,2);assert.equal(models,0);assert.deepEqual(refs[0],refs[1]);
+ assert.equal(backend.calls.filter(([u])=>u.endsWith("/rpc/ifund_release_agent_question")).length,2);
+ assert.ok(!backend.calls.some(([u])=>u.endsWith("/rpc/ifund_complete_agent_question")||u.endsWith("/rpc/ifund_campaign_manager_create")));
 });
