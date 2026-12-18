@@ -47,7 +47,7 @@ export function StepCard({ n, name, hint, onDark = false, compact = false, class
 // stay visible but inert, exactly like the flows they retrofit.
 export function StageJumpNav({ stages, current, onSelect, label, disabledFor, onDark = false, compact = false }) {
   return (
-    <nav aria-label={label} className={`flex flex-nowrap overflow-x-auto ${compact ? "gap-1.5" : "gap-2 pb-1"}`}>
+    <nav aria-label={label} className={`flex flex-wrap ${compact ? "gap-1.5" : "gap-2"}`}>
       {stages.map((s) => (
         <button key={s.n} type="button" onClick={() => onSelect(s.n)}
           disabled={disabledFor ? disabledFor(s.n) : false}

@@ -9,3 +9,10 @@ test("walkthrough guide: sequenced steps link to real routes, collapsible, progr
  const home=read("../src/pages/Home.jsx"); assert.match(home,/Create free account/); assert.match(home,/\/walkthrough/);
  assert.match(read("../src/pages/MemberOnboarding.jsx"),/\/walkthrough/);
 });
+
+test("walkthrough minors: pills wrap, signed-in step 1 wording",()=>{
+ const kit=read("../src/components/ui/StageKit.jsx");
+ assert.match(kit,/flex flex-wrap/); assert.doesNotMatch(kit,/flex-nowrap overflow-x-auto/);
+ const w=read("../src/pages/Walkthrough.jsx");
+ assert.match(w,/You're signed in/); assert.match(w,/stages=\{steps\}/);
+});
