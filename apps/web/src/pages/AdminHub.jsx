@@ -12,6 +12,7 @@ import AdminAudit from "./AdminAudit";
 import AdminDeletionQueue from "./AdminDeletionQueue";
 import AdminStudio from "./AdminStudio";
 import AdminHelpEditor from "./AdminHelpEditor";
+import AdminAgentContent from "./AdminAgentContent";
 import AdminSponsorInquiries from "./AdminSponsorInquiries";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import { EditorialFeaturingAdmin } from "@/components/subscriptions/EditorialFeaturing";
@@ -32,6 +33,7 @@ const restricted = [
   { to: "/admin/studio", title: "Website studio", detail: "Manage authorized site content", icon: Sparkles },
   { to: "/admin/help", title: "Help Center editor", detail: "Manage published help guidance", icon: BookOpen },
   { to: "/admin/sponsor-inquiries", title: "Sponsor inquiries", detail: "Review sponsor inquiry submissions", icon: HeartHandshake },
+  { to: "/admin/content", title: "Agent content", detail: "Review saved AI-assisted content drafts and verified publication records", icon: Sparkles },
 ];
 
 // Sprint 8 (2026-11-25): Admin Console (40-page list, page 21) — one tabbed
@@ -62,6 +64,7 @@ const ADMIN_CONSOLE_TABS = Object.freeze([
   { id: "studio", label: "Website studio", superAdminOnly: true },
   { id: "help", label: "Help Center editor", superAdminOnly: true },
   { id: "sponsor-inquiries", label: "Sponsor inquiries", superAdminOnly: true },
+  { id: "content", label: "Agent content", superAdminOnly: true },
 ]);
 
 // Tab state lives in the URL (?tab=audit) so Admin Console tabs are
@@ -200,6 +203,12 @@ export default function AdminHub() {
       {tab === "help" && (
         <div role="tabpanel" id="admin-panel-help" aria-labelledby="admin-tab-help">
           {superAdminTabPanel("help", <AdminHelpEditor />)}
+        </div>
+      )}
+
+      {tab === "content" && (
+        <div role="tabpanel" id="admin-panel-content" aria-labelledby="admin-tab-content">
+          {superAdminTabPanel("content", <AdminAgentContent key={user?.id} ownerId={user?.id} />)}
         </div>
       )}
 

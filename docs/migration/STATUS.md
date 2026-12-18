@@ -327,3 +327,12 @@ publishing. See `supabase/migrations/pending/README.md`.
 repository, so it is possible the branded `apps/web` application is not what is
 deployed. The owner needs to report the Pages build command and output
 directory.
+
+## 2026-12-17 — NEXUS M7 continuation (PR #543)
+
+- [x] Phase 4/5 M7 scoped source corrections, owner/receipt isolation tests and Admin Console tab behavior. Independently reviewed.
+- [x] Prior migration-history SQL bytes reconciled in source; additive corrective RPC prepared and tested in isolated PostgreSQL. It remains **SOURCE ONLY**.
+- [ ] Full-site route, role/platform and persisted operation acceptance; hosted review/CI, protected merge, immutable preview and authorized production promotion.
+- [ ] Authenticated live M7 acceptance: public apex inventory route currently returns HTTP 404. No new deployment or live SQL mutation in this continuation.
+
+See [M7 evidence](../operations/NEXUS_M7_CONTENT_INVENTORY_20261217.md), [release blocker](BLOCKERS.md#2026-12-17--nexus-m7-owner-scoped-inventory-release-pr-543), and [PR #543](https://github.com/interplanetarysister/InterplanetaryFund/pull/543). Existing historical phase statuses are not superseded by this scoped checkpoint.
