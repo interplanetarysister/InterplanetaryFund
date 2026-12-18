@@ -46,12 +46,16 @@ jobs:
           persist-credentials: false
 
       - name: Pin the one approved release to canonical main
+        id: revision
         env:
           REF_NAME: ${{ github.ref }}
         run: |
           set -euo pipefail
           test "$REF_NAME" = "refs/heads/main" || { echo "::error::Dispatch the canonical main branch only"; exit 1; }
-          echo "Approved release revision: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          revision="$(git rev-parse HEAD)"
+          test "$revision" = "$GITHUB_SHA" || { echo "::error::Checkout does not match the approved revision"; exit 1; }
+          echo "sha=$revision" >> "$GITHUB_OUTPUT"
+          echo "Approved release revision: $revision" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/setup-node@v4
         with:
@@ -93,9 +97,14 @@ jobs:
         working-directory: apps/web
         run: |
           set -euo pipefail
+          test ! -e dist/ifund-build-receipt.json
+          test -z "$(git status --porcelain --untracked-files=no)" || { echo "::error::Tracked files changed during build"; exit 1; }
           find dist -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/ifund-dist-files.sha256
           test -s /tmp/ifund-dist-files.sha256
           sha256sum --check /tmp/ifund-dist-files.sha256
+          printf '{"revision":"%s","artifact_sha256":"%s"}\n' \
+            "$(git rev-parse HEAD)" "$(sha256sum /tmp/ifund-dist-files.sha256 | cut -d' ' -f1)" \
+            > dist/ifund-build-receipt.json
           echo "One immutable compiled artifact created from $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
           {
             echo "revision=$(git rev-parse HEAD)"
@@ -130,13 +139,10 @@ jobs:
             pages deploy dist
             --project-name=interplanetaryfund-migration
             --branch=preview
+            --commit-hash=${{ steps.revision.outputs.sha }}
+            --commit-dirty=false
 
-      - name: Smoke-test the preview before production promotion
+      - name: Verify the immutable preview serves the sealed artifact
         env:
           DEPLOYMENT_URL: ${{ steps.preview.outputs.deployment-url }}
-        run: |
-          set -euo pipefail
-          test -n "$DEPLOYMENT_URL" || { echo "::error::Preview deployment URL not returned"; exit 1; }
-          case "$DEPLOYMENT_URL" in https://*.pages.dev|https://*.pages.dev/) ;; *) echo "::error::Unexpected preview URL"; exit 1;; esac
-          curl --fail --silent --show-error --retry 4 --retry-delay 3 --retry-connrefused "$DEPLOYMENT_URL" -o /dev/null
-
+        run: node scripts/verify-pages-preview-artifact.mjs "$DEPLOYMENT_URL" apps/web/dist
