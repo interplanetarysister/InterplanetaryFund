@@ -107,12 +107,12 @@ export default function FinanceDashboard({ embedded = false }) {
             <div className="flex flex-col items-end gap-2">
               <strong className="tabular-nums">{cents(c.raised_cents)}</strong>
               <button type="button" className="min-h-11 rounded-lg border border-border px-3 text-xs"
-                aria-expanded={docsForCampaign===c.campaign_id}
+                aria-expanded={docsForCampaign===c.campaign_id} aria-controls={"finance-documents-"+c.campaign_id}
                 onClick={()=>setDocsForCampaign(v=>v===c.campaign_id?"":c.campaign_id)}>
                 {docsForCampaign===c.campaign_id?"Hide private budget references":"Review private fundraising documents"}
               </button>
             </div>
-            {docsForCampaign===c.campaign_id&&<div className="w-full">
+            {docsForCampaign===c.campaign_id&&<div id={"finance-documents-"+c.campaign_id} className="w-full">
               <p className="mb-2 text-xs text-muted-foreground">Reference documents are not receipts and never change verified balances.</p>
               <AgentDocumentReferences campaignId={c.campaign_id}/>
             </div>}

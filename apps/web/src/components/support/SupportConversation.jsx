@@ -60,11 +60,11 @@ export default function SupportConversation({ ticketId, ticketStatus }) {
   }
 
   return <div className="mt-3 border-t border-border pt-3">
-    <button type="button" aria-expanded={expanded} onClick={() => setExpanded(s => !s)}
+    <button type="button" aria-expanded={expanded} aria-controls={"support-conversation-" + ticketId} onClick={() => setExpanded(s => !s)}
       className="min-h-11 rounded-lg border border-border px-4 py-2 text-sm font-semibold">
       {expanded ? "Hide conversation" : "View conversation"}
     </button>
-    {expanded && <section aria-label="Support conversation" className="mt-3 space-y-3">
+    {expanded && <section id={"support-conversation-" + ticketId} aria-label="Support conversation" className="mt-3 space-y-3">
       {state.phase === "loading" && <p role="status" className="text-sm">Loading verified conversation…</p>}
       {state.error && <p role="alert" className="text-sm text-red-700">{state.error}</p>}
       {notice && <p role="status" className="text-sm text-cyan-800">{notice}</p>}

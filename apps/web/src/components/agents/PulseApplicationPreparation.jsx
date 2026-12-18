@@ -1,4 +1,4 @@
-import {useMemo,useState} from "react";
+import {useId,useMemo,useState} from "react";
 import AgentDocumentReferences from "./AgentDocumentReferences";
 
 /** Application preparation only; no external submission or source-data export. */
@@ -6,6 +6,7 @@ export default function PulseApplicationPreparation({opportunity,campaign}) {
  const [notes,setNotes]=useState("");
  const [notice,setNotice]=useState("");
  const [expanded,setExpanded]=useState(false);
+ const panelId=useId();
  const guide=useMemo(()=>{
   const source=String(opportunity?.title||"Opportunity").slice(0,160);
   const provider=String(opportunity?.provider||"Provider").slice(0,160);
@@ -29,9 +30,9 @@ export default function PulseApplicationPreparation({opportunity,campaign}) {
   catch{setNotice("Clipboard unavailable. Select the worksheet text to copy manually.");}
  }
  return <section className="mt-3 rounded-xl border border-border p-3" aria-label="PULSE application preparation">
-  <button type="button" className="min-h-11 w-full text-left text-sm font-semibold" aria-expanded={expanded}
+  <button type="button" className="min-h-11 w-full text-left text-sm font-semibold" aria-expanded={expanded} aria-controls={panelId}
    onClick={()=>setExpanded(x=>!x)}>{expanded?"Hide":"Prepare"} an application worksheet</button>
-  {expanded&&<div className="mt-3 space-y-3">
+  {expanded&&<div id={panelId} className="mt-3 space-y-3">
    <p className="text-xs text-muted-foreground">This worksheet is made locally. It does not submit to the provider, verify that you qualify, or upload private campaign content.</p>
    {campaign?.isOwned===true&&<AgentDocumentReferences campaignId={campaign.id} onInsert={facts=>{
       setNotes(previous=>((previous?previous+"\n":"")+"Reference facts to verify: "+facts).slice(0,800));

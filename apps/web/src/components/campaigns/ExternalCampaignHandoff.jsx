@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { buildExternalCampaignKit } from "@/lib/externalCampaignKit";
 
 const destinations = [
@@ -10,6 +10,7 @@ const destinations = [
 export default function ExternalCampaignHandoff({ form, disabled = false }) {
   const [message, setMessage] = useState("");
   const [showKit, setShowKit] = useState(false);
+  const panelId = useId();
   const kit = buildExternalCampaignKit(form);
   const hasCopy = Boolean(form?.title?.trim() || form?.summary?.trim() || form?.story?.trim());
   async function copyKit() {
@@ -39,10 +40,10 @@ export default function ExternalCampaignHandoff({ form, disabled = false }) {
     <div className="flex flex-wrap gap-2">
       <button type="button" onClick={copyKit} disabled={disabled || !hasCopy} className="min-h-11 rounded-xl border border-border px-4 font-semibold disabled:opacity-50">Copy campaign kit</button>
       <button type="button" onClick={downloadKit} disabled={disabled || !hasCopy} className="min-h-11 rounded-xl border border-border px-4 font-semibold disabled:opacity-50">Download text kit</button>
-      <button type="button" onClick={() => setShowKit(value => !value)} className="min-h-11 rounded-xl border border-border px-4 font-semibold" aria-expanded={showKit}>{showKit ? "Hide" : "Preview"} kit</button>
+      <button type="button" onClick={() => setShowKit(value => !value)} className="min-h-11 rounded-xl border border-border px-4 font-semibold" aria-expanded={showKit} aria-controls={panelId}>{showKit ? "Hide" : "Preview"} kit</button>
     </div>
     {message && <p role="status" className="text-sm">{message}</p>}
-    {showKit && <label className="block text-sm font-semibold">Your export text<textarea readOnly rows={12} value={kit} className="mt-2 w-full rounded-xl border border-input bg-background p-3 font-mono text-xs" /></label>}
+    {showKit && <label id={panelId} className="block text-sm font-semibold">Your export text<textarea readOnly rows={12} value={kit} className="mt-2 w-full rounded-xl border border-input bg-background p-3 font-mono text-xs" /></label>}
     <h3 className="font-semibold">Open a fundraising destination</h3>
     <div className="flex flex-wrap gap-3">
       {destinations.map(item => <a key={item.name} href={item.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 font-semibold">Visit {item.name} (new tab)</a>)}

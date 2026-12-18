@@ -241,11 +241,11 @@ export default function MyCampaigns() {
             </div>
             <div className="mt-3">
               <button type="button" className="min-h-11 rounded-lg border border-border px-3 text-sm font-semibold"
-                aria-expanded={documentCampaignId===campaign.id}
+                aria-expanded={documentCampaignId===campaign.id} aria-controls={"campaign-documents-"+campaign.id}
                 onClick={()=>setDocumentCampaignId(value=>value===campaign.id?"":campaign.id)}>
                 {documentCampaignId===campaign.id?"Hide private documents":"Manage private campaign documents"}
               </button>
-              {documentCampaignId===campaign.id&&<div className="mt-3">
+              {documentCampaignId===campaign.id&&<div id={"campaign-documents-"+campaign.id} className="mt-3">
                 <CampaignDocuments key={campaign.id} campaignId={campaign.id} ownerId={campaign.owner_id} />
               </div>}
             </div>
