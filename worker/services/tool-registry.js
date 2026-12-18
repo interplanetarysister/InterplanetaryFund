@@ -155,7 +155,7 @@ export function createToolRegistry({
       throw Error("This tool is not currently available to this service.");
     return b;
   }
-  return {
+  const registry = {
     definitions(role, scope) {
       if (!eligibleScope(role, scope)) return [];
       return serviceSkill(role)
@@ -180,7 +180,7 @@ export function createToolRegistry({
           };
         });
     },
-    async invoke(role, name, input, requestContext) {
+    async invoke(role, name, input, requestContext, expectedOwner) {
       const b = binding(role, name);
       if (
         !input ||
@@ -213,7 +213,8 @@ export function createToolRegistry({
         input: structuredClone(normalized),
         requestContext,
       });
-      if (!eligibleScope(role, scope))
+      if (!eligibleScope(role, scope) ||
+          (expectedOwner !== undefined && scope.owner_id !== expectedOwner))
         throw Error(
           "Current owner authorization and service eligibility are required.",
         );
@@ -258,4 +259,39 @@ export function createToolRegistry({
       return b.redact(result, scope);
     },
   };
+
+  // Transport-neutral MCP handlers. Only a trusted, authenticated host may
+  // open this member session; no role/owner/context comes from MCP arguments.
+  // Administrative tools require a separate endpoint and are never exposed here.
+  registry.createMemberMcpSession = ({ role, requestContext, discoverScope }) => {
+    if (role === "admin_builder_agent" || typeof discoverScope !== "function")
+      throw Error("A member MCP session is required.");
+    let owner;
+    async function discover() {
+      const scope = await discoverScope({ role, requestContext });
+      if (!eligibleScope(role, scope) || (owner !== undefined && owner !== scope.owner_id))
+        throw Error("Current member authorization is required.");
+      owner = scope.owner_id;
+      return registry.definitions(role, scope)
+        .filter(({ function: f }) => !adminTools.has(f.name))
+        .map(({ function: f }) => ({ name: f.name, description: f.description, inputSchema: f.parameters }));
+    }
+    return Object.freeze({
+      async listTools() { return { tools: await discover() }; },
+      async callTool(params) {
+        try {
+          const tools = await discover();
+          if (!params || typeof params.name !== "string" || !tools.some(t => t.name === params.name))
+            throw Error("Tool unavailable.");
+          const result = await registry.invoke(role, params.name, params.arguments ?? {}, requestContext, owner);
+          return { content: [{ type: "text", text: JSON.stringify(result) ?? "null" }] };
+        } catch {
+          // Do not disclose provider/security details or imply a write did not occur.
+          // A host must reconcile receipts before retrying an ambiguous outcome.
+          return { isError: true, content: [{ type: "text", text: "Operation not confirmed; check authorization and execution receipts before retrying." }] };
+        }
+      },
+    });
+  };
+  return registry;
 }
