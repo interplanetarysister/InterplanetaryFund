@@ -119,7 +119,10 @@ export async function runNexusMcpAction({api, env, input, action, execute, clock
     return api;
   },evidence});
   try {
-    const registry=createToolRegistry({bindings,authorize:scope,clock,audit:agentOperationsD1(env)});
+    const audit = agentOperationsD1(env);
+    if (write && !audit)
+      return {answer:"The content action audit database is not enabled. No MCP action was executed.",actions_performed:false,mcp:{tool:name,status:"not_authorized"}};
+    const registry=createToolRegistry({bindings,authorize:scope,clock,audit});
     const session=registry.createMemberMcpSession({role,requestContext:{requestId:input.requestId},discoverScope:scope});
     const handle=createMemberMcpWire({session,allowedCallNames:write?[writeName]:receiptRead?[receiptReadName]:campaignManagerReadTools});
     await handle({jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"ifund-nexus",version:revision}}});

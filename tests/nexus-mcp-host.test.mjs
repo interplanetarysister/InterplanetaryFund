@@ -24,6 +24,11 @@ function fixture() {
     async aiPermission(){return allowed;},
     async rest(method,path){assert.equal(method,"GET");assert.ok(path.includes("owner_id=eq."+owner));assert.ok(path.includes("id=eq."+campaign));return [{id:campaign,owner_id:other?saved:owner,title:"Campaign",summary:"A member's summary",category:"community",goal_amount:100,status:"draft"}];}};
   const env={IFUND_NEXUS_MCP_ENABLED:"enabled",IFUND_NEXUS_MCP_EVIDENCE:JSON.stringify({campaign_reads:evidence,content_writes:evidence})};
+  Object.assign(env, {
+    IFUND_AGENT_OPERATIONS_D1_ENABLED:"enabled",
+    IFUND_AGENT_OPERATIONS_D1_COST_STATUS:"verified_free",
+    IFUND_AGENT_OPERATIONS_DB:{prepare(){return {bind(){return {async run(){return {success:true,meta:{changes:1}};}};}};}},
+  });
   const input={selected:"nexus",requestId,campaignId:campaign,question:"campaign status"};
   const action={kind:"save_document_draft",brief:"Write a personal document"};
   const execute=async args=>{calls++;assert.equal(args.api,api);assert.equal(args.action,action);assert.equal(args.requestId,requestId);return {answer:"Saved for review.",actions_performed:true,action:{kind:action.kind,saved_record_id:saved,published:false}};};
@@ -151,4 +156,21 @@ test("grant read names the bounded set, sample count and exact campaign, without
  const result=await runNexusCampaignPrivateAction({...f,input});
  assert.equal(result.mcp.campaign_id,campaign);assert.match(result.answer,/12 tracked grants returned. Showing 4/);assert.doesNotMatch(result.answer,/Grant 11/);
  rows[0].status="provider-paid";assert.equal((await runNexusCampaignPrivateAction({...f,input})).mcp.status,"not_confirmed");
+});
+
+test("content actions cannot run or fall through without the verified dedicated D1 recorder", async () => {
+  for (const settings of [
+    {IFUND_AGENT_OPERATIONS_D1_ENABLED:"disabled"},
+    {IFUND_AGENT_OPERATIONS_D1_COST_STATUS:"unknown"},
+    {IFUND_AGENT_OPERATIONS_DB:undefined},
+  ]) {
+    const f = fixture();
+    const result = await runNexusMcpAction({...f,env:{...f.env,...settings}});
+    assert.equal(result.actions_performed,false);
+    assert.notEqual(result.mcp.status,"receipt_verified");
+    assert.equal(f.calls(),0);
+  }
+  const f = fixture();
+  const read = await runNexusMcpAction({...f,action:null,env:{...f.env,IFUND_AGENT_OPERATIONS_D1_ENABLED:"disabled"}});
+  assert.equal(read.mcp.status,"read_verified");
 });
