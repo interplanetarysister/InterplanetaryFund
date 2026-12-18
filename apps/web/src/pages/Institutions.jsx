@@ -286,7 +286,7 @@ export default function Institutions() {
         <strong>Agent-guided campaign matching</strong>
         <p className="mt-1 text-sm text-muted-foreground">Select a published campaign or one of your private drafts to preview category relevance. Matching runs locally in your browser: private draft content is not sent to external providers. This is not a guarantee of eligibility or an automatic application.</p>
       </div></div>
-      <SearchableSelect label="Compare with campaign — type to find" value={selectedCampaign}
+      <SearchableSelect id="inst-campaign" label="Compare with campaign — type to find" value={selectedCampaign}
         options={[{ value: "", label: "Browse all research sources" }, ...campaigns.map(c => ({ value: c.id, label: `${c.isOwned ? "Your campaign · " : ""}${c.title || "Untitled campaign"}${c.isOwned && c.status !== "active" ? " (private or unpublished)" : ""}` }))]}
         onChange={setSelectedCampaign} className="mt-4" />
       {ownerLoadWarning&&<p role="status" className="mt-2 text-xs text-amber-700">{ownerLoadWarning}</p>}

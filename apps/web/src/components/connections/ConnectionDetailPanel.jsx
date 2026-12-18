@@ -293,7 +293,6 @@ export default function ConnectionDetailPanel({ workspace }) {
               placeholder={selected.site || "https://example.com/my-page"}
               onChange={(event) => setLinkInput(event.target.value)}
               className={INPUT}
-              autoComplete="url"
             />
           </label>
           <label className="block space-y-1 text-sm font-medium">
