@@ -311,6 +311,21 @@ export function detectAgentAction(question) {
     if (boundary.kind === "money" && negated.includes("withdraw")) continue;
     if (boundary.re.test(text)) return { kind: "boundary", boundary: boundary.kind, answer: boundary.answer };
   }
+  // Explicit authoring for an outside destination is private content work,
+  // not permission to publish or impersonate another account. Keep it as a
+  // review draft even if "post" is used as the type of content.
+  const externalPlatforms = [...new Set((text.match(/\b(facebook|instagram|tiktok|twitter|linkedin|youtube|reddit|threads|bluesky|email|sms|whatsapp)\b/gi)||[]).map(lower))];
+  const externalDraft = /^(?:(?:please|can you|could you|would you)\s+)*(?:write|draft|compose|prepare|create|generate)\b/i.test(text) &&
+    /\b(post|caption|content|copy|message|announcement|update|script|email|bio|description)\b/i.test(text) &&
+    !isAdviceQuestion(text) && !/\b(?:don't|do not|never)\s+(?:write|draft|compose|prepare|create|generate)\b/i.test(text) &&
+    !/\bsupporter (?:message|email|update)\b/i.test(text) &&
+    /\b(?:(?:for|on|to|via)\s+(?:my\s+)?(?:facebook|instagram|tiktok|twitter|linkedin|youtube|reddit|threads|bluesky|email|sms|whatsapp)|(?:facebook|instagram|tiktok|twitter|linkedin|youtube|reddit|threads|bluesky|email|sms|whatsapp)\s+(?:post|caption|content|copy|message|announcement|update|script|bio|description))\b/i.test(text);
+  if (externalDraft && externalPlatforms.length === 1)
+    return { kind:"queue_external_publish",platform:externalPlatforms[0],
+      brief:text, quoted:null, title:null, draftOnly:true };
+  if (externalDraft && externalPlatforms.length > 1)
+    return {kind:"boundary",boundary:"destination_choice",
+      answer:"Which platform should I write for first? I can prepare a separate draft for each destination without posting or sending anything."};
   // External publish/send (2026-12-17): never a dead-end refusal and
   // never sent from chat. The exact text is queued for the member's
   // per-post approval in the review queue (human checkpoint preserved);
@@ -698,7 +713,7 @@ export async function executeAgentAction({ api, env, action, campaignId, request
     const platformLabel = action.platform === "sms" ? "text message" : action.platform;
     // Facebook Pages has the live review-queue RPC; use it when a campaign
     // resolves and the member's share choice allows agent drafting.
-    if (action.platform === "facebook") {
+    if (action.platform === "facebook" && action.draftOnly !== true) {
       const { campaign } = await resolveCampaign(api, { campaignId, title: null }).catch(() => ({ campaign: null }));
       if (campaign) {
         try {
@@ -720,7 +735,9 @@ export async function executeAgentAction({ api, env, action, campaignId, request
         status: "awaiting_member_approval", published: false } } });
     if (saved) {
       const receiptPath = `/agents?saved=${saved.id}#saved-work`;
-      const completion = action.platform === "facebook"
+      const completion = action.draftOnly === true
+        ? "This is a private draft. Nothing has been posted or sent."
+        : action.platform === "facebook"
         ? "Nothing has been posted; set agent drafting to draft/review in Connections and ask again to queue it for the Post button there."
         : `Nothing has been posted or sent; IFund has no ${platformLabel} posting adapter yet, so review this exact text and post it yourself when ready.`;
       return { answer: `Done — I saved this exact text for your approval before anything goes to ${platformLabel}: ${CAMPAIGN_ORIGIN}${receiptPath}. ${completion}\n\n"${body.slice(0, 500)}"`,
