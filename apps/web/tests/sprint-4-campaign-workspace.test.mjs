@@ -14,12 +14,12 @@ const read = (path) => readFileSync(resolve(root, path), "utf8");
 // The single-page editor moved into tab panels at /workspace/campaign/:id;
 // /campaigns/:id/edit stays as a compatibility redirect.
 
-test("workspace tabs are exactly the nine approved tabs, in order", () => {
+test("workspace tabs are exactly the ten approved tabs, in order", () => {
   assert.deepEqual(
     CAMPAIGN_WORKSPACE_TABS.map((tab) => tab.label),
-    ["Story", "Media", "Updates", "Goals", "Finance Tasks", "Spending", "Tasks", "Growth", "Missions"],
+    ["Story", "Media", "Updates", "Goals", "Finance Tasks", "Spending", "Tasks", "Growth", "Map", "Missions"],
   );
-  assert.equal(new Set(CAMPAIGN_WORKSPACE_TABS.map((tab) => tab.id)).size, 9);
+  assert.equal(new Set(CAMPAIGN_WORKSPACE_TABS.map((tab) => tab.id)).size, 10);
   const page = read("src/pages/CampaignWorkspace.jsx");
   for (const tab of CAMPAIGN_WORKSPACE_TABS) {
     assert.ok(page.includes(`id="workspace-panel-${tab.id}"`), `missing panel ${tab.id}`);
@@ -35,7 +35,7 @@ test("deep-link hashes switch to the tab holding the target field", () => {
   assert.equal(tabForWorkspaceField("campaign-summary"), "story");
   assert.equal(tabForWorkspaceField("campaign-story"), "story");
   assert.equal(tabForWorkspaceField("campaign-goal"), "goals");
-  assert.equal(tabForWorkspaceField("campaign-atlas-location"), "media");
+  assert.equal(tabForWorkspaceField("campaign-atlas-location"), "map");
   assert.equal(tabForWorkspaceField("campaign-cover"), "media");
   assert.equal(tabForWorkspaceField("campaign-unknown"), null);
   assert.equal(tabForWorkspaceField(""), null);
@@ -56,8 +56,8 @@ test("validation failure switches to the tab containing the problem field", () =
   assert.equal(tabForValidationProblem("Set a fundraising goal before publishing."), "goals");
   assert.equal(tabForValidationProblem("The cover image link is too long."), "media");
   assert.equal(tabForValidationProblem("Enter a valid http or https cover image link."), "media");
-  assert.equal(tabForValidationProblem("For public Atlas placement, use a broad city or region name (2–80 characters), never an address, unit, or ZIP code."), "media");
-  assert.equal(tabForValidationProblem("Use approximate public latitude and longitude with at most one decimal place. Never use an exact home address."), "media");
+  assert.equal(tabForValidationProblem("For public Atlas placement, use a broad city or region name (2–80 characters), never an address, unit, or ZIP code."), "map");
+  assert.equal(tabForValidationProblem("Use approximate public latitude and longitude with at most one decimal place. Never use an exact home address."), "map");
   const page = read("src/pages/CampaignWorkspace.jsx");
   assert.match(page, /setTab\(targetTab, \{ replace: true \}\)/); // B4 deep-link replace
   assert.match(page, /tabForValidationProblem\(problems\[0\]\)/);
