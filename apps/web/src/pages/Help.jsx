@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Search, LifeBuoy, Link2, ArrowRight, BookOpen, Rocket,
   Megaphone, HeartHandshake, Wallet, ShieldCheck, CreditCard, Bot, Users,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { HELP_CATEGORIES, helpArticlePath } from "@/lib/helpCenter";
+import { clearHelpSearchLocation } from "@/lib/helpSearchLocation.mjs";
 import { helpArticles, searchHelpArticles } from "@/lib/helpArticles";
 import { parsePublicHelpIndex } from "@/lib/studioHelpContent.mjs";
 import { useAuthSession } from "@/hooks/useAuthSession";
@@ -34,6 +35,8 @@ export function tabFromParam(value) {
 
 export default function Help() {
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   // B4: shared tab pattern — push history, preserve ?q=/?category=/
   // ?request= and the hash, normalize invalid ?tab= away with replace.
   const [tab, setTab] = useEnumParam({ param: "tab", allowed: HELP_TABS, fallback: "help" });
@@ -183,7 +186,7 @@ export default function Help() {
           <BookOpen className="w-7 h-7 text-cyan-600 mx-auto mb-3" aria-hidden="true" />
           <p className="font-semibold">No articles match that search.</p>
           <button type="button" className="mt-3 inline-flex min-h-11 items-center text-sm underline text-cyan-700 dark:text-cyan-300"
-            onClick={() => { syncQueryLocal(""); setParams({}, { replace: true }); }}>Clear search and filters</button>
+            onClick={() => { syncQueryLocal(""); navigate(clearHelpSearchLocation(location), { replace: true }); }}>Clear search and filters</button>
         </div>}
       </section>
 
