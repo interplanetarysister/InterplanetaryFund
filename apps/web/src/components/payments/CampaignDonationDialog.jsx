@@ -272,7 +272,7 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
       <DialogHeader className="space-y-3 border-b border-[#e5ebf5] bg-gradient-to-b from-[#f2f7ff] to-white px-5 pb-5 pt-6 text-left sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
           <p className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[.16em] text-[#003087]"><HandHeart className="h-4 w-4" /> Interplanetary Fund</p>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c5d6ee] bg-white px-3 py-1 text-[11px] font-semibold text-[#003087]"><LockKeyhole className="h-3.5 w-3.5" /> Secure checkout by PayPal</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c5d6ee] bg-white px-3 py-1 text-xs font-semibold text-[#003087]"><LockKeyhole className="h-3.5 w-3.5" /> Secure checkout by PayPal</span>
         </div>
         <DialogTitle className="pr-9 text-xl font-bold leading-snug text-[#11264b] sm:text-2xl">Support {campaign?.title || "this campaign"}</DialogTitle>
         <DialogDescription className="text-sm text-slate-600">{sandboxMode
@@ -363,7 +363,7 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
               <p className="text-center text-xs font-semibold text-slate-600">Or pay with PayPal</p>
               <div ref={paypalHost} aria-label="Eligible PayPal payment buttons" className="relative min-h-[44px] w-full"/>
               {walletNotice&&<p role="status" className="text-xs text-slate-500">{walletNotice}</p>}
-              <p className="flex items-center justify-center gap-2 text-center text-[11px] text-slate-500"><ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#003087]"/> Checkout and card fields securely provided by PayPal. Your payment details are never stored by IFund.</p>
+              <p className="flex items-center justify-center gap-2 text-center text-xs text-slate-500"><ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#003087]"/> Checkout and card fields securely provided by PayPal. Your payment details are never stored by IFund.</p>
             </section>
             </>}
           </>}

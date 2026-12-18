@@ -1032,7 +1032,7 @@ export default function MediaStudio() {
               <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-yellow-300">Import a video from a link (optional)</summary>
             <div className="mt-2 flex flex-wrap items-end gap-3">
               <label className="block min-w-0 flex-1 text-sm font-medium">Import a video from a link
-                <input type="url" inputMode="url" value={linkUrl} disabled={busy === "import-link"}
+                <input type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} inputMode="url" value={linkUrl} disabled={busy === "import-link"}
                   onChange={(e) => setLinkUrl(e.target.value)}
                   placeholder="https://www.youtube.com/watch?v=… or a Vimeo or IFund public video link"
                   className="mt-2 min-h-11 w-full rounded-xl border border-slate-500 bg-slate-900 px-3 py-2 text-slate-100" />
@@ -1083,7 +1083,7 @@ export default function MediaStudio() {
                           className="h-full w-full border-0" allowFullScreen
                           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" />
                       ) : selected.kind === "video" ? (
-                        <video ref={videoRef} key={selected.id} src={selected.url} controls playsInline
+                        <video ref={videoRef} key={selected.id} src={selected.url} controls playsInline aria-label={`Preview of ${selected.name}`}
                           className="h-full w-full object-cover" style={{ filter, objectPosition: anchorPosition }}
                           onLoadedMetadata={(e) => {
                             const video = e.currentTarget;

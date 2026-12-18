@@ -45,7 +45,7 @@ export default function CampaignFundingCard({ campaign, onDonate, className = ""
       {platformOnlyMode ? (
         <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-center">
           <p className="text-xs font-semibold text-amber-900">Donations unavailable right now</p>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-amber-800">Donations cannot start right now, so no payment will start. Supporting the platform is separate from giving to this campaign.</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-amber-800">Donations cannot start right now, so no payment will start. Supporting the platform is separate from giving to this campaign.</p>
         </div>
       ) : (
         <p className="flex items-center justify-center gap-1.5 text-xs text-stone-600 mt-3">

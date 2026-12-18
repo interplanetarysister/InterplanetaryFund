@@ -320,7 +320,7 @@ export default function Events() {
               <Field label="Estimated value (USD)"><Input type="number" min="0" step=".01" value={itemForm.estimated_value} onChange={v=>setItemForm({...itemForm,estimated_value:v})}/></Field>
               {itemForm.item_type==="auction_item"&&<Field label="Starting bid (USD)"><Input type="number" min="0" step=".01" value={itemForm.starting_bid} onChange={v=>setItemForm({...itemForm,starting_bid:v})}/></Field>}
               <Field label="Checkout provider"><ProviderSelect value={itemForm.checkout_provider} onChange={v=>setItemForm({...itemForm,checkout_provider:v})}/></Field>
-              <Field label="External item checkout URL"><Input type="url" placeholder="https://" value={itemForm.checkout_url} onChange={v=>setItemForm({...itemForm,checkout_url:v})}/></Field>
+              <Field label="External item checkout URL"><Input type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="https://" value={itemForm.checkout_url} onChange={v=>setItemForm({...itemForm,checkout_url:v})}/></Field>
               <p className="text-xs text-muted-foreground">Use the provider&rsquo;s official page. IFund does not process bids or ticket payments.</p>
               <div className="flex flex-wrap gap-2"><button disabled={saving} className="min-h-11 rounded-xl bg-cyan-700 px-4 text-sm font-semibold text-white">{saving?"Saving…":editingItemId?"Update item":"Save item"}</button><button type="button" onClick={()=>setShowItemForm(false)} className="min-h-11 rounded-xl border px-4 text-sm">Close</button></div>
             </form>}
@@ -418,7 +418,7 @@ function EventForm({form,setForm,campaigns,saving,onSave,onClose,edit=false}) {
     <Field label="Event details"><Textarea value={form.description} onChange={v=>update("description",v)} maxLength={5000} placeholder="What the event supports, what guests can expect, and how it helps the cause."/></Field>
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label="External checkout provider"><ProviderSelect value={form.checkout_provider} onChange={v=>update("checkout_provider",v)}/></Field>
-      <Field label="Event ticket / donation / registration link"><Input type="url" value={form.checkout_url} onChange={v=>update("checkout_url",v)} placeholder="https://"/></Field>
+      <Field label="Event ticket / donation / registration link"><Input type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} value={form.checkout_url} onChange={v=>update("checkout_url",v)} placeholder="https://"/></Field>
     </div>
     <p className="text-xs text-muted-foreground">Supported providers: Eventbrite, PayPal, 32auctions, Auctria, GiveSmart, Givebutter, Zeffy, BetterUnite, and OneCause. Links are checked against the selected provider. IFund does not collect or forward payments from these links.</p>
     <div className="flex flex-wrap gap-3">

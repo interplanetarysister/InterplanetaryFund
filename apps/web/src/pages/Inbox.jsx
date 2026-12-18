@@ -273,7 +273,7 @@ export default function Inbox() {
           </div>}
           <form onSubmit={submitCompose} className="space-y-2" aria-label="Compose mail">
             <h3 className="text-sm font-semibold">{compose.inReplyTo ? "Reply" : "Compose"}</h3>
-            <input required type="email" value={compose.to} aria-label="Recipient"
+            <input required type="email" autoComplete="off" value={compose.to} aria-label="Recipient"
               onChange={e => setCompose(c => ({ ...c, to: e.target.value }))}
               placeholder="Recipient email" className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" />
             <input value={compose.subject} aria-label="Subject" maxLength={240}

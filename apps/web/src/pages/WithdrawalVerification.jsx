@@ -195,7 +195,7 @@ function WithdrawalBalancePanel({ authUser }) {
         </dl>
         {state.payoutReady && Number(item.available_cents)>=1000 && <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
           <label className="flex-1 text-sm font-medium">Withdrawal amount
-            <input type="number" min="10" step="0.01" max={(Number(item.available_cents)/100).toFixed(2)}
+            <input type="number" inputMode="decimal" min="10" step="0.01" max={(Number(item.available_cents)/100).toFixed(2)}
               value={amounts[item.campaign_id]||""}
               onChange={e=>setAmounts(v=>({...v,[item.campaign_id]:e.target.value}))}
               disabled={busy}

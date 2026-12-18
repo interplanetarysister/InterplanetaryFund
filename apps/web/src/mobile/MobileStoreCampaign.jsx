@@ -140,7 +140,7 @@ export default function MobileStoreCampaign() {
   if(phase==="error")return <div className="space-y-4 py-8" role="alert"><h1 className="text-2xl font-bold">Campaign couldn't be loaded</h1><p>{error}</p><Link to="/discover" className="underline">Explore campaigns</Link></div>;
   return <article className="space-y-6">
     <Link to="/discover" className="inline-flex min-h-11 items-center gap-2 text-sm text-emerald-200 underline"><ArrowLeft aria-hidden="true" className="h-4 w-4"/> Back to campaigns</Link>
-    {validImage(campaign.cover_image_url)&&<img src={validImage(campaign.cover_image_url)} alt="" className="max-h-96 w-full rounded-2xl object-cover" referrerPolicy="no-referrer"/>}
+    {validImage(campaign.cover_image_url)&&<img src={validImage(campaign.cover_image_url)} alt={campaign.title} loading="eager" fetchpriority="high" className="max-h-96 w-full rounded-2xl object-cover" referrerPolicy="no-referrer"/>}
     <header className="space-y-3">
       <p className="text-xs uppercase tracking-[.2em] text-emerald-200">{campaign.category||"Fundraising"}</p>
       <h1 className="text-3xl font-bold">{campaign.title}</h1>

@@ -35,7 +35,7 @@ export default function PlatformSupportHostedButton() {
             Prefer PayPal&apos;s hosted page? Continue on PayPal
           </a>
         </p>
-        <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] leading-relaxed text-slate-500">
+        <p className="mt-3 flex items-center justify-center gap-1.5 text-xs leading-relaxed text-slate-500">
           <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
           Pay securely with the methods PayPal offers you at checkout.
         </p>

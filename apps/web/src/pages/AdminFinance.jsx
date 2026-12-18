@@ -196,8 +196,8 @@ export default function AdminFinance({ embedded = false }) {
           <div><p className="text-xs text-muted-foreground">Net platform support after PayPal fees</p><p className="text-xl font-semibold tabular-nums">{money(sumVerifiedCents(platform, "net_cents"))}</p></div>
         </div>
         <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-sm"><thead><tr className="border-b border-border">
-            <th className="py-3 pr-4">PayPal transaction</th><th className="py-3 pr-4">Allocation</th><th className="py-3 pr-4">Received</th><th className="py-3 pr-4">Gross</th><th className="py-3 pr-4">Processor fee</th><th className="py-3 pr-4">Net</th><th className="py-3">Origin</th>
+          <table className="min-w-full text-left text-sm"><caption className="sr-only">PayPal platform donations and merchant receipts</caption><thead><tr className="border-b border-border">
+            <th scope="col" className="py-3 pr-4">PayPal transaction</th><th scope="col" className="py-3 pr-4">Allocation</th><th scope="col" className="py-3 pr-4">Received</th><th scope="col" className="py-3 pr-4">Gross</th><th scope="col" className="py-3 pr-4">Processor fee</th><th scope="col" className="py-3 pr-4">Net</th><th scope="col" className="py-3">Origin</th>
           </tr></thead><tbody>{shown.map(r=><tr key={r.paypal_transaction_id} className="border-b border-border">
             <td className="py-3 pr-4 font-mono text-xs">{r.paypal_transaction_id}</td><td className="py-3 pr-4">{r.allocation_status === "platform_support" ? "IFund platform donation" : "No verified allocation"}</td>
             <td className="py-3 pr-4">{new Date(r.occurred_at).toLocaleString()}</td>

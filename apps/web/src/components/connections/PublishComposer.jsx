@@ -194,7 +194,7 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
           </label>
           <p id="publish-char-count" className="text-xs text-muted-foreground">{text.length} / {MAX_TEXT} characters</p>
           <label className="block space-y-2 text-sm font-medium">Link to share (optional)
-            <input type="url" className={INPUT} value={link} maxLength={2000}
+            <input type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} className={INPUT} value={link} maxLength={2000}
               onChange={(event) => setLink(event.target.value)} placeholder="https://interplanetaryfund.com/campaign/…" />
           </label>
           <SearchableSelect label="Pair with an IFund campaign (optional) — type to find" value={campaignId}
