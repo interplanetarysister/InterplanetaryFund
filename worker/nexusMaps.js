@@ -5,6 +5,7 @@ import { response } from './reads.js';
 import { readJsonBody, BodyError } from './bodyLimit.js';
 import { MAP_TOOLS, MAP_COST_POLICY, validateMapInput, publicLocation, haversineKm, validCoordinates } from '../apps/web/src/lib/nexusMaps.mjs';
 import { routeGeocodeCity } from './geocodeCity.js';
+import { checkBurstLimit, publishActivity } from './coordination.js';
 const SUPABASE_URL = 'https://ssibsfmtodgximseeqsv.supabase.co';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function bounded(fetcher, url, init) {
@@ -38,7 +39,13 @@ export async function routeNexusMaps(request, env = {}, fetcher = fetch) {
     if (!idr.ok || !UUID.test(idr.json?.id || '') || idr.json.is_anonymous) return done(401, { status: 'blocked', message: 'Sign in required.' });
     user = idr.json;
   } catch { return done(503, { status: 'failed', message: 'Identity check unavailable.' }); }
+  // Burst guard via Durable Object (fail-open when unbound/exhausted);
+  // tier quotas in Supabase remain authoritative.
+  const burst = await checkBurstLimit(env, 'nexus-maps:' + user.id, { limit: 60, windowMs: 60000 });
+  if (!burst.allowed) { emit(tool, 'blocked', 'Rate limit'); return done(429, { status: 'blocked', message: 'Too many map requests; retry after ' + burst.resetAt + '.' }); }
   emit(tool, 'running', 'Executing ' + tool);
+  // Live activity for the owner's room; ephemeral, never blocks execution.
+  publishActivity(env, 'user:' + user.id, { requestId, tool, status: 'running', timestamp: new Date().toISOString() }).catch(() => {});
   const meta = MAP_TOOLS.find(t => t.name === tool);
   try {
     if (tool === 'map_capabilities') { emit(tool,'completed','Capabilities listed'); return done(200,{status:'completed',data:{tools:MAP_TOOLS,costPolicy:MAP_COST_POLICY}}); }
