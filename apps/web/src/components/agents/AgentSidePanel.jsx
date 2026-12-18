@@ -389,7 +389,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
       </form>
       <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
         <Link to="/agents" className="ifund-agent-panel-tool inline-flex min-h-11 items-center gap-1 text-sm text-cyan-300">Meet the team <ExternalLink size={12}/></Link>
-        <Link to="/messaging" className="ifund-agent-panel-tool inline-flex min-h-11 items-center gap-1 text-sm text-cyan-300">Open in Messaging <ExternalLink size={12}/></Link>
+        <Link to="/messaging" className="ifund-agent-panel-tool inline-flex min-h-11 items-center gap-1 text-sm text-cyan-300">Open in Messaging · campaign actions <ExternalLink size={12}/></Link>
       </div>
     </div>
   </aside>;

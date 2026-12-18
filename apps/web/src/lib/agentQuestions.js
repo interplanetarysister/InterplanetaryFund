@@ -40,7 +40,7 @@ function projectMcp(result, requestId, campaignId) {
   }
   return {tool:m.tool,status:m.status};
 }
-export async function askIFundAgent(client,{question,agent="auto",ownerId,campaignId=null,goalTitle=null,fetcher=fetch,signal}){
+export async function askIFundAgent(client,{question,agent="auto",ownerId,campaignId=null,goalTitle=null,fetcher=fetch,signal,requestId=crypto.randomUUID()}){
   if(typeof question!=="string" || question.trim().length<1 ||
      question.length>TEAM_QUESTION_LIMIT)
     throw Error("Enter a message of 1–2,000 characters.");
@@ -52,7 +52,7 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
   if(session.error || session.data?.session?.user?.id!==ownerId ||
      !session.data.session.access_token)
     throw Error("Your session could not be confirmed.");
-  const requestId=crypto.randomUUID();
+  if(!UUID.test(requestId||""))throw Error("Invalid request reference.");
   const response=await fetcher("/api/agents/team/question",{
     method:"POST",
     headers:{"Content-Type":"application/json",

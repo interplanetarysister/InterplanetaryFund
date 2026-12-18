@@ -12,7 +12,7 @@ export default function AgentActionReceiptCard({ action, mcp }) {
     const labels={
       campaign_create:"Campaign draft created", campaign_add_grant:"Grant saved",
       campaign_update_grant:"Grant updated",campaign_record_funding:"Reported funding recorded",
-      campaign_list_grants:"Tracked grants read",campaign_status:"Campaign status read",
+      campaign_outreach_opt_in:"Outreach preference saved",campaign_list_grants:"Tracked grants read",campaign_status:"Campaign status read",
       campaign_story_draft:"Story outline prepared",campaign_recommendations:"Recommendations prepared",
       campaign_implementation_plan:"Plan prepared",campaign_funding_search_queries:"Search suggestions prepared",
       campaign_promo_draft:"Promotion preview prepared",manageAgentContentDraft:"Content saved for review",
@@ -26,8 +26,9 @@ export default function AgentActionReceiptCard({ action, mcp }) {
         {!success && <p className="mt-1 text-sm">Review your saved work before trying again. No completion is confirmed.</p>}
         {mcp.funding_id && <p className="mt-1 text-sm">USD {(mcp.amount_cents/100).toFixed(2)} · owner-reported, not a processed payment</p>}
         {mcp.grant_id && <p className="mt-1 text-sm">{mcp.grant_status} · revision {mcp.revision} · owner-reported</p>}
+        {mcp.tool==="campaign_outreach_opt_in" && success && <p className="mt-1 text-sm">Preference only; no external activity authorized.</p>}
         {mcp.campaign_id && <Link className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm font-semibold" to={"/workspace/campaign/"+mcp.campaign_id}>Open campaign workspace</Link>}
-        {action?.receipt_path && <Link className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm font-semibold" to={action.receipt_path}>Open private saved work</Link>}
+        {typeof action?.receipt_path==="string" && /^\/agents\?saved=[A-Za-z0-9-]+#saved-work$/.test(action.receipt_path) && <Link className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm font-semibold" to={action.receipt_path}>Open private saved work</Link>}
       </div>
     );
   }

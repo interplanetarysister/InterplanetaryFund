@@ -17,6 +17,7 @@ import SpecialistServiceWorkspace from "@/components/agents/SpecialistServiceWor
 import { AGENT_IDENTITIES, AgentIdentityIcon } from "@/components/agents/AgentIdentityIcon";
 import AgentConsultationTrail from "@/components/agents/AgentConsultationTrail";
 import AgentDispatchCard from "@/components/agents/AgentDispatchCard";
+import NexusCampaignActionPanel from "@/components/agents/NexusCampaignActionPanel";
 import AgentActionReceiptCard from "@/components/agents/AgentActionReceiptCard";
 import GoalKnowledgeCard from "@/components/agents/GoalKnowledgeCard";
 import AIPermissionPreferences from "@/components/permissions/AIPermissionPreferences";
@@ -166,9 +167,9 @@ export default function AgentsTeam() {
       requestRef.current.controller?.abort();
     };
   },[user?.id]);
-  async function submitAgentQuestion(event) {
-    event.preventDefault();
-    if(questionBusy || agentQuestion.trim().length<1) return;
+  async function submitAgentQuestion(event, prepared = null) {
+    event?.preventDefault();
+    if(questionBusy || requestRef.current.controller&&!requestRef.current.controller.signal.aborted || gateway.status==="unavailable" || (!prepared&&agentQuestion.trim().length<1)) return;
     if(!aiPermissionGranted){setQuestionError("Private AI help is switched off for your account. Use the AI Assistance switch just above the Ask button to turn it on, then ask again.");return;}
     const owner=user?.id;
     if(!owner){setQuestionError("Sign in to ask a specialist.");return;}
@@ -176,22 +177,23 @@ export default function AgentsTeam() {
     const controller=new AbortController();
     const generation=++requestRef.current.generation;
     requestRef.current.controller=controller;
-    const submittedQuestion=agentQuestion.trim();
+    const submittedQuestion=prepared?.summary || agentQuestion.trim();
     const submittedAgent=agentMode;
     setQuestionBusy(true);setQuestionError("");setAgentReply(null);
     try{
       const result=await askIFundAgent(authClient(),{
-        question:submittedQuestion,agent:submittedAgent,ownerId:owner,
-        campaignId:selection.campaignId,signal:controller.signal,
+        question:prepared?.command || submittedQuestion,agent:prepared?"nexus":submittedAgent,ownerId:owner,
+        campaignId:prepared?prepared.campaignId:selection.campaignId,signal:controller.signal,...(prepared?{requestId:prepared.requestId}:{}),
       });
       if(generation!==requestRef.current.generation || controller.signal.aborted) return;
       setSelected(result.agent,{replace:true});setAgentReply({question:submittedQuestion,...result});
       setShowWriting(false);setShowService(false);
+      return result;
     }catch(cause){
       if(generation!==requestRef.current.generation || controller.signal.aborted) return;
       setQuestionError(cause?.message || "The agent could not respond.");
     }finally{
-      if(generation===requestRef.current.generation) setQuestionBusy(false);
+      if(generation===requestRef.current.generation) {requestRef.current.controller=null;setQuestionBusy(false);}
     }
   }
   async function reviewAnswerInCampaign(){
@@ -299,6 +301,7 @@ export default function AgentsTeam() {
           {questionBusy ? "NEXUS and your team are working…" : "Ask NEXUS"}
         </button>
       </form>
+      <NexusCampaignActionPanel key={user?.id} ownerId={user?.id} campaignId={selection.campaignId} disabled={!aiPermissionGranted||questionBusy||gateway.status==="unavailable"} onRun={prepared=>submitAgentQuestion(null,prepared)}/>
       {agentReply && <article className="ifund-agents-reply mt-6 space-y-3" aria-live="polite">
         <div className="flex items-center gap-3">
           <AgentIdentityIcon identity={agentReply.agent} size={48}/>

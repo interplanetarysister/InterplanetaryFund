@@ -156,14 +156,19 @@ export async function runNexusMcpAction({api, env, input, action, execute, clock
 
 // Private campaign operations use the same authenticated chat host. This
 // bounded command contract is explicit user input, not model-selected JSON.
-// A future mobile form can generate it. Consent changes require a separate
+// The mobile form generates this same contract. Consent changes require a separate
 // exact owner-approval flow and are deliberately not callable here yet.
 const privateWriteNames = new Set(["campaign_create","campaign_add_grant","campaign_update_grant","campaign_record_funding"]);
+export function isNexusCampaignPrivateIntent(question) {
+  if(typeof question!=="string")return false;
+  const q=question.trim();
+  return /^(?:list|show)(?: my| tracked)? grants[?.!]?$/i.test(q)||q.toLowerCase().startsWith("campaign manager campaign_");
+}
 export async function runNexusCampaignPrivateAction({api,env,input,clock=Date.now}) {
   if(input?.selected!=="nexus"||!validId(api?.user?.id)||!validId(input.requestId)||typeof input.question!=="string")return null;
   const q=input.question.trim(), list=/^(?:list|show)(?: my| tracked)? grants[?.!]?$/i.test(q);
   const cmd=/^campaign manager (campaign_[a-z_]+) (\{[\s\S]*\})$/.exec(q);
-  if(!list&&!q.toLowerCase().startsWith("campaign manager campaign_"))return null;
+  if(!isNexusCampaignPrivateIntent(q))return null;
   const blocked=answer=>({answer,actions_performed:false,mcp:{tool:cmd?.[1]||"campaign_list_grants",status:"not_authorized"}});
   const name=list?"campaign_list_grants":cmd?.[1];
   if(!list&&(!cmd||!privateWriteNames.has(name)))return blocked("This campaign manager command is unavailable. Use the campaign workspace for preferences and other protected actions.");

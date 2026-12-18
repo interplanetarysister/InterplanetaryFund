@@ -9,6 +9,7 @@ import { canAskAgentWithSavedPermission } from "@/lib/agentAdvisoryPermission.mj
 import AIPermissionPreferences from "@/components/permissions/AIPermissionPreferences";
 import AgentConsultationTrail from "@/components/agents/AgentConsultationTrail";
 import AgentDispatchCard from "@/components/agents/AgentDispatchCard";
+import NexusCampaignActionPanel from "@/components/agents/NexusCampaignActionPanel";
 import AgentActionReceiptCard from "@/components/agents/AgentActionReceiptCard";
 import GoalKnowledgeCard from "@/components/agents/GoalKnowledgeCard";
 import { AGENT_IDENTITIES, AgentIdentityIcon } from "@/components/agents/AgentIdentityIcon";
@@ -133,12 +134,12 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
     return () => controller.abort();
   },[ownerId,permission.status,refreshSavedHistory]);
 
-  async function submit(event, analyze = false) {
+  async function submit(event, analyze = false, prepared = null) {
     event?.preventDefault?.();
     if (inFlight.current || busy || !ownerId || !permission.allowed || liveState==="unavailable") return;
-    const input = draft.trim();
+    const input = prepared?.summary || draft.trim();
     if (!input || input.length > MAX_MESSAGE_LENGTH) return;
-    const question = analyze ? ANALYSIS_PREFIX + input : input;
+    const question = prepared?.command || (analyze ? ANALYSIS_PREFIX + input : input);
     if (question.length > MAX_MESSAGE_LENGTH) {
       setError("For analysis, shorten your request to " + (MAX_MESSAGE_LENGTH - ANALYSIS_PREFIX.length) + " characters.");
       return;
@@ -147,20 +148,20 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
     inFlight.current = controller;
     const requestOwner = ownerId;
     const requestAgent = selected;
-    const requestId = crypto.randomUUID();
+    const requestId = prepared?.requestId || crypto.randomUUID();
     setBusy(true);
     chat.pinToBottom();
     setError("");
-    setDrafts(previous => ({...previous,[requestAgent]:""}));
+    if (!prepared) setDrafts(previous => ({...previous,[requestAgent]:""}));
     setThreads(previous => ({
       ...previous,
-      [requestAgent]:[...(previous[requestAgent] || []),{
-        id:requestId,kind:"user",text:input,analysis:analyze
+      [requestAgent]:[...(previous[requestAgent] || []).filter(item=>item.id!==requestId),{
+        id:requestId,kind:"user",text:input,analysis:analyze,structured:Boolean(prepared)
       }]
     }));
     try {
       const result = await askIFundAgent(authClient(), {
-        question, agent:requestAgent, ownerId:requestOwner, campaignId, signal:controller.signal
+        question, agent:requestAgent, ownerId:requestOwner, campaignId:prepared ? prepared.campaignId : campaignId, signal:controller.signal, requestId
       });
       if (controller.signal.aborted || ownerGuard.current !== requestOwner) return;
       setThreads(previous => ({
@@ -170,16 +171,17 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
           text:result.answer,consultations:result.consultations,dispatch:result.dispatch,goalKnowledge:result.goal_knowledge,action:result.action,mcp:result.mcp,analysis:result.analysis
         }]
       }));
+      return result;
     } catch (cause) {
       if (controller.signal.aborted || ownerGuard.current !== requestOwner) return;
-      setDrafts(previous => ({...previous,[requestAgent]:input}));
+      if (!prepared) setDrafts(previous => ({...previous,[requestAgent]:input}));
       // Keep the user's action in the feed on failure (owner directive
       // 2026-12-17): mark it not-delivered instead of removing it.
       setThreads(previous => ({
         ...previous,
         [requestAgent]:(previous[requestAgent] || []).map(item => item.id === requestId ? {...item, failed:true} : item)
       }));
-      setError(cause?.message || "Your message could not be delivered. It is saved in the composer for retry.");
+      setError(prepared ? "Campaign action completion is unconfirmed. Check the saved receipts before retrying." : cause?.message || "Your message could not be delivered. It is saved in the composer for retry.");
     } finally {
       if (inFlight.current === controller) {
         inFlight.current = null;
@@ -236,7 +238,7 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
           (message.kind==="user"?"ml-auto bg-cyan-600/15 sm:max-w-[86%]":"mr-auto border border-border bg-card sm:max-w-[95%]")}>
         <div className="flex items-center gap-2 font-semibold">
           {message.kind==="answer"&&<AgentIdentityIcon identity={message.agent} size={28}/>}
-          {message.kind==="user"?(message.analysis?"You · Analysis request":"You")+(message.failed?" · not delivered — saved in composer for retry":""):AGENT_IDENTITIES[message.agent]?.name||"AI Agent"}
+          {message.kind==="user"?(message.analysis?"You · Analysis request":"You")+(message.failed?(message.structured?" · completion unconfirmed":" · not delivered — saved in composer for retry"):""):AGENT_IDENTITIES[message.agent]?.name||"AI Agent"}
         </div>
         <FoldedText text={message.text}/>
         {message.kind==="answer"&&message.analysis&&<details className="rounded-lg border border-border p-2 text-xs">
@@ -270,6 +272,7 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
     </div>}
     {error&&<p role="alert" className="rounded-xl border border-red-500/40 p-3 text-sm text-red-600 dark:text-red-300">{error}</p>}
 
+    <NexusCampaignActionPanel key={ownerId} ownerId={ownerId} campaignId={campaignId} disabled={!permission.allowed||busy||liveState==="unavailable"} onRun={prepared=>submit(null,false,prepared)}/>
     <form onSubmit={event=>submit(event,false)} className="shrink-0 space-y-2 bg-card pb-1">
       <label htmlFor="ifund-member-agent-message" className="block text-sm font-semibold">
         Your message to NEXUS

@@ -58,9 +58,9 @@ test("Campaign context is threaded to askIFundAgent", () => {
   assert.match(messaging, /campaignId=\{requestedCampaign\}/);
   const chat = src("components/agents/MemberAgentChat.jsx");
   assert.match(chat, /campaignId = null/);
-  assert.match(chat, /ownerId:requestOwner, campaignId,/);
+  assert.match(chat, /ownerId:requestOwner, campaignId:prepared \? prepared\.campaignId : campaignId,/);
   const team = src("pages/AgentsTeam.jsx");
-  assert.match(team, /campaignId:selection\.campaignId/);
+  assert.match(team, /campaignId:prepared\?prepared\.campaignId:selection\.campaignId/);
 });
 
 // MED 5: header trial CTA gated on ready+available+verified+not native;

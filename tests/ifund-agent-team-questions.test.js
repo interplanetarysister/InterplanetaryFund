@@ -273,3 +273,16 @@ test("client accepts REACH answers and passes prepared-work cards through saniti
   const dropped = await askIFundAgent(client, { question: "q", agent: "reach", ownerId: UID, fetcher: async () => Response.json(bad) });
   assert.equal(dropped.dispatch, null);
 });
+
+test("explicit campaign command is isolated from model and unrelated knowledge actions",async()=>{
+ const question='campaign manager campaign_create {"name":"Refine knowledge about my goal","description":"Publish to Instagram","goal":"10","currency":"USD"}';
+ assert.equal(validateTeamQuestion({request_id:KEY,question,agent:"auto"}).selected,"nexus");
+ assert.throws(()=>validateTeamQuestion({request_id:KEY,question,agent:"story"}),/NEXUS/);
+ let modelCalls=0;
+ const f=mockBackend();
+ const response=await routeTeamQuestion(request(question),{...env,AI:{run:async()=>{modelCalls++;throw Error("unexpected model");}}},f.fetcher);
+ assert.equal(response.status,200);
+ const result=await response.json();
+ assert.equal(result.mcp.status,"not_authorized");assert.equal(result.actions_performed,false);assert.equal(modelCalls,0);
+ assert.ok(!f.calls.some(([url])=>url.includes("story_subscription")));
+});

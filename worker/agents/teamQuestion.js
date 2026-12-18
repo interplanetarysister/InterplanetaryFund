@@ -4,7 +4,7 @@
 // of refusing or only explaining. Money movement and external publishing
 // still require their own verified workflows and the member's go-ahead.
 import { memberApi, reply, fail } from "./memberApi.js";
-import { runNexusMcpAction, runNexusCampaignPrivateAction } from "../services/nexus-mcp-host.mjs";
+import { runNexusMcpAction, runNexusCampaignPrivateAction, isNexusCampaignPrivateIntent } from "../services/nexus-mcp-host.mjs";
 import { IFUND_MEMBER_FIRST_AGENT_POLICY } from "./memberFirstPolicy.js";
 import { IFUND_COMMUNICATION_STYLE } from "./communicationStyle.js";
 import { readJsonBody, BodyError } from "../bodyLimit.js";
@@ -56,7 +56,9 @@ export function validateTeamQuestion(raw) {
     fail(400, "Enter a message of 1–2,000 characters and choose a valid team member.");
   const question = raw.question.trim();
   const recommendation = recommendAgent(question);
-  const selected = raw.agent && raw.agent !== "auto" ? raw.agent : recommendation.target;
+  const privateIntent=isNexusCampaignPrivateIntent(question);
+  if(privateIntent&&raw.agent&&raw.agent!=="auto"&&raw.agent!=="nexus")fail(400,"Use NEXUS for private campaign commands.");
+  const selected = privateIntent?"nexus":raw.agent && raw.agent !== "auto" ? raw.agent : recommendation.target;
   // Optional subject context (context-isolation repair): when the client is
   // discussing one specific campaign/goal it may say which one, so refined
   // knowledge and history are scoped to that subject. Ownership of a named
@@ -195,6 +197,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
   if (principal?.exec) {
     try {
       const input=validateTeamQuestion(await readJsonBody(request,8000));
+      if(isNexusCampaignPrivateIntent(input.question))fail(403,"Private campaign actions require a verified member session.");
       const messages=isFrontDeskAgent(input.selected)
         ? reachMessages({question:input.question})
         : teamQuestionMessages({question:input.question,selected:input.selected,recommendation:input.recommendation});
@@ -224,12 +227,13 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
       "Enable private AI assistance in My Account before asking the team.");
     const raw=await readJsonBody(request,8000);
     const input=validateTeamQuestion(raw);
+    const privateIntent=isNexusCampaignPrivateIntent(input.question);
     // Chief-of-staff dispatch: only NEXUS prepares specialist work, and only
     // for an explicit single-domain action request from the member.
     // Advice-only asks (including builder/growth advice) never create
     // a dispatch or a saved draft: they get a direct answer only.
     const adviceOnly=isAdviceQuestion(input.question);
-    const dispatch=input.selected==="nexus" && !adviceOnly
+    const dispatch=!privateIntent && input.selected==="nexus" && !adviceOnly
       ? buildDispatch({question:input.question,requestId:input.requestId})
       : null;
     // Recording/metering identity. The shared team-context store and the
@@ -253,7 +257,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     // verified server-side from the authoritative subscription RPC with
     // the member's own JWT, and fails closed when it cannot be verified.
     let goalKnowledge=null;
-    if (detectRefineKnowledgeIntent(input.question)) {
+    if (!privateIntent && detectRefineKnowledgeIntent(input.question)) {
       let subscription=null;
       try { subscription=await api.rpc("ifund_story_subscription",{}); } catch { subscription=null; }
       const access=classifyMemberAccess(subscription);
@@ -335,6 +339,11 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
         coordination_needed:false,questions_remaining_today:quota.remaining,
         inference_completed:true});
     }
+    if(privateIntent){
+      const outcome=await runNexusCampaignPrivateAction({api,env,input});
+      if(!outcome)fail(400,"Private campaign request could not be verified.");
+      return finishWithDispatch({answer:outcome.answer,actionsPerformed:outcome.actions_performed===true,action:outcome.action,mcp:outcome.mcp,dispatchRecord:null});
+    }
     const generateDispatchDraft = async (messages) => {
       const result = await runTextModel(env,MODEL,
         {messages,max_tokens:dispatch?.specialist==="story"?1100:450,temperature:0.55},
@@ -410,8 +419,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     // The request-scoped MCP bridge runs only in member chat, after auth,
     // quota reservation and owner-context checks. It never receives an
     // executive principal or a model-selected action.
-    const privateOutcome = await runNexusCampaignPrivateAction({api,env,input});
-    const mcpOutcome = privateOutcome || (!detectedAction ? await runNexusMcpAction({api,env,input,action:null}) : null);
+    const mcpOutcome = !detectedAction ? await runNexusMcpAction({api,env,input,action:null}) : null;
     if (mcpOutcome) return finishWithDispatch({answer:mcpOutcome.answer,
       actionsPerformed:mcpOutcome.actions_performed===true,action:mcpOutcome.action,
       dispatchRecord:null,mcp:mcpOutcome.mcp,storyExempt:detectedAction?.kind==="write_story"});
