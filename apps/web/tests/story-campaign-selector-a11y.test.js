@@ -27,36 +27,30 @@ const story = readFileSync(new URL("../src/pages/StoryAgent.jsx", import.meta.ur
 
 function upperSelector() {
   const match = story.match(
-    /<select\s+aria-label="Campaign \(optional\)"([\s\S]*?)<\/select>/,
+    /<SearchableSelect label="Campaign \(optional\) — type to find"([\s\S]*?)\/>/,
   );
-  assert.ok(match, "upper Campaign (optional) select not found");
+  assert.ok(match, "upper Campaign (optional) SearchableSelect not found");
   return match[0];
 }
 
 test("upper Campaign selector options are not reported disabled in the a11y tree", () => {
   const select = upperSelector();
-  // No option inside the upper selector may carry disabled/aria-disabled.
-  assert.doesNotMatch(select, /<option[^>]*\bdisabled\b/);
-  assert.doesNotMatch(select, /<option[^>]*\baria-disabled=/);
-  // The select itself must not be disabled by `loading`: a disabled
-  // <select> makes every option report disabled in the accessibility tree.
-  const openingTag = select.slice(0, select.indexOf(">") + 1);
-  assert.doesNotMatch(openingTag, /disabled=\{[^}]*\bloading\b[^}]*\}/);
+  // SearchableSelect options carry no disabled state; the control itself
+  // must not be disabled by `loading` (options would report disabled).
+  assert.doesNotMatch(select, /disabled=\{[^}]*\bloading\b[^}]*\}/);
 });
 
 test("upper Campaign selector is still inert while a submit is in flight", () => {
   const select = upperSelector();
-  const openingTag = select.slice(0, select.indexOf(">") + 1);
-  assert.match(openingTag, /disabled=\{busy\}/);
+  assert.match(select, /disabled=\{busy\}/);
 });
 
 test("upper Campaign selector still displays and changes the selected campaign", () => {
   const select = upperSelector();
   assert.match(select, /value=\{campaignId\}/);
-  assert.match(select, /onChange=\{\(e\) => setCampaignId\(e\.target\.value\)\}/);
-  assert.match(select, /<option value="">Start a new campaign idea<\/option>/);
-  assert.match(select, /\{campaigns\.map\(\(c\) => \(/);
-  assert.match(select, /<option key=\{c\.id\} value=\{c\.id\}>/);
+  assert.match(select, /onChange=\{setCampaignId\}/);
+  assert.match(select, /\{ value: "", label: "Start a new campaign idea" \}/);
+  assert.match(select, /campaigns\.map\(\(c\) => \(\{ value: c\.id,/);
 });
 
 test("submit still waits for the workspace data to load", () => {

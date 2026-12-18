@@ -137,7 +137,7 @@ test("default tab (?tab absent) shows the Opportunities content, not the Hackath
   assert.match(html, /Agent-guided campaign matching/);
   assert.match(html, /All research sources/);
   assert.match(html, /id="inst-search"/);
-  assert.match(html, /id="inst-campaign"/);
+  assert.match(html, /Compare with campaign/);
   assert.doesNotMatch(html, /id="grants-panel-hackathon"/);
   assert.doesNotMatch(html, /Open the guided demo/);
   assert.doesNotMatch(html, /\/hackathon\/tracker/);
@@ -194,7 +194,7 @@ test("?campaign= does not break either tab", async () => {
   setFixture(signedOut, "signed-out");
   const opportunities = render(Institutions, [`/institutions?campaign=${CAMPAIGN}`]);
   assert.match(opportunities, /id="grants-panel-opportunities"/);
-  assert.match(opportunities, /id="inst-campaign"/);
+  assert.match(opportunities, /Compare with campaign/);
   const hackathon = render(Institutions, [`/institutions?campaign=${CAMPAIGN}&tab=hackathon`]);
   assert.match(hackathon, /id="grants-panel-hackathon"/);
   assert.match(hackathon, /href="\/hackathon"/);
