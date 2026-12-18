@@ -47,14 +47,14 @@ export default function CommunityDirectory() {
       </div>
       {user && !user.is_anonymous
         ? <button type="button" className="min-h-11 rounded-xl bg-cyan-600 px-5 font-semibold text-white"
-            onClick={() => setOpen(value => !value)} aria-expanded={open}>
+            onClick={() => setOpen(value => !value)} aria-expanded={open} aria-controls="community-group-create-form">
             {open ? "Close form" : "Create a group"}
           </button>
         : <Link to="/register?returnTo=%2Fcommunity" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 font-semibold">
             Sign in to create a group
           </Link>}
     </header>
-    {open && <form onSubmit={submit} className="grid gap-4 rounded-2xl border border-border bg-card p-5" aria-label="Create a community group">
+    {open && <form id="community-group-create-form" onSubmit={submit} className="grid gap-4 rounded-2xl border border-border bg-card p-5" aria-label="Create a community group">
       <label className="text-sm font-semibold">Group name
         <input className="mt-2 block w-full rounded-xl border border-input bg-background p-3" required
           value={form.name} minLength={3} maxLength={90} onChange={event => setForm(v => ({ ...v, name: event.target.value }))}/>
@@ -90,7 +90,7 @@ export default function CommunityDirectory() {
           <p>No independently verified community groups have been created yet. Members can start one without importing unverified legacy records.</p>
           <div className="mt-4 flex flex-wrap gap-3">
             {user && !user.is_anonymous
-              ? <button type="button" className="min-h-11 rounded-xl bg-cyan-600 px-5 font-semibold text-white" onClick={() => setOpen(true)} aria-expanded={open}>Create the first group</button>
+              ? <button type="button" className="min-h-11 rounded-xl bg-cyan-600 px-5 font-semibold text-white" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="community-group-create-form">Create the first group</button>
               : <Link to="/register?returnTo=%2Fcommunity" className="inline-flex min-h-11 items-center rounded-xl bg-cyan-600 px-5 font-semibold text-white">Sign in to create a group</Link>}
             <Link to="/social" className="inline-flex min-h-11 items-center rounded-xl border border-border px-5 font-semibold text-foreground">Join the discussion feed</Link>
           </div>

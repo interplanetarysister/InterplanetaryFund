@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { Globe } from "lucide-react";
 import { useAuthSession } from "@/hooks/useAuthSession";
@@ -20,7 +20,7 @@ export function PlanetPurchase({ needed = 0, onClose, onPurchased }) {
   const [pack, setPack] = useState(() => defaultPlanetPack(needed));
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [buyingEnabled, setBuyingEnabled] = useState(false);
-  return <div role="dialog" aria-label="Buy planets" data-buying-enabled={buyingEnabled}
+  return <div role="region" aria-label="Buy planets" data-buying-enabled={buyingEnabled}
     className="space-y-3 rounded-xl border border-border bg-card p-4">
     <div className="flex flex-wrap gap-2" role="group" aria-label="Planet packs">
       {PLANET_PACKS.map(p => <button key={p} type="button" aria-pressed={pack === p}
@@ -61,6 +61,7 @@ export default function PlanetButton({ type, id, count: countProp, onCount }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const panelId = useId();
 
   async function toggle() {
     setOpen(v => !v); setError(""); setNotice("");
@@ -96,15 +97,15 @@ export default function PlanetButton({ type, id, count: countProp, onCount }) {
   }
   const needed = balance === null ? 0 : topUpNeeded(balance, amount);
   return <span className="inline-flex flex-col gap-2">
-    <button type="button" onClick={toggle} aria-expanded={open}
+    <button type="button" onClick={toggle} aria-expanded={open} aria-controls={panelId}
       aria-label={`Upvote with planets, ${plural(count, "planet")}`}
       className="ifund-interactive inline-flex min-h-11 items-center gap-2 text-primary">
       <Globe size={17} aria-hidden="true" /> {plural(count, "Planet")}
     </button>
     {notice && <span role="status" className="text-sm text-primary">{notice}</span>}
     {open && (!user
-      ? <span className="text-sm"><Link className="text-primary underline" to="/login?returnTo=%2Fsocial">Sign in</Link> to upvote with planets.</span>
-      : <span className="space-y-3 rounded-xl border border-border p-3">
+      ? <span id={panelId} className="text-sm"><Link className="text-primary underline" to="/login?returnTo=%2Fsocial">Sign in</Link> to upvote with planets.</span>
+      : <span id={panelId} className="space-y-3 rounded-xl border border-border p-3">
           <span className="flex flex-wrap items-center gap-2">
             {[1, 5, 10].map(n => <button key={n} type="button" aria-pressed={amount === n}
               onClick={() => setAmount(n)}
@@ -124,6 +125,7 @@ export function PlanetFeatureButton({ type, id }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const panelId = useId();
   async function feature() {
     setBusy(true); setMsg("");
     try {
@@ -135,10 +137,10 @@ export function PlanetFeatureButton({ type, id }) {
     finally { setBusy(false); }
   }
   return <span className="inline-flex flex-col gap-2">
-    <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)}
+    <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(v => !v)}
       className="ifund-interactive inline-flex min-h-11 items-center text-primary">Feature</button>
     {msg && <span role="status" className="text-sm text-muted-foreground">{msg}</span>}
-    {open && <span className="space-y-2 rounded-xl border border-border p-3">
+    {open && <span id={panelId} className="space-y-2 rounded-xl border border-border p-3">
       <span className="block text-sm">10 planets · 24 hours, labeled Featured.</span>
       <button type="button" disabled={busy} onClick={feature}
         className="min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-50">

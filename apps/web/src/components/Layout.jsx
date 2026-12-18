@@ -179,7 +179,7 @@ export default function Layout() {
 
   return (
     <div className="ifund-shell h-dvh w-full min-w-0 overflow-hidden bg-background text-foreground flex flex-col md:flex-row">
-      <aside data-rail={rail ? "true" : "false"} className={`ifund-sidebar ifund-glass-sidebar ifund-desktop-sidebar hidden md:flex relative self-stretch shrink-0 w-max flex-col py-6 z-40 ${rail ? "ifund-rail" : ""}`}>
+      <aside id="ifund-desktop-sidebar" data-rail={rail ? "true" : "false"} className={`ifund-sidebar ifund-glass-sidebar ifund-desktop-sidebar hidden md:flex relative self-stretch shrink-0 w-max flex-col py-6 z-40 ${rail ? "ifund-rail" : ""}`}>
         <div className="px-3 mb-5">
           <div className="flex items-center justify-between gap-2">
             <Link to={showMemberNav ? "/dashboard" : "/"} className="min-h-11 min-w-0 flex items-center gap-2 cursor-pointer" aria-label={showMemberNav ? "Go to dashboard" : "Go home"}>
@@ -189,7 +189,7 @@ export default function Layout() {
             <ThemeToggle className="ifund-sidebar-theme min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl p-2" />
           </div>
           <p className="ifund-nav-label mt-3 font-display text-base brand-gradient-text">{SLOGAN}</p>
-          <button type="button" onClick={toggleRail} aria-expanded={!rail} aria-label={rail ? "Expand sidebar" : "Collapse sidebar to icons"} className="ifund-tap mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-current/15 px-3 text-sm font-semibold"><ChevronLeft className={`h-4 w-4 transition-transform duration-200 ${rail ? "rotate-180" : ""}`} aria-hidden="true" /><span className="ifund-nav-label">Collapse</span></button>
+          <button type="button" onClick={toggleRail} aria-expanded={!rail} aria-controls="ifund-desktop-sidebar" aria-label={rail ? "Expand sidebar" : "Collapse sidebar to icons"} className="ifund-tap mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-current/15 px-3 text-sm font-semibold"><ChevronLeft className={`h-4 w-4 transition-transform duration-200 ${rail ? "rotate-180" : ""}`} aria-hidden="true" /><span className="ifund-nav-label">Collapse</span></button>
         </div>
         {renderNav("desktop", rail)}
       </aside>

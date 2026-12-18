@@ -330,9 +330,9 @@ export default function AgentsTeam() {
       {!user && <p className="mt-3 text-sm"><Link className="inline-flex min-h-11 items-center text-primary underline" to="/login?returnTo=%2Fagents">Sign in</Link> to open private agent workspaces. Agent identities and specialties are public.</p>}
       {user && selected === "nexus" && <div className="mt-4"><NexusBrief /></div>}
       {user && ["polaris", "forge", "echo", "link"].includes(selected) && <div className="mt-4 space-y-4">
-        <button type="button" className="min-h-11 rounded-xl border border-border px-4 font-semibold" aria-expanded={showService}
+        <button type="button" className="min-h-11 rounded-xl border border-border px-4 font-semibold" aria-expanded={showService} aria-controls="agents-specialist-workspace"
           onClick={() => setShowService(value => !value)}>{showService ? "Close saved specialist workspace" : "Open saved specialist workspace"}</button>
-        {showService && <SpecialistServiceWorkspace key={selected+":"+(selection.campaignId||"account")} identity={selected} initialCampaignId={selection.campaignId}/>}
+        {showService && <div id="agents-specialist-workspace"><SpecialistServiceWorkspace key={selected+":"+(selection.campaignId||"account")} identity={selected} initialCampaignId={selection.campaignId}/></div>}
       </div>}
       {user && workspace && <div className="mt-4">
         {selected === "story" ?
@@ -351,9 +351,9 @@ export default function AgentsTeam() {
     {user && <details id="saved-work" open={Boolean(savedWorkId)} className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="font-semibold">4. Shared team history</summary><div className="mt-3"><TeamConversationHistory highlightId={savedWorkId} /></div></details>}
     <CollapsibleSection title="5. Campaign writing studio" accent="fuchsia" ariaLabel="Campaign writing studio" defaultOpen={false}>
       <p className="mt-2 text-sm text-muted-foreground">The Story Agent can prepare private campaign writing suggestions. NEXUS and STORY require sign-in and the one team AI permission; a paid plan is not required.</p>
-      <button type="button" disabled={!user} className="mt-3 min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50" aria-expanded={showWriting} onClick={() => setShowWriting(v => !v)}>{showWriting ? "Close writing workspace" : "Open writing workspace"}</button>
+      <button type="button" disabled={!user} className="mt-3 min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50" aria-expanded={showWriting} aria-controls="agents-writing-workspace" onClick={() => setShowWriting(v => !v)}>{showWriting ? "Close writing workspace" : "Open writing workspace"}</button>
       {!user && <p className="mt-2 text-sm"><Link className="inline-flex min-h-11 items-center text-primary underline" to="/login?returnTo=%2Fagents">Sign in</Link> to use private writing tools.</p>}
-      {user && showWriting && <div className="mt-4"><StoryAgent key={selection.campaignId||"account"} initialCampaignId={selection.campaignId}/></div>}
+      {user && showWriting && <div id="agents-writing-workspace" className="mt-4"><StoryAgent key={selection.campaignId||"account"} initialCampaignId={selection.campaignId}/></div>}
     </CollapsibleSection>
     </div>)}
     {tab === "analytics" && (
