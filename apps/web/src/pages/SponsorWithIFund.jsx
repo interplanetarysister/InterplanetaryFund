@@ -67,10 +67,10 @@ export default function SponsorWithIFund(){
        <label className="block text-sm font-semibold">Organization name
         <input className={inputClass} minLength={2} maxLength={160} required value={name} onChange={e=>setName(e.target.value)} disabled={submitting}/></label>
        <label className="block text-sm font-semibold">Official HTTPS website
-        <input className={inputClass} type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} pattern="https://.*" placeholder="https://example.org" required value={website} onChange={e=>setWebsite(e.target.value)} disabled={submitting}/></label>
+        <input className={inputClass} type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} inputMode="url" pattern="https://.*" placeholder="https://example.org" required value={website} onChange={e=>setWebsite(e.target.value)} disabled={submitting}/></label>
        <label className="block text-sm font-semibold">What kind of sponsorship or task would you like to propose?
         <textarea className="mt-2 w-full rounded-xl border border-input bg-background p-4 text-base" rows={5} minLength={30} maxLength={3000} required value={proposal} onChange={e=>setProposal(e.target.value)} disabled={submitting} placeholder="Describe the audience, task, reward approach and how completion could be verified."/></label>
-       <button className="inline-flex min-h-12 items-center justify-center rounded-xl bg-cyan-600 px-5 font-semibold text-white disabled:opacity-50" disabled={submitting||!name.trim()||!website.startsWith("https://")||proposal.trim().length<30}>{submitting?"Sending for review…":"Submit sponsor inquiry"}</button>
+       <button type="submit" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-cyan-600 px-5 font-semibold text-white disabled:opacity-50" disabled={submitting||!name.trim()||!website.startsWith("https://")||proposal.trim().length<30}>{submitting?"Sending for review…":"Submit sponsor inquiry"}</button>
       </form>}
     {notice&&<p role="status" className="rounded-xl border border-cyan-500/30 p-4 text-sm">{notice}</p>}
     {error&&<p role="alert" className="rounded-xl border border-red-500/30 p-4 text-sm">{error}</p>}

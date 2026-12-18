@@ -46,18 +46,52 @@ function PremiumPaymentDialog({ onClose }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const closeRef = useRef(null);
+  const dialogRef = useRef(null);
+  // Latest onClose without re-running the focus effect when the parent
+  // re-renders with a fresh inline callback (that would recapture
+  // previousFocus inside the dialog and break focus return).
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const native = isNativeBundle();
   const basicMonthly = plans.find((plan) => plan.tier === "basic" && plan.interval === "monthly");
   const oneTimeActive = oneTimePurchase?.status === "captured" &&
     Number.isFinite(Date.parse(oneTimePurchase?.valid_until || "")) &&
     Date.parse(oneTimePurchase.valid_until) > Date.now();
 
+  // Modal focus management (mirrors AgentSidePanel): capture the trigger
+  // before focus moves in, trap Tab inside the dialog, lock background
+  // scroll, and return focus to the trigger on close.
   useEffect(() => {
+    const previousFocus = document.activeElement;
+    const node = dialogRef.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     closeRef.current?.focus();
-    function onKey(event) { if (event.key === "Escape") onClose(); }
+    const selector = 'a[href], button:not([disabled]), textarea:not([disabled]), select:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    function onKey(event) {
+      if (event.key === "Escape") { event.preventDefault(); onCloseRef.current(); return; }
+      if (event.key !== "Tab" || !node) return;
+      const focusable = [...node.querySelectorAll(selector)]
+        .filter((element) => element.getClientRects().length > 0);
+      if (focusable.length === 0) { event.preventDefault(); return; }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !node.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !node.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+      if (previousFocus instanceof HTMLElement && document.contains(previousFocus))
+        previousFocus.focus({ preventScroll: true });
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -105,7 +139,7 @@ function PremiumPaymentDialog({ onClose }) {
   return (
     <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
       role="presentation" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-labelledby="premium-payment-title"
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="premium-payment-title"
         className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-card p-5 text-card-foreground shadow-2xl sm:rounded-3xl sm:p-6"
         onClick={(event) => event.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
@@ -177,7 +211,7 @@ export default function PremiumOpportunity({ context = "general", compact = fals
           <p className="font-semibold text-foreground">{title}</p>
           {!compact && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
         </div>
-        <button type="button" onClick={() => setOpen(true)}
+        <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}
           className={compact
             ? "ifund-interactive inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-lg px-3 font-semibold text-cyan-700 dark:text-cyan-300 underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 sm:w-auto"
             : "ifund-interactive inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-xl bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500 sm:w-auto"}>

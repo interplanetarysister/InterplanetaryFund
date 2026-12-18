@@ -22,7 +22,7 @@ export default function PlatformSupportHostedButton() {
           Optional support helps maintain the IFund platform. It does not fund the
           campaign shown on any other page.
         </p>
-        <button type="button" onClick={() => setOpen(true)}
+        <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}
           aria-label="Support IFund — Interplanetary Fund, with secure embedded checkout"
           className="mx-auto inline-flex min-h-12 w-full max-w-sm items-center justify-center gap-2 rounded-xl bg-[#FFC439] px-5 py-3 text-sm font-bold text-[#003087] shadow-sm transition hover:bg-[#f2bb2c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2">
           <img src="/images/paypal-wordmark-color.svg"

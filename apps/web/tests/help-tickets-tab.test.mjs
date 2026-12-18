@@ -114,9 +114,9 @@ test("?tab=tickets renders the tickets UI for a signed-in member and a sign-in p
   assert.match(page, /\{ticketsPanel\(\)\}/);
   // SupportTickets is mounted in exactly one place, inside the gate, so
   // it can never mount for a signed-out visitor or on the help tab.
-  assert.equal(page.split("<SupportTickets />").length - 1, 1, "SupportTickets must be mounted in exactly one place");
+  assert.equal(page.split("<SupportTickets embedded />").length - 1, 1, "SupportTickets must be mounted in exactly one place");
   assert.ok(
-    page.indexOf("function ticketsPanel()") < page.indexOf("<SupportTickets />"),
+    page.indexOf("function ticketsPanel()") < page.indexOf("<SupportTickets embedded />"),
     "the single SupportTickets mount must be inside ticketsPanel",
   );
   assert.ok(
@@ -167,11 +167,11 @@ test("tickets tab preserves SupportTickets behaviour instead of rebuilding it", 
   assert.doesNotMatch(page, /New support request/);
   assert.doesNotMatch(page, /Administrator support queue/);
   assert.doesNotMatch(page, /ticket-subject/);
-  // The reused component keeps its props (none) and its behaviours:
+  // The reused component is mounted embedded (section + h2 under the
+  // Help h1; standalone /support/new gets main + h1) and keeps its behaviours:
   // ?request=delete-account pre-fills a deletion request, and the
   // super-admin queue section is still rendered for super-admins.
-  assert.match(page, /<SupportTickets \/>/);
-  assert.doesNotMatch(page, /<SupportTickets [^/]/);
+  assert.match(page, /<SupportTickets embedded \/>/);
   assert.match(tickets, /searchParams\.get\("request"\) === "delete-account"/);
   assert.match(tickets, /Request account deletion/);
   assert.match(tickets, /aria-label="Super admin support queue"/);

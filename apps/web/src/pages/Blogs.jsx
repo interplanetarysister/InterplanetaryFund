@@ -125,7 +125,7 @@ export default function Blogs({ news = false }) {
         : publications.length ? <div className="ifund-card-grid grid gap-4 sm:grid-cols-2">{publications.map(item =>
         <Link className="block rounded-2xl border border-border bg-card p-5 hover:border-primary" key={item.id} to={`/publications/${encodeURIComponent(item.id)}`}>
           {(() => { const cover = approvedCoverMedia(item.cover_image_url); return cover ? (cover.kind === "video"
-            ? <video src={cover.url} muted playsInline preload="metadata" aria-hidden="true" className="mb-3 h-36 w-full rounded-xl object-cover" />
+            ? <video src={cover.url} muted playsInline preload="metadata" aria-hidden="true" tabIndex={-1} className="mb-3 h-36 w-full rounded-xl object-cover" />
             : <Image src={cover.url} alt="" loading="lazy" className="mb-3 h-36 w-full rounded-xl object-cover" />) : null; })()}
           <h4 className="break-words text-lg font-semibold">{item.title}</h4>
           {typeof item.summary === "string" && item.summary && <p className="mt-2 line-clamp-3 text-muted-foreground">{item.summary}</p>}

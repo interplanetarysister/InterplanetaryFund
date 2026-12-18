@@ -29,6 +29,7 @@ import CampaignLocationFields from "@/components/atlas/CampaignLocationFields";
 import CampaignDocuments from "@/components/campaigns/CampaignDocuments";
 import { useEnumParam } from "@/hooks/useUrlState";
 import { plural } from "@/lib/plural.mjs";
+import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
 
 const CATEGORY_ORDER = ["medical", "emergency", "education", "community", "animals",
   "business", "creative", "memorial", "disaster_relief", "environment", "other"];
@@ -428,9 +429,9 @@ export default function CampaignWorkspace() {
 
     {!donationsEnabled && <PrelaunchNotice compact />}
 
-    <div role="tablist" aria-label="Campaign workspace sections" className="flex gap-2 overflow-x-auto pb-1">
+    <div role="tablist" aria-label="Campaign workspace sections" className="flex gap-2 overflow-x-auto pb-1" onKeyDown={(e) => handleTablistKeyDown(e, (id) => void switchTab(id))}>
       {CAMPAIGN_WORKSPACE_TABS.map((item) => (
-        <button key={item.id} type="button" role="tab" id={`workspace-tab-${item.id}`}
+        <button key={item.id} type="button" role="tab" id={`workspace-tab-${item.id}`} data-tab-id={item.id} tabIndex={tab === item.id ? 0 : -1}
           aria-selected={tab === item.id} aria-controls={`workspace-panel-${item.id}`}
           onClick={() => void switchTab(item.id)}
           className={`min-h-11 shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${tab === item.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`}>
@@ -491,7 +492,7 @@ export default function CampaignWorkspace() {
       {tab === "media" && (
         <div role="tabpanel" id="workspace-panel-media" aria-labelledby="workspace-tab-media" className="space-y-5">
           <label className="block font-semibold">Cover image URL (optional)
-            <input id="campaign-cover" type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={COVER_URL_MAX} value={form.cover_image_url} disabled={disabled}
+            <input id="campaign-cover" type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} inputMode="url" maxLength={COVER_URL_MAX} value={form.cover_image_url} disabled={disabled}
               onChange={(e) => change("cover_image_url", e.target.value)} className={fieldClass} />
           </label>
           <CampaignDocuments key={(user?.id||"guest")+":"+id} campaignId={id} ownerId={user?.id||null} />

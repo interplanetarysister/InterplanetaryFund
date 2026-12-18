@@ -28,9 +28,9 @@ export default function CampaignFundingCard({ campaign, onDonate, className = ""
         <p className="text-sm text-stone-500 mb-4">Verified funding totals appear here as live PayPal donations come in.</p>
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-stone-500 mb-4">
-        {campaign.donor_count !== null && campaign.donor_count !== undefined && campaign.donor_count !== "" && Number.isInteger(Number(campaign.donor_count)) && Number(campaign.donor_count) >= 0 && <span className="flex items-center gap-1.5"><Users className="w-4 h-4" />{plural(campaign.donor_count, "donor")}</span>}
+        {campaign.donor_count !== null && campaign.donor_count !== undefined && campaign.donor_count !== "" && Number.isInteger(Number(campaign.donor_count)) && Number(campaign.donor_count) >= 0 && <span className="flex items-center gap-1.5"><Users className="w-4 h-4" aria-hidden="true" />{plural(campaign.donor_count, "donor")}</span>}
         {campaign.end_date && (
-          <span className="flex items-center gap-1.5"><CalendarDays className="w-4 h-4" />Ends {format(new Date(campaign.end_date), "MMM d")}</span>
+          <span className="flex items-center gap-1.5"><CalendarDays className="w-4 h-4" aria-hidden="true" />Ends {format(new Date(campaign.end_date), "MMM d")}</span>
         )}
       </div>
       {platformOnlyMode && campaignActive && <PrelaunchNotice compact payment className="mb-4" />}
@@ -38,9 +38,10 @@ export default function CampaignFundingCard({ campaign, onDonate, className = ""
         onClick={checkoutDisabled ? undefined : onDonate}
         disabled={checkoutDisabled}
         aria-disabled={checkoutDisabled}
+        aria-haspopup={checkoutDisabled ? undefined : "dialog"}
         className={platformOnlyMode ? "w-full rounded-xl h-12 text-base font-semibold bg-gradient-to-r from-cyan-700 to-blue-700 text-white border-0 shadow-lg shadow-blue-500/20 hover:opacity-90" : "w-full rounded-xl min-h-12 h-auto py-3 text-base font-bold bg-[#FFC439] text-[#003087] border-0 hover:bg-[#f2ba36] whitespace-normal"}
       >
-        <Heart className="w-5 h-5 mr-2" /> {!campaignActive ? "Campaign not accepting donations" : platformOnlyMode ? "Donations unavailable" : "Donate Now"}
+        <Heart className="w-5 h-5 mr-2" aria-hidden="true" /> {!campaignActive ? "Campaign not accepting donations" : platformOnlyMode ? "Donations unavailable" : "Donate Now"}
       </Button>
       {platformOnlyMode ? (
         <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-center">
@@ -49,7 +50,7 @@ export default function CampaignFundingCard({ campaign, onDonate, className = ""
         </div>
       ) : (
         <p className="flex items-center justify-center gap-1.5 text-xs text-stone-600 mt-3">
-          <ShieldCheck className="w-3.5 h-3.5 text-cyan-600" /> Checkout options are in the secure payment dialog
+          <ShieldCheck className="w-3.5 h-3.5 text-cyan-600" aria-hidden="true" /> Checkout options are in the secure payment dialog
         </p>
       )}
     </div>

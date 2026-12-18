@@ -328,14 +328,14 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
     <DialogContent className="flex max-h-[calc(100dvh-1rem)] flex-col gap-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-3xl border border-[#dce4f2] bg-white p-0 shadow-[0_24px_80px_rgba(0,48,135,.2)] sm:max-h-[min(90dvh,52rem)] sm:max-w-xl">
       <DialogHeader className="space-y-3 border-b border-[#e5ebf5] bg-gradient-to-b from-[#f2f7ff] to-white px-5 pb-5 pt-6 text-left sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
-          <p className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[.16em] text-[#003087]"><HandHeart className="h-4 w-4" /> Interplanetary Fund</p>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c5d6ee] bg-white px-3 py-1 text-xs font-semibold text-[#003087]"><LockKeyhole className="h-3.5 w-3.5" /> Secure checkout by PayPal</span>
+          <p className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[.16em] text-[#003087]"><HandHeart className="h-4 w-4" aria-hidden="true" /> Interplanetary Fund</p>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c5d6ee] bg-white px-3 py-1 text-xs font-semibold text-[#003087]"><LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" /> Secure checkout by PayPal</span>
         </div>
         <DialogTitle className="pr-9 text-xl font-bold leading-snug text-[#11264b] sm:text-2xl">Support Interplanetary Fund</DialogTitle>
         <DialogDescription className="text-sm text-slate-600">Optional support helps maintain the IFund platform. No portion of this payment is assigned to an individual fundraiser. You do not need an IFund account, and you can support as a guest.</DialogDescription>
       </DialogHeader>
       {complete && receipt ? <div role="status" className="m-5 space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900">
-        <p className="font-bold"><CircleCheck className="mr-2 inline h-5 w-5" />Support verified with PayPal and recorded. Thank you!</p>
+        <p className="font-bold"><CircleCheck className="mr-2 inline h-5 w-5" aria-hidden="true" />Support verified with PayPal and recorded. Thank you!</p>
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between gap-4"><dt>Amount supported</dt><dd className="font-semibold tabular-nums">{"$" + (receipt.amountCents / 100).toFixed(2)} USD</dd></div>
           {receipt.feeCents !== null && receipt.feeCents !== undefined && <div className="flex justify-between gap-4"><dt>PayPal fees &amp; handling</dt><dd className="font-semibold tabular-nums">{"$" + (receipt.feeCents / 100).toFixed(2)} USD</dd></div>}
@@ -358,7 +358,7 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
           className="min-h-11 w-full rounded-xl border border-amber-300 bg-white px-4 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100">
           Retry embedded checkout
         </button>
-        <p className="flex items-center justify-center gap-2 text-center text-xs text-amber-800"><ShieldCheck className="h-3.5 w-3.5 shrink-0" /> Payment details are entered on PayPal, not stored by IFund.</p>
+        <p className="flex items-center justify-center gap-2 text-center text-xs text-amber-800"><ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Payment details are entered on PayPal, not stored by IFund.</p>
       </div> :
       <div className="space-y-4 px-5 py-5 sm:px-6">
         <div className="space-y-2">
@@ -382,11 +382,11 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
           <input type="text" inputMode="decimal" autoComplete="off" className={field} disabled={checkoutLocked} value={coverInput} placeholder={"$" + (suggestedFee / 100).toFixed(2)} onChange={e => setCoverInput(e.target.value)} />
           <span className="mt-1 block text-xs font-normal text-slate-600">Leave blank to cover the full fee, or enter a smaller amount down to $0.00.</span>
         </label>}
-        {coverInvalid && <p className="text-xs text-red-700">Enter a cover amount from $0 to {suggestedFee !== null && suggestedFee !== undefined ? "$" + (suggestedFee / 100).toFixed(2) : "the suggested fee"}.</p>}
+        {coverInvalid && <p role="alert" className="text-xs text-red-700">Enter a cover amount from $0 to {suggestedFee !== null && suggestedFee !== undefined ? "$" + (suggestedFee / 100).toFixed(2) : "the suggested fee"}.</p>}
         {valid && <section aria-label="Your PayPal payment summary" aria-live="polite" className="overflow-hidden rounded-2xl border border-[#c9d9f1] bg-[#f6f9ff] text-sm text-[#183153] shadow-sm">
           <div className="flex items-center justify-between border-b border-[#dce6f5] bg-white px-4 py-3">
             <h3 className="font-bold text-[#003087]">Your support summary</h3>
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#127549]"><CircleCheck className="h-3.5 w-3.5" /> Reviewed before payment</span>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#127549]"><CircleCheck className="h-3.5 w-3.5" aria-hidden="true" /> Reviewed before payment</span>
           </div>
           <dl className="space-y-2 px-4 py-4">
             <div className="flex justify-between gap-4"><dt>Platform support</dt><dd className="font-semibold tabular-nums">{"$" + (gift / 100).toFixed(2)}</dd></div>
@@ -395,16 +395,16 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
           </dl>
           <p className="border-t border-[#dce6f5] bg-white px-4 py-3 text-xs leading-relaxed text-slate-600">PayPal charges fees on every PayPal payment, shown as PayPal fees &amp; handling. Covering it is optional — when you cover it, the full amount reaches Interplanetary Fund; when you don&apos;t, the fee comes out of your support. Crypto donations will have a lower fee (about 1%) once that launches. The 7% campaign-owner withdrawal fee does not apply to platform support. Review the total here before approving your payment.</p>
         </section>}
-        {!valid ? <p className="text-xs text-red-700">Enter a valid USD amount ($1–$1,000,000) with no more than two decimal places.</p> :
+        {!valid ? <p role="alert" className="text-xs text-red-700">Enter a valid USD amount ($1–$1,000,000) with no more than two decimal places.</p> :
           <>
-            {status === "loading" && <p role="status" className="flex items-center gap-2 text-xs"><Loader2 className="h-4 w-4 animate-spin" /> Loading secure checkout…</p>}
+            {status === "loading" && <p role="status" className="flex items-center gap-2 text-xs"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading secure checkout…</p>}
             {sdkFailed ? <div role="alert" className="space-y-3 rounded-2xl border border-red-200 bg-red-50 p-4">
               <p className="text-sm font-bold text-red-800">Secure checkout could not load.</p>
               <p className="text-xs leading-relaxed text-red-700">{error || "Secure checkout is unavailable."} No payment was started. The card form is hidden until checkout loads — check your connection and retry.</p>
               <button type="button" onClick={() => { setSdkFailed(false); setLoadAttempt(n=>n+1); }} className="min-h-11 rounded-xl bg-[#003087] px-4 py-2 text-sm font-semibold text-white">Retry secure checkout</button>
             </div> : <>
               <section aria-busy={status === "capturing"} className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3" aria-label="Credit or debit card checkout" style={{ display: eligible === false ? "none" : "block" }}>
-                <h3 className="flex gap-2 items-center text-sm font-semibold text-slate-900"><CreditCard className="h-4 w-4" /> Credit or debit card</h3>
+                <h3 className="flex gap-2 items-center text-sm font-semibold text-slate-900"><CreditCard className="h-4 w-4" aria-hidden="true" /> Credit or debit card</h3>
                 <p className="text-xs text-slate-500">Secure card checkout supports eligible Visa, Mastercard, Discover, and American Express cards when enabled by PayPal for this merchant. American Express uses a four-digit security code. No PayPal account is required for eligible direct card payments.</p>
                 <label className="block text-xs">Card number<div ref={numberHost} className={field} /></label>
                 {fieldErrors.number && <p role="alert" className="text-xs text-red-700">Card number field could not load. PayPal checkout below remains available.</p>}
@@ -433,7 +433,7 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
                 <p className="text-center text-xs font-semibold text-slate-600">Or pay with PayPal</p>
                 <div ref={paypalHost} aria-label="Eligible PayPal payment buttons" className="relative min-h-[44px] w-full" />
                 {walletNotice && <p role="status" className="text-xs text-slate-500">{walletNotice}</p>}
-                <p className="flex items-center justify-center gap-2 text-center text-xs text-slate-500"><ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#003087]" /> Checkout and card fields securely provided by PayPal. Your payment details are never stored by IFund.</p>
+                <p className="flex items-center justify-center gap-2 text-center text-xs text-slate-500"><ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#003087]" aria-hidden="true" /> Checkout and card fields securely provided by PayPal. Your payment details are never stored by IFund.</p>
               </section>
             </>}
           </>}

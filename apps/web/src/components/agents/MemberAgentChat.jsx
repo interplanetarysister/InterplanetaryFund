@@ -199,7 +199,7 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
   // below the log (never sticky over the log or the pill).
   return <section aria-label="Member AI chat" className="flex h-[calc(100dvh-9rem)] flex-col gap-3 overflow-y-auto rounded-2xl border border-cyan-500/25 bg-card p-3 text-card-foreground sm:h-[calc(100dvh-7rem)] sm:p-5">
     <header className="flex shrink-0 items-center gap-3">
-      <AgentIdentityIcon identity={selected} size={44}/>
+      <AgentIdentityIcon decorative identity={selected} size={44}/>
       <div className="min-w-0">
         <h2 className="text-xl font-semibold">Chat with NEXUS</h2>
         <p className="hidden text-sm text-muted-foreground sm:block">One chat for your whole IFund team · available to free and subscribed members</p>
@@ -227,7 +227,7 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
     <div ref={chat.scrollRef} {...chat.scrollProps} role="log" aria-label="Your conversation with NEXUS"
       aria-live="polite" className="absolute inset-0 space-y-3 overflow-y-auto rounded-xl border border-border bg-background/70 p-3 sm:p-4">
       {messages.length===0&&<div className="space-y-2 py-6 text-center text-muted-foreground">
-        <Sparkles className="mx-auto size-7 text-cyan-500"/>
+        <Sparkles className="mx-auto size-7 text-cyan-500" aria-hidden="true"/>
         <p className="font-semibold">Ask a question or request an analysis.</p>
         <p className="text-sm">Ask anything, or request finished work — “draft my story and save it”.</p>
       </div>}
@@ -235,14 +235,14 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
         className={"max-w-full space-y-2 rounded-xl p-3 text-sm "+
           (message.kind==="user"?"ml-auto bg-cyan-600/15 sm:max-w-[86%]":"mr-auto border border-border bg-card sm:max-w-[95%]")}>
         <div className="flex items-center gap-2 font-semibold">
-          {message.kind==="answer"&&<AgentIdentityIcon identity={message.agent} size={28}/>}
+          {message.kind==="answer"&&<AgentIdentityIcon decorative identity={message.agent} size={28}/>}
           {message.kind==="user"?(message.analysis?"You · Analysis request":"You")+(message.failed?" · not delivered — saved in composer for retry":""):AGENT_IDENTITIES[message.agent]?.name||"AI Agent"}
         </div>
         <FoldedText text={message.text}/>
         {message.kind==="answer"&&message.analysis&&<details className="rounded-lg border border-border p-2 text-xs">
           <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">Analysis basis · {message.analysis.campaign_count===null?"records unavailable":message.analysis.campaign_count+" of your campaigns"} · {message.analysis.sources.length} source{message.analysis.sources.length===1?"":"s"}</summary>
           <p className="text-muted-foreground">Grounded in your verified IFund records{message.analysis.sources.length?" and live research from:":"; research was unavailable this time."}</p>
-          {message.analysis.sources.map((source,index)=><p key={source.url}><a className="inline-flex min-h-11 items-center break-all text-cyan-800 underline dark:text-cyan-300" href={source.url} target="_blank" rel="noreferrer">[{index+1}] {source.url}</a></p>)}
+          {message.analysis.sources.map((source,index)=><p key={source.url}><a className="inline-flex min-h-11 items-center break-all text-cyan-800 underline dark:text-cyan-300" href={source.url} target="_blank" rel="noopener noreferrer">[{index+1}] {source.url}</a></p>)}
         </details>}
         {message.kind==="answer"&&<AgentConsultationTrail consultations={message.consultations}/>}
         {message.kind==="answer"&&<AgentDispatchCard dispatch={message.dispatch}/>}
@@ -250,7 +250,7 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
         {message.kind==="answer"&&<AgentActionReceiptCard action={message.action}/>}
       </article>)}
       {busy&&<article role="status" aria-label="NEXUS is working" className="mr-auto flex max-w-[95%] items-center gap-2 rounded-xl border border-cyan-500/40 bg-card p-3 text-sm">
-        <AgentIdentityIcon identity="nexus" size={28}/>
+        <AgentIdentityIcon decorative identity="nexus" size={28}/>
         <span><strong>NEXUS</strong> is working on it… <span className="text-muted-foreground">your message stays above; the result and receipt will land here in this feed.</span></span>
         <span aria-hidden="true" className="ml-auto inline-flex gap-1"><span className="size-2 animate-pulse rounded-full bg-cyan-500"/><span className="size-2 animate-pulse rounded-full bg-cyan-500 [animation-delay:150ms]"/><span className="size-2 animate-pulse rounded-full bg-cyan-500 [animation-delay:300ms]"/></span>
       </article>}
@@ -291,12 +291,12 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={!permission.allowed || busy || liveState==="unavailable" || !draft.trim()}
           className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-cyan-700 px-5 font-semibold text-white disabled:opacity-40">
-          <Send size={17}/>{busy?"Responding…":"Send message"}
+          <Send size={17} aria-hidden="true"/>{busy?"Responding…":"Send message"}
         </button>
         <button type="button" disabled={!permission.allowed || busy || liveState==="unavailable" || !draft.trim()}
           onClick={()=>submit(null,true)}
           className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-cyan-500/50 px-5 font-semibold disabled:opacity-40">
-          <Sparkles size={17}/>Analyze my situation
+          <Sparkles size={17} aria-hidden="true"/>Analyze my situation
         </button>
         <span className="text-xs text-muted-foreground">{draft.length}/{MAX_MESSAGE_LENGTH}</span>
       </div>

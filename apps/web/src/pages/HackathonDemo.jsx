@@ -220,7 +220,7 @@ export default function HackathonDemo() {
       </div>
       <label className="block text-sm font-medium text-slate-200">
         Filter the example finance table
-        <input type="search" value={financeSearch} onChange={e=>setFinanceSearch(e.target.value)}
+        <input type="search" inputMode="search" autoComplete="off" value={financeSearch} onChange={e=>setFinanceSearch(e.target.value)}
           placeholder="Search fictional campaign, status, or channel"
           className="mt-2 min-h-11 w-full rounded-xl border border-slate-600 bg-slate-900 p-3 text-slate-100" />
       </label>

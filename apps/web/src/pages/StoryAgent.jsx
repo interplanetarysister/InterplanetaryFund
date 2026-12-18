@@ -502,7 +502,7 @@ export default function StoryAgent({ initialCampaignId=null }) {
               className="mt-2 w-full rounded-xl border bg-background p-3"
             />
           </label>
-          <button
+          <button type="submit"
             disabled={busy || loading || details.trim().length < 12}
             className="min-h-12 rounded-xl bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-50"
           >
@@ -873,7 +873,7 @@ function StoryPreferences({ campaignId, api, busy, setBusy }) {
             />
           </label>
         ))}
-        <button
+        <button type="submit"
           disabled={busy || !ready}
           className="min-h-11 underline disabled:opacity-50"
         >

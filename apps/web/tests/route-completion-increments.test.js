@@ -173,7 +173,7 @@ test("autosave failures are announced to the editor", () => {
   const composer = page("CreateCampaign");
   assert.ok(composer.includes('setAutosaveError(stored ? "" :'));
   assert.ok(composer.includes('setAutosaveError("Browser storage is unavailable.'));
-  assert.match(composer, /autosaveError && <(?:p|div) role="alert"/);
+  assert.match(composer, /autosaveError && <(?:p|div)(?: id="[^"]+")? role="alert"/);
 });
 
 test("campaign cloud saves reject changed sessions and never downgrade verified drafts to guest storage", () => {

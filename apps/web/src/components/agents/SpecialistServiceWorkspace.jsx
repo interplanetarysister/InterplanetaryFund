@@ -64,7 +64,7 @@ export function PlanningServiceWorkspace({ agent, ownerId, initialCampaignId=nul
     } catch (error) { setValidation(error.message); }
   }
   const growth = agent === "growth";
-  return <section className="space-y-5" aria-label={growth ? "FORGE saved growth reports" : "POLARIS saved strategy plans"}>
+  return <section className="space-y-5" aria-label={growth ? "FORGE saved growth reports" : "POLARIS saved strategy plans"} aria-describedby={validation ? "planning-validation-error" : undefined}>
     <h3 className="flex items-center gap-2 text-xl font-semibold"><AgentIdentityIcon identity={growth ? "forge" : "polaris"} size={30}/>{growth ? "Saved growth reports" : "Saved strategy plans"}</h3>
     <p className="text-sm text-muted-foreground">Review priorities and save decisions without changing campaigns or publishing content. New report generation is available only when the service verifies its AI capability.</p>
     <SelectionNotice missing={missingCampaign}/>
@@ -87,7 +87,7 @@ export function PlanningServiceWorkspace({ agent, ownerId, initialCampaignId=nul
           <textarea className={field} rows={4} maxLength={2000} required value={objective} disabled={locked} onChange={event => setObjective(event.target.value)}/>
         </label>
         {workspace.ai_available !== true && <p role="status" className="text-sm">New AI reports are unavailable. You can review saved records when present.</p>}
-        <button className={button} disabled={locked || workspace.ai_available !== true || !objective.trim() || (missingCampaign&&!campaignIds.length)}>Prepare {growth ? "growth report" : "strategy plan"}</button>
+        <button type="submit" className={button} disabled={locked || workspace.ai_available !== true || !objective.trim() || (missingCampaign&&!campaignIds.length)}>Prepare {growth ? "growth report" : "strategy plan"}</button>
       </form>
       {workspace.brief && <article className="space-y-4 rounded-xl border border-border p-4">
         <h4 className="font-semibold">Your saved report</h4><p className="whitespace-pre-wrap break-words">{workspace.brief.summary}</p>
@@ -104,7 +104,7 @@ export function PlanningServiceWorkspace({ agent, ownerId, initialCampaignId=nul
           onChange={event => setSelected(event.target.checked ? group.map(row => row.id) : [])}/>Select first {group.length} loaded recommendations</label>}
         <div className="flex flex-wrap gap-2">{[["Accept selected", "accepted"], ["Dismiss selected", "dismissed"], ["Reopen selected", "open"]].map(([label, status]) =>
           <button type="button" className={button} key={status} disabled={locked || !selected.length || selected.length > 50} onClick={() => prepare(status)}>{label}</button>)}</div>
-        {validation && <p role="alert">{validation}</p>}
+        {validation && <p id="planning-validation-error" role="alert">{validation}</p>}
         {review && <section className="space-y-3 rounded-xl border border-cyan-500/50 p-4" aria-label="Review recommendation decisions">
           <p>Set {plural(review.items.length, "recommendation")} to <strong>{review.status}</strong>?</p><ul className="list-disc pl-5">{review.titles.map((title, index) => <li key={index}>{title}</li>)}</ul>
           <button type="button" className={button} disabled={service.locked} onClick={() => service.mutate("bulk", { operation_id: review.operation_id, status: review.status, items: review.items }, () => { setReview(null); setSelected([]); })}>Confirm decisions</button>
@@ -146,7 +146,7 @@ export function CommunicationsServiceWorkspace({ ownerId, initialCampaignId=null
       });
     } catch (error) { setValidation(error.message); }
   }
-  return <section className="space-y-5" aria-label="ECHO saved supporter updates">
+  return <section className="space-y-5" aria-label="ECHO saved supporter updates" aria-describedby={validation ? "communications-validation-error" : undefined}>
     <h3 className="flex items-center gap-2 text-xl font-semibold"><AgentIdentityIcon identity="echo" size={30}/>Saved supporter updates</h3>
     <SelectionNotice missing={missingCampaign}/>
     <p className="text-sm text-muted-foreground">Save editable messages and review exact text and eligible audiences before in-app delivery. Email, social posting and autonomous messaging are not authorized here.</p>
@@ -159,7 +159,7 @@ export function CommunicationsServiceWorkspace({ ownerId, initialCampaignId=null
           {["update", "thank_you", "announcement", "milestone", "volunteer", "sponsor"].map(type => <option key={type} value={type}>{type.replaceAll("_", " ")}</option>)}</select></label>
         <label className="block text-sm font-semibold">Subject<input className={field} maxLength={200} required disabled={locked} value={form.subject} onChange={event => setForm(value => ({ ...value, subject: event.target.value }))}/></label>
         <label className="block text-sm font-semibold">Message<textarea className={field} rows={6} maxLength={4000} required disabled={locked} value={form.content} onChange={event => setForm(value => ({ ...value, content: event.target.value }))}/></label>
-        <button className={button} disabled={locked}>Save draft</button>
+        <button type="submit" className={button} disabled={locked}>Save draft</button>
         {form.message_id && <button type="button" className={button} disabled={locked} onClick={() => setForm(EMPTY_MESSAGE)}>Write a new message</button>}
       </form>
       {workspace.ai_available === true && <section className="space-y-3 rounded-xl border border-border p-4">
@@ -173,7 +173,7 @@ export function CommunicationsServiceWorkspace({ ownerId, initialCampaignId=null
         {group.length > 0 && <label className="flex min-h-11 items-center gap-3"><input type="checkbox" disabled={locked} checked={group.every(row => selected.includes(row.id))} onChange={event => { setSelected(event.target.checked ? group.map(row => row.id) : []); preview.current = null; }}/>Select {group.length} loaded drafts</label>}
         <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={locked || !selected.length || selected.length > 5} onClick={() => prepare("send")}>Review exact messages and audience</button>
           <button type="button" className={button} disabled={locked || !selected.length || selected.length > 50} onClick={() => prepare("cancel")}>Review cancellation</button></div>
-        {validation && <p role="alert">{validation}</p>}
+        {validation && <p id="communications-validation-error" role="alert">{validation}</p>}
         {review && <section className="space-y-3 rounded-xl border border-cyan-500/50 p-4" aria-label="Owner message review">
           <h5 className="font-semibold">{review.kind === "send" ? "Review these in-app updates" : "Cancel these private drafts?"}</h5>
           {rows(review.messages).map(message => <article key={message.id} className="space-y-2 border-b border-border pb-3"><strong>{message.subject}</strong>
@@ -219,7 +219,7 @@ export function ManagedConnectionsServiceWorkspace({ ownerId, initialCampaignId=
       setValidation("");
     } catch (error) { setValidation(error.message); }
   }
-  return <section className="space-y-5" aria-label="LINK scoped connection help">
+  return <section className="space-y-5" aria-label="LINK scoped connection help" aria-describedby={validation ? "connections-validation-error" : undefined}>
     <SelectionNotice missing={missingCampaign}/>
     <h3 className="flex items-center gap-2 text-xl font-semibold"><AgentIdentityIcon identity="link" size={30}/>Scoped connection help</h3><p className="text-sm text-muted-foreground">Save provider-specific requests and review permissions. A saved request or public link is not provider authorization, account creation or permission to publish or move money.</p>
     <ServiceStatus service={service}/>
@@ -258,7 +258,7 @@ export function ManagedConnectionsServiceWorkspace({ ownerId, initialCampaignId=
         </article>)}
         <button type="button" className={button} disabled={locked || !selected.some(value => value.startsWith(kind + ":"))} onClick={() => prepare(kind)}>Review selected {kind === "revoke" ? "revocations" : "cancellations"}</button>
       </section>)}
-      {validation && <p role="alert">{validation}</p>}
+      {validation && <p id="connections-validation-error" role="alert">{validation}</p>}
       {review && <section className="space-y-3 rounded-xl border border-cyan-500/50 p-4" aria-label="Review scoped connection changes"><h4 className="font-semibold">{review.kind === "revoke" ? "Revoke IFund help" : "Cancel help requests"}</h4>
         <ul className="list-disc pl-5">{review.labels.map((label, index) => <li key={index}>{label}</li>)}</ul><p className="text-sm">This affects only {plural(review.items.length, "record")}. It does not delete provider accounts or revoke provider-side access.</p>
         <button type="button" className={button} disabled={service.locked} onClick={() => service.mutate("change-selected", { operation_id: review.operation_id, kind: review.kind, items: review.items }, after)}>Confirm {review.kind === "revoke" ? "revocation" : "cancellation"}</button>

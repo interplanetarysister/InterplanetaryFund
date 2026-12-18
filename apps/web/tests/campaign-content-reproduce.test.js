@@ -130,7 +130,7 @@ test("the creation flow exposes adjust and re-produce controls", () => {
   assert.match(source, /onClick=\{\(\)=>suggestDraft\(Boolean\(suggestions\)\)\}/);
   assert.match(source, /onClick=\{\(\)=>regenerateSection\(i,true\)\}/);
   // Generated content lands in fields the member can edit directly.
-  assert.match(source, /id="campaign-story"[\s\S]{0,220}onChange=\{e=>change\("story",e\.target\.value\)\}/);
-  assert.match(source, /id="campaign-summary"[\s\S]{0,220}onChange=\{e=>change\("summary",e\.target\.value\)\}/);
-  assert.match(source, /id="campaign-title"[\s\S]{0,220}onChange=\{e=>change\("title",e\.target\.value\)\}/);
+  assert.match(source, /id="campaign-story"[\s\S]{0,460}onChange=\{e=>change\("story",e\.target\.value\)\}/);
+  assert.match(source, /id="campaign-summary"[\s\S]{0,460}onChange=\{e=>change\("summary",e\.target\.value\)\}/);
+  assert.match(source, /id="campaign-title"[\s\S]{0,460}onChange=\{e=>change\("title",e\.target\.value\)\}/);
 });

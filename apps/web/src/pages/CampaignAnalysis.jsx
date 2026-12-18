@@ -302,7 +302,7 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
 
       {stage === 5 && <>
         <label className="block text-sm font-semibold" htmlFor="analysis-group-filter">Filter groups &amp; accounts</label>
-        <input id="analysis-group-filter" type="search" value={filter} onChange={e => setFilter(e.target.value)}
+        <input id="analysis-group-filter" type="search" inputMode="search" autoComplete="off" value={filter} onChange={e => setFilter(e.target.value)}
           placeholder="Search communities and platforms" className="analysis-field min-h-11 w-full rounded-xl px-4 text-base" />
         <h3 className="font-semibold">IFund communities — connect, review, you approve</h3>
         <p className="text-sm text-muted-foreground">Nothing connects on its own. Review a community first (View), then approve the connection yourself. You can disconnect any time.</p>

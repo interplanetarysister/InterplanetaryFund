@@ -129,7 +129,7 @@ export default function Layout() {
         aria-current={active ? "page" : undefined}
         onClick={() => setOpen(false)}
         className="ifund-nav-link flex min-h-11 items-center gap-2.5 px-3 py-2.5 text-sm font-semibold whitespace-nowrap">
-        <span className="ifund-nav-icon"><Icon className="w-5 h-5 shrink-0" strokeWidth={1.85} /></span>
+        <span className="ifund-nav-icon"><Icon className="w-5 h-5 shrink-0" strokeWidth={1.85} aria-hidden="true" /></span>
         <span className="ifund-nav-label">{label}</span>
         <ChevronRight className="ifund-nav-chevron h-4 w-4" aria-hidden="true" />
       </Link>
@@ -179,7 +179,7 @@ export default function Layout() {
 
   return (
     <div className="ifund-shell h-dvh w-full min-w-0 overflow-hidden bg-background text-foreground flex flex-col md:flex-row">
-      <aside id="ifund-desktop-sidebar" data-rail={rail ? "true" : "false"} className={`ifund-sidebar ifund-glass-sidebar ifund-desktop-sidebar hidden md:flex relative self-stretch shrink-0 w-max flex-col py-6 z-40 ${rail ? "ifund-rail" : ""}`}>
+      <aside id="ifund-desktop-sidebar" aria-label="IFund sidebar" data-rail={rail ? "true" : "false"} className={`ifund-sidebar ifund-glass-sidebar ifund-desktop-sidebar hidden md:flex relative self-stretch shrink-0 w-max flex-col py-6 z-40 ${rail ? "ifund-rail" : ""}`}>
         <div className="px-3 mb-5">
           <div className="flex items-center justify-between gap-2">
             <Link to={showMemberNav ? "/dashboard" : "/"} className="min-h-11 min-w-0 flex items-center gap-2 cursor-pointer" aria-label={showMemberNav ? "Go to dashboard" : "Go home"}>
@@ -196,12 +196,12 @@ export default function Layout() {
 
       <header className="ifund-mobile-header md:hidden sticky top-0 z-40 flex items-center justify-between gap-2 px-3 py-3 pt-safe">
         <div className="flex items-center gap-1 min-w-0">
-          <button onClick={() => setOpen(true)} aria-expanded={open} aria-controls="mobile-menu"
+          <button onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open} aria-controls="mobile-menu"
                   className="ifund-header-action p-2 min-w-[44px] min-h-[44px] flex items-center justify-center"
-                  aria-label="Open navigation"><Menu className="w-5 h-5" /></button>
+                  aria-label="Open navigation"><Menu className="w-5 h-5" aria-hidden="true" /></button>
           {!isRoot && (
             <button onClick={goBack} aria-label="Back" className="ifund-header-action p-2 -ml-1 min-w-[44px] min-h-[44px] flex items-center justify-center transition-colors">
-              <ChevronLeft className="w-6 h-6" />
+              <ChevronLeft className="w-6 h-6" aria-hidden="true" />
             </button>
           )}
           <Link to={showMemberNav ? "/dashboard" : "/"} className="min-h-11 min-w-0 flex items-center cursor-pointer" aria-label={showMemberNav ? "Go to dashboard" : "Go home"}>
@@ -222,7 +222,7 @@ export default function Layout() {
                className="ifund-sidebar ifund-glass-sidebar ifund-drawer md:hidden fixed inset-y-0 left-0 z-[70] pt-safe shadow-2xl flex flex-col overflow-hidden">
             <div className="flex items-center justify-between gap-2 px-3 py-3 border-b border-current/10">
               <span className="font-display text-base font-bold">Explore IFund</span>
-              <button type="button" ref={drawerCloseRef} onClick={() => setOpen(false)} className="ifund-sidebar-theme rounded-xl p-3" aria-label="Close navigation"><X className="w-5 h-5" /></button>
+              <button type="button" ref={drawerCloseRef} onClick={() => setOpen(false)} className="ifund-sidebar-theme rounded-xl p-3" aria-label="Close navigation"><X className="w-5 h-5" aria-hidden="true" /></button>
             </div>
             {renderNav("drawer", false)}
           </div>
@@ -246,12 +246,12 @@ export default function Layout() {
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <Link to={helpPathForLocation(pathname)} className="ifund-workspace-utility inline-flex min-h-11 items-center gap-2 px-3 text-xs font-semibold" aria-label="Visit IFund Help Center">
-              <LifeBuoy className="h-4 w-4" />
+              <LifeBuoy className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Help Center</span>
             </Link>
             {showMemberNav && (
               <Link to="/create" className="hidden lg:inline-flex min-h-11 items-center gap-2 rounded-full bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800" aria-label="Create a campaign">
-                New campaign <ArrowUpRight className="h-4 w-4" />
+                New campaign <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             )}
           </div>

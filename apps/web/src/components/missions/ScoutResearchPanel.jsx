@@ -23,16 +23,16 @@ export default function ScoutResearchPanel(){
   }catch(e){if(!controller.signal.aborted)setState({phase:"error",leads:[],sources:[],error:e?.message||"Research feeds unavailable."});}
  }
  return <section className="space-y-4 rounded-3xl border border-border bg-card p-5 sm:p-7" aria-label="SCOUT official opportunity feed search">
-  <div className="flex items-start gap-3"><Radar className="mt-1 shrink-0 text-cyan-600" size={24}/><div>
+  <div className="flex items-start gap-3"><Radar className="mt-1 shrink-0 text-cyan-600" size={24} aria-hidden="true"/><div>
     <h3 className="text-xl font-bold">Search official opportunity notices</h3>
     <p className="mt-1 text-sm text-muted-foreground">SCOUT checks public Grants.gov feeds by agency and category. Results are unreviewed announcements — not approved sponsor tasks, confirmed awards, or personal eligibility.</p>
   </div></div>
   <form onSubmit={search} className="flex flex-col gap-2 sm:flex-row">
    <label className="sr-only" htmlFor="scout-keywords">Search words</label>
-   <input id="scout-keywords" type="search" maxLength={100} value={query} onChange={e=>setQuery(e.target.value)}
+   <input id="scout-keywords" type="search" inputMode="search" autoComplete="off" maxLength={100} value={query} onChange={e=>setQuery(e.target.value)}
     placeholder="Optional topic, e.g. housing, education" className="min-h-12 flex-1 rounded-xl border border-input bg-background px-4 text-sm"/>
    <button type="submit" disabled={state.phase==="loading"} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-cyan-600 px-5 font-semibold text-white disabled:opacity-50">
-    <Search size={17}/> {state.phase==="loading"?"Checking official sources…":"Search opportunities"}
+    <Search size={17} aria-hidden="true"/> {state.phase==="loading"?"Checking official sources…":"Search opportunities"}
    </button>
   </form>
   {state.error&&<p role="alert" className="text-sm text-muted-foreground">{state.error} <span>Official sources can also be browsed directly from the opportunity directory.</span></p>}
@@ -44,7 +44,7 @@ export default function ScoutResearchPanel(){
        <h4 className="mt-2 font-semibold">{lead.title}</h4>
        {lead.published_at&&<p className="mt-1 text-xs text-muted-foreground">Published {lead.published_at.slice(0,10)}</p>}
        {lead.summary&&<p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{lead.summary}</p>}
-       <a href={lead.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary">Review agency notice <ArrowUpRight size={15}/></a>
+       <a href={lead.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary">Review agency notice <ArrowUpRight size={15} aria-hidden="true"/></a>
       </article>)}
     </div>
     {!state.leads.length&&<p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">No matching notices in the current feeds. Try broader terms.</p>}

@@ -627,9 +627,53 @@
     opacity: .72;
   }
 
-  button:focus-visible, a:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-visible, [role="option"]:focus-visible {
+  button:focus-visible, a:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-visible, [role="option"]:focus-visible, summary:focus-visible {
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
+  }
+
+  /* Same ring for the remaining keyboard-focusable elements (a11y
+     chunk 27): tabIndex={0} scroll/tabpanel containers that carry no
+     focus utility of their own, and checkbox/radio/range inputs,
+     which the entry-field rule below explicitly excludes. Base layer,
+     so Tailwind focus-visible:outline-* utilities still win where an
+     element defines its own. sr-only peer switches are excluded —
+     their visible track already shows a peer-focus-visible ring.
+     tabIndex={-1} programmatic-focus targets get no ring. */
+  [tabindex="0"]:focus-visible,
+  input[type="checkbox"]:not(.sr-only):focus-visible,
+  input[type="radio"]:not(.sr-only):focus-visible,
+  input[type="range"]:not(.sr-only):focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
+  /* Visible file/color inputs (a11y chunk 28): the last entry-field
+     exclusions. sr-only file inputs are excluded — their label
+     triggers already ring via has-[:focus-visible]. */
+  input[type="file"]:not(.sr-only):focus-visible,
+  input[type="color"]:not(.sr-only):focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
+  /* Iframe embeds (a11y chunk 28): titled provider/PDF frames matched
+     no global ring. Inset offset so an overflow-hidden wrapper cannot
+     clip the indicator. */
+  iframe:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: -2px;
+  }
+
+  /* Controlled media players (a11y chunk 29): native video/audio
+     controls are keyboard-focusable but matched no global ring.
+     Inset offset like iframes — several players sit in
+     overflow-hidden wrappers that would clip an outset ring.
+     Decorative previews carry no controls and stay ring-free. */
+  video[controls]:focus-visible,
+  audio[controls]:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: -2px;
   }
 
   [data-radix-popper-content-wrapper] {
@@ -1211,4 +1255,22 @@ textarea:focus-visible,
 select:focus-visible {
   outline: 2px solid hsl(var(--ring));
   outline-offset: 1px;
+}
+
+/* Reduced motion, global (a11y chunk 5): the broad rule in
+   styles-ifund-studio.css is scoped to .ifund-shell/.ifund-public/
+   .ifund-auth, but the Radix dialog overlay/content
+   (components/ui/dialog.jsx, the app's only animate-in/animate-out)
+   render through DialogPortal to <body>, outside those scopes, so
+   reduced-motion users still got dialog fade/zoom/slide motion.
+   This global rule mirrors mobile.css exactly and extends the same
+   behaviour in-shell surfaces already had (including spinners) to
+   portaled/fixed content. Non-reduced-motion users are unaffected. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

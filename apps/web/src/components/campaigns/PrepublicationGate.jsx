@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { authClient } from "@/api/auth";
 import { reviewCampaignPublication, proposePunctuationRepair, proposeRedundancyRepair } from "@/lib/prepublicationReview.mjs";
@@ -13,6 +13,7 @@ export default function PrepublicationGate({ form, campaignId, onApply, onApplyF
   const campaignPunctuation = useMemo(() => proposeCampaignWidePunctuation(form), [form]);
   const campaignRepetition = useMemo(() => proposeCampaignWideRedundancy(form), [form]);
   const combinedFindings = useMemo(() => [...audit.findings, ...campaignIssues.filter(i => !audit.findings.some(a => a.id === i.id))], [audit.findings, campaignIssues]);
+  const panelId = useId();
   const [preview, setPreview] = useState(false);
   const [previewDuplication, setPreviewDuplication] = useState(false);
   const [previewCampaign, setPreviewCampaign] = useState(false);
@@ -88,11 +89,11 @@ export default function PrepublicationGate({ form, campaignId, onApply, onApplyF
         </li>)}</ul>}
     </div>
     {punctuation.changed && <div className="space-y-2">
-      <button type="button" disabled={disabled} onClick={()=>setPreview(v=>!v)}
+      <button type="button" aria-expanded={preview} aria-controls={panelId+"-punctuation"} disabled={disabled} onClick={()=>setPreview(v=>!v)}
         className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold">
         {preview ? "Hide" : "Preview"} punctuation and spacing proposal
       </button>
-      {preview && <div className="space-y-2">
+      {preview && <div id={panelId+"-punctuation"} className="space-y-2">
         <p className="text-sm text-muted-foreground">Review the proposed story before accepting. Redundant passages are never deleted automatically.</p>
         <textarea aria-label="Proposed corrected story" readOnly value={punctuation.proposal}
           className="min-h-44 w-full rounded-xl border border-border bg-background p-3 text-sm" />
@@ -103,11 +104,11 @@ export default function PrepublicationGate({ form, campaignId, onApply, onApplyF
       </div>}
     </div>}
     {duplication.changed && <div className="space-y-2" aria-label="Repetition removal proposal">
-      <button type="button" disabled={disabled} onClick={()=>setPreviewDuplication(v=>!v)}
+      <button type="button" aria-expanded={previewDuplication} aria-controls={panelId+"-duplication"} disabled={disabled} onClick={()=>setPreviewDuplication(v=>!v)}
         className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold">
         {previewDuplication ? "Hide" : "Preview"} {duplication.removed} exact repeated sentence{duplication.removed===1?"":"s"}
       </button>
-      {previewDuplication && <div className="space-y-2">
+      {previewDuplication && <div id={panelId+"-duplication"} className="space-y-2">
         <p className="text-sm text-muted-foreground">Only exact duplicated long sentences are proposed for removal. Review before accepting. First occurrences remain.</p>
         <textarea aria-label="Proposed de-duplicated story" readOnly value={duplication.proposal}
           className="min-h-44 w-full rounded-xl border border-border bg-background p-3 text-sm" />
@@ -121,10 +122,10 @@ export default function PrepublicationGate({ form, campaignId, onApply, onApplyF
       <h3 className="font-semibold">Improve the entire campaign</h3>
       <p className="text-xs text-muted-foreground">Check title, short description, and full story together. Suggestions are local and reversible. Nothing is saved or published without your approval.</p>
       {campaignPunctuation.hasChanges && <div>
-        <button type="button" disabled={disabled} className="min-h-11 rounded-lg border px-3 text-sm" onClick={()=>setPreviewCampaign(v=>!v)}>
+        <button type="button" disabled={disabled} className="min-h-11 rounded-lg border px-3 text-sm" aria-expanded={previewCampaign} aria-controls={panelId+"-campaign-punctuation"} onClick={()=>setPreviewCampaign(v=>!v)}>
           {previewCampaign?"Hide":"Preview"} punctuation and spacing across {campaignPunctuation.changed.join(", ")}
         </button>
-        {previewCampaign && <div className="mt-3 space-y-3">
+        {previewCampaign && <div id={panelId+"-campaign-punctuation"} className="mt-3 space-y-3">
           {campaignPunctuation.changed.map(field=><label key={field} className="block text-sm font-semibold capitalize">{field}
             <textarea readOnly value={campaignPunctuation.after[field]} aria-label={"Proposed "+field+" punctuation"} className="mt-1 min-h-20 w-full rounded-lg border bg-background p-3 text-sm" />
           </label>)}
@@ -134,10 +135,10 @@ export default function PrepublicationGate({ form, campaignId, onApply, onApplyF
         </div>}
       </div>}
       {campaignRepetition.hasChanges && <div>
-        <button type="button" disabled={disabled} className="min-h-11 rounded-lg border px-3 text-sm" onClick={()=>setPreviewCampaignRedundancy(v=>!v)}>
+        <button type="button" disabled={disabled} className="min-h-11 rounded-lg border px-3 text-sm" aria-expanded={previewCampaignRedundancy} aria-controls={panelId+"-campaign-redundancy"} onClick={()=>setPreviewCampaignRedundancy(v=>!v)}>
           {previewCampaignRedundancy?"Hide":"Preview"} repeated-sentence removal across {campaignRepetition.changed.join(", ")}
         </button>
-        {previewCampaignRedundancy && <div className="mt-3 space-y-3">
+        {previewCampaignRedundancy && <div id={panelId+"-campaign-redundancy"} className="mt-3 space-y-3">
           <p className="text-xs text-muted-foreground">Only exact repeated long sentences in a field are proposed for removal. Repetition between fields is flagged for review, never removed automatically. Check the remaining story for accuracy and clarity.</p>
           {campaignRepetition.changed.map(field=><label key={field} className="block text-sm font-semibold capitalize">{field}
             <textarea readOnly value={campaignRepetition.after[field]} aria-label={"Proposed "+field+" redundancy removal"} className="mt-1 min-h-20 w-full rounded-lg border bg-background p-3 text-sm" />

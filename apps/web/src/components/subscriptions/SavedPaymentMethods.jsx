@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useId,useRef,useState} from "react";
 import {authClient} from "@/api/auth";
 import {CreditCard,Loader2,ShieldCheck,Star,Trash2} from "lucide-react";
 import {isNativeBundle} from "@/lib/nativeApi";
@@ -54,6 +54,7 @@ export default function SavedPaymentMethods(){
   const nameHost=useRef(null),numberHost=useRef(null),expiryHost=useRef(null),cvvHost=useRef(null);
   const cardSession=useRef(null);
   const submitting=useRef(false);
+  const addCardPanelId=useId();
   const native=isNativeBundle();
 
   const refresh=useCallback(async()=>{
@@ -184,7 +185,7 @@ export default function SavedPaymentMethods(){
           </li>)}
         </ul>}
       {adding?
-        <div className="mt-4 space-y-2">
+        <div id={addCardPanelId} className="mt-4 space-y-2">
           <label className="block text-xs">Name on card<div className={field} ref={nameHost}/></label>
           <label className="block text-xs">Card number<div className={field} ref={numberHost}/></label>
           <div className="grid grid-cols-2 gap-2">
@@ -204,7 +205,7 @@ export default function SavedPaymentMethods(){
                 setError("Your card could not be saved. No payment was taken. Try again or use a different card.");
               }finally{submitting.current=false;setSaving(false);}
             }} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-cyan-600 px-4 py-2 font-semibold text-white disabled:opacity-50">
-              {saving?<Loader2 className="h-4 w-4 animate-spin"/>:<CreditCard className="h-4 w-4"/>}
+              {saving?<Loader2 className="h-4 w-4 animate-spin" aria-hidden="true"/>:<CreditCard className="h-4 w-4" aria-hidden="true"/>}
               {saving?"Saving securely…":"Save card"}
             </button>
             <button type="button" disabled={saving} onClick={()=>setAdding(false)}
@@ -212,13 +213,13 @@ export default function SavedPaymentMethods(){
           </div>
           {!cardReady&&<p role="status" className="text-xs text-muted-foreground">Secure card form is loading. The save button activates only after PayPal's fields are available.</p>}
         </div>:
-        <button type="button" onClick={()=>{setError("");setNotice("");setAdding(true);}}
+        <button type="button" aria-expanded={adding} aria-controls={addCardPanelId} onClick={()=>{setError("");setNotice("");setAdding(true);}}
           className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-cyan-500/35 px-4 py-2 font-semibold disabled:opacity-50">
           <CreditCard className="h-4 w-4" aria-hidden="true"/>Add a card
         </button>}
     </>}
     <p className="mt-4 flex items-start gap-2 text-xs text-muted-foreground">
-      <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0"/>
+      <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/>
       Secured by PayPal Vault. Removing a card deletes its saved token so it can no longer be used for future checkouts.
     </p>
   </section>;

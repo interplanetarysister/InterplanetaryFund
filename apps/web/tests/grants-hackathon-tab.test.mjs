@@ -132,8 +132,8 @@ test("default tab (?tab absent) shows the Opportunities content, not the Hackath
   assert.match(html, /Grants &amp; Opportunities/);
   assert.match(html, /Worldwide opportunity research/);
   assert.match(html, /id="grants-panel-opportunities"/);
-  assert.match(html, /id="grants-tab-opportunities" aria-selected="true"/);
-  assert.match(html, /id="grants-tab-hackathon" aria-selected="false"/);
+  assert.match(html, /id="grants-tab-opportunities" data-tab-id="opportunities" tabindex="0" aria-selected="true"/);
+  assert.match(html, /id="grants-tab-hackathon" data-tab-id="hackathon" tabindex="-1" aria-selected="false"/);
   assert.match(html, /Agent-guided campaign matching/);
   assert.match(html, /All research sources/);
   assert.match(html, /id="inst-search"/);
@@ -154,8 +154,8 @@ test("?tab=hackathon shows the public Hackathon summary with the /hackathon link
   setFixture(signedOut, "signed-out");
   const html = render(Institutions, ["/institutions?tab=hackathon"]);
   assert.match(html, /id="grants-panel-hackathon"/);
-  assert.match(html, /id="grants-tab-hackathon" aria-selected="true"/);
-  assert.match(html, /id="grants-tab-opportunities" aria-selected="false"/);
+  assert.match(html, /id="grants-tab-hackathon" data-tab-id="hackathon" tabindex="0" aria-selected="true"/);
+  assert.match(html, /id="grants-tab-opportunities" data-tab-id="opportunities" tabindex="-1" aria-selected="false"/);
   assert.match(html, /PayPal AI Hackathon 2026 demo/);
   assert.match(html, /Sandbox only/);
   assert.match(html, /no real money is collected/);
@@ -183,7 +183,7 @@ test("?tab=opportunities shows Opportunities and an unknown ?tab= falls back to 
   assert.doesNotMatch(explicit, /id="grants-panel-hackathon"/);
   const unknown = render(Institutions, ["/institutions?tab=not-a-tab"]);
   assert.match(unknown, /id="grants-panel-opportunities"/);
-  assert.match(unknown, /id="grants-tab-opportunities" aria-selected="true"/);
+  assert.match(unknown, /id="grants-tab-opportunities" data-tab-id="opportunities" tabindex="0" aria-selected="true"/);
   assert.match(unknown, /Agent-guided campaign matching/);
   assert.doesNotMatch(unknown, /id="grants-panel-hackathon"/);
   assert.doesNotMatch(unknown, /Open the guided demo/);

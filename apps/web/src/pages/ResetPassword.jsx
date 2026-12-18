@@ -87,7 +87,7 @@ export default function ResetPassword({ embedded = false }) {
               {error}
             </p>
           )}
-          <button
+          <button type="submit"
             disabled={busy || !ready}
             className="min-h-12 w-full rounded-xl bg-cyan-400 px-4 font-semibold text-slate-950 disabled:opacity-60"
           >

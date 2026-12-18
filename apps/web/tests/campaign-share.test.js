@@ -156,7 +156,7 @@ test("the embed snippet falls back to a safe default title and refuses a bad id"
 test("the share button exposes the embed code without a script tag", () => {
   const button = source("src/components/campaigns/CampaignShareButton.jsx");
   assert.match(button, /campaignEmbedSnippet/);
-  assert.match(button, /id="campaign-embed-code"/);
+  assert.match(button, /<textarea id=\{embedCodeId\}/);
   assert.match(button, /Copy embed code/);
   // A blocked clipboard must not be reported as a successful copy.
   assert.match(button, /Select the embed code and copy it manually/);

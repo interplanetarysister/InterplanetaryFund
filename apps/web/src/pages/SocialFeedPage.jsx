@@ -1,5 +1,5 @@
 import "@/styles-sacred-social.css";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { getCampaignDetail, listPublicVideoCampaigns } from "@/api/publicData";
 import { unifiedSocialEntries } from "@/lib/unifiedSocialFeed.js";
@@ -140,6 +140,7 @@ export default function SocialFeedPage({ community = false }) {
   const [attachBusy, setAttachBusy] = useState(false);
   const [attachError, setAttachError] = useState("");
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const libraryPanelId = useId();
   const [libraryItems, setLibraryItems] = useState(null);
 
   const load = useCallback(async (before) => {
@@ -390,7 +391,7 @@ export default function SocialFeedPage({ community = false }) {
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={busy || !body.trim()} onClick={shareDraftExternally} className="min-h-11 rounded-xl border border-border px-4 disabled:opacity-50">Share to another app</button>
           <button type="button" disabled={busy || !body.trim()} onClick={saveDraft} className="min-h-11 rounded-xl border border-border px-4 disabled:opacity-50">Save draft</button>
-          <button disabled={busy || !body.trim()} className="ifund-interactive min-h-11 rounded-xl bg-primary px-5 text-primary-foreground disabled:opacity-50">{busy ? "Publishing…" : "Publish to IFund"}</button>
+          <button type="submit" disabled={busy || !body.trim()} className="ifund-interactive min-h-11 rounded-xl bg-primary px-5 text-primary-foreground disabled:opacity-50">{busy ? "Publishing…" : "Publish to IFund"}</button>
         </div>
       </div>
       <div className="space-y-2 rounded-xl border border-border p-3">
@@ -399,14 +400,14 @@ export default function SocialFeedPage({ community = false }) {
           <p className="min-w-0 break-words text-sm">{attachment.kind === "video" ? "Video" : "Image"} attached: <strong>{attachment.name}</strong>. It becomes public with this post; removing the post or deleting the file stops playback.</p>
           <button type="button" disabled={busy} onClick={() => setAttachment(null)} className="min-h-11 rounded-xl border border-border px-4 disabled:opacity-50">Remove attachment</button>
         </div> : <div className="flex flex-wrap gap-2">
-          <label className={`inline-flex min-h-11 items-center rounded-xl border border-border px-4 ${attachBusy ? "opacity-50" : "cursor-pointer"}`}>
+          <label className={`inline-flex min-h-11 items-center rounded-xl border border-border px-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cyan-500 ${attachBusy ? "opacity-50" : "cursor-pointer"}`}>
             {attachBusy ? "Uploading…" : "Upload a video or image"}
-            <input type="file" accept="video/mp4,video/webm,image/png,image/jpeg,image/webp,image/gif" className="hidden" disabled={attachBusy || busy} onChange={attachFile} />
+            <input type="file" accept="video/mp4,video/webm,image/png,image/jpeg,image/webp,image/gif" className="sr-only" disabled={attachBusy || busy} onChange={attachFile} />
           </label>
-          <button type="button" disabled={attachBusy || busy} onClick={toggleLibrary} className="min-h-11 rounded-xl border border-border px-4 disabled:opacity-50">{libraryOpen ? "Hide my library" : "Choose from my library"}</button>
+          <button type="button" aria-expanded={libraryOpen} aria-controls={libraryPanelId} disabled={attachBusy || busy} onClick={toggleLibrary} className="min-h-11 rounded-xl border border-border px-4 disabled:opacity-50">{libraryOpen ? "Hide my library" : "Choose from my library"}</button>
         </div>}
         {attachError && <p role="alert" className="text-sm text-destructive">{attachError}</p>}
-        {libraryOpen && !attachment && (libraryItems === null
+        {libraryOpen && !attachment && <div id={libraryPanelId}>{libraryItems === null
           ? <p role="status" className="text-sm text-muted-foreground">Loading your library…</p>
           : libraryItems.length === 0
             ? <div className="space-y-2"><p className="text-sm text-muted-foreground">No videos or images in your library yet. Upload one above, or generate media — it auto-saves to your library.</p><MediaLibraryLink /></div>
@@ -415,7 +416,7 @@ export default function SocialFeedPage({ community = false }) {
                   <span className="flex min-w-0 items-center gap-2 text-sm"><MediaKindIcon kind={item.content_kind} className="size-8 [&>svg]:size-4" /><span className="min-w-0 break-words">{item.content_kind === "video" ? "Video" : "Image"} · {item.file_name}</span></span>
                   <button type="button" disabled={busy} onClick={() => { setAttachment({ id: item.id, name: item.file_name, kind: item.content_kind }); setLibraryOpen(false); }} className="min-h-11 rounded-lg bg-primary px-4 text-primary-foreground disabled:opacity-50">Attach</button>
                 </li>)}
-              </ul>)}
+              </ul>}</div>}
       </div>
       <div className="flex flex-wrap gap-3" aria-label="Review draft on another platform">
         {socialComposeTargets(body).map(target =>

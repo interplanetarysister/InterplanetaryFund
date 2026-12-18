@@ -10,6 +10,7 @@ import { matchOpportunity } from "@/lib/opportunityMatch";
 import OpportunityEligibilityReview from "@/components/agents/OpportunityEligibilityReview";
 import PulseApplicationPreparation from "@/components/agents/PulseApplicationPreparation";
 import SearchableSelect from "@/components/ui/SearchableSelect";
+import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
 
 const KINDS = [
   {id:"all",label:"All research sources"},
@@ -270,9 +271,9 @@ export default function Institutions() {
       <p className="max-w-3xl text-sm leading-6 text-muted-foreground">Connect campaign needs with independent funding, procurement, and volunteer directories. Sources below are real external organizations. IFund has not verified eligibility for individual opportunities and is not affiliated with these directories.</p>
       <Link to="/discover" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-cyan-700 underline dark:text-cyan-300">Browse campaigns</Link>
     </header>
-    <div role="tablist" aria-label="Grants and opportunities sections" className="flex flex-wrap gap-2">
+    <div role="tablist" aria-label="Grants and opportunities sections" className="flex flex-wrap gap-2" onKeyDown={(e)=>handleTablistKeyDown(e,setTab)}>
       {GRANTS_PAGE_TABS.map((item) => (
-        <button key={item.id} type="button" role="tab" id={`grants-tab-${item.id}`}
+        <button key={item.id} type="button" role="tab" id={`grants-tab-${item.id}`} data-tab-id={item.id} tabIndex={tab === item.id ? 0 : -1}
           aria-selected={tab === item.id} aria-controls={`grants-panel-${item.id}`}
           className={`min-h-11 rounded-xl border px-4 py-2 font-semibold ${tab === item.id ? "border-cyan-600 bg-cyan-600 text-white" : "border-border bg-card"}`}
           onClick={() => setTab(item.id)}>
