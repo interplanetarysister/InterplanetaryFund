@@ -199,7 +199,7 @@ export function campaignManagerPrivateBindings({apiForScope,evidence}){
     if(read){
      await readCampaignManagerRecord(api,scope.owner_id,input.campaign_id);
      const rows=await api.rest("GET","/rest/v1/ifund_campaign_grant_tracker?select=id,owner_id,campaign_id,name,funder,deadline,notes,status,provenance,revision&owner_id=eq."+scope.owner_id+"&campaign_id=eq."+input.campaign_id+"&order=updated_at.desc,id&limit=100");
-     if(!Array.isArray(rows)||rows.length>100||rows.some(r=>r.owner_id!==scope.owner_id||r.campaign_id!==input.campaign_id||!UUID.test(r.id||"")||r.provenance!=="owner_reported"))throw Error("Grant read unavailable.");
+     if(!Array.isArray(rows)||rows.length>100||rows.some(r=>r.owner_id!==scope.owner_id||r.campaign_id!==input.campaign_id||!UUID.test(r.id||"")||r.provenance!=="owner_reported"||typeof r.name!=="string"||!r.name.trim()||r.name.length>100||typeof r.funder!=="string"||!r.funder.trim()||r.funder.length>100||!["Researching","Preparing","Submitted","Awarded","Declined","Withdrawn"].includes(r.status)||!Number.isSafeInteger(r.revision)||r.revision<1))throw Error("Grant read unavailable.");
      return {campaign_id:input.campaign_id,grants:rows.map(({id,name,funder,deadline,notes,status,provenance,revision})=>({id,name,funder,deadline,notes,status,provenance,revision}))};
     }
     if(typeof api.rpc!=="function")throw Error("Campaign mutation unavailable.");

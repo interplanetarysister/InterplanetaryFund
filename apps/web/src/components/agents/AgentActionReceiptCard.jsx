@@ -1,4 +1,5 @@
 import React from "react";
+import { campaignActionSpecialistLabel } from "../../lib/nexusCampaignSpecialists.mjs";
 import { Link } from "react-router-dom";
 
 /**
@@ -19,10 +20,12 @@ export default function AgentActionReceiptCard({ action, mcp }) {
       getVerifiedIFundIntegrationContext:"Publishing records read"
     };
     const success=mcp.status==="receipt_verified"||mcp.status==="read_verified";
+    const specialist=success?campaignActionSpecialistLabel(mcp.tool,mcp.specialist):null;
     const label=success?labels[mcp.tool]:mcp.status==="not_authorized"?"Tool not authorized":"Completion not confirmed";
     if (label) return (
       <div className="mt-2 min-w-0 rounded-xl border border-border bg-card p-3 text-card-foreground" aria-label="Agent action result">
         <p className="text-sm font-semibold break-words">{label}</p>
+        {specialist&&<p className="mt-1 text-xs text-muted-foreground">Verified by {specialist}{mcp.specialist!=="chief_of_staff"?" through NEXUS":""}</p>}
         {!success && <p className="mt-1 text-sm">Review your saved work before trying again. No completion is confirmed.</p>}
         {mcp.funding_id && <p className="mt-1 text-sm">USD {(mcp.amount_cents/100).toFixed(2)} · owner-reported, not a processed payment</p>}
         {mcp.grant_id && <p className="mt-1 text-sm">{mcp.grant_status} · revision {mcp.revision} · owner-reported</p>}

@@ -288,6 +288,10 @@ const getDb = () =>
     `);
     await applyMigrations(db, COMMITTED_MIGRATIONS);
     await applyMigrations(db, PENDING);
+    // The canonical live campaign-manager tables are read by the Nexus
+    // receipt and grant controls. Load actual migration DDL, not fake columns.
+    await db.exec("create schema if not exists ifund_ops");
+    await applyMigrations(db, ["supabase/migrations/20261218093513_ifund_campaign_manager_actions.sql"]);
     // The restored preference migration requires the hosted lifecycle-aware
     // owner policy, rather than the older owner-only initial-schema policy.
     await db.exec(`alter policy ifund_profiles_update on public.ifund_profiles

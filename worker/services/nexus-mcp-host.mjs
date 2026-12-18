@@ -1,5 +1,6 @@
 // Request-scoped Nexus adapter. No public MCP transport or model-supplied
 // identity. Existing chat authentication, quota and approval paths remain.
+import { campaignActionSpecialist } from "../../apps/web/src/lib/nexusCampaignSpecialists.mjs";
 import { agentOperationsD1 } from "./agent-operations-d1.mjs";
 import { createToolRegistry } from "./tool-registry.js";
 import { campaignManagerReadBindings, campaignManagerReadTools, campaignManagerPrivateBindings } from "./campaign-manager.mjs";
@@ -7,6 +8,7 @@ import { createMemberMcpWire } from "./member-mcp-wire.mjs";
 
 const role = "chief_of_staff";
 const revision = "nexus-member-mcp-v1";
+const privateRevision = "nexus-campaign-private-v2";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const writeName = "manageAgentContentDraft";
 const receiptReadName = "getVerifiedIFundIntegrationContext";
@@ -27,14 +29,15 @@ export function nexusMcpReadIntent(question) {
   return readCommands.get(question.trim().toLowerCase().replace(/[?.!]$/,"")) || null;
 }
 function currentEvidence(env, kind, now) {
+  const requiredRevision=kind==="campaign_private"?privateRevision:revision;
   if (env?.IFUND_NEXUS_MCP_ENABLED !== "enabled") return null;
   let evidence;
   try { evidence = JSON.parse(env.IFUND_NEXUS_MCP_EVIDENCE || "{}")[kind]; } catch { return null; }
-  if (evidence?.available !== true || evidence.tested_revision !== revision ||
-      evidence.implementation_revision !== revision || evidence.cost_status !== "verified_free" ||
+  if (evidence?.available !== true || evidence.tested_revision !== requiredRevision ||
+      evidence.implementation_revision !== requiredRevision || evidence.cost_status !== "verified_free" ||
       !(Date.parse(evidence.valid_until) > now) || Date.parse(evidence.valid_until) > now + 7*86400000)
     return null;
-  return {available:true,tested_revision:revision,implementation_revision:revision,cost_status:"verified_free",valid_until:evidence.valid_until};
+  return {available:true,tested_revision:requiredRevision,implementation_revision:requiredRevision,cost_status:"verified_free",valid_until:evidence.valid_until};
 }
 function receiptVerified(result, action, campaignId) {
   const r = result?.action;
@@ -172,8 +175,15 @@ export async function runNexusCampaignPrivateAction({api,env,input,clock=Date.no
   const blocked=answer=>({answer,actions_performed:false,mcp:{tool:cmd?.[1]||"campaign_list_grants",status:"not_authorized"}});
   const name=list?"campaign_list_grants":cmd?.[1];
   if(!list&&(!cmd||!privateWriteNames.has(name)))return blocked("This campaign manager command is unavailable. Use the campaign workspace for preferences and other protected actions.");
+  const specialist=campaignActionSpecialist(name);
+  if(!specialist)return blocked("This campaign action has no verified specialist route.");
   const evidence=currentEvidence(env,"campaign_private",clock());
   if(!evidence)return blocked("Campaign manager actions are not verified for this environment yet.");
+  // Private MCP calls are never enabled independently of the dedicated
+  // operations recorder. The deployment evidence also expires.
+  let audit;
+  try{audit=agentOperationsD1(env);}catch{return blocked("The campaign action audit database is not verified.");}
+  if(!audit)return blocked("The campaign action audit database is not enabled.");
   if(name!=="campaign_create"&&!validId(input.campaignId))return blocked("Choose the saved campaign first.");
   let args;
   try {
@@ -187,22 +197,29 @@ export async function runNexusCampaignPrivateAction({api,env,input,clock=Date.no
     if(api.user.id!==owner||await api.rpc("ifund_current_account_is_active")!==true||await api.aiPermission("campaign",false)!==true)return {allowed:false};
     const sub=await api.rpc("ifund_story_subscription",{});
     const level=sub?.admin_granted===true?Math.max(1,Number.isInteger(sub.level)?sub.level:0):sub?.active===true&&Number.isInteger(sub.level)?sub.level:0;
-    return {allowed:level>=1,owner_id:owner,role,plan_level:level};
+    return {allowed:level>=1,owner_id:owner,role:specialist,plan_level:level};
   };
   try{
     const bindings=campaignManagerPrivateBindings({evidence,apiForScope:async authorized=>{if(authorized.owner_id!==owner)throw Error("Invalid scope");return api;}}).filter(b=>b.name===name);
-    const registry=createToolRegistry({bindings,authorize:scope,clock,audit:agentOperationsD1(env)});
-    const session=registry.createMemberMcpSession({role,requestContext:{requestId:input.requestId},discoverScope:scope});
+    const registry=createToolRegistry({bindings,authorize:scope,clock,audit});
+    const session=registry.createMemberMcpSession({role:specialist,requestContext:{requestId:input.requestId},discoverScope:scope});
     const wire=createMemberMcpWire({session,allowedCallNames:[name]});
-    await wire({jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"ifund-nexus",version:revision}}});
+    await wire({jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"ifund-nexus",version:privateRevision}}});
     await wire({jsonrpc:"2.0",method:"notifications/initialized"});
     const result=await wire({jsonrpc:"2.0",id:2,method:"tools/call",params:{name,arguments:args}});
     if(result?.error||result?.result?.isError||!result?.result?.content?.[0]?.text)return {...unconfirmed(),mcp:{tool:name,status:"not_confirmed"}};
     const data=JSON.parse(result.result.content[0].text);
     if(list){
       const grants=data.grants||[];
-      return {answer:grants.length?grants.map(g=>g.name+" — "+g.funder+" ("+g.status+", revision "+g.revision+", ID "+g.id+")").join("\n").slice(0,5000):"No tracked grants for this campaign.",actions_performed:false,mcp:{tool:name,status:"read_verified"}};
+      if(data.campaign_id!==input.campaignId.toLowerCase()||!Array.isArray(data.grants))return {...unconfirmed(),mcp:{tool:name,status:"not_confirmed"}};
+      // The reply is bounded by chat's paragraph/length limits. Name the
+      // sample and count explicitly instead of silently truncating rows.
+      const shown=grants.slice(0,4);
+      const answer=grants.length
+        ? (grants.length===100?"At least 100":String(grants.length))+" tracked grants returned. Showing "+shown.length+" "+(grants.length>shown.length?"most recently updated records":"records")+"; use Campaign actions → Update a tracked grant to view the available records.\n\n"+shown.map(g=>g.name+" — "+g.funder+" ("+g.status+", revision "+g.revision+")").join("; ")
+        : "No tracked grants for this campaign.";
+      return {answer,actions_performed:false,mcp:{tool:name,status:"read_verified",specialist,campaign_id:data.campaign_id}};
     }
-    return {answer:name==="campaign_create"?"Campaign draft created.":name==="campaign_record_funding"?"Owner-reported funding recorded. No payment was processed.": "Grant record saved.",actions_performed:true,action:{kind:name,...data},mcp:{tool:name,status:"receipt_verified"}};
+    return {answer:name==="campaign_create"?"Campaign draft created.":name==="campaign_record_funding"?"Owner-reported funding recorded. No payment was processed.": "Grant record saved.",actions_performed:true,action:{kind:name,...data},mcp:{tool:name,status:"receipt_verified",specialist}};
   }catch{return {...unconfirmed(),mcp:{tool:name,status:"not_confirmed"}};}
 }

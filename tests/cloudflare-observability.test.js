@@ -9,6 +9,8 @@
 // (2026-12-17): logs 1.0 persisted with invocation logs, traces 0.1,
 // issues enabled, query strings redacted — already live via API; the
 // repo configs must record it so a deploy cannot silently drop it.
+// Dec 18 owner cost repair: the high-frequency agent-question Worker is
+// explicitly 1% for top-level and log sampling; never revert it to 100%.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -56,10 +58,11 @@ for (const path of ACTIVE_WORKER_CONFIGS) {
   test(`${path} records uniform observability`, () => {
     const config = readJsonc(path);
     assert.equal(config.observability.enabled, true);
-    assert.equal(config.observability.head_sampling_rate, 1);
+    const sampling=path.includes("/ifund-agent-question/")?0.01:1;
+    assert.equal(config.observability.head_sampling_rate, sampling);
     assert.equal(config.observability.redact_query_string, true);
     assert.equal(config.observability.logs.enabled, true);
-    assert.equal(config.observability.logs.head_sampling_rate, 1);
+    assert.equal(config.observability.logs.head_sampling_rate, sampling);
     assert.equal(config.observability.logs.persist, true);
     assert.equal(config.observability.logs.invocation_logs, true);
     assert.equal(config.observability.traces.enabled, true);

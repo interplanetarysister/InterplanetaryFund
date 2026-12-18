@@ -61,3 +61,12 @@ test("an exact request ID is carried through chat to verify the corresponding ac
  }});
  assert.equal(count,1);assert.equal(result.mcp.amount_cents,1250);
 });
+
+test("a verified Nexus receipt may name only the specialist assigned to its exact tool",async()=>{
+ const f=fixture([]);
+ const run=specialist=>askIFundAgent(f.client,{ownerId:owner,agent:"nexus",campaignId:campaign,requestId:request,question:"record funding",fetcher:async()=>Response.json({agent:"nexus",answer:"Recorded.",actions_performed:true,inference_completed:true,mcp:{tool:row.operation,status:"receipt_verified",specialist},action:{kind:row.operation,...row.result}})});
+ assert.equal((await run("finance_agent")).mcp.specialist,"finance_agent");
+ for(const role of ["strategy_agent","admin_builder_agent","owner",""]) {
+  const result=await run(role);assert.equal(result.actions_performed,false);assert.equal(result.mcp,null);
+ }
+});

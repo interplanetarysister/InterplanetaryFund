@@ -1,6 +1,7 @@
 // One user-initiated request to the IFund specialist gateway. Agents
 // implement work on the member's own campaigns/content and return receipts.
 // Authenticated state is independently checked before AND after the request.
+import { campaignActionSpecialistLabel } from "./nexusCampaignSpecialists.mjs";
 import { memberIdentity } from "./guestAccess.js";
 
 export const TEAM_QUESTION_LIMIT=2000;
@@ -14,6 +15,8 @@ function projectMcp(result, requestId, campaignId) {
   if(m.status==="receipt_verified" && result.actions_performed!==true ||
     m.status!=="receipt_verified" && result.actions_performed!==false) return null;
   const writeTool=privateTools.has(m.tool)||m.tool==="manageAgentContentDraft";
+  const specialist=campaignActionSpecialistLabel(m.tool,m.specialist)?m.specialist:null;
+  if(m.specialist!==undefined&&!specialist)return null;
   if((m.status==="receipt_verified"&&!writeTool)||(m.status==="read_verified"&&writeTool)) return null;
   if(m.status==="receipt_verified" && m.tool==="manageAgentContentDraft") {
     if(a?.kind==="write_story") {
@@ -34,11 +37,15 @@ function projectMcp(result, requestId, campaignId) {
     if(["campaign_add_grant","campaign_update_grant"].includes(m.tool) && (!UUID.test(a.grant_id||"") ||
       a.provenance!=="owner_reported" || !Number.isSafeInteger(a.revision) || a.revision<1 ||
       !["Researching","Preparing","Submitted","Awarded","Declined","Withdrawn"].includes(a.status))) return null;
-    return {tool:m.tool,status:m.status,campaign_id:a.campaign_id,
+    return {tool:m.tool,status:m.status,campaign_id:a.campaign_id,...(specialist?{specialist}:{}),
       ...(m.tool==="campaign_record_funding"?{funding_id:a.funding_id,amount_cents:a.amount_cents}:{}),
       ...(m.tool==="campaign_add_grant"||m.tool==="campaign_update_grant"?{grant_id:a.grant_id,revision:a.revision,grant_status:a.status}:{})};
   }
-  return {tool:m.tool,status:m.status};
+  if(m.tool==="campaign_list_grants"&&m.status==="read_verified"&&specialist){
+    if(!UUID.test(m.campaign_id||"")||m.campaign_id!==campaignId)return null;
+    return {tool:m.tool,status:m.status,specialist,campaign_id:m.campaign_id};
+  }
+  return {tool:m.tool,status:m.status,...(specialist?{specialist}:{})};
 }
 export async function askIFundAgent(client,{question,agent="auto",ownerId,campaignId=null,goalTitle=null,fetcher=fetch,signal,requestId=crypto.randomUUID()}){
   if(typeof question!=="string" || question.trim().length<1 ||

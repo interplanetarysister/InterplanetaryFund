@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {readFileSync} from "node:fs";
 import {runNexusMcpAction,nexusMcpReadIntent} from "../worker/services/nexus-mcp-host.mjs";
 const owner="11111111-1111-4111-8111-111111111111";
 const campaign="22222222-2222-4222-8222-222222222222";
@@ -7,6 +9,15 @@ const requestId="33333333-3333-4333-8333-333333333333";
 const saved="44444444-4444-4444-8444-444444444444";
 const now=Date.parse("2026-12-17T12:00:00Z");
 const evidence={available:true,tested_revision:"nexus-member-mcp-v1",implementation_revision:"nexus-member-mcp-v1",cost_status:"verified_free",valid_until:new Date(now+86400000).toISOString()};
+const privateEvidence={...evidence,tested_revision:"nexus-campaign-private-v2",implementation_revision:"nexus-campaign-private-v2"};
+function auditedPrivate(f,t){
+ const db=new DatabaseSync(":memory:");
+ t.after(()=>db.close());
+ db.exec("PRAGMA foreign_keys=ON;");
+ for(const file of ["0001_agent_operations.sql","0002_agent_operations_retention.sql"])db.exec(readFileSync(new URL("../worker/services/d1/"+file,import.meta.url),"utf8"));
+ Object.assign(f.env,{IFUND_NEXUS_MCP_EVIDENCE:JSON.stringify({campaign_private:privateEvidence}),IFUND_AGENT_OPERATIONS_D1_ENABLED:"enabled",IFUND_AGENT_OPERATIONS_D1_COST_STATUS:"verified_free",IFUND_AGENT_OPERATIONS_DB:{prepare(sql){return {bind(...values){return {async run(){const r=db.prepare(sql).run(...values);return {success:true,meta:{changes:Number(r.changes)}};}};}};}}});
+ return db;
+}
 function fixture() {
   let active=true, allowed=true, count=0, calls=0, revokeOn=Infinity, other=false;
   const api={user:{id:owner},async rpc(name){if(name==="ifund_current_account_is_active"){count++;return active&&count<revokeOn;}if(name==="ifund_story_subscription")return {active:true,level:1};throw Error("unexpected RPC");},
@@ -42,10 +53,10 @@ test("Nexus reports owner-scoped publishing receipts without submitting or retry
  assert.equal(f.calls(),0);
 });
 
-test("private Nexus grant creation invokes the bound owner RPC once and verifies the receipt",async()=>{
+test("private Nexus grant creation invokes the bound owner RPC once and verifies the receipt",async t=>{
  const {runNexusCampaignPrivateAction}=await import("../worker/services/nexus-mcp-host.mjs");
  const f=fixture(),rpc=f.api.rpc;let calls=0;
- f.env.IFUND_NEXUS_MCP_EVIDENCE=JSON.stringify({campaign_private:evidence});
+ const db=auditedPrivate(f,t);
  f.api.rpc=async(name,args)=>{
   if(name!=="ifund_campaign_manager_write")return rpc(name,args);
   calls++;assert.equal(args.p_campaign_id,campaign);assert.equal(args.p_request_id,requestId);
@@ -55,17 +66,21 @@ test("private Nexus grant creation invokes the bound owner RPC once and verifies
  const input={...f.input,question:'campaign manager campaign_add_grant {"name":"A","funder":"B"}'};
  const result=await runNexusCampaignPrivateAction({...f,input});
  assert.equal(result.mcp.status,"receipt_verified");assert.equal(result.actions_performed,true);assert.equal(calls,1);
+ assert.equal(result.mcp.specialist,"strategy_agent");
+ assert.deepEqual({...db.prepare("SELECT role_id,capability,status FROM agent_call_receipts").get()},{role_id:"strategy_agent",capability:"campaign_add_grant",status:"write_verified"});
  const spoof=await runNexusCampaignPrivateAction({...f,input:{...input,question:'campaign manager campaign_add_grant {"name":"A","funder":"B","owner_id":"fake"}'}});
  assert.equal(spoof.actions_performed,false);assert.equal(calls,1);
  f.disable();assert.equal((await runNexusCampaignPrivateAction({...f,input})).actions_performed,false);assert.equal(calls,1);
 });
-test("private Nexus grant reads are owner scoped and outreach mutation needs separate approval",async()=>{
+test("private Nexus grant reads are owner scoped and outreach mutation needs separate approval",async t=>{
  const {runNexusCampaignPrivateAction}=await import("../worker/services/nexus-mcp-host.mjs");
  const f=fixture(),rest=f.api.rest;
- f.env.IFUND_NEXUS_MCP_EVIDENCE=JSON.stringify({campaign_private:evidence});
+ const db=auditedPrivate(f,t);
  f.api.rest=async(method,path)=>path.includes("ifund_campaign_grant_tracker")?[{id:saved,owner_id:owner,campaign_id:campaign,name:"Grant",funder:"Foundation",status:"Researching",revision:1,provenance:"owner_reported"}]:rest(method,path);
  const result=await runNexusCampaignPrivateAction({...f,input:{...f.input,question:"list my grants"}});
  assert.equal(result.mcp.status,"read_verified");assert.match(result.answer,/Grant — Foundation/);
+ assert.equal(result.mcp.specialist,"connection_discovery_agent");
+ assert.deepEqual({...db.prepare("SELECT role_id,capability,status FROM agent_call_receipts").get()},{role_id:"connection_discovery_agent",capability:"campaign_list_grants",status:"read_verified"});
  const blocked=await runNexusCampaignPrivateAction({...f,input:{...f.input,question:'campaign manager campaign_outreach_opt_in {"enabled":true}'}});
  assert.equal(blocked.actions_performed,false);assert.equal(blocked.mcp.status,"not_authorized");
 });
@@ -94,4 +109,46 @@ test("Nexus Story call requires an exact native save proof before D1 marks compl
     assert.deepEqual(d1.map(x => x[0]), ["start", "finish"]);
     assert.equal(d1[1][1], proof ? "write_verified" : "not_confirmed");
   }
+});
+
+test("private funding and grant edits delegate only via fixed role, audit budget, consent and native receipt",async t=>{
+ const {runNexusCampaignPrivateAction}=await import("../worker/services/nexus-mcp-host.mjs");const f=fixture(),rpc=f.api.rpc,db=auditedPrivate(f,t);let calls=0;
+ f.api.rpc=async(name,args)=>{
+  if(name!=="ifund_campaign_manager_write")return rpc(name,args);
+  calls++;const p=args.p_input;assert.equal(args.p_campaign_id,campaign);
+  const base={operation:args.p_operation,request_id:requestId,campaign_id:campaign,provenance:"owner_reported"};
+  return args.p_operation==="campaign_record_funding"?{...base,funding_id:saved,amount_cents:p.amount_cents,currency:"USD",payment_processed:false}:{...base,grant_id:saved,status:p.status,revision:p.expected_revision+1};
+ };
+ const run=question=>runNexusCampaignPrivateAction({...f,input:{...f.input,question}});
+ const funding='campaign manager campaign_record_funding {"amount":"12.50","currency":"USD","source":"Synthetic","source_reference":"Fixture"}';
+ const update='campaign manager campaign_update_grant {"grant_id":"'+saved+'","status":"Awarded","expected_revision":2}';
+ assert.equal((await run(funding)).mcp.specialist,"finance_agent");
+ assert.equal((await run(update)).mcp.specialist,"strategy_agent");
+ assert.deepEqual(db.prepare("SELECT role_id,status FROM agent_call_receipts ORDER BY rowid").all().map(r=>({...r})),[{role_id:"finance_agent",status:"write_verified"},{role_id:"strategy_agent",status:"write_verified"}]);
+ const injection=funding.replace('"amount"','"role":"admin_builder_agent","amount"');
+ assert.equal((await run(injection)).actions_performed,false);assert.equal(calls,2);
+ db.prepare("UPDATE agent_call_daily_budget SET calls=5000").run();
+ assert.equal((await run(funding)).actions_performed,false);assert.equal(calls,2);
+});
+test("private MCP refuses stale revision, missing D1, unknown cost and denied consent before writing",async t=>{
+ const {runNexusCampaignPrivateAction}=await import("../worker/services/nexus-mcp-host.mjs");const f=fixture(),rpc=f.api.rpc,db=auditedPrivate(f,t);let calls=0;
+ f.api.rpc=async(name,args)=>{if(name==="ifund_campaign_manager_write"){calls++;throw Error("unexpected write");}return rpc(name,args);};
+ const input={...f.input,question:'campaign manager campaign_add_grant {"name":"A","funder":"B"}'};
+ const run=env=>runNexusCampaignPrivateAction({...f,env,input});
+ assert.equal((await run({...f.env,IFUND_NEXUS_MCP_EVIDENCE:JSON.stringify({campaign_private:evidence})})).mcp.status,"not_authorized");
+ assert.equal((await run({...f.env,IFUND_AGENT_OPERATIONS_D1_ENABLED:"disabled"})).mcp.status,"not_authorized");
+ assert.equal((await run({...f.env,IFUND_AGENT_OPERATIONS_D1_COST_STATUS:"unknown"})).mcp.status,"not_authorized");
+ assert.equal((await run({...f.env,IFUND_AGENT_OPERATIONS_DB:undefined})).mcp.status,"not_authorized");
+ f.disable();assert.equal((await run(f.env)).actions_performed,false);
+ assert.equal(calls,0);assert.equal(db.prepare("SELECT count(*) n FROM agent_call_receipts").get().n,0);
+});
+
+test("grant read names the bounded set, sample count and exact campaign, without silent omissions",async t=>{
+ const {runNexusCampaignPrivateAction}=await import("../worker/services/nexus-mcp-host.mjs");const f=fixture(),rest=f.api.rest;auditedPrivate(f,t);
+ const rows=Array.from({length:12},(_,i)=>({id:saved.replace(/.$/,i.toString(16)),owner_id:owner,campaign_id:campaign,name:"Grant "+i,funder:"Foundation",status:"Preparing",revision:1,provenance:"owner_reported"}));
+ f.api.rest=async(method,path)=>path.includes("ifund_campaign_grant_tracker")?rows:rest(method,path);
+ const input={...f.input,question:"list my grants"};
+ const result=await runNexusCampaignPrivateAction({...f,input});
+ assert.equal(result.mcp.campaign_id,campaign);assert.match(result.answer,/12 tracked grants returned. Showing 4/);assert.doesNotMatch(result.answer,/Grant 11/);
+ rows[0].status="provider-paid";assert.equal((await runNexusCampaignPrivateAction({...f,input})).mcp.status,"not_confirmed");
 });
