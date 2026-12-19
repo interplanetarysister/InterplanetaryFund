@@ -20,10 +20,11 @@ export default function PageTips({ pageId, tourId, className }) {
     <>
       <button
         onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
         className={`inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/40 bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 transition-colors min-h-[44px] ${className || ""}`}
         aria-label={`Tips for ${tip.title}`}
       >
-        <Sparkles className="w-4 h-4" /> Tips
+        <Sparkles className="w-4 h-4" aria-hidden="true" /> Tips
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">
@@ -44,7 +45,7 @@ export default function PageTips({ pageId, tourId, className }) {
                 onClick={takeTour}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-accent transition-colors min-h-[44px]"
               >
-                <Play className="w-3.5 h-3.5" /> Take a tour
+                <Play className="w-3.5 h-3.5" aria-hidden="true" /> Take a tour
               </button>
             </div>
           )}

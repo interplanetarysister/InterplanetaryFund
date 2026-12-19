@@ -251,6 +251,19 @@ export default function AuthPage({ mode = "login", embedded = false }) {
       setBusy(false);
     }
   }
+  // Tie the announced form error to its field only where the message
+  // unambiguously names one; generic credential failures stay form-level
+  // (the form's aria-describedby) rather than blaming email or password.
+  const errorFieldId =
+    error === "Your passwords do not match." ? "auth-confirm-password"
+    : error.startsWith("That confirmation code was invalid") || error.startsWith("Enter the verification code from your email") ? "auth-native-code"
+    : error.startsWith("Review the signup agreement and enter the same email")
+      || error.startsWith("You are already signed in with a different email")
+      || error === "We could not send another email. Wait a moment and try again." ? "auth-email"
+    : null;
+  const fieldErrorProps = (id) => errorFieldId === id
+    ? { "aria-invalid": true, "aria-errormessage": "auth-form-error", "aria-describedby": "auth-form-error" }
+    : {};
   const heading = isReset
     ? "Reset your password"
     : isRegister
@@ -320,17 +333,20 @@ export default function AuthPage({ mode = "login", embedded = false }) {
           {isRegister && !confirmationPending && <section className="mt-6 rounded-2xl border border-cyan-400/40 bg-cyan-500/10 p-4">
             <h2 className="text-lg font-semibold">Browse IFund as a guest</h2>
             <p className="mt-2 text-sm text-slate-300">Browse campaigns without an email. To write, save, or publish content, create an email account below. A second factor is only needed at your first withdrawal.</p>
-            <button type="button" onClick={continueAsGuest} disabled={guestBusy || busy} className="mt-4 min-h-12 w-full rounded-xl bg-cyan-400 px-4 font-semibold text-slate-950 disabled:opacity-60">{guestBusy ? "Opening IFund…" : "Browse without an account"}</button>
-            {guestError && <p role="alert" className="mt-3 text-sm text-red-200">{guestError}</p>}
+            <button type="button" onClick={continueAsGuest} disabled={guestBusy || busy} aria-describedby={guestError ? "auth-guest-error" : undefined} className="mt-4 min-h-12 w-full rounded-xl bg-cyan-400 px-4 font-semibold text-slate-950 disabled:opacity-60">{guestBusy ? "Opening IFund…" : "Browse without an account"}</button>
+            {guestError && <p id="auth-guest-error" role="alert" className="mt-3 text-sm text-red-200">{guestError}</p>}
           </section>}
           {isRegister && !confirmationPending && <p className="mt-6 text-sm font-semibold text-slate-200">Create your email account to post or fundraise</p>}
-          <form onSubmit={submit} className="mt-4 space-y-4">
+          <form onSubmit={submit} className="mt-4 space-y-4" aria-describedby={error ? "auth-form-error" : undefined}>
             <label className="block text-sm font-medium">
               Email address
               <input
+                id="auth-email"
+                {...fieldErrorProps("auth-email")}
                 required
                 type="email"
                 autoComplete="email"
+                inputMode="email"
                 maxLength={254}
                 value={email}
                 disabled={busy}
@@ -347,6 +363,8 @@ export default function AuthPage({ mode = "login", embedded = false }) {
               <label className="block text-sm font-medium">
                 Password
                 <input
+                  id="auth-password"
+                  {...fieldErrorProps("auth-password")}
                   required
                   minLength={isRegister ? 8 : 1}
                   disabled={busy}
@@ -364,6 +382,8 @@ export default function AuthPage({ mode = "login", embedded = false }) {
               <label className="block text-sm font-medium">
                 Confirm password
                 <input
+                  id="auth-confirm-password"
+                  {...fieldErrorProps("auth-confirm-password")}
                   required
                   disabled={busy}
                   type="password"
@@ -419,11 +439,13 @@ export default function AuthPage({ mode = "login", embedded = false }) {
             {isNativeApp && isRegister && confirmationPending && (
               <label className="block text-sm font-medium">
                 Email confirmation code (only if included in your message)
-                <input type="text" inputMode="numeric" autoComplete="one-time-code"
+                <input id="auth-native-code" type="text" inputMode="numeric" autoComplete="one-time-code"
                   pattern="[0-9]{6,12}" maxLength={12}
                   value={nativeEmailCode} onChange={event => setNativeEmailCode(event.target.value)}
                   className="mt-2 min-h-12 w-full rounded-xl border border-slate-500 bg-white px-4 text-slate-950"
-                  aria-describedby="native-confirmation-hint" />
+                  aria-invalid={errorFieldId === "auth-native-code" || undefined}
+                  aria-errormessage={errorFieldId === "auth-native-code" ? "auth-form-error" : undefined}
+                  aria-describedby={errorFieldId === "auth-native-code" ? "native-confirmation-hint auth-form-error" : "native-confirmation-hint"} />
                 <span id="native-confirmation-hint" className="mt-1 block text-xs text-slate-300">
                   Some emails only contain a link; no code is required in that case.
                 </span>
@@ -434,6 +456,8 @@ export default function AuthPage({ mode = "login", embedded = false }) {
                 <label className="block text-sm font-medium">
                   Email recovery code
                   <input
+                    id="auth-recovery-code"
+                    {...fieldErrorProps("auth-recovery-code")}
                     required
                     inputMode="numeric"
                     autoComplete="one-time-code"
@@ -446,6 +470,8 @@ export default function AuthPage({ mode = "login", embedded = false }) {
                 <label className="block text-sm font-medium">
                   New password
                   <input
+                    id="auth-new-password"
+                    {...fieldErrorProps("auth-new-password")}
                     required
                     minLength={8}
                     type="password"
@@ -458,7 +484,7 @@ export default function AuthPage({ mode = "login", embedded = false }) {
               </>
             )}
             {error && (
-              <p role="alert" className="text-sm text-red-200">
+              <p id="auth-form-error" role="alert" className="text-sm text-red-200">
                 {error}
               </p>
             )}
@@ -527,7 +553,7 @@ export default function AuthPage({ mode = "login", embedded = false }) {
               disabled={busy}
             />
           )}
-          <nav className="mt-5 flex flex-wrap gap-4 text-sm text-cyan-200">
+          <nav aria-label="Account options" className="mt-5 flex flex-wrap gap-4 text-sm text-cyan-200">
             {!isRegister && (
               <Link
                 to={"/register?returnTo=" + encodeURIComponent(afterLogin)}

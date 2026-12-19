@@ -76,7 +76,7 @@ export default function MobileStoreDiscover() {
       <p className="text-sm leading-6 text-slate-300">Published campaigns are loaded from the same IFund service as interplanetaryfund.com. Financial totals display only when provider verification is available.</p>
       <div className="relative"><Search aria-hidden="true" className="absolute left-3 top-3 h-5 w-5 text-emerald-300"/>
         <label className="sr-only" htmlFor="native-campaign-search">Search live campaigns</label>
-        <input id="native-campaign-search" type="search" value={search} onChange={e=>setSearch(e.target.value)}
+        <input id="native-campaign-search" type="search" inputMode="search" autoComplete="off" value={search} onChange={e=>setSearch(e.target.value)}
           placeholder="Search causes, categories, or locations" className="min-h-12 w-full rounded-xl border border-emerald-300/30 bg-white/10 pl-10 pr-3 text-sm text-white placeholder:text-slate-300"/>
       </div>
       <div className="flex flex-wrap gap-3">

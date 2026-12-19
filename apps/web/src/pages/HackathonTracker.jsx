@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, ClipboardCopy, Download, ExternalLink, LockKeyhole, RefreshCw, Save } from "lucide-react";
 import { authClient } from "@/api/auth";
@@ -41,6 +41,7 @@ export default function HackathonTracker() {
   const [notice, setNotice] = useState("");
   const [editError, setEditError] = useState("");
   const [showReport, setShowReport] = useState(false);
+  const reportPanelId = useId();
   const totals = useMemo(() => readiness(records), [records]);
   const report = useMemo(() => makeReport(records), [records]);
   const currentStep = STEPS.find(step => step.key === selected) || STEPS[0];
@@ -196,7 +197,7 @@ export default function HackathonTracker() {
             </label>
           </div>
           <label className="block text-sm text-slate-300">Search checks
-            <input className={fieldClass} style={fieldStyle} type="search" placeholder="Search the demo workflow…" value={search} onChange={e => setSearch(e.target.value)} />
+            <input className={fieldClass} style={fieldStyle} type="search" inputMode="search" autoComplete="off" placeholder="Search the demo workflow…" value={search} onChange={e => setSearch(e.target.value)} />
           </label>
           <div className="space-y-2">
             {filtered.length === 0 && <p className="rounded-xl border border-white/10 p-4 text-sm text-slate-400">No steps match these filters.</p>}
@@ -246,16 +247,16 @@ export default function HackathonTracker() {
       <section className="space-y-4 rounded-3xl border border-white/15 bg-slate-950/75 p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><p className="text-xs font-bold uppercase tracking-widest text-cyan-300">Submission audit</p><h2 className="mt-1 text-xl font-bold">Concise readiness report</h2></div>
-          <button type="button" onClick={()=>setShowReport(x=>!x)} className="min-h-11 rounded-xl border border-white/20 px-4 text-sm">{showReport ? "Hide report" : "Generate report"}</button>
+          <button type="button" aria-expanded={showReport} aria-controls={reportPanelId} onClick={()=>setShowReport(x=>!x)} className="min-h-11 rounded-xl border border-white/20 px-4 text-sm">{showReport ? "Hide report" : "Generate report"}</button>
         </div>
         <p className="text-sm text-slate-300">{totals.open.length} of {STEPS.length} gates have not been manually marked complete. Reports preserve missing evidence as unknown or incomplete.</p>
-        {showReport && <>
+        {showReport && <div id={reportPanelId} className="space-y-4">
           <textarea className={fieldClass + " w-full font-mono text-sm"} style={fieldStyle} rows={12} readOnly aria-label="Generated readiness report" value={report}/>
           <div className="flex flex-wrap gap-3">
             <button type="button" onClick={copyReport} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 px-4 text-sm font-semibold"><ClipboardCopy size={17}/> Copy report</button>
             <button type="button" onClick={downloadReport} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 px-4 text-sm font-semibold"><Download size={17}/> Download Markdown</button>
           </div>
-        </>}
+        </div>}
         <p className="text-xs text-slate-400">This report is manually maintained; it cannot certify signed webhooks or provider settlement without external verification. Only a controlled sandbox test can do that.</p>
       </section>
     </div>

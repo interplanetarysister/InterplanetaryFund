@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { authClient } from "@/api/auth";
 import { listPublishTargets, publishPost } from "@/lib/publishClient";
@@ -10,7 +10,7 @@ const LABELS = {
 function AgentLabel({ agent, children }) {
   const identity = Object.hasOwn(AGENT_IDENTITIES, agent) ? agent : null;
   return <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
-    {identity && <AgentIdentityIcon identity={identity} size={22}/>}
+    {identity && <AgentIdentityIcon decorative identity={identity} size={22}/>}
     <span className="break-words">{children}</span>
   </span>;
 }
@@ -19,6 +19,7 @@ function AgentLabel({ agent, children }) {
  */
 export default function EditorialAgentQueue() {
   const [open,setOpen] = useState(false);
+  const reviewsPanelId = useId();
   const [refresh,setRefresh] = useState(0);
   const [state,setState] = useState({phase:"idle",rows:[],error:""});
   const [acknowledging,setAcknowledging] = useState("");
@@ -120,12 +121,12 @@ export default function EditorialAgentQueue() {
       Your story text is not copied into these queue records.
     </p>
     <div className="flex flex-wrap gap-2">
-      <button type="button" onClick={()=>setOpen(v=>!v)} className="min-h-11 rounded-xl border px-4 font-semibold">
+      <button type="button" aria-expanded={open} aria-controls={reviewsPanelId} onClick={()=>setOpen(v=>!v)} className="min-h-11 rounded-xl border px-4 font-semibold">
         {open?"Hide":"Open"} private editorial reviews
       </button>
       {open && <button type="button" onClick={()=>setRefresh(n=>n+1)} className="min-h-11 rounded-xl border px-4">Refresh</button>}
     </div>
-    {open && <div>
+    {open && <div id={reviewsPanelId}>
       {notice && <p role="status" className="text-sm">{notice}</p>}
       {state.phase==="loading" && <p role="status">Loading authorized reviews…</p>}
       {state.phase==="error" && <p role="alert" className="text-red-600">{state.error}</p>}

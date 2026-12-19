@@ -248,7 +248,7 @@ export default function AgentsTeam() {
       {TEAM.map(id => { const agent = AGENT_IDENTITIES[id]; return <button key={id} type="button" aria-label={agent.name + ", " + agent.role + ", on your team behind NEXUS. View optional workspace."} aria-pressed={selected === id}
         onClick={() => { setSelected(id); setShowWriting(false); setShowService(false); }}
         className="ifund-agents-card" style={{"--agent-accent": agent.color}}>
-        <AgentIdentityIcon identity={id} size={70}/>
+        <AgentIdentityIcon decorative identity={id} size={70}/>
         <span className="ifund-agents-name">{agent.name}</span>
         <span className="ifund-agents-role">{agent.role}</span><span className="ifund-agents-arrow" aria-hidden="true">↗</span>
       </button>; })}
@@ -265,15 +265,15 @@ export default function AgentsTeam() {
           className="w-full min-h-[120px] resize-y p-4 text-sm leading-relaxed" />
         {recommendation && <div className="rounded-xl border border-border p-3" aria-live="polite">
           <p className="flex flex-wrap items-center gap-2 text-sm"><span>NEXUS will bring in:</span>
-            <AgentIdentityIcon identity={recommendation.target} size={25}/>
+            <AgentIdentityIcon decorative identity={recommendation.target} size={25}/>
             <strong>{AGENT_IDENTITIES[recommendation.target]?.name}</strong>
             <span>— {recommendation.reason}</span>
           </p>
           {recommendation.requiresCoordination && <div className="mt-2 flex flex-wrap items-center gap-2" aria-label="Proposed NEXUS specialist routing">
-            <AgentIdentityIcon identity="nexus" size={30}/>
+            <AgentIdentityIcon decorative identity="nexus" size={30}/>
             <span className="text-xs text-muted-foreground">Specialists NEXUS will consult:</span>
             {recommendation.topics.slice(0,2).map(id=><span className="inline-flex items-center gap-1" key={id}>
-              <AgentIdentityIcon identity={id} size={27}/>
+              <AgentIdentityIcon decorative identity={id} size={27}/>
               <span className="text-xs">{AGENT_IDENTITIES[id]?.name}</span>
             </span>)}
           </div>}
@@ -304,7 +304,7 @@ export default function AgentsTeam() {
       <NexusCampaignActionPanel key={user?.id} ownerId={user?.id} campaignId={selection.campaignId} disabled={!aiPermissionGranted||questionBusy||gateway.status==="unavailable"} onRun={prepared=>submitAgentQuestion(null,prepared)}/>
       {agentReply && <article className="ifund-agents-reply mt-6 space-y-3" aria-live="polite">
         <div className="flex items-center gap-3">
-          <AgentIdentityIcon identity={agentReply.agent} size={48}/>
+          <AgentIdentityIcon decorative identity={agentReply.agent} size={48}/>
           <div><h3 className="font-semibold">{AGENT_IDENTITIES[agentReply.agent]?.name} answered</h3>
             <p className="text-xs text-muted-foreground">{AGENT_IDENTITIES[agentReply.agent]?.role} · {agentReply.actions_performed ? "Finished work with receipt" : "Live response"}</p></div>
         </div>
@@ -324,7 +324,7 @@ export default function AgentsTeam() {
     {selection.invalidCampaign&&<p role="alert">The campaign link is invalid. Choose a saved campaign in the workspace.</p>}
     {selected && <section aria-live="polite" className="ifund-agents-detail space-y-3">
       <div className="flex items-center gap-3">
-        <AgentIdentityIcon identity={selected} size={54}/>
+        <AgentIdentityIcon decorative identity={selected} size={54}/>
         <div><h2 className="text-xl font-semibold">{AGENT_IDENTITIES[selected].name}</h2><p className="text-sm text-muted-foreground">{AGENT_IDENTITIES[selected].role}</p></div>
       </div>
       <p className="mt-3 text-sm font-medium">Specialty: {TRAINING_ROLES[selected]?.skill}</p>
@@ -339,7 +339,7 @@ export default function AgentsTeam() {
       </div>}
       {user && workspace && <div className="mt-4">
         {selected === "story" ?
-          <button type="button" className="min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground" onClick={() => setShowWriting(true)}>Open Story writing assistant</button> :
+          <button type="button" className="min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground" aria-expanded={showWriting} aria-controls="agents-writing-workspace" onClick={() => setShowWriting(true)}>Open Story writing assistant</button> :
           <Link className="ifund-agents-action" to={agentToolHref(selected,selection.campaignId)}>Open related tool: {workspace.tool}</Link>}
       </div>}
       {user && <Link className="ifund-agents-action mt-3 inline-flex min-h-11 items-center" to={messagingHref(selected, selection.campaignId)}>Continue the conversation with NEXUS in Messaging</Link>}

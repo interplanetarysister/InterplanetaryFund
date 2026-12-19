@@ -5,15 +5,14 @@ import { readFileSync } from "node:fs";
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const app = read("../src/App.jsx");
 
-// SupportTickets, Devices, MarketingPreferences, and Connections have no
-// standalone route: /support, /devices, and /preferences redirect into the
+// Devices, MarketingPreferences, and Connections have no standalone
+// route: /devices and /preferences redirect into the
 // Help tickets tab / ManagePermissions sections, and /connections renders
 // ManagePermissions. Each panel therefore always renders under its host
 // page's <main> and <h1>, so the panel itself must be a <section> with an
 // <h2> title (subsections one level deeper) — never a nested main or a
 // second h1.
 for (const [name, title] of [
-  ["SupportTickets", "Support requests"],
   ["Devices", "Connected devices and sessions"],
   ["MarketingPreferences", "Communication preferences"],
   ["Connections", "Connections"],
@@ -32,4 +31,15 @@ test("panel routes stay redirects into their host pages", () => {
   assert.match(app, /path="\/devices" element=\{<MemberAccess><Navigate to="\/permissions\?section=devices" replace \/><\/MemberAccess>\}/);
   assert.match(app, /path="\/preferences" element=\{<Navigate to="\/permissions\?section=marketing" replace \/>\}/);
   assert.match(app, /path="\/connections" element=\{<MemberAccess><ManagePermissions \/><\/MemberAccess>\}/);
+});
+
+// SupportTickets is the exception: /support redirects into the Help
+// tickets tab (embedded, section + h2 under the Help h1), but
+// /support/new renders it standalone with no shell h1 (main + h1).
+test("SupportTickets switches landmark/heading by embedded prop", () => {
+  const source = read("../src/pages/SupportTickets.jsx");
+  assert.match(source, /const Wrapper = embedded \? "section" : "main";/);
+  assert.match(source, /const Heading = embedded \? "h2" : "h1";/);
+  assert.match(app, /path="\/support\/new" element=\{<MemberAccess><SupportTickets \/><\/MemberAccess>\}/);
+  assert.match(read("../src/pages/Help.jsx"), /<SupportTickets embedded \/>/);
 });

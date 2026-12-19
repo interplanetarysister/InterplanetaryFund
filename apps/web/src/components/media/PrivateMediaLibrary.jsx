@@ -141,7 +141,7 @@ export default function PrivateMediaLibrary({onOpenMedia}){
    </details>
   </div>
   <div className="flex flex-wrap gap-3">
-   <label className={button+" inline-flex cursor-pointer items-center"}>
+   <label className={button+" inline-flex cursor-pointer items-center has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cyan-500"}>
     Upload to private library
     <input ref={fileInput} className="sr-only" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mp3,.wav,.ogg,.m4a,image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,audio/mpeg,audio/wav,audio/ogg,audio/mp4"
       disabled={!verified||loading||!!busy||rows.length>=50} onChange={e=>void upload(e)}/>

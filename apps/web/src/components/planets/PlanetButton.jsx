@@ -38,7 +38,7 @@ export function PlanetPurchase({ needed = 0, onClose, onPurchased }) {
         : <PlanetCheckout key={pack} pack={pack} onPurchased={onPurchased}
             onReadinessChange={setBuyingEnabled} onBusyChange={setCheckoutBusy} />}
     <div className="flex flex-wrap gap-2">
-      <Link to="/help/planets" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4">Learn more</Link>
+      <Link to="/help/planets" aria-label="Learn more about planets" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4">Learn more</Link>
       {onClose && <button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-border px-4">Close</button>}
     </div>
   </div>;

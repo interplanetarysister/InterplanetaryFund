@@ -285,7 +285,7 @@ export default function AdminStudio() {
                   <input value={page.slug} maxLength={60} onChange={(event) => updatePage({ slug: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") })} />
                 </label>
                 <span className="studio-status">{page.status || "draft"} · {dirty ? "unsaved changes" : "saved"}</span>
-                {page.status === "published" && page.id && <Link to={"/p/" + page.slug} target="_blank" rel="noreferrer">Open published page</Link>}
+                {page.status === "published" && page.id && <Link to={"/p/" + page.slug} target="_blank" rel="noopener noreferrer">Open published page</Link>}
               </div>
 
               <div className="studio-ai-panel">
@@ -322,8 +322,8 @@ export default function AdminStudio() {
                         </div>
                       </div>
                       <label>Heading<input value={block.heading || ""} maxLength={180} onChange={(event) => updateBlock(block.id, { heading: event.target.value })} /></label>
-                      {block.type === "image" && <label>Image URL<input type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} value={block.imageUrl || ""} onChange={(event) => updateBlock(block.id, { imageUrl: event.target.value })} placeholder="https://…" /></label>}
-                      {block.type === "button" && <><label>Button label<input value={block.label || ""} onChange={(event) => updateBlock(block.id, { label: event.target.value })} /></label><label>Destination URL<input type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} value={block.url || ""} onChange={(event) => updateBlock(block.id, { url: event.target.value })} placeholder="https://… or /path" /></label></>}
+                      {block.type === "image" && <label>Image URL<input type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} inputMode="url" value={block.imageUrl || ""} onChange={(event) => updateBlock(block.id, { imageUrl: event.target.value })} placeholder="https://…" /></label>}
+                      {block.type === "button" && <><label>Button label<input value={block.label || ""} onChange={(event) => updateBlock(block.id, { label: event.target.value })} /></label><label>Destination URL<input type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} inputMode="url" value={block.url || ""} onChange={(event) => updateBlock(block.id, { url: event.target.value })} placeholder="https://… or /path" /></label></>}
                       <label>Body<textarea rows={3} maxLength={4000} value={block.body || ""} onChange={(event) => updateBlock(block.id, { body: event.target.value })} /></label>
                     </article>
                   ))}

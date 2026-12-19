@@ -10,6 +10,8 @@ import { routeVideoGeneration } from './videoGeneration.js';
 import { routeAudioClips } from './audioClips.js';
 import { routeCaptionGeneration } from './captionGeneration.js';
 import { routeGeocodeCity } from './geocodeCity.js';
+import { routeNexusMaps } from './nexusMaps.js';
+import { routeCoordinationStatus } from './coordination.js';
 import { strategyRoute } from './agents/strategy.js';
 import { routeTeamQuestion } from './agents/teamQuestion.js';
 import { routeMissionExplore } from './missions/explore.js';
@@ -20,7 +22,7 @@ import { communicationsRoute } from './agents/communications.js';
 import { handleManagedConnections } from './agents/managedConnections.js';
 import { routePublishRequest } from './publish.js';
 import { routeExecutiveRequest } from './agents/michelle.js';
-import { guardExecutiveToken, routeExecutiveCredentialAdmin } from './executiveCredentials.js';
+import { guardExecutiveToken, routeExecutiveCredentialAdmin, routeUserAgentCredentials } from './executiveCredentials.js';
 import { routeExecutiveExecutor } from './executiveAgentActions.js';
 import { routeAdminBuilder } from './adminBuilder.js';
 import { routeAdminTraining } from './adminTraining.js';
@@ -41,6 +43,12 @@ export default {
     if (pathname === '/api/admin/executive-credentials' ||
         pathname.startsWith('/api/admin/executive-credentials/')) {
       return routeExecutiveCredentialAdmin(request, env);
+    }
+    if (pathname === '/api/agent-credentials' ||
+        pathname.startsWith('/api/agent-credentials/')) {
+      // User-issued agent social-post credentials: signed-in member only;
+      // agent tokens are rejected inside the handler and by the guard.
+      return routeUserAgentCredentials(request, env);
     }
     if (pathname === '/api/admin/builder/status' ||
         pathname === '/api/admin/builder/chat' ||
@@ -80,6 +88,8 @@ export default {
       return routeMissionPlan(request, env);
     }
     if (pathname === '/api/geocode/city') return routeGeocodeCity(request, env);
+    if (pathname === '/api/nexus/maps') return routeNexusMaps(request, env);
+    if (pathname === '/api/coordination/status') return routeCoordinationStatus(request, env);
     if (pathname.startsWith('/api/executive/') || pathname.startsWith('/api/investor-meeting/')) {
       return routeExecutiveRequest(request, env, fetch, principal);
     }

@@ -35,10 +35,10 @@ function Frame() {
   return <div className="min-h-dvh bg-[#091821] text-slate-100">
     <header className="sticky top-0 z-40 border-b border-emerald-300/20 bg-[#0c202a]/95 px-4 py-3 shadow-lg backdrop-blur" style={{paddingTop:"max(env(safe-area-inset-top), 12px)"}}>
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
-        <Link to="/" aria-label="Interplanetary Fund home" className="inline-flex items-center gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200">
+        <Link to="/" aria-label="Interplanetary Fund home" className="inline-flex min-h-11 items-center gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200">
           <BrandLogo size="sm" nameClassName="text-slate-100"/>
         </Link>
-        <Link to="/help" className="min-h-11 rounded-lg border border-emerald-300/30 px-3 py-2 text-sm text-emerald-100">Help</Link>
+        <Link to="/help" className="inline-flex min-h-11 items-center rounded-lg border border-emerald-300/30 px-3 py-2 text-sm text-emerald-100">Help</Link>
       </div>
     </header>
     <main id="mobile-main" className="mx-auto w-full max-w-3xl px-4 pb-28 pt-5 sm:px-6">
@@ -84,10 +84,10 @@ function Frame() {
     <footer className="mx-auto max-w-3xl space-y-2 border-t border-emerald-300/10 px-5 py-5 text-center text-xs text-slate-400">
       <p>Interplanetary Fund · Explore, organize and share fundraising causes.</p>
       <p className="flex flex-wrap items-center justify-center gap-4">
-        <Link to="/terms" className="underline">Terms</Link>
-        <Link to="/privacy" className="underline">Privacy</Link>
-        <Link to="/delete-account" className="underline">Delete account</Link>
-        <Link to="/help" className="underline">Support</Link>
+        <Link to="/terms" className="inline-flex min-h-11 items-center underline">Terms</Link>
+        <Link to="/privacy" className="inline-flex min-h-11 items-center underline">Privacy</Link>
+        <Link to="/delete-account" className="inline-flex min-h-11 items-center underline">Delete account</Link>
+        <Link to="/help" className="inline-flex min-h-11 items-center underline">Support</Link>
       </p>
       <p>No purchases, monetary gifts, fundraising checkout or paid subscriptions are offered inside this app.</p>
     </footer>

@@ -11,6 +11,7 @@ export const CAMPAIGN_WORKSPACE_TABS = Object.freeze([
   { id: "spending", label: "Spending" },
   { id: "tasks", label: "Tasks" },
   { id: "growth", label: "Growth" },
+  { id: "map", label: "Map" },
   { id: "missions", label: "Missions" },
 ]);
 
@@ -20,7 +21,7 @@ export const WORKSPACE_FIELD_TABS = Object.freeze({
   "campaign-summary": "story",
   "campaign-story": "story",
   "campaign-goal": "goals",
-  "campaign-atlas-location": "media",
+  "campaign-atlas-location": "map",
   "campaign-cover": "media",
 });
 
@@ -36,6 +37,6 @@ export function tabForValidationProblem(problem) {
   const text = String(problem || "");
   if (/goal/i.test(text)) return "goals";
   if (/cover image/i.test(text)) return "media";
-  if (/atlas|latitude|longitude|public location/i.test(text)) return "media";
+  if (/atlas|latitude|longitude|public location/i.test(text)) return "map";
   return "story";
 }

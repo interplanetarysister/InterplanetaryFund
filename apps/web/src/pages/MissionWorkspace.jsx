@@ -149,7 +149,7 @@ export default function MissionWorkspace(){
  const current=plans[0]?.structured_plan||null,done=tasks.filter(t=>t.state==="done").length;
  return <main className="mx-auto max-w-6xl space-y-7 px-4 py-8 sm:px-8">
   <nav aria-label="Mission breadcrumbs" className="flex items-center gap-3 text-sm text-muted-foreground">
-   <Link to="/missions" className="underline-offset-4 hover:underline">My Missions</Link><ArrowRight size={15} aria-hidden="true"/><span className="truncate">Private workspace</span>
+   <Link to="/missions" className="underline-offset-4 hover:underline">My Missions</Link><ArrowRight size={15} aria-hidden="true"/><span className="truncate" aria-current="page">Private workspace</span>
   </nav>
   <header className="rounded-3xl border border-cyan-500/20 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-6 text-white sm:p-9">
     <h1 className="sr-only">{mission.title || "Private Mission workspace"}</h1>

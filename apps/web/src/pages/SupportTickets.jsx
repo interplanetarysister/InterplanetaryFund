@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { authClient } from "@/api/auth";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { useSuperAdminAccess } from "@/hooks/useSuperAdminAccess";
 import SupportConversation from "@/components/support/SupportConversation";
 
-export default function SupportTickets() {
+export default function SupportTickets({ embedded = false }) {
   const [searchParams] = useSearchParams();
   const requestingDeletion = searchParams.get("request") === "delete-account";
   const { user } = useAuthSession();
@@ -86,37 +86,56 @@ export default function SupportTickets() {
     finally { setClosing(""); }
   }
 
-  // Embedded-only panel: renders inside the Help Center tickets tab (/support redirects there), under the host
-  // page h1 — section + h2 keep a single main landmark and heading outline.
-  return <section className="mx-auto max-w-5xl space-y-7 px-4 py-8 sm:px-8">
+  // Dual use: embedded in the Help Center tickets tab under its h1
+  // (section + h2), and standalone at /support/new with no shell h1
+  // (main + h1). Sub-headings shift with it to keep the outline ordered.
+  // Embedded in Help and routed standalone: useId keeps field/error
+  // ids unique per mount. Only the combined length validation blames
+  // a field, and only the field(s) actually out of range; load,
+  // queue, submit and close failures stay form-level.
+  const uid = useId().replaceAll(":", "");
+  const subjectId = uid + "-subject", messageId = uid + "-message", errorId = uid + "-error";
+  const validationError = error === "Enter a subject of 4–160 characters and a message of 10–4000 characters.";
+  const subjectInvalid = validationError && (subject.trim().length < 4 || subject.trim().length > 160);
+  const messageInvalid = validationError && (message.trim().length < 10 || message.trim().length > 4000);
+  const Wrapper = embedded ? "section" : "main";
+  const Heading = embedded ? "h2" : "h1";
+  const SubHeading = embedded ? "h3" : "h2";
+  return <Wrapper className="mx-auto max-w-5xl space-y-7 px-4 py-8 sm:px-8">
     <header>
-      <h2 className="text-3xl font-bold">Support requests</h2>
+      <Heading className="text-3xl font-bold">Support requests</Heading>
       <p className="mt-2 text-sm text-muted-foreground">Submit and track account support cases. Never include passwords, payment card details, or authentication codes.</p>
       <p className="mt-1 text-sm text-muted-foreground">For assistance by email, visit <Link className="inline-flex min-h-11 items-center underline" to="/contact">Contact</Link>.</p>
     </header>
-    {error && <p role="alert" className="rounded-lg border border-red-500/40 p-4">{error}</p>}
+    {error && <p id={errorId} role="alert" className="rounded-lg border border-red-500/40 p-4">{error}</p>}
     {notice && <p role="status" className="rounded-lg border border-cyan-500/40 p-4">{notice}</p>}
-    <form className="space-y-4 rounded-xl border border-border bg-card p-5" onSubmit={submit}>
-      <h3 className="text-xl font-semibold">{requestingDeletion ? "Request account deletion" : "New support request"}</h3>
+    <form className="space-y-4 rounded-xl border border-border bg-card p-5" onSubmit={submit} aria-describedby={error && !subjectInvalid && !messageInvalid ? errorId : undefined}>
+      <SubHeading className="text-xl font-semibold">{requestingDeletion ? "Request account deletion" : "New support request"}</SubHeading>
       {requestingDeletion && <p className="text-sm text-muted-foreground">
         Your signed-in request is recorded in the administrator support queue.
         It does not immediately erase your account or payment ledger. Authorized
         staff must verify ownership, active campaigns and legal retention before
         carrying out deletion. You can follow the case below.
       </p>}
-      <label className="block text-sm font-medium" htmlFor="ticket-subject">Subject</label>
-      <input id="ticket-subject" className="w-full min-h-11 rounded-lg border border-border bg-background px-3"
-        value={subject} onChange={e => setSubject(e.target.value)} maxLength={160} required />
-      <label className="block text-sm font-medium" htmlFor="ticket-message">Message</label>
-      <textarea id="ticket-message" className="w-full min-h-36 rounded-lg border border-border bg-background p-3"
-        value={message} onChange={e => setMessage(e.target.value)} maxLength={4000} required />
+      <label className="block text-sm font-medium" htmlFor={subjectId}>Subject</label>
+      <input id={subjectId} className="w-full min-h-11 rounded-lg border border-border bg-background px-3"
+        value={subject} onChange={e => setSubject(e.target.value)} maxLength={160} required
+        aria-invalid={subjectInvalid || undefined}
+        aria-errormessage={subjectInvalid ? errorId : undefined}
+        aria-describedby={subjectInvalid ? errorId : undefined} />
+      <label className="block text-sm font-medium" htmlFor={messageId}>Message</label>
+      <textarea id={messageId} className="w-full min-h-36 rounded-lg border border-border bg-background p-3"
+        value={message} onChange={e => setMessage(e.target.value)} maxLength={4000} required
+        aria-invalid={messageInvalid || undefined}
+        aria-errormessage={messageInvalid ? errorId : undefined}
+        aria-describedby={messageInvalid ? errorId : undefined} />
       <p className="text-xs text-muted-foreground">Maximum three submissions per hour. Submitting stores your case in IFund; email delivery is not implied.</p>
       <button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-cyan-600 px-5 py-2 font-semibold text-white disabled:opacity-50">
         {busy ? "Submitting…" : "Submit support request"}
       </button>
     </form>
     <section className="rounded-xl border border-border bg-card p-5">
-      <h3 className="text-xl font-semibold">Your cases</h3>
+      <SubHeading className="text-xl font-semibold">Your cases</SubHeading>
       {loading ? <p role="status" className="mt-2">Loading your support history…</p> :
         tickets.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No recorded support tickets.</p> :
         <ul className="mt-4 space-y-3">{tickets.map(t => <li key={t.ticket_id} className="rounded-lg border border-border p-4">
@@ -127,7 +146,7 @@ export default function SupportTickets() {
         </li>)}</ul>}
     </section>
     {access === "super-admin" && <section className="rounded-xl border border-border bg-card p-5" aria-label="Super admin support queue">
-      <h3 className="text-xl font-semibold">Administrator support queue</h3>
+      <SubHeading className="text-xl font-semibold">Administrator support queue</SubHeading>
       {queueLoading ? <p role="status">Loading administrator queue…</p> :
         queue.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No support cases in the queue.</p> :
         <ul className="mt-3 space-y-3">{queue.map(t => <li key={t.ticket_id} className="rounded-lg border border-border p-4">
@@ -139,5 +158,5 @@ export default function SupportTickets() {
             className="mt-3 min-h-11 rounded-lg border px-4 py-2 disabled:opacity-50">{closing === t.ticket_id ? "Closing…" : "Mark closed"}</button>}
         </li>)}</ul>}
     </section>}
-  </section>;
+  </Wrapper>;
 }

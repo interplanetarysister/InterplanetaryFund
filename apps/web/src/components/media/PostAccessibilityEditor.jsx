@@ -97,8 +97,8 @@ function Editor({user,ids,src,onSaved}){
   {!edit&&<button className={button} type="button" disabled={phase==='checking'||phase==='blocked'} onClick={open}>{phase==='checking'?'Checking ownership…':phase==='uncertain'?'Check current saved metadata':'Check my video permissions'}</button>}
   {edit&&<form onSubmit={publish} className="min-w-0 space-y-3">
    <fieldset disabled={phase==='saving'} className="min-w-0 space-y-3">
-    <button type="button" className={button} onClick={()=>{setPreview(v=>!v);setDuration(null);setConsent(false);}}>{preview?'Close video preview':'Load video for review'}</button>
-    {preview&&<video key={language} ref={videoRef} className="mx-auto w-full max-w-sm rounded-xl" src={src} controls playsInline preload="metadata" aria-label="Video review preview" onLoadedMetadata={e=>setDuration(e.currentTarget.duration)} onError={()=>{setDuration(null);setMessage('Video preview unavailable. Close it and retry.');}}/>}
+    <button type="button" aria-expanded={preview} aria-controls={uid+'-preview'} className={button} onClick={()=>{setPreview(v=>!v);setDuration(null);setConsent(false);}}>{preview?'Close video preview':'Load video for review'}</button>
+    {preview&&<video id={uid+'-preview'} key={language} ref={videoRef} className="mx-auto w-full max-w-sm rounded-xl" src={src} controls playsInline preload="metadata" aria-label="Video review preview" onLoadedMetadata={e=>setDuration(e.currentTarget.duration)} onError={()=>{setDuration(null);setMessage('Video preview unavailable. Close it and retry.');}}/>}
     <p role="status" className="text-sm">{Number.isFinite(duration)?'Video duration: '+duration.toFixed(2)+' seconds':'Load the video to validate caption timing.'}</p>
     <label className="block text-sm font-medium" htmlFor={uid+'-desc'}>Visual description</label>
     <textarea id={uid+'-desc'} className={field} rows={3} maxLength={2000} required value={description} onChange={e=>{setDescription(e.target.value);setConsent(false);}}/>

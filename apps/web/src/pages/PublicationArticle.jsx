@@ -65,7 +65,7 @@ export default function PublicationArticle(){
     </div>}
     <div className="mt-6 flex flex-wrap items-start gap-3">
      <Link to={`/social?sharePublication=${encodeURIComponent(item.id)}`} className="inline-flex min-h-11 items-center rounded-xl bg-cyan-700 px-4 py-2 font-semibold text-white">Discuss on IFund Social Feed</Link>
-     <ArticleShare title={item.title} summary={item.summary||""} path={`/publications/${encodeURIComponent(item.id)}`}/>
+     <ArticleShare title={item.title} summary={item.summary||""} path={`/publications/${encodeURIComponent(item.id)}`} image={cover?.kind==="image"?cover.url:""}/>
     </div>
     {pdf&&<section className="mt-7 border-t border-slate-200 pt-5">
      <h2 className="flex items-center gap-2 text-lg font-semibold">

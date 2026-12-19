@@ -6,9 +6,9 @@
 // reported, never claimed as copied.
 import { useEffect, useRef, useState } from "react";
 import { Share2, Copy, Check, Mail } from "lucide-react";
-import { shareTargets, canUseWebShare, publicShareOrigin } from "@/lib/campaignShare";
+import { shareTargets, canUseWebShare, publicShareOrigin, shareWithImage } from "@/lib/campaignShare";
 
-export default function ArticleShare({ title, summary = "", path }) {
+export default function ArticleShare({ title, summary = "", path, image = "" }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [notice, setNotice] = useState("");
@@ -42,7 +42,10 @@ export default function ArticleShare({ title, summary = "", path }) {
   async function deviceShare() {
     setNotice("");
     try {
-      await navigator.share({ title, text: summary || title, url });
+      // Attach the story's own image when the device supports file
+      // sharing; shareWithImage falls back to the link (whose preview
+      // carries the same image via server-injected og:image).
+      await shareWithImage({ title, text: summary || title, url, imageUrl: image, origin });
     } catch (cause) {
       if (alive.current && cause?.name !== "AbortError") {
         setNotice("Your device could not open the share sheet. Use one of the options below.");

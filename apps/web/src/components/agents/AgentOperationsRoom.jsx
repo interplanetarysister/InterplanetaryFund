@@ -184,7 +184,7 @@ export default function AgentOperationsRoom({user}){
     <div ref={chat.scrollRef} {...chat.scrollProps} role="log" aria-label="Private agent operations messages" aria-live="polite" className="absolute inset-0 space-y-3 overflow-y-auto rounded-xl bg-black/20 p-3">
       {items.length===0&&<p className="text-sm text-slate-400">No saved discussions yet.</p>}
       {items.map(item=><article key={item.id} className="flex items-start gap-2 rounded-xl border border-slate-700/60 p-3">
-        {item.speaker_type==="agent"?<AgentIdentityIcon identity={item.agent_id} size={35}/>:<span className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-500 bg-slate-900 text-xs font-bold">A</span>}
+        {item.speaker_type==="agent"?<AgentIdentityIcon decorative identity={item.agent_id} size={35}/>:<span className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-500 bg-slate-900 text-xs font-bold">A</span>}
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold">{item.speaker_type==="agent"?(AGENT_IDENTITIES[item.agent_id]?.name||"Agent"):"Administrator"}
             <span className="ml-2 font-normal text-slate-300">{TYPE_LABELS[item.event_type]||item.event_type} · {new Date(item.created_at).toLocaleString()}</span></p>
@@ -225,7 +225,7 @@ export default function AgentOperationsRoom({user}){
         maxLength={4000} rows={2} className="w-full rounded-xl border border-slate-500 bg-slate-900 p-3 text-sm text-slate-100 placeholder:text-slate-400 [-webkit-text-fill-color:#f1f5f9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
         placeholder="Describe an assignment, question, decision or blocker…"/>
       <div className="flex flex-wrap gap-2">
-        <button disabled={!body.trim()||sending||analyzing} className="ifund-agent-panel-tool rounded-xl bg-cyan-700 px-4 text-sm font-semibold text-white disabled:opacity-40">{sending?"Saving…":"Post to private room"}</button>
+        <button type="submit" disabled={!body.trim()||sending||analyzing} className="ifund-agent-panel-tool rounded-xl bg-cyan-700 px-4 text-sm font-semibold text-white disabled:opacity-40">{sending?"Saving…":"Post to private room"}</button>
         <button type="button" onClick={()=>askNexus()} disabled={analyzing||sending||body.trim().length<8||body.trim().length>1100}
           className="ifund-agent-panel-tool rounded-xl border border-cyan-500/70 px-4 text-sm font-semibold text-cyan-200 disabled:opacity-40">
           {analyzing?"Getting a review…":"Get NEXUS review"}

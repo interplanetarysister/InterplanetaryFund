@@ -81,6 +81,13 @@ export default function MemberOnboarding({ embedded = false }) {
     }
   }
 
+  // Only unambiguous client validation messages mark a field invalid;
+  // generic save failures stay form-level (the form's aria-describedby)
+  // rather than blaming display name or handle.
+  const errorFieldId = error === "Add a display name before making your profile public." ? "onboarding-display-name"
+    : error === "Use 3–32 letters, numbers, underscores, or hyphens for your handle." ? "onboarding-handle"
+    : null;
+
   return <Wrapper className="mx-auto max-w-3xl space-y-6 px-5 py-9 text-foreground sm:px-8">
     <header className="space-y-3">
       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-500">Welcome to Interplanetary Fund</p>
@@ -97,7 +104,7 @@ export default function MemberOnboarding({ embedded = false }) {
       </div>
       <p className="mt-3 text-sm">Look for <strong>Log in / Account</strong> and <strong>Ask IFund</strong> floating side by side at the bottom right. Log in / Account is on the homepage too; agent chat appears on other pages. The <strong>+</strong> button at bottom left opens quick actions.</p>
       <p className="mt-2 text-sm text-muted-foreground">A short guide pops up the first time you visit each main page after onboarding. Select Got it to dismiss that page's tip permanently in this browser.</p>
-      <div className="mt-4 flex flex-wrap gap-3"><Link to="/agents" className={buttonClass}>Meet all agents</Link><Link to="/dashboard" className={buttonClass}>Explore your dashboard</Link></div>
+      <div className="mt-4 flex flex-wrap gap-3"><Link to="/walkthrough" className={buttonClass}>Open the walkthrough guide</Link><Link to="/agents" className={buttonClass}>Meet all agents</Link><Link to="/dashboard" className={buttonClass}>Explore your dashboard</Link></div>
     </section>
     {phase === "loading" && <p role="status">Loading your private profile…</p>}
     {phase === "error" && <section className="space-y-3 rounded-xl border border-destructive/40 p-5" role="alert">
@@ -105,15 +112,15 @@ export default function MemberOnboarding({ embedded = false }) {
       <button type="button" className={buttonClass} onClick={() => setRevision(n => n + 1)}>Retry loading</button>
     </section>}
     {profile && (phase === "ready" || phase === "saving") && <>
-      <form onSubmit={save} className={`${stageClass(1)} ifund-stage-outline space-y-5 rounded-2xl bg-card p-5 sm:p-7`}>
+      <form onSubmit={save} aria-describedby={error ? "onboarding-form-error" : undefined} className={`${stageClass(1)} ifund-stage-outline space-y-5 rounded-2xl bg-card p-5 sm:p-7`}>
         <StageHeader n={1} name="Your profile" />
         <p className="text-sm text-muted-foreground">Your changes are saved only to your verified account after you select Save.</p>
         <fieldset disabled={phase === "saving"} className="space-y-4 disabled:opacity-60">
           <label className="block text-sm font-medium">Display name
-            <input className={fieldClass} value={profile.display_name} onChange={event => change("display_name", event.target.value)} maxLength={100} required={profile.public_profile_enabled} autoComplete="nickname" />
+            <input id="onboarding-display-name" className={fieldClass} value={profile.display_name} onChange={event => change("display_name", event.target.value)} maxLength={100} required={profile.public_profile_enabled} autoComplete="nickname" aria-invalid={errorFieldId === "onboarding-display-name" || undefined} aria-errormessage={errorFieldId === "onboarding-display-name" ? "onboarding-form-error" : undefined} aria-describedby={errorFieldId === "onboarding-display-name" ? "onboarding-form-error" : undefined} />
           </label>
           <label className="block text-sm font-medium">Handle (optional)
-            <input className={fieldClass} value={profile.handle} onChange={event => change("handle", event.target.value)} maxLength={32} pattern="[A-Za-z0-9_-]{3,32}" aria-describedby="onboarding-handle-help" />
+            <input id="onboarding-handle" className={fieldClass} value={profile.handle} onChange={event => change("handle", event.target.value)} maxLength={32} pattern="[A-Za-z0-9_-]{3,32}" aria-invalid={errorFieldId === "onboarding-handle" || undefined} aria-errormessage={errorFieldId === "onboarding-handle" ? "onboarding-form-error" : undefined} aria-describedby={errorFieldId === "onboarding-handle" ? "onboarding-handle-help onboarding-form-error" : "onboarding-handle-help"} />
             <span id="onboarding-handle-help" className="block pt-1 text-xs text-muted-foreground">3–32 letters, numbers, underscores or hyphens.</span>
           </label>
           <label className="block text-sm font-medium">About you (optional)
@@ -127,7 +134,7 @@ export default function MemberOnboarding({ embedded = false }) {
             <input type="checkbox" checked={profile.show_posts} onChange={event => change("show_posts", event.target.checked)} />
             Show my public posts on my profile
           </label>
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {error && <p id="onboarding-form-error" role="alert" className="text-sm text-destructive">{error}</p>}
           {saved && <p role="status" className="text-sm text-emerald-600 dark:text-emerald-400">Your profile was saved to your account.</p>}
           <button type="submit" className="min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground" disabled={phase === "saving"}>{phase === "saving" ? "Saving…" : "Save profile"}</button>
         </fieldset>

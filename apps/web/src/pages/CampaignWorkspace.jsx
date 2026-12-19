@@ -29,6 +29,7 @@ import CampaignLocationFields from "@/components/atlas/CampaignLocationFields";
 import CampaignDocuments from "@/components/campaigns/CampaignDocuments";
 import { useEnumParam } from "@/hooks/useUrlState";
 import { plural } from "@/lib/plural.mjs";
+import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
 
 const CATEGORY_ORDER = ["medical", "emergency", "education", "community", "animals",
   "business", "creative", "memorial", "disaster_relief", "environment", "other"];
@@ -428,9 +429,9 @@ export default function CampaignWorkspace() {
 
     {!donationsEnabled && <PrelaunchNotice compact />}
 
-    <div role="tablist" aria-label="Campaign workspace sections" className="flex gap-2 overflow-x-auto pb-1">
+    <div role="tablist" aria-label="Campaign workspace sections" className="flex gap-2 overflow-x-auto pb-1" onKeyDown={(e) => handleTablistKeyDown(e, (id) => void switchTab(id))}>
       {CAMPAIGN_WORKSPACE_TABS.map((item) => (
-        <button key={item.id} type="button" role="tab" id={`workspace-tab-${item.id}`}
+        <button key={item.id} type="button" role="tab" id={`workspace-tab-${item.id}`} data-tab-id={item.id} tabIndex={tab === item.id ? 0 : -1}
           aria-selected={tab === item.id} aria-controls={`workspace-panel-${item.id}`}
           onClick={() => void switchTab(item.id)}
           className={`min-h-11 shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${tab === item.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`}>
@@ -491,16 +492,29 @@ export default function CampaignWorkspace() {
       {tab === "media" && (
         <div role="tabpanel" id="workspace-panel-media" aria-labelledby="workspace-tab-media" className="space-y-5">
           <label className="block font-semibold">Cover image URL (optional)
-            <input id="campaign-cover" type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={COVER_URL_MAX} value={form.cover_image_url} disabled={disabled}
+            <input id="campaign-cover" type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} inputMode="url" maxLength={COVER_URL_MAX} value={form.cover_image_url} disabled={disabled}
               onChange={(e) => change("cover_image_url", e.target.value)} className={fieldClass} />
           </label>
-          <CampaignLocationFields form={form} change={change} disabled={disabled} />
           <CampaignDocuments key={(user?.id||"guest")+":"+id} campaignId={id} ownerId={user?.id||null} />
           <p className="text-sm text-muted-foreground">
             Image and video tools live in Media Studio. Make images in{" "}
             <Link to="/media-studio?tab=generator" className="font-semibold text-primary underline">Media Studio</Link>{" "}
             and paste the cover link above.
           </p>
+        </div>
+      )}
+
+      {tab === "map" && (
+        <div role="tabpanel" id="workspace-panel-map" aria-labelledby="workspace-tab-map" className="space-y-5">
+          <h2 className="text-xl font-semibold">Campaign map</h2>
+          <p className="text-sm text-muted-foreground">Approximate city-level location only — never your home address. Ask Nexus in the existing agent chat to find nearby opt-in campaigns; sponsor/venue discovery and routing stay off until a compliant free provider is enabled.</p>
+          <CampaignLocationFields form={form} change={change} disabled={disabled} />
+          <ul className="space-y-2 text-sm" aria-label="Map capability status">
+            <li className="rounded-xl border border-border p-3">Nearby IFund campaigns: available (opt-in, approximate)</li>
+            <li className="rounded-xl border border-border p-3">Sponsors, venues, routes: unavailable — no compliant $0 provider enabled yet</li>
+            <li className="rounded-xl border border-border p-3">Events and service areas: awaiting database migration</li>
+          </ul>
+          <p className="text-xs text-muted-foreground">Map data © OpenStreetMap contributors where shown. Location does not verify a campaign.</p>
         </div>
       )}
 

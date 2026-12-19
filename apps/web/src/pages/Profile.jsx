@@ -136,6 +136,11 @@ export default function Profile() {
     <button type="button" className={action} onClick={load}>Retry</button>
   </div>;
 
+  // Only the unambiguous oversize message marks the photo input
+  // invalid; generic save failures stay form-level (the form's
+  // aria-describedby) rather than blaming a profile field.
+  const photoSizeError = error === "Choose an image under 2 MB.";
+
   return <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
     <header className="flex flex-wrap items-center justify-between gap-4">
       <h1 className="font-display text-3xl font-bold">My Profile</h1>
@@ -176,21 +181,24 @@ export default function Profile() {
           <UserRound aria-hidden="true" className="size-16 rounded-full border border-border p-3" />}
         <label className="min-w-0 flex-1 text-sm font-medium">
           Profile photo
-          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={Boolean(busy)}
+          <input id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp" disabled={Boolean(busy)}
+            aria-invalid={photoSizeError || undefined}
+            aria-errormessage={photoSizeError ? "profile-form-error" : undefined}
+            aria-describedby={photoSizeError ? "profile-photo-help profile-form-error" : "profile-photo-help"}
             className="mt-2 block max-w-full file:mr-2 file:min-h-11 file:rounded-xl file:border-0 file:px-3"
             onChange={event => {
               const file = event.currentTarget.files[0];
               event.currentTarget.value = "";
               if (file) updatePhoto(file);
             }} />
-          <span className="text-xs text-muted-foreground">JPEG, PNG, or WebP. Up to 2 MB.</span>
+          <span id="profile-photo-help" className="text-xs text-muted-foreground">JPEG, PNG, or WebP. Up to 2 MB.</span>
         </label>
         <DriveImageButton onFile={updatePhoto} disabled={Boolean(busy)} maxBytes={2 * 1024 * 1024} className={action} />
         {photoKey && <button type="button" className={action} disabled={Boolean(busy)} onClick={() => updatePhoto(null)}>Remove photo</button>}
       </div>
       {photoError && <p role="alert" className="text-sm">{photoError}</p>}
     </section>
-    <form className={panel} onSubmit={event => {
+    <form className={panel} aria-describedby={error && !photoSizeError ? "profile-form-error" : undefined} onSubmit={event => {
       event.preventDefault();
       act("profile", async () => {
         const saved = await saveMyProfile(profile);
@@ -238,7 +246,7 @@ export default function Profile() {
         <button type="submit" className="min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground">{busy === "profile" ? "Saving…" : "Save profile"}</button>
       </fieldset>
     </form>
-    {error && <p role="alert" className="rounded-xl border border-destructive p-3">{error}</p>}
+    {error && <p id="profile-form-error" role="alert" className="rounded-xl border border-destructive p-3">{error}</p>}
     {(notice || busy === "photo") && <p role="status" className="text-primary">{notice || "Updating your photo…"}</p>}
     <section className={panel} aria-label="Friends and friend requests"><details open={requests.length > 0} className="ifund-stage-card rounded-xl border border-border p-4"><summary className="font-semibold">6. Friends &amp; requests{requests.length > 0 ? ` (${requests.length} pending)` : ""}</summary><h2 className="mt-3 text-xl font-semibold">Friends</h2>
       {friends.length === 0 && <p className="text-sm text-muted-foreground">Your accepted friends appear here.</p>}

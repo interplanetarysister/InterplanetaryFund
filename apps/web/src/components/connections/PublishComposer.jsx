@@ -186,7 +186,7 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
           options={[{ value: "", label: targets.length === 0 ? "No Pages available" : "Choose a Page…" }, ...targets.map((target) => ({ value: target.id, label: target.name }))]}
           onChange={setTargetId} />
         {targets.length === 0 && !error && <p className="text-sm text-muted-foreground">No Pages with posting access were found on this account.</p>}
-        <form className="space-y-3" onSubmit={postNow}>
+        <form className="space-y-3" onSubmit={postNow} aria-describedby={error ? "publish-composer-error" : undefined}>
           <label className="block space-y-2 text-sm font-medium">Post text
             <textarea className="w-full rounded-xl border border-input bg-background p-3 text-sm" rows={4} maxLength={MAX_TEXT}
               value={text} onChange={(event) => setText(event.target.value)}
@@ -194,7 +194,7 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
           </label>
           <p id="publish-char-count" className="text-xs text-muted-foreground">{text.length} / {MAX_TEXT} characters</p>
           <label className="block space-y-2 text-sm font-medium">Link to share (optional)
-            <input type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} className={INPUT} value={link} maxLength={2000}
+            <input type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} inputMode="url" className={INPUT} value={link} maxLength={2000}
               onChange={(event) => setLink(event.target.value)} placeholder="https://interplanetaryfund.com/campaign/…" />
           </label>
           <SearchableSelect label="Pair with an IFund campaign (optional) — type to find" value={campaignId}
@@ -218,7 +218,7 @@ export default function PublishComposer({ connected = [], providerReady = {}, ca
     {notice && <p role="status" className="rounded-xl border border-emerald-500/30 p-3 text-sm text-emerald-700 dark:text-emerald-300">
       {notice} {postedUrl && <a className="underline" href={postedUrl} target="_blank" rel="noopener noreferrer">View the post</a>}
     </p>}
-    {error && <p role="alert" className="rounded-xl border border-destructive/30 p-3 text-sm text-destructive">{error}</p>}
+    {error && <p id="publish-composer-error" role="alert" className="rounded-xl border border-destructive/30 p-3 text-sm text-destructive">{error}</p>}
     {scheduled.length > 0 && <div className="space-y-2"><h3 className="font-semibold">Scheduled posts</h3>
       <ol className="space-y-2">{scheduled.slice(0, 10).map((row) => (
         <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2 text-sm">

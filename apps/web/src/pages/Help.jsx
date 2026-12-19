@@ -13,6 +13,7 @@ import SupportTickets from "./SupportTickets";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import { useEnumParam, useSearchParamInput } from "@/hooks/useUrlState";
 import SearchableSelect from "@/components/ui/SearchableSelect";
+import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
 
 const CATEGORY_ICONS = { Rocket, Megaphone, HeartHandshake, Link2, Wallet, ShieldCheck, CreditCard, Bot, Users };
 
@@ -77,7 +78,7 @@ export default function Help() {
     if (authStatus === "loading")
       return <p role="status" className="mx-auto max-w-5xl px-4 sm:px-8 py-8 text-sm text-muted-foreground">Checking your account…</p>;
     if (!user) return <HelpTicketsSignIn />;
-    return <SupportTickets />;
+    return <SupportTickets embedded />;
   }
 
   return <main className="w-full min-w-0">
@@ -93,7 +94,7 @@ export default function Help() {
         <label htmlFor="help-search" className="sr-only">Search IFund help articles</label>
         <div className="relative mt-7 max-w-2xl mx-auto">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" aria-hidden="true" />
-          <Input id="help-search" type="search" value={query}
+          <Input id="help-search" type="search" inputMode="search" autoComplete="off" value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search for answers…"
             className="min-h-12 pl-12 bg-white text-slate-950 placeholder:text-slate-500 border-slate-300" />
@@ -103,9 +104,9 @@ export default function Help() {
     </header>
 
     <div className="max-w-5xl mx-auto px-4 sm:px-8 pt-6 sm:pt-8">
-      <div role="tablist" aria-label="Help Center sections" className="flex flex-wrap gap-2">
+      <div role="tablist" aria-label="Help Center sections" className="flex flex-wrap gap-2" onKeyDown={(e)=>handleTablistKeyDown(e,setTab)}>
         {HELP_TABS.map((item, index) => (
-          <button key={item.id} type="button" role="tab" id={`help-tab-${item.id}`}
+          <button key={item.id} type="button" role="tab" id={`help-tab-${item.id}`} data-tab-id={item.id} tabIndex={tab === item.id ? 0 : -1}
             aria-selected={tab === item.id} aria-controls={`help-panel-${item.id}`}
             className={`ifund-interactive min-h-11 rounded-xl border px-4 py-2 font-semibold ${tab === item.id ? "bg-primary text-primary-foreground" : "bg-card"}`}
             onClick={() => setTab(item.id)}>

@@ -73,7 +73,8 @@ export default function PullToRefresh({ onRefresh, children, className = "" }) {
         className="flex items-center justify-center overflow-hidden"
         style={{ height: refreshing ? THRESHOLD : pull, transition: refreshing ? "none" : "height 0.18s ease" }}
       >
-        <Loader2 className="w-5 h-5 text-primary animate-spin" style={{ opacity: refreshing ? 1 : Math.min(pull / THRESHOLD, 1) }} />
+        <Loader2 aria-hidden="true" className="w-5 h-5 text-primary animate-spin" style={{ opacity: refreshing ? 1 : Math.min(pull / THRESHOLD, 1) }} />
+        {refreshing && <span role="status" className="sr-only">Refreshing…</span>}
       </div>
       {children}
     </div>

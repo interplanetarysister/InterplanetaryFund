@@ -18,9 +18,9 @@ test("the share kit renders for an active campaign and hides its panel by defaul
   const html = render(active);
   assert.match(html, /Help share this campaign!/);
   assert.match(html, /aria-expanded="false"/);
-  assert.match(html, /aria-controls="campaign-share-panel"/);
+  assert.match(html, /aria-controls="campaign-share-panel-[^"]+"/);
   // The panel, and therefore the public link, is not in the collapsed markup.
-  assert.doesNotMatch(html, /id="campaign-share-panel"/);
+  assert.doesNotMatch(html, /id="campaign-share-panel-[^"]+"/);
   assert.doesNotMatch(html, new RegExp(`/campaign/${ID}`));
   assert.doesNotMatch(html, /Copy link/);
 });

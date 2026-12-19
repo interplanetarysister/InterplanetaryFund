@@ -10,7 +10,7 @@ const STATIC_PATHS = [
   "/", "/discover", "/about", "/our-story", "/help", "/contact",
   "/social", "/community", "/planetary-impact",
   "/terms", "/privacy", "/health-privacy", "/templates", "/events",
-  "/download", "/fundraising-partners", "/plans",
+  "/download", "/walkthrough", "/media-kit", "/fundraising-partners", "/plans",
   "/legal", "/faq", "/volunteer",
   "/community-guidelines", "/editorial-standards", "/corrections",
   "/ai-use-disclosure",

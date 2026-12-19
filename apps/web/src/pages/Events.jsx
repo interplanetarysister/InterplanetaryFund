@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, CalendarDays, CheckCircle2, ExternalLink, MapPin, Plus, Ticket, XCircle } from "lucide-react";
 import { authClient } from "@/api/auth";
@@ -129,6 +129,7 @@ export default function Events() {
   const [editingItemId,setEditingItemId]=useState(null);
   const [showCreator,setShowCreator]=useState(false);
   const [showItemForm,setShowItemForm]=useState(false);
+  const itemFormPanelId=useId(),creatorPanelId=useId();
   const [saving,setSaving]=useState(false);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
@@ -303,7 +304,7 @@ export default function Events() {
           <div className="rounded-2xl border border-border bg-card p-5">
             <h2 className="text-xl font-semibold">1. Manage this event</h2>
             <p className="mt-2 text-sm text-muted-foreground">Edit the event and its items. Checkout stays with the listed provider.</p>
-            <button type="button" onClick={()=>{setForm({...form,starts_at:localDateTime(event.starts_at),ends_at:localDateTime(event.ends_at)});setEditingEventId(event.id);setShowCreator(true);}} className="mt-4 min-h-11 rounded-xl border border-border px-4 text-sm font-semibold">Edit event details</button>
+            <button type="button" aria-expanded={showCreator} aria-controls={creatorPanelId} onClick={()=>{setForm({...form,starts_at:localDateTime(event.starts_at),ends_at:localDateTime(event.ends_at)});setEditingEventId(event.id);setShowCreator(true);}} className="mt-4 min-h-11 rounded-xl border border-border px-4 text-sm font-semibold">Edit event details</button>
             <div className="mt-3 flex flex-wrap gap-2">
               {event.status==="draft"&&<button onClick={()=>changeEventStatus("cancelled")} disabled={busy==="event-status"} className="min-h-11 rounded-xl border px-3 text-sm">Cancel draft</button>}
               {event.status==="published"&&<button onClick={()=>changeEventStatus("cancelled")} disabled={busy==="event-status"} className="min-h-11 rounded-xl border px-3 text-sm">Cancel event</button>}
@@ -312,21 +313,21 @@ export default function Events() {
             <p className="mt-4 rounded-xl bg-muted/40 p-3 text-xs text-muted-foreground">RSVPs and self-reported purchases stay private in each member&rsquo;s account. IFund does not share member payment reports with organizers.</p>
           </div>
           <div className="rounded-2xl border border-border bg-card p-5">
-            <div className="flex items-center justify-between gap-3"><h2 className="text-xl font-semibold">2. Tickets, auction items & experiences</h2><button type="button" onClick={()=>{setItemForm(blankItem());setEditingItemId(null);setShowItemForm(!showItemForm);}} className="inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm"><Plus size={16}/>Add item</button></div>
-            {showItemForm&&<form onSubmit={submitItem} className="mt-4 space-y-3 border-t border-border pt-4">
+            <div className="flex items-center justify-between gap-3"><h2 className="text-xl font-semibold">2. Tickets, auction items & experiences</h2><button type="button" aria-expanded={showItemForm} aria-controls={itemFormPanelId} onClick={()=>{setItemForm(blankItem());setEditingItemId(null);setShowItemForm(!showItemForm);}} className="inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm"><Plus size={16}/>Add item</button></div>
+            {showItemForm&&<form id={itemFormPanelId} onSubmit={submitItem} className="mt-4 space-y-3 border-t border-border pt-4">
               <Field label="Item type"><select value={itemForm.item_type} onChange={e=>setItemForm({...itemForm,item_type:e.target.value})} className="min-h-11 w-full rounded-xl border border-input bg-background px-3 text-sm">{Object.entries(ITEM_LABELS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></Field>
               <Field label="Title"><Input value={itemForm.title} onChange={v=>setItemForm({...itemForm,title:v})} required minLength={2} maxLength={140}/></Field>
               <Field label="Description"><Textarea value={itemForm.description} onChange={v=>setItemForm({...itemForm,description:v})} maxLength={3000}/></Field>
-              <Field label="Estimated value (USD)"><Input type="number" min="0" step=".01" value={itemForm.estimated_value} onChange={v=>setItemForm({...itemForm,estimated_value:v})}/></Field>
-              {itemForm.item_type==="auction_item"&&<Field label="Starting bid (USD)"><Input type="number" min="0" step=".01" value={itemForm.starting_bid} onChange={v=>setItemForm({...itemForm,starting_bid:v})}/></Field>}
+              <Field label="Estimated value (USD)"><Input type="number" inputMode="decimal" min="0" step=".01" value={itemForm.estimated_value} onChange={v=>setItemForm({...itemForm,estimated_value:v})}/></Field>
+              {itemForm.item_type==="auction_item"&&<Field label="Starting bid (USD)"><Input type="number" inputMode="decimal" min="0" step=".01" value={itemForm.starting_bid} onChange={v=>setItemForm({...itemForm,starting_bid:v})}/></Field>}
               <Field label="Checkout provider"><ProviderSelect value={itemForm.checkout_provider} onChange={v=>setItemForm({...itemForm,checkout_provider:v})}/></Field>
-              <Field label="External item checkout URL"><Input type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="https://" value={itemForm.checkout_url} onChange={v=>setItemForm({...itemForm,checkout_url:v})}/></Field>
+              <Field label="External item checkout URL"><Input type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} inputMode="url" placeholder="https://" value={itemForm.checkout_url} onChange={v=>setItemForm({...itemForm,checkout_url:v})}/></Field>
               <p className="text-xs text-muted-foreground">Use the provider&rsquo;s official page. IFund does not process bids or ticket payments.</p>
-              <div className="flex flex-wrap gap-2"><button disabled={saving} className="min-h-11 rounded-xl bg-cyan-700 px-4 text-sm font-semibold text-white">{saving?"Saving…":editingItemId?"Update item":"Save item"}</button><button type="button" onClick={()=>setShowItemForm(false)} className="min-h-11 rounded-xl border px-4 text-sm">Close</button></div>
+              <div className="flex flex-wrap gap-2"><button type="submit" disabled={saving} className="min-h-11 rounded-xl bg-cyan-700 px-4 text-sm font-semibold text-white">{saving?"Saving…":editingItemId?"Update item":"Save item"}</button><button type="button" onClick={()=>setShowItemForm(false)} className="min-h-11 rounded-xl border px-4 text-sm">Close</button></div>
             </form>}
             <div className="mt-4 space-y-3">
               {items.length===0?<p className="text-sm text-muted-foreground">No tickets or auction items listed yet.</p>:items.map(item=><div key={item.id} className="rounded-xl border border-border p-3">
-                <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs text-muted-foreground">{ITEM_LABELS[item.item_type]||"Event item"}</p><h3 className="font-semibold">{item.title}</h3><p className="mt-1 text-sm text-muted-foreground">{item.description}</p>{item.estimated_value_cents!==null&&<p className="mt-1 text-xs">Estimated value: {dollars(item.estimated_value_cents)}</p>}{item.starting_bid_cents!==null&&<p className="text-xs">Starting bid: {dollars(item.starting_bid_cents)}</p>}</div><button onClick={()=>editItem(item)} className="min-h-11 rounded-lg border px-3 text-xs">Edit</button></div>
+                <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs text-muted-foreground">{ITEM_LABELS[item.item_type]||"Event item"}</p><h3 className="font-semibold">{item.title}</h3><p className="mt-1 text-sm text-muted-foreground">{item.description}</p>{item.estimated_value_cents!==null&&<p className="mt-1 text-xs">Estimated value: {dollars(item.estimated_value_cents)}</p>}{item.starting_bid_cents!==null&&<p className="text-xs">Starting bid: {dollars(item.starting_bid_cents)}</p>}</div><button aria-expanded={showItemForm&&editingItemId===item.id} aria-controls={itemFormPanelId} onClick={()=>editItem(item)} className="min-h-11 rounded-lg border px-3 text-xs">Edit</button></div>
                 {item.checkout_url&&<div className="mt-3"><ProviderCheckout url={item.checkout_url} provider={item.checkout_provider} label="View external item page"/></div>}
               </div>)}
             </div>
@@ -357,7 +358,7 @@ export default function Events() {
           </div>
         </section>}
 
-        {isOwner&&showCreator&&<section className="rounded-2xl border border-border bg-card p-5">
+        {isOwner&&showCreator&&<section id={creatorPanelId} className="rounded-2xl border border-border bg-card p-5">
           <EventForm form={form} setForm={setForm} campaigns={campaigns} saving={saving} onSave={submitEvent} onClose={()=>setShowCreator(false)} edit/>
         </section>}
       </>}
@@ -372,10 +373,10 @@ export default function Events() {
   return <main className="mx-auto max-w-6xl space-y-7 px-4 py-8 sm:px-8">
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div><p className="text-sm font-semibold uppercase tracking-wide text-cyan-700 dark:text-cyan-300">Community fundraising</p><h1 className="mt-1 font-display text-3xl font-bold sm:text-4xl">Fundraising events</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Benefit dinners, galas, auctions, and community gatherings — linked to your IFund account.</p></div>
-      {user?.email_confirmed_at&&!user?.is_anonymous?<button onClick={()=>{setForm(blankEvent());setEditingEventId(null);setShowCreator(v=>!v);}} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cyan-700 px-4 text-sm font-semibold text-white"><Plus size={17}/>Create event</button>:<Link to="/login?returnTo=%2Fevents" className="inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-semibold">Sign in to create an event</Link>}
+      {user?.email_confirmed_at&&!user?.is_anonymous?<button aria-expanded={showCreator} aria-controls={creatorPanelId} onClick={()=>{setForm(blankEvent());setEditingEventId(null);setShowCreator(v=>!v);}} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cyan-700 px-4 text-sm font-semibold text-white"><Plus size={17}/>Create event</button>:<Link to="/login?returnTo=%2Fevents" className="inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-semibold">Sign in to create an event</Link>}
     </header>
 
-    {showCreator&&<section className="rounded-2xl border border-border bg-card p-5"><EventForm form={form} setForm={setForm} campaigns={campaigns} saving={saving} onSave={submitEvent} onClose={()=>setShowCreator(false)}/></section>}
+    {showCreator&&<section id={creatorPanelId} className="rounded-2xl border border-border bg-card p-5"><EventForm form={form} setForm={setForm} campaigns={campaigns} saving={saving} onSave={submitEvent} onClose={()=>setShowCreator(false)}/></section>}
 
     {user?.email_confirmed_at&&!user?.is_anonymous&&<section className="ifund-card-grid grid gap-3 sm:grid-cols-3">
       <div className="rounded-xl border border-border p-4"><p className="text-xs text-muted-foreground">Your RSVPs</p><p className="mt-1 text-2xl font-semibold">{rsvpCount}</p></div>
@@ -387,7 +388,7 @@ export default function Events() {
 
     <section className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl font-semibold">{user?.email_confirmed_at&&!user?.is_anonymous&&ownedEvents.length>0?"2":"1"}. Upcoming fundraisers</h2><p className="text-sm text-muted-foreground">Published by IFund members.</p></div><input aria-label="Search events" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search events or locations" className="min-h-11 w-full max-w-sm rounded-xl border border-input bg-background px-3 text-sm"/></div>
-      {loading?<p role="status" className="py-8 text-sm text-muted-foreground">Loading upcoming events…</p>:error?<p role="alert" className="rounded-xl border border-destructive/40 p-4 text-sm">{error}</p>:filteredEvents.length===0?<div role="status" className="rounded-2xl border border-dashed border-border p-8 text-center"><CalendarDays className="mx-auto mb-3" size={28} aria-hidden="true"/><p className="font-semibold">{search.trim()?"No events match your search":"No published upcoming events yet"}</p><p className="mt-1 text-sm text-muted-foreground">{search.trim()?"Try a different event name or location.":"Create an event for your fundraiser and share the page."}</p><div className="mt-5 flex flex-wrap justify-center gap-3">{search.trim()?<button type="button" onClick={()=>setSearch("")} className="inline-flex min-h-11 items-center rounded-xl border border-border px-5 font-semibold">Clear search</button>:user?.email_confirmed_at&&!user?.is_anonymous?<button type="button" onClick={()=>{setForm(blankEvent());setEditingEventId(null);setShowCreator(true);}} className="inline-flex min-h-11 items-center rounded-xl bg-cyan-700 px-5 font-semibold text-white">Create an event</button>:<Link to="/login?returnTo=%2Fevents" className="inline-flex min-h-11 items-center rounded-xl bg-cyan-700 px-5 font-semibold text-white">Sign in to create an event</Link>}<Link to="/discover" className="inline-flex min-h-11 items-center rounded-xl border border-border px-5 font-semibold">Discover campaigns</Link></div></div>:<div className="ifund-card-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{filteredEvents.map(row=><EventCard key={row.id} event={row} onOpen={()=>navigate("/events/"+row.id)}/>)}</div>}
+      {loading?<p role="status" className="py-8 text-sm text-muted-foreground">Loading upcoming events…</p>:error?<p role="alert" className="rounded-xl border border-destructive/40 p-4 text-sm">{error}</p>:filteredEvents.length===0?<div role="status" className="rounded-2xl border border-dashed border-border p-8 text-center"><CalendarDays className="mx-auto mb-3" size={28} aria-hidden="true"/><p className="font-semibold">{search.trim()?"No events match your search":"No published upcoming events yet"}</p><p className="mt-1 text-sm text-muted-foreground">{search.trim()?"Try a different event name or location.":"Create an event for your fundraiser and share the page."}</p><div className="mt-5 flex flex-wrap justify-center gap-3">{search.trim()?<button type="button" onClick={()=>setSearch("")} className="inline-flex min-h-11 items-center rounded-xl border border-border px-5 font-semibold">Clear search</button>:user?.email_confirmed_at&&!user?.is_anonymous?<button type="button" aria-expanded={showCreator} aria-controls={creatorPanelId} onClick={()=>{setForm(blankEvent());setEditingEventId(null);setShowCreator(true);}} className="inline-flex min-h-11 items-center rounded-xl bg-cyan-700 px-5 font-semibold text-white">Create an event</button>:<Link to="/login?returnTo=%2Fevents" className="inline-flex min-h-11 items-center rounded-xl bg-cyan-700 px-5 font-semibold text-white">Sign in to create an event</Link>}<Link to="/discover" className="inline-flex min-h-11 items-center rounded-xl border border-border px-5 font-semibold">Discover campaigns</Link></div></div>:<div className="ifund-card-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{filteredEvents.map(row=><EventCard key={row.id} event={row} onOpen={()=>navigate("/events/"+row.id)}/>)}</div>}
     </section>
 
     {user?.email_confirmed_at&&!user?.is_anonymous&&activeMine.length>0&&<section className="space-y-3"><h2 className="text-xl font-semibold">{(user?.email_confirmed_at&&!user?.is_anonymous&&ownedEvents.length>0?3:2)}. Your event activity</h2><div className="space-y-2">{activeMine.slice(0,8).map(row=><div key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3">
@@ -418,7 +419,7 @@ function EventForm({form,setForm,campaigns,saving,onSave,onClose,edit=false}) {
     <Field label="Event details"><Textarea value={form.description} onChange={v=>update("description",v)} maxLength={5000} placeholder="What the event supports, what guests can expect, and how it helps the cause."/></Field>
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label="External checkout provider"><ProviderSelect value={form.checkout_provider} onChange={v=>update("checkout_provider",v)}/></Field>
-      <Field label="Event ticket / donation / registration link"><Input type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} value={form.checkout_url} onChange={v=>update("checkout_url",v)} placeholder="https://"/></Field>
+      <Field label="Event ticket / donation / registration link"><Input type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} inputMode="url" value={form.checkout_url} onChange={v=>update("checkout_url",v)} placeholder="https://"/></Field>
     </div>
     <p className="text-xs text-muted-foreground">Supported providers: Eventbrite, PayPal, 32auctions, Auctria, GiveSmart, Givebutter, Zeffy, BetterUnite, and OneCause. Links are checked against the selected provider. IFund does not collect or forward payments from these links.</p>
     <div className="flex flex-wrap gap-3">

@@ -109,7 +109,7 @@ export default function Donate() {
             <p className="text-muted-foreground">Choose your amount in secure checkout. You may add an optional 10% support for Interplanetary Fund, separate from the campaign donation. PayPal charges fees on every PayPal payment, itemized at checkout as PayPal fees &amp; handling. You can optionally cover them so the full amount reaches the campaign; if you don&apos;t, the fee comes out of your donation. The platform fee (7% Free, 3% Premium, 1% Unlimited) is deducted once from the organizer&apos;s eligible withdrawal, not added to your checkout amount.</p>
           </details>
           <p className="text-sm text-muted-foreground">Optional 10% platform support and optional PayPal fee cover (2.89% + $0.29) are chosen in checkout.</p>
-          <button type="button" onClick={() => setCampaignDialogOpen(true)}
+          <button type="button" aria-haspopup="dialog" onClick={() => setCampaignDialogOpen(true)}
             className="inline-flex min-h-12 items-center rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground">
             Donate securely
           </button>
@@ -120,7 +120,7 @@ export default function Donate() {
           <h2 className="text-xl font-bold">Support Interplanetary Fund</h2>
           <details className="ifund-stage-card rounded-xl border border-border bg-background p-4 text-sm"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">1. What platform support does</summary><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Optional support helps maintain the IFund platform. No portion of this payment is assigned to an individual fundraiser, and the 7% campaign-owner withdrawal fee does not apply to platform support.</p></details>
         </div>
-        <button type="button" onClick={() => setSupportDialogOpen(true)}
+        <button type="button" aria-haspopup="dialog" onClick={() => setSupportDialogOpen(true)}
           className="inline-flex min-h-12 items-center rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground">
           Support Interplanetary Fund
         </button>

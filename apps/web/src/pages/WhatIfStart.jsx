@@ -105,7 +105,7 @@ export default function WhatIfStart(){
        <div className="flex items-center gap-3 text-xs uppercase tracking-[.24em] text-cyan-200"><Orbit size={22} aria-hidden="true"/> Interplanetary Fund</div>
        <h1 className="ifund-marketing-hero font-semibold tracking-tight">What if<span className="text-cyan-300">?</span></h1>
        <p className="max-w-xl text-lg leading-relaxed text-slate-200 sm:text-xl">Every dream, challenge, and possibility deserves a start. Tell us what you want to make possible.</p>
-       <form onSubmit={e=>{e.preventDefault();void explore();}} className="space-y-4 rounded-3xl border border-white/15 bg-white/[.07] p-4 backdrop-blur-sm sm:p-5">
+       <form onSubmit={e=>{e.preventDefault();void explore();}} aria-describedby={error ? "what-if-form-error" : undefined} className="space-y-4 rounded-3xl border border-white/15 bg-white/[.07] p-4 backdrop-blur-sm sm:p-5">
          <label htmlFor="what-if-prompt" className="block text-sm font-medium text-white">Your idea, in your own words</label>
          {/* Always-dark hero in both themes: pin entered text + placeholder to
              light colors. Tailwind v3 needs placeholder:text-* (the old v2
@@ -151,7 +151,7 @@ export default function WhatIfStart(){
          <div className="flex flex-wrap gap-3"><Link className="inline-flex min-h-11 items-center rounded-xl bg-cyan-400 px-4 py-3 text-sm font-semibold text-slate-950" to="/register?returnTo=%2Fwhat-if">Create free account</Link>
            <Link className="inline-flex min-h-11 items-center rounded-xl border border-white/20 px-4 py-3 text-sm" to="/login?returnTo=%2Fwhat-if">Sign in</Link></div>
        </div>}
-       {error&&<p role="alert" className="rounded-xl border border-amber-400/40 bg-amber-950/40 p-3 text-sm text-amber-100">{error}</p>}
+       {error&&<p id="what-if-form-error" role="alert" className="rounded-xl border border-amber-400/40 bg-amber-950/40 p-3 text-sm text-amber-100">{error}</p>}
        {preview&&<section className="space-y-4 rounded-2xl border border-cyan-300/25 bg-slate-900/90 p-5" aria-label="Provisional planning preview">
          <div className="flex items-center gap-2 text-cyan-200"><Sparkles size={19} aria-hidden="true"/><h2 className="font-semibold">A starting point</h2></div>
          <p className="text-sm text-slate-200">{preview.understood}</p>

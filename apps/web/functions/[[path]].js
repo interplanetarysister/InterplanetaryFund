@@ -23,6 +23,8 @@
 // routing-titles-meta.test.mjs parses App.jsx and fails if a route is
 // missing here.
 
+import { parseShareRoute, fetchShareMeta, injectShareMeta } from "../src/lib/shareMetaServer.mjs";
+
 const CANONICAL_HOST = "interplanetaryfund.com";
 const WWW_HOST = "www.interplanetaryfund.com";
 
@@ -31,7 +33,7 @@ export const KNOWN_PATHS = new Set([
   "/privacy", "/delete-account", "/health-privacy", "/contact", "/login",
   "/register", "/forgot-password", "/reset-password", "/auth/callback",
   "/auth/mobile-callback", "/onboarding", "/activate", "/founding-members",
-  "/download", "/oauth/consent", "/discover", "/shorts", "/globe",
+  "/download", "/walkthrough", "/guide", "/media-kit", "/press", "/oauth/consent", "/discover", "/shorts", "/globe",
   "/institutions", "/fund-your-mission", "/sponsor", "/atlas", "/agents",
   "/messaging", "/mission", "/media-studio", "/ai-images", "/devices",
   "/ops", "/platform", "/analytics", "/donors", "/connect", "/dashboard",
@@ -73,7 +75,7 @@ const ADMIN_TABS = new Set([
 ]);
 
 // Real static trees in public/ — never rewrite their responses.
-const STATIC_PREFIXES = ["/docs", "/stitch-review/", "/fonts/", "/images/", "/platform-logos/"];
+const STATIC_PREFIXES = ["/docs", "/stitch-review/", "/fonts/", "/images/", "/platform-logos/", "/media-kit/"];
 
 const ASSET_EXTENSION =
   /\.(?:js|mjs|css|map|json|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|mp4|webm|mp3|wav|pdf|txt|xml|webmanifest)$/i;
@@ -127,7 +129,26 @@ export async function onRequest(context) {
   if (!isHtml) return response; // real asset/file response
 
   const path = normalizePathname(url.pathname);
-  if (isKnownSpaPath(path) || isStaticPath(path)) return response;
+  if (isKnownSpaPath(path)) {
+    // Shared story/campaign links must preview with the item's own image:
+    // unfurl bots do not run JS, so inject per-item og/twitter meta into
+    // the shell here. Published items only; any miss serves the generic
+    // shell untouched (see src/lib/shareMetaServer.mjs).
+    const shareRoute = method === "GET" ? parseShareRoute(path) : null;
+    if (shareRoute) {
+      const meta = await fetchShareMeta(context.env, shareRoute);
+      if (meta) {
+        const html = await response.text();
+        const headers = new Headers(response.headers);
+        headers.delete("content-length");
+        return new Response(injectShareMeta(html, meta), {
+          status: response.status, headers,
+        });
+      }
+    }
+    return response;
+  }
+  if (isStaticPath(path)) return response;
   // Real .html files in public/ (mobile-offline.html, docs/index.html…)
   // are indistinguishable from the fallback by content type alone; a
   // missing .html staying a soft-404 is the safe trade-off.
