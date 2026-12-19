@@ -6,6 +6,8 @@ import SiteTour from "@/components/onboarding/SiteTour";
 import SkipLink from "@/components/SkipLink";
 import AgentSidePanel from "@/components/agents/AgentSidePanel";
 import "@/styles/agent-companion.css";
+import { photoForPath } from "@/lib/cosmicPhotos.mjs";
+import { useNatureImage } from "@/lib/useNatureImage";
 import ReferralTrialBootstrap from "@/components/referrals/ReferralTrialBootstrap";
 
 /**
@@ -18,6 +20,8 @@ export default function GlobalAgentCompanion({ children }) {
   const [voiceSuggestion,setVoiceSuggestion]=useState(null);
   const { pathname } = useLocation();
   const { status: sessionStatus, user } = useAuthSession();
+  const photoKey = photoForPath(pathname);
+  const photo = useNatureImage(photoKey);
   const isHome = pathname === "/";
   const signedIn = Boolean(user?.id && !user.is_anonymous);
   useEffect(() => {
@@ -31,7 +35,7 @@ export default function GlobalAgentCompanion({ children }) {
     return () => window.removeEventListener("ifund-open-agent", openAgent);
   }, []);
   useEffect(() => { if (isHome) setActiveAgent(null); }, [isHome]);
-  return <div className={"ifund-global-companion-shell"+(pathname==="/dashboard"?" ifund-preserve-earth":"")}>
+  return <div data-cosmic-photo={photoKey || "none"} style={{ "--ifund-cosmic-photo": photo ? `url("${photo}")` : "none" }} className={"ifund-global-companion-shell"+(pathname==="/dashboard"?" ifund-preserve-earth":"")}>
     <SkipLink />
     <ReferralTrialBootstrap />
     <div className="ifund-global-companion-main">{children}</div>

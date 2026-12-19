@@ -5,7 +5,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 
-test("download page resolves its background and the meteor shower renders", { timeout: 60000 }, async () => {
+test("download page resolves its background and the route marker renders", { timeout: 60000 }, async () => {
   // hmr/watch off: a watching Vite server kept the full suite alive
   // (observed >18min hang); this test only needs transform + SSR load.
   const server = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, appType: "custom", optimizeDeps: { noDiscovery: true, include: [] } });
@@ -17,7 +17,8 @@ test("download page resolves its background and the meteor shower renders", { ti
     const { default: Background } = await server.ssrLoadModule("/src/components/cosmic/CosmicEventBackground.jsx");
     const html = renderToStaticMarkup(React.createElement(Background, { event: "meteor-shower" }));
     assert.match(html, /data-cosmic-event="meteor-shower"/);
-    assert.match(html, /class="ce-meteor ce-meteor-1"/);
+    assert.match(html, /class="cosmic-event"/);
+    assert.doesNotMatch(html, /ce-meteor/);
     assert.equal(renderToStaticMarkup(React.createElement(Background, { event: "none" })), "");
     assert.equal(renderToStaticMarkup(React.createElement(Background, { event: "unknown" })), "");
 
@@ -27,7 +28,7 @@ test("download page resolves its background and the meteor shower renders", { ti
     ]);
     assert.match(index, /@import "\.\/styles-cosmic-events\.css";/);
     assert.match(css, /\.cosmic-event\s*\{[^}]*pointer-events:\s*none/);
-    assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+    assert.doesNotMatch(css, /@keyframes/);
   } finally {
     await server.close();
   }

@@ -1,3 +1,4 @@
+import CosmicPhotoCredit from "@/components/cosmic/CosmicPhotoCredit";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, Download, Sparkles } from "lucide-react";
@@ -80,5 +81,6 @@ export default function Walkthrough() {
       </button>)}
     </section>
     <p className="text-center text-sm text-muted-foreground">Stuck? <Link to="/help" className="inline-flex min-h-11 items-center font-semibold text-cyan-700 underline underline-offset-4 dark:text-cyan-300">Help Center</Link> · <Link to="/plans" className="inline-flex min-h-11 items-center font-semibold text-cyan-700 underline underline-offset-4 dark:text-cyan-300">Plans</Link></p>
+  <CosmicPhotoCredit photoKey="milky" className="text-muted-foreground" />
   </main>;
 }

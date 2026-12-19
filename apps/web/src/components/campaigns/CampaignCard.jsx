@@ -84,7 +84,7 @@ export default function CampaignCard({ campaign }) {
           campaign.summary ? <p className="text-sm text-muted-foreground line-clamp-2">{campaign.summary}</p> : null
         ) : (
           <>
-            <div className="ifund-vine mb-2.5" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={`${Math.round(pct)}% of goal raised`}><span className="ifund-vine-fill" style={{ width: `${pct}%` }} /><span aria-hidden="true" className="ifund-vine-leaf" style={{ left: `${pct}%` }} /></div>
+            <div className="ifund-vine mb-2.5" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={`${Math.round(pct)}% of goal raised`}><span className="ifund-vine-fill" style={{ width: `${pct}%` }} />{pct > 0 && <span aria-hidden="true" className="ifund-vine-leaf" style={{ left: `${pct}%` }} />}</div>
             <p className="text-sm text-muted-foreground"><span className="font-semibold text-foreground">${(campaign.raised_amount || 0).toLocaleString()}</span><span className="text-muted-foreground"> of ${campaign.goal_amount?.toLocaleString()} · {plural(campaign.donor_count || 0, "donor")}</span></p>
           </>
         )}

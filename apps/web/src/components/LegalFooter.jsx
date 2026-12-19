@@ -1,4 +1,6 @@
-import { Link } from "react-router-dom";
+import CosmicPhotoCredit from "@/components/cosmic/CosmicPhotoCredit";
+import { photoForPath } from "@/lib/cosmicPhotos.mjs";
+import { Link, useLocation } from "react-router-dom";
 
 // Legal footer — copyright, disclaimer, and trust page links shown at the bottom of the platform.
 // tone="light" (default) uses the theme tokens: foreground/80 is 7.66:1 on
@@ -8,6 +10,7 @@ import { Link } from "react-router-dom";
 // pastel in light mode, overriding bg-[#080c18]), where the dark tone's
 // slate-300 links measured 1.37:1 — Home uses the default tone.
 export default function LegalFooter({ tone = "light" }) {
+  const { pathname } = useLocation();
   const dark = tone === "dark";
   const bodyClass = dark ? "text-slate-400" : "text-muted-foreground";
   const linkClass = dark
@@ -15,6 +18,7 @@ export default function LegalFooter({ tone = "light" }) {
     : "text-foreground/80 hover:text-foreground";
   return (
     <footer className={`text-center text-xs ${bodyClass} py-4 px-4 border-t border-border`}>
+      <CosmicPhotoCredit photoKey={photoForPath(pathname)} className="mb-2" />
       <div className="flex flex-wrap items-center justify-center gap-2 mb-1">
         <Link to="/our-story" className={`inline-flex min-h-11 items-center ${linkClass} transition-colors`}>Our Story</Link>
         <span>·</span>

@@ -82,12 +82,12 @@ test("replaced geometry and eclipse milestone preserve dashboard Earth surface",
  const css=read("../src/styles-cosmic-refinement.css");
  const shell=read("../src/components/agents/GlobalAgentCompanion.jsx");
  const creator=read("../src/pages/CreateCampaign.jsx");
- assert.match(css,/cosmic-symmetry\.svg/);
- assert.match(css,/cosmic-eclipse\.svg/);
+ assert.doesNotMatch(css,/cosmic-symmetry\.svg/);
+ assert.match(css,/var\(--ifund-cosmic-photo, none\)/);
  assert.match(css,/prefers-reduced-motion/);
  assert.match(shell,/pathname==="\/dashboard"\?" ifund-preserve-earth"/);
  assert.match(creator,/ifund-eclipse-moment/);
- assert.match(css,/ifund-symmetric-drift/);
+ assert.doesNotMatch(css,/ifund-symmetric-drift/);
 });
 test("NEXUS voice handoff stays in verified gateway and publishing review remains separate",()=>{
  const panel=read("../src/components/agents/AgentSidePanel.jsx");

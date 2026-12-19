@@ -63,7 +63,7 @@ export default function ResetPassword({ embedded = false }) {
   }
   return (
     <Wrapper className="ifund-public ifund-auth min-h-dvh px-5 py-12 text-white">
-      <CosmicEventBackground event="lunar-eclipse" />
+      <CosmicEventBackground event="lunar-eclipse" showCredit />
       <section className="ifund-auth-card mx-auto max-w-md rounded-3xl p-7 sm:p-10">
         <h1 className="text-3xl font-semibold">Choose a new password</h1>
         <p className="mt-3 text-sm text-slate-300">

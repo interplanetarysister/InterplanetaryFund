@@ -30,42 +30,21 @@ test("light background: light mandala keeps the dark geometry with deep strokes"
   assert.match(light, /stroke-width="1\.15" opacity="\.66"/);
 });
 
-test("light background: page and public surfaces use the light mandala, dark is untouched", () => {
+test("light and dark page surfaces use the same local photo with theme-specific shading", () => {
   const css = read("src/styles-cosmic-refinement.css");
-  // Light variants exist for the routed-page and public backgrounds.
-  const lightRules = css.match(/html:not\(\.dark\)[^{]+\{[^}]*cosmic-symmetry-light\.svg[^}]*\}/g) || [];
-  assert.ok(lightRules.length >= 2, "expected light variants for [data-page-scroll] and .ifund-public");
-  assert.match(css, /html:not\(\.dark\)[^{]*\[data-page-scroll\][^{]*\{[^}]*cosmic-symmetry-light\.svg/);
-  assert.match(css, /html:not\(\.dark\)[^{]*\.ifund-public:not\(\.ifund-auth\)[^{]*\{[^}]*cosmic-symmetry-light\.svg/);
-  // Strengthened light washes: violet ~.14.
-  assert.match(css, /html:not\(\.dark\)[^{]*\[data-page-scroll\][\s\S]*?rgb\(144 85 238 \/ \.14\)/);
-  // The legal side rails use the light mandala at wide widths too.
-  // (5 url() references: page, public, two legal rails, sacred-social —
-  // added 2026-12-01 for the light night-sky repair. Counted by url() so
-  // comments naming the file do not inflate it.)
-  assert.equal((css.match(/url\("\/cosmic-symmetry-light\.svg"\)/g) || []).length, 5);
-  // Dark rules still use the dark mandala (5 references: page, public,
-  // two legal rails, sacred-social).
-  assert.equal((css.match(/url\("\/cosmic-symmetry\.svg"\)/g) || []).length, 5);
-  // Dark washes are unchanged.
-  assert.match(css, /rgb\(52 208 231 \/ \.10\)/);
+  assert.match(css, /\[data-page-scroll\]/);
+  assert.match(css, /\.ifund-public:not\(\.ifund-eclipse-deck\)/);
+  assert.match(css, /hsl\(var\(--background\) \/ \.83\)/);
+  assert.match(css, /html\.dark[\s\S]*?hsl\(var\(--background\) \/ \.71\)/);
+  assert.doesNotMatch(css, /cosmic-symmetry(?:-light)?\.svg/);
 });
 
-test("light background: sacred-social uses the light mandala, auth keeps the dark island", () => {
+test("social uses the shared photo, auth keeps its dark island", () => {
   const css = read("src/styles-cosmic-refinement.css");
-  // The social feed sits on a light page in light mode, so its mandala
-  // uses the light SVG; dark mode keeps the dark SVG.
-  assert.match(css, /html:not\(\.dark\)[^{]*\.ifund-sacred-social::before[^{]*\{[^}]*cosmic-symmetry-light\.svg/);
-  // Auth pages are dark islands in BOTH themes (.ifund-auth is a dark
-  // gradient, .ifund-auth-card is dark navy, no light override exists),
-  // so they keep the dark mandala — no light rule may target
-  // .ifund-public.ifund-auth. (The public rule's :not(.ifund-auth)
-  // exclusion is the mechanism; it is not a light rule for auth.)
-  assert.doesNotMatch(css, /html:not\(\.dark\)[^\n]*\.ifund-public\.ifund-auth/);
-  const studio = read("src/styles-ifund-studio.css");
-  assert.match(studio, /\.ifund-auth \{\s*background:\s*radial-gradient\(54rem 33rem at 50% -12%, rgb\(61 129 202 \/ \.20\)/);
-  assert.match(studio, /\.ifund-auth-card \{\s*background: rgb\(17 29 52 \/ \.83\);/);
-  assert.doesNotMatch(studio, /html:not\(\.dark\) \.ifund-auth/);
+  const social = read("src/styles-sacred-social.css");
+  assert.doesNotMatch(social, /\.ifund-sacred-social::before/);
+  assert.match(css, /\.ifund-public\.ifund-auth \{[^}]*#080d22/);
+  assert.match(css, /:not\(\.ifund-auth\)/);
 });
 
 test("light background: experience washes strengthen in light only, wizard card list is complete", () => {

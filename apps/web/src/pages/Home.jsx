@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, ChevronDown, Compass, LifeBuoy, LogIn, Sparkles } from "lucide-react";
 import BrandLogo from "@/components/brand/BrandLogo";
 import PromptComposer from "@/components/prompt/PromptComposer";
+import CosmicPhotoCredit from "@/components/cosmic/CosmicPhotoCredit";
 import LegalFooter from "@/components/LegalFooter";
 import ThemeToggle from "@/components/ThemeToggle";
 import MobileBottomNav from "@/components/MobileBottomNav";
@@ -45,9 +46,7 @@ export default function Home() {
         campaign and explainer regions. The hero backdrop is an absolute
         layer behind header + main so the header stays outside <main>
         without splitting the landmark. */}
-    <div aria-hidden="true" className="ifund-eclipse" />
-    <div aria-hidden="true" className="ifund-motif" />
-    <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5 sm:px-8" aria-label="Home navigation">
+    <header className="ifund-home-header relative z-10 mx-auto flex items-center justify-between gap-4 px-5 py-5 sm:px-8" aria-label="Home navigation">
         <Link to="/" aria-label="Interplanetary Fund home" className="inline-flex min-h-11 items-center"><BrandLogo size="sm" nameClassName="text-slate-100 text-sm" /></Link>
         <nav className="flex flex-wrap items-center justify-end gap-2 sm:gap-3" aria-label="Primary">
           <Link to="/our-story" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-slate-200 hover:bg-white/10">Our Story</Link>
@@ -60,7 +59,8 @@ export default function Home() {
         </nav>
       </header>
       <main id="main-content" tabIndex={-1} className="relative z-10">
-      <section aria-label="Start a campaign" className="mx-auto flex min-h-[calc(100dvh-5rem)] max-w-5xl flex-col items-center justify-center px-5 py-14 text-center sm:px-8 sm:py-20">
+      <section aria-label="Start a campaign" className="ifund-home-hero mx-auto flex min-h-[calc(100dvh-5rem)] flex-col items-center justify-center px-5 py-14 text-center sm:px-8 sm:py-20">
+        <div aria-hidden="true" className="ifund-eclipse" />
         <h1 className="ifund-marketing-hero max-w-4xl font-semibold tracking-tight">
           What if <span className="brand-gradient-text">anything</span> were possible?
         </h1>
@@ -73,7 +73,7 @@ export default function Home() {
           note="Your idea stays private until you choose to publish."
           onSubmit={begin} className="mt-9 w-full max-w-2xl !rounded-3xl !border-cyan-100/25 !bg-[#111a30]/95 !p-5 sm:!p-7" />
         <div className="mt-7 flex flex-wrap items-center justify-center gap-3 text-sm">
-          <Link to="/create?manual=1" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-cyan-300/40 px-5 font-semibold text-cyan-100 hover:bg-cyan-100/10"><Sparkles className="h-4 w-4" /> Launch Campaign</Link>
+          <Link to="/create?manual=1" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-cyan-300/40 px-5 font-semibold text-cyan-100 hover:bg-cyan-100/10"><Sparkles className="h-4 w-4" /> Create manually</Link>
           <Link to="/discover" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/20 px-5 font-semibold text-slate-200 hover:bg-white/10"><Compass className="h-4 w-4" /> Star Map — explore campaigns</Link>
         </div>
         <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
@@ -88,7 +88,7 @@ export default function Home() {
             keeps 28-vs-6 from reading as a contradiction. */}
         {homeCampaigns.length > 0 && <p className="mt-6 text-sm text-slate-200"><span className="ifund-tabular font-bold">{homeCampaigns.length >= 100 ? "100+" : homeCampaigns.length}</span> active missions in orbit right now{generalCampaigns.length < homeCampaigns.length ? <> — showing <span className="ifund-tabular font-bold">{generalCampaigns.length}</span> below, explore all on the Star Map</> : ""}.</p>}
         <a href="#missions-in-orbit" className="ifund-scroll-cue mt-4 text-sm font-semibold text-cyan-100">Missions in Orbit <ChevronDown className="h-4 w-4" aria-hidden="true" /></a>
-        <p className="mt-2 text-xs text-slate-300">Eclipse artwork generated in-browser with CSS for Interplanetary Fund; no photograph.</p>
+        <CosmicPhotoCredit photoKey="eclipse" className="mt-2 text-slate-300" />
         {!signedIn && <p className="mt-6 text-sm text-slate-300">Already a member? <Link to="/login" className="inline-flex min-h-11 items-center font-semibold text-cyan-200 underline underline-offset-4">Log in</Link></p>}
       </section>
     {reliefCampaigns.length > 0 && (

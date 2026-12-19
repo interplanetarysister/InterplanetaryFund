@@ -147,7 +147,7 @@ export default function HackathonTracker() {
   };
 
   return <main className="deep-space min-h-dvh px-4 py-7 pb-24 text-slate-100 sm:px-6 lg:px-8">
-    <CosmicEventBackground event="comet" />
+    <CosmicEventBackground event="comet" showCredit />
     <div className="mx-auto max-w-7xl space-y-6">
       <nav aria-label="PayPal hackathon organizer navigation" className="flex flex-wrap items-center gap-3 text-sm">
         <Link to="/hackathon" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-4 font-semibold text-cyan-100"><ArrowLeft size={16}/> Back to PayPal Hackathon demo</Link>
