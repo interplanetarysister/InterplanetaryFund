@@ -50,7 +50,7 @@ export default function ScrollableNav({ children }) {
   }
 
   return <nav aria-label="Main navigation" tabIndex={0}
-    className="ifund-sidebar-nav flex min-h-0 flex-1 touch-pan-y flex-col gap-3 overflow-y-auto overscroll-contain px-2 pb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+    className="ifund-sidebar-nav flex min-h-0 w-full min-w-0 flex-1 touch-pan-y flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-contain px-2 pb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
     onKeyDown={onKeyDown}
     onPointerDown={begin} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish}
     onPointerLeave={event => { if (!gesture.current?.dragging) finish(event); }}

@@ -261,3 +261,14 @@
     scroll-padding-bottom: calc(13.5rem + env(safe-area-inset-bottom));
   }
 }
+
+/* Repair round 3: Grants pill right edge/chevron clipped with horizontal
+   overflow. overflow-y:auto alone makes overflow-x compute to auto, so
+   the nav could scroll sideways and clip pill edges; pin x hidden, let
+   the label flex/shrink, keep the chevron inside the pill. */
+.ifund-sidebar-nav { overflow-x: hidden; max-width: 100%; box-sizing: border-box; }
+.ifund-sidebar a.ifund-nav-link, .ifund-sidebar button.ifund-nav-section-toggle {
+  box-sizing: border-box; width: 100%; min-width: 0;
+}
+.ifund-sidebar .ifund-nav-label { flex: 1 1 auto; min-width: 0; }
+.ifund-sidebar .ifund-nav-chevron { flex-shrink: 0; margin-left: auto; }

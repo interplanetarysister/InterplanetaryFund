@@ -60,3 +60,27 @@ test("cover attach retries with is.null CAS for NULL-cover drafts",async()=>{
  assert.equal(result.status,"done");
  assert.deepEqual(filters,["eq.","is.null"]);
 });
+test("cover retries HTTP 522 edge timeout with alternate style",async()=>{
+ const f=fixture();let attempts=0;
+ const flaky=async(path,opts)=>{
+   if(path.endsWith("/generate")&&++attempts===1)
+     return new Response("error code: 522",{status:522});
+   return f.fetcher(path,opts);
+ };
+ const result=await createCampaignCover({api:f.api,fetcher:flaky,env,campaignId:ID,category:"other",brief:"cover"});
+ assert.equal(result.status,"done");
+ assert.equal(attempts,2);
+});
+test("cover prefers service binding over public-origin self-fetch",async()=>{
+ const f=fixture();let bindingCalls=0;
+ const bytes=new Uint8Array(96);bytes.set([255,216,255]);
+ const boundEnv={...env,IFUND_IMAGE_STUDIO:{fetch:async request=>{
+   bindingCalls++;
+   assert.equal(new URL(request.url).pathname,"/api/ai/images/generate");
+   return Response.json({generated:true,lettering_check:"passed",mime_type:"image/jpeg",image_base64:btoa(String.fromCharCode(...bytes))});
+ }}};
+ const result=await createCampaignCover({api:f.api,fetcher:f.fetcher,env:boundEnv,campaignId:ID,category:"other",brief:"cover"});
+ assert.equal(result.status,"done");
+ assert.equal(bindingCalls,1);
+ assert.deepEqual(f.calls,["upload","patch"]);
+});
