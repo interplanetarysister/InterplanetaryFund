@@ -51,3 +51,25 @@ Dashboard-verified by Mikki's signed-in browser session 2026-12-13
   then register plan/product/merchant, enable checkout flag, and
   prove inbound routing for a real alias before telling users the
   mailbox receives mail.
+
+## Email add-on — corrected plan registered 2026-12-13
+- Corrected plan `P-35M101722A9995459NMPT5OA` created in PayPal:
+  $1.00/mo, **unlimited cycles**, setup $0, no trial, no tax, Fixed,
+  On, product `PROD-4V780462GH4070049`. The earlier 1-cycle plan
+  `P-6D1057729N193080PNMPTP7Q` remains unregistered/incompatible.
+- Repair found while registering: `service_role` had no usage on
+  schema `ifund_ops` and no privileges on the email tables, so every
+  security-invoker service-only email RPC failed 42501. Migration
+  `20261213230000_ifund_email_addon_service_role_grants.sql` grants
+  only the four email tables; applied live.
+- Registered via `ifund_register_campaign_email_verified_plan` as
+  service_role; registry row enabled=true, 100 cents, live,
+  merchant `R6BSQSLEAF9RS` (read back).
+- Worker env flipped 2026-12-18: `IFUND_EMAIL_ADDON_PLAN_ID` set to
+  the corrected plan and `IFUND_EMAIL_ADDON_CHECKOUT_ENABLED=enabled`
+  on `ifund-email-addon-billing`, all 9 bindings preserved, read back
+  verified. Signed-out: status/start 401 verified-member gate,
+  unsigned webhook fail-closed. Remaining: authenticated checkout
+  verification as Hera stopping before PayPal approval, and inbound
+  routing proof for a real alias (requires an active paid add-on)
+  before any mailbox claim.
