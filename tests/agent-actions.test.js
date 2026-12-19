@@ -3,6 +3,8 @@
 // 2 paragraphs (story output exempt), and keep hard boundaries.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
 import { routeTeamQuestion, validateTeamAnswer } from "../worker/agents/teamQuestion.js";
 import { detectAgentAction, limitParagraphs, countParagraphs, isAdviceQuestion, isStoryGenerationRequest, isVerbatimEcho, stripFalseActionClaims, stripUngroundedContext, campaignLink, extractPurpose } from "../worker/agents/agentActions.js";
 import { assessAgentAction } from "../worker/agents/agentActionPolicy.mjs";
@@ -467,12 +469,35 @@ test("audit 2026-12-14: authored story fallback meets the story floor", async ()
   assert.ok(story.split(/\n\s*\n/).filter(Boolean).length >= 2);
 });
 
-test("Nexus authenticated chat invokes MCP read and real story write executor with separate receipts", async () => {
+function withAuditDatabase(t, adaptedEnv) {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  db.exec("PRAGMA foreign_keys=ON");
+  for (const file of ["0001_agent_operations.sql", "0002_agent_operations_retention.sql"])
+    db.exec(readFileSync(new URL("../worker/services/d1/"+file,import.meta.url),"utf8"));
+  Object.assign(adaptedEnv, {
+    IFUND_AGENT_OPERATIONS_D1_ENABLED:"enabled",
+    IFUND_AGENT_OPERATIONS_D1_COST_STATUS:"verified_free",
+    IFUND_AGENT_OPERATIONS_DB: {
+      prepare(sql) {
+        return { bind(...values) {
+          return { async run() {
+            const r = db.prepare(sql).run(...values);
+            return { success: true, meta: { changes: Number(r.changes) } };
+          } };
+        } };
+      },
+    },
+  });
+  return db;
+}
+test("Nexus authenticated chat invokes MCP read and real story write executor with separate receipts", async t => {
   const proof = {available:true,tested_revision:"nexus-member-mcp-v1",
     implementation_revision:"nexus-member-mcp-v1",cost_status:"verified_free",
     valid_until:new Date(Date.now()+86400000).toISOString()};
   const adaptedEnv={...env,IFUND_NEXUS_MCP_ENABLED:"enabled",
     IFUND_NEXUS_MCP_EVIDENCE:JSON.stringify({campaign_reads:proof,content_writes:proof})};
+  const db=withAuditDatabase(t,adaptedEnv);
   const base=backend({campaigns:[ownCampaign]});
   const fetcher=async(url,opts)=>url.endsWith("/rpc/ifund_story_subscription")
     ? Response.json({active:true,level:1}) : base.fetcher(url,opts);
@@ -484,10 +509,12 @@ test("Nexus authenticated chat invokes MCP read and real story write executor wi
   assert.equal(write.actions_performed,true);
   assert.equal(write.action.campaign_id,CAMP);
   assert.equal(base.calls.filter(([url,method])=>url.includes("/ifund_campaigns?")&&method==="PATCH").length,1);
+  assert.ok(db.prepare("select count(*) n from agent_call_receipts").get().n>=1);
 });
-test("Nexus MCP routes external publication request only to authorized review queue, not direct publishing",async()=>{
+test("Nexus MCP routes external publication request only to authorized review queue, not direct publishing",async t=>{
   const proof={available:true,tested_revision:"nexus-member-mcp-v1",implementation_revision:"nexus-member-mcp-v1",cost_status:"verified_free",valid_until:new Date(Date.now()+86400000).toISOString()};
   const adaptedEnv={...env,IFUND_NEXUS_MCP_ENABLED:"enabled",IFUND_NEXUS_MCP_EVIDENCE:JSON.stringify({content_writes:proof})};
+  const db=withAuditDatabase(t,adaptedEnv);
   const base=backend({campaigns:[ownCampaign]});let queues=0;
   const fetcher=async(url,opts)=>{
     if(url.endsWith("/rpc/ifund_story_subscription"))return Response.json({active:true,level:1});
@@ -498,4 +525,5 @@ test("Nexus MCP routes external publication request only to authorized review qu
   assert.equal(result.mcp.status,"receipt_verified",JSON.stringify(result));
   assert.equal(result.action.published,false);
   assert.equal(queues,1);
+  assert.ok(db.prepare("select count(*) n from agent_call_receipts").get().n>=1);
 });
