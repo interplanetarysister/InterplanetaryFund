@@ -196,8 +196,14 @@ export function buildAnalysisReport(subject = {}, { kind = "campaign", strategyR
   if (story && !/\b(supporters|join|follow along|updates will|milestone)\b/i.test(story))
     extraFindings.push({ id: "social_proof", title: "Invite supporters in (social proof)",
       advice: "Invite people to join and follow updates; add a real supporter quote or milestone only with permission — never invent proof.", field: "campaign-story" });
-  const findings = [...editorial.findings, ...wide.filter(f => !editorial.findings.some(g => g.id === f.id)),
-    ...extraFindings]
+  // The 8-finding cap must never slice off the named completeness
+  // findings (cover/CTA/social proof, appended last) or proof
+  // (claim_evidence): reserve their slots, keep the rest in order.
+  const pooled = [...editorial.findings,
+    ...wide.filter(f => !editorial.findings.some(g => g.id === f.id))];
+  const guaranteed = [...pooled.filter(f => f.id === "claim_evidence"), ...extraFindings];
+  const findings = [...pooled.filter(f => f.id !== "claim_evidence")
+      .slice(0, Math.max(0, 8 - guaranteed.length)), ...guaranteed]
     .slice(0, 8)
     .map(finding => ({ id: finding.id, title: finding.title, advice: finding.advice,
       field: finding.field?.startsWith("campaign-") ? finding.field : findingField(finding),

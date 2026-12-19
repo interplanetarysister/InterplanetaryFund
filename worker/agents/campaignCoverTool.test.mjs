@@ -84,3 +84,52 @@ test("cover prefers service binding over public-origin self-fetch",async()=>{
  assert.equal(bindingCalls,1);
  assert.deepEqual(f.calls,["upload","patch"]);
 });
+test("cover generates in-process via AI binding when no service binding (agent-question Worker shape)",async()=>{
+ const f=fixture();
+ const bytes=new Uint8Array(96);bytes.set([255,216,255]);
+ const b64=btoa(String.fromCharCode(...bytes));
+ const aiCalls=[];
+ const boundEnv={...env,
+   SUPABASE_URL:"https://ssibsfmtodgximseeqsv.supabase.co",
+   SUPABASE_PUBLISHABLE_KEY:"sb_publishable_test_key_123456",
+   // Deliberately NO IFUND_IMAGE_AI_ENABLED and NO IFUND_IMAGE_STUDIO:
+   // the live ifund-agent-question binding shape that 522'd in round 3.
+   AI:{run:async(model,input)=>{
+     aiCalls.push(model);
+     if(model.includes("flux")) return {image:b64};
+     return {response:"NONE"};
+   }}};
+ const fetcher=async(path,opts)=>{
+   const url=String(path);
+   assert.ok(!url.includes("/api/ai/images/generate"),"must not self-fetch public origin");
+   if(url.includes("/auth/v1/user")) return Response.json({id:OWNER});
+   if(url.includes("ifund_ai_permission_preferences"))
+     return Response.json([{owner_id:OWNER,allow_ai_campaign_drafts:true,allow_ai_outreach_drafts:true,allow_future_internal_ai_assistance:true}]);
+   if(url.includes("ifund_ai_content_reserve"))
+     return Response.json({allowed:true,state:"admin_exempt"});
+   if(url.includes("ifund_current_user_is_verified_admin"))
+     return Response.json(true);
+   return f.fetcher(path,opts);
+ };
+ const result=await createCampaignCover({api:f.api,fetcher,env:boundEnv,campaignId:ID,category:"other",brief:"cover"});
+ assert.equal(result.status,"done");
+ assert.equal(result.route,"in-process");
+ assert.equal(result.stage,"attach");
+ assert.ok(result.detail.includes("[stage:attach route:in-process]"));
+ assert.deepEqual(aiCalls,["@cf/black-forest-labs/flux-1-schnell","@cf/meta/llama-3.2-11b-vision-instruct"]);
+ assert.deepEqual(f.calls,["upload","patch"]);
+});
+test("cover failure receipt names stage, route and HTTP status",async()=>{
+ const f=fixture();
+ const fetcher=async(path,opts)=>{
+   if(String(path).endsWith("/generate"))
+     return Response.json({error:"lettering",code:"x"},{status:502});
+   return f.fetcher(path,opts);
+ };
+ const result=await createCampaignCover({api:f.api,fetcher,env,campaignId:ID,category:"other",brief:"cover"});
+ assert.equal(result.status,"blocked");
+ assert.equal(result.stage,"generate");
+ assert.equal(result.route,"public-origin");
+ assert.equal(result.http_status,502);
+ assert.ok(result.detail.includes("[stage:generate route:public-origin]"));
+});
