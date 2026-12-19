@@ -1,4 +1,4 @@
-# Shared member agent tools — final v2 contract
+# Shared member agent tools — final v3 contract
 
 Canonical worker: ifund-agent-question, through /api/agents/team/question.
 Runtime source: campaignTodo.mjs, campaignCoverTool.mjs, groundedAnalysisTool.mjs.
@@ -34,3 +34,25 @@ owner-scoped receipt using existing private team context when enabled.
 No new paid services, storage duplication, database permissions or financial
 mutations. Authenticated live acceptance must use a legitimately authorized
 member identity; source tests and public status are not such acceptance.
+
+## v3 additions (2026-12-18 late, owner assignment 20:45 PT)
+Shared checklist execution engine (`worker/agents/checklistExecution.mjs`):
+states pending/ready/running/completed/blocked/awaiting_user_information/
+awaiting_authorization/failed/retrying/verification_required, dependencies,
+attempts (bounded), evidence-required completion, stable idempotency keys,
+serialize/resume (interrupted running resumes as retrying, never completed).
+Campaign todo v3 adds duplicate-draft guard (existing owner draft reused,
+never silently duplicated), field regeneration preserving accepted content,
+checkpoint persistence via `ifund_save_checklist_workflow` RPC
+(migration 20261218210000, RLS, owner-scoped), and checklist + title/summary
+options rendered in the chat receipt card (client validator no longer strips
+the checklist). Grounded analysis v3 adds deterministic quality scores,
+prioritized field-linked recommendations with verified evidence,
+funding-opportunity entries labeled eligibility-unverified with retrieval
+date, authorized apply-recommendation (owner draft compare-and-set, verified)
++ before/after comparison, and private report persistence via
+`ifund_save_analysis_report`. OAuthCallback allowlist now includes
+notion/todoist (was broken by drift). Still owed: authenticated acceptance
+with Hera/test account, Notion/Todoist/Discord credential binding by Mikki,
+Instagram/LinkedIn/YouTube publish adapters, MCP write execution after exact
+approval, live activity stream UI.

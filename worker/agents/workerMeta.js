@@ -5,7 +5,7 @@
 // every Worker update so /health and the x-ifund-worker-release header
 // prove which bundle is actually serving, without exposing any secret,
 // prompt, completion or member data.
-export const IFUND_WORKER_RELEASE = "2026.12.18-agent-tools-2";
+export const IFUND_WORKER_RELEASE = "2026.12.18-agent-tools-3";
 
 export const workerJsonHeaders = (extra = {}) => ({
   "cache-control": "no-store",

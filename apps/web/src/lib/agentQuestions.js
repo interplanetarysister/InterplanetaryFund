@@ -127,7 +127,20 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
        ...(typeof a.message_id==="string"?{message_id:a.message_id.slice(0,64)}:{}),
        ...(typeof a.status==="string"?{status:a.status.slice(0,40)}:{}),
        ...(typeof a.title==="string"?{title:a.title.slice(0,160)}:{}),
-       ...(typeof a.specialist==="string"&&/^[a-z]{3,20}$/.test(a.specialist)?{specialist:a.specialist}:{})}
+       ...(typeof a.specialist==="string"&&/^[a-z]{3,20}$/.test(a.specialist)?{specialist:a.specialist}:{}),
+       ...(a.duplicate===true?{duplicate:true}:{}),
+       ...(Array.isArray(a.title_options)?{title_options:a.title_options.filter(t=>typeof t==="string").slice(0,5).map(t=>t.slice(0,120))}:{}),
+       ...(Array.isArray(a.summary_options)?{summary_options:a.summary_options.filter(t=>typeof t==="string").slice(0,2).map(t=>t.slice(0,600))}:{}),
+       ...(a.checklist&&Array.isArray(a.checklist.steps)?{checklist:{
+         version:typeof a.checklist.version==="string"?a.checklist.version.slice(0,40):null,
+         draft_ready:a.checklist.draft_ready===true,
+         needs_input:Array.isArray(a.checklist.needs_input)?a.checklist.needs_input.filter(t=>typeof t==="string").slice(0,12):[],
+         steps:a.checklist.steps.slice(0,16).filter(st=>st&&typeof st.id==="string").map(st=>({
+           id:st.id.slice(0,40),
+           label:typeof st.label==="string"?st.label.slice(0,200):st.id,
+           status:typeof st.status==="string"?st.status.slice(0,40):"blocked",
+           state:typeof st.state==="string"?st.state.slice(0,40):null,
+           detail:typeof st.detail==="string"?st.detail.slice(0,300):null}))}}:{})}
     : null;
   // Grounded-analysis receipt (2026-12-17): accept only the bounded
   // server shape, and only source links on the allowlisted research
