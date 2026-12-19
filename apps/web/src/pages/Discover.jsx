@@ -15,6 +15,8 @@ import { campaignMatchesSearch, normalizeCategoryParam, rankTrendingCampaigns } 
 import { useEnumParam, useScrollRestoration, useSearchParamInput } from "@/hooks/useUrlState";
 import Atlas from "./Atlas";
 import SearchableSelect from "@/components/ui/SearchableSelect";
+import SectorFilter, { NatureCredits } from "@/components/campaigns/SectorFilter";
+import { SECTORS, filterBySector } from "@/lib/sectorThemes.mjs";
 
 // Funding totals are not in the public preview data yet; show a neutral
 // placeholder instead of a misleading zero.
@@ -75,6 +77,7 @@ export default function Discover() {
   // binding the input value to the URL param ate characters when typing
   // outran the router's async replace navigation.
   const [search, setSearch, syncSearchLocal] = useSearchParamInput("q");
+  const [sector, setSector] = useState("all");
   const [refreshKey, setRefreshKey] = useState(0);
   const [editorialIds, setEditorialIds] = useState([]);
   useEffect(() => {
@@ -115,9 +118,9 @@ export default function Discover() {
     <section className="ifund-night-card ifund-cosmic-panel mb-6 rounded-2xl border border-border p-5 sm:p-6" aria-label="Discover campaigns">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="ifund-page-heading text-foreground mb-2">Discover campaigns</h1>
+          <h1 className="ifund-page-heading text-foreground mb-2">Star Map — Missions in Orbit</h1>
           <p className="text-muted-foreground">
-            Published campaigns. Tap one to help.
+            Discover campaigns by Star Chart sector. Published campaigns. Tap one to help.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">{shortsLink}<Link to="/globe" className="ifund-interactive inline-flex min-h-11 items-center gap-2 rounded-xl border border-cyan-400/50 px-4 text-sm font-semibold text-cyan-700 dark:text-cyan-300"><Globe2 className="h-4 w-4"/> Campaign Atlas</Link>{helpLink}<PageTips pageId="discover" /></div>
@@ -183,8 +186,9 @@ export default function Discover() {
   // B6: search matches title/summary/story, the category label (e.g.
   // "Planet & Environment"), organizer name when present, and location —
   // punctuation/diacritic-insensitive, multi-token (see urlState.mjs).
+  const sectorCounts = Object.fromEntries(SECTORS.map((s) => [s.id, filterBySector(campaigns, s.id).length]));
   const filtered = sortDisasterReliefFirst(
-    (category === "all" ? campaigns : campaigns.filter((c) => c.category === category))
+    filterBySector(category === "all" ? campaigns : campaigns.filter((c) => c.category === category), sector)
       .filter((c) => campaignMatchesSearch(c, search, categoryLabels)));
   // Flagged campaigns are already first in `filtered` (see
   // sortDisasterReliefFirst); the section below names them so a visitor can
@@ -196,7 +200,7 @@ export default function Discover() {
   // as cards in the grid below. On the unfiltered view the grid excludes
   // highlighted ids (search/category views show every match, highlights
   // hidden). Relief list is text links, not cards, so it stays.
-  const unfiltered = !search && category === "all";
+  const unfiltered = !search && category === "all" && sector === "all";
   const trendingCampaigns = unfiltered ? rankTrendingCampaigns(campaigns, 3) : [];
   const highlightedIds = new Set(unfiltered
     ? [...trendingCampaigns, ...editorialCampaigns].map((c) => c.id) : []);
@@ -222,6 +226,7 @@ export default function Discover() {
   };
   const clearSearchAndFilters = () => {
     syncSearchLocal("");
+    setSector("all");
     setSearchParams((current) => {
       const nextParams = new URLSearchParams(current);
       nextParams.delete("q");
@@ -247,6 +252,10 @@ export default function Discover() {
         <div className="relative mb-6">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search campaigns by name, cause, or organizer" placeholder="Search campaigns by name or cause…" className="pl-9 max-w-md" />
+        </div>
+        <div className="mb-6">
+          <h2 className="mb-2 text-sm font-semibold text-foreground">Star Chart sectors</h2>
+          <SectorFilter value={sector} onChange={setSector} counts={sectorCounts} />
         </div>
         <details className="ifund-stage ifund-stage-1 ifund-stage-outline ifund-stage-card mb-6 rounded-2xl bg-card px-4 py-2" open={category !== "all"}>
           <summary className="text-sm font-semibold text-foreground">1. Filter by category{category !== "all" ? `: ${categoryLabels[category]}` : ""}</summary>
@@ -275,7 +284,7 @@ export default function Discover() {
           </section>
         )}
 
-        {editorialCampaigns.length > 0 && !search && category === "all" && (
+        {editorialCampaigns.length > 0 && !search && category === "all" && sector === "all" && (
           <section className="ifund-stage ifund-stage-4 ifund-stage-outline mb-6 rounded-2xl bg-card p-4 sm:p-5" aria-label="Editorial picks">
             <h2 className="font-display text-xl text-foreground">2. Editorial picks</h2>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -314,12 +323,12 @@ export default function Discover() {
         {gridCampaigns.length === 0 && highlightedIds.size === 0 ? (
           <div role="status" aria-live="polite" className="py-16 text-center">
             <p className="text-muted-foreground text-sm">
-              {search || category !== "all"
+              {search || category !== "all" || sector !== "all"
                 ? "No campaigns match your search and filters. Try different words, or clear them to see every campaign."
                 : "No active campaigns in this category yet. Yours could be the first."}
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              {(search || category !== "all") && (
+              {(search || category !== "all" || sector !== "all") && (
                 <button type="button" onClick={clearSearchAndFilters} className="ifund-interactive inline-flex min-h-11 items-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground">
                   Clear search and filters
                 </button>
@@ -334,6 +343,7 @@ export default function Discover() {
             {gridCampaigns.map((c) => <div key={c.id} className="min-w-0"><CampaignCard campaign={c} /><button type="button" onClick={() => toggleCompare(c)} disabled={!compareIds.includes(c.id) && compareIds.length >= 3} aria-pressed={compareIds.includes(c.id)} aria-label={compareIds.includes(c.id) ? `Remove ${c.title} from comparison` : `Compare ${c.title}`} className="ifund-interactive mt-2 min-h-11 w-full rounded-xl border border-cyan-400/40 bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60">{compareIds.includes(c.id) ? "Remove from comparison" : "Compare campaign"}</button></div>)}
           </div>
         )}
+        <div className="mt-8"><NatureCredits /></div>
       </div>
     </PullToRefresh></main>
   );

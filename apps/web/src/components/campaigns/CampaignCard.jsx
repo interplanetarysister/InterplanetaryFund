@@ -1,13 +1,14 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { Image } from "@/components/ui/image";
-import { Progress } from "@/components/ui/progress";
 import { FALLBACK_IMAGE } from "@/components/brand/brand";
 import TrustBadge from "@/components/campaigns/TrustBadge";
 import { WaysToHelp } from "@/components/campaigns/WaysToHelp";
 import { hapticTap } from "@/lib/haptics";
 import { plural } from "@/lib/plural.mjs";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { natureImageForCategory, sectorForCategory } from "@/lib/sectorThemes.mjs";
+import { useNatureImage } from "@/lib/useNatureImage";
 
 const isVideo = (url = "") => /\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(url);
 
@@ -55,18 +56,24 @@ export default function CampaignCard({ campaign }) {
   // showing misleading zeros.
   const hasTotals = Number.isFinite(Number(campaign.goal_amount)) && Number(campaign.goal_amount) > 0 && Number.isFinite(Number(campaign.raised_amount)) && campaign.raised_amount !== null && campaign.raised_amount !== undefined && Number.isFinite(Number(campaign.donor_count)) && campaign.donor_count !== null && campaign.donor_count !== undefined;
   const pct = hasTotals ? Math.max(0, Math.min(100, (Number(campaign.raised_amount) / Number(campaign.goal_amount)) * 100)) : 0;
+  // Phase 2 detailed card: sector re-skin + motif; the campaign's own
+  // cover always wins, the context nature photo is only the fallback
+  // backdrop (decorative, never presented as the campaign's photo).
+  const sector = sectorForCategory(campaign.category);
+  const natureSrc = useNatureImage(natureImageForCategory(campaign.category));
+  const coverSrc = campaign.cover_image_url || natureSrc || FALLBACK_IMAGE;
   // Root must be block-level: as a direct grid item (Trending/Related) the
   // browser blockifies the anchor and the night-sky background paints, but
   // inside a wrapper div (Discover main grid, embedded cards) an inline
   // anchor's background does not paint behind its block children — light
   // theme showed white cards under cream titles (2026-12-12 regression).
   return (
-    <Link to={to} onClick={() => hapticTap()} className="block ifund-interactive-card ifund-night-card ifund-glass-card group bg-card rounded-2xl border border-border overflow-hidden shadow-sm hover:shadow-md transition-all duration-300">
-      <div className="aspect-[16/9] max-h-44 bg-muted overflow-hidden">
-        {isVideo(campaign.cover_image_url) ? <video src={campaign.cover_image_url} muted loop playsInline autoPlay={!prefersReducedMotion} preload="metadata" aria-hidden="true" tabIndex={-1} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" /> : <Image src={campaign.cover_image_url || FALLBACK_IMAGE} alt={campaign.title} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" />}
+    <Link to={to} onClick={() => hapticTap()} data-sector={sector.id} className="ifund-sector ifund-mission-card block ifund-interactive-card ifund-night-card ifund-glass-card group bg-card rounded-2xl border border-border overflow-hidden shadow-sm hover:shadow-md transition-all duration-300">
+      <div className="ifund-card-motif aspect-[16/9] max-h-44 bg-muted overflow-hidden">
+        {isVideo(campaign.cover_image_url) ? <video src={campaign.cover_image_url} muted loop playsInline autoPlay={!prefersReducedMotion} preload="metadata" aria-hidden="true" tabIndex={-1} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" /> : <Image src={coverSrc} alt={campaign.cover_image_url ? campaign.title : ""} loading="lazy" className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" />}
       </div>
       <div className="p-4">
-        <div className="flex items-center justify-between gap-2 mb-1.5"><p className="text-[11px] font-medium uppercase tracking-wider text-primary">{categoryLabels[campaign.category] || "Other"}</p>{campaign.donor_count !== null && campaign.donor_count !== undefined && Number.isFinite(Number(campaign.donor_count)) ? <TrustBadge donorCount={Number(campaign.donor_count)} /> : null}</div>
+        <div className="flex items-center justify-between gap-2 mb-1.5"><p className="ifund-sector-chip inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider">{sector.label} · {categoryLabels[campaign.category] || "Other"}</p>{campaign.donor_count !== null && campaign.donor_count !== undefined && Number.isFinite(Number(campaign.donor_count)) ? <TrustBadge donorCount={Number(campaign.donor_count)} /> : null}</div>
         {isDisasterRelief && <p className="mb-2 inline-flex rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:text-amber-200">{DISASTER_RELIEF_BADGE}</p>}
         <h3 className="ifund-card-title font-display text-lg text-foreground leading-snug mb-2 line-clamp-2">{campaign.title || "Untitled draft"}</h3>
         {isDraft ? (
@@ -77,7 +84,7 @@ export default function CampaignCard({ campaign }) {
           campaign.summary ? <p className="text-sm text-muted-foreground line-clamp-2">{campaign.summary}</p> : null
         ) : (
           <>
-            <Progress value={pct} className="h-1.5 mb-2.5" />
+            <div className="ifund-vine mb-2.5" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={`${Math.round(pct)}% of goal raised`}><span className="ifund-vine-fill" style={{ width: `${pct}%` }} /><span aria-hidden="true" className="ifund-vine-leaf" style={{ left: `${pct}%` }} /></div>
             <p className="text-sm text-muted-foreground"><span className="font-semibold text-foreground">${(campaign.raised_amount || 0).toLocaleString()}</span><span className="text-muted-foreground"> of ${campaign.goal_amount?.toLocaleString()} · {plural(campaign.donor_count || 0, "donor")}</span></p>
           </>
         )}

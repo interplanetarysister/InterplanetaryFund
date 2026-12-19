@@ -120,13 +120,17 @@ test("the reported Animals case resolves to a light style that now has a dark ov
 });
 
 test("the published detail hero applies the dark surface and dark-mode ink", () => {
+  // Phase 2: the hero is a nature-photo backdrop under a dark overlay
+  // (.ifund-campaign-hero::before, rgb(4 7 17 / .78) → .62) with white
+  // ink in both themes — no cream-on-cream surface remains.
   const detail = source("../src/pages/CampaignDetail.jsx");
-  assert.match(detail, /detailStyle\.surfaceDark/, "hero must render the dark-mode surface token");
-  assert.match(detail, /bg-gradient-to-br \$\{detailStyle\.surface\} \$\{detailStyle\.surfaceDark\}/);
-  // Explicit dark-mode ink on the hero title/subtitle (defence in depth:
-  // readable even without the global !important text remap).
-  assert.match(detail, /text-slate-950 dark:text-white/);
-  assert.match(detail, /text-slate-800 dark:text-slate-200/);
+  assert.match(detail, /ifund-sector ifund-campaign-hero/);
+  assert.match(detail, /ifund-campaign-hero-bg/);
+  assert.match(detail, /alt="" aria-hidden="true"/);
+  assert.match(detail, /text-white drop-shadow/);
+  assert.match(detail, /text-slate-100/);
+  const css = source("../src/styles/ifund-next-cosmic.css");
+  assert.match(css, /\.ifund-campaign-hero::before[\s\S]*?rgb\(4 7 17 \/ \.78\)/);
 });
 
 test("the template preview applies the same dark surface to its hero", () => {

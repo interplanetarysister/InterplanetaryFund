@@ -238,3 +238,78 @@ html.dark .ifund-dashboard-module {
 @media (prefers-reduced-motion: reduce) {
   .ifund-scroll-cue svg { animation: none; }
 }
+
+/* ── Cyberpunk-nature Phase 2: detailed campaign cards, sector
+   re-skins, orbit ring + progress vine, Mission Log / Transmissions /
+   Visual Log / Flight Plan. Decorative layers are pointer-events
+   none; sector accent arrives via --sector-accent / --sector-ink. ── */
+.ifund-sector { --sector-accent: var(--cn-cyan); --sector-ink: var(--cn-cyan-ink); }
+.ifund-sector[data-sector="care"] { --sector-accent: var(--cn-violet); --sector-ink: var(--cn-violet-ink); }
+.ifund-sector[data-sector="renewal"] { --sector-accent: var(--cn-emerald); --sector-ink: var(--cn-emerald-ink); }
+.ifund-sector[data-sector="innovation"] { --sector-accent: var(--cn-cyan); --sector-ink: var(--cn-cyan-ink); }
+.ifund-sector[data-sector="shelter"] { --sector-accent: var(--cn-eclipse-copper); --sector-ink: #9A3412; }
+.ifund-sector[data-sector="creative"] { --sector-accent: var(--cn-pink); --sector-ink: var(--cn-pink-ink); }
+html.dark .ifund-sector { --sector-ink: var(--sector-accent); }
+
+.ifund-mission-card { position: relative; isolation: isolate; border-color: color-mix(in srgb, var(--sector-accent) 45%, transparent) !important; }
+.ifund-mission-card::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .55;
+  background:
+    repeating-radial-gradient(circle at 92% 0%, transparent 0 34px, color-mix(in srgb, var(--sector-accent) 22%, transparent) 35px 36px, transparent 37px 70px),
+    radial-gradient(1.5px 1.5px at 14% 78%, color-mix(in srgb, var(--sector-accent) 85%, transparent), transparent),
+    radial-gradient(1.5px 1.5px at 72% 88%, color-mix(in srgb, var(--sector-accent) 70%, transparent), transparent),
+    linear-gradient(150deg, color-mix(in srgb, var(--sector-accent) 10%, transparent), transparent 55%);
+}
+.ifund-mission-card::after {
+  content: ""; position: absolute; inset: 6px; z-index: 1; pointer-events: none; opacity: .8;
+  background:
+    linear-gradient(var(--sector-accent), var(--sector-accent)) left top / 14px 2px,
+    linear-gradient(var(--sector-accent), var(--sector-accent)) left top / 2px 14px,
+    linear-gradient(var(--sector-accent), var(--sector-accent)) right bottom / 14px 2px,
+    linear-gradient(var(--sector-accent), var(--sector-accent)) right bottom / 2px 14px;
+  background-repeat: no-repeat;
+}
+.ifund-card-motif { position: relative; }
+.ifund-card-motif::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(180deg, transparent 55%, rgb(4 7 17 / .45)),
+    repeating-linear-gradient(115deg, transparent 0 26px, color-mix(in srgb, var(--sector-accent) 14%, transparent) 27px 28px);
+}
+.ifund-sector-chip { color: var(--sector-ink); border: 1px solid color-mix(in srgb, var(--sector-accent) 55%, transparent); background: color-mix(in srgb, var(--sector-accent) 12%, transparent); }
+.ifund-sector-filter[aria-pressed="true"] { background: var(--sector-ink); color: #fff; border-color: transparent; }
+html.dark .ifund-sector-filter[aria-pressed="true"] { background: var(--sector-accent); color: #040711; }
+
+/* Progress vine: same verified percentage as the orbit ring. */
+.ifund-vine { position: relative; height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--sector-accent) 18%, transparent); overflow: visible; }
+.ifund-vine-fill {
+  position: absolute; inset: 0 auto 0 0; border-radius: 999px;
+  background:
+    repeating-linear-gradient(55deg, rgb(255 255 255 / .35) 0 3px, transparent 3px 9px),
+    linear-gradient(90deg, var(--cn-emerald), var(--sector-accent));
+  transition: width .6s ease;
+}
+.ifund-vine-leaf { position: absolute; top: 50%; width: 14px; height: 14px; transform: translate(-50%, -50%) rotate(45deg); border-radius: 0 70% 0 70%; background: var(--cn-emerald); box-shadow: 0 0 8px color-mix(in srgb, var(--cn-emerald) 70%, transparent); }
+.ifund-orbit-ring { transform: rotate(-90deg); }
+.ifund-orbit-ring circle { fill: none; stroke-width: 7; }
+.ifund-orbit-ring .ring-track { stroke: color-mix(in srgb, var(--sector-accent) 22%, transparent); }
+.ifund-orbit-ring .ring-fill { stroke: var(--sector-accent); stroke-linecap: round; transition: stroke-dashoffset .6s ease; }
+
+/* Campaign hero nature backdrop + glass header. */
+.ifund-campaign-hero { position: relative; isolation: isolate; overflow: hidden; }
+.ifund-campaign-hero-bg { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
+.ifund-campaign-hero::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    repeating-radial-gradient(circle at 90% 10%, transparent 0 44px, color-mix(in srgb, var(--sector-accent) 26%, transparent) 45px 46px, transparent 47px 92px),
+    linear-gradient(160deg, rgb(4 7 17 / .78), rgb(8 12 25 / .62) 55%, color-mix(in srgb, var(--sector-accent) 34%, rgb(4 7 17 / .72)));
+}
+.ifund-glass-panel { background: color-mix(in srgb, var(--card, #fff) 88%, transparent); backdrop-filter: blur(10px); }
+.ifund-log summary, .ifund-log > summary { min-height: 44px; display: flex; align-items: center; gap: .5rem; cursor: pointer; }
+.ifund-bloom { border: 1px solid color-mix(in srgb, var(--sector-accent) 45%, transparent); }
+.ifund-bloom[data-reached="true"] { background: color-mix(in srgb, var(--sector-accent) 16%, transparent); }
+.ifund-bloom[data-reached="false"] { opacity: .62; }
+.ifund-sticky-fuel { box-shadow: 0 10px 30px rgb(4 7 17 / .35); }
+@media (prefers-reduced-motion: reduce) {
+  .ifund-vine-fill, .ifund-orbit-ring .ring-fill { transition: none; }
+}

@@ -94,7 +94,7 @@ export default function CampaignShareButton({ campaign, ownerView = false }) {
         className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-stone-200 px-4 py-3 font-semibold text-stone-800 hover:border-primary/40"
       >
         <Share2 aria-hidden="true" className="h-4 w-4" />
-        {open ? "Close sharing options" : ownerView ? "Connect and publish updates" : "Help share this campaign!"}
+        {open ? "Close sharing options" : ownerView ? "Connect and publish updates" : <span>Signal Boost<span className="block text-xs font-medium opacity-75">Help share this campaign!</span></span>}
       </button>
 
       {open && (

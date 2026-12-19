@@ -111,10 +111,10 @@ test("scanner self-check: synthetic duplicates and dangling refs are caught", ()
   assert.deepEqual(danglingOf([{ id: "a" }], [{ target: "a" }]), []);
 });
 
-test("literal id inventory pinned: 219 ids, only the audited non-co-rendering duplicates", () => {
+test("literal id inventory pinned: 220 ids, only the audited non-co-rendering duplicates", () => {
   const { ids } = scan();
-  assert.equal(ids.length, 219); // +ifund-command-search, missions-in-orbit Phase 1
-  assert.equal(new Set(ids.map(({ id }) => id)).size, 207); // +2 Phase 1 ids
+  assert.equal(ids.length, 220); // +ifund-command-search, missions-in-orbit Phase 1
+  assert.equal(new Set(ids.map(({ id }) => id)).size, 208); // +campaign-share Phase 2
   assert.deepEqual(duplicatesOf(ids), DUPLICATE_IDS);
   // saved-work: signed-out section vs signed-in details.
   const agents = src("pages/AgentsTeam.jsx");

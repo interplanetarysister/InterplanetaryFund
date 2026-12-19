@@ -385,7 +385,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
           value={question} onChange={event => setQuestion(event.target.value)} placeholder="Message NEXUS…"
           className="min-w-0 flex-1 resize-none rounded-xl border border-slate-500 bg-slate-950 p-3 text-sm text-white placeholder:text-slate-400"/>
         <button type="submit" aria-label="Send message to NEXUS" disabled={!availability.enabled || busy || liveState==="unavailable" || question.trim().length < 1}
-          className="ifund-agent-panel-send inline-flex min-h-11 min-w-11 items-center justify-center self-end rounded-xl bg-cyan-700 p-3 text-white disabled:opacity-40"><Send size={18}/></button>
+          className="ifund-agent-panel-send inline-flex min-h-11 min-w-11 items-center justify-center self-end rounded-xl bg-cyan-700 p-3 text-white disabled:opacity-40"><Send size={18} aria-hidden="true"/></button>
       </form>
       <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
         <Link to="/agents" className="ifund-agent-panel-tool inline-flex min-h-11 items-center gap-1 text-sm text-cyan-300">Meet the team <ExternalLink size={12}/></Link>

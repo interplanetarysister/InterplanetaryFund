@@ -22,9 +22,9 @@ export default function RecommendedCampaigns({ allCampaigns, campaigns }) {
   return (
     <section className="mb-8">
       <h2 className="flex items-center gap-2 font-display text-xl text-foreground mb-1">
-        <TrendingUp className="w-4 h-4 text-primary" /> Trending campaigns
+        <TrendingUp className="w-4 h-4 text-primary" /> Missions in Orbit — trending
       </h2>
-      <p className="text-xs text-muted-foreground mb-4">Gaining the most momentum right now.</p>
+      <p className="text-xs text-muted-foreground mb-4">Trending campaigns gaining the most momentum right now.</p>
       <div className="ifund-card-grid grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {recs.map((c) => <CampaignCard key={c.id} campaign={c} />)}
       </div>
