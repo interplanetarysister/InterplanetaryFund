@@ -65,7 +65,7 @@ test("feed and campaign links expose report, friendship, story and draft UI", ()
 
 test("decorative background is noninteractive and low-contrast", () => {
   const css = source("../src/styles-sacred-social.css");
-  assert.match(css, /pointer-events: none/);
-  assert.match(css, /opacity: \.3/);
+  assert.doesNotMatch(css, /\.ifund-sacred-social::before/);
+  assert.match(css, /isolation: isolate/);
   assert.match(css, /radial-gradient/);
 });

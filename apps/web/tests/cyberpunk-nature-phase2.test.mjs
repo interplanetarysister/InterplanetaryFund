@@ -111,7 +111,7 @@ test("home and discover wire Missions in Orbit sector filters to real campaigns"
 test("phase 2 styles: sector skins, motifs, vine, ring, reduced motion", () => {
   const css = read("src/styles/ifund-next-cosmic.css");
   for (const needle of ['data-sector="care"', 'data-sector="shelter"', 'data-sector="creative"',
-    ".ifund-mission-card::before", ".ifund-mission-card::after", ".ifund-vine-fill",
+    ".ifund-mission-card", ".ifund-card-motif", ".ifund-vine-fill",
     ".ifund-orbit-ring", ".ifund-campaign-hero", "prefers-reduced-motion: reduce"]) {
     assert.ok(css.includes(needle), needle);
   }

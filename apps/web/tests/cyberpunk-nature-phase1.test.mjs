@@ -27,7 +27,7 @@ test("A1/A2 tokens: reconciled palette, warmth, copper, SG+Inter, tabular", () =
 });
 
 test("A3-A5 glass, 44px, reduced motion, motif layer", () => {
-  assert.match(cosmic, /\.ifund-motif::before/);
+  assert.doesNotMatch(cosmic, /\.ifund-motif::before/);
   assert.match(cosmic, /prefers-reduced-motion: reduce/);
   assert.match(layout, /min-h-11/);
   assert.match(navStage, /\.ifund-desktop-sidebar \{ width: 250px; \}/);
@@ -83,13 +83,13 @@ test("G titles renamed, routes same", () => {
 test("C landing: eclipse, centered prompt, no recommended prompt options, no deck label, real flow, truthful stats", () => {
   assert.match(home, /ifund-eclipse-deck/);
   assert.match(home, /ifund-eclipse/);
-  assert.match(cosmic, /\.ifund-eclipse::before/);
+  assert.match(cosmic, /\.ifund-eclipse \{[^}]*var\(--ifund-cosmic-photo/);
   assert.doesNotMatch(home, /Eclipse Deck|Flight Deck/);
   assert.doesNotMatch(home, /examples=\{/);
   assert.match(home, /navigate\("\/create\?manual=1", \{ state: \{ prompt, source: "home-what-if" \} \}\)/);
   assert.match(home, /active missions in orbit right now/);
   assert.match(home, /homeCampaigns\.length > 0/);
-  assert.match(home, /Eclipse artwork generated in-browser with CSS/);
+  assert.match(home, /CosmicPhotoCredit photoKey="eclipse"/);
   assert.match(home, /Missions in Orbit/);
   assert.match(home, /Star Map — explore campaigns/);
   assert.match(home, /\/walkthrough/);

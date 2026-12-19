@@ -1219,29 +1219,15 @@ html:not(.dark) .ifund-light-ink :where([class~="border-slate-600"]) {
    15.9:1, muted #A9B8CE 8.6:1, link cyan #72E8F3 11.4:1 — all AA. */
 html:not(.dark) body .ifund-night-card,
 html:not(.dark) body .ifund-night-card[class~="bg-card"],
-html:not(.dark) body .ifund-night-card[class~="bg-white"] {
-  background-color: #0B1230;
-  background-image:
-    radial-gradient(120% 100% at 0% 0%, hsl(189 94% 60% / .18), transparent 58%),
-    radial-gradient(90% 120% at 100% 0%, hsl(262 83% 62% / .25), transparent 58%),
-    radial-gradient(60% 60% at 85% 90%, hsl(319 69% 60% / .12), transparent 60%),
-    radial-gradient(circle 1px, rgba(255, 255, 255, 0.28) 1px, transparent 1.6px),
-    linear-gradient(160deg, #0B1230, #131C30);
-  background-size: auto, auto, auto, 120px 96px, auto;
-  border: 1px solid hsl(189 94% 60% / .25);
-  box-shadow: inset 0 1px 0 hsl(189 94% 80% / .18), 0 18px 45px hsl(229 60% 10% / .35);
-  color: #F7F3EC;
-}
+html:not(.dark) body .ifund-night-card[class~="bg-white"],
 html.dark body .ifund-night-card,
 html.dark body .ifund-night-card[class~="bg-card"] {
   background-color: #0B1230;
-  background-image:
-    radial-gradient(120% 100% at 0% 0%, hsl(189 94% 60% / .16), transparent 58%),
-    radial-gradient(90% 120% at 100% 0%, hsl(262 83% 62% / .22), transparent 58%),
-    radial-gradient(circle 1px, rgba(255, 255, 255, 0.22) 1px, transparent 1.6px),
-    linear-gradient(160deg, #0B1230, #131C30);
-  background-size: auto, auto, 120px 96px, auto;
-  box-shadow: inset 0 1px 0 hsl(189 94% 80% / .14), 0 18px 45px hsl(229 60% 2% / .45);
+  background-image: linear-gradient(160deg, rgb(11 18 48 / .89), rgb(19 28 48 / .96)), var(--ifund-cosmic-photo, none);
+  background-size: auto, cover;
+  background-position: center;
+  border: 1px solid hsl(189 94% 60% / .25);
+  box-shadow: 0 8px 24px rgb(4 9 24 / .22);
   color: #F7F3EC;
 }
 html body .ifund-night-card .ifund-card-title { color: #F7F3EC; }

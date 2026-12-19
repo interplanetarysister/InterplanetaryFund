@@ -157,25 +157,6 @@ html.dark .ifund-dashboard-module {
    decorative, pointer-events none, reduced-motion safe. ── */
 .ifund-tabular { font-variant-numeric: tabular-nums; }
 .ifund-shell, .ifund-public { font-variant-numeric: tabular-nums; }
-.ifund-motif { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.ifund-motif::before {
-  content: ""; position: absolute; inset: 0; opacity: .5;
-  background:
-    repeating-radial-gradient(circle at 88% 8%, transparent 0 54px, rgb(103 232 249 / .10) 55px 56px, transparent 57px 112px),
-    repeating-radial-gradient(circle at 6% 92%, transparent 0 44px, rgb(69 217 168 / .09) 45px 46px, transparent 47px 96px),
-    linear-gradient(115deg, transparent 42%, rgb(164 139 255 / .07) 50%, transparent 58%);
-}
-.ifund-motif::after {
-  content: ""; position: absolute; inset: 0; opacity: .35;
-  background-image:
-    radial-gradient(2px 2px at 12% 22%, rgb(103 232 249 / .8), transparent),
-    radial-gradient(2px 2px at 78% 64%, rgb(69 217 168 / .8), transparent),
-    radial-gradient(2px 2px at 46% 84%, rgb(231 122 196 / .7), transparent),
-    linear-gradient(rgb(103 232 249 / .12) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(103 232 249 / .12) 1px, transparent 1px);
-  background-size: auto, auto, auto, 72px 72px, 72px 72px;
-  mask-image: linear-gradient(to bottom, transparent, black 30%, transparent 92%);
-}
 .ifund-command-bar { min-height: 68px; height: 68px; border-bottom: 1px solid var(--cn-hairline); }
 .ifund-command-search {
   align-items: center; gap: .5rem; min-height: 44px; padding: 0 .75rem;
@@ -197,39 +178,21 @@ html.dark .ifund-dashboard-module {
   backdrop-filter: blur(10px);
 }
 .ifund-rail .ifund-your-orbit { padding: .5rem; margin-inline: .5rem; }
-.ifund-nav-sub { font-size: .68rem; font-weight: 500; opacity: .78; white-space: nowrap; }
+.ifund-nav-sub { font-size: .68rem; font-weight: 500; opacity: .78; white-space: normal; overflow-wrap: anywhere; }
 .ifund-rail .ifund-nav-sub { display: none; }
 
-/* Eclipse Deck: CSS-generated lunar eclipse artwork (blood moon +
-   corona), disclosed in the landing credit line. No image asset, no
-   CLS, scales with viewport, works offline. */
-.ifund-eclipse-deck { position: relative; isolation: isolate; }
+/* A real total solar eclipse, composed only behind the landing hero. */
+.ifund-eclipse-deck { position: relative; isolation: isolate; color: hsl(var(--foreground)); }
+.ifund-home-header { background: #080c18; color: #f7f3ec; }
+.ifund-home-hero {
+  position: relative; isolation: isolate; background: #080c18; color: #f7f3ec;
+}
 .ifund-eclipse {
   position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: -1;
-  background:
-    radial-gradient(60rem 34rem at 50% -10%, rgb(224 101 58 / .16), transparent 65%),
-    radial-gradient(50rem 30rem at 85% 90%, rgb(103 232 249 / .10), transparent 70%),
-    linear-gradient(180deg, #040711, #080C19 55%, #0B1226);
+  background: linear-gradient(180deg, rgb(4 7 17 / .42), rgb(4 7 17 / .45) 30%, rgb(8 12 24 / .95) 90%), var(--ifund-cosmic-photo, none) center 32% / cover no-repeat, #080c18;
 }
-.ifund-eclipse::before {
-  content: ""; position: absolute; left: 50%; top: clamp(2rem, 8vh, 6rem);
-  width: min(78vmin, 640px); aspect-ratio: 1; transform: translateX(-50%);
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 50% 50%, #1A0B12 0 46%, #4A1408 58%, #8A2A10 68%, var(--cn-eclipse-copper) 76%, rgb(251 191 36 / .85) 82%, rgb(224 101 58 / .35) 90%, transparent 100%);
-  background-size: 100% 100%;
-  box-shadow: 0 0 90px 30px rgb(224 101 58 / .35), 0 0 220px 90px rgb(224 101 58 / .16), inset 0 0 60px rgb(0 0 0 / .65);
-  opacity: .92;
-}
-.ifund-eclipse::after {
-  content: ""; position: absolute; inset: 0;
-  background:
-    repeating-radial-gradient(circle at 50% clamp(10rem, 34vh, 22rem), transparent 0 120px, rgb(103 232 249 / .07) 121px 122px, transparent 123px 240px),
-    radial-gradient(1.5px 1.5px at 14% 18%, #fff, transparent),
-    radial-gradient(1.5px 1.5px at 82% 26%, #fff, transparent),
-    radial-gradient(1.5px 1.5px at 66% 72%, rgb(103 232 249 / .9), transparent),
-    radial-gradient(1.5px 1.5px at 28% 80%, rgb(69 217 168 / .9), transparent);
-}
+.ifund-home-hero h1 { text-shadow: 0 2px 24px #040711, 0 1px 3px #040711; }
+.ifund-home-hero .brand-gradient-text { color: #b6f1ff; -webkit-text-fill-color: #b6f1ff; background: none; }
 .ifund-scroll-cue { display: inline-flex; min-height: 44px; align-items: center; gap: .4rem; }
 @media (prefers-reduced-motion: no-preference) {
   .ifund-scroll-cue svg { animation: ifund-cue-bob 2.2s ease-in-out infinite; }
@@ -252,30 +215,12 @@ html.dark .ifund-dashboard-module {
 html.dark .ifund-sector { --sector-ink: var(--sector-accent); }
 
 .ifund-mission-card { position: relative; isolation: isolate; border-color: color-mix(in srgb, var(--sector-accent) 45%, transparent) !important; }
-.ifund-mission-card::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .55;
-  background:
-    repeating-radial-gradient(circle at 92% 0%, transparent 0 34px, color-mix(in srgb, var(--sector-accent) 22%, transparent) 35px 36px, transparent 37px 70px),
-    radial-gradient(1.5px 1.5px at 14% 78%, color-mix(in srgb, var(--sector-accent) 85%, transparent), transparent),
-    radial-gradient(1.5px 1.5px at 72% 88%, color-mix(in srgb, var(--sector-accent) 70%, transparent), transparent),
-    linear-gradient(150deg, color-mix(in srgb, var(--sector-accent) 10%, transparent), transparent 55%);
-}
-.ifund-mission-card::after {
-  content: ""; position: absolute; inset: 6px; z-index: 1; pointer-events: none; opacity: .8;
-  background:
-    linear-gradient(var(--sector-accent), var(--sector-accent)) left top / 14px 2px,
-    linear-gradient(var(--sector-accent), var(--sector-accent)) left top / 2px 14px,
-    linear-gradient(var(--sector-accent), var(--sector-accent)) right bottom / 14px 2px,
-    linear-gradient(var(--sector-accent), var(--sector-accent)) right bottom / 2px 14px;
-  background-repeat: no-repeat;
-}
 .ifund-card-motif { position: relative; }
 .ifund-card-motif::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  background:
-    linear-gradient(180deg, transparent 55%, rgb(4 7 17 / .45)),
-    repeating-linear-gradient(115deg, transparent 0 26px, color-mix(in srgb, var(--sector-accent) 14%, transparent) 27px 28px);
+  background: linear-gradient(180deg, transparent 70%, rgb(4 7 17 / .25));
 }
+.ifund-night-card .ifund-sector-chip { color: #f7f3ec; }
 .ifund-sector-chip { color: var(--sector-ink); border: 1px solid color-mix(in srgb, var(--sector-accent) 55%, transparent); background: color-mix(in srgb, var(--sector-accent) 12%, transparent); }
 .ifund-sector-filter[aria-pressed="true"] { background: var(--sector-ink); color: #fff; border-color: transparent; }
 html.dark .ifund-sector-filter[aria-pressed="true"] { background: var(--sector-accent); color: #040711; }

@@ -35,34 +35,19 @@ test('Legal pages carry ifund-legal and their own document title', () => {
   assert.match(healthPrivacy, /ifund-public ifund-legal/, 'Health Privacy joins the shared legal-page treatment');
 });
 
-test('Legal override drops the full-size symmetry mandala from the page background', () => {
-  const legalBlock = css.match(/\.ifund-public\.ifund-legal \{[^}]*\}/);
-  assert.ok(legalBlock, 'an ifund-legal override rule exists');
-  assert.doesNotMatch(legalBlock[0], /cosmic-symmetry\.svg/, 'the legal base background has no symmetry SVG under the text');
-  assert.match(legalBlock[0], /radial-gradient/, 'the soft radial washes are kept');
-  assert.match(legalBlock[0], /animation: none/, 'the drifting geometry animation is off on legal pages');
-  assert.match(legalBlock[0], /background-size: auto, auto/, 'no oversized geometry layer remains');
+test('Legal, financial, and permission views do not load decorative photos', async () => {
+  const { photoForPath } = await import("../src/lib/cosmicPhotos.mjs");
+  for (const route of ["/terms", "/privacy", "/health-privacy", "/finances", "/ledger", "/permissions", "/embed/campaign/123"]) assert.equal(photoForPath(route), null);
+  assert.match(css, /data-cosmic-photo="none"/);
 });
-
-test('Geometry survives only as side rails, wide viewports only, never under text', () => {
-  const railBlock = css.match(/@media \(min-width: 1100px\) \{[^}]*\.ifund-public\.ifund-legal \{[^}]*\}[^}]*\}/);
-  assert.ok(railBlock, 'a min-width:1100px rail rule exists');
-  assert.match(railBlock[0], /cosmic-symmetry\.svg/, 'rails use the symmetry artwork');
-  assert.match(railBlock[0], /background-size: 96px auto, 96px auto/, 'rails are narrow 96px strips');
-  assert.match(railBlock[0], /background-position: left top, right top/, 'rails are pinned to the viewport edges');
-  assert.match(railBlock[0], /background-repeat: repeat-y, repeat-y/, 'rails tile vertically down the edges');
-  assert.doesNotMatch(css, /@media \(min-width: (320|390|768|1024)px\) \{\s*\.ifund-global-companion-shell[^{]*\.ifund-public\.ifund-legal/, 'no rail rule fires where the text column spans the viewport');
+test('Non-legal public pages use local photography without drifting geometry', async () => {
+  const { photoForPath } = await import("../src/lib/cosmicPhotos.mjs");
+  assert.equal(photoForPath("/our-story"), "nebula");
+  assert.equal(photoForPath("/"), "eclipse");
+  assert.doesNotMatch(css, /cosmic-symmetry|ifund-symmetric-drift/);
 });
-
-test('Non-legal public pages keep the full cosmic geometry', () => {
-  const publicBlock = css.match(/\.ifund-public:not\(\.ifund-auth\) \{[^}]*\}/);
-  assert.ok(publicBlock, 'the shared public-page geometry rule still exists');
-  assert.match(publicBlock[0], /cosmic-symmetry\.svg/, 'other public pages keep the mandala');
-  assert.match(publicBlock[0], /ifund-symmetric-drift/, 'other public pages keep the drift animation');
-});
-
-test('Legal geometry is off in print', () => {
-  assert.match(css, /@media print \{[^}]*\.ifund-public\.ifund-legal \{background-image:none/, 'print hides the legal geometry');
+test('Photos are off in print and high contrast', () => {
+  assert.match(css, /prefers-contrast: more\), print[\s\S]*?background-image: none !important/);
 });
 
 test('useDocumentTitle gives standalone pages their own distinct title', () => {

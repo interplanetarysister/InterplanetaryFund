@@ -103,14 +103,14 @@ test("scanner self-check: synthetic focusable aria-hidden is caught", () => {
   assert.equal(focusableHidden('<button aria-label="Close">x</button>').length, 0);
 });
 
-test("aria-hidden inventory pinned: 327 literal true, none dynamic, none focusable", () => {
+test("aria-hidden inventory pinned: 326 literal true, none dynamic, none focusable", () => {
   const texts = scan();
-  assert.equal(texts.size, 258); // +AgentToolPermissions.jsx
+  assert.equal(texts.size, 259); // +AgentToolPermissions.jsx
   // Traced scan on main (4cc21307) was 318 — the earlier 383 pin
   // overstated the literal count and failed on main. Phase 2 adds 7
   // decorative aria-hidden (vine leaves, orbit ring, hero backdrop,
   // milestone bloom glyph, sticky Heart, NEXUS Send repair).
-  assert.equal(count(texts, 'aria-hidden="true"'), 327);
+  assert.equal(count(texts, 'aria-hidden="true"'), 326);
   assert.equal(count(texts, "aria-hidden={"), 0);
   assert.equal(count(texts, 'aria-hidden="false"'), 0);
   for (const [file, text] of texts) {

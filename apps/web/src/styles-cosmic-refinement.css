@@ -1,114 +1,23 @@
-/* IFund design system / geometry replacement: balanced, fluorescent, and accessible.
- * Scoped below the global companion. The dashboard retains its Earth treatment. */
-.ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-shell [data-page-scroll] {
-  background-image:
-    radial-gradient(ellipse 45rem 37rem at 5% 10%, rgb(52 208 231 / .10), transparent 72%),
-    radial-gradient(ellipse 44rem 36rem at 95% 88%, rgb(144 85 238 / .10), transparent 74%),
-    url("/cosmic-symmetry.svg") !important;
-  background-size: auto, auto, clamp(350px,54vw,640px) clamp(350px,54vw,640px) !important;
-  background-position: center, center, right -160px top -120px;
-  animation: ifund-symmetric-drift 22s ease-in-out infinite alternate;
+/* Shared photo surface: readable composition, one owner across route shells.
+ * The dashboard's existing Earth artwork and hosted embeds are preserved. */
+.ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-shell [data-page-scroll],
+.ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-public:not(.ifund-eclipse-deck):not(.ifund-auth),
+.ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-global-companion-main {
+  background-color: hsl(var(--background));
+  background-image: linear-gradient(180deg, hsl(var(--background) / .83), hsl(var(--background) / .96) 40rem, hsl(var(--background))), var(--ifund-cosmic-photo, none) !important;
+  background-size: auto, 100% auto !important;
+  background-position: center, center top !important;
   background-repeat: no-repeat !important;
 }
-.ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-public:not(.ifund-auth) {
-  background-image:
-    radial-gradient(ellipse 40rem 35rem at 5% 12%, rgb(63 205 230 / .09), transparent 74%),
-    radial-gradient(ellipse 40rem 35rem at 95% 89%, rgb(124 84 226 / .10), transparent 74%),
-    url("/cosmic-symmetry.svg") !important;
-  background-size: auto,auto, min(72vw,700px) min(72vw,700px) !important;
-  background-position: center,center,right -140px top -110px;
-  animation: ifund-symmetric-drift 22s ease-in-out infinite alternate;
-  background-repeat: no-repeat !important;
+html.dark .ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-shell [data-page-scroll],
+html.dark .ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-public:not(.ifund-eclipse-deck):not(.ifund-auth),
+html.dark .ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-global-companion-main {
+  background-image: linear-gradient(180deg, hsl(var(--background) / .71), hsl(var(--background) / .94) 38rem, hsl(var(--background))), var(--ifund-cosmic-photo, none) !important;
 }
-/* Sprint 3 (2026-11-25): legal pages keep the geometry OFF the body-text
-   column. The full-size cosmic-symmetry mandala (up to 700px, positioned
-   right -140px top -110px) crossed the centered max-w-3xl text column on
-   Terms/Privacy. Legal pages keep only the soft radial washes; the line
-   geometry survives as two narrow vertical strips pinned to the viewport
-   edges — a side rail, never under text — and only where the viewport is
-   wide enough for real side space (the 768px column leaves 166px per side
-   at 1100px, so a 96px rail fits with room to spare). */
-.ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-public.ifund-legal {
-  background-image:
-    radial-gradient(ellipse 40rem 35rem at 5% 12%, rgb(63 205 230 / .09), transparent 74%),
-    radial-gradient(ellipse 40rem 35rem at 95% 89%, rgb(124 84 226 / .10), transparent 74%) !important;
-  background-size: auto, auto !important;
-  background-position: center, center !important;
-  animation: none !important;
+.ifund-global-companion-shell .ifund-public.ifund-auth {
+  background: linear-gradient(180deg, rgb(8 13 34 / .60), rgb(8 13 34 / .96) 38rem), var(--ifund-cosmic-photo, none) center top / cover no-repeat, #080d22 !important;
 }
-@media (min-width: 1100px) {
-  .ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-public.ifund-legal {
-    background-image:
-      url("/cosmic-symmetry.svg"),
-      url("/cosmic-symmetry.svg"),
-      radial-gradient(ellipse 40rem 35rem at 5% 12%, rgb(63 205 230 / .09), transparent 74%),
-      radial-gradient(ellipse 40rem 35rem at 95% 89%, rgb(124 84 226 / .10), transparent 74%) !important;
-    background-size: 96px auto, 96px auto, auto, auto !important;
-    background-position: left top, right top, center, center !important;
-    background-repeat: repeat-y, repeat-y, no-repeat, no-repeat !important;
-  }
-}
-/* Light theme: the same geometry with light versioned coloring. The dark
-   mandala's bright-on-dark strokes wash out on the near-white light
-   background, so light mode uses cosmic-symmetry-light.svg (identical
-   mandala geometry, deep indigo/violet/teal strokes) with slightly
-   stronger radial washes. Dark mode is untouched: these rules only match
-   html:not(.dark), and the dark rules above keep applying there. These
-   rules sit after the dark ones so first-match tests keep reading the
-   dark rules; they still win in light mode by higher specificity. */
-html:not(.dark) .ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-shell [data-page-scroll] {
-  background-image:
-    radial-gradient(ellipse 45rem 37rem at 5% 10%, rgb(52 208 231 / .10), transparent 72%),
-    radial-gradient(ellipse 44rem 36rem at 95% 88%, rgb(144 85 238 / .14), transparent 74%),
-    url("/cosmic-symmetry-light.svg") !important;
-}
-html:not(.dark) .ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-public:not(.ifund-auth) {
-  background-image:
-    radial-gradient(ellipse 40rem 35rem at 5% 12%, rgb(63 205 230 / .10), transparent 74%),
-    radial-gradient(ellipse 40rem 35rem at 95% 89%, rgb(124 84 226 / .14), transparent 74%),
-    url("/cosmic-symmetry-light.svg") !important;
-}
-html:not(.dark) .ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-public.ifund-legal {
-  background-image:
-    radial-gradient(ellipse 40rem 35rem at 5% 12%, rgb(63 205 230 / .10), transparent 74%),
-    radial-gradient(ellipse 40rem 35rem at 95% 89%, rgb(124 84 226 / .14), transparent 74%) !important;
-}
-@media (min-width: 1100px) {
-  html:not(.dark) .ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-public.ifund-legal {
-    background-image:
-      url("/cosmic-symmetry-light.svg"),
-      url("/cosmic-symmetry-light.svg"),
-      radial-gradient(ellipse 40rem 35rem at 5% 12%, rgb(63 205 230 / .10), transparent 74%),
-      radial-gradient(ellipse 40rem 35rem at 95% 89%, rgb(124 84 226 / .14), transparent 74%) !important;
-  }
-}
-.ifund-global-companion-shell .ifund-sacred-social::before {
-  opacity: .30;
-  background:
-    radial-gradient(ellipse at 13% 22%,rgb(55 203 230 / .19),transparent 51%),
-    url("/cosmic-symmetry.svg") center top / min(70vw,660px) no-repeat !important;
-  animation: ifund-lines-glimmer 17s ease-in-out infinite alternate;
-}
-/* Light theme: the dark mandala's bright-on-dark strokes wash out on the
-   light social feed, so light mode uses cosmic-symmetry-light.svg (same
-   geometry, deep indigo/violet/teal strokes) with slightly stronger washes.
-   Auth pages keep the dark mandala: .ifund-auth is a dark island in both
-   themes (dark gradient background, dark auth card), so its bright strokes
-   stay correct there. */
-html:not(.dark) .ifund-global-companion-shell .ifund-sacred-social::before {
-  background:
-    radial-gradient(ellipse at 13% 22%,rgb(52 208 231 / .12),transparent 51%),
-    radial-gradient(ellipse at 85% 80%,rgb(124 84 226 / .12),transparent 55%),
-    url("/cosmic-symmetry-light.svg") center top / min(70vw,660px) no-repeat !important;
-}
-@keyframes ifund-symmetric-drift {
-  0% {background-position:center,center,right -160px top -120px;}
-  100% {background-position:center,center,right -145px top -107px;}
-}
-@keyframes ifund-lines-glimmer {
-  from { opacity:.16; filter:saturate(.85) brightness(.9); }
-  to { opacity:.36; filter:saturate(1.18) brightness(1.22); }
-}
+html body .ifund-global-companion-shell[data-cosmic-photo="none"] :is(.ifund-public, .ifund-shell [data-page-scroll], .ifund-global-companion-main) { background-image: none !important; }
 .ifund-eclipse-moment {
   position:relative;
   isolation:isolate;
@@ -123,7 +32,7 @@ html:not(.dark) .ifund-global-companion-shell .ifund-sacred-social::before {
   z-index:-1;
   pointer-events:none;
   border-radius:inherit;
-  background:url("/cosmic-eclipse.svg") top center / cover no-repeat, #080d22;
+  background: linear-gradient(180deg, rgb(8 13 34 / .60), rgb(8 13 34 / .89)), var(--ifund-cosmic-photo, none) center / cover no-repeat, #080d22;
   box-shadow:inset 0 0 0 1px rgb(130 190 240 / .22),0 15px 52px rgb(4 8 26 / .27);
 }
 .ifund-eclipse-moment > header,
@@ -162,25 +71,15 @@ html:not(.dark) .ifund-global-companion-shell .ifund-sacred-social::before {
  outline:2px solid #67e8f9;
  outline-offset:3px;
 }
-@media (max-width:767px){
- .ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-shell [data-page-scroll] {
-  background-size:auto,auto,410px 410px !important;
-  background-position:center,center,right -180px top -60px !important;
- }
- .ifund-eclipse-moment::before {
-  background:url("/cosmic-eclipse.svg") center top / cover no-repeat, #080d22;
- }
-}
 @media (prefers-reduced-motion:reduce){
- .ifund-sacred-social::before { animation:none !important; }
  .ifund-global-companion-shell .ifund-shell [data-page-scroll],.ifund-global-companion-shell .ifund-public {animation:none !important;}
  .ifund-global-companion-shell button,
  .ifund-global-companion-shell [role="button"],
  .ifund-global-companion-shell a { transition:none !important; }
 }
-@media print {
- .ifund-global-companion-shell .ifund-shell [data-page-scroll],
- .ifund-global-companion-shell .ifund-public:not(.ifund-auth),
- .ifund-global-companion-shell .ifund-public.ifund-legal {background-image:none !important;}
- .ifund-eclipse-moment::before,.ifund-sacred-social::before {display:none;}
+@media (prefers-contrast: more), print {
+  html body .ifund-global-companion-shell:not(.ifund-preserve-earth) :is(.ifund-shell [data-page-scroll], .ifund-public, .ifund-global-companion-main),
+  html body .ifund-global-companion-shell :is(.ifund-sidebar, .ifund-night-card),
+  html.dark body .ifund-global-companion-shell :is(.ifund-sidebar, .ifund-night-card) { background-image: none !important; }
+  .ifund-eclipse, .ifund-eclipse-moment::before { display: none; }
 }

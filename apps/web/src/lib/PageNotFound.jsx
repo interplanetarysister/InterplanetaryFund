@@ -12,8 +12,8 @@ export default function PageNotFound() {
   // returns a real HTTP 404 + X-Robots-Tag for unknown paths).
   usePageMeta({ title: "Page not found", description: "This page isn't available on Interplanetary Fund.", robots: "noindex" });
   return (
-    <main id="main-content" tabIndex={-1} className="ifund-public ifund-auth min-h-dvh flex items-center justify-center px-5 py-12 text-white">
-      <CosmicEventBackground event="starfield" />
+    <main id="main-content" tabIndex={-1} className="ifund-public ifund-auth min-h-dvh flex flex-col items-center justify-center px-5 py-12 text-white">
+      <CosmicEventBackground event="starfield" showCredit />
       <div className="w-full max-w-xl">
         <Link to="/" className="inline-flex min-h-11 items-center rounded-xl py-2" aria-label="Return to Interplanetary Fund">
           <BrandLogo size="sm" nameClassName="text-slate-100" />
