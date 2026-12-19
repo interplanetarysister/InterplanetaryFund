@@ -70,12 +70,12 @@ test("event item normalizer validates ticket and auction item fields in integer 
 });
 
 
-test("fundraising events are reachable from the Discover bottom tab (Slice 3 bottom bar)", () => {
+test("fundraising events are reachable from the Sectors bottom dock (Phase 1)", () => {
   // Owner plan bottom bar: Discover, Create, My Campaigns, AI Team,
   // Profile. Events stays a primary sidebar item and its pages light
   // the Discover tab; the /events route itself is unchanged.
-  assert.deepEqual([...AUTH_TABS], ["/discover", "/create", "/campaigns", "/agents", "/profile"]);
-  assert.deepEqual([...PUBLIC_TABS], ["/discover", "/create", "/agents", "/help", "/login"]);
+  assert.deepEqual([...AUTH_TABS], ["/dashboard", "/discover", "/create", "/agents", "/profile"]);
+  assert.deepEqual([...PUBLIC_TABS], ["/", "/discover", "/create", "/agents", "/login"]);
   assert.equal(owningNavigationTab("/events", true), "/discover");
   assert.equal(owningNavigationTab("/events/123", false), "/discover");
 });

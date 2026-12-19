@@ -194,7 +194,7 @@ test("scanner self-check: synthetic icon-only defects are caught, named ones pas
 
 test("every icon-only control has an accessible name (26 traced, 23 aria-named, 3 component-named)", () => {
   const controls = scanControls();
-  assert.equal(controls.length, 1306); // +9 text-named controls in MediaKit
+  assert.equal(controls.length, 1313); // +7 Phase 1 command-bar/orbit controls, all aria/text named
   const iconOnly = controls.filter(isIconOnly);
   assert.equal(iconOnly.length, 26); // +MediaKit copy button (aria-labelled)
   // Named through component content instead of an aria attribute:

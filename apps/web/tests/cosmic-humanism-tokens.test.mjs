@@ -117,13 +117,13 @@ test('light card token stays paper: night cards are opt-in, never a token flip',
   assert.ok(contrast('6D28D9', 'FFFFFF') >= AA, 'light gradient end #6D28D9 on white');
 });
 
-test('revised typography tokens: Orbital Display accent, Space Grotesk headings/display, Inter body/UI/financial, Fraunces storytelling', () => {
+test('revised typography tokens: Space Grotesk headings/display/hero, Inter body/UI/financial, Fraunces storytelling (Phase 1: SG+Inter only in wrapper/landing)', () => {
   // Rebase 2026-11-25: Space Grotesk is delivered as the committed TTF
   // (#378), so stacks use the family name 'Space Grotesk' (no @fontsource
   // 'Space Grotesk Variable'). --font-display stays Space Grotesk per #378;
   // Fraunces is tokenized as --font-story for storytelling surfaces only.
-  assert.match(indexCss, /--font-hero: 'Orbital Display', 'Space Grotesk', 'Inter'/);
-  assert.match(indexCss, /--font-promo: 'Orbital Display', 'Space Grotesk', 'Inter'/);
+  assert.match(indexCss, /--font-hero: 'Space Grotesk', 'Inter'/);
+  assert.match(indexCss, /--font-promo: 'Space Grotesk', 'Inter'/);
   assert.match(indexCss, /--font-heading: 'Space Grotesk', 'Inter'/);
   assert.match(indexCss, /--font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;/);
   assert.match(indexCss, /--font-ui: 'Inter', ui-sans-serif, system-ui, sans-serif;/);

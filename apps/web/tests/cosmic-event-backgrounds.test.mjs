@@ -51,7 +51,7 @@ const FORTY_PAGES = {
 
 // Public pages mount the background themselves (they render outside Layout).
 const PUBLIC_PAGES = {
-  "src/pages/Home.jsx": "supernova",
+  // Home.jsx: Eclipse Deck CSS eclipse replaces supernova (Phase 1).
   "src/pages/OurStory.jsx": "nebula",
   "src/pages/About.jsx": "galaxy",
   "src/pages/FundraisingPartners.jsx": "planetary-alignment",

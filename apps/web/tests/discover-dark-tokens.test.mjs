@@ -54,5 +54,5 @@ test('App sets a distinct document.title per route', () => {
   assert.match(app, /document\.title = documentTitleFor\(pathname, search\)/, 'central title effect exists');
   assert.match(app, /useLayoutEffect/, 'title is set in a layout effect before page meta effects');
   assert.match(layout, /"Interplanetary Fund — What If\?"/, 'homepage keeps the shared brand title');
-  assert.match(layout, /"\/discover": "Discover"/, 'Discover title comes from the PAGE_TITLES map');
+  assert.match(layout, /"\/discover": "Star Map"/, 'Star Map title comes from the PAGE_TITLES map');
 });

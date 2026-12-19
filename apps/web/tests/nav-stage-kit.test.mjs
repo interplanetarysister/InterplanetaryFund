@@ -40,7 +40,7 @@ test("signed-in sidebar: 14 primary, rest behind More/Administration", () => {
   assert.equal(PRIMARY_NAV.length, 14);
   assert.ok(MORE_NAV.length >= 10);
   assert.equal(ADMIN_NAV.length, 11);
-  assert.match(layout, /renderCollapsible\(instance, "more", "More", moreNavItems/);
+  assert.match(layout, /NAV_SECTIONS\.map/); assert.match(layout, /PUBLIC_NAV_SECTIONS\.map/);
   assert.match(layout, /renderCollapsible\(instance, "administration", "Administration", visibleAdminItems/);
   assert.match(layout, /aria-expanded=\{expanded\}/);
   // A section containing the current page renders open; rail shows all.
@@ -72,39 +72,43 @@ test("every nav destination is a final non-redirect route, no duplicates", () =>
 test("plain-language labels; jargon labels retired from nav", () => {
   const labels = [...PRIMARY_NAV, ...MORE_NAV, ...ADMIN_NAV, ...PUBLIC_PRIMARY_NAV, ...PUBLIC_MORE_NAV]
     .map((i) => i.label);
-  for (const jargon of ["What If? Engine", "Start a Mission", "Mission Control", "Command Center",
+  for (const jargon of ["What If? Engine", "Start a Mission", "Command Center",
     "ECHO Outreach", "IFund Newscaster", "Public Discussions", "Ops Center", "Help Center Editor",
     "Admin Integrations", "Fundraising Events"]) {
     assert.ok(!labels.includes(jargon), `${jargon} should be retired`);
   }
-  for (const plain of ["Dashboard", "Discover", "New Campaign", "My Campaigns", "AI Team",
-    "Messaging", "Community", "Events", "Mail", "My Profile", "Help Center",
-    "Analytics", "Outreach", "News", "Supporters"]) {
+  for (const plain of ["Mission Control", "Star Map", "Launch Campaign", "Active Missions", "NEXUS Crew",
+    "Transmissions", "Community", "Events", "Mail", "Ship Settings", "Help Center",
+    "Analytics", "Outreach", "News", "Supporters", "Warp Plans", "Press Dock", "Near Orbit", "Eclipse Deck"]) {
     assert.ok(labels.includes(plain), `${plain} missing`);
   }
+  // Every renamed item carries a plain-English sublabel.
+  const subs = [...PRIMARY_NAV, ...MORE_NAV, ...PUBLIC_PRIMARY_NAV, ...PUBLIC_MORE_NAV]
+    .filter((i) => ["Mission Control","Star Map","Launch Campaign","Active Missions","NEXUS Crew","Transmissions","Ship Settings","Warp Plans","Press Dock","Near Orbit","Eclipse Deck"].includes(i.label));
+  for (const item of subs) assert.ok(item.sub && item.sub.length > 2, `${item.label} needs plain sublabel`);
 });
 
-test("bottom bar is Discover, Create, My Campaigns, AI Team, Profile", () => {
+test("bottom dock is Deck, Sectors, Launch, NEXUS, Control", () => {
   assert.deepEqual(BOTTOM_TABS.map((t) => t.label),
-    ["Discover", "Create", "My Campaigns", "AI Team", "Profile"]);
+    ["Deck", "Sectors", "Launch", "NEXUS", "Control"]);
   assert.deepEqual(BOTTOM_TABS.map((t) => t.to),
-    ["/discover", "/create", "/campaigns", "/agents", "/profile"]);
-  assert.deepEqual([...AUTH_TABS], ["/discover", "/create", "/campaigns", "/agents", "/profile"]);
-  assert.deepEqual([...PUBLIC_TABS], ["/discover", "/create", "/agents", "/help", "/login"]);
+    ["/dashboard", "/discover", "/create", "/agents", "/profile"]);
+  assert.deepEqual([...AUTH_TABS], ["/dashboard", "/discover", "/create", "/agents", "/profile"]);
+  assert.deepEqual([...PUBLIC_TABS], ["/", "/discover", "/create", "/agents", "/login"]);
   assert.match(bottomNav, /BOTTOM_TABS/);
   // Signed-out variant: public labels only, AI Team to the public /agents
   // page, honest Log in tab; no member labels, no register forcing.
   assert.deepEqual(PUBLIC_BOTTOM_TABS.map((t) => t.label),
-    ["Discover", "Create", "AI Team", "Help", "Log in"]);
+    ["Deck", "Sectors", "Launch", "NEXUS", "Control"]);
   assert.deepEqual(PUBLIC_BOTTOM_TABS.map((t) => t.to),
-    ["/discover", "/create", "/agents", "/help", "/login"]);
+    ["/", "/discover", "/create", "/agents", "/login"]);
   assert.match(bottomNav, /user \? IFUND_BOTTOM_TABS : IFUND_PUBLIC_BOTTOM_TABS/);
   assert.doesNotMatch(bottomNav, /register\?returnTo=/);
   assert.equal(owningNavigationTab("/agents", false), "/agents");
-  assert.equal(owningNavigationTab("/help/getting-started", false), "/help");
+  assert.equal(owningNavigationTab("/help/getting-started", false), "/");
   assert.equal(owningNavigationTab("/login", false), "/login");
   assert.equal(owningNavigationTab("/events/123", false), "/discover");
-  assert.equal(owningNavigationTab("/campaigns/9/analysis", true), "/campaigns");
+  assert.equal(owningNavigationTab("/campaigns/9/analysis", true), "/dashboard");
   assert.equal(owningNavigationTab("/messaging", true), "/agents");
   assert.equal(owningNavigationTab("/create", true), "/create");
   assert.equal(owningNavigationTab("/profile", true), "/profile");
@@ -114,9 +118,9 @@ test("active state: exactly one item, tab/hash destinations included", () => {
   const sidebar = [...PRIMARY_NAV, ...MORE_NAV, ...ADMIN_NAV];
   const activeAt = (pathname, search = "", hash = "") =>
     sidebar.filter((i) => isNavItemActive(i.to, pathname, search, hash)).map((i) => i.label);
-  assert.deepEqual(activeAt("/discover"), ["Discover"]);
+  assert.deepEqual(activeAt("/discover"), ["Star Map"]);
   assert.deepEqual(activeAt("/discover", "?tab=globe"), ["Global Globe"]);
-  assert.deepEqual(activeAt("/agents"), ["AI Team"]);
+  assert.deepEqual(activeAt("/agents"), ["NEXUS Crew"]);
   assert.deepEqual(activeAt("/agents", "?tab=analytics"), ["Analytics"]);
   assert.deepEqual(activeAt("/agents", "?tab=communications"), ["Outreach"]);
   assert.deepEqual(activeAt("/social"), ["Social Feed"]);
@@ -125,7 +129,7 @@ test("active state: exactly one item, tab/hash destinations included", () => {
   assert.deepEqual(activeAt("/admin", "?tab=ops"), ["Operations"]);
   assert.deepEqual(activeAt("/finances"), ["Financial Center"]);
   assert.deepEqual(activeAt("/finances", "", "#platform-finance"), ["Platform Finance"]);
-  assert.deepEqual(activeAt("/campaigns/9/analysis"), ["My Campaigns"]);
+  assert.deepEqual(activeAt("/campaigns/9/analysis"), ["Active Missions"]);
   assert.deepEqual(activeAt("/what-if"), ["What If?"]);
   assert.equal(isNavItemActive("/", "/"), true);
   assert.equal(isNavItemActive("/", "/discover"), false);
@@ -151,7 +155,7 @@ test("drawer/rail/help/workspace affordances preserved", () => {
   assert.match(layout, /role="dialog" aria-modal="true"/);
   assert.match(layout, /e\.key === "Escape"/);
   assert.match(layout, /useSwipeBack/);
-  assert.match(layout, /aria-label=\{label\} title=\{label\}/); // rail aria-labels
+  assert.match(layout, /aria-label=\{accessible\} title=\{accessible\}/); // rail aria-labels with plain sub
   assert.match(layout, /helpPathForLocation\(pathname\)/);
   assert.match(layout, /ifund-workspace-bar/);
   assert.match(layout, /ChevronRight className="ifund-nav-chevron/); // obviously clickable
@@ -279,14 +283,14 @@ test("contrast both themes: nav, bottom bar, stages, entry fields", () => {
 test("signed-out sidebar is public-only: no Dashboard/My Campaigns/Mail/Administration", () => {
   const pub = [...PUBLIC_PRIMARY_NAV, ...PUBLIC_MORE_NAV];
   const labels = pub.map((i) => i.label);
-  for (const memberOnly of ["Dashboard", "My Campaigns", "Mail", "Administration", "My Profile"])
+  for (const memberOnly of ["Mission Control", "Active Missions", "Mail", "Administration", "Ship Settings"])
     assert.ok(!labels.includes(memberOnly), `${memberOnly} must not appear signed-out`);
   for (const item of pub) {
     assert.ok(!["/dashboard", "/campaigns", "/mail", "/profile"].includes(item.to), item.to);
     assert.ok(!item.to.startsWith("/admin"), item.to);
   }
   // The !showMemberNav branch renders exactly the public lists.
-  assert.match(layout, /!showMemberNav \? \([\s\S]*?publicNavItems\.map\(renderNavLink\)[\s\S]*?renderCollapsible\(instance, "more", "More", publicMoreNavItems/);
+  assert.match(layout, /!showMemberNav \? \([\s\S]*?PUBLIC_NAV_SECTIONS\.map/);
 });
 
 test("nav waits for the session: public nav while loading, no member flash-swap", () => {

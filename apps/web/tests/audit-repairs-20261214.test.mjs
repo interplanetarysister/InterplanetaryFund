@@ -146,5 +146,5 @@ test("Home is deliberately focused; relief section plus general campaign cards r
   // which keeps relief rows out of the general grid (no duplicates).
   assert.match(home, /splitHomeCampaigns\(homeCampaigns\)/);
   assert.match(home, /<HomeCampaignCards campaigns=\{generalCampaigns\} \/>/);
-  assert.match(home, /to="\/discover"[^>]*>.*Explore campaigns/s);
+  assert.match(home, /to="\/discover"[^>]*>.*Star Map — explore campaigns/s);
 });

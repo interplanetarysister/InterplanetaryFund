@@ -63,7 +63,7 @@ test("per-tab titles for Agents, Social, Discover, Admin, Help, Settings", () =>
 
 test("stale-title fix: Home and brand fallback reset, unknown stays brand", () => {
   assert.equal(documentTitleFor("/"), BRAND_TITLE);
-  assert.equal(documentTitleFor("/discover"), "Discover — Interplanetary Fund");
+  assert.equal(documentTitleFor("/discover"), "Star Map — Interplanetary Fund");
   assert.equal(documentTitleFor("/agents", "?tab=analytics"), "Agents — Analytics — Interplanetary Fund");
   // Unknown routes keep the brand title until PageNotFound overrides it.
   assert.equal(documentTitleFor("/no-such-page"), BRAND_TITLE);

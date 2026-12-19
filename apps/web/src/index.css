@@ -74,6 +74,27 @@
     --ch-human-warmth: #F2C9A5;
     --ch-lunar-ivory: #F7F3EC;
     --ch-silver-mist: #A9B8CE;
+    /* ── Cyberpunk-nature Phase 1 (2026-12-18): reconciled described +
+       preview palettes. Described hexes stay canonical above; preview
+       variants are aliases, warmth/copper added, light-theme deepened
+       text variants keep AA on light surfaces. ── */
+    --cn-navy: #080C19;
+    --cn-navy-deep: #040711;
+    --cn-cyan: #72E8F3;
+    --cn-cyan-preview: #67E8F9;
+    --cn-violet: #A48BFF;
+    --cn-violet-preview: #A78BFA;
+    --cn-emerald: #45D9A8;
+    --cn-emerald-preview: #34D399;
+    --cn-pink: #E77AC4;
+    --cn-pink-preview: #E879C6;
+    --cn-warmth: #FBBF24;
+    --cn-eclipse-copper: #E0653A;
+    --cn-cyan-ink: #0E7490;
+    --cn-violet-ink: #6D28D9;
+    --cn-emerald-ink: #047857;
+    --cn-pink-ink: #BE185D;
+    --cn-hairline: rgb(103 232 249 / .28);
     /* ── Typography — revised decision 2026-11-25 (supersedes the earlier
        Space-Grotesk-for-body decision). Cosmic Geometry stays canonical;
        Orbital Display is an expressive brand accent ONLY for the marketing
@@ -86,8 +107,8 @@
        files until the exact foundry and license are confirmed. Space Grotesk
        + Inter are OFL and safe. Fraunces remains the editorial storytelling
        face (--font-story), never the display face. ── */
-    --font-hero: 'Orbital Display', 'Space Grotesk', 'Inter', ui-sans-serif, system-ui, sans-serif;
-    --font-promo: 'Orbital Display', 'Space Grotesk', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-hero: 'Space Grotesk', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-promo: 'Space Grotesk', 'Inter', ui-sans-serif, system-ui, sans-serif;
     --font-heading: 'Space Grotesk', 'Inter', ui-sans-serif, system-ui, sans-serif;
     --font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
     --font-ui: 'Inter', ui-sans-serif, system-ui, sans-serif;

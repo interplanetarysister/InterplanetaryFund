@@ -1,6 +1,6 @@
 import React from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { Bot, CircleHelp, Compass, FolderKanban, PlusCircle, User } from "lucide-react";
+import { Bot, Compass, House, PlusCircle, User } from "lucide-react";
 import { BOTTOM_TABS, PUBLIC_BOTTOM_TABS } from "@/lib/navModel.mjs";
 import { owningNavigationTab } from "@/lib/navigation";
 import { hapticTap } from "@/lib/haptics";
@@ -11,20 +11,20 @@ import { hapticTap } from "@/lib/haptics";
 // AI Team (the public /agents page), Help, Log in — so visitors are never
 // shown member tabs or forced through register to reach a public page.
 // Destinations/labels live in lib/navModel.mjs; icons stay here.
-const TAB_ICONS = { compass: Compass, plus: PlusCircle, folder: FolderKanban, bot: Bot, help: CircleHelp, user: User };
+const TAB_ICONS = { compass: Compass, plus: PlusCircle, house: House, bot: Bot, user: User };
 export const IFUND_BOTTOM_TABS = BOTTOM_TABS.map((tab) => ({ ...tab, icon: TAB_ICONS[tab.icon] }));
 export const IFUND_PUBLIC_BOTTOM_TABS = PUBLIC_BOTTOM_TABS.map((tab) => ({ ...tab, icon: TAB_ICONS[tab.icon] }));
 export default function MobileBottomNav({ user, onNavigate }) {
   const { pathname } = useLocation();
   const active = owningNavigationTab(pathname, !!user);
   const tabs = user ? IFUND_BOTTOM_TABS : IFUND_PUBLIC_BOTTOM_TABS;
-  return <nav aria-label="Bottom navigation" className="ifund-mobile-nav md:hidden fixed inset-x-0 bottom-0 z-40 flex pb-safe">
-    {tabs.map(({ to, label, icon: Icon }) => {
+  return <nav aria-label="Bottom navigation" className="ifund-mobile-nav ifund-dock md:hidden fixed inset-x-0 bottom-0 z-40 flex pb-safe">
+    {tabs.map(({ to, label, sub, icon: Icon }) => {
       const selected = active === to;
       return <NavLink key={to} to={to} end onClick={() => { hapticTap(); onNavigate?.(); }}
-        aria-current={selected ? "page" : undefined}
+        aria-current={selected ? "page" : undefined} aria-label={sub ? `${label} — ${sub}` : label} title={sub || label}
         className="ifund-bottom-tab flex flex-1 min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-1.5 min-h-[56px] text-[11px] font-semibold">
-        <Icon className="w-5 h-5 shrink-0" strokeWidth={1.75} />
+        <Icon className="w-5 h-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
         {/* Never truncate: at 320px each of 5 tabs is ~64px, too narrow for
             "My Campaigns" on one 12px line. 11px + wrapping puts it on two
             full lines ("My" / "Campaigns"); the 56px min-height fits icon +
