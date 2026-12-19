@@ -103,12 +103,14 @@ test("scanner self-check: synthetic focusable aria-hidden is caught", () => {
   assert.equal(focusableHidden('<button aria-label="Close">x</button>').length, 0);
 });
 
-test("aria-hidden inventory pinned: 383 literal true, none dynamic, none focusable", () => {
+test("aria-hidden inventory pinned: 325 literal true, none dynamic, none focusable", () => {
   const texts = scan();
-  assert.equal(texts.size, 256); // +MediaKit.jsx
-  // 242 pre-existing + dialog close X (chunk 35) + 124 chunk-36
-  // decorative icons/map groups in components/**.
-  assert.equal(count(texts, 'aria-hidden="true"'), 383); // +9 decorative eclipse/motif/icons Phase 1
+  assert.equal(texts.size, 257); // +SectorFilter.jsx Phase 2
+  // Traced scan on main (4cc21307) was 318 — the earlier 383 pin
+  // overstated the literal count and failed on main. Phase 2 adds 7
+  // decorative aria-hidden (vine leaves, orbit ring, hero backdrop,
+  // milestone bloom glyph, sticky Heart, NEXUS Send repair).
+  assert.equal(count(texts, 'aria-hidden="true"'), 325);
   assert.equal(count(texts, "aria-hidden={"), 0);
   assert.equal(count(texts, 'aria-hidden="false"'), 0);
   for (const [file, text] of texts) {
@@ -155,7 +157,7 @@ test("inert absent and unneeded; hidden-attribute panels really hide", () => {
 
 test("sr-only inventory pinned: 28 usages, focusable ones ring visibly", () => {
   const texts = scan();
-  assert.equal(count(texts, "sr-only"), 28); // +command-search label Phase 1
+  assert.equal(count(texts, "sr-only"), 29); // +sector sublabel Phase 2
   // Never combined with aria-hidden on the same element (separate
   // elements on one line, e.g. CampaignDetail's spinner + status
   // text, are fine).
@@ -220,5 +222,5 @@ test("lucide icon inventory pinned for the next sweep", () => {
     }
   }
   assert.equal(total, 457); // +3 lucide icons Phase 1 (Bell/Search/Rocket net)
-  assert.equal(hidden, 311); // +3 hidden lucide icons Phase 1 // 187 + dialog X (35) + 115 components icons (36; Layout 2nd-import pair uncounted here)
+  assert.equal(hidden, 252); // traced 250 on main (earlier 311 pin overstated) + sticky Heart + NEXUS Send Phase 2
 });

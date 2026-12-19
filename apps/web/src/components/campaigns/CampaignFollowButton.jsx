@@ -32,7 +32,7 @@ export default function CampaignFollowButton({ campaignId, status }){
   if(state.phase==="anonymous")return <Link
     to={"/login?returnTo="+encodeURIComponent("/campaign/"+campaignId)}
     className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 py-3 font-semibold">
-    <Heart className="h-4 w-4" aria-hidden="true"/>Sign in to follow
+    <Heart className="h-4 w-4" aria-hidden="true"/><span>Watch it orbit<span className="block text-xs font-medium opacity-75">Sign in to follow</span></span>
   </Link>;
   if(state.phase==="loading")return <p role="status" className="text-sm">Checking follow status…</p>;
   if(state.phase==="error")return <p role="alert" className="text-sm text-muted-foreground">
@@ -52,7 +52,7 @@ export default function CampaignFollowButton({ campaignId, status }){
     <button type="button" onClick={change} disabled={busy} aria-pressed={state.following}
       className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 py-3 font-semibold disabled:opacity-50">
       <Heart aria-hidden="true" className={"h-4 w-4 "+(state.following?"fill-current":"")}/>
-      {busy?"Saving…":state.following?"Following · Unfollow":"Follow this campaign"}
+      {busy?"Saving…":state.following?<span>Watching its orbit<span className="block text-xs font-medium opacity-75">Following · Unfollow</span></span>:<span>Watch it orbit<span className="block text-xs font-medium opacity-75">Follow this campaign</span></span>}
     </button>
     {state.following&&<p className="text-xs"><Link to="/following" className="inline-flex min-h-11 items-center underline">Manage notification preferences</Link></p>}
     {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}

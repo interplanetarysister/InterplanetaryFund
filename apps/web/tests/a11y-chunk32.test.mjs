@@ -137,12 +137,12 @@ test("scanner self-check: synthetic defects are caught, audited shapes are not",
   assert.equal(isSkip("h3", "h2"), false);
 });
 
-test("heading inventory pinned: 550 headings, multi-h1 files are the audited branch set", () => {
+test("heading inventory pinned: 553 headings, multi-h1 files are the audited branch set", () => {
   const { headings } = scan();
-  assert.equal(headings.length, 550); // +h1/h3 in MediaKit
+  assert.equal(headings.length, 553); // +h1/h3 in MediaKit
   const byTag = {};
   for (const site of headings) byTag[site.tag] = (byTag[site.tag] || 0) + 1;
-  assert.deepEqual(byTag, { h1: 121, h2: 270, h3: 129, h4: 24, h5: 6 });
+  assert.deepEqual(byTag, { h1: 121, h2: 273, h3: 129, h4: 24, h5: 6 });
   const h1ByFile = {};
   for (const site of headings.filter((s) => s.tag === "h1")) {
     h1ByFile[site.file] = (h1ByFile[site.file] || 0) + 1;
