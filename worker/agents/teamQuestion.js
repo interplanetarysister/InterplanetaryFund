@@ -24,7 +24,7 @@ import { runSpecialistPractice } from "./agentPracticalSkills.mjs";
 import { GROUNDED_ANALYSIS_TOOL, detectAnalysisRequest, runGroundedAnalysis,
   groundedAnalysisInstruction, validateAnalysisCitations,
   analysisReceipt } from "./groundedAnalysisTool.mjs";
-import { detectAgentAction, executeAgentAction, isAdviceQuestion, isStoryGenerationRequest, limitParagraphs, stripFalseActionClaims, stripUngroundedContext, AGENT_GROUNDING_RULE } from "./agentActions.js";
+import { detectAgentAction, executeAgentAction, isAdviceQuestion, isExplicitEditRequest, isStoryGenerationRequest, limitParagraphs, stripFalseActionClaims, stripUngroundedContext, AGENT_GROUNDING_RULE } from "./agentActions.js";
 import { isTextLlmAvailable, runTextModel } from "../services/llmProvider.mjs";
 import { IFUND_WORKER_RELEASE, errorCode, errorStatus, logWorkerError } from "./workerMeta.js";
 
@@ -45,9 +45,43 @@ const noStore = (status, body, extraHeaders) => reply(status, body, extraHeaders
 const validGoalTitle = value => typeof value === "string" &&
   value.trim().length >= 1 && value.trim().length <= 120 &&
   !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value);
+// Structured grounded-analysis Apply (acceptance repair 2026-12-18):
+// story values (>=1,000 chars) and parser-unsafe values cannot travel
+// the question-text form (quoted-value cap 600), so the analysis UI
+// sends action:{kind:"apply_analysis_recommendation",campaign_id,
+// field,value}. This is the ONLY structured action allowlisted; it is
+// dispatched to the same owner+draft CAS apply as the text form, with
+// field/value lengths validated here — never silently truncated.
+const STRUCTURED_APPLY_LIMITS = Object.freeze({
+  title: [1, 120], summary: [1, 600], story: [1000, 15000] });
+export function validateStructuredApplyAction(action, campaignId) {
+  if (action === undefined || action === null) return null;
+  const invalid = () => fail(400,
+    "That analysis change could not be applied as sent. Nothing was saved.");
+  if (!action || typeof action !== "object" || Array.isArray(action) ||
+      Object.keys(action).some(key =>
+        !["kind", "campaign_id", "field", "value"].includes(key)) ||
+      action.kind !== "apply_analysis_recommendation" ||
+      !UUID.test(action.campaign_id || "") ||
+      (campaignId && campaignId !== action.campaign_id)) invalid();
+  const { field, value } = action;
+  if (field === "goal_amount") {
+    if (typeof value !== "number" || !Number.isFinite(value) ||
+        value <= 0 || value > 1000000) invalid();
+    return { kind: action.kind, campaignId: action.campaign_id,
+      field, value };
+  }
+  const limits = STRUCTURED_APPLY_LIMITS[field];
+  if (!limits || typeof value !== "string" ||
+      /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) invalid();
+  const trimmed = value.trim();
+  if (trimmed.length < limits[0] || trimmed.length > limits[1]) invalid();
+  return { kind: action.kind, campaignId: action.campaign_id,
+    field, value: trimmed };
+}
 export function validateTeamQuestion(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw) ||
-      Object.keys(raw).some(key => !["question", "agent", "request_id", "campaign_id", "goal_title"].includes(key)) ||
+      Object.keys(raw).some(key => !["question", "agent", "request_id", "campaign_id", "goal_title", "action"].includes(key)) ||
       !validQuestion(raw.question) || !UUID.test(raw.request_id || "") ||
       (raw.campaign_id !== undefined && raw.campaign_id !== null && !UUID.test(raw.campaign_id)) ||
       (raw.goal_title !== undefined && raw.goal_title !== null && !validGoalTitle(raw.goal_title)) ||
@@ -62,9 +96,12 @@ export function validateTeamQuestion(raw) {
   // knowledge and history are scoped to that subject. Ownership of a named
   // campaign is never trusted from the client — the team-context RPCs
   // enforce it server-side, exactly as before.
+  const structuredAction = validateStructuredApplyAction(
+    raw.action, raw.campaign_id || null);
   return {question,selected,recommendation,requestId:raw.request_id,
-    campaignId:raw.campaign_id || null,
+    campaignId:structuredAction?.campaignId || raw.campaign_id || null,
     goalTitle:raw.goal_title ? raw.goal_title.trim() : null,
+    structuredAction,
     manual:raw.agent !== undefined && raw.agent !== "auto"};
 }
 
@@ -198,6 +235,8 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
   if (principal?.exec) {
     try {
       const input=validateTeamQuestion(await readJsonBody(request,8000));
+      if (input.structuredAction)
+        fail(403,"Structured analysis apply requires the member's own session.");
       const messages=isFrontDeskAgent(input.selected)
         ? reachMessages({question:input.question})
         : teamQuestionMessages({question:input.question,selected:input.selected,recommendation:input.recommendation});
@@ -225,14 +264,21 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     const internalAI = await api.futureInternalAIPermission("recommendation", false);
     if (!campaignAI && !internalAI) fail(403,
       "Enable private AI assistance in My Account before asking the team.");
-    const raw=await readJsonBody(request,8000);
+    const raw=await readJsonBody(request,24000);
     const input=validateTeamQuestion(raw);
     // Chief-of-staff dispatch: only NEXUS prepares specialist work, and only
     // for an explicit single-domain action request from the member.
     // Advice-only asks (including builder/growth advice) never create
     // a dispatch or a saved draft: they get a direct answer only.
     const analysisRequested=detectAnalysisRequest(input.question);
-    const adviceOnly=analysisRequested || isAdviceQuestion(input.question);
+    // An explicit edit/apply imperative executes on the named existing
+    // campaign even inside an analysis-flavoured message; it is never
+    // advice-only and never dispatched as a new specialist draft.
+    const explicitEdit=Boolean(input.structuredAction) ||
+      isExplicitEditRequest(input.question) ||
+      /\bapply\b[^.]{0,80}\b(recommendation|suggestion|campaign)\b/i.test(input.question);
+    const adviceOnly=(analysisRequested && !explicitEdit) ||
+      (!explicitEdit && isAdviceQuestion(input.question));
     const dispatch=input.selected==="nexus" && !adviceOnly
       ? buildDispatch({question:input.question,requestId:input.requestId})
       : null;
@@ -267,7 +313,8 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
         ? {...plan,access}
         : {...plan,status:"subscriber_required",research_questions:[],access};
     }
-    const hashData=JSON.stringify({question:input.question,agent:input.selected,campaign_id:input.campaignId});
+    const hashData=JSON.stringify({question:input.question,agent:input.selected,campaign_id:input.campaignId,
+      ...(input.structuredAction ? {action:input.structuredAction} : {})});
     const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(hashData));
     const sha=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
     // Quota RPCs enforce the same nine-backend allowlist as team context,
@@ -409,7 +456,19 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     // request about the member's own campaigns/content/profile executes
     // here with the member's verified JWT (RLS authoritative) and returns
     // a receipt, instead of advisory text telling the member to do it.
-    const detectedAction=analysisRequested ? null : detectAgentAction(input.question);
+    const detectedAction=input.structuredAction
+      ? { kind: input.structuredAction.kind,
+          field: input.structuredAction.field,
+          value: input.structuredAction.value,
+          quoted: typeof input.structuredAction.value === "string"
+            ? input.structuredAction.value : null,
+          goal: input.structuredAction.field === "goal_amount"
+            ? input.structuredAction.value : null,
+          campaignId: input.structuredAction.campaignId,
+          targetTitle: null, title: null,
+          brief: input.question, negatedPublish: false }
+      : (analysisRequested && !explicitEdit)
+        ? null : detectAgentAction(input.question);
     // Phase 1: NEXUS executes a planned specialist draft/save dispatch in
     // this reply. A goal-knowledge plan keeps the advisory path so its
     // tier notice is never swallowed by a draft receipt.
@@ -468,12 +527,14 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
         delete outcome.action.checklist.checkpoint;
       }
       const storyExempt=detectedAction.kind==="write_story" ||
-        (detectedAction.kind==="update_campaign" && detectedAction.field==="story");
+        ((detectedAction.kind==="update_campaign" ||
+          detectedAction.kind==="apply_analysis_recommendation") &&
+         detectedAction.field==="story");
       // Draft/save kinds a specialist dispatch may claim as its verified
       // result. Publish/pause/delete/profile/social actions keep their
       // existing receipts and are never relabelled as Phase 1 dispatch.
       const dispatchClaimable = dispatchPlan &&
-        ["write_story","save_message_draft","update_campaign","create_campaign"]
+        ["write_story","save_message_draft","update_campaign","create_campaign","apply_analysis_recommendation"]
           .includes(detectedAction.kind);
       if (dispatchClaimable && outcome.actions_performed) {
         // Direct receipt: the campaign workspace for campaign saves, the

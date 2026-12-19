@@ -22,10 +22,24 @@ import { hasGuestNotice } from "@/lib/guestAccess";
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const [account, setAccount] = useState({ phase: "loading", user: null, campaigns: [], error: "" });
-  const { user, phase: state, campaigns: myCampaigns, error: myCampaignError } = account;
+  const [account, setAccount] = useState({ phase: "loading", user: null, campaigns: [], error: "", campaignsPending: true });
+  const { user, phase: state, campaigns: myCampaigns, error: myCampaignError, campaignsPending } = account;
+  // observeDashboardSession publishes "ready" twice per sign-in: first
+  // with the verified user and campaigns still in flight ([]), then with
+  // the loaded rows (or the load error). Rendering counts from the first
+  // emission flashed 0/0/0 before the real numbers. The first ready for a
+  // user therefore keeps campaignsPending on (skeleton, no numbers); the
+  // next ready for the same user is the single resolved fetch state every
+  // count below derives from.
+  const applyAccount = (next) => setAccount((prev) => ({
+    ...next,
+    campaignsPending: next.phase === "ready"
+      ? !(prev.phase === "ready" && prev.user?.id === next.user?.id)
+      : next.phase === "loading",
+  }));
   const [campaigns, setCampaigns] = useState([]);
   const [campaignError, setCampaignError] = useState("");
+  const [publicPending, setPublicPending] = useState(true);
   useEffect(() => {
     let alive = true;
     let stopAccount;
@@ -34,11 +48,11 @@ export default function Dashboard() {
       stopAccount = observeDashboardSession(client, {
         // Preserve the verified owner transport and its lifecycle/RLS checks.
         loadCampaigns: () => listMyCampaigns(client),
-        onChange: next => { if (alive) setAccount(next); },
+        onChange: next => { if (alive) applyAccount(next); },
       });
       listActiveCampaigns({ limit: 12 }).then(items => {
-        if (alive) setCampaigns(items);
-      }).catch(() => { if (alive) setCampaignError("Public campaigns could not be loaded."); });
+        if (alive) { setCampaigns(items); setPublicPending(false); }
+      }).catch(() => { if (alive) { setCampaignError("Public campaigns could not be loaded."); setPublicPending(false); } });
     } catch { setAccount({ phase: "error", user: null, campaigns: [], error: "" }); }
     return () => { alive = false; stopAccount?.(); };
   }, [navigate]);
@@ -93,14 +107,16 @@ export default function Dashboard() {
       <Link to="/messaging" className="ifund-interactive-card ifund-dashboard-shortcut"><Bot size={21}/><span>Messaging</span><ArrowUpRight size={15} className="ml-auto"/></Link>
       <Link to="/analytics" className="ifund-interactive-card ifund-dashboard-shortcut"><Sparkles size={21}/><span>Command Center</span><ArrowUpRight size={15} className="ml-auto"/></Link>
     </div>
-    <div className="ifund-card-grid grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Campaign snapshot">
+    <div className="ifund-card-grid grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label={campaignsPending ? "Campaign snapshot — loading your campaign counts" : "Campaign snapshot"} aria-busy={campaignsPending || undefined}>
       {[
         { label: "Saved campaigns", value: myCampaigns.length },
         { label: "Active campaigns", value: myCampaigns.filter(c => c.status === "active").length },
         { label: "Drafts to finish", value: myCampaigns.filter(c => c.status === "draft").length },
       ].map(stat => (
         <div key={stat.label} className="ifund-dashboard-stat p-4">
-          <p className="text-3xl font-bold">{stat.value}</p>
+          {campaignsPending
+            ? <p className="flex h-9 items-center"><span className="block h-7 w-12 rounded-md bg-muted motion-safe:animate-pulse" /></p>
+            : <p className="ifund-tabular text-3xl font-bold">{myCampaignError ? "—" : stat.value}</p>}
           <p className="text-xs text-muted-foreground">{stat.label}</p>
         </div>
       ))}
@@ -147,7 +163,8 @@ export default function Dashboard() {
     {myCampaignError && <p role="alert">{myCampaignError}</p>}
     {myCampaigns.length > 0 && <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="flex min-h-11 cursor-pointer items-center"><h2 className="text-xl font-semibold">8. Your saved campaigns ({myCampaigns.length})</h2></summary><p className="mb-3 mt-3 text-sm text-muted-foreground">Tap a campaign to continue, or Analyze for a full report.</p><ul className="space-y-2">{myCampaigns.map(c => <li key={c.id} className="flex items-center gap-2"><div className="min-w-0 flex-1"><CampaignPickerRow campaign={c} to={campaignCardHref(c)} /></div><AnalyzeButton id={c.id} /></li>)}</ul></details>}
     {campaignError && <p role="alert">{campaignError}</p>}
-    {campaigns.length > 0 && <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">9. Discover active campaigns</summary><div className="mt-4 ifund-card-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{campaigns.map(c => <CampaignCard key={c.id} campaign={c} />)}</div></details>}
+    {publicPending && <details aria-busy="true" className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="flex min-h-11 items-center font-semibold">9. Discover active campaigns</summary><div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map(i => <span key={i} className="block h-28 rounded-2xl bg-muted motion-safe:animate-pulse" />)}</div></details>}
+    {!publicPending && campaigns.length > 0 && <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">9. Discover active campaigns</summary><div className="mt-4 ifund-card-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{campaigns.map(c => <CampaignCard key={c.id} campaign={c} />)}</div></details>}
     <div className="flex justify-end"><button onClick={signOut} className="min-h-11 rounded-xl border border-border px-5 py-2 text-sm">Sign out</button></div>
   </main>;
 }

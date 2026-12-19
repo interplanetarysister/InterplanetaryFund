@@ -81,7 +81,12 @@ export default function Home() {
           <Link to="/walkthrough" className="inline-flex min-h-12 items-center rounded-xl border border-cyan-200/50 px-5 font-semibold text-cyan-100 hover:bg-cyan-100/10">New? Take the walkthrough</Link>
           <Link to="/download" className="inline-flex min-h-12 items-center rounded-xl px-4 font-semibold text-cyan-200 underline underline-offset-4 hover:text-white">Get the IFund app</Link>
         </div>
-        {homeCampaigns.length > 0 && <p className="mt-6 text-sm text-slate-200"><span className="ifund-tabular font-bold">{homeCampaigns.length}</span> active missions in orbit right now.</p>}
+        {/* One fetch, two labelled counts: the hero total is every active
+            campaign loaded (capped at the 100-row fetch, hence "100+"),
+            while the cards below show only the general subset — the same
+            set the sector filter's "All" chip counts. Naming the subset
+            keeps 28-vs-6 from reading as a contradiction. */}
+        {homeCampaigns.length > 0 && <p className="mt-6 text-sm text-slate-200"><span className="ifund-tabular font-bold">{homeCampaigns.length >= 100 ? "100+" : homeCampaigns.length}</span> active missions in orbit right now{generalCampaigns.length < homeCampaigns.length ? <> — showing <span className="ifund-tabular font-bold">{generalCampaigns.length}</span> below, explore all on the Star Map</> : ""}.</p>}
         <a href="#missions-in-orbit" className="ifund-scroll-cue mt-4 text-sm font-semibold text-cyan-100">Missions in Orbit <ChevronDown className="h-4 w-4" aria-hidden="true" /></a>
         <p className="mt-2 text-xs text-slate-300">Eclipse artwork generated in-browser with CSS for Interplanetary Fund; no photograph.</p>
         {!signedIn && <p className="mt-6 text-sm text-slate-300">Already a member? <Link to="/login" className="inline-flex min-h-11 items-center font-semibold text-cyan-200 underline underline-offset-4">Log in</Link></p>}

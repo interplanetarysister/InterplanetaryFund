@@ -84,7 +84,7 @@ test("the connected glow is a brand-color ring plus outer glow, not a status dot
 });
 
 test("colored-available and glowing-connected states are wired into the page", () => {
-  assert.match(page, /tone=\{state==="unavailable"\?"muted":"color"\}/);
+  assert.match(page, /tone=\{state==="not_set_up"\|\|state==="checking"\?"muted":"color"\}/);
   assert.match(page, /\?color=" \+ encodeURIComponent\(displayColor\)/);
   assert.match(page, /data-connection-state=\{state\}/);
   assert.match(page, /aria-label=\{platform\.name\+" — "\+stateLabel\}/);
@@ -94,10 +94,11 @@ test("colored-available and glowing-connected states are wired into the page", (
   assert.match(page, /tone=\{selectedState==="unavailable"\?"muted":"color"\} glow=\{selectedState==="connected"\}/);
   // The glow must stay distinct from the cyan selected-platform outline.
   assert.match(page, /ring-2 ring-primary\/30/);
-  assert.match(page, /connectionIconState\(platform,\{connected:verified,providerReady\}\)/);
+  assert.match(page, /const status=statusFor\(platform\);/);
+  assert.match(page, /connectionStatus\(platform, \{/);
   // Unavailable platforms keep the muted (dimmed, still brand-colored)
   // icon and an honest title.
-  assert.match(page, /secure sign-in is not set up yet/);
+  assert.match(page, /Secure sign-in not set up yet/);
   // Signed-out members are told to sign in, not that the provider is unset up.
   assert.match(page, /Sign in to connect \{selected\.name\} securely/);
   assert.match(page, /isn&apos;t set up yet/);
@@ -111,12 +112,12 @@ test("the platform grid sizes to its container, not the viewport", () => {
   // A label can never spill into the next tile, however narrow the column,
   // and never breaks mid-word: break-normal wraps only between words and
   // the 112px tile fits the longest single-word name ("WordPress.com").
-  assert.match(page, /min-h-\[5\.25rem\] min-w-0 flex-col items-center justify-center gap-1\.5 overflow-hidden/);
+  assert.match(page, /min-h-\[6rem\] min-w-0 flex-col items-center justify-center gap-1\.5 overflow-hidden/);
   assert.match(page, /<span title=\{platform\.name\} className="w-full min-w-0 break-normal">\{platform\.name\}<\/span>/);
 });
 
 test("the overview stats cannot wrap mid-word when the column narrows", () => {
-  assert.match(page, /ifund-card-grid grid max-w-2xl grid-cols-3 gap-2/);
+  assert.match(page, /ifund-card-grid grid max-w-3xl grid-cols-2 gap-2 sm:grid-cols-4/);
   assert.doesNotMatch(page, /col-span-2/);
   assert.match(page, /min-w-0 rounded-2xl border border-border bg-card p-3"><p className="break-words text-\[11px\] leading-tight text-muted-foreground">Actively connected/);
   assert.match(page, /min-w-0 rounded-2xl border border-border bg-card p-3"><p className="break-words text-\[11px\] leading-tight text-muted-foreground">Saved public pages/);
@@ -151,9 +152,14 @@ test("connected glow stays visible for near-black brands in dark mode", () => {
   assert.match(connectedGlowStyle(youtube).boxShadow, /#FF0000/);
 });
 
-test("the 'Available to add' stat counts exactly the platforms whose tile says available", () => {
-  // The stat must be computed from the same per-tile state, never from a
-  // separate formula that counts secure platforms before they are set up.
-  assert.match(page, /return connectionIconState\(p,\{connected:verified,providerReady\}\)==="available";/);
-  assert.doesNotMatch(page, /p\.kind!=="app" \|\| \(OAUTH_PLATFORM_IDS\[p\.id\] && providerReady\[OAUTH_PLATFORM_IDS\[p\.id\]\]===true\)/);
+test("the overview stats count secure states from the shared status source", () => {
+  // "Available to connect" counts only secure sign-in that is actually
+  // configured (never link/guide shortcuts, never unset-up providers), and
+  // "Secure sign-in not set up yet" is its own honest count — both from
+  // the same connectionStatus the tiles and analysis Groups stage render.
+  assert.match(page, /p\.method === "secure" && statusFor\(p\)\.state === "available"/);
+  assert.match(page, /p\.method === "secure" && statusFor\(p\)\.state === "not_set_up"/);
+  assert.match(page, />Available to connect</);
+  assert.match(page, />Secure sign-in not set up yet</);
+  assert.doesNotMatch(page, />Available to add</);
 });

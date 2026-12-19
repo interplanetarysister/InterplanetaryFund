@@ -12,7 +12,8 @@ function fixture({mismatch=false,quota=false,wrongOwner=false}={}){
    return [{id:ID,owner_id:wrongOwner?ID:OWNER,status:"draft",cover_image_url:body.cover_image_url}];
  }};
  const fetcher=async(path,opts)=>{
-   assert.equal(opts.redirect,"error");
+   // redirect:"error" throws in the Pages runtime; it must not be set.
+   assert.notEqual(opts.redirect,"error");
    assert.equal(opts.headers.authorization,"Bearer fake-token");
    if(path.endsWith("/generate")){
      calls.push("generate");assert.ok(!opts.body.includes("Private person"));
@@ -35,4 +36,27 @@ test("cover opt-out, quota and invalid upload/owner fail closed",async()=>{
  for(const [opts,brief,expected,calls] of [[{},"no cover", "deferred",[]],[{quota:true},"cover","blocked",["generate"]],[{mismatch:true},"cover","blocked",["generate","upload"]],[{wrongOwner:true},"cover","blocked",["generate","upload","patch"]]]){
   const f=fixture(opts);const result=await createCampaignCover({...f,env,campaignId:ID,category:"medical",brief});assert.equal(result.status,expected);assert.deepEqual(f.calls,calls);
  }
+});
+
+test("cover retries one transient generate failure, then verifies and attaches",async()=>{
+ const f=fixture();let attempts=0;
+ const flaky=async(path,opts)=>{
+   if(path.endsWith("/generate")&&++attempts===1)
+     return Response.json({error:"busy"},{status:503});
+   return f.fetcher(path,opts);
+ };
+ const result=await createCampaignCover({api:f.api,fetcher:flaky,env,campaignId:ID,category:"other",brief:"cover"});
+ assert.equal(result.status,"done");
+ assert.deepEqual(f.calls,["generate","upload","patch"]);
+});
+test("cover attach retries with is.null CAS for NULL-cover drafts",async()=>{
+ const f=fixture();const filters=[];
+ const api={...f.api,rest:async(method,path,body)=>{
+   filters.push(path.includes("is.null")?"is.null":"eq.");
+   if(!path.includes("is.null")) return [];
+   return [{id:ID,owner_id:OWNER,status:"draft",cover_image_url:body.cover_image_url}];
+ }};
+ const result=await createCampaignCover({api,fetcher:f.fetcher,env,campaignId:ID,category:"other",brief:"cover"});
+ assert.equal(result.status,"done");
+ assert.deepEqual(filters,["eq.","is.null"]);
 });

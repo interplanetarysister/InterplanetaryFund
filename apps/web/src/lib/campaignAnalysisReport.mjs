@@ -6,7 +6,7 @@
 import { calculateCampaignReadiness } from "./campaignReadinessScore.mjs";
 import { analyzeGoalSuccess } from "./goalSuccessAnalysis.mjs";
 import { reviewCampaignPublication } from "./prepublicationReview.mjs";
-import { reviewCampaignWideEditorial } from "./campaignEditorialImprovements.mjs";
+import { reviewCampaignWideEditorial, proposeCampaignWidePunctuation, proposeCampaignWideRedundancy } from "./campaignEditorialImprovements.mjs";
 
 export const ANALYSIS_STAGES = Object.freeze([
   { n: 1, id: "ratings", name: "Ratings", hint: "How complete your write-up is" },
@@ -67,9 +67,28 @@ export function buildAnalysisReport(subject = {}, { kind = "campaign", strategyR
 
   const editorial = reviewCampaignPublication(subject);
   const wide = reviewCampaignWideEditorial(subject);
+  // Concrete suggested values for the deterministic fixes: punctuation and
+  // exact-duplicate removal propose a full replacement value the owner can
+  // Apply (groundedAnalysisApply.mjs validates it against the backend
+  // limits). Every other finding keeps only its Open-field link — no value
+  // is invented for advice that needs the owner's own words or facts.
+  const punctuation = proposeCampaignWidePunctuation(subject);
+  const redundancy = proposeCampaignWideRedundancy(subject);
+  const suggestedFor = finding => {
+    const punctField = { title_spacing: "title", summary_punctuation: "summary",
+      story_punctuation: "story", story_terminal_punctuation: "story",
+      excess_punctuation: "story", multiple_spaces: "story" }[finding.id];
+    if (punctField && punctuation.after[punctField] !== punctuation.before[punctField])
+      return { applyField: punctField, suggestedValue: punctuation.after[punctField] };
+    const redundantField = { summary_redundancy: "summary", story_redundancy: "story",
+      repeated_sentences: "story" }[finding.id];
+    if (redundantField && redundancy.after[redundantField] !== redundancy.before[redundantField])
+      return { applyField: redundantField, suggestedValue: redundancy.after[redundantField] };
+    return {};
+  };
   const findings = [...editorial.findings, ...wide.filter(f => !editorial.findings.some(g => g.id === f.id))]
     .slice(0, 6)
-    .map(finding => ({ id: finding.id, title: finding.title, advice: finding.advice, field: findingField(finding) }));
+    .map(finding => ({ id: finding.id, title: finding.title, advice: finding.advice, field: findingField(finding), ...suggestedFor(finding) }));
 
   const checks = strategyRow
     ? STRATEGY_CHECKS.map(([key, label, field]) => ({ key, label, field, present: strategyRow[key] === true }))

@@ -56,15 +56,106 @@ export function campaignTodo({ workflowId = null, agent = "nexus", checkpoint = 
     blockRemaining(detail) { workflow.blockRemaining(detail); },
   };
 }
+// --- Generation grounding (acceptance repair 2026-12-18) ---------------
+// A creation instruction is not campaign content. Explicit title/label
+// requirements are parsed out and honored verbatim, instruction/meta
+// clauses are stripped from the purpose used for generation, and every
+// length cap trims on a word/sentence boundary — never mid-word or
+// mid-sentence, which produced truncated instruction fragments as
+// titles, descriptions and story openings.
+const QUOTED_LABEL = /["“]([^"”]{2,100})["”]|'([^']{2,100})'/;
+export function parseRequiredTitleLabel(value) {
+  const text = String(value || "");
+  const directive = /\b(?:title|label|name)\b[^.;]{0,40}?\b(?:must|should|needs? to|has to|is required to)?\s*(?:contain|include|have|say|read|be|is)\b\s*(?:the\s+(?:words?|text|label|phrase)\s*)?[:=]?\s*/i.exec(text)
+    || /\b(?:include|put|add)\b\s*(?:the\s+(?:words?|text|label|phrase)\s*)?/i.exec(text);
+  if (directive) {
+    const rest = text.slice(directive.index + directive[0].length);
+    // "include … in the title" only counts when the title is named nearby.
+    if (/^(?:include|put|add)\b/i.test(directive[0]) &&
+        !/\b(?:in|to|on)\s+(?:the\s+)?(?:title|label|name)\b/i.test(rest.slice(0, 160)))
+      return null;
+    const quoted = QUOTED_LABEL.exec(rest.slice(0, 140));
+    if (quoted && quoted.index <= 4) return (quoted[1] || quoted[2]).trim();
+    const bare = rest.split(/[.;\n]/)[0]
+      .replace(/\b(?:in|to|on)\s+(?:the\s+)?(?:title|label|name)\b.*$/i, "")
+      .replace(/^(?:the\s+)?(?:words?|text|label|phrase)\s+/i, "")
+      .replace(/[\s,]+$/, "").trim();
+    if (bare.length >= 2 && bare.length <= 100 &&
+        !/^(?:a|an|the|something|anything)$/i.test(bare)) return bare;
+  }
+  return null;
+}
+// Remove instruction/meta clauses so only the member's stated purpose
+// remains: title-label directives (quoted or not), goal directives,
+// publish/draft directives and quoting instructions.
+export function stripInstructionMeta(value) {
+  let text = String(value || "");
+  const label = parseRequiredTitleLabel(text);
+  if (label) text = text.split(label).join(" ");
+  return text
+    .replace(/\b(?:the\s+)?(?:title|label|name)\b[^.;]{0,60}?\b(?:must|should|needs? to|has to)?\s*(?:contain|include|have|say|read|be|is)\b[^.;]*/gi, " ")
+    .replace(/\b(?:include|put|add)\b[^.;]{0,80}?\b(?:in|to|on)\s+(?:the\s+)?(?:title|label|name)\b/gi, " ")
+    .replace(/\b(?:goal|target)(?:\s+amount)?\s*(?:of|to|is|:|=)?\s*\$?\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?\b/gi, " ")
+    .replace(/\bwith\s+(?:a\s+)?\$?\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?\s*(?:goal|target)\b/gi, " ")
+    .replace(/\$\s?[0-9][0-9,]*(?:\.[0-9]{1,2})?/g, " ")
+    .replace(/\b(?:do not|don't|never)\s+(?:publish|post|launch|share|make\s+(?:it\s+)?live)\b[^.;]*/gi, " ")
+    .replace(/\bkeep\s+(?:it\s+)?(?:as\s+)?(?:a\s+)?(?:private\s+)?draft\b[^.;]*/gi, " ")
+    .replace(/\b(?:in|with)\s+(?:double\s+)?quotes\b/gi, " ")
+    .replace(/["“”]/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/\s+([,.;:!?])/g, "$1")
+    .replace(/^[\s,;:.-]+|[\s,;:-]+$/g, "")
+    .trim();
+}
+const META_ECHO = /\b(?:create|make|start|set up|build)\s+(?:a\s+|an\s+|my\s+|the\s+|new\s+|draft\s+)*(?:campaign|fundraiser)\b|\btitle\s+(?:must|should|needs? to)\s+(?:contain|include|be)\b|\bgoal\s+(?:of|is|:)\s*\$|\bdo not publish\b/i;
+export function containsInstructionEcho(value) {
+  return META_ECHO.test(String(value || ""));
+}
+// Trim to a length cap without cutting a word in half.
+export function trimToWordBoundary(value, maxLength) {
+  const text = String(value || "").replace(/\s+/g, " ").trim();
+  if (!maxLength || text.length <= maxLength) return text;
+  const cut = text.slice(0, maxLength);
+  const boundary = cut.lastIndexOf(" ");
+  return (boundary > 0 ? cut.slice(0, boundary) : cut)
+    .replace(/[\s,;:.-]+$/, "").trim();
+}
+// Trim prose to complete sentences: prefer ending at a sentence
+// boundary inside the cap; otherwise word-boundary trim and close the
+// sentence, so no fragment is ever saved as a description or story.
+export function completeSentences(value, maxLength) {
+  const text = String(value || "").trim();
+  if (!maxLength || text.length <= maxLength) return text;
+  const cut = text.slice(0, maxLength);
+  const boundary = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "),
+    cut.lastIndexOf("? "), cut.lastIndexOf(".\n"));
+  if (boundary > maxLength * 0.4) return cut.slice(0, boundary + 1).trim();
+  const trimmed = trimToWordBoundary(text, maxLength - 1)
+    .replace(/[\s,;:.-]+$/, "");
+  return trimmed ? trimmed + "." : trimmed;
+}
+// Guarantee the member's required label appears verbatim in a title,
+// trimming only the generated remainder on a word boundary to fit.
+export function honorRequiredTitleLabel(title, label, maxLength = 120) {
+  const cleanTitle = trimToWordBoundary(title, maxLength);
+  const required = String(label || "").trim();
+  if (!required) return cleanTitle;
+  if (cleanTitle.includes(required)) return cleanTitle;
+  if (required.length >= maxLength) return trimToWordBoundary(required, maxLength);
+  const room = maxLength - required.length - 3;
+  const rest = room > 8 ? trimToWordBoundary(cleanTitle, room)
+    .replace(/[\s,;:.-]+$/, "") : "";
+  return rest ? `${required} — ${rest}` : required;
+}
 export function usablePurpose(value) {
-  const text=String(value||"").trim().replace(/^(?:can|could|would) you\s*/i,"").replace(/\b(?:do not|don't|never) (?:publish|post|launch|share)\b.*$/i,"").trim();
+  const text=stripInstructionMeta(String(value||"").trim().replace(/^(?:can|could|would) you\s*/i,"")); 
   return text.length>=3 && !/^\[redacted[^\]]*\]$/i.test(text) && !/^(?:for\s+)?(?:me|myself|us|it|this|that|something|a|an|the|new|draft|please|for|to|and|goal|called|named|untitled|now)(?:[\s.,!?]+(?:me|myself|us|it|this|that|something|a|an|the|new|draft|please|for|to|and|goal|called|named|untitled|now))*[\s.,!?]*$/i.test(text) ? text : "";
 }
 export function uniqueOptions(values,count,maxLength) {
   const seen=new Set(),result=[];
   for(const raw of values) {
     if(typeof raw!=="string") continue;
-    const text=raw.trim().replace(/\s+/g," ").slice(0,maxLength).trim();
+    const text=trimToWordBoundary(raw,maxLength);
     const key=text.toLowerCase();
     if(text&&!seen.has(key)) { seen.add(key); result.push(text); }
     if(result.length===count) break;

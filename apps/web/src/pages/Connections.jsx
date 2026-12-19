@@ -5,7 +5,7 @@ import CampaignShareConnections from "@/components/connections/CampaignShareConn
 import PublishComposer from "@/components/connections/PublishComposer";
 import ConnectionDetailPanel, { BUTTON, INPUT, PRIMARY, BrandMark } from "@/components/connections/ConnectionDetailPanel";
 import { useConnectionWorkspace } from "@/hooks/useConnectionWorkspace";
-import { CONNECTION_PLATFORMS, OAUTH_PLATFORM_IDS, PLATFORM_KIND_NAMES, selectedConnectionPlatform, matchesStoredConnection, connectedGlowStyle, connectionIconState } from "@/lib/connectionCatalog.mjs";
+import { CONNECTION_PLATFORMS, OAUTH_PLATFORM_IDS, PLATFORM_KIND_NAMES, selectedConnectionPlatform, matchesStoredConnection, connectedGlowStyle, connectionStatus } from "@/lib/connectionCatalog.mjs";
 
 // The Connections page is a shell over useConnectionWorkspace +
 // ConnectionDetailPanel: the connect flow (authorization request, host-checked
@@ -23,10 +23,10 @@ export default function Connections() {
     links,
     campaigns,
     providerReady,
+    runtimeReady,
     connected,
     knownConnections,
     activity,
-    readyToAdd,
     loading,
     recordError,
     helpConsent,
@@ -44,6 +44,20 @@ export default function Connections() {
       ),
     [category, search],
   );
+
+  // One status source (connectionStatus over live readiness + verified
+  // records), shared with the analysis Groups stage: Connected /
+  // Available to connect / Secure sign-in not set up yet. Readiness is
+  // only "known" once the signed-in load finished; before that (or signed
+  // out) secure platforms read as status-unavailable, never as ready or
+  // as definitively unset up.
+  const readinessKnown = !loading && sessionStatus !== "signed-out" && Boolean(user?.id);
+  const statusFor = (platform) => connectionStatus(platform, {
+    connected: records.some((row) => row.status === "connected" && row.verified_at && matchesStoredConnection(row, OAUTH_PLATFORM_IDS[platform.id])),
+    providerReady, runtimeReady, readinessKnown,
+  });
+  const secureAvailable = CONNECTION_PLATFORMS.filter((p) => p.method === "secure" && statusFor(p).state === "available").length;
+  const secureNotSetUp = CONNECTION_PLATFORMS.filter((p) => p.method === "secure" && statusFor(p).state === "not_set_up").length;
 
   function choosePlatform(platform) {
     // Merge into existing params: this panel is embedded in
@@ -88,12 +102,16 @@ export default function Connections() {
           </Link>
         </div>
       </section></details>
-      <section className="ifund-card-grid grid max-w-2xl grid-cols-3 gap-2" aria-label="Connection overview">
+      <section className="ifund-card-grid grid max-w-3xl grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Connection overview">
         <div className="min-w-0 rounded-2xl border border-border bg-card p-3"><p className="break-words text-[11px] leading-tight text-muted-foreground">Actively connected</p>
           <p className="mt-0.5 text-2xl font-bold tabular-nums">{connected.length}</p>
         </div>
-        <div className="min-w-0 rounded-2xl border border-border bg-card p-3"><p className="break-words text-[11px] leading-tight text-muted-foreground">Available to add</p>
-          <p className="mt-0.5 text-2xl font-bold tabular-nums">{readyToAdd}</p>
+        <div className="min-w-0 rounded-2xl border border-border bg-card p-3"><p className="break-words text-[11px] leading-tight text-muted-foreground">Available to connect</p>
+          <p className="mt-0.5 text-2xl font-bold tabular-nums">{secureAvailable}</p>
+          <p className="text-[11px] leading-tight text-muted-foreground">secure sign-in ready</p>
+        </div>
+        <div className="min-w-0 rounded-2xl border border-border bg-card p-3"><p className="break-words text-[11px] leading-tight text-muted-foreground">Secure sign-in not set up yet</p>
+          <p className="mt-0.5 text-2xl font-bold tabular-nums">{secureNotSetUp}</p>
         </div>
         <div className="min-w-0 rounded-2xl border border-border bg-card p-3"><p className="break-words text-[11px] leading-tight text-muted-foreground">Saved public pages</p>
           <p className="mt-0.5 text-2xl font-bold tabular-nums">{links.length}</p>
@@ -151,8 +169,9 @@ export default function Connections() {
             const active = selected.id === platform.id;
             const savedLink = links.some((link) => link.provider === platform.id);
             const verified = records.some((row) => row.status === "connected" && row.verified_at && matchesStoredConnection(row, OAUTH_PLATFORM_IDS[platform.id]));
-            const state=connectionIconState(platform,{connected:verified,providerReady});
-            const stateLabel=state==="connected"?"Securely connected":state==="available"?"Available to connect":"Secure sign-in not set up yet";
+            const status=statusFor(platform);
+            const state=status.state;
+            const stateLabel=sessionStatus==="signed-out" && state==="checking" ? "Sign in to check connection status" : status.label;
             return (
               <button
                 type="button"
@@ -161,15 +180,16 @@ export default function Connections() {
                 aria-controls="connection-details"
                 aria-label={platform.name+" — "+stateLabel} data-connection-state={state}
                 onClick={()=>choosePlatform(platform)}
-                title={"View " + platform.name + " connection steps" + (state==="unavailable" ? " — secure sign-in is not set up yet" : "")}
+                title={"View " + platform.name + " connection steps — " + stateLabel}
                 style={state==="connected"?connectedGlowStyle(platform):undefined}
                 className={
-                  "relative flex min-h-[5.25rem] min-w-0 flex-col items-center justify-center gap-1.5 overflow-hidden rounded-2xl border bg-card px-1.5 py-2 text-center text-xs font-semibold leading-tight hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " +
+                  "relative flex min-h-[6rem] min-w-0 flex-col items-center justify-center gap-1.5 overflow-hidden rounded-2xl border bg-card px-1.5 py-2 text-center text-xs font-semibold leading-tight hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " +
                   (active ? "border-primary ring-2 ring-primary/30" : state==="connected" ? "border-emerald-500/50" : "border-border")
                 }
               >
-                <BrandMark platform={platform} size="tile" tone={state==="unavailable"?"muted":"color"} />
+                <BrandMark platform={platform} size="tile" tone={state==="not_set_up"||state==="checking"?"muted":"color"} />
                 <span title={platform.name} className="w-full min-w-0 break-normal">{platform.name}</span>
+                <span className="w-full min-w-0 break-normal text-[10px] font-medium leading-tight text-muted-foreground">{sessionStatus==="signed-out" && state==="checking" ? "Sign in to check" : status.shortLabel}</span>
                 {(verified || savedLink) && (
                   <span className={"absolute right-1 top-1 size-2.5 rounded-full " + (verified ? "bg-emerald-500" : "bg-cyan-500")} aria-label={verified ? "Securely connected" : "Saved page link"} />
                 )}

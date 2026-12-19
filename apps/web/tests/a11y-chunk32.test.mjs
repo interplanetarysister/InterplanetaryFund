@@ -169,7 +169,7 @@ test("only source-order heading skip is CampaignAnalysis, covered by StepCard's 
       }
     }
   }
-  assert.deepEqual(skips, ["pages/CampaignAnalysis.jsx:h1@207->h3@262"]);
+  assert.deepEqual(skips, ["pages/CampaignAnalysis.jsx:h1@247->h3@318"]);
   // The rendered order is h1 -> StepCard h2 -> h3: StepCard renders
   // StageHeader with its default headingLevel 2 between them.
   assert.match(src("pages/CampaignAnalysis.jsx"), /<StepCard compact/);

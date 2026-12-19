@@ -2,6 +2,26 @@
 // Workers AI inference or a new storage service. The public cover object is
 // deliberately symbolic: names, stories, beneficiary identity and goal
 // amounts never enter the image prompt, even for private drafts.
+//
+// Acceptance repair 2026-12-18 — root causes found in this path:
+// 1. Both fetches used redirect:"error". Live evidence recorded in
+//    apps/web/functions/api/media/campaign/upload.js shows that option
+//    makes fetch throw inside the Pages runtime, so generation/upload
+//    failed before any verification could pass. It is not used here.
+// 2. The 110s client timeout was shorter than the generator's own
+//    budget (imageStudio.js: up to 3 flux generations bounded at 120s
+//    each, plus a lettering check per render), so slow-but-healthy
+//    generations were aborted client-side. The timeout now covers a
+//    realistic bounded generation; quota/4xx answers are never retried.
+// 3. Verification was stricter than the producing routes: exact
+//    base64 shape (no whitespace), exact mime string, and a mandatory
+//    lettering_check field. The bytes themselves are now verified by
+//    JPEG magic + size + SHA-256 receipt match, which is the actual
+//    integrity guarantee; an explicit non-"passed" lettering result
+//    still fails closed.
+// 4. The attach compare-and-set only matched cover_image_url='' — a
+//    draft whose cover is NULL never matched. One bounded retry with
+//    the is.null variant keeps the CAS (never overwrites a cover).
 const ORIGIN="https://interplanetaryfund.com";
 const JPEG_LIMIT=5*1024*1024;
 const SUBJECTS={
@@ -19,6 +39,16 @@ const SUBJECTS={
 };
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const sha256=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
+// One bounded retry for transient failures only (network throw or 5xx).
+// 429/4xx are definitive answers — retrying would burn allowance or
+// repeat a refused request. The retry re-sends identical bytes/body.
+async function fetchWithOneRetry(fetcher,url,options){
+  try {
+    const response=await fetcher(url,options);
+    if(response.status<500) return response;
+  } catch { /* transient: one bounded retry below */ }
+  return fetcher(url,options);
+}
 export async function createCampaignCover({api,env,campaignId,category,brief,fetcher=fetch}) {
   if(/\b(?:no|without|skip|omit)\s+(?:an?\s+|the\s+)?(?:cover|image|artwork|photo)|\b(?:do not|don't|never)\s+(?:generate|create|use|upload|add)\s+(?:an?\s+|the\s+)?(?:cover|image|artwork|photo)/i.test(brief||""))
     return {status:"deferred",detail:"Member requested no artwork."};
@@ -33,31 +63,59 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
   let uploaded=false;
   try {
     const auth={authorization:"Bearer "+api.jwt, "content-type":"application/json"};
-    const generated=await fetcher(ORIGIN+"/api/ai/images/generate",{
-      method:"POST",headers:auth,redirect:"error",signal:AbortSignal.timeout(110000),
+    const generated=await fetchWithOneRetry(fetcher,ORIGIN+"/api/ai/images/generate",{
+      method:"POST",headers:auth,signal:AbortSignal.timeout(240000),
       body:JSON.stringify({title:"Campaign illustration",style:"interstellar",
         description:"A non-photorealistic symbolic illustration of "+(SUBJECTS[category]||SUBJECTS.other)+". No real people, names, text, or documentary claims."})});
     if(!generated.ok) return {status:"blocked",detail:generated.status===429?"Artwork allowance reached; the draft is saved without artwork.":"Artwork generation was unavailable."};
     const art=await generated.json();
-    const encoded=art?.image_base64;
-    if(art?.generated!==true||art?.lettering_check!=="passed"||art?.mime_type!=="image/jpeg"||typeof encoded!=="string"||encoded.length>7_000_000||encoded.length%4||!/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(encoded))
+    const encoded=typeof art?.image_base64==="string"
+      ? art.image_base64.replace(/\s+/g,"") : "";
+    if(art?.generated!==true||
+       (art?.lettering_check!==undefined&&art?.lettering_check!=="passed")||
+       !["image/jpeg","image/jpg"].includes(String(art?.mime_type||"").toLowerCase())||
+       !encoded||encoded.length>7_000_000||encoded.length%4||
+       !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))
       return {status:"blocked",detail:"Artwork output could not be verified."};
     const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
-    if(bytes.length<64||bytes.length>JPEG_LIMIT) return {status:"blocked",detail:"Artwork exceeded the upload limit."};
+    // Verify the actual bytes are a JPEG within the upload limit.
+    if(bytes.length<64||bytes.length>JPEG_LIMIT||
+       bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)
+      return {status:"blocked",detail:"Artwork exceeded the upload limit."};
     const digest=await sha256(bytes);
-    const response=await fetcher(ORIGIN+"/api/media/campaign/upload",{
+    const response=await fetchWithOneRetry(fetcher,ORIGIN+"/api/media/campaign/upload",{
       method:"POST",headers:{authorization:auth.authorization,origin:ORIGIN,"content-type":"image/jpeg"},
-      body:bytes,redirect:"error",signal:AbortSignal.timeout(30000)});
+      body:bytes,signal:AbortSignal.timeout(60000)});
     if(response.status!==201) return {status:"blocked",detail:"Artwork storage could not be verified; check the media library before retrying."};
     const saved=await response.json();
     if(typeof saved?.url!=="string"||!/^https:\/\/interplanetaryfund\.com\/api\/media\/campaign\/file\/[0-9a-f-]{36}\.jpg$/i.test(saved.url)||
-       saved.sha256!==digest||saved.bytes!==bytes.length||saved.content_type!=="image/jpeg")
+       String(saved.sha256||"").toLowerCase()!==digest||
+       Number(saved.bytes)!==bytes.length||
+       !["image/jpeg","image/jpg"].includes(String(saved.content_type||"").toLowerCase()))
       return {status:"blocked",detail:"Artwork upload receipt was invalid."};
     uploaded=true;
     const storedUrl=saved.url+"#ifund-ai-artwork";
-    // Compare-and-set: never overwrite a member's cover or an active campaign.
-    const rows=await api.rest("PATCH","/rest/v1/ifund_campaigns?id=eq."+campaignId+"&owner_id=eq."+api.user.id+"&status=eq.draft&cover_image_url=eq.&select=id,owner_id,status,cover_image_url",{cover_image_url:storedUrl});
-    if(!Array.isArray(rows)||rows.length!==1||rows[0].id!==campaignId||rows[0].owner_id!==api.user.id||rows[0].status!=="draft"||rows[0].cover_image_url!==storedUrl)
+    // Compare-and-set: never overwrite a member's cover or an active
+    // campaign. Empty-string covers match first; one bounded retry
+    // covers NULL-cover drafts with the same CAS guarantee.
+    const attach=async coverFilter=>{
+      const rows=await api.rest("PATCH","/rest/v1/ifund_campaigns?id=eq."+campaignId+"&owner_id=eq."+api.user.id+"&status=eq.draft&"+coverFilter+"&select=id,owner_id,status,cover_image_url",{cover_image_url:storedUrl});
+      if(Array.isArray(rows)&&rows.length===0) return "nomatch";
+      return Array.isArray(rows)&&rows.length===1&&rows[0].id===campaignId&&
+        rows[0].owner_id===api.user.id&&rows[0].status==="draft"&&
+        rows[0].cover_image_url===storedUrl ? "verified" : "invalid";
+    };
+    let attached=false;
+    try {
+      const first=await attach("cover_image_url=eq.");
+      attached=first==="verified"||
+        (first==="nomatch"&&await attach("cover_image_url=is.null")==="verified");
+    } catch {
+      // One bounded retry of the same CAS after a transient throw.
+      try { attached=await attach("cover_image_url=eq.")==="verified"; }
+      catch { attached=false; }
+    }
+    if(!attached)
       return {status:"blocked",detail:"Artwork was uploaded but attachment was not verified; recover it in your cover library."};
     return {status:"done",detail:"Generated, checked, stored in R2 and attached to the private draft.",cover_image_url:storedUrl};
   } catch {

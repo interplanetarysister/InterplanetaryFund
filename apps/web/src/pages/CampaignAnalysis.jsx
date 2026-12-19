@@ -6,8 +6,8 @@ import { loadMission } from "@/api/missions";
 import { listPublicCommunities, getMyMembership, changeMyMembership } from "@/api/communityGroups";
 import { ANALYSIS_STAGES, buildAnalysisReport, missionToAnalysisSubject } from "@/lib/campaignAnalysisReport.mjs";
 import { matchOpportunity } from "@/lib/opportunityMatch";
-import { CONNECTION_PLATFORMS, OAUTH_PLATFORM_IDS, matchesStoredConnection } from "@/lib/connectionCatalog.mjs";
-import { connectionCapabilityReadiness } from "@/lib/connectionCapabilityReadiness.mjs";
+import { CONNECTION_PLATFORMS, OAUTH_PLATFORM_IDS, matchesStoredConnection, connectionStatus, fetchProviderReadiness } from "@/lib/connectionCatalog.mjs";
+import { applyableRecommendation, applyGroundedRecommendation } from "@/lib/groundedAnalysisApply.mjs";
 import { askIFundAgent } from "@/lib/agentQuestions";
 import "@/styles/analysis-report.css";
 import { StepCard, StageJumpNav, NextBar } from "@/components/ui/StageKit";
@@ -27,7 +27,9 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
   const [stage, setStage] = useState(1);
   const [sharingPlan, setSharingPlan] = useState(false);
   const [opps, setOpps] = useState({ phase: "idle", items: [], error: "" });
-  const [groups, setGroups] = useState({ phase: "idle", communities: [], memberships: {}, connections: [], error: "" });
+  const [groups, setGroups] = useState({ phase: "idle", communities: [], memberships: {}, connections: [], readiness: { readinessKnown: false, providers: {}, runtimeReady: null }, error: "" });
+  const [applyState, setApplyState] = useState({});
+  const [applyNotice, setApplyNotice] = useState("");
   const [filter, setFilter] = useState("");
   const [joinBusy, setJoinBusy] = useState("");
   const [joinError, setJoinError] = useState("");
@@ -36,8 +38,8 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
-  const load = useCallback(async () => {
-    setState({ phase: "loading", subject: null, strategyRow: null, ownerId: "", error: "" });
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setState({ phase: "loading", subject: null, strategyRow: null, ownerId: "", error: "" });
     try {
       const client = authClient();
       const { data, error } = await client.auth.getUser();
@@ -57,8 +59,11 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
       setQuestion("Summarize my analysis report for \"" + (subject.title || "my goal") +
         "\" in at most two short paragraphs: the biggest fix first, then the most realistic funding option to check. Do not claim eligibility or guaranteed funding.");
     } catch (cause) {
-      if (alive.current)
-        setState({ phase: "error", subject: null, strategyRow: null, ownerId: "", error: cause?.message || "This report is unavailable." });
+      if (!alive.current) return;
+      // A silent reanalyze refresh keeps the current report on screen and
+      // says the refresh failed instead of wiping a verified Apply result.
+      if (silent) setApplyNotice(notice => notice + " The report refresh failed; reload to reanalyze.");
+      else setState({ phase: "error", subject: null, strategyRow: null, ownerId: "", error: cause?.message || "This report is unavailable." });
     }
   }, [id, kind]);
   useEffect(() => { load(); }, [load]);
@@ -98,10 +103,14 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
       setGroups(g => ({ ...g, phase: "loading", error: "" }));
       try {
         const client = authClient();
-        const [communities, conn] = await Promise.all([
+        const [communities, conn, readiness] = await Promise.all([
           listPublicCommunities(),
           client.from("ifund_connections").select("id,provider,status,verified_at")
             .eq("owner_id", state.ownerId).order("created_at", { ascending: false }),
+          // Same live readiness source as the Connections page, so this
+          // stage and Connections always agree on Connected / Available
+          // to connect / Secure sign-in not set up yet.
+          fetchProviderReadiness(client),
         ]);
         const memberships = {};
         // Prefetch the first page only; the filter effect below verifies
@@ -112,12 +121,12 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
           try { memberships[c.id] = await getMyMembership(c.id); } catch { memberships[c.id] = null; }
         }));
         if (alive.current) setGroups({
-          phase: "ready", communities, memberships,
+          phase: "ready", communities, memberships, readiness,
           connections: conn.error || !Array.isArray(conn.data) ? [] : conn.data,
           error: conn.error ? "Connected-account state could not be verified." : "",
         });
       } catch (cause) {
-        if (alive.current) setGroups({ phase: "error", communities: [], memberships: {}, connections: [], error: cause?.message || "Groups could not be loaded." });
+        if (alive.current) setGroups(g => ({ ...g, phase: "error", communities: [], memberships: {}, connections: [], error: cause?.message || "Groups could not be loaded." }));
       }
     })();
   }, [state.subject, state.ownerId]);
@@ -159,6 +168,31 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
     } finally { if (alive.current) setJoinBusy(""); }
   }
 
+  // Authorized Apply: only the verified owner of a draft campaign, only a
+  // recommendation with a concrete suggested value. Success requires the
+  // backend's verified-save receipt (see groundedAnalysisApply.mjs), then
+  // the report reanalyzes from the refreshed record.
+  const canApply = kind === "campaign" && state.subject?.owner_id === state.ownerId && state.subject?.status === "draft";
+  async function applyFinding(finding) {
+    const applyable = applyableRecommendation(finding);
+    if (!canApply || !applyable || applyState[finding.id]?.phase === "applying") return;
+    setApplyState(prev => ({ ...prev, [finding.id]: { phase: "applying", message: "" } }));
+    setApplyNotice("");
+    try {
+      await applyGroundedRecommendation(authClient(), {
+        ownerId: state.ownerId, campaignId: id, field: applyable.field, value: applyable.value,
+      });
+      if (!alive.current) return;
+      setApplyState(prev => ({ ...prev, [finding.id]: { phase: "applied", message: "Applied — verified saved." } }));
+      setApplyNotice("Applied and verified saved: " + finding.title + ". Reanalyzing with the updated record…");
+      await load(true);
+      if (alive.current) setApplyNotice("Applied and verified saved: " + finding.title + ". Report refreshed.");
+    } catch (cause) {
+      if (alive.current)
+        setApplyState(prev => ({ ...prev, [finding.id]: { phase: "error", message: cause?.message || "The change could not be applied. Nothing was saved." } }));
+    }
+  }
+
   async function askNexus() {
     setNexus({ phase: "loading", answer: "", error: "" });
     try {
@@ -195,10 +229,16 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
   const social = CONNECTION_PLATFORMS.filter(p => p.kind === "social")
     .map(platform => {
       const record = groups.connections.find(row => matchesStoredConnection(row, OAUTH_PLATFORM_IDS[platform.id] || platform.id) && row.status !== "disconnected") || null;
-      return { platform, record, capability: connectionCapabilityReadiness({ record, authorizationEnabled: undefined }) };
+      const status = connectionStatus(platform, {
+        connected: record?.status === "connected" && Boolean(record?.verified_at),
+        providerReady: groups.readiness.providers,
+        runtimeReady: groups.readiness.runtimeReady,
+        readinessKnown: groups.phase === "ready" && groups.readiness.readinessKnown,
+      });
+      return { platform, record, status };
     })
     .filter(({ platform }) => !needle || platform.name.toLowerCase().includes(needle))
-    .sort((a, b) => Number(b.capability.connected) - Number(a.capability.connected)).slice(0, 8);
+    .sort((a, b) => Number(b.status.state === "connected") - Number(a.status.state === "connected")).slice(0, 8);
   const current = ANALYSIS_STAGES[stage - 1];
 
   return <main className="mx-auto max-w-3xl space-y-3 px-4 py-4 pb-28 sm:px-6 sm:py-5">
@@ -244,14 +284,30 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
         </ul>}
         {report.fixFirst.checksUnavailable &&
           <p role="status" className="text-sm text-muted-foreground">Strategy checks could not be verified just now; editorial fixes below still apply.</p>}
+        {applyNotice && <p role="status" aria-live="polite" className="rounded-xl border border-emerald-500/40 bg-card p-3 text-sm font-semibold">{applyNotice}</p>}
         {report.fixFirst.findings.length === 0
           ? <p className="text-sm">No editorial fixes flagged. Still verify accuracy and permissions yourself.</p>
-          : <ul className="space-y-3">{report.fixFirst.findings.map(finding => <li key={finding.id} className="rounded-xl border border-border p-3 text-sm">
+          : <ul className="space-y-3">{report.fixFirst.findings.map(finding => {
+              const applyable = canApply ? applyableRecommendation(finding) : null;
+              const apply = applyState[finding.id];
+              return <li key={finding.id} className="rounded-xl border border-border p-3 text-sm">
               <p className="font-semibold">{finding.title}</p>
               <p className="mt-1 text-muted-foreground">{finding.advice}</p>
-              <Link className="mt-1 inline-flex min-h-11 items-center font-semibold text-primary underline" to={editHref(finding.field)}>Open the relevant field</Link>
-            </li>)}</ul>}
-        <p className="text-xs text-muted-foreground">Suggestions never rewrite your claims or invent facts. You approve every edit.</p>
+              {applyable && <details className="mt-1">
+                <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-primary underline">Preview suggested {applyable.field}</summary>
+                <p className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-xl border border-border bg-card p-3">{String(applyable.value)}</p>
+              </details>}
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                {applyable && <button type="button" disabled={apply?.phase === "applying" || apply?.phase === "applied"}
+                  onClick={() => applyFinding(finding)} aria-label={"Apply suggestion: " + finding.title}
+                  className="ifund-stage-button min-h-11 rounded-xl px-4 font-semibold disabled:opacity-50">
+                  {apply?.phase === "applying" ? "Applying…" : apply?.phase === "applied" ? "Applied" : "Apply"}</button>}
+                <Link className="inline-flex min-h-11 items-center font-semibold text-primary underline" to={editHref(finding.field)}>Open the relevant field</Link>
+              </div>
+              {apply?.phase === "applied" && <p role="status" aria-live="polite" className="mt-1 font-semibold text-emerald-700 dark:text-emerald-300">{apply.message}</p>}
+              {apply?.phase === "error" && <p role="alert" className="mt-1 font-semibold">{apply.message}</p>}
+            </li>; })}</ul>}
+        <p className="text-xs text-muted-foreground">Suggestions never rewrite your claims or invent facts. You approve every edit.{kind === "campaign" && state.subject?.status !== "draft" ? " Apply is available on draft campaigns; published campaigns use Open field." : ""}</p>
       </>}
 
       {stage === 3 && <>
@@ -329,15 +385,16 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
         <p className="text-sm text-muted-foreground">IFund cannot join external groups for you today. Connect an account, review the group yourself, and approve any join on that platform. Nothing is auto-joined.</p>
         {groups.error && groups.phase === "ready" && <p role="status" className="text-sm text-muted-foreground">{groups.error}</p>}
         <ul className="space-y-3">
-          {social.map(({ platform, capability }) => <li key={platform.id} className="space-y-1 rounded-xl border border-border p-3 text-sm">
+          {social.map(({ platform, status }) => <li key={platform.id} className="space-y-1 rounded-xl border border-border p-3 text-sm" data-connection-state={status.state}>
             <p className="font-semibold">{platform.name} <span className="ml-1 rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold">
-              {capability.connected ? "Account connected" : "Not connected"}</span></p>
-            <p className="text-muted-foreground">{capability.connected
-              ? "Connected identity confirmed; group-joining permission has not been verified, so joining stays manual."
-              : capability.reason}</p>
+              {status.label}</span></p>
+            <p className="text-muted-foreground">{status.detail}</p>
             <Link to={"/connections?connect=" + encodeURIComponent(platform.id)}
               className="inline-flex min-h-11 items-center font-semibold text-primary underline">
-              {capability.connected ? "Review connection" : "Connect account"}</Link>
+              {status.state === "connected" ? "Review connection"
+                : status.state === "available" ? "Connect account"
+                : status.state === "not_set_up" ? "See connection options"
+                : "Check Connections"}</Link>
           </li>)}
         </ul>
       </>}
