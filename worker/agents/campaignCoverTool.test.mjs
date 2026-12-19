@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createCampaignCover} from "./campaignCoverTool.mjs";
+const OWNER="11111111-1111-4111-8111-111111111111", ID="22222222-2222-4222-8222-222222222222";
+const url="https://interplanetaryfund.com/api/media/campaign/file/33333333-3333-4333-8333-333333333333.jpg";
+const env={IFUND_AGENT_CAMPAIGN_COVER_ENABLED:"enabled"};
+function fixture({mismatch=false,quota=false,wrongOwner=false}={}){
+ const bytes=new Uint8Array(96);bytes.set([255,216,255]);
+ const calls=[];
+ const api={user:{id:OWNER,email_confirmed_at:"2026-12-01"},jwt:"fake-token",rest:async(method,path,body)=>{
+   calls.push("patch");assert.equal(method,"PATCH");assert.ok(path.includes("owner_id=eq."+OWNER));assert.ok(path.includes("status=eq.draft"));assert.ok(path.includes("cover_image_url=eq."));
+   return [{id:ID,owner_id:wrongOwner?ID:OWNER,status:"draft",cover_image_url:body.cover_image_url}];
+ }};
+ const fetcher=async(path,opts)=>{
+   assert.equal(opts.redirect,"error");
+   assert.equal(opts.headers.authorization,"Bearer fake-token");
+   if(path.endsWith("/generate")){
+     calls.push("generate");assert.ok(!opts.body.includes("Private person"));
+     if(quota)return Response.json({}, {status:429});
+     return Response.json({generated:true,lettering_check:"passed",mime_type:"image/jpeg",image_base64:btoa(String.fromCharCode(...bytes))});
+   }
+   assert.ok(path.endsWith("/upload"));calls.push("upload");
+   const sha256=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",opts.body)),b=>b.toString(16).padStart(2,"0")).join("");
+   return Response.json({url: mismatch?"https://wrong.example/a.jpg":url,content_type:"image/jpeg",bytes:bytes.length,sha256},{status:201});
+ };
+ return {api,fetcher,calls};
+}
+test("cover uses quota gateway, verifies upload and attaches only to owned empty draft",async()=>{
+ const f=fixture();
+ const result=await createCampaignCover({...f,env,campaignId:ID,category:"medical",brief:"Private person"});
+ assert.deepEqual(f.calls,["generate","upload","patch"]);
+ assert.equal(result.status,"done");assert.equal(result.cover_image_url,url+"#ifund-ai-artwork");
+});
+test("cover opt-out, quota and invalid upload/owner fail closed",async()=>{
+ for(const [opts,brief,expected,calls] of [[{},"no cover", "deferred",[]],[{quota:true},"cover","blocked",["generate"]],[{mismatch:true},"cover","blocked",["generate","upload"]],[{wrongOwner:true},"cover","blocked",["generate","upload","patch"]]]){
+  const f=fixture(opts);const result=await createCampaignCover({...f,env,campaignId:ID,category:"medical",brief});assert.equal(result.status,expected);assert.deepEqual(f.calls,calls);
+ }
+});

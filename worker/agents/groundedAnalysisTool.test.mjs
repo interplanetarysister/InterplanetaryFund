@@ -84,3 +84,24 @@ test("invented citation URLs are stripped, tool citations survive", async () => 
   assert.equal(receipt.sources[0].url, allowed);
   assert.equal("excerpt" in receipt.sources[0], false);
 });
+
+test("analysis distinguishes a truncated sample, missing scope and verified funding",async()=>{
+ const id="22222222-2222-4222-8222-222222222222";
+ const rows=Array.from({length:11},(_,i)=>({id:i===0?id:String(i),owner_id:OWNER,status:i===0?"active":"draft",goal_amount:i===0?500:null,summary:"",story:"",cover_image_url:""}));
+ const api={...apiWith(rows),rpc:async(name,body)=>{
+   assert.equal(name,"ifund_public_campaign_funding_totals");assert.deepEqual(body.p_campaign_ids,[id]);
+   return [{campaign_id:id,raised_amount:"125.00",donor_count:3}];
+ }};
+ const result=await runGroundedAnalysis({api,question:"Analyze my progress",fetcher:sourceFetcher});
+ assert.equal(result.facts.sample_truncated,true);
+ assert.equal(result.facts.campaign_count,10);
+ assert.equal(result.facts.campaigns[0].goal_progress_percent,25);
+ assert.equal(result.facts.campaigns[0].verified_gift_count,3);
+ assert.equal(result.facts.campaigns[1].goal_amount_usd,null);
+ assert.equal(result.facts.campaigns[1].verified_raised_usd,null);
+ const missing=await runGroundedAnalysis({api:apiWith([{...rows[0],id:"wrong"}]),question:"Analyze my campaign",campaignId:id,fetcher:sourceFetcher});
+ assert.equal(missing.state,"data_unavailable");
+ assert.equal(missing.facts.scope_unavailable,true);
+ assert.equal(missing.facts.campaign_count,null);
+ assert.equal(validateAnalysisCitations("See [1] and [99].",result).includes("[99]"),false);
+});

@@ -10,6 +10,7 @@
 // billing, role changes, DNS/hosting, or publishing/sending through
 // external platforms without the member's go-ahead in that workflow.
 import { appendTeamContext, redactTeamCredentials } from "./teamContext.js";
+import { createCampaignCover } from "./campaignCoverTool.mjs";
 import { campaignTodo, usablePurpose, uniqueOptions, verifiedCampaignDraft } from "./campaignTodo.mjs";
 
 export const MAX_RESPONSE_PARAGRAPHS = 2;
@@ -331,6 +332,9 @@ export function detectAgentAction(question) {
   const title = quoted(text);
   const goal = moneyAmount(text);
 
+  if (/^(?:please\s+)?(?:(?:can|could|would) you\s+(?:please\s+)?)?(?:create|make|start|set up|setup|build|draft)\s+(?:(?:a|an|my|our|new|draft)\s+){0,3}(?:campaign|fundraiser|fundraising page)\b/i.test(text))
+    return {kind:"create_campaign",title,goal,category:categoryOf(text),brief:text,negatedPublish};
+
   // Document intent wins over campaign/dispatch fall-through: a
   // document is saved as a private draft only, never published, and
   // never turned into a campaign because it mentions one.
@@ -645,7 +649,7 @@ const PRIVATE_DRAFT_KINDS = Object.freeze({
  * action?} with the answer already inside the 2-paragraph cap (story
  * output exempt). Throws only on unverifiable upstream failures.
  */
-export async function executeAgentAction({ api, env, action, campaignId, requestId }) {
+export async function executeAgentAction({ api, env, action, campaignId, requestId, fetcher=fetch }) {
   const done = (answer, receipt) => ({
     answer: limitParagraphs(answer), actions_performed: true,
     action: receipt ? { kind: action.kind, ...receipt } : { kind: action.kind },
@@ -859,10 +863,12 @@ export async function executeAgentAction({ api, env, action, campaignId, request
         actions_performed:false,action:receipt(options)};
     }
     todo.set("save","done","Owner, draft status, ID and all saved fields verified.");
+    const cover=await createCampaignCover({api,env,campaignId:saved.id,category,brief:safeAction.brief,fetcher});
+    todo.set("cover",cover.status,cover.detail);
     const link=campaignLink(saved.id,saved.status);
-    const next=goal?"Review it before publishing.":"What fundraising amount should I set? I left it blank rather than guessing.";
-    return done(`Done — I created your draft campaign "${clean(saved.title)}"${goal ? ` with a $${goal} goal` : ""}. Open it here: ${link.campaign_url} — it has not been published. ${next}`,
-      {campaign_id:saved.id,status:saved.status,title:clean(saved.title),...link,...options,checklist:todo.receipt()});
+    const next=goal?"Review it before publishing.":"What fundraising amount should I set? I left it blank rather than guessing. Open the draft to set its goal or ask me there.";
+    return done(`Done — I created your draft campaign "${clean(saved.title)}"${goal ? ` with a $${goal} goal` : ""}. Open it here: ${link.campaign_url} — it has not been published. ${cover.status==="done"?"The AI cover is attached. ":cover.status==="deferred"?"":"Artwork remains incomplete: "+cover.detail+" "}${next}`,
+      {campaign_id:saved.id,status:saved.status,title:clean(saved.title),...link,...options,...(cover.cover_image_url?{cover_image_url:cover.cover_image_url}:{}),checklist:todo.receipt()});
   }
 
   if (action.kind === "create_social_post") {

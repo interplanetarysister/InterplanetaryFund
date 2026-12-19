@@ -21,7 +21,7 @@ import { detectRefineKnowledgeIntent, buildGoalKnowledgePlan, refineEventKey,
 import { verifiedTeamHistoryBrief, specialistSkillBoundary } from "./sharedSkillCatalog.mjs";
 import { routeAgentPracticeTask } from "./teamPracticeTask.mjs";
 import { runSpecialistPractice } from "./agentPracticalSkills.mjs";
-import { detectAnalysisRequest, runGroundedAnalysis,
+import { GROUNDED_ANALYSIS_TOOL, detectAnalysisRequest, runGroundedAnalysis,
   groundedAnalysisInstruction, validateAnalysisCitations,
   analysisReceipt } from "./groundedAnalysisTool.mjs";
 import { detectAgentAction, executeAgentAction, isAdviceQuestion, isStoryGenerationRequest, limitParagraphs, stripFalseActionClaims, stripUngroundedContext, AGENT_GROUNDING_RULE } from "./agentActions.js";
@@ -176,6 +176,8 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
       agents:configured?Object.keys(SPECIALISTS):[],
       team_context:env.IFUND_TEAM_CONTEXT_ENABLED === "enabled",
       campaign_todo_version:CAMPAIGN_TODO_VERSION,
+      grounded_analysis_version:GROUNDED_ANALYSIS_TOOL.version,
+      campaign_cover_enabled:env.IFUND_AGENT_CAMPAIGN_COVER_ENABLED==="enabled",
       // The status read itself is public; asking a question is not.
       requires_membership:false,question_requires_membership:true,
       external_publishing:false,provider_actions:false,owner_actions:true};
@@ -229,7 +231,8 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     // for an explicit single-domain action request from the member.
     // Advice-only asks (including builder/growth advice) never create
     // a dispatch or a saved draft: they get a direct answer only.
-    const adviceOnly=isAdviceQuestion(input.question);
+    const analysisRequested=detectAnalysisRequest(input.question);
+    const adviceOnly=analysisRequested || isAdviceQuestion(input.question);
     const dispatch=input.selected==="nexus" && !adviceOnly
       ? buildDispatch({question:input.question,requestId:input.requestId})
       : null;
@@ -406,7 +409,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     // request about the member's own campaigns/content/profile executes
     // here with the member's verified JWT (RLS authoritative) and returns
     // a receipt, instead of advisory text telling the member to do it.
-    const detectedAction=detectAgentAction(input.question);
+    const detectedAction=analysisRequested ? null : detectAgentAction(input.question);
     // Phase 1: NEXUS executes a planned specialist draft/save dispatch in
     // this reply. A goal-knowledge plan keeps the advisory path so its
     // tier notice is never swallowed by a draft receipt.
@@ -428,7 +431,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
       let outcome;
       try {
         outcome=await executeAgentAction({api,env,action:detectedAction,
-          campaignId:input.campaignId,requestId:input.requestId});
+          campaignId:input.campaignId,requestId:input.requestId,fetcher});
       } catch {
         fail(503,"I couldn't finish that just now — nothing was changed. Please try again in a moment.");
       }
@@ -568,7 +571,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     // the model may cite only what the tool returned. Tool failure
     // degrades to an honest unavailable state, never invented facts.
     let analysis=null;
-    if (detectAnalysisRequest(input.question)) {
+    if (analysisRequested) {
       try {
         analysis=await runGroundedAnalysis({api,question:input.question,
           campaignId:input.campaignId,fetcher});
@@ -634,7 +637,26 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     const answer=validateTeamAnswer(result,input.selected,{storyExempt,question:input.question,history});
     // Invented citations never reach the member: only URLs the grounded
     // analysis tool actually retrieved may stay in an analysis answer.
-    if (analysis) answer.answer=validateAnalysisCitations(answer.answer,analysis);
+    if (analysis) {
+      answer.answer=validateAnalysisCitations(answer.answer,analysis);
+      const limits=[analysis.facts.sample_truncated?"Analysis covers your 10 most recently updated campaigns, not every campaign.":null,
+        analysis.facts.scope_unavailable?"The selected campaign could not be verified.":analysis.state==="data_unavailable"?"Campaign records were unavailable.":null,
+        analysis.sources.length===0?"Live research was unavailable this time.":null].filter(Boolean);
+      if(limits.length) answer.answer=limitParagraphs(limits.join(" ")+" "+answer.answer);
+    }
+    else if (analysisRequested) answer.answer="Verified analysis is unavailable right now. No campaign changes were made. Please retry when the analysis service is available.";
+    if (analysis && teamContextOn) {
+      try {
+        const key=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode("grounded-analysis:"+input.requestId))).slice(0,16);
+        const hex=Array.from(key,b=>b.toString(16).padStart(2,"0")).join("");
+        const eventKey=[hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join("-");
+        const stored=await appendTeamContext({env,jwt:api.jwt,eventKey,agentId:contextAgentId,
+          campaignId:analysis.state==="ready"?input.campaignId:null,
+          content:JSON.stringify({grounded_analysis_receipt:analysisReceipt(analysis)}),
+          speaker:"agent",fetcher});
+        analysis.context_saved=stored?.state==="saved";
+      } catch { analysis.context_saved=false; }
+    }
     if (env.IFUND_TEAM_CONTEXT_ENABLED === "enabled") {
       await appendTeamContext({env,jwt:api.jwt,eventKey:replyEventKey(input.requestId),
         agentId:contextAgentId,content:answer.answer,campaignId:input.campaignId,speaker:"agent",fetcher});

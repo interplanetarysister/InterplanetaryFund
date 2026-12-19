@@ -1,7 +1,7 @@
 // Server-owned campaign creation to-do tool. No model may mark a step done.
 // The executor records results, not intentions, and distinguishes private
 // draft readiness from the separate human-authorized publishing workflow.
-export const CAMPAIGN_TODO_VERSION = "2026-12-18-v1";
+export const CAMPAIGN_TODO_VERSION = "2026-12-18-v2";
 const STEPS = [
   ["permission", "Verify campaign AI permission"],
   ["purpose", "Identify the member's stated purpose"],
@@ -10,7 +10,7 @@ const STEPS = [
   ["titles", "Prepare five title choices"],
   ["summaries", "Prepare two short descriptions"],
   ["story", "Prepare and check the story"],
-  ["cover", "Prepare a cover direction; verify actual media separately"],
+  ["cover", "Generate, verify and attach a cover if authorized"],
   ["agreement", "Check member agreement"],
   ["save", "Save and verify owner-scoped private draft"],
   ["publish", "Keep publication behind member approval"],

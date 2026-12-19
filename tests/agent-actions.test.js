@@ -521,3 +521,14 @@ test("campaign todo completes safe preparation but never bypasses the agreement"
   assert.ok(body.action.checklist.needs_input.includes("agreement"));
   assert.ok(!calls.some(([u,m])=>u.includes("/ifund_campaigns?")&&m==="POST"));
 });
+
+test("campaign creation with cover still invokes campaign checklist",()=>{
+ assert.equal(detectAgentAction("Create a campaign for my school and generate a cover image").kind,"create_campaign");
+});
+test("Analyze button with a requested action stays read only",async()=>{
+ const {fetcher,calls}=backend();
+ const body=await (await routeTeamQuestion(request("Please analyze my situation and suggest specific, realistic next steps. My request: create a campaign for my school"),env,fetcher)).json();
+ assert.equal(body.actions_performed,false);
+ assert.ok(body.analysis);
+ assert.ok(!calls.some(([url,method])=>url.includes("/ifund_campaigns?")&&method==="POST"));
+});
