@@ -122,14 +122,14 @@ test("scanner self-check: synthetic clickable div is a defect, audited pin is no
   );
 });
 
-test("every pointer handler is native-interactive or an audited exception (667 traced, 9 non-interactive)", () => {
+test("every pointer handler is native-interactive or an audited exception (668 traced, 9 non-interactive)", () => {
   const { handlerSites } = scan();
-  assert.equal(handlerSites.length, 667); // +1 native-button NEXUS pill onClick Phase 1
+  assert.equal(handlerSites.length, 668); // +1 AgentToolPermissions retry button
   const byTag = {};
   for (const site of handlerSites) byTag[site.tag] = (byTag[site.tag] || 0) + 1;
   assert.deepEqual(byTag, {
     // +1 NEXUS pill button Phase 1
-    button: 639, Link: 9, div: 3, NavLink: 1, nav: 1, a: 4,
+    button: 640, Link: 9, div: 3, NavLink: 1, nav: 1, a: 4,
     ChatNewMessagePill: 4, svg: 1, g: 2, Button: 1, li: 1, section: 1,
   });
   const nonInteractive = handlerSites.filter((s) => NON_INTERACTIVE.has(s.tag));
@@ -184,12 +184,12 @@ test("audited exceptions keep their keyboard alternatives", () => {
   assert.match(shorts, />Next<\/button>/);
 });
 
-test("cursor-pointer only on summary/label/Link and the audited option (103 traced)", () => {
+test("cursor-pointer only on summary/label/Link and the audited option (105 traced)", () => {
   const { cursorSites } = scan();
-  assert.equal(cursorSites.length, 103); // +2 Phase 3 Fuel costs/Shields summaries
+  assert.equal(cursorSites.length, 105); // +summary and toggle label in AgentToolPermissions
   const byTag = {};
   for (const site of cursorSites) byTag[site.tag] = (byTag[site.tag] || 0) + 1;
-  assert.deepEqual(byTag, { Link: 2, summary: 87, label: 13, li: 1 });
+  assert.deepEqual(byTag, { Link: 2, summary: 88, label: 14, li: 1 });
   // Every cursor-pointer label wraps a real input, so the input —
   // not the label — is the keyboard target.
   for (const site of cursorSites.filter((s) => s.tag === "label")) {
