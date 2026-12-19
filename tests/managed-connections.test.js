@@ -115,17 +115,17 @@ test("unauthenticated and disabled runtime cannot reach Supabase", async () => {
   const health = await r.json();
   assert.equal(health.ok, true);
   assert.equal(health.service, "ifund-managed-connections-agent");
-  assert.match(health.release, /^\d{4}\.\d{2}\.\d{2}-\d+$/);
+  assert.match(health.release, /^\d{4}\.\d{2}\.\d{2}-[a-z0-9-]+$/);
   assert.equal(health.enabled, true);
   assert.equal(health.provider_execution, false);
   assert.equal(health.financial_authority, false);
 });
-test("workspace checks fresh auth then authoritative backend and returns all43 catalog identities without access claims", async () => {
+test("workspace checks fresh auth then authoritative backend and returns all 44 catalog identities without access claims", async () => {
   const p = provider();
   const r = await handleManagedConnections(http(), env, p.fetch),
     w = await r.json();
   assert.equal(r.status, 200);
-  assert.equal(w.providers.length, 43);
+  assert.equal(w.providers.length, 44);
   assert.equal(p.calls.length, 3);
   assert.ok(p.calls[0].url.endsWith("/auth/v1/user"));
   assert.ok(p.calls[2].url.endsWith("/rpc/ifund_connections_workspace"));

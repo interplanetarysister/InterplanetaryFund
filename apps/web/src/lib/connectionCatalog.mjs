@@ -385,11 +385,21 @@ export const CONNECTION_PLATFORMS = Object.freeze([
     "id": "notion",
     "name": "Notion",
     "kind": "app",
-    "method": "guide",
+    "method": "secure",
     "site": "https://www.notion.com",
     "accent": "#64748b",
     "brand": "#000000",
     "icon": "notion"
+  },
+  {
+    "id": "todoist",
+    "name": "Todoist",
+    "kind": "app",
+    "method": "secure",
+    "site": "https://todoist.com",
+    "accent": "#64748b",
+    "brand": "#E44332",
+    "icon": "todoist"
   },
   {
     "id": "outlook",
@@ -464,14 +474,14 @@ export const CONNECTION_PLATFORMS = Object.freeze([
 export const OAUTH_PLATFORM_IDS = Object.freeze({
  facebook:"facebook_pages",instagram:"instagram",youtube:"youtube",linkedin:"linkedin",tiktok:"tiktok",x:"x",google:"google",
  discord:"discord",github:"github",twitch:"twitch",slack:"slack",patreon:"patreon",eventbrite:"eventbrite",
- pinterest:"pinterest",reddit:"reddit"
+ pinterest:"pinterest",reddit:"reddit",notion:"notion",todoist:"todoist"
 });
 export const CONNECTION_PROVIDER_ALIASES = Object.freeze({
  facebook_pages:["facebook_pages","facebook"],instagram:["instagram","instagram_business"],
  youtube:["youtube","youtube_channel"],google:["google","google_account"],
  linkedin:["linkedin"],tiktok:["tiktok"],x:["x","twitter"],
  discord:["discord"],github:["github"],twitch:["twitch"],slack:["slack"],
- patreon:["patreon"],eventbrite:["eventbrite"],pinterest:["pinterest"],reddit:["reddit"]
+ patreon:["patreon"],eventbrite:["eventbrite"],pinterest:["pinterest"],reddit:["reddit"],notion:["notion"],todoist:["todoist"]
 });
 export function matchesStoredConnection(row,providerId) {
  return Boolean(row && (CONNECTION_PROVIDER_ALIASES[providerId] || [providerId]).includes(row.provider));

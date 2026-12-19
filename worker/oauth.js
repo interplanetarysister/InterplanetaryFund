@@ -136,6 +136,43 @@ const PROVIDERS = Object.freeze({
     scopeDelimiter: ',', pkce: false, allowMissingTokenType: true,
     subject: (data) => data.user_id || data.id,
   },
+  // Notion MCP OAuth (verified developers.notion.com/guides/mcp, 2026-12-18):
+  // a separate issuer from the Developer-portal REST integration. MCP tokens
+  // work only with https://mcp.notion.com/mcp and vice versa. PKCE S256 is
+  // mandatory, scope is the single "default", and the RFC 8707 resource
+  // parameter must bind the token at authorize AND token exchange. Client
+  // credentials come from dynamic client registration (confidential client)
+  // or a Client ID Metadata Document; they are bound as Cloudflare secrets
+  // and this provider stays fail-closed until Mikki binds them. Identity
+  // (user_id/workspace_id) arrives in the code-exchange token response;
+  // there is no REST profile call for an MCP token.
+  notion: {
+    clientId: 'NOTION_OAUTH_CLIENT_ID', clientSecret: 'NOTION_OAUTH_CLIENT_SECRET',
+    authorize: 'https://mcp.notion.com/authorize',
+    token: 'https://mcp.notion.com/token',
+    profile: null,
+    scopes: ['default'], tokenAuth: 'basic', pkce: true,
+    authorizeParams: { resource: 'https://mcp.notion.com/mcp' },
+    tokenParams: { resource: 'https://mcp.notion.com/mcp' },
+    subjectFromToken: (token) => token.user_id || token.subject || token.workspace_id,
+    subject: (data) => data.id,
+  },
+  // Todoist OAuth (verified developer.todoist.com + MCP protected-resource
+  // metadata, 2026-12-18): one authorization server for REST and
+  // https://ai.todoist.net/mcp, tokens audience-bound via the resource
+  // parameter. data:read_write is the only scope the MCP resource
+  // advertises; delete scopes are deliberately not requested for MCP.
+  todoist: {
+    clientId: 'TODOIST_OAUTH_CLIENT_ID', clientSecret: 'TODOIST_OAUTH_CLIENT_SECRET',
+    authorize: 'https://todoist.com/oauth/authorize',
+    token: 'https://todoist.com/oauth/access_token',
+    profile: 'https://api.todoist.com/api/v1/user',
+    scopes: ['data:read_write'], tokenAuth: 'body', pkce: true,
+    authorizeParams: { resource: 'https://ai.todoist.net/mcp' },
+    tokenParams: { resource: 'https://ai.todoist.net/mcp' },
+    allowMissingTokenType: true,
+    subject: (data) => data.id,
+  },
 });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -346,6 +383,8 @@ export function providerConfig(provider, env) {
     eventbrite: 'EVENTBRITE_OAUTH_ENABLED',
     pinterest: 'PINTEREST_TRIAL_APPROVED',
     reddit: 'REDDIT_COMMERCIAL_APPROVED',
+    notion: 'NOTION_OAUTH_ENABLED',
+    todoist: 'TODOIST_OAUTH_ENABLED',
   };
   const approvalFlag = approvalFlags[provider];
   if (approvalFlag && env[approvalFlag] !== 'true') return null;
@@ -425,6 +464,7 @@ async function exchangeCode(provider, config, code, verifier, redirectUri, fetch
     }
   }
   if (config.pkce) form.set('code_verifier', verifier);
+  for (const [key, value] of Object.entries(config.tokenParams || {})) form.set(key, value);
 
   const headers = { accept: 'application/json' };
   if (config.useRedditUserAgent) headers['user-agent'] = 'web:interplanetaryfund.connections:1.0 (contact: support@interplanetaryfund.com)';
@@ -475,6 +515,24 @@ async function exchangeCode(provider, config, code, verifier, redirectUri, fetch
   return token;
 }
 async function fetchIdentity(config, token, fetcher) {
+  // Providers whose identity arrives in the token response itself (Notion
+  // MCP OAuth: user_id/workspace_id on code exchange, preserved in the
+  // encrypted vault payload as `subject` for refresh rechecks). No profile
+  // call is made; an MCP token must never be sent to the REST API.
+  if (typeof config.subjectFromToken === 'function') {
+    const subject = config.subjectFromToken(token);
+    if ((typeof subject !== 'string' && typeof subject !== 'number') ||
+        !String(subject) || String(subject).length > 255) {
+      throw new Error('OAuth provider identity could not be verified.');
+    }
+    const scopeValue = token.scope || token.scopes;
+    const grantedScopes = Array.isArray(scopeValue)
+      ? scopeValue.map(String)
+      : typeof scopeValue === 'string'
+        ? scopeValue.split(/[ ,]+/).filter(Boolean)
+        : [...(config.scopes || [])];
+    return { subject: String(subject), profile: {}, grantedScopes };
+  }
   const res = await fetcher(config.profile, {
     headers: {
       authorization: 'Bearer ' + token.access_token, accept: 'application/json',
@@ -568,6 +626,9 @@ async function refreshProviderToken(provider, config, previous, fetcher) {
     }
   }
 
+  for (const [key, value] of Object.entries(config.tokenParams || {})) {
+    if (provider !== 'facebook_pages') form.set(key, value);
+  }
   const headers = { accept: 'application/json' };
   if (config.useRedditUserAgent) headers['user-agent'] = 'web:interplanetaryfund.connections:1.0 (contact: support@interplanetaryfund.com)';
   let endpoint = config.token;
@@ -638,7 +699,7 @@ export async function loadUsableProviderToken(provider, account, config, env, fe
       typeof previous.refresh_token !== 'string') {
     // Preserve the legacy seven-provider reconnect requirement. Only the
     // new identity-only integrations may reverify a non-refreshable token.
-    if (!['discord','github','twitch','slack','patreon','eventbrite','pinterest','reddit'].includes(provider)) {
+    if (!['discord','github','twitch','slack','patreon','eventbrite','pinterest','reddit','notion','todoist'].includes(provider)) {
       throw Object.assign(new Error('The provider connection needs to be reconnected.'), { code: 'reconnect' });
     }
     if (previous.expires_at && Date.parse(previous.expires_at) <= Date.now()) {
@@ -663,6 +724,7 @@ export async function loadUsableProviderToken(provider, account, config, env, fe
   const expiresIn = Number(refreshed.expires_in);
   const refreshExpiresIn = Number(refreshed.refresh_token_expires_in || refreshed.refresh_expires_in);
   const tokenPayload = {
+    subject: identity.subject,
     access_token: refreshed.access_token,
     refresh_token: refreshed.refresh_token || null,
     token_type: 'Bearer',
@@ -948,6 +1010,7 @@ export async function routeOAuthRequest(request, env, fetcher = fetch) {
     const refreshToken = typeof token.refresh_token === 'string' && token.refresh_token
       ? token.refresh_token : previousTokens?.refresh_token || null;
     const tokenPayload = {
+      subject: identity.subject,
       access_token: token.access_token,
       refresh_token: refreshToken,
       token_type: 'Bearer',

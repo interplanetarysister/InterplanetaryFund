@@ -27,7 +27,9 @@ const PROVIDER_APPROVALS = [
   ["patreon","Patreon API v2 identity"],
   ["eventbrite","Eventbrite organizer identity"],
   ["pinterest","Pinterest Trial or Standard API authorization"],
-  ["reddit","Reddit commercial Data API approval"]
+  ["reddit","Reddit commercial Data API approval"],
+  ["notion","Notion MCP OAuth client registration"],
+  ["todoist","Todoist app authorization"]
 ];
 export default function AdminConnections() {
  const [status,setStatus] = useState("loading");

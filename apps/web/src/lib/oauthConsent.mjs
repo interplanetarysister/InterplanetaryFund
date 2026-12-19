@@ -234,6 +234,32 @@ export const OAUTH_CONSENT_PROVIDERS = Object.freeze(
         "Publish content to your Instagram business account — this is a permission Instagram asks you to approve; IFund still will not publish anything without your separate approval first.",
       ],
     },
+    {
+      id: "notion",
+      name: "Notion",
+      scopes: ["default"],
+      approvalFlag: "NOTION_OAUTH_ENABLED",
+      clientIdEnv: "NOTION_OAUTH_CLIENT_ID",
+      clientSecretEnv: "NOTION_OAUTH_CLIENT_SECRET",
+      requests: [
+        "Confirm your Notion identity (your Notion user and workspace id).",
+        "Let your IFund agents use Notion tools you switch on in Settings — reading pages and databases, and creating or changing content only with your approval first.",
+        "Notion does not offer a read-only permission for this connection; IFund's own per-tool switches and approvals are what limit your agents.",
+      ],
+    },
+    {
+      id: "todoist",
+      name: "Todoist",
+      scopes: ["data:read_write"],
+      approvalFlag: "TODOIST_OAUTH_ENABLED",
+      clientIdEnv: "TODOIST_OAUTH_CLIENT_ID",
+      clientSecretEnv: "TODOIST_OAUTH_CLIENT_SECRET",
+      requests: [
+        "Confirm your Todoist identity (your Todoist account id).",
+        "Read your Todoist tasks, projects, labels, and filters.",
+        "Add and update tasks and projects — only through agent tools you switch on in Settings, with your approval first for changes.",
+      ],
+    },
   ].map((row) => Object.freeze(row)),
 );
 

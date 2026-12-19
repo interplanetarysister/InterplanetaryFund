@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useEnumParam } from "@/hooks/useUrlState";
 import AIPermissionPreferences from "@/components/permissions/AIPermissionPreferences";
 import AgentSocialCredentials from "@/components/permissions/AgentSocialCredentials";
+import AgentToolPermissions from "@/components/permissions/AgentToolPermissions";
 import MarketingPreferences from "./MarketingPreferences";
 import CommunicationPreferences from "@/components/CommunicationPreferences";
 import Connections from "./Connections";
@@ -35,7 +36,7 @@ export default function ManagePermissions() {
         ["ai","AI Assistance"],["platforms","Connected platforms"],["marketing","Optional marketing"],["supporter-updates","Supporter updates"],["documents","Campaign documents"],["devices","Devices"]
       ].map(([id,label],index)=><button key={id} type="button" onClick={()=>setOpen(id)} aria-pressed={open===id} className={`ifund-stage ifund-stage-${index+1} ifund-stage-outline ifund-interactive min-h-11 rounded-xl px-4 font-semibold ${open===id ? "bg-primary/10 ring-2 ring-primary" : "bg-card"}`}>{index+1}. {label}</button>)}
     </div>
-    {open==="ai" && <div className="space-y-6"><AIPermissionPreferences /><AgentSocialCredentials /></div>}
+    {open==="ai" && <div className="space-y-6"><AIPermissionPreferences /><AgentSocialCredentials /><AgentToolPermissions /></div>}
     {open==="platforms" && <div className="space-y-3">
       <p className="text-sm text-muted-foreground">Connect your accounts and manage their permissions here. Connecting an account does not give IFund permission to publish for you.</p>
       <Connections/>

@@ -117,10 +117,17 @@ export function createToolRegistry({
       !b.input_schema ||
       !Array.isArray(b.roles) ||
       !b.roles.length ||
-      !["read", "write"].includes(b.effect) ||
+      !["read", "write", "destructive"].includes(b.effect) ||
       "consequential" in b ||
-      (!readTools.has(b.name) && b.effect !== "write") ||
-      (b.effect === "write" && typeof b.verifyReceipt !== "function") ||
+      // Read is an explicit allowlist; destructive can never be read.
+      (b.effect === "read" && !readTools.has(b.name)) ||
+      (readTools.has(b.name) && b.effect === "destructive") ||
+      // Destructive tools must name their approval path at registration:
+      // queue (approval queue) or exact (exact-input owner approval).
+      // There is no standing-approval mode.
+      (b.effect === "destructive" &&
+        !["queue", "exact"].includes(b.approval_mode)) ||
+      (b.effect !== "read" && typeof b.verifyReceipt !== "function") ||
       registered.has(b.name)
     )
       throw Error("Invalid agent tool registration.");
@@ -164,6 +171,9 @@ export function createToolRegistry({
           return (
             available(b) &&
             b.roles.includes(role) &&
+            // Destructive tools are never model-offered; they run only
+            // through an approval-verified invocation path.
+            b.effect !== "destructive" &&
             (!adminTools.has(name) || scope.verified_admin === true)
           );
         })
@@ -231,7 +241,7 @@ export function createToolRegistry({
       )
         throw Error("Current IFund help permission is required.");
       if (
-        exactApprovalTools.has(name) &&
+        (exactApprovalTools.has(name) || b.effect === "destructive") &&
         (scope.owner_approval_verified !== true ||
           scope.approval_tool !== name ||
           scope.approved_input_hash !== (await toolInputHash(normalized)))
@@ -251,7 +261,7 @@ export function createToolRegistry({
       if (!available(b)) throw Error("This tool needs fresh verification.");
       const result = await b.invoke({ input: normalized, scope });
       if (
-        b.effect === "write" &&
+        b.effect !== "read" &&
         (await b.verifyReceipt(result, scope, normalized)) !== true
       )
         throw Error("This action has not been confirmed.");

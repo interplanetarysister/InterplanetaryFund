@@ -329,3 +329,77 @@ test("incident and builder approval or deployment remains a protected owner acti
     );
   assert.equal(calls, 0);
 });
+
+test("destructive tools require an approval path, are never model-offered, and need exact approval", async () => {
+  // Registration without an approval path is rejected; standing is not a mode.
+  for (const approval_mode of [undefined, "standing", "none"])
+    assert.throws(() =>
+      createToolRegistry({
+        bindings: [
+          binding({
+            name: "sendCommunication",
+            roles: ["communications_agent"],
+            effect: "destructive",
+            approval_mode,
+            verifyReceipt: async () => true,
+          }),
+        ],
+        authorize: async () => scope("communications_agent"),
+      }),
+    );
+  // A read-allowlisted name can never be registered destructive.
+  assert.throws(() =>
+    createToolRegistry({
+      bindings: [
+        binding({
+          effect: "destructive",
+          approval_mode: "exact",
+          verifyReceipt: async () => true,
+        }),
+      ],
+      authorize: async () => scope("story_agent"),
+    }),
+  );
+  let calls = 0;
+  const input = { preview_id: "44444444-4444-4444-8444-444444444444" };
+  const hash = await toolInputHash(input);
+  const b = binding({
+    name: "sendCommunication",
+    roles: ["communications_agent"],
+    effect: "destructive",
+    approval_mode: "exact",
+    verifyReceipt: async () => true,
+    invoke: async () => {
+      calls++;
+      return { done: true };
+    },
+  });
+  const unapproved = createToolRegistry({
+    bindings: [b],
+    authorize: async () => scope("communications_agent"),
+  });
+  // Never offered to the model, even with an eligible scope.
+  assert.deepEqual(
+    unapproved.definitions("communications_agent", scope("communications_agent")),
+    [],
+  );
+  await assert.rejects(
+    unapproved.invoke("communications_agent", "sendCommunication", input, {}),
+    /owner approval/,
+  );
+  assert.equal(calls, 0);
+  const approved = createToolRegistry({
+    bindings: [b],
+    authorize: async () => ({
+      ...scope("communications_agent"),
+      owner_approval_verified: true,
+      approval_tool: "sendCommunication",
+      approved_input_hash: hash,
+    }),
+  });
+  assert.deepEqual(
+    await approved.invoke("communications_agent", "sendCommunication", input, {}),
+    { done: true },
+  );
+  assert.equal(calls, 1);
+});
