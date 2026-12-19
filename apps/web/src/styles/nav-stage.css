@@ -272,3 +272,52 @@
 }
 .ifund-sidebar .ifund-nav-label { flex: 1 1 auto; min-width: 0; }
 .ifund-sidebar .ifund-nav-chevron { flex-shrink: 0; margin-left: auto; }
+
+/* Repair round 4 (2026-12-18, desktop 1920 retest): "Grants &
+   Opportunities" text touched the pill's right border and painted over
+   the chevron. Root cause rounds 2-3 missed: styles-ifund-studio.css
+   (imported via index.css, before this file) sizes the nav to its
+   content and forbids label shrink/wrap --
+     .ifund-sidebar-nav { inline-size: max-content; align-self: flex-start }
+     .ifund-sidebar-nav .ifund-nav-label { white-space: nowrap; flex-shrink: 0 }
+   Round 2 set white-space:normal on the pill only; the label's own
+   nowrap rule (higher than inheritance) kept the text on one line, so
+   inside the fixed 250px desktop sidebar the shrunken label box
+   overflowed visibly across the chevron to the border. The rules below
+   use equal-or-higher specificity in this later-imported file: the nav
+   stretches to the sidebar/drawer width instead of max-content, the
+   label (and its inner spans) may shrink and wrap at word boundaries,
+   and the icon chip + chevron never shrink. Geometry check (pill =
+   sidebar/drawer - 16px nav padding - 8px inner padding; fixed chrome
+   = 28px pill padding + 4px border + 35px icon + 2x10px gaps + 16px
+   chevron = 103px): 320px drawer pill 251px -> label 148px wraps;
+   390px drawer (320px cap) pill 296px -> label 193px; 768/1280/1920px
+   sidebar 250px -> pill 226px -> label 123px wraps to
+   "Grants &" / "Opportunities" (~105px longest word at 14px semibold).
+   No width overflows; the chevron stays inside the right padding. */
+.ifund-sidebar-nav {
+  inline-size: auto; width: 100%; align-self: stretch;
+}
+@media (min-width: 768px) {
+  .ifund-desktop-sidebar { inline-size: 250px; }
+  .ifund-desktop-sidebar.ifund-rail { inline-size: 74px; }
+}
+.ifund-drawer { inline-size: min(86vw, 320px); }
+.ifund-sidebar a.ifund-nav-link,
+.ifund-sidebar button.ifund-nav-section-toggle {
+  gap: .625rem; padding-inline: .875rem;
+}
+.ifund-sidebar-nav .ifund-nav-label {
+  flex: 1 1 auto; min-width: 0;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.ifund-sidebar a.ifund-nav-link .ifund-nav-label > span,
+.ifund-sidebar button.ifund-nav-section-toggle .ifund-nav-label > span {
+  min-width: 0; white-space: normal; overflow-wrap: anywhere;
+}
+.ifund-sidebar .ifund-nav-icon { flex: 0 0 auto; }
+.ifund-sidebar .ifund-nav-chevron {
+  flex: 0 0 auto; width: 1rem; height: 1rem; margin-left: auto;
+}
+/* Rail (icon-only) keeps its tighter padding; label/chevron hidden. */
+.ifund-rail a.ifund-nav-link { padding-inline: .6rem; }

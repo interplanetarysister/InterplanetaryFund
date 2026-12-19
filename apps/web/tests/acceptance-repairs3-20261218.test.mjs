@@ -60,7 +60,9 @@ test("cover tool avoids same-zone self-fetch and retries 522", () => {
   assert.match(tool, /IFUND_IMAGE_STUDIO\?\.fetch/);
   assert.match(tool, /routeImageStudio\(request/);
   assert.match(tool, /uploadCoverObject\(\{env,request/);
-  assert.match(tool, /\[502,503,504,522\]/);
+  // Round 4: 502 (lettering exhausted) is definitive — no allowance-burning retry.
+  assert.match(tool, /\[503,504,522\]/);
+  assert.match(tool, /route="in-process"/);
 });
 
 test("sidebar nav cannot overflow horizontally", () => {

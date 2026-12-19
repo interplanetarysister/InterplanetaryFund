@@ -7,6 +7,13 @@
   // Bindings: AI (ai); plain_text IFUND_TEAM_CONTEXT_ENABLED,
   // IFUND_TEAM_QUESTIONS_ENABLED, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL;
   // secret_text IFUND_WORKFORCE_EXECUTOR_KEY.
+  // Campaign cover (round 4, verified live 2026-12-18): this Worker has
+  // NO IFUND_IMAGE_STUDIO service binding, NO IFUND_IMAGE_AI_ENABLED and
+  // NO R2 binding. Cover generation therefore runs in-process on the AI
+  // binding under IFUND_AGENT_CAMPAIGN_COVER_ENABLED (consent/quota/
+  // lettering checks unchanged); upload goes to the public origin where
+  // Pages holds R2 + media flag + secret key. Do not "fix" the missing
+  // flag by fetching the public generate route — that 522s at the edge.
   "$schema": "https://json.schemastore.org/wrangler.json",
   "name": "ifund-agent-question",
   "main": "index.mjs",

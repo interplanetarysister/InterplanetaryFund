@@ -63,26 +63,47 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
   if(!api.user.email_confirmed_at)
     return {status:"needs_input",detail:"Confirm your email before artwork can be saved."};
   let uploaded=false;
+  // Stage/route receipt: every outcome names where it stopped and which
+  // transport carried generation, so a failure is diagnosable from the
+  // checklist detail alone (round 4 observability).
+  let stage="generate", route="public-origin";
+  const receipt=(result)=>({...result,stage,route,
+    detail:result.detail+" [stage:"+stage+" route:"+route+"]"});
   try {
     const auth={authorization:"Bearer "+api.jwt, "content-type":"application/json"};
-    // Round 3 root cause (HTTP 522): this tool runs inside the Pages
-    // Function and fetched its own public origin, a same-zone subrequest
-    // that times out at the edge during long flux generations. Use the
-    // service binding, else the in-process quota-enforced handler, and
-    // only fall back to the public origin when neither is bound (e.g.
-    // the isolated agent-question Worker without an AI binding).
+    // Round 4 root cause (HTTP 522 persisted after round 3): Nexus runs
+    // in the ifund-agent-question Worker, NOT Pages. Verified live
+    // 2026-12-18 via Cloudflare API: that Worker carries the AI binding
+    // and IFUND_AGENT_CAMPAIGN_COVER_ENABLED=enabled, but no
+    // IFUND_IMAGE_STUDIO service binding, no IFUND_IMAGE_AI_ENABLED flag
+    // and no R2 binding — so round 3's in-process path never invoked and
+    // generation fell back to fetching the public origin, where the long
+    // flux+lettering call 522s at the edge. Pages prod does hold the
+    // service binding/R2/AI, but this code does not run there.
+    // Fix: when the AI binding is present, generate in-process. The
+    // cover flag checked above is this deployment's artwork approval, so
+    // it satisfies imageStudio's deployment gate; consent, trial/quota
+    // reservation and lettering verification inside routeImageStudio run
+    // unchanged. Service binding still wins when bound; public origin is
+    // last resort only.
     const generateOnce=style=>{
       const body=JSON.stringify({title:"Campaign illustration",style,
         description:"A non-photorealistic symbolic illustration of "+(SUBJECTS[category]||SUBJECTS.other)+". No real people, names, text, or documentary claims."});
       const request=new Request(ORIGIN+"/api/ai/images/generate",{method:"POST",headers:auth,body});
-      if(typeof env?.IFUND_IMAGE_STUDIO?.fetch==="function")
+      if(typeof env?.IFUND_IMAGE_STUDIO?.fetch==="function") {
+        route="service-binding";
         return env.IFUND_IMAGE_STUDIO.fetch(request);
-      if(env?.IFUND_IMAGE_AI_ENABLED==="enabled"&&typeof env?.AI?.run==="function")
+      }
+      if(typeof env?.AI?.run==="function") {
+        route="in-process";
         return routeImageStudio(request,{
           ...env,
+          IFUND_IMAGE_AI_ENABLED:"enabled",
           SUPABASE_URL:env.SUPABASE_URL||env.VITE_SUPABASE_URL,
           SUPABASE_PUBLISHABLE_KEY:env.SUPABASE_PUBLISHABLE_KEY||env.VITE_SUPABASE_PUBLISHABLE_KEY,
-        },fetcher);
+        },fetcher,null,{maxGenerations:2,generationTimeoutMs:90000});
+      }
+      route="public-origin";
       return fetcher(ORIGIN+"/api/ai/images/generate",{
         method:"POST",headers:auth,signal:AbortSignal.timeout(240000),body});
     };
@@ -90,9 +111,11 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
     try { generated=await generateOnce("interstellar"); }
     catch { generated=await generateOnce("futuristic"); }
     // One bounded retry with a different style for transient provider /
-    // lettering/edge failures (502/503/504/522). Quota (429), consent (403) and auth
-    // (401) answers are definitive — never retried, never hidden.
-    if([502,503,504,522].includes(generated.status)) {
+    // edge failures (503/504/522). A 502 means lettering verification
+    // already exhausted its corrective renders inside routeImageStudio —
+    // retrying would burn another allowance unit, so it is definitive.
+    // Quota (429), consent (403) and auth (401) are never retried.
+    if([503,504,522].includes(generated.status)) {
       try { generated=await generateOnce("futuristic"); } catch { /* keep first answer */ }
     }
     if(!generated.ok) {
@@ -100,12 +123,12 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
       const reason=typeof failure?.error==="string"&&failure.error
         ? failure.error.replace(/\s+/g," ").slice(0,220) : "";
       const code=typeof failure?.code==="string"&&failure.code ? " ("+failure.code+")" : "";
-      return {status:generated.status===403?"needs_input":"blocked",
+      return receipt({status:generated.status===403?"needs_input":"blocked",http_status:generated.status,
         detail:(generated.status===429
           ? "Artwork allowance reached; the draft is saved without artwork. "
           : "Artwork generation was unavailable (HTTP "+generated.status+code+"). ")
           +(reason?reason+" ":"")
-          +"Retry from Media Studio or the campaign cover field; the draft itself is saved."};
+          +"Retry from Media Studio or the campaign cover field; the draft itself is saved."});
     }
     const art=await generated.json();
     const encoded=typeof art?.image_base64==="string"
@@ -115,12 +138,12 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
        !["image/jpeg","image/jpg"].includes(String(art?.mime_type||"").toLowerCase())||
        !encoded||encoded.length>7_000_000||encoded.length%4||
        !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))
-      return {status:"blocked",detail:"Artwork output could not be verified."};
+      {stage="verify-output";return receipt({status:"blocked",detail:"Artwork output could not be verified."});}
     const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
     // Verify the actual bytes are a JPEG within the upload limit.
     if(bytes.length<64||bytes.length>JPEG_LIMIT||
        bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)
-      return {status:"blocked",detail:"Artwork exceeded the upload limit."};
+      {stage="verify-output";return receipt({status:"blocked",detail:"Artwork exceeded the upload limit."});}
     const digest=await sha256(bytes);
     // Same same-zone rule for upload: in-process handler (identical
     // owner/quota/ledger checks) when the R2 binding is present.
@@ -131,14 +154,15 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
       : fetcher(ORIGIN+"/api/media/campaign/upload",{
           method:"POST",headers:{authorization:auth.authorization,origin:ORIGIN,"content-type":"image/jpeg"},
           body:bytes,signal:AbortSignal.timeout(60000)});
+    stage="upload";
     const response=await fetchWithOneRetry(uploadOnce,ORIGIN+"/api/media/campaign/upload",{});
-    if(response.status!==201) return {status:"blocked",detail:"Artwork storage could not be verified; check the media library before retrying."};
+    if(response.status!==201) return receipt({status:"blocked",http_status:response.status,detail:"Artwork storage could not be verified (HTTP "+response.status+"); check the media library before retrying."});
     const saved=await response.json();
     if(typeof saved?.url!=="string"||!/^https:\/\/interplanetaryfund\.com\/api\/media\/campaign\/file\/[0-9a-f-]{36}\.jpg$/i.test(saved.url)||
        String(saved.sha256||"").toLowerCase()!==digest||
        Number(saved.bytes)!==bytes.length||
        !["image/jpeg","image/jpg"].includes(String(saved.content_type||"").toLowerCase()))
-      return {status:"blocked",detail:"Artwork upload receipt was invalid."};
+      return receipt({status:"blocked",detail:"Artwork upload receipt was invalid."});
     uploaded=true;
     const storedUrl=saved.url+"#ifund-ai-artwork";
     // Compare-and-set: never overwrite a member's cover or an active
@@ -151,6 +175,7 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
         rows[0].owner_id===api.user.id&&rows[0].status==="draft"&&
         rows[0].cover_image_url===storedUrl ? "verified" : "invalid";
     };
+    stage="attach";
     let attached=false;
     try {
       const first=await attach("cover_image_url=eq.");
@@ -162,9 +187,9 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
       catch { attached=false; }
     }
     if(!attached)
-      return {status:"blocked",detail:"Artwork was uploaded but attachment was not verified; recover it in your cover library."};
-    return {status:"done",detail:"Generated, checked, stored in R2 and attached to the private draft.",cover_image_url:storedUrl};
+      return receipt({status:"blocked",detail:"Artwork was uploaded but attachment was not verified; recover it in your cover library."});
+    return receipt({status:"done",detail:"Generated, checked, stored in R2 and attached to the private draft.",cover_image_url:storedUrl});
   } catch {
-    return {status:"blocked",detail:uploaded?"Artwork was uploaded; attachment is unverified. Check your campaign and cover library.":"Artwork could not be verified. Check your cover library before retrying."};
+    return receipt({status:"blocked",detail:uploaded?"Artwork was uploaded; attachment is unverified. Check your campaign and cover library.":"Artwork could not be verified. Check your cover library before retrying."});
   }
 }

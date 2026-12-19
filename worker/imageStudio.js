@@ -93,7 +93,16 @@ export function validImageBase64(value) {
   return (value.length * 3 / 4 - padding) <= MAX_IMAGE_BYTES;
 }
 
-export async function routeImageStudio(request, env, fetcher = fetch, principal = null) {
+export async function routeImageStudio(request, env, fetcher = fetch, principal = null, options = {}) {
+  // Bounded caller budget (agent cover path): fewer corrective renders and
+  // a shorter per-render cap so the whole call fits the chat request.
+  // Defaults preserve the member Media Studio behavior exactly.
+  const maxGenerations = Number.isInteger(options.maxGenerations)
+    ? Math.min(Math.max(options.maxGenerations, 1), MAX_IMAGE_GENERATIONS)
+    : MAX_IMAGE_GENERATIONS;
+  const generationTimeoutMs = Number.isFinite(options.generationTimeoutMs)
+    ? Math.min(Math.max(options.generationTimeoutMs, 1000), 120000)
+    : 120000;
   if (new URL(request.url).pathname !== '/api/ai/images/generate')
     return response(404, { error: 'Not found.' });
   if (request.method !== 'POST')
@@ -147,9 +156,9 @@ export async function routeImageStudio(request, env, fetcher = fetch, principal 
     // the member's creation allowance.
     let letteringFailure = false;
     let lastRenderedText = '';
-    for (let attempt = 0; attempt < MAX_IMAGE_GENERATIONS; attempt++) {
+    for (let attempt = 0; attempt < maxGenerations; attempt++) {
       const attemptPrompt = attempt === 0 ? prompt : prompt + CORRECTIVE_NO_LETTERING;
-      const generated = await bounded(env.AI.run(IMAGE_MODEL, { prompt: attemptPrompt, steps: 4 }), 120000);
+      const generated = await bounded(env.AI.run(IMAGE_MODEL, { prompt: attemptPrompt, steps: 4 }), generationTimeoutMs);
       const image = generated?.image;
       if (!validImageBase64(image))
         return response(502, { error: 'The generated artwork could not be verified.' });
