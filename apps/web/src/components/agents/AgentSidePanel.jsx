@@ -326,7 +326,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
         Loading your conversation…
       </div>}
       {messages.length === 0 && historyState.status !== "loading" && <div className="ifund-agent-panel-welcome">
-        Ask NEXUS anything — or request finished work like “draft my story and save it”. The right specialist does it; NEXUS verifies and returns the receipt.
+        Ask NEXUS anything, or request finished work. The right specialist does it; NEXUS verifies and returns the receipt.
       </div>}
       {messages.map((message) => <div key={message.id} className={"ifund-agent-message " + message.kind}>
         {message.kind === "answer" && <div className="mb-1 flex min-w-0 items-center gap-2">

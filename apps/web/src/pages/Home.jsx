@@ -60,8 +60,7 @@ export default function Home() {
         </nav>
       </header>
       <main id="main-content" tabIndex={-1} className="relative z-10">
-      <section aria-label="Eclipse Deck — start a campaign" className="mx-auto flex min-h-[calc(100dvh-5rem)] max-w-5xl flex-col items-center justify-center px-5 py-14 text-center sm:px-8 sm:py-20">
-        <p className="mb-6 rounded-full border border-cyan-200/20 bg-cyan-100/5 px-4 py-2 text-xs font-semibold uppercase tracking-[.19em] text-cyan-200">Eclipse Deck · Interplanetary Fund</p>
+      <section aria-label="Start a campaign" className="mx-auto flex min-h-[calc(100dvh-5rem)] max-w-5xl flex-col items-center justify-center px-5 py-14 text-center sm:px-8 sm:py-20">
         <h1 className="ifund-marketing-hero max-w-4xl font-semibold tracking-tight">
           What if <span className="brand-gradient-text">anything</span> were possible?
         </h1>
@@ -69,10 +68,9 @@ export default function Home() {
           Start with an idea. Shape it into something real.
         </p>
         <PromptComposer id="home-what-if" variant="hero" label="What would you like to make possible?"
-          placeholder="I want to… I need help with… What if we could…"
+          placeholder="Describe what you want to make possible…"
           submitLabel="Launch Campaign" maxLength={1500}
           note="Your idea stays private until you choose to publish."
-          examples={["Help my neighborhood garden grow", "Fund a community fridge", "What if our school had a makerspace?"]}
           onSubmit={begin} className="mt-9 w-full max-w-2xl !rounded-3xl !border-cyan-100/25 !bg-[#111a30]/95 !p-5 sm:!p-7" />
         <div className="mt-7 flex flex-wrap items-center justify-center gap-3 text-sm">
           <Link to="/create?manual=1" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-cyan-300/40 px-5 font-semibold text-cyan-100 hover:bg-cyan-100/10"><Sparkles className="h-4 w-4" /> Launch Campaign</Link>

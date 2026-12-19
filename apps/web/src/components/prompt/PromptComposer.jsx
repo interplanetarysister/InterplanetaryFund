@@ -9,10 +9,9 @@ import { ArrowRight, Sparkles } from "lucide-react";
 export default function PromptComposer({
   id = "ifund-prompt",
   label = "What would you like to make possible?",
-  placeholder = "I want to… I need help with… What if we could…",
+  placeholder = "Describe what you want to make possible…",
   submitLabel = "Explore my possibilities",
   note = "Start privately. A campaign or donation is never required.",
-  examples = [],
   maxLength = 12000,
   variant = "panel",
   initialValue = "",
@@ -52,20 +51,6 @@ export default function PromptComposer({
         placeholder={placeholder}
         className={`mt-2 w-full resize-y rounded-xl border px-4 py-3 text-base ${dark ? "border-white/20 bg-slate-900 text-white placeholder:text-slate-200 [-webkit-text-fill-color:#ffffff]" : "border-input bg-background text-foreground placeholder:text-muted-foreground"} min-h-[104px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400`}
       />
-      {examples.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-2" aria-label="Example prompts">
-          {examples.map((example) => (
-            <button
-              key={example}
-              type="button"
-              onClick={() => setValue(example)}
-              className={`ifund-tap rounded-full border px-3 py-1.5 text-left text-xs font-medium ${dark ? "border-white/20 text-slate-200 hover:border-cyan-300" : "border-border text-muted-foreground hover:border-cyan-400"}`}
-            >
-              {example}
-            </button>
-          ))}
-        </div>
-      )}
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button
           type="submit"

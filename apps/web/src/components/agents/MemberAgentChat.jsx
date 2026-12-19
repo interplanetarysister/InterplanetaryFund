@@ -229,7 +229,7 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
       {messages.length===0&&<div className="space-y-2 py-6 text-center text-muted-foreground">
         <Sparkles className="mx-auto size-7 text-cyan-500" aria-hidden="true"/>
         <p className="font-semibold">Ask a question or request an analysis.</p>
-        <p className="text-sm">Ask anything, or request finished work — “draft my story and save it”.</p>
+        <p className="text-sm">Ask anything, or request finished work.</p>
       </div>}
       {messages.map(message => <article key={message.id}
         className={"max-w-full space-y-2 rounded-xl p-3 text-sm "+
@@ -282,7 +282,7 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
             if (draft.trim() && permission.allowed && !busy) void submit(null,false);
           }
         }}
-        placeholder="Ask anything, or request finished work — “draft my story and save it”, “check my budget”, “prepare a thank-you email”…"
+        placeholder="Ask anything, or request finished work…"
         className="w-full resize-y rounded-xl border border-input bg-background p-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-describedby="ifund-member-ai-help"/>
       <p id="ifund-member-ai-help" className="hidden text-xs text-muted-foreground sm:block">

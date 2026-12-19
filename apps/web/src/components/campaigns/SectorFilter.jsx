@@ -36,7 +36,7 @@ export function NatureCredits() {
       <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
         Sector backdrops are free-license nature photographs, resized for IFund. They are
         scenery only — never a campaign&rsquo;s own photo.
-        The Eclipse Deck lunar eclipse is original CSS artwork drawn for IFund, not a
+        The lunar eclipse is original CSS artwork drawn for IFund, not a
         photograph.
       </p>
       <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground">

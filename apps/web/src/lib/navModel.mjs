@@ -67,7 +67,7 @@ export const ADMIN_NAV = Object.freeze([
 ]);
 
 export const PUBLIC_PRIMARY_NAV = Object.freeze([
-  { to: "/", label: "Eclipse Deck", sub: "Home", icon: "house" },
+  { to: "/", label: "Home", sub: "Start here", icon: "house" },
   { to: "/discover", label: "Star Map", sub: "Discover campaigns", icon: "compass" },
   { to: "/create", label: "Launch Campaign", sub: "Create a campaign", icon: "plus" },
   { to: "/fund-your-mission", label: "Fund Your Mission", icon: "heart-handshake" },
@@ -87,7 +87,7 @@ export const PUBLIC_MORE_NAV = Object.freeze([
 
 // Bottom bar (owner plan): Discover, Create, My Campaigns, AI Team, Profile.
 export const BOTTOM_TABS = Object.freeze([
-  { to: "/dashboard", label: "Deck", sub: "Mission Control dashboard", icon: "house" },
+  { to: "/dashboard", label: "Home", sub: "Mission Control dashboard", icon: "house" },
   { to: "/discover", label: "Sectors", sub: "Star Map — discover campaigns", icon: "compass" },
   { to: "/create", label: "Launch", sub: "Launch Campaign — create a campaign", icon: "plus" },
   { to: "/agents", label: "NEXUS", sub: "NEXUS Crew — AI Team", icon: "bot" },
@@ -99,7 +99,7 @@ export const BOTTOM_TABS = Object.freeze([
 // account slot is an honest "Log in". No member labels (My Campaigns /
 // Profile) are shown to visitors.
 export const PUBLIC_BOTTOM_TABS = Object.freeze([
-  { to: "/", label: "Deck", sub: "Eclipse Deck — home", icon: "house" },
+  { to: "/", label: "Home", sub: "Start here", icon: "house" },
   { to: "/discover", label: "Sectors", sub: "Star Map — discover campaigns", icon: "compass" },
   { to: "/create", label: "Launch", sub: "Launch Campaign — create a campaign", icon: "plus" },
   { to: "/agents", label: "NEXUS", sub: "NEXUS Crew — AI Team", icon: "bot" },
@@ -156,13 +156,13 @@ export function workspaceSection(pathname, showMemberNav) {
   const path = pathname || "/";
   if (path.startsWith("/admin")) return "Administration";
   if (["/discover", "/campaign", "/community", "/help"].some((v) => path.startsWith(v))) return "Star Map";
-  return showMemberNav ? "Mission Control" : "Eclipse Deck";
+  return showMemberNav ? "Mission Control" : "Home";
 }
 
 // Phase 1 cyberpunk-nature wrapper sections. Grouping only: routes and
 // destinations are unchanged; every primary/more item appears exactly once.
 export const NAV_SECTIONS = Object.freeze([
-  { key: "flight-deck", label: "Flight Deck", sub: "Missions & discovery",
+  { key: "flight-deck", label: "Missions", sub: "Missions & discovery",
     routes: ["/dashboard", "/discover", "/create", "/campaigns", "/missions", "/what-if", "/fund-your-mission", "/institutions", "/discover?tab=globe", "/planetary-impact"] },
   { key: "crew", label: "Crew", sub: "People, agents & messages",
     routes: ["/agents", "/messaging", "/media-studio", "/community", "/events", "/mail", "/social", "/social?tab=news", "/engagement", "/following", "/my-blog", "/connections", "/agents?tab=analytics", "/agents?tab=communications"] },
@@ -170,7 +170,7 @@ export const NAV_SECTIONS = Object.freeze([
     routes: ["/profile", "/help", "/finances", "/withdrawals", "/plans", "/fundraising-tips", "/media-kit"] },
 ]);
 export const PUBLIC_NAV_SECTIONS = Object.freeze([
-  { key: "flight-deck", label: "Flight Deck", sub: "Missions & discovery",
+  { key: "flight-deck", label: "Missions", sub: "Missions & discovery",
     routes: ["/", "/discover", "/create", "/fund-your-mission", "/events", "/discover?tab=globe", "/planetary-impact"] },
   { key: "crew", label: "Crew", sub: "People & stories",
     routes: ["/community", "/social", "/social?tab=news"] },
