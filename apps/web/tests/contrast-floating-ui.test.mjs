@@ -117,8 +117,8 @@ test('Tight widths stack the rail vertically with labels and 46px targets intact
 
 test('QuickActions trigger is a labelled glass pill; Our Story mounts it signed-in only', () => {
   const quick = read('../src/components/QuickActions.jsx');
-  assert.match(quick, /<span>Create<\/span>/, 'visible "+ Create" text, never icon-only');
-  assert.match(quick, /aria-label=\{open\?"Close quick actions":"Create — open quick actions"\}/,
+  assert.match(quick, /<span>Launch<\/span>/, 'visible "+ Launch" text, never icon-only');
+  assert.match(quick, /aria-label=\{open\?"Close quick actions":"Launch — open quick actions"\}/,
     'accessible name contains the visible label');
   assert.match(quick, /min-h-12[^"]*bg-cyan-400\/90 backdrop-blur/,
     'glass pill, 48px target');

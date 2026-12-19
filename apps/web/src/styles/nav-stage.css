@@ -205,3 +205,13 @@
   min-height: 44px;
   cursor: pointer;
 }
+
+/* Cyberpunk-nature Phase 1 wrapper geometry: rail 250px -> 74px,
+   drawer capped for phones, hairline glass, dock safe-area. */
+@media (min-width: 768px) {
+  .ifund-desktop-sidebar { width: 250px; }
+  .ifund-desktop-sidebar.ifund-rail { width: 74px; }
+}
+.ifund-drawer { width: min(86vw, 320px); }
+.ifund-sidebar { border-right: 1px solid var(--cn-hairline, rgb(103 232 249 / .28)); }
+.ifund-dock { padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--cn-hairline, rgb(103 232 249 / .28)); }

@@ -168,6 +168,6 @@ test("Discover main-grid cards paint night surface in light theme (2026-12-12 re
   assert.match(discover, /aria-label=\{compareIds\.includes\(c\.id\) \? `Remove \$\{c\.title\} from comparison` : `Compare \$\{c\.title\}`\} className="[^"]*bg-slate-900[^"]*font-semibold text-white/);
   // Collapsed rail: wordmark carries the nav-label class the rail hides,
   // so only the planet icon shows and nothing spills outside the rail.
-  assert.match(read("src/components/Layout.jsx"), /<span className="ifund-nav-label font-display text-sm font-bold text-foreground">IFund<\/span>/);
+  assert.match(read("src/components/Layout.jsx"), /font-display text-sm font-bold text-foreground">IFund/);
   assert.match(read("src/styles-connected-interactions.css"), /\.ifund-rail \.ifund-nav-label[^{]*\{ display: none; \}/);
 });

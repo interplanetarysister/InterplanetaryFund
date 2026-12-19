@@ -243,7 +243,7 @@ test("autoFocus pinned to the single prompt-first input; focus() calls audited",
   }
   assert.deepEqual(auto, ["pages/WhatIfStart.jsx"]);
   assert.match(src("pages/WhatIfStart.jsx"), /<textarea id="what-if-prompt" autoFocus/);
-  assert.equal(focusCalls, 29);
+  assert.equal(focusCalls, 30); // +command-search ⌘K focus Phase 1
   // Dialogs trap Tab and return focus to the trigger on close.
   for (const file of [
     "components/agents/AgentSidePanel.jsx",

@@ -45,7 +45,7 @@ test('sidebar collapses to icon rail, remembered, links keep names', () => {
   const l = src('components/Layout.jsx');
   assert.match(l, /ifund-sidebar-rail/);
   assert.match(l, /aria-expanded=\{!rail\}/);
-  assert.match(l, /aria-label=\{label\}/);
+  assert.match(l, /aria-label=\{accessible\}/);
   assert.match(src('styles-connected-interactions.css'), /\.ifund-rail \.ifund-nav-label/);
 });
 

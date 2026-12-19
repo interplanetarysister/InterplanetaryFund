@@ -81,7 +81,8 @@ const at = (input) => `${input.file}:${input.line}`;
 
 test("every search input declares inputMode=search and autoComplete=off", () => {
   const search = byType("search");
-  assert.equal(search.length, 10, search.map(at).join(", "));
+  assert.equal(search.length, 11, // +command-bar search Phase 1
+     search.map(at).join(", "));
   for (const input of search) {
     assert.match(input.tag, /\binputMode="search"/, at(input));
     assert.match(input.tag, /\bautoComplete="off"/, at(input));

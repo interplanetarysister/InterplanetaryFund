@@ -20,7 +20,7 @@ test("navigation distinguishes Mail, agent Messaging and campaign outreach",()=>
  // communications tab directly, not the legacy /communications redirect.
  const source=read("apps/web/src/lib/navModel.mjs");
  assert.match(source,/to: "\/mail", label: "Mail"/);
- assert.match(source,/to: "\/messaging", label: "Messaging"/);
+ assert.match(source,/to: "\/messaging", label: "Transmissions", sub: "Messaging"/);
  assert.match(source,/to: "\/agents\?tab=communications", label: "Outreach"/);
  assert.doesNotMatch(source,/to: "\/inbox", label: "Inbox"/);
  assert.doesNotMatch(source,/to: "\/communications"/);

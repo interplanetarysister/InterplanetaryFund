@@ -111,10 +111,10 @@ test("scanner self-check: synthetic duplicates and dangling refs are caught", ()
   assert.deepEqual(danglingOf([{ id: "a" }], [{ target: "a" }]), []);
 });
 
-test("literal id inventory pinned: 217 ids, only the audited non-co-rendering duplicates", () => {
+test("literal id inventory pinned: 219 ids, only the audited non-co-rendering duplicates", () => {
   const { ids } = scan();
-  assert.equal(ids.length, 217); // +agent-credentials-heading (#572)
-  assert.equal(new Set(ids.map(({ id }) => id)).size, 205);
+  assert.equal(ids.length, 219); // +ifund-command-search, missions-in-orbit Phase 1
+  assert.equal(new Set(ids.map(({ id }) => id)).size, 207); // +2 Phase 1 ids
   assert.deepEqual(duplicatesOf(ids), DUPLICATE_IDS);
   // saved-work: signed-out section vs signed-in details.
   const agents = src("pages/AgentsTeam.jsx");
@@ -133,14 +133,14 @@ test("literal id inventory pinned: 217 ids, only the audited non-co-rendering du
   assert.match(src("mobile/MobileMyCampaigns.jsx"), /\{selected\?\.id===c\.id&&<div id="campaign-detail"/);
 });
 
-test("literal references pinned: 131 total, dangling set is exactly the dynamic tab ids", () => {
+test("literal references pinned: 132 total, dangling set is exactly the dynamic tab ids", () => {
   const { ids, refs, texts } = scan();
-  assert.equal(refs.length, 131); // +aria-labelledby agent-credentials-heading (#572)
+  assert.equal(refs.length, 132); // +htmlFor ifund-command-search Phase 1
   const byAttr = {};
   for (const ref of refs) byAttr[ref.attr] = (byAttr[ref.attr] || 0) + 1;
   assert.deepEqual(byAttr, {
     "aria-labelledby": 81,
-    htmlFor: 31,
+    htmlFor: 32, // +command-search label Phase 1
     "aria-controls": 12,
     "aria-describedby": 7,
   });

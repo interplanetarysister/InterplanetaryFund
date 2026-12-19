@@ -8,24 +8,25 @@
 // - No destination appears twice (the old duplicate /what-if is gone).
 // - Signed-in primary list is 14 items; the rest live behind the
 //   collapsible "More" and "Administration" section headers.
-// - Labels are plain language and match the destination page title/H1.
+// - Labels are the Phase 1 Mission Control renames, each with a plain-
+//   English `sub` sublabel; routes unchanged.
 // Legacy redirect routes stay in App.jsx for saved links; they are simply
 // no longer nav destinations. No route is deleted by this slice.
 
 export const PRIMARY_NAV = Object.freeze([
-  { to: "/dashboard", label: "Dashboard", icon: "dashboard" },
-  { to: "/discover", label: "Discover", icon: "compass" },
-  { to: "/create", label: "New Campaign", icon: "plus" },
-  { to: "/campaigns", label: "My Campaigns", icon: "folder" },
-  { to: "/missions", label: "My Missions", icon: "orbit" },
+  { to: "/dashboard", label: "Mission Control", sub: "Dashboard", icon: "dashboard" },
+  { to: "/discover", label: "Star Map", sub: "Discover campaigns", icon: "compass" },
+  { to: "/create", label: "Launch Campaign", sub: "Create a campaign", icon: "plus" },
+  { to: "/campaigns", label: "Active Missions", sub: "My campaigns", icon: "folder" },
+  { to: "/missions", label: "My Missions", sub: "Mission workspace", icon: "orbit" },
   { to: "/what-if", label: "What If?", icon: "sparkles" },
-  { to: "/agents", label: "AI Team", icon: "bot" },
-  { to: "/messaging", label: "Messaging", icon: "message" },
+  { to: "/agents", label: "NEXUS Crew", sub: "AI Team", icon: "bot" },
+  { to: "/messaging", label: "Transmissions", sub: "Messaging", icon: "message" },
   { to: "/media-studio", label: "Media Studio", icon: "media" },
   { to: "/community", label: "Community", icon: "users" },
   { to: "/events", label: "Events", icon: "calendar" },
   { to: "/mail", label: "Mail", icon: "mail" },
-  { to: "/profile", label: "My Profile", icon: "user" },
+  { to: "/profile", label: "Ship Settings", sub: "My profile & settings", icon: "user" },
   { to: "/help", label: "Help Center", icon: "help" },
 ]);
 
@@ -41,11 +42,12 @@ export const MORE_NAV = Object.freeze([
   { to: "/engagement", label: "Supporters", icon: "users" },
   { to: "/finances", label: "Financial Center", icon: "wallet" },
   { to: "/withdrawals", label: "Withdrawals", icon: "wallet" },
-  { to: "/following", label: "Following", icon: "heart" },
+  { to: "/following", label: "Near Orbit", sub: "Following", icon: "heart" },
   { to: "/my-blog", label: "My Blog", icon: "book" },
   { to: "/connections", label: "Connections", icon: "link" },
-  { to: "/plans", label: "Plans", icon: "card" },
+  { to: "/plans", label: "Warp Plans", sub: "Plans & pricing", icon: "card" },
   { to: "/fundraising-tips", label: "Fundraising Guide", icon: "book" },
+  { to: "/media-kit", label: "Press Dock", sub: "Media kit", icon: "book" },
 ]);
 
 // access: "admin" = admin or super-admin; "super" = super-admin only.
@@ -65,9 +67,9 @@ export const ADMIN_NAV = Object.freeze([
 ]);
 
 export const PUBLIC_PRIMARY_NAV = Object.freeze([
-  { to: "/", label: "Home", icon: "house" },
-  { to: "/discover", label: "Discover", icon: "compass" },
-  { to: "/create", label: "New Campaign", icon: "plus" },
+  { to: "/", label: "Eclipse Deck", sub: "Home", icon: "house" },
+  { to: "/discover", label: "Star Map", sub: "Discover campaigns", icon: "compass" },
+  { to: "/create", label: "Launch Campaign", sub: "Create a campaign", icon: "plus" },
   { to: "/fund-your-mission", label: "Fund Your Mission", icon: "heart-handshake" },
   { to: "/events", label: "Events", icon: "calendar" },
   { to: "/community", label: "Community", icon: "users" },
@@ -76,6 +78,7 @@ export const PUBLIC_PRIMARY_NAV = Object.freeze([
 ]);
 
 export const PUBLIC_MORE_NAV = Object.freeze([
+  { to: "/media-kit", label: "Press Dock", sub: "Media kit", icon: "book" },
   { to: "/discover?tab=globe", label: "Global Globe", icon: "globe" },
   { to: "/planetary-impact", label: "Planetary Impact", icon: "leaf" },
   { to: "/social?tab=news", label: "News", icon: "news" },
@@ -84,11 +87,11 @@ export const PUBLIC_MORE_NAV = Object.freeze([
 
 // Bottom bar (owner plan): Discover, Create, My Campaigns, AI Team, Profile.
 export const BOTTOM_TABS = Object.freeze([
-  { to: "/discover", label: "Discover", icon: "compass" },
-  { to: "/create", label: "Create", icon: "plus" },
-  { to: "/campaigns", label: "My Campaigns", icon: "folder" },
-  { to: "/agents", label: "AI Team", icon: "bot" },
-  { to: "/profile", label: "Profile", icon: "user" },
+  { to: "/dashboard", label: "Deck", sub: "Mission Control dashboard", icon: "house" },
+  { to: "/discover", label: "Sectors", sub: "Star Map — discover campaigns", icon: "compass" },
+  { to: "/create", label: "Launch", sub: "Launch Campaign — create a campaign", icon: "plus" },
+  { to: "/agents", label: "NEXUS", sub: "NEXUS Crew — AI Team", icon: "bot" },
+  { to: "/profile", label: "Control", sub: "Ship Settings — my profile", icon: "user" },
 ]);
 
 // Signed-out bottom bar: public labels only. AI Team goes to the public
@@ -96,11 +99,11 @@ export const BOTTOM_TABS = Object.freeze([
 // account slot is an honest "Log in". No member labels (My Campaigns /
 // Profile) are shown to visitors.
 export const PUBLIC_BOTTOM_TABS = Object.freeze([
-  { to: "/discover", label: "Discover", icon: "compass" },
-  { to: "/create", label: "Create", icon: "plus" },
-  { to: "/agents", label: "AI Team", icon: "bot" },
-  { to: "/help", label: "Help", icon: "help" },
-  { to: "/login", label: "Log in", icon: "user" },
+  { to: "/", label: "Deck", sub: "Eclipse Deck — home", icon: "house" },
+  { to: "/discover", label: "Sectors", sub: "Star Map — discover campaigns", icon: "compass" },
+  { to: "/create", label: "Launch", sub: "Launch Campaign — create a campaign", icon: "plus" },
+  { to: "/agents", label: "NEXUS", sub: "NEXUS Crew — AI Team", icon: "bot" },
+  { to: "/login", label: "Control", sub: "Log in", icon: "user" },
 ]);
 
 export const ALL_NAV_ITEMS = Object.freeze([
@@ -151,7 +154,30 @@ export function sectionHasActive(items, pathname, search = "", hash = "") {
 // being told a public page is their workspace.
 export function workspaceSection(pathname, showMemberNav) {
   const path = pathname || "/";
-  if (path.startsWith("/admin/")) return "Administration";
-  if (["/discover", "/campaign", "/community", "/help"].some((v) => path.startsWith(v))) return "Explore";
-  return showMemberNav ? "Your workspace" : "Explore";
+  if (path.startsWith("/admin")) return "Administration";
+  if (["/discover", "/campaign", "/community", "/help"].some((v) => path.startsWith(v))) return "Star Map";
+  return showMemberNav ? "Mission Control" : "Eclipse Deck";
+}
+
+// Phase 1 cyberpunk-nature wrapper sections. Grouping only: routes and
+// destinations are unchanged; every primary/more item appears exactly once.
+export const NAV_SECTIONS = Object.freeze([
+  { key: "flight-deck", label: "Flight Deck", sub: "Missions & discovery",
+    routes: ["/dashboard", "/discover", "/create", "/campaigns", "/missions", "/what-if", "/fund-your-mission", "/institutions", "/discover?tab=globe", "/planetary-impact"] },
+  { key: "crew", label: "Crew", sub: "People, agents & messages",
+    routes: ["/agents", "/messaging", "/media-studio", "/community", "/events", "/mail", "/social", "/social?tab=news", "/engagement", "/following", "/my-blog", "/connections", "/agents?tab=analytics", "/agents?tab=communications"] },
+  { key: "station", label: "Station", sub: "Account, plans & help",
+    routes: ["/profile", "/help", "/finances", "/withdrawals", "/plans", "/fundraising-tips", "/media-kit"] },
+]);
+export const PUBLIC_NAV_SECTIONS = Object.freeze([
+  { key: "flight-deck", label: "Flight Deck", sub: "Missions & discovery",
+    routes: ["/", "/discover", "/create", "/fund-your-mission", "/events", "/discover?tab=globe", "/planetary-impact"] },
+  { key: "crew", label: "Crew", sub: "People & stories",
+    routes: ["/community", "/social", "/social?tab=news"] },
+  { key: "station", label: "Station", sub: "Help & press",
+    routes: ["/help", "/fundraising-tips", "/media-kit"] },
+]);
+export function sectionItems(section, items) {
+  const byRoute = new Map(items.map((item) => [item.to, item]));
+  return section.routes.map((route) => byRoute.get(route)).filter(Boolean);
 }

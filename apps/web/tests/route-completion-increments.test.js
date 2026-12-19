@@ -108,7 +108,7 @@ test("guest navigation exposes campaign drafting without bypassing account prote
   const model = readFileSync(new URL("../src/lib/navModel.mjs", import.meta.url), "utf8");
   const publicNav = model.split("PUBLIC_PRIMARY_NAV")[1]?.split("PUBLIC_MORE_NAV")[0];
   assert.ok(publicNav, "public navigation must be declared");
-  assert.match(publicNav, /to: "\/create", label: "New Campaign"/,
+  assert.match(publicNav, /to: "\/create", label: "Launch Campaign", sub: "Create a campaign"/,
     "guests need a visible entry to the browser-only campaign composer");
   assert.ok(route("/create")?.includes("<CreateCampaign />"),
     "public creator must remain available without a member route gate");

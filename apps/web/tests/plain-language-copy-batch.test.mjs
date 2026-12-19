@@ -38,7 +38,7 @@ test("Command Center, campaign detail and public browsing copy is clearer", () =
   assert.match(analytics, /\["atlas", "Campaign Atlas"\]/);
   assert.match(detail, /Share this campaign on IFund Social/);
   assert.match(detail, /Donations are unavailable\. Show funding details/);
-  assert.match(home, /Start a campaign/);
+  assert.match(home, /Launch Campaign/);
   assert.match(home, /Get the IFund app/);
   assert.match(discover, /Published campaigns\. Tap one to help\./);
   assert.match(discover, /min-h-11 w-full rounded-xl border/);

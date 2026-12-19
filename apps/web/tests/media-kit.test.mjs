@@ -11,7 +11,7 @@ test("media kit route, redirect, title, sitemap, known-paths registered", () => 
   const app = read("../src/App.jsx");
   assert.match(app, /path="\/media-kit"/);
   assert.match(app, /path="\/press" element=\{<Navigate to="\/media-kit" replace \/>\}/);
-  assert.match(read("../src/lib/pageMeta.mjs"), /"\/media-kit": "Media Kit"/);
+  assert.match(read("../src/lib/pageMeta.mjs"), /"\/media-kit": "Press Dock"/);
   assert.match(read("../functions/sitemap.xml.js"), /"\/media-kit"/);
   assert.match(read("../public/sitemap.xml"), /interplanetaryfund\.com\/media-kit/);
   const fn = read("../functions/[[path]].js");

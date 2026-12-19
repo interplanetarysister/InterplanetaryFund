@@ -103,12 +103,12 @@ test("scanner self-check: synthetic focusable aria-hidden is caught", () => {
   assert.equal(focusableHidden('<button aria-label="Close">x</button>').length, 0);
 });
 
-test("aria-hidden inventory pinned: 374 literal true, none dynamic, none focusable", () => {
+test("aria-hidden inventory pinned: 383 literal true, none dynamic, none focusable", () => {
   const texts = scan();
   assert.equal(texts.size, 256); // +MediaKit.jsx
   // 242 pre-existing + dialog close X (chunk 35) + 124 chunk-36
   // decorative icons/map groups in components/**.
-  assert.equal(count(texts, 'aria-hidden="true"'), 374); // +7 decorative icons/img in MediaKit
+  assert.equal(count(texts, 'aria-hidden="true"'), 383); // +9 decorative eclipse/motif/icons Phase 1
   assert.equal(count(texts, "aria-hidden={"), 0);
   assert.equal(count(texts, 'aria-hidden="false"'), 0);
   for (const [file, text] of texts) {
@@ -153,9 +153,9 @@ test("inert absent and unneeded; hidden-attribute panels really hide", () => {
   assert.equal(count(texts, "visually-hidden"), 0);
 });
 
-test("sr-only inventory pinned: 27 usages, focusable ones ring visibly", () => {
+test("sr-only inventory pinned: 28 usages, focusable ones ring visibly", () => {
   const texts = scan();
-  assert.equal(count(texts, "sr-only"), 27);
+  assert.equal(count(texts, "sr-only"), 28); // +command-search label Phase 1
   // Never combined with aria-hidden on the same element (separate
   // elements on one line, e.g. CampaignDetail's spinner + status
   // text, are fine).
@@ -219,6 +219,6 @@ test("lucide icon inventory pinned for the next sweep", () => {
       }
     }
   }
-  assert.equal(total, 454); // +5 lucide icons in MediaKit
-  assert.equal(hidden, 308); // +5 hidden lucide icons in MediaKit // 187 + dialog X (35) + 115 components icons (36; Layout 2nd-import pair uncounted here)
+  assert.equal(total, 457); // +3 lucide icons Phase 1 (Bell/Search/Rocket net)
+  assert.equal(hidden, 311); // +3 hidden lucide icons Phase 1 // 187 + dialog X (35) + 115 components icons (36; Layout 2nd-import pair uncounted here)
 });

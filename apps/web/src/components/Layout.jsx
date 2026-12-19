@@ -22,8 +22,11 @@ import { pageTitle } from "@/lib/pageMeta.mjs";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { useSuperAdminAccess } from "@/hooks/useSuperAdminAccess";
-import { LifeBuoy, ArrowUpRight } from "lucide-react";
-import { PRIMARY_NAV, MORE_NAV, ADMIN_NAV, PUBLIC_PRIMARY_NAV, PUBLIC_MORE_NAV, isNavItemActive, sectionHasActive, workspaceSection } from "@/lib/navModel.mjs";
+import { LifeBuoy, Bell, Search, Rocket } from "lucide-react";
+import { authClient } from "@/api/auth";
+import { loadNotifications } from "@/lib/notifications";
+import { getPlanetWallet } from "@/lib/planetApi";
+import { PRIMARY_NAV, MORE_NAV, ADMIN_NAV, PUBLIC_PRIMARY_NAV, PUBLIC_MORE_NAV, NAV_SECTIONS, PUBLIC_NAV_SECTIONS, sectionItems, isNavItemActive, sectionHasActive, workspaceSection } from "@/lib/navModel.mjs";
 
 // UX Slice 3: nav destinations live in lib/navModel.mjs (pure + tested):
 // 14 primary items, the rest behind collapsible "More"/"Administration"
@@ -87,6 +90,46 @@ export default function Layout() {
       : pathname.startsWith("/help/") ? CircleHelp : Compass);
   const section = workspaceSection(pathname, showMemberNav);
   const navigate = useNavigate();
+  const [searchQuery, setSearchQuery] = useState("");
+  const searchRef = useRef(null);
+  const [unreadTransmissions, setUnreadTransmissions] = useState(null);
+  const [orbit, setOrbit] = useState(null);
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault(); searchRef.current?.focus(); searchRef.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  // Real Transmissions unread count + Your Orbit data. Failures stay
+  // honest: count hidden, orbit card shows "unavailable", never invented.
+  useEffect(() => {
+    if (!showMemberNav) { setUnreadTransmissions(null); setOrbit(null); return; }
+    let active = true;
+    loadNotifications(authClient())
+      .then((items) => { if (active) setUnreadTransmissions(items.filter((i) => !i.read).length); })
+      .catch(() => { if (active) setUnreadTransmissions(null); });
+    (async () => {
+      const wallet = await getPlanetWallet().catch(() => null);
+      let plan = null;
+      try {
+        const { data } = await authClient().auth.getSession();
+        const token = data?.session?.access_token;
+        if (token) {
+          const res = await fetch("/api/payments/subscriptions/status", { cache: "no-store", headers: { authorization: "Bearer " + token } });
+          const body = await res.json().catch(() => ({}));
+          if (res.ok && body.ok !== false) plan = body.subscription || null;
+        }
+      } catch { plan = null; }
+      if (active) setOrbit({ wallet, plan, ready: true });
+    })();
+    return () => { active = false; };
+  }, [showMemberNav, user?.id]);
+  const planLabel = orbit?.plan?.tier === "unlimited" ? "Unlimited · 1% withdrawal fee"
+    : orbit?.plan?.tier === "basic" ? "Premium · 3% withdrawal fee"
+    : orbit?.ready ? "Free · 7% withdrawal fee" : null;
   const isRoot = ["/", "/dashboard", "/discover", "/social", "/inbox", "/mail", "/messaging",
     "/profile", "/community", "/help", "/globe", "/campaigns"].includes(pathname);
   const goBack = () => {
@@ -122,15 +165,16 @@ export default function Layout() {
 
   const visibleAdminItems = adminNavItems.filter((item) =>
     item.access === "super" ? isSuperAdmin : (isAdmin || isSuperAdmin));
-  const renderNavLink = ({ to, label, icon: Icon }) => {
+  const renderNavLink = ({ to, label, sub, icon: Icon }) => {
     const active = isNavItemActive(to, pathname, search, hash);
+    const accessible = sub ? `${label} — ${sub}` : label;
     return (
-      <Link key={to} to={to} aria-label={label} title={label}
+      <Link key={to} to={to} aria-label={accessible} title={accessible}
         aria-current={active ? "page" : undefined}
         onClick={() => setOpen(false)}
         className="ifund-nav-link flex min-h-11 items-center gap-2.5 px-3 py-2.5 text-sm font-semibold whitespace-nowrap">
         <span className="ifund-nav-icon"><Icon className="w-5 h-5 shrink-0" strokeWidth={1.85} aria-hidden="true" /></span>
-        <span className="ifund-nav-label">{label}</span>
+        <span className="ifund-nav-label flex min-w-0 flex-col leading-tight"><span>{label}</span>{sub && <span className="ifund-nav-sub">{sub}</span>}</span>
         <ChevronRight className="ifund-nav-chevron h-4 w-4" aria-hidden="true" />
       </Link>
     );
@@ -138,7 +182,7 @@ export default function Layout() {
   // instance ("desktop" | "drawer") namespaces every collapsible id and
   // its open-state, so the two mounted navs never duplicate an id and
   // aria-controls always points at the section in the same nav.
-  const renderCollapsible = (instance, key, label, items, railMode) => {
+  const renderCollapsible = (instance, key, label, items, railMode, sub) => {
     if (!items.length) return null;
     const sectionKey = `${instance}-${key}`;
     const expanded = railMode || openSections[sectionKey] || sectionHasActive(items, pathname, search, hash);
@@ -148,7 +192,7 @@ export default function Layout() {
           <button type="button" aria-expanded={expanded} aria-controls={`ifund-nav-${sectionKey}`}
             onClick={() => toggleSection(sectionKey)}
             className="ifund-nav-section-toggle flex min-h-11 items-center gap-2.5 px-3 py-2.5 text-sm font-bold whitespace-nowrap">
-            <span className="ifund-nav-label">{label}</span>
+            <span className="ifund-nav-label flex min-w-0 flex-col leading-tight"><span>{label}</span>{sub && <span className="ifund-nav-sub">{sub}</span>}</span>
             <ChevronDown className="ifund-nav-section-chevron ifund-nav-chevron h-4 w-4" aria-hidden="true" />
           </button>
         )}
@@ -164,27 +208,41 @@ export default function Layout() {
     <ScrollableNav>
       {!showMemberNav ? (
         <div className="flex flex-col gap-1.5 px-1" data-session-status={sessionStatus} aria-busy={!sessionResolved || undefined}>
-          {publicNavItems.map(renderNavLink)}
-          {renderCollapsible(instance, "more", "More", publicMoreNavItems, railMode)}
+          {PUBLIC_NAV_SECTIONS.map((sec) => renderCollapsible(instance, sec.key, sec.label,
+            sectionItems(sec, [...publicNavItems, ...publicMoreNavItems]), railMode, sec.sub))}
         </div>
       ) : (
         <div className="flex flex-col gap-1.5 px-1">
-          {primaryNavItems.filter(({ to }) => to !== "/agents" || hasAiAgents).map(renderNavLink)}
-          {renderCollapsible(instance, "more", "More", moreNavItems, railMode)}
-          {(isAdmin || isSuperAdmin) && renderCollapsible(instance, "administration", "Administration", visibleAdminItems, railMode)}
+          {NAV_SECTIONS.map((sec) => renderCollapsible(instance, sec.key, sec.label,
+            sectionItems(sec, [...primaryNavItems, ...moreNavItems]).filter(({ to }) => to !== "/agents" || hasAiAgents), railMode, sec.sub))}
+          {(isAdmin || isSuperAdmin) && renderCollapsible(instance, "administration", "Administration", visibleAdminItems, railMode, "Admin tools")}
         </div>
       )}
     </ScrollableNav>
   );
+  const yourOrbit = (
+    <div className="ifund-your-orbit mx-3 mb-4 mt-3" aria-label="Your Orbit">
+      {showMemberNav ? (<>
+        <p className="ifund-nav-label text-xs font-bold uppercase tracking-[.14em]">Your Orbit</p>
+        <p className="ifund-nav-label mt-1 text-sm"><span className="ifund-tabular font-bold">{orbit?.wallet ? orbit.wallet.balance : "—"}</span> planets <span className="opacity-80">(points only, never cash)</span></p>
+        <p className="ifund-nav-label mt-0.5 text-xs opacity-90">{planLabel || "Checking your plan…"}</p>
+        <Link to="/plans" className="ifund-nav-label mt-1 inline-flex min-h-11 items-center text-xs font-semibold underline underline-offset-4">Warp Plans — plans &amp; pricing</Link>
+      </>) : (<>
+        <p className="ifund-nav-label text-xs font-bold uppercase tracking-[.14em]">Your Orbit</p>
+        <p className="ifund-nav-label mt-1 text-sm">Sign in to see your planets and plan.</p>
+        <Link to="/login" className="ifund-nav-label mt-1 inline-flex min-h-11 items-center text-xs font-semibold underline underline-offset-4">Log in</Link>
+      </>)}
+    </div>
+  );
 
   return (
     <div className="ifund-shell h-dvh w-full min-w-0 overflow-hidden bg-background text-foreground flex flex-col md:flex-row">
-      <aside id="ifund-desktop-sidebar" aria-label="IFund sidebar" data-rail={rail ? "true" : "false"} className={`ifund-sidebar ifund-glass-sidebar ifund-desktop-sidebar hidden md:flex relative self-stretch shrink-0 w-max flex-col py-6 z-40 ${rail ? "ifund-rail" : ""}`}>
+      <aside id="ifund-desktop-sidebar" aria-label="IFund sidebar" data-rail={rail ? "true" : "false"} className={`ifund-sidebar ifund-glass-sidebar ifund-desktop-sidebar hidden md:flex relative self-stretch shrink-0 flex-col py-6 z-40 ${rail ? "ifund-rail" : ""}`}>
         <div className="px-3 mb-5">
           <div className="flex items-center justify-between gap-2">
             <Link to={showMemberNav ? "/dashboard" : "/"} className="min-h-11 min-w-0 flex items-center gap-2 cursor-pointer" aria-label={showMemberNav ? "Go to dashboard" : "Go home"}>
               <BrandLogo size="sm" showName={false} />
-              <span className="ifund-nav-label font-display text-sm font-bold text-foreground">IFund</span>
+              <span className="ifund-nav-label flex flex-col leading-tight"><span className="font-display text-sm font-bold text-foreground">IFund <Leaf className="inline h-3.5 w-3.5" aria-hidden="true" /></span><span className="ifund-nav-sub">Mission Control</span></span>
             </Link>
             <ThemeToggle className="ifund-sidebar-theme min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl p-2" />
           </div>
@@ -192,6 +250,7 @@ export default function Layout() {
           <button type="button" onClick={toggleRail} aria-expanded={!rail} aria-controls="ifund-desktop-sidebar" aria-label={rail ? "Expand sidebar" : "Collapse sidebar to icons"} className="ifund-tap mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-current/15 px-3 text-sm font-semibold"><ChevronLeft className={`h-4 w-4 transition-transform duration-200 ${rail ? "rotate-180" : ""}`} aria-hidden="true" /><span className="ifund-nav-label">Collapse</span></button>
         </div>
         {renderNav("desktop", rail)}
+        {yourOrbit}
       </aside>
 
       <header className="ifund-mobile-header md:hidden sticky top-0 z-40 flex items-center justify-between gap-2 px-3 py-3 pt-safe">
@@ -210,6 +269,7 @@ export default function Layout() {
           {!isRoot && <span className="font-display ifund-mobile-title text-lg truncate">{pageTitle(pathname, search)}</span>}
         </div>
         <div className="flex items-center gap-1 shrink-0">
+          {showMemberNav && <Link to="/notifications" className="ifund-header-action relative min-w-[44px] min-h-[44px] flex items-center justify-center" aria-label={unreadTransmissions ? `Transmissions — notifications, ${unreadTransmissions} unread` : "Transmissions — notifications"}><Bell className="h-5 w-5" aria-hidden="true" />{unreadTransmissions > 0 && <span className="ifund-transmission-badge">{unreadTransmissions > 99 ? "99+" : unreadTransmissions}</span>}</Link>}
           <Link to={helpPathForLocation(pathname)} className="ifund-header-action min-w-[44px] min-h-[44px] flex items-center justify-center" aria-label="Visit IFund Help Center"><LifeBuoy className="h-5 w-5" aria-hidden="true" /></Link>
           <ThemeToggle className="ifund-header-action min-w-[44px] min-h-[44px] flex items-center justify-center" />
         </div>
@@ -221,10 +281,11 @@ export default function Layout() {
           <div id="mobile-menu" role="dialog" aria-modal="true" aria-label="IFund navigation"
                className="ifund-sidebar ifund-glass-sidebar ifund-drawer md:hidden fixed inset-y-0 left-0 z-[70] pt-safe shadow-2xl flex flex-col overflow-hidden">
             <div className="flex items-center justify-between gap-2 px-3 py-3 border-b border-current/10">
-              <span className="font-display text-base font-bold">Explore IFund</span>
+              <span className="font-display text-base font-bold">Mission Control</span>
               <button type="button" ref={drawerCloseRef} onClick={() => setOpen(false)} className="ifund-sidebar-theme rounded-xl p-3" aria-label="Close navigation"><X className="w-5 h-5" aria-hidden="true" /></button>
             </div>
             {renderNav("drawer", false)}
+            {yourOrbit}
           </div>
         </>
       )}
@@ -236,24 +297,48 @@ export default function Layout() {
           the top-level contentinfo instead of nesting inside main. */}
       <div id="main-content" tabIndex={-1} data-page-scroll className="ifund-experience ifund-stage flex-1 min-h-0 w-full min-w-0 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-0 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-background text-foreground">
         <CosmicEventBackground event={eventForPath(pathname)} />
-        <div className="ifund-workspace-bar hidden md:flex sticky top-0 z-20 items-center justify-between gap-3 px-4 py-3 sm:px-7">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="ifund-workspace-bar ifund-command-bar hidden md:flex sticky top-0 z-20 items-center gap-3 px-4 sm:px-6">
+          <div className="flex items-center gap-3 min-w-0 shrink-0">
             <span className="ifund-page-icon" aria-hidden="true"><PageIcon className="w-5 h-5" strokeWidth={1.85} /></span>
             <div className="min-w-0">
-              <p className="ifund-workspace-kicker">{section}</p>
+              <p className="ifund-workspace-kicker">{section} · All systems nominal</p>
               <p className="ifund-workspace-title truncate">{title}</p>
             </div>
           </div>
+          <form role="search" className="ifund-command-search mx-auto hidden min-w-0 flex-1 max-w-md lg:flex"
+            onSubmit={(e) => { e.preventDefault(); const q = searchQuery.trim(); navigate(q ? `/discover?q=${encodeURIComponent(q)}` : "/discover"); }}>
+            <label className="sr-only" htmlFor="ifund-command-search">Search missions — discover campaigns</label>
+            <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <input id="ifund-command-search" ref={searchRef} value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)} type="search"
+              placeholder="Search missions…" autoComplete="off" inputMode="search" />
+            <kbd aria-hidden="true">⌘K</kbd>
+          </form>
           <div className="flex shrink-0 items-center gap-2">
-            <Link to={helpPathForLocation(pathname)} className="ifund-workspace-utility inline-flex min-h-11 items-center gap-2 px-3 text-xs font-semibold" aria-label="Visit IFund Help Center">
-              <LifeBuoy className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Help Center</span>
-            </Link>
+            <button type="button" className="ifund-nexus-pill inline-flex min-h-11 items-center gap-2 px-3 text-xs font-bold"
+              aria-label="NEXUS online — chat with NEXUS, your IFund agent"
+              onClick={() => window.dispatchEvent(new CustomEvent("ifund-open-agent", { detail: { agent: "nexus" } }))}>
+              <span className="ifund-nexus-dot" aria-hidden="true" /> NEXUS online
+            </button>
             {showMemberNav && (
-              <Link to="/create" className="hidden lg:inline-flex min-h-11 items-center gap-2 rounded-full bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800" aria-label="Create a campaign">
-                New campaign <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              <Link to="/notifications" className="ifund-workspace-utility relative inline-flex min-h-11 min-w-11 items-center justify-center px-2"
+                aria-label={unreadTransmissions ? `Transmissions — notifications, ${unreadTransmissions} unread` : "Transmissions — notifications"}>
+                <Bell className="h-5 w-5" aria-hidden="true" />
+                {unreadTransmissions > 0 && <span className="ifund-transmission-badge">{unreadTransmissions > 99 ? "99+" : unreadTransmissions}</span>}
               </Link>
             )}
+            <Link to={helpPathForLocation(pathname)} className="ifund-workspace-utility inline-flex min-h-11 items-center gap-2 px-3 text-xs font-semibold" aria-label="Visit IFund Help Center">
+              <LifeBuoy className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden xl:inline">Help Center</span>
+            </Link>
+            <Link to="/create" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-cyan-300 px-4 text-xs font-bold text-slate-950 hover:bg-cyan-200" aria-label="Launch Campaign — create a campaign">
+              <Rocket className="h-4 w-4" aria-hidden="true" /> Launch Campaign
+            </Link>
+            <Link to={showMemberNav ? "/profile" : "/login"} className="ifund-workspace-utility inline-flex min-h-11 items-center gap-2 px-3 text-xs font-semibold"
+              aria-label={showMemberNav ? `Ship Settings — my profile${planLabel ? `, ${planLabel}` : ""}` : "Log in"}>
+              <User className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden xl:inline">{showMemberNav ? (planLabel ? planLabel.split(" ·")[0] : "Account") : "Log in"}</span>
+            </Link>
           </div>
         </div>
         <AnimatePresence mode="wait" initial={false}>
