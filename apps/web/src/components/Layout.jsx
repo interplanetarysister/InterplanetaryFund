@@ -221,7 +221,7 @@ export default function Layout() {
     </ScrollableNav>
   );
   const yourOrbit = (
-    <div className="ifund-your-orbit mx-3 mb-4 mt-3" aria-label="Your Orbit">
+    <div className="ifund-your-orbit mx-3 mb-4 mt-3 shrink-0" aria-label="Your Orbit">
       {showMemberNav ? (<>
         <p className="ifund-nav-label text-xs font-bold uppercase tracking-[.14em]">Your Orbit</p>
         <p className="ifund-nav-label mt-1 text-sm"><span className="ifund-tabular font-bold">{orbit?.wallet ? orbit.wallet.balance : "—"}</span> planets <span className="opacity-80">(points only, never cash)</span></p>
@@ -253,8 +253,11 @@ export default function Layout() {
         {yourOrbit}
       </aside>
 
-      <header className="ifund-mobile-header md:hidden sticky top-0 z-40 flex items-center justify-between gap-2 px-3 py-3 pt-safe">
-        <div className="flex items-center gap-1 min-w-0">
+      <header className="ifund-mobile-header md:hidden sticky top-0 z-40 flex min-w-0 items-center justify-between gap-2 px-3 py-3 pt-safe">
+        {/* Brand box owns the leftover width (flex-1 + min-w-0) and the
+            action cluster is shrink-0, so the wordmark can shrink/wrap
+            inside its own box but never slide under the bell. */}
+        <div className="flex min-w-0 flex-1 items-center gap-1">
           <button onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open} aria-controls="mobile-menu"
                   className="ifund-header-action p-2 min-w-[44px] min-h-[44px] flex items-center justify-center"
                   aria-label="Open navigation"><Menu className="w-5 h-5" aria-hidden="true" /></button>
@@ -263,14 +266,19 @@ export default function Layout() {
               <ChevronLeft className="w-6 h-6" aria-hidden="true" />
             </button>
           )}
-          <Link to={showMemberNav ? "/dashboard" : "/"} className="min-h-11 min-w-0 flex items-center cursor-pointer" aria-label={showMemberNav ? "Go to dashboard" : "Go home"}>
-            <BrandLogo size="sm" showName={isRoot} nameClassName="ifund-brand-title text-[15px] truncate" />
+          <Link to={showMemberNav ? "/dashboard" : "/"} className="min-h-11 min-w-0 flex items-center overflow-hidden cursor-pointer" aria-label={showMemberNav ? "Go to dashboard" : "Go home"}>
+            {/* Smaller + wrapping (not truncating) on narrow phones:
+                "Interplanetary / Fund" on two lines fits 320px beside
+                menu + bell + theme; one line from 430px up. */}
+            <BrandLogo size="sm" showName={isRoot} className="min-w-0" nameClassName="ifund-brand-title min-w-0 text-[13px] leading-[1.05] [overflow-wrap:anywhere] min-[430px]:text-[15px]" />
           </Link>
-          {!isRoot && <span className="font-display ifund-mobile-title text-lg truncate">{pageTitle(pathname, search)}</span>}
+          {!isRoot && <span className="font-display ifund-mobile-title min-w-0 flex-1 truncate text-lg">{pageTitle(pathname, search)}</span>}
         </div>
         <div className="flex items-center gap-1 shrink-0">
           {showMemberNav && <Link to="/notifications" className="ifund-header-action relative min-w-[44px] min-h-[44px] flex items-center justify-center" aria-label={unreadTransmissions ? `Transmissions — notifications, ${unreadTransmissions} unread` : "Transmissions — notifications"}><Bell className="h-5 w-5" aria-hidden="true" />{unreadTransmissions > 0 && <span className="ifund-transmission-badge">{unreadTransmissions > 99 ? "99+" : unreadTransmissions}</span>}</Link>}
-          <Link to={helpPathForLocation(pathname)} className="ifund-header-action min-w-[44px] min-h-[44px] flex items-center justify-center" aria-label="Visit IFund Help Center"><LifeBuoy className="h-5 w-5" aria-hidden="true" /></Link>
+          {/* Help stays one tap away in the drawer nav; below 430px its
+              header slot is what squeezed the brand under the bell. */}
+          <Link to={helpPathForLocation(pathname)} className="ifund-header-action min-w-[44px] min-h-[44px] hidden items-center justify-center min-[430px]:flex" aria-label="Visit IFund Help Center"><LifeBuoy className="h-5 w-5" aria-hidden="true" /></Link>
           <ThemeToggle className="ifund-header-action min-w-[44px] min-h-[44px] flex items-center justify-center" />
         </div>
       </header>
@@ -279,10 +287,10 @@ export default function Layout() {
         <>
           <div className="ifund-drawer-backdrop md:hidden fixed inset-0 z-[60] bg-slate-950/25 backdrop-blur-[1px]" onClick={() => setOpen(false)} aria-hidden="true" />
           <div id="mobile-menu" role="dialog" aria-modal="true" aria-label="IFund navigation"
-               className="ifund-sidebar ifund-glass-sidebar ifund-drawer md:hidden fixed inset-y-0 left-0 z-[70] pt-safe shadow-2xl flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between gap-2 px-3 py-3 border-b border-current/10">
+               className="ifund-sidebar ifund-glass-sidebar ifund-drawer md:hidden fixed inset-y-0 left-0 z-[70] pt-safe pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl flex flex-col overflow-hidden">
+            <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-3 border-b border-current/10">
               <span className="font-display text-base font-bold">Mission Control</span>
-              <button type="button" ref={drawerCloseRef} onClick={() => setOpen(false)} className="ifund-sidebar-theme rounded-xl p-3" aria-label="Close navigation"><X className="w-5 h-5" aria-hidden="true" /></button>
+              <button type="button" ref={drawerCloseRef} onClick={() => setOpen(false)} className="ifund-sidebar-theme min-h-11 min-w-11 rounded-xl p-3" aria-label="Close navigation"><X className="w-5 h-5" aria-hidden="true" /></button>
             </div>
             {renderNav("drawer", false)}
             {yourOrbit}

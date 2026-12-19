@@ -215,3 +215,31 @@
 .ifund-drawer { width: min(86vw, 320px); }
 .ifund-sidebar { border-right: 1px solid var(--cn-hairline, rgb(103 232 249 / .28)); }
 .ifund-dock { padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--cn-hairline, rgb(103 232 249 / .28)); }
+
+/* Acceptance repairs 2026-12-18 (mobile header / drawer / floating pills).
+   This file is imported after index.css, so these rules win the cascade
+   over the equal-specificity 9rem reserves in index.css /
+   styles-ifund-studio.css. At <=480px the Account + Ask NEXUS pills stack
+   (bottom 82px + 46px + 10px gap + 46px = top edge 184px above the
+   viewport bottom, plus safe-area), so the 9rem (144px) reserve left the
+   last ~40px of scrollable content under the pills; 12.5rem (200px)
+   clears the stacked band with margin. scroll-padding keeps focused /
+   anchored elements out of the same band. */
+@media (max-width: 480px) {
+  .ifund-shell [data-page-scroll],
+  .ifund-global-companion-main .ifund-public {
+    padding-bottom: calc(12.5rem + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(12.5rem + env(safe-area-inset-bottom));
+  }
+}
+/* Brand wordmark shrinks/wraps inside its own flex box (Layout gives the
+   left cluster flex-1 + min-w-0 and the actions shrink-0), so it can
+   never run underneath the bell at 320/390px. */
+.ifund-mobile-header .ifund-brand-title { min-width: 0; overflow-wrap: anywhere; }
+/* Drawer nav scrolls between the fixed header and the Your Orbit card;
+   extra bottom padding + scroll-padding keep the last item fully
+   reachable instead of clipped against the card / safe area. */
+.ifund-drawer .ifund-sidebar-nav {
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  scroll-padding-bottom: 1.5rem;
+}

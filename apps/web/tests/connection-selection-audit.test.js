@@ -15,7 +15,7 @@ const loginHosts=readFileSync(new URL("../src/lib/connectionLoginHosts.mjs",impo
 test("LINK shows connection totals and selected-provider instructions",()=>{
   assert.match(source,/Connection overview/);
   assert.match(source,/>Actively connected</);
-  assert.match(source,/>Available to add</);
+  assert.match(source,/>Available to connect</);
   assert.match(source,/CONNECTION_PLATFORMS\.filter/);
   assert.match(source,/selectedConnectionPlatform\(requested\)/);
   assert.match(source,/aria-pressed=\{active\}/);

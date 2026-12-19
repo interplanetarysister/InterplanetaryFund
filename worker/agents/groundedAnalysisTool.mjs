@@ -15,6 +15,7 @@
 //   from the answer, so an invented citation cannot reach the member.
 import { researchPublicPractice, availableResearch } from "./agentResearchTool.mjs";
 import { redactTeamCredentials } from "./teamContext.js";
+import { trimToWordBoundary, completeSentences } from "./campaignTodo.mjs";
 
 export const GROUNDED_ANALYSIS_TOOL = Object.freeze({
   name: "ifund_grounded_analysis",
@@ -262,7 +263,10 @@ export async function applyAnalysisRecommendation({ api, campaignId, field, valu
   const allowed = { title: 120, summary: 600, story: 15000 };
   let patch;
   if (field in allowed) {
-    const text = typeof value === "string" ? value.trim().slice(0, allowed[field]) : "";
+    const text = typeof value === "string"
+      ? (field === "title" ? trimToWordBoundary(value, allowed[field])
+         : completeSentences(value.trim(), allowed[field]))
+      : "";
     if (!text || (field === "story" && text.length < 1000)) throw Error("invalid_analysis_apply_value");
     patch = { [field]: text };
   } else if (field === "goal_amount") {
@@ -275,7 +279,10 @@ export async function applyAnalysisRecommendation({ api, campaignId, field, valu
     patch);
   const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
   if (!row || row.id !== campaignId || row.owner_id !== api.user.id || row.status !== "draft" ||
-      String(row[field]) !== String(patch[field])) throw Error("analysis_apply_unverified");
+      (field === "goal_amount"
+        ? Number(row[field]) !== Number(patch[field])
+        : String(row[field]) !== String(patch[field])))
+    throw Error("analysis_apply_unverified");
   return { applied: true, campaign_id: campaignId, field, verified: true };
 }
 export function compareAnalyses(before, after) {

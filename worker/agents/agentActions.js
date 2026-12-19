@@ -11,7 +11,8 @@
 // external platforms without the member's go-ahead in that workflow.
 import { appendTeamContext, redactTeamCredentials } from "./teamContext.js";
 import { createCampaignCover } from "./campaignCoverTool.mjs";
-import { campaignTodo, usablePurpose, uniqueOptions, verifiedCampaignDraft, findDuplicateDraft } from "./campaignTodo.mjs";
+import { campaignTodo, usablePurpose, uniqueOptions, verifiedCampaignDraft, findDuplicateDraft, parseRequiredTitleLabel, stripInstructionMeta, containsInstructionEcho, trimToWordBoundary, completeSentences, honorRequiredTitleLabel } from "./campaignTodo.mjs";
+import { applyAnalysisRecommendation } from "./groundedAnalysisTool.mjs";
 
 export const MAX_RESPONSE_PARAGRAPHS = 2;
 
@@ -93,7 +94,7 @@ const BOUNDARY_PATTERNS = [
     answer: "Account-control changes like passwords, roles, DNS, or hosting can't be done from agent chat. I can still update your profile, campaigns, posts, and drafts for you right here." },
 ];
 
-const ACTION_VERB = /\b(create|make|start|set up|setup|build|write|draft|compose|generate|update|change|edit|rename|publish|launch|pause|resume|post|save|add|delete|remove|list|show|fix|rewrite|improve)\b/i;
+const ACTION_VERB = /\b(create|make|start|set up|setup|build|write|draft|compose|generate|update|change|edit|rename|publish|launch|pause|resume|post|save|add|delete|remove|list|show|fix|rewrite|improve|apply)\b/i;
 const QUESTION_ONLY = /^(how|what|why|when|where|who|which|should|can you explain|explain|tell me about|do i need)\b/i;
 
 // Advice-seeking language (flaw 3): a member asking for an opinion,
@@ -106,6 +107,39 @@ const EXPLICIT_DO_IT = /^(please\s+)?(create|make|start|set up|setup|build|write
 
 const IMPERATIVE_START = /^(please\s+)?(create|make|start|set up|setup|build|write|draft|compose|generate|update|change|edit|rename|publish|launch|pause|resume|post|save|add|delete|remove|list|show|fix|rewrite|improve)\b/i;
 
+// Explicit edit/apply imperative aimed at an existing campaign
+// (acceptance repair 2026-12-18): "Apply your recommendation to my
+// campaign …", "Edit the campaign titled …", "Improve the summary of
+// campaign <id>". These execute on that campaign — they are never
+// advice-only and never a reason to create a new draft. Interrogative
+// judgement asks ("Should I update…?", "What do you think…?") and
+// explicit advice-only framing are not explicit edits.
+const EDIT_VERB = "(?:edit|update|change|apply|improve|fix|rewrite|rename|set)";
+export function isExplicitEditRequest(question) {
+  const text = clean(question);
+  if (!text) return false;
+  if (/\b(advice only|only advice|just advice|no execution|do not execute|don't execute)\b/i.test(text))
+    return false;
+  if (/^(should|what|how|why|would|is|are|do|does)\b/i.test(text)) return false;
+  if (/\bapply\s+(?:for|to)\s+(?:a\s+|the\s+)?(?:grant|application|program|loan)\b/i.test(text))
+    return false;
+  const imperative = new RegExp(
+    `^(?:please\\s+)?${EDIT_VERB}\\b|\\bplease\\s+${EDIT_VERB}\\b|` +
+    `(?:^|[.;]\\s*)${EDIT_VERB}\\b|` +
+    `\\bgo ahead and\\s+${EDIT_VERB}\\b|` +
+    `\\b(?:can|could|would) you\\s+(?:please\\s+)?${EDIT_VERB}\\b`, "i");
+  if (!imperative.test(text)) return false;
+  // Mixed-topic improvement asks with no named target ("improve the
+  // campaign story and budget") are NEXUS consultation requests, not a
+  // single-field edit on a resolvable campaign.
+  const hasTarget = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i.test(text) ||
+    /\b(?:titled|named|called)\b/i.test(text) || /["\u201c][^"\u201d]{3,}["\u201d]/.test(text);
+  if (!hasTarget && /\b(?:budget|spending|finances?)\b/i.test(text) &&
+      /\b(?:story|title|summary|description)\b/i.test(text)) return false;
+  return /\bcampaign\b|\b(?:title|summary|story|description|goal|category)\b/i.test(text) ||
+    /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i.test(text);
+}
+
 export function isAdviceQuestion(question) {
   const text = clean(question);
   if (!text) return false;
@@ -113,6 +147,10 @@ export function isAdviceQuestion(question) {
   // message ("Create a draft — advice only, do not execute anything").
   if (/\b(advice only|only advice|just advice|no execution|do not execute|don't execute|do not (?:create|change|do) anything|don't (?:create|change|do) anything)\b/i.test(text))
     return true;
+  // An explicit edit/apply imperative executes even when it mentions a
+  // suggestion/recommendation ("apply your suggested title…"): advice
+  // markers describe the source of the change, not a request for advice.
+  if (isExplicitEditRequest(text)) return false;
   // A leading imperative is a do-this request even if it also asks for
   // an opinion about the result ("Update my title to X — thoughts?").
   if (IMPERATIVE_START.test(text)) return false;
@@ -298,6 +336,47 @@ function categoryOf(text) {
   return CATEGORIES.find(c => value.includes(c.replace("_", " "))) || "other";
 }
 
+
+const UUID_IN_TEXT = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
+// Which existing campaign does this request name? By id in the text, by
+// a quoted title next to "campaign/titled/named/called", or by an
+// unquoted title after titled/named/called. A quoted NEW value
+// ("title to \"New name\"") is never mistaken for the target campaign.
+export function campaignReference(text) {
+  const value = clean(text);
+  const campaignId = UUID_IN_TEXT.exec(value)?.[0] || null;
+  const valueQuoted = /\b(?:title|summary|story|description|name)\s*(?:to|=|:)\s*["“]([^"”]{2,600})["”]/i.exec(value)
+    || /\bvalue\s*(?:=|:)\s*["“]([^"”]{2,600})["”]/i.exec(value)
+    || (/\b(rename|title)\b/i.test(value)
+        ? /\bto\s+["“]([^"”]{2,160})["”]/i.exec(value) : null);
+  let targetTitle = null;
+  const nearCampaign = /\bcampaign\s+(?:titled|named|called)\s+["“]([^"”]{2,160})["”]/i.exec(value)
+    || /\bcampaign\s+["“]([^"”]{2,160})["”]/i.exec(value)
+    || /["“]([^"”]{2,160})["”]\s+campaign\b/i.exec(value)
+    || /\b(?:titled|named|called)\s+["“]([^"”]{2,160})["”]/i.exec(value);
+  if (nearCampaign) targetTitle = clean(nearCampaign[1]);
+  if (!targetTitle) {
+    const bare = /\b(?:titled|named|called)\s+([^,.;:]{2,120})/i.exec(value);
+    if (bare) targetTitle = clean(bare[1]
+      .replace(/\s+(?:and|then)\s+(?:edit|update|change|apply|improve|fix|rewrite|set)\b.*$/i, "")
+      .replace(/\s+(?:its|the)\s+(?:summary|story|title|description|goal)\b.*$/i, ""));
+  }
+  if (!targetTitle) {
+    const anyQuoted = quoted(value);
+    if (anyQuoted && (!valueQuoted || clean(valueQuoted[1]) !== anyQuoted) &&
+        /\bcampaign\b/i.test(value)) targetTitle = anyQuoted;
+  }
+  return { campaignId, targetTitle,
+    value: valueQuoted ? clean(valueQuoted[1]) : null };
+}
+function campaignFieldOf(text, goal) {
+  return /\b(goal|target)\b/i.test(text) && goal ? "goal_amount" :
+    /\b(rename|title)\b/i.test(text) ? "title" :
+    /\b(summary|short description)\b/i.test(text) ? "summary" :
+    /\b(story|description)\b/i.test(text) ? "story" :
+    /\bcategory\b/i.test(text) ? "category" : null;
+}
+
 /**
  * Classify a member request. Returns null for ordinary questions/advice,
  * a boundary result for hard-boundary asks, or an executable owner action.
@@ -331,9 +410,37 @@ export function detectAgentAction(question) {
 
   const title = quoted(text);
   const goal = moneyAmount(text);
+  const requiredTitleLabel = parseRequiredTitleLabel(text);
+  const reference = campaignReference(text);
 
   if (/^(?:please\s+)?(?:(?:can|could|would) you\s+(?:please\s+)?)?(?:create|make|start|set up|setup|build|draft)\s+(?:(?:a|an|my|our|new|draft)\s+){0,3}(?:campaign|fundraiser|fundraising page)\b/i.test(text))
-    return {kind:"create_campaign",title,goal,category:categoryOf(text),brief:text,negatedPublish};
+    return {kind:"create_campaign",
+      title: requiredTitleLabel && title === requiredTitleLabel ? null : title,
+      requiredTitleLabel, goal,category:categoryOf(text),brief:text,negatedPublish};
+
+  // Edit/apply on an EXISTING campaign wins over every create/draft
+  // pattern below (acceptance repair 2026-12-18): naming a campaign by
+  // id or title, or saying "my/this/existing campaign", must edit that
+  // owner-checked draft — never advice-only, never a duplicate draft.
+  const explicitEdit = isExplicitEditRequest(text);
+  const applyAsk = /\bapply\b/i.test(text) &&
+    !/\bapply\s+(?:for|to)\s+(?:a\s+|the\s+)?(?:grant|application|program|loan)\b/i.test(text) &&
+    (/\b(recommendation|suggestion|change|edit|improvement)s?\b/i.test(text) ||
+     reference.campaignId || reference.targetTitle || /\bcampaign\b/i.test(text) ||
+     campaignFieldOf(text, goal));
+  if (applyAsk || explicitEdit) {
+    const field = campaignFieldOf(text, goal) || "summary";
+    const common = { field, goal, category: categoryOf(text), brief: text,
+      campaignId: reference.campaignId, targetTitle: reference.targetTitle,
+      title: reference.targetTitle,
+      quoted: reference.value || (field === "title" ? title : null),
+      value: reference.value || (field === "goal_amount" ? goal : null),
+      negatedPublish };
+    if (applyAsk && field !== "category")
+      return { kind: "apply_analysis_recommendation", ...common };
+    if (explicitEdit)
+      return { kind: "update_campaign", ...common };
+  }
 
   // Document intent wins over campaign/dispatch fall-through: a
   // document is saved as a private draft only, never published, and
@@ -374,7 +481,9 @@ export function detectAgentAction(question) {
 
   if (/\b(create|make|start|set up|setup|build|launch)\b[^.]{0,60}\b(campaign|fundraiser|fundraising page)\b/i.test(text) ||
       /\bcampaign\b[^.]{0,30}\bfor me\b/i.test(text))
-    return { kind: "create_campaign", title, goal, category: categoryOf(text), brief: text, negatedPublish };
+    return { kind: "create_campaign",
+      title: requiredTitleLabel && title === requiredTitleLabel ? null : title,
+      requiredTitleLabel, goal, category: categoryOf(text), brief: text, negatedPublish };
 
   const socialPostAsk = /\b(post|publish|share)\b[^.]{0,50}\b(update|post|announcement)\b/i.test(text) ||
       /\bpost (?:this|that|it)\b/i.test(text) ||
@@ -402,16 +511,14 @@ export function detectAgentAction(question) {
   if (/\b(write|generate|draft|create|rewrite|improve)\b[^.]{0,40}\bstory\b/i.test(text) &&
       !/\b(update|change|set)\b[^.]{0,30}\bstory to\b/i.test(text))
     return { kind: "write_story", brief: text, title, negatedPublish };
-  const campaignField =
-    /\b(goal|target)\b/i.test(text) && goal ? "goal_amount" :
-    /\b(rename|title)\b/i.test(text) && title ? "title" :
-    /\b(summary|short description)\b/i.test(text) ? "summary" :
-    /\b(story|description)\b/i.test(text) ? "story" :
-    /\bcategory\b/i.test(text) ? "category" : null;
-  if (campaignField && /\b(update|change|edit|set|rename|rewrite|improve|write|fix)\b/i.test(text) &&
-      (/\bcampaign\b/i.test(text) || campaignField === "story"))
-    return { kind: "update_campaign", field: campaignField, title, goal,
-      category: categoryOf(text), brief: text, quoted: title, negatedPublish };
+  const campaignField = campaignFieldOf(text, goal);
+  if (campaignField && /\b(update|change|edit|set|rename|rewrite|improve|write|fix|apply)\b/i.test(text) &&
+      (/\bcampaign\b/i.test(text) || campaignField === "story" || reference.campaignId))
+    return { kind: "update_campaign", field: campaignField,
+      title: reference.targetTitle, targetTitle: reference.targetTitle,
+      campaignId: reference.campaignId, goal,
+      category: categoryOf(text), brief: text,
+      quoted: reference.value || title, negatedPublish };
 
   if (negated.length)
     return { kind: "negated_action", negated, negatedPublish,
@@ -466,10 +573,26 @@ async function resolveCampaign(api, { campaignId, title } = {}) {
     return { campaign: found || null, rows };
   }
   if (title) {
+    // Exact, then partial in either direction (the member may quote
+    // only part of a long title, or the full title of a renamed draft),
+    // then a unique token-subset match. Ambiguity resolves to nothing
+    // rather than editing the wrong campaign.
     const wanted = lower(title);
-    const found = rows.find(row => lower(row.title) === wanted) ||
-      rows.find(row => lower(row.title).includes(wanted));
-    return { campaign: found || null, rows };
+    const exact = rows.find(row => lower(row.title) === wanted);
+    if (exact) return { campaign: exact, rows };
+    const partial = rows.filter(row => {
+      const rowTitle = lower(row.title);
+      return rowTitle && (rowTitle.includes(wanted) || wanted.includes(rowTitle));
+    });
+    if (partial.length === 1) return { campaign: partial[0], rows };
+    if (partial.length > 1) return { campaign: null, rows };
+    const wantedTokens = new Set(wanted.split(/[^a-z0-9]+/).filter(t => t.length > 2));
+    const subset = rows.filter(row => {
+      const tokens = new Set(lower(row.title).split(/[^a-z0-9]+/).filter(Boolean));
+      return wantedTokens.size >= 2 &&
+        [...wantedTokens].every(t => tokens.has(t));
+    });
+    return { campaign: subset.length === 1 ? subset[0] : null, rows };
   }
   if (rows.length === 1) return { campaign: rows[0], rows };
   const drafts = rows.filter(row => row.status === "draft");
@@ -523,7 +646,7 @@ export function isVerbatimEcho(candidate, brief) {
 }
 
 export function extractPurpose(brief) {
-  let purpose = clean(brief)
+  let purpose = clean(stripInstructionMeta(brief))
     .replace(/^(can|could|would) you\s+/i, " ")
     .trim()
     .replace(/^(please\s+)?(create|make|start|set up|setup|build|launch|write|draft|generate|compose|rewrite|improve|update|change|edit)\b/i, " ")
@@ -533,8 +656,9 @@ export function extractPurpose(brief) {
     .replace(/\$\s?[0-9][0-9,]*(?:\.[0-9]{1,2})?/g, " ")
     .replace(/\bfor me\b/gi, " ")
     .replace(/\bplease\b/gi, " ")
-    .replace(/\b(?:do not|don't|never) (?:publish|post|launch|share)\b.*$/i, " ");
-  purpose = clean(purpose).replace(/^for\s+/i, "").replace(/[\s,;:.-]+$/, "").trim();
+    .replace(/\b(?:do not|don't|never) (?:publish|post|launch|share)\b.*$/i, " ")
+    .replace(/\b(?:create|make|start|set up|build)\s+(?:a\s+|an\s+|the\s+|new\s+|draft\s+)*(?:campaign|fundraiser)\b/gi, " ");
+  purpose = clean(purpose).replace(/^(?:for|to)\s+/i, "").replace(/[\s,;:.-]+$/, "").trim();
   return purpose;
 }
 
@@ -552,7 +676,7 @@ export function authoredSummary(purpose, goal) {
   const closing = goal
     ? `The goal is $${Number(goal).toLocaleString("en-US")}, and every contribution or share brings it closer.`
     : "Every contribution or share helps, and supporters can follow along here as the campaign grows.";
-  return `${opening} ${closing}`.slice(0, 600);
+  return completeSentences(`${opening} ${closing}`, 600);
 }
 
 export function authoredStory(purpose, goal, title) {
@@ -580,7 +704,7 @@ export function authoredStory(purpose, goal, title) {
   // only — still no invented names, amounts, deadlines, or outcomes.
   if (story.length < 1000)
     story += "\n\nUpdates will be shared here as the campaign grows, so supporters can see progress, celebrate milestones together, and know exactly how their generosity is helping. Thank you for standing with this campaign and for believing that small acts of kindness, added together, change what is possible.";
-  return story.slice(0, 15000);
+  return completeSentences(story, 15000);
 }
 
 function authoredTitle(purpose) {
@@ -588,30 +712,57 @@ function authoredTitle(purpose) {
     .filter(Boolean).slice(0, 10).join(" ");
   if (!words) return "My campaign";
   const titled = words.charAt(0).toUpperCase() + words.slice(1);
-  return (CLAUSE_VERB.test(titled) ? titled : `Support for ${titled}`).slice(0, 120);
+  return trimToWordBoundary(
+    CLAUSE_VERB.test(titled) ? titled : `Support for ${titled}`, 120);
 }
 
 async function campaignDraftContent(env, action) {
+  // Grounding (acceptance repair 2026-12-18): the model is given the
+  // member's PURPOSE with instruction/meta clauses already removed, plus
+  // any explicit required title label as its own field. It is never
+  // handed the raw instruction to echo back as content, and every
+  // returned field is echo/meta-checked and trimmed on a word or
+  // sentence boundary before it can be saved.
+  const requiredTitleLabel = action.requiredTitleLabel ||
+    parseRequiredTitleLabel(action.brief);
+  const purpose = usablePurpose(extractPurpose(action.brief)) ||
+    usablePurpose(action.title) || "";
   const generated = parseJsonObject(await generateText(env,
-    "You write truthful fundraising campaign drafts for Interplanetary Fund. Use only facts in the member's request; never invent names, amounts, diagnoses, deadlines or outcomes. Author the summary and story in your own words — never copy or echo the member's request text. Return ONLY JSON: {\"title\":\"...\",\"summary\":\"one or two sentences\",\"story\":\"3-5 paragraphs, at least 1000 characters\",\"titles\":[\"four distinct alternative titles\"],\"summaries\":[\"one alternative short description\"]}.",
-    JSON.stringify({ request: redactTeamCredentials(action.brief),
-      requested_title: action.title, goal_amount: action.goal, category: action.category }),
+    "You write truthful fundraising campaign drafts for Interplanetary Fund. Use only facts in the stated purpose; never invent names, amounts, diagnoses, deadlines or outcomes. Author real titles, a summary and a story about the purpose in your own words — never copy instruction wording such as 'create a campaign' or 'title must contain', and never return truncated fragments. Every title must contain required_title_label verbatim when one is given. Return ONLY JSON: {\"title\":\"...\",\"summary\":\"one or two complete sentences\",\"story\":\"3-5 paragraphs, at least 1000 characters\",\"titles\":[\"four distinct alternative titles\"],\"summaries\":[\"one alternative short description\"]}.",
+    JSON.stringify({ purpose,
+      requested_title: action.title || null,
+      required_title_label: requiredTitleLabel || null,
+      goal_amount: action.goal, category: action.category }),
     1300));
-  const purpose = usablePurpose(extractPurpose(action.brief)) || clean(action.title);
+  const usable = (value) => typeof value === "string" && clean(value) &&
+    !isVerbatimEcho(value, action.brief) && !containsInstructionEcho(value);
   const genTitle = clean(redactTeamCredentials(generated?.title || ""));
   const genSummary = clean(redactTeamCredentials(generated?.summary || ""));
   const genStory = String(generated?.story || "").trim();
+  const title = honorRequiredTitleLabel(
+    clean(action.title ||
+      (usable(genTitle) ? genTitle : "") ||
+      authoredTitle(purpose)) || "My campaign",
+    requiredTitleLabel, 120);
   return {
-    titleOptions: Array.isArray(generated?.titles) ? generated.titles.filter(t=>typeof t==="string"&&!isVerbatimEcho(t,action.brief)).map(redactTeamCredentials) : [],
-    summaryOptions: Array.isArray(generated?.summaries) ? generated.summaries.filter(t=>typeof t==="string"&&!isVerbatimEcho(t,action.brief)).map(redactTeamCredentials) : [],
-    title: clean(action.title ||
-      (genTitle && !isVerbatimEcho(genTitle, action.brief) ? genTitle : "") ||
-      authoredTitle(purpose)).slice(0, 120) || "My campaign",
-    summary: genSummary && !isVerbatimEcho(genSummary, action.brief)
-      ? genSummary.slice(0, 600)
+    requiredTitleLabel,
+    purpose,
+    titleOptions: Array.isArray(generated?.titles)
+      ? generated.titles.filter(usable).map(t =>
+          honorRequiredTitleLabel(clean(redactTeamCredentials(t)),
+            requiredTitleLabel, 120))
+      : [],
+    summaryOptions: Array.isArray(generated?.summaries)
+      ? generated.summaries.filter(usable).map(t =>
+          completeSentences(clean(redactTeamCredentials(t)), 600))
+      : [],
+    title,
+    summary: usable(genSummary)
+      ? completeSentences(genSummary, 600)
       : authoredSummary(purpose, action.goal),
-    story: genStory.length >= 1000 && countParagraphs(genStory) >= 2 && !isVerbatimEcho(genStory, action.brief)
-      ? redactTeamCredentials(genStory).slice(0, 15000)
+    story: genStory.length >= 1000 && countParagraphs(genStory) >= 2 &&
+        usable(genStory)
+      ? completeSentences(redactTeamCredentials(genStory), 15000)
       : authoredStory(purpose, action.goal, action.title),
   };
 }
@@ -832,13 +983,24 @@ export async function executeAgentAction({ api, env, action, campaignId, request
       return blocked("What are you raising support for?" + (!legal ? " You'll also need to accept the member agreement before saving." : ""), "A stated purpose is needed for truthful content.");
     }
     todo.set("purpose","done","Member-provided purpose.");
-    const content = await campaignDraftContent(env, safeAction);
-    const subject = purpose.slice(0,88);
+    const content = await campaignDraftContent(env,
+      {...safeAction, requiredTitleLabel: action.requiredTitleLabel ||
+        parseRequiredTitleLabel(safeAction.brief)});
+    // Fallback options are authored from the cleaned purpose only, on
+    // word boundaries, and every title honors a required label verbatim.
+    const subject = trimToWordBoundary(
+      purpose.replace(/^(?:my|our|the|a|an)\s+/i, ""), 72);
+    const label = content.requiredTitleLabel;
     const titles = uniqueOptions([content.title, ...content.titleOptions,
-      "Support for " + subject, "A step toward " + subject, "Make room for " + subject,
-      "Together for " + subject, "Help make possible: " + subject, "Join the effort for " + subject],5,120);
+      ...["Support for " + subject, "A step toward " + subject,
+        "Together for " + subject, "Help make possible: " + subject,
+        "Join the effort for " + subject]
+        .map(t => honorRequiredTitleLabel(t, label, 120))],5,120);
     const summaries = uniqueOptions([content.summary,...content.summaryOptions,
-      authoredSummary(purpose,goal), "Take part in this effort for " + purpose.slice(0,400) + ". If this cause matters to you, consider sharing or supporting it."],2,600);
+      authoredSummary(purpose,goal),
+      completeSentences("Take part in this effort for " +
+        trimToWordBoundary(purpose, 320) +
+        ". If this cause matters to you, consider sharing or supporting it.", 600)],2,600);
     todo.set("titles",titles.length===5?"done":"blocked");
     todo.set("summaries",summaries.length===2?"done":"blocked");
     todo.set("story",content.story.length>=1000&&countParagraphs(content.story)>=2?"done":"blocked");
@@ -937,8 +1099,12 @@ export async function executeAgentAction({ api, env, action, campaignId, request
       { field: action.field });
   }
 
-  // Everything below acts on one of the member's campaigns.
-  const { campaign, rows } = await resolveCampaign(api, { campaignId, title: action.title });
+  // Everything below acts on one of the member's campaigns. An id or
+  // title named in the request itself wins over ambient page context,
+  // so an edit can never land on (or duplicate) a different campaign.
+  const { campaign, rows } = await resolveCampaign(api, {
+    campaignId: action.campaignId || campaignId,
+    title: action.targetTitle || action.title });
 
   if (action.kind === "save_message_draft") {
     if (!campaign) return chooseCampaignAnswer(rows, "save that message draft for");
@@ -1007,6 +1173,41 @@ export async function executeAgentAction({ api, env, action, campaignId, request
     return chooseCampaignAnswer(rows, verb);
   }
 
+  if (action.kind === "apply_analysis_recommendation") {
+    // Grounded-analysis apply, invocable from chat (acceptance repair
+    // 2026-12-18): campaign id/title + field + value, owner-checked,
+    // compare-and-set on the member's own draft, verified save, receipt.
+    // It edits that draft only — never creates, publishes, or moves money.
+    if (campaign.status !== "draft")
+      return notDone(`"${clean(campaign.title)}" is ${campaign.status}, so I won't apply changes to it from chat — analysis recommendations apply to your private draft. I can still tell you exactly what to change in its workspace.`);
+    if (!await legalAcceptanceOk(api)) return notDone(LEGAL_ANSWER);
+    let value = action.value ?? action.quoted ?? null;
+    if (action.field === "goal_amount") value = action.goal ?? value;
+    if (value == null || value === "") {
+      const subject = extractPurpose(action.brief)
+        .replace(/\b(apply|recommendation|suggestion|summary|story|title|description|campaign|improve|edit|update)\b/gi, " ")
+        .replace(/\s+/g, " ").trim();
+      const basis = subject.length > 12 ? subject
+        : (campaign.summary || campaign.title);
+      if (action.field === "summary") value = authoredSummary(basis, campaign.goal_amount);
+      else if (action.field === "story") value = authoredStory(basis, campaign.goal_amount, campaign.title);
+      else if (action.field === "title") value = authoredTitle(basis);
+      else return notDone(`Tell me the exact ${action.field.replace("_", " ")} to apply to "${clean(campaign.title)}" and I'll save it right away.`);
+    }
+    let receipt;
+    try {
+      receipt = await applyAnalysisRecommendation({ api,
+        campaignId: campaign.id, field: action.field, value });
+    } catch {
+      return notDone(`I couldn't verify applying that ${action.field.replace("_", " ")} change to "${clean(campaign.title)}", so I haven't claimed it as done. Check the draft and ask me again with the exact value if it didn't save.`);
+    }
+    const link = campaignLink(campaign.id, campaign.status);
+    return done(
+      `Done — I applied the ${action.field.replace("_", " ")} change to your draft "${clean(campaign.title)}" and verified the save: ${link.campaign_url}. It has not been published.`,
+      { campaign_id: campaign.id, field: action.field,
+        applied: receipt.applied, verified: receipt.verified, ...link });
+  }
+
   if (action.kind === "delete_draft_campaign") {
     if (campaign.status !== "draft")
       return notDone(`"${clean(campaign.title)}" is ${campaign.status}, so I won't delete it — published campaigns can have supporters and need the archive path instead. I can pause it for you right now if you'd like.`);
@@ -1053,7 +1254,10 @@ export async function executeAgentAction({ api, env, action, campaignId, request
     if (!await legalAcceptanceOk(api)) return notDone(LEGAL_ANSWER);
     const patch = {};
     if (action.field === "goal_amount") patch.goal_amount = action.goal;
-    else if (action.field === "title") patch.title = clean(action.quoted).slice(0, 120);
+    else if (action.field === "title")
+      patch.title = action.quoted
+        ? trimToWordBoundary(clean(action.quoted), 120)
+        : authoredTitle(campaign.summary || campaign.title);
     else if (action.field === "category") {
       // "Change the category" without naming one must not silently set
       // the default "other" (audit 2026-12-14).
@@ -1069,7 +1273,9 @@ export async function executeAgentAction({ api, env, action, campaignId, request
       const exactText = action.quoted && /\bto\s*["“']/.test(action.brief)
         ? clean(action.quoted) : "";
       if (exactText) {
-        patch[action.field] = exactText.slice(0, action.field === "summary" ? 600 : 15000);
+        patch[action.field] = action.field === "summary"
+          ? completeSentences(exactText, 600)
+          : completeSentences(exactText, 15000);
       } else {
         const generated = await generateText(env,
           action.field === "summary"
@@ -1087,8 +1293,8 @@ export async function executeAgentAction({ api, env, action, campaignId, request
           ? purpose : (campaign.summary || campaign.title);
         patch[action.field] = generatedText && !isVerbatimEcho(generatedText, action.brief) &&
           (action.field !== "story" || generatedText.length >= 1000)
-          ? (action.field === "summary" ? clean(generatedText).slice(0, 600)
-             : ensureStoryParagraphs(generatedText).slice(0, 15000))
+          ? (action.field === "summary" ? completeSentences(clean(generatedText), 600)
+             : completeSentences(ensureStoryParagraphs(generatedText), 15000))
           : (action.field === "summary"
              ? authoredSummary(subject, campaign.goal_amount)
              : authoredStory(subject, campaign.goal_amount, campaign.title));
@@ -1099,8 +1305,12 @@ export async function executeAgentAction({ api, env, action, campaignId, request
     const updated = await api.rest("PATCH",
       `/rest/v1/ifund_campaigns?id=eq.${campaign.id}&owner_id=eq.${api.user.id}&select=${CAMPAIGN_COLUMNS}`,
       patch);
-    const saved = Array.isArray(updated) ? updated[0] : null;
-    if (!saved || saved.owner_id !== api.user.id) throw Error("campaign_update_unverified");
+    const saved = Array.isArray(updated) && updated.length === 1 ? updated[0] : null;
+    if (!saved || saved.id !== campaign.id || saved.owner_id !== api.user.id ||
+        (action.field === "goal_amount"
+          ? Number(saved[action.field]) !== Number(patch[action.field])
+          : String(saved[action.field]) !== String(patch[action.field])))
+      throw Error("campaign_update_unverified");
     const label = { goal_amount: `goal is now $${saved.goal_amount}`,
       title: `title is now "${clean(saved.title)}"`,
       category: `category is now ${saved.category}`,

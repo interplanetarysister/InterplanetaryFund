@@ -560,3 +560,58 @@ export function connectedGlowStyle(platform) {
   const glow = relativeLuminance(brand) < 0.05 ? "#E2E8F0" : brand;
   return { boxShadow: "0 0 0 2px " + glow + ", 0 0 18px 3px " + hexToRgba(glow, 0.45) + ", 0 0 42px 6px " + hexToRgba(glow, 0.22) };
 }
+
+// Single source of truth for connection status wording, shared by the
+// Connections page and the analysis "Groups & accounts" stage so the two
+// can never disagree. Driven by the live /api/oauth/readiness payload
+// (providerReady + runtimeReady) plus the member's verified stored record:
+// - "connected": verified stored record exists (live status wins; a stale
+//   record after an encryption-key rotation reads as not connected here
+//   only when the record itself is gone/disconnected).
+// - "available": secure sign-in is configured and can start now, or the
+//   platform is a public-link/guide shortcut (detail says which; neither
+//   is a secure sign-in and neither grants account access).
+// - "not_set_up": secure sign-in is not configured for this provider yet
+//   (e.g. Meta app review not submitted, Discord/Notion/Todoist secrets
+//   unbound) or the OAuth runtime gate is off. Never shown as Connect-able.
+// - "checking": readiness could not be verified; say so instead of
+//   guessing either way.
+export function connectionStatus(platform, { connected = false, providerReady = {}, runtimeReady = null, readinessKnown = true } = {}) {
+  if (!platform) return { state: "not_set_up", label: "Secure sign-in not set up yet", shortLabel: "Not set up yet", detail: "Secure sign-in is not set up yet for this platform.", canConnect: false };
+  if (connected) return { state: "connected", label: "Connected", shortLabel: "Connected", detail: "Connected identity confirmed; group-joining and publishing permission have not been verified, so those stay manual.", canConnect: false };
+  if (platform.method === "link")
+    return { state: "available", label: "Available to connect", shortLabel: "Available — save a link", detail: "Save a public page link. This is not a secure sign-in and shares no account access.", canConnect: true };
+  if (platform.method === "guide")
+    return { state: "available", label: "Available to connect", shortLabel: "Available — app guide", detail: "Open the app guide. This shortcut shares no account access.", canConnect: true };
+  if (!readinessKnown)
+    return { state: "checking", label: "Connection status unavailable", shortLabel: "Status unavailable", detail: "Secure sign-in status could not be verified just now. Check Connections before relying on it.", canConnect: false };
+  const oauthId = OAUTH_PLATFORM_IDS[platform.id];
+  if (oauthId && providerReady[oauthId] === true && runtimeReady !== false)
+    return { state: "available", label: "Available to connect", shortLabel: "Available to connect", detail: "Secure sign-in is set up. Connect, review the permissions on " + platform.name + ", and approve any group join yourself.", canConnect: true };
+  return { state: "not_set_up", label: "Secure sign-in not set up yet", shortLabel: "Not set up yet", detail: "IFund is still setting up secure sign-in for " + platform.name + ", so it cannot be connected yet.", canConnect: false };
+}
+
+// Live provider readiness from the same endpoint the Connections workspace
+// uses. Returns readinessKnown=false on any failure so callers show an
+// honest "unavailable" state instead of claiming a provider is unset up
+// (or ready) without evidence. enabled!==true means the OAuth service is
+// off: that IS known — every secure provider reads not set up.
+export async function fetchProviderReadiness(client, fetcher = fetch) {
+  try {
+    const { data, error } = await client.auth.getSession();
+    if (error || !data?.session?.access_token) return { readinessKnown: false, providers: {}, runtimeReady: null };
+    const result = await fetcher("/api/oauth/readiness", { headers: { Authorization: "Bearer " + data.session.access_token } });
+    const payload = await result.json().catch(() => null);
+    if (!result.ok || !payload || typeof payload !== "object")
+      return { readinessKnown: false, providers: {}, runtimeReady: null };
+    if (payload.enabled !== true)
+      return { readinessKnown: true, providers: {}, runtimeReady: false };
+    return {
+      readinessKnown: true,
+      providers: payload.providers && typeof payload.providers === "object" ? payload.providers : {},
+      runtimeReady: typeof payload.runtime_ready === "boolean" ? payload.runtime_ready : null,
+    };
+  } catch {
+    return { readinessKnown: false, providers: {}, runtimeReady: null };
+  }
+}

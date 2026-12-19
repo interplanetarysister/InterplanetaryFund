@@ -205,12 +205,14 @@ function AppRoutes() {
     <Route path="/download" element={<DownloadApp />} />
     <Route path="/walkthrough" element={<Walkthrough />} />
     <Route path="/guide" element={<Navigate to="/walkthrough" replace />} />
-    <Route path="/media-kit" element={<MediaKit />} />
     <Route path="/press" element={<Navigate to="/media-kit" replace />} />
     <Route path="/p/:slug" element={<StudioPublishedPage />} />
     <Route path="/embed/campaign/:id" element={<EmbedCampaign />} />
     <Route path="/oauth/consent" element={<LegacyAuthorizationNotice />} />
     <Route element={<Layout />}>
+      {/* Media kit carries the standard nav wrapper (sidebar/drawer/dock,
+          footer, pill clearance) like other public pages in Layout. */}
+      <Route path="/media-kit" element={<MediaKit />} />
       <Route path="/discover" element={<Discover />} />
       <Route path="/shorts" element={<Navigate to="/social?tab=shorts" replace />} />
       {/* Sprint 8 (2026-11-25): /globe folds into Discover (40-page list,

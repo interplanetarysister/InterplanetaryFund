@@ -92,7 +92,8 @@ test("routes are member-gated, owner-loaded, and titled", () => {
   assert.match(page, /ifund_owner_campaign_strategy_readiness/);
   assert.match(page, /\/api\/public\/opportunity-sources/);
   assert.match(page, /listPublicCommunities\(\)/);
-  assert.match(page, /connectionCapabilityReadiness/);
+  assert.match(page, /connectionStatus\(platform, \{/);
+  assert.match(page, /fetchProviderReadiness\(client\)/);
   assert.match(page, /Nothing is auto-joined/);
   assert.doesNotMatch(page, /joinGroup|autoJoin|postToProvider/);
   assert.equal(pageTitle("/campaigns/abc/analysis"), "Analysis Report");
