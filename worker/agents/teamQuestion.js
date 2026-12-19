@@ -3,6 +3,7 @@
 // campaigns, content and profile when asked (see agentActions.js), instead
 // of refusing or only explaining. Money movement and external publishing
 // still require their own verified workflows and the member's go-ahead.
+import { CAMPAIGN_TODO_VERSION } from "./campaignTodo.mjs";
 import { memberApi, reply, fail } from "./memberApi.js";
 import { IFUND_MEMBER_FIRST_AGENT_POLICY } from "./memberFirstPolicy.js";
 import { IFUND_COMMUNICATION_STYLE } from "./communicationStyle.js";
@@ -174,6 +175,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
       configured,chat:configured?"live":"unavailable",
       agents:configured?Object.keys(SPECIALISTS):[],
       team_context:env.IFUND_TEAM_CONTEXT_ENABLED === "enabled",
+      campaign_todo_version:CAMPAIGN_TODO_VERSION,
       // The status read itself is public; asking a question is not.
       requires_membership:false,question_requires_membership:true,
       external_publishing:false,provider_actions:false,owner_actions:true};
@@ -429,6 +431,24 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
           campaignId:input.campaignId,requestId:input.requestId});
       } catch {
         fail(503,"I couldn't finish that just now — nothing was changed. Please try again in a moment.");
+      }
+      // Keep the checklist and unselected options in private, campaign-scoped
+      // team history, not in public campaign content or a second database.
+      if (detectedAction.kind === "create_campaign" && outcome.action?.checklist) {
+        outcome.action.checklist.context_saved = false;
+        if (teamContextOn) {
+          try {
+            const key = new Uint8Array(await crypto.subtle.digest("SHA-256",
+              new TextEncoder().encode("campaign-todo:" + input.requestId))).slice(0,16);
+            const hex=Array.from(key,b=>b.toString(16).padStart(2,"0")).join("");
+            const eventKey=[hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join("-");
+            const saved=await appendTeamContext({env,jwt:api.jwt,eventKey,
+              agentId:contextAgentId,campaignId:outcome.action.campaign_id || null,
+              content:JSON.stringify({campaign_creation_todo:outcome.action}),
+              speaker:"agent",fetcher});
+            outcome.action.checklist.context_saved=saved?.state==="saved";
+          } catch { /* A verified campaign save stands even if history is unavailable. */ }
+        }
       }
       const storyExempt=detectedAction.kind==="write_story" ||
         (detectedAction.kind==="update_campaign" && detectedAction.field==="story");

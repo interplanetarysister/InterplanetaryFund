@@ -10,6 +10,7 @@
 // billing, role changes, DNS/hosting, or publishing/sending through
 // external platforms without the member's go-ahead in that workflow.
 import { appendTeamContext, redactTeamCredentials } from "./teamContext.js";
+import { campaignTodo, usablePurpose, uniqueOptions, verifiedCampaignDraft } from "./campaignTodo.mjs";
 
 export const MAX_RESPONSE_PARAGRAPHS = 2;
 
@@ -257,8 +258,8 @@ function quoted(text) {
   return match ? clean(match[1]) : null;
 }
 function moneyAmount(text) {
-  const match = /\$\s?([0-9][0-9,]*(?:\.[0-9]{1,2})?)/.exec(text) ||
-    /\bgoal(?: amount)? (?:of |to |is )?([0-9][0-9,]*(?:\.[0-9]{1,2})?)\b/i.exec(text);
+  const match = /\b(?:goal|target)(?: amount)?\s*(?:of|to|is|:)?\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\b/i.exec(text) ||
+    /\$\s?([0-9][0-9,]*(?:\.[0-9]{1,2})?)/.exec(text);
   if (!match) return null;
   const amount = Number(match[1].replace(/,/g, ""));
   return Number.isFinite(amount) && amount > 0 && amount <= 999999999 ? amount : null;
@@ -519,13 +520,16 @@ export function isVerbatimEcho(candidate, brief) {
 
 export function extractPurpose(brief) {
   let purpose = clean(brief)
+    .replace(/^(can|could|would) you\s+/i, " ")
+    .trim()
     .replace(/^(please\s+)?(create|make|start|set up|setup|build|launch|write|draft|generate|compose|rewrite|improve|update|change|edit)\b/i, " ")
     .replace(/\b(a|an|the|my|our)\s+(draft\s+)?(campaign|fundraiser|fundraising page)\b/gi, " ")
     .replace(/\b(draft\s+)?(campaign|fundraiser|fundraising page)\b/gi, " ")
     .replace(/\b(goal|target)( amount)?\s*(of|to|is|:)?\s*\$?\s?[0-9][0-9,]*(?:\.[0-9]{1,2})?/gi, " ")
     .replace(/\$\s?[0-9][0-9,]*(?:\.[0-9]{1,2})?/g, " ")
     .replace(/\bfor me\b/gi, " ")
-    .replace(/\bplease\b/gi, " ");
+    .replace(/\bplease\b/gi, " ")
+    .replace(/\b(?:do not|don't|never) (?:publish|post|launch|share)\b.*$/i, " ");
   purpose = clean(purpose).replace(/^for\s+/i, "").replace(/[\s,;:.-]+$/, "").trim();
   return purpose;
 }
@@ -585,23 +589,25 @@ function authoredTitle(purpose) {
 
 async function campaignDraftContent(env, action) {
   const generated = parseJsonObject(await generateText(env,
-    "You write truthful fundraising campaign drafts for Interplanetary Fund. Use only facts in the member's request; never invent names, amounts, diagnoses, deadlines or outcomes. Author the summary and story in your own words — never copy or echo the member's request text. Return ONLY JSON: {\"title\":\"...\",\"summary\":\"one or two sentences\",\"story\":\"3-5 short paragraphs\"}.",
+    "You write truthful fundraising campaign drafts for Interplanetary Fund. Use only facts in the member's request; never invent names, amounts, diagnoses, deadlines or outcomes. Author the summary and story in your own words — never copy or echo the member's request text. Return ONLY JSON: {\"title\":\"...\",\"summary\":\"one or two sentences\",\"story\":\"3-5 paragraphs, at least 1000 characters\",\"titles\":[\"four distinct alternative titles\"],\"summaries\":[\"one alternative short description\"]}.",
     JSON.stringify({ request: redactTeamCredentials(action.brief),
       requested_title: action.title, goal_amount: action.goal, category: action.category }),
-    900));
-  const purpose = extractPurpose(action.brief);
-  const genTitle = clean(generated?.title);
-  const genSummary = clean(generated?.summary);
+    1300));
+  const purpose = usablePurpose(extractPurpose(action.brief)) || clean(action.title);
+  const genTitle = clean(redactTeamCredentials(generated?.title || ""));
+  const genSummary = clean(redactTeamCredentials(generated?.summary || ""));
   const genStory = String(generated?.story || "").trim();
   return {
+    titleOptions: Array.isArray(generated?.titles) ? generated.titles.filter(t=>typeof t==="string"&&!isVerbatimEcho(t,action.brief)).map(redactTeamCredentials) : [],
+    summaryOptions: Array.isArray(generated?.summaries) ? generated.summaries.filter(t=>typeof t==="string"&&!isVerbatimEcho(t,action.brief)).map(redactTeamCredentials) : [],
     title: clean(action.title ||
       (genTitle && !isVerbatimEcho(genTitle, action.brief) ? genTitle : "") ||
       authoredTitle(purpose)).slice(0, 120) || "My campaign",
     summary: genSummary && !isVerbatimEcho(genSummary, action.brief)
       ? genSummary.slice(0, 600)
       : authoredSummary(purpose, action.goal),
-    story: genStory && !isVerbatimEcho(genStory, action.brief)
-      ? genStory.slice(0, 15000)
+    story: genStory.length >= 1000 && countParagraphs(genStory) >= 2 && !isVerbatimEcho(genStory, action.brief)
+      ? redactTeamCredentials(genStory).slice(0, 15000)
       : authoredStory(purpose, action.goal, action.title),
   };
 }
@@ -797,24 +803,66 @@ export async function executeAgentAction({ api, env, action, campaignId, request
   }
 
   if (action.kind === "create_campaign") {
-    if (!await legalAcceptanceOk(api)) return notDone(LEGAL_ANSWER);
-    const content = await campaignDraftContent(env, action);
-    const rows = await api.rest("POST",
-      `/rest/v1/ifund_campaigns?select=${CAMPAIGN_COLUMNS}`, {
-        owner_id: api.user.id, title: content.title, summary: content.summary,
-        story: content.story, category: action.category || "other",
-        goal_amount: action.goal || 0, status: "draft",
-      });
-    const saved = Array.isArray(rows) ? rows[0] : null;
-    if (!saved || saved.owner_id !== api.user.id || saved.status !== "draft")
-      throw Error("campaign_create_unverified");
-    const link = campaignLink(saved.id, saved.status);
-    return done(
-      `Done — I created your draft campaign "${clean(saved.title)}"${saved.goal_amount ? ` with a $${saved.goal_amount} goal` : ""}. ` +
-      (action.negatedPublish
-        ? `Open it here: ${link.campaign_url} — it's saved as a private draft and, as you asked, it has not been published.`
-        : `Open it here: ${link.campaign_url} — it's saved as a draft so you can review it first, or tell me to publish it, change the goal, or rewrite the story and I'll do that next.`),
-      { campaign_id: saved.id, status: saved.status, title: clean(saved.title), ...link });
+    const todo = campaignTodo();
+    const receipt = (extra = {}) => ({kind:action.kind, checklist:todo.receipt(), ...extra});
+    const blocked = (answer, reason) => {
+      todo.blockRemaining(reason);
+      return {answer:limitParagraphs(answer),actions_performed:false,action:receipt()};
+    };
+    if (!await api.aiPermission("campaign", false)) {
+      todo.set("permission","needs_input","Campaign AI assistance must be enabled by the member.");
+      return blocked("Enable campaign AI assistance in My Account before I can prepare your campaign.", "Campaign AI permission required.");
+    }
+    todo.set("permission","done");
+    todo.set("publish","deferred","Private draft only; no publication or external action.");
+    const safeAction = {...action, brief:redactTeamCredentials(action.brief), title:action.title ? redactTeamCredentials(action.title) : null};
+    const purpose = usablePurpose(extractPurpose(safeAction.brief)) || usablePurpose(safeAction.title);
+    const goal = Number.isFinite(action.goal) && action.goal > 0 ? action.goal : 0;
+    const category = CATEGORIES.includes(action.category) ? action.category : "other";
+    todo.set("goal", goal ? "done" : "needs_input",goal ? "Member-provided amount." : "No confirmed amount; draft uses zero until reviewed.");
+    todo.set("category","done",category);
+    const legal = await legalAcceptanceOk(api);
+    todo.set("agreement",legal ? "done" : "needs_input",legal ? "Acceptance verified." : "Member agreement must be accepted or verified.");
+    if (!purpose) {
+      todo.set("purpose","needs_input","The campaign purpose is missing.");
+      return blocked("What are you raising support for?" + (!legal ? " You'll also need to accept the member agreement before saving." : ""), "A stated purpose is needed for truthful content.");
+    }
+    todo.set("purpose","done","Member-provided purpose.");
+    const content = await campaignDraftContent(env, safeAction);
+    const subject = purpose.slice(0,88);
+    const titles = uniqueOptions([content.title, ...content.titleOptions,
+      "Support for " + subject, "A step toward " + subject, "Make room for " + subject,
+      "Together for " + subject, "Help make possible: " + subject, "Join the effort for " + subject],5,120);
+    const summaries = uniqueOptions([content.summary,...content.summaryOptions,
+      authoredSummary(purpose,goal), "Take part in this effort for " + purpose.slice(0,400) + ". If this cause matters to you, consider sharing or supporting it."],2,600);
+    todo.set("titles",titles.length===5?"done":"blocked");
+    todo.set("summaries",summaries.length===2?"done":"blocked");
+    todo.set("story",content.story.length>=1000&&countParagraphs(content.story)>=2?"done":"blocked");
+    const coverBrief="Create a dignified illustrative cover for "+subject+". No fabricated beneficiary likeness, proof, dates or text.";
+    todo.set("cover","deferred","Cover direction prepared; no image generated or uploaded.");
+    const options={title_options:titles,summary_options:summaries,cover_brief:coverBrief};
+    if (!legal || titles.length!==5 || summaries.length!==2 || content.story.length<1000 || countParagraphs(content.story)<2) {
+      todo.set("save","blocked",legal?"Content quality checks incomplete.":"Member agreement required.");
+      return {answer:legal?"I prepared the campaign but couldn't verify all the required content checks. Nothing was saved.":LEGAL_ANSWER,
+        actions_performed:false,action:receipt(options)};
+    }
+    const expected={owner_id:api.user.id,title:content.title,summary:content.summary,
+      story:content.story,category,goal_amount:goal,status:"draft"};
+    let saved;
+    try {
+      const rows=await api.rest("POST",`/rest/v1/ifund_campaigns?select=${CAMPAIGN_COLUMNS}`,expected);
+      saved=verifiedCampaignDraft(rows,expected);
+    } catch { /* Never imply that an ambiguous write was rolled back. */ }
+    if (!saved) {
+      todo.set("save","blocked","Draft write was not verified.");
+      return {answer:"I prepared the campaign, but couldn't verify the save. Check My Campaigns before retrying so we don't create a duplicate.",
+        actions_performed:false,action:receipt(options)};
+    }
+    todo.set("save","done","Owner, draft status, ID and all saved fields verified.");
+    const link=campaignLink(saved.id,saved.status);
+    const next=goal?"Review it before publishing.":"What fundraising amount should I set? I left it blank rather than guessing.";
+    return done(`Done — I created your draft campaign "${clean(saved.title)}"${goal ? ` with a $${goal} goal` : ""}. Open it here: ${link.campaign_url} — it has not been published. ${next}`,
+      {campaign_id:saved.id,status:saved.status,title:clean(saved.title),...link,...options,checklist:todo.receipt()});
   }
 
   if (action.kind === "create_social_post") {

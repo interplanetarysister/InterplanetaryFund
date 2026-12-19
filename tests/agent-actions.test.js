@@ -466,3 +466,58 @@ test("audit 2026-12-14: authored story fallback meets the story floor", async ()
   assert.ok(story.length >= 1000, String(story.length));
   assert.ok(story.split(/\n\s*\n/).filter(Boolean).length >= 2);
 });
+
+test("campaign todo checks all steps before reporting a verified draft, even without a goal", async () => {
+  const {fetcher,calls}=backend();
+  const body=await (await routeTeamQuestion(request("Create a campaign for a wheelchair van"),env,fetcher)).json();
+  assert.equal(body.actions_performed,true);
+  const todo=body.action.checklist;
+  assert.equal(todo.draft_ready,true);
+  assert.deepEqual(todo.needs_input,["goal"]);
+  assert.ok(todo.steps.every(step=>step.status!=="pending"));
+  assert.equal(body.action.title_options.length,5);
+  assert.equal(new Set(body.action.title_options).size,5);
+  assert.equal(body.action.summary_options.length,2);
+  const saved=calls.find(([u,m])=>u.includes("/ifund_campaigns?")&&m==="POST")[2];
+  assert.equal(saved.goal_amount,0);
+  assert.ok(saved.story.length>=1000);
+  assert.match(body.answer,/What fundraising amount/);
+  assert.equal(todo.steps.find(s=>s.id==="publish").status,"deferred");
+});
+
+test("campaign todo asks for purpose only after accounting for independent checks", async () => {
+  const {fetcher,calls}=backend();
+  const body=await (await routeTeamQuestion(request("Can you create a campaign for me?"),env,fetcher)).json();
+  assert.equal(body.actions_performed,false);
+  assert.ok(body.action.checklist.needs_input.includes("purpose"));
+  assert.ok(body.action.checklist.steps.every(s=>s.status!=="pending"));
+  assert.ok(!calls.some(([u,m])=>u.includes("/ifund_campaigns?")&&m==="POST"));
+});
+
+test("campaign todo refuses false success for another owner's receipt or changed content", async () => {
+  for(const change of [{owner_id:"99999999-9999-4999-8999-999999999999"},{story:"different"},{id:null}]) {
+    const {fetcher}=backend();
+    const wrapped=async(url,opts)=>{
+      const response=await fetcher(url,opts);
+      if(url.includes("/ifund_campaigns?")&&opts.method==="POST") {
+        const [row]=await response.json();
+        return Response.json([{...row,...change}]);
+      }
+      return response;
+    };
+    const body=await (await routeTeamQuestion(request("Create a campaign for a neighborhood tool library, goal $500"),env,wrapped)).json();
+    assert.equal(body.actions_performed,false);
+    assert.equal(body.action.checklist.draft_ready,false);
+    assert.match(body.answer,/couldn't verify the save/);
+  }
+});
+
+test("campaign todo completes safe preparation but never bypasses the agreement", async () => {
+  const {fetcher,calls}=backend();
+  const wrapped=(url,opts)=>url.includes("/ifund_legal_acceptances?")?Promise.resolve(Response.json([])):fetcher(url,opts);
+  const body=await (await routeTeamQuestion(request("Create a campaign for a neighborhood tool library, goal $500"),env,wrapped)).json();
+  assert.equal(body.actions_performed,false);
+  assert.equal(body.action.checklist.steps.find(s=>s.id==="story").status,"done");
+  assert.ok(body.action.checklist.needs_input.includes("agreement"));
+  assert.ok(!calls.some(([u,m])=>u.includes("/ifund_campaigns?")&&m==="POST"));
+});
