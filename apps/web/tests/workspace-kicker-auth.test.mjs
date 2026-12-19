@@ -11,7 +11,7 @@ import { workspaceSection } from "../src/lib/navModel.mjs";
 // public nav) get "Explore". Admin routes keep "Administration".
 test("signed-out visitors never see Mission Control kicker", () => {
   for (const path of ["/social", "/events", "/fund-your-mission", "/planetary-impact", "/fundraising-tips", "/donate", "/dashboard", "/"]) {
-    assert.ok(["Eclipse Deck","Star Map"].includes(workspaceSection(path, false)), path);
+    assert.ok(["Home","Star Map"].includes(workspaceSection(path, false)), path);
   }
 });
 

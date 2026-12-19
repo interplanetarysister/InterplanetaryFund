@@ -58,12 +58,12 @@ test("B/G sections cover every item exactly once, routes unchanged", () => {
   const grouped = NAV_SECTIONS.flatMap((s) => sectionItems(s, all).map((i) => i.to));
   assert.equal(grouped.length, all.length);
   assert.equal(new Set(grouped).size, all.length);
-  assert.deepEqual(NAV_SECTIONS.map((s) => s.label), ["Flight Deck", "Crew", "Station"]);
+  assert.deepEqual(NAV_SECTIONS.map((s) => s.label), ["Missions", "Crew", "Station"]);
   const pub = [...PUBLIC_PRIMARY_NAV, ...PUBLIC_MORE_NAV];
   const pg = PUBLIC_NAV_SECTIONS.flatMap((s) => sectionItems(s, pub).map((i) => i.to));
   assert.equal(pg.length, pub.length);
   assert.equal(workspaceSection("/dashboard", true), "Mission Control");
-  assert.deepEqual(BOTTOM_TABS.map((t) => t.label), ["Deck", "Sectors", "Launch", "NEXUS", "Control"]);
+  assert.deepEqual(BOTTOM_TABS.map((t) => t.label), ["Home", "Sectors", "Launch", "NEXUS", "Control"]);
   assert.deepEqual(PUBLIC_BOTTOM_TABS.map((t) => t.to), ["/", "/discover", "/create", "/agents", "/login"]);
   for (const t of [...BOTTOM_TABS, ...PUBLIC_BOTTOM_TABS]) assert.ok(t.sub, t.label);
 });
@@ -80,12 +80,12 @@ test("G titles renamed, routes same", () => {
   assert.equal(PAGE_TITLES["/following"], "Near Orbit");
 });
 
-test("C Eclipse Deck: eclipse, centered prompt, chips, real flow, truthful stats", () => {
+test("C landing: eclipse, centered prompt, no recommended prompt options, no deck label, real flow, truthful stats", () => {
   assert.match(home, /ifund-eclipse-deck/);
   assert.match(home, /ifund-eclipse/);
   assert.match(cosmic, /\.ifund-eclipse::before/);
-  assert.match(home, /Eclipse Deck · Interplanetary Fund/);
-  assert.match(home, /examples=\{/);
+  assert.doesNotMatch(home, /Eclipse Deck|Flight Deck/);
+  assert.doesNotMatch(home, /examples=\{/);
   assert.match(home, /navigate\("\/create\?manual=1", \{ state: \{ prompt, source: "home-what-if" \} \}\)/);
   assert.match(home, /active missions in orbit right now/);
   assert.match(home, /homeCampaigns\.length > 0/);

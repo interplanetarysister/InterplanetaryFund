@@ -7,11 +7,6 @@ import { useAuthSession } from "@/hooks/useAuthSession";
 import { SUPPORT_TYPES_MAX, firstSupportType, groupedSupportNeeds, missionGoalTypeForSupport, missionSupportFields, missionSupportPrompt, missionSupportSummary, normalizeSupportTypes } from "@/lib/supportNeeds.mjs";
 
 const PENDING_KEY="ifund-what-if-guest-explicit-handoff-v1";
-const EXAMPLES=[
- "I need help making reliable transportation possible for my family.",
- "I'd like to start a community garden with neighbors.",
- "I have an invention idea, but I don't know where to start."
-];
 function restore(){
  try{
   const raw=sessionStorage.getItem(PENDING_KEY);
@@ -115,7 +110,7 @@ export default function WhatIfStart(){
              text inherits the light theme's dark foreground. Slate-300 on
              slate-950 is 13.59:1; white is 20.17:1. */}
          <textarea id="what-if-prompt" autoFocus value={prompt} onChange={e=>update(e.target.value)} maxLength={12000} rows={5}
-           className="w-full resize-y rounded-2xl border-2 border-slate-400 bg-slate-950 p-4 text-base leading-relaxed text-white placeholder:text-slate-300 placeholder:opacity-100 [-webkit-text-fill-color:#ffffff] outline-offset-4 focus-visible:ring-2 focus-visible:ring-cyan-400" placeholder="I want to… I need help with… What if we could…" />
+           className="w-full resize-y rounded-2xl border-2 border-slate-400 bg-slate-950 p-4 text-base leading-relaxed text-white placeholder:text-slate-300 placeholder:opacity-100 [-webkit-text-fill-color:#ffffff] outline-offset-4 focus-visible:ring-2 focus-visible:ring-cyan-400" placeholder="Describe what you want to make possible…" />
          <fieldset className="space-y-3">
            <legend className="block text-sm font-medium text-white">What kind of help would make it possible? (optional) — choose up to 3</legend>
            {groupedSupportNeeds().map(group=>(
@@ -160,10 +155,6 @@ export default function WhatIfStart(){
          <button type="button" onClick={save} disabled={!!busy} className="ifund-interactive min-h-11 rounded-xl bg-cyan-400 px-5 font-semibold text-slate-950">Save private Mission <ArrowRight className="ml-1 inline" size={17}/></button>
        </section>}
      </div>
-   </section>
-   <section aria-label="Example ideas" className="space-y-4">
-     <h2 className="text-lg font-semibold">Not sure where to begin?</h2>
-     <div className="ifund-card-grid grid gap-3 md:grid-cols-3">{EXAMPLES.map(example=><button key={example} type="button" onClick={()=>update(example)} className="ifund-interactive-card rounded-2xl border border-border bg-card p-4 text-left text-sm leading-relaxed shadow-sm transition hover:border-cyan-400/60 focus-visible:ring-2 focus-visible:ring-cyan-500">{example}</button>)}</div>
    </section>
    <div className="flex flex-wrap items-center gap-5 text-sm">
      <Link className="inline-flex min-h-11 items-center gap-2 font-medium text-primary underline-offset-4 hover:underline" to="/missions">My private Missions <ArrowRight size={16}/></Link>

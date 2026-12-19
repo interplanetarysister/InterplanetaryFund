@@ -107,7 +107,8 @@ test("in-form submit and non-submit actions stay explicitly separated", () => {
   const submit = buttons.filter((button) => button.type === "submit");
   const plain = buttons.filter((button) => button.type === "button");
   // 41 explicit submits + the 13 traced submits made explicit in this
-  // chunk; 50 explicit non-submit actions.
+  // chunk; 49 explicit non-submit actions (-1 example-prompt chip button
+  // removed 2026-12-18; the What If example cards were outside a form).
   assert.ok(submit.length >= 54, `only ${submit.length} explicit submits`);
-  assert.ok(plain.length >= 50, `only ${plain.length} explicit type=button`);
+  assert.ok(plain.length >= 49, `only ${plain.length} explicit type=button`);
 });

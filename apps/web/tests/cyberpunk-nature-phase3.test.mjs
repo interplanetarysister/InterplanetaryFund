@@ -69,7 +69,7 @@ test("image credits complete with eclipse artwork disclosure", () => {
     assert.ok(credit.author && credit.license && credit.source.startsWith("https://"), credit.key);
   }
   const credits = read("src/components/campaigns/SectorFilter.jsx");
-  assert.match(credits, /Eclipse Deck lunar eclipse is original CSS artwork/);
+  assert.match(credits, /lunar eclipse is original CSS artwork/);
   assert.match(donate, /<NatureCredits \/>/);
 });
 

@@ -79,18 +79,18 @@ test("plain-language labels; jargon labels retired from nav", () => {
   }
   for (const plain of ["Mission Control", "Star Map", "Launch Campaign", "Active Missions", "NEXUS Crew",
     "Transmissions", "Community", "Events", "Mail", "Ship Settings", "Help Center",
-    "Analytics", "Outreach", "News", "Supporters", "Warp Plans", "Press Dock", "Near Orbit", "Eclipse Deck"]) {
+    "Analytics", "Outreach", "News", "Supporters", "Warp Plans", "Press Dock", "Near Orbit", "Home"]) {
     assert.ok(labels.includes(plain), `${plain} missing`);
   }
   // Every renamed item carries a plain-English sublabel.
   const subs = [...PRIMARY_NAV, ...MORE_NAV, ...PUBLIC_PRIMARY_NAV, ...PUBLIC_MORE_NAV]
-    .filter((i) => ["Mission Control","Star Map","Launch Campaign","Active Missions","NEXUS Crew","Transmissions","Ship Settings","Warp Plans","Press Dock","Near Orbit","Eclipse Deck"].includes(i.label));
+    .filter((i) => ["Mission Control","Star Map","Launch Campaign","Active Missions","NEXUS Crew","Transmissions","Ship Settings","Warp Plans","Press Dock","Near Orbit","Home"].includes(i.label));
   for (const item of subs) assert.ok(item.sub && item.sub.length > 2, `${item.label} needs plain sublabel`);
 });
 
-test("bottom dock is Deck, Sectors, Launch, NEXUS, Control", () => {
+test("bottom dock is Home, Sectors, Launch, NEXUS, Control", () => {
   assert.deepEqual(BOTTOM_TABS.map((t) => t.label),
-    ["Deck", "Sectors", "Launch", "NEXUS", "Control"]);
+    ["Home", "Sectors", "Launch", "NEXUS", "Control"]);
   assert.deepEqual(BOTTOM_TABS.map((t) => t.to),
     ["/dashboard", "/discover", "/create", "/agents", "/profile"]);
   assert.deepEqual([...AUTH_TABS], ["/dashboard", "/discover", "/create", "/agents", "/profile"]);
@@ -99,7 +99,7 @@ test("bottom dock is Deck, Sectors, Launch, NEXUS, Control", () => {
   // Signed-out variant: public labels only, AI Team to the public /agents
   // page, honest Log in tab; no member labels, no register forcing.
   assert.deepEqual(PUBLIC_BOTTOM_TABS.map((t) => t.label),
-    ["Deck", "Sectors", "Launch", "NEXUS", "Control"]);
+    ["Home", "Sectors", "Launch", "NEXUS", "Control"]);
   assert.deepEqual(PUBLIC_BOTTOM_TABS.map((t) => t.to),
     ["/", "/discover", "/create", "/agents", "/login"]);
   assert.match(bottomNav, /user \? IFUND_BOTTOM_TABS : IFUND_PUBLIC_BOTTOM_TABS/);
