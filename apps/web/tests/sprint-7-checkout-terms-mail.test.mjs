@@ -39,7 +39,7 @@ test("donate tabs are exactly Donate / About investing, deep-linked by ?tab=", (
     assert.ok(page.includes(`aria-labelledby="donate-tab-${tab.id}"`), `missing tab button ${tab.id}`);
   }
   assert.match(page, /role="tablist"/);
-  assert.match(page, /aria-label="Donate sections"/);
+  assert.match(page, /aria-label="Fueling Bay sections"/);
   assert.match(page, /useEnumParam\(\{ param: "tab", allowed: DONATE_TABS, fallback: "donate" \}\)/); // B4 shared URL-state
 });
 
@@ -199,7 +199,7 @@ test("routes, titles, navigation and acceptance entries wire /donate in", () => 
   assert.match(app, /const Donate = lazy\(\(\) => import\("\.\/pages\/Donate"\)\);/);
   assert.match(app, /<Route path="\/donate" element=\{<Donate \/>} \/>/);
   assert.doesNotMatch(app, /<Route path="\/checkout"/);
-  assert.match(read("src/lib/pageMeta.mjs"), /"\/donate": "Donate \/ Checkout"/); // B2 titles in pageMeta
+  assert.match(read("src/lib/pageMeta.mjs"), /"\/donate": "Fueling Bay — Donate \/ Checkout"/); // B2 titles in pageMeta
   const acceptance = JSON.parse(read("ci/route-acceptance.json"));
   const byRoute = new Map(acceptance.routes.map((entry) => [entry.route, entry]));
   assert.equal(byRoute.get("/donate").role, "public");

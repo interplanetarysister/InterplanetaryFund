@@ -184,12 +184,12 @@ test("audited exceptions keep their keyboard alternatives", () => {
   assert.match(shorts, />Next<\/button>/);
 });
 
-test("cursor-pointer only on summary/label/Link and the audited option (103 traced)", () => {
+test("cursor-pointer only on summary/label/Link and the audited option (105 traced)", () => {
   const { cursorSites } = scan();
-  assert.equal(cursorSites.length, 103); // +summary and toggle label in AgentToolPermissions
+  assert.equal(cursorSites.length, 105); // +summary and toggle label in AgentToolPermissions
   const byTag = {};
   for (const site of cursorSites) byTag[site.tag] = (byTag[site.tag] || 0) + 1;
-  assert.deepEqual(byTag, { Link: 2, summary: 86, label: 14, li: 1 });
+  assert.deepEqual(byTag, { Link: 2, summary: 88, label: 14, li: 1 });
   // Every cursor-pointer label wraps a real input, so the input —
   // not the label — is the keyboard target.
   for (const site of cursorSites.filter((s) => s.tag === "label")) {

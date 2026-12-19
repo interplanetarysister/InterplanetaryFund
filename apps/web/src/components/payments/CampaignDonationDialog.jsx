@@ -7,6 +7,9 @@ import GooglePayDonationButton from "./GooglePayDonationButton";
 import { authClient } from "@/api/auth";
 import { Link } from "react-router-dom";
 import { isNativeBundle } from "@/lib/nativeApi";
+import { FUELING_AMOUNT_CHIPS, feeScheduleLabel } from "@/lib/fuelingBay.mjs";
+import { natureImageForCategory } from "@/lib/sectorThemes.mjs";
+import { useNatureImage } from "@/lib/useNatureImage";
 
 // PayPal-hosted card fields; no cardholder PAN/CVV touches IFund.
 let sdkPromise, sdkClient;
@@ -60,6 +63,7 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
   const cardSession=useRef(null), tokens=useRef(new Map()), keys=useRef(new Map()), checkoutTokens=useRef(new Map()), latestPaid=useRef(onPaid);
   useEffect(()=>{latestPaid.current=onPaid;});
   const nativeCheckoutUnavailable = isNativeBundle();
+  const natureSrc = useNatureImage(natureImageForCategory(campaign?.category));
   // The preview site accepts only isolated PayPal sandbox payments.
   const sandboxMode = typeof window !== "undefined" &&
     /^(?:[a-z0-9-]+\.)?interplanetaryfund-migration\.pages\.dev$/.test(window.location.hostname);
@@ -271,10 +275,11 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
     <DialogContent className="flex max-h-[calc(100dvh-1rem)] flex-col gap-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-3xl border border-[#dce4f2] bg-white p-0 shadow-[0_24px_80px_rgba(0,48,135,.2)] sm:max-h-[min(90dvh,52rem)] sm:max-w-xl">
       <DialogHeader className="space-y-3 border-b border-[#e5ebf5] bg-gradient-to-b from-[#f2f7ff] to-white px-5 pb-5 pt-6 text-left sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
-          <p className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[.16em] text-[#003087]"><HandHeart className="h-4 w-4" aria-hidden="true" /> Interplanetary Fund</p>
+          <p className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[.16em] text-[#003087]"><HandHeart className="h-4 w-4" aria-hidden="true" /> Fueling Bay · Donate</p>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c5d6ee] bg-white px-3 py-1 text-xs font-semibold text-[#003087]"><LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" /> Secure checkout by PayPal</span>
         </div>
-        <DialogTitle className="pr-9 text-xl font-bold leading-snug text-[#11264b] sm:text-2xl">Support {campaign?.title || "this campaign"}</DialogTitle>
+        {natureSrc && <div aria-hidden="true" className="ifund-fueling-backdrop" style={{ backgroundImage: `url(${natureSrc})` }} />}
+        <DialogTitle className="pr-9 text-xl font-bold leading-snug text-[#11264b] sm:text-2xl">Fuel This Mission<span className="block text-sm font-semibold text-slate-600">Donate to {campaign?.title || "this campaign"}</span></DialogTitle>
         <DialogDescription className="text-sm text-slate-600">{sandboxMode
           ?"SANDBOX TEST ONLY - no real money, donation or withdrawal will be recorded. Use a PayPal sandbox Personal buyer account."
           :"Review your payment before approving it securely with PayPal. You do not need an IFund account, and you can choose to donate as a guest. PayPal decides whether guests can pay by card. Guest donations are not automatically added to an IFund giving history."}</DialogDescription>
@@ -287,8 +292,8 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
       <div className="space-y-4 px-5 py-5 sm:px-6">
         <div className="space-y-2">
           <p className="text-sm font-semibold text-slate-900">Choose your donation</p>
-          <div className="grid grid-cols-4 gap-2">
-            {[5,10,25,50].map(value=><button key={value} type="button" disabled={checkoutLocked} aria-pressed={Number(amount)===value}
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            {FUELING_AMOUNT_CHIPS.map(value=><button key={value} type="button" disabled={checkoutLocked} aria-pressed={Number(amount)===value}
               className={Number(amount)===value
                 ? "min-h-11 rounded-xl border-2 border-cyan-500 bg-cyan-50 text-sm font-bold text-blue-950 shadow-sm"
                 : "min-h-11 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:border-cyan-500"}
@@ -300,30 +305,46 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
         </label>
         <label className="flex items-start gap-3 rounded-xl border border-[#dbe6f5] bg-[#f9fbff] px-4 py-4 text-sm text-[#173764]">
           <input type="checkbox" disabled={checkoutLocked||sandboxMode} className="mt-1 h-4 w-4 accent-cyan-600" checked={!sandboxMode&&support} onChange={e=>setSupport(e.target.checked)}/>
-          <span className="font-semibold">Add 10% optional support for Interplanetary Fund <span className="mt-1 block text-xs font-normal text-slate-600">Entirely optional, separate from the campaign donation; unchecked by default.</span></span>
+          <span className="font-semibold">Station Support — Add 10% optional support for Interplanetary Fund <span className="mt-1 block text-xs font-normal text-slate-600">Entirely optional, separate from the campaign donation; unchecked by default.</span></span>
         </label>
         {!sandboxMode&&<label className="flex items-start gap-3 rounded-xl border border-[#dbe6f5] bg-[#f9fbff] px-4 py-4 text-sm text-[#173764]">
           <input type="checkbox" disabled={checkoutLocked} className="mt-1 h-4 w-4 accent-cyan-600" checked={coverOn} onChange={e=>setCoverOn(e.target.checked)}/>
-          <span className="font-semibold">Cover PayPal fees &amp; handling (optional){suggestedFee!==null&&suggestedFee!==undefined?` — $${(suggestedFee/100).toFixed(2)}`:""} <span className="mt-1 block text-xs font-normal text-slate-600">Checked by default. The campaign receives your full gift when the fee is covered; if you don&apos;t cover it, the fee comes out of your gift.</span></span>
+          <span className="font-semibold">Cover PayPal fees &amp; handling (optional){feeScheduleLabel(feeSchedule)?` (${feeScheduleLabel(feeSchedule)})`:""}{suggestedFee!==null&&suggestedFee!==undefined?` — $${(suggestedFee/100).toFixed(2)}`:""} <span className="mt-1 block text-xs font-normal text-slate-600">Checked by default. The campaign receives your full gift when the fee is covered; if you don&apos;t cover it, the fee comes out of your gift.</span></span>
         </label>}
         {!sandboxMode&&coverOn&&suggestedFee!==null&&suggestedFee!==undefined&&suggestedFee>0&&<label className="block text-sm font-semibold text-slate-900">Cover amount (USD, up to {"$"+(suggestedFee/100).toFixed(2)})
           <input type="text" inputMode="decimal" autoComplete="off" className={field} disabled={checkoutLocked} value={coverInput} placeholder={"$"+(suggestedFee/100).toFixed(2)} onChange={e=>setCoverInput(e.target.value)}/>
           <span className="mt-1 block text-xs font-normal text-slate-600">Leave blank to cover the full fee, or enter a smaller amount down to $0.00.</span>
         </label>}
+        {!sandboxMode&&coverOn&&suggestedFee!==null&&suggestedFee!==undefined&&suggestedFee>0&&<label className="block text-sm font-semibold text-slate-900">Fee cover slider
+          <input type="range" min="0" max={suggestedFee} step="1" disabled={checkoutLocked}
+            aria-label="PayPal fees and handling cover amount in cents, reducible to zero"
+            aria-valuetext={`$${((coverCents??0)/100).toFixed(2)} of $${(suggestedFee/100).toFixed(2)}`}
+            className="ifund-fueling-slider w-full" value={coverCents??suggestedFee}
+            onChange={e=>setCoverInput((Number(e.target.value)/100).toFixed(2))}/>
+          <span className="mt-1 flex justify-between text-xs font-normal text-slate-600"><span>$0.00</span><span className="tabular-nums">Covering ${((coverCents??0)/100).toFixed(2)}</span><span className="tabular-nums">${(suggestedFee/100).toFixed(2)}</span></span>
+        </label>}
         {coverInvalid&&<p role="alert" className="text-xs text-red-700">Enter a cover amount from $0 to ${suggestedFee!==null&&suggestedFee!==undefined?"$"+(suggestedFee/100).toFixed(2):"the suggested fee"}.</p>}
         {valid&&<section aria-label="Your PayPal payment summary" aria-live="polite" className="overflow-hidden rounded-2xl border border-[#c9d9f1] bg-[#f6f9ff] text-sm text-[#183153] shadow-sm">
           <div className="flex items-center justify-between border-b border-[#dce6f5] bg-white px-4 py-3">
-            <h3 className="font-bold text-[#003087]">Your payment summary</h3>
+            <h3 className="font-bold text-[#003087]">Mission Payload<span className="block text-xs font-semibold text-slate-600">Your payment summary</span></h3>
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#127549]"><CircleCheck className="h-3.5 w-3.5" aria-hidden="true" /> Reviewed before payment</span>
           </div>
           <dl className="space-y-2 px-4 py-4">
             <div className="flex justify-between gap-4"><dt>Campaign donation</dt><dd className="font-semibold tabular-nums">{"$"+(gift/100).toFixed(2)}</dd></div>
-            <div className="flex justify-between gap-4"><dt>Optional IFund platform support</dt><dd className="font-semibold tabular-nums">{"$"+(tip/100).toFixed(2)}</dd></div>
+            <div className="flex justify-between gap-4"><dt>Station Support (optional IFund platform support)</dt><dd className="font-semibold tabular-nums">{"$"+(tip/100).toFixed(2)}</dd></div>
             <div className="flex justify-between gap-4"><dt>PayPal fees &amp; handling</dt><dd className="font-semibold tabular-nums">{displayedFee===null||displayedFee===undefined?"Calculated at checkout":"$"+(displayedFee/100).toFixed(2)}</dd></div>
             <div className="flex justify-between gap-4 border-t border-[#c9d9f1] pt-3 text-base font-extrabold text-[#003087]"><dt>Total you approve</dt><dd className="tabular-nums">{"$"+(displayedTotal/100).toFixed(2)} USD</dd></div>
           </dl>
           <p className="border-t border-[#dce6f5] bg-white px-4 py-3 text-xs leading-relaxed text-slate-600">PayPal charges fees on every PayPal payment, shown as PayPal fees &amp; handling. Covering it is optional — when you cover it, the full gift reaches the campaign; when you don&apos;t, the fee comes out of your gift. Crypto donations will have a lower fee (about 1%) once that launches. The IFund platform fee (7% Free, 3% Premium, 1% Unlimited) is deducted from the organizer&apos;s eligible withdrawal, not charged again to you. Review the total here before approving your payment.</p>
         </section>}
+        <details className="rounded-xl border border-[#dbe6f5] bg-[#f9fbff] px-4 py-2 text-sm text-[#173764]">
+          <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Fuel costs — fees, plainly</summary>
+          <p className="pb-3 text-xs leading-relaxed text-slate-600">PayPal fees &amp; handling{feeScheduleLabel(feeSchedule)?` (${feeScheduleLabel(feeSchedule)})`:""} is charged by PayPal on this payment; covering it is optional and reducible to $0. The IFund platform fee (7% Free, 3% Premium, 1% Unlimited) is deducted once from the organizer&apos;s eligible withdrawal (from $10), not added to your total. Station Support is an optional 10% for IFund, unchecked unless you choose it. Donations here are one-time; monthly donations are not offered yet.</p>
+        </details>
+        <details className="rounded-xl border border-[#dbe6f5] bg-[#f9fbff] px-4 py-2 text-sm text-[#173764]">
+          <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Shields — secure checkout &amp; verified totals</summary>
+          <p className="pb-3 text-xs leading-relaxed text-slate-600">Checkout and card fields are securely provided by PayPal; your payment details are never stored by IFund. Totals count only after PayPal capture is verified and recorded. You can donate as a guest — no IFund account, name, or email field is collected by IFund here; PayPal handles your receipt. Planets ($1 each, points/status only, never cash) are a separate purchase in the <Link to="/donate#planet-vault" className="inline-flex min-h-11 items-center font-semibold underline">Planet Vault</Link> and are not added to this total.</p>
+        </details>
         {!valid?<p role="alert" className="text-xs text-red-700">Enter a valid USD amount ($1–$1,000,000) with no more than two decimal places.</p>:
           sandboxMode&&gift>10000?<p role="alert" className="text-xs text-amber-700">Sandbox test payments are limited to $100. Choose a smaller amount.</p>:
           <>
@@ -347,11 +368,11 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
             </section>
             {eligible===false&&<p className="text-xs text-slate-500">Direct card fields are unavailable for this account or device. Choose PayPal wallet checkout only if you prefer that separate payment method.</p>}
             <section aria-label="Confirm card payment" className="space-y-3 border-t border-slate-200 bg-white pt-4">
-              <div className="space-y-1 text-center"><h3 className="text-sm font-bold text-[#003087]">Confirm your payment securely</h3><p className="text-xs text-slate-600">You will approve {"$"+(displayedTotal/100).toFixed(2)} USD before any capture.</p></div>
+              <div className="space-y-1 text-center"><h3 className="text-sm font-bold text-[#003087]">Confirm Fueling<span className="block text-xs font-semibold text-slate-600">Confirm your payment securely</span></h3><p className="text-xs text-slate-600">You will approve {"$"+(displayedTotal/100).toFixed(2)} USD before any capture.</p></div>
               {eligible===true&&<button type="button" className="min-h-12 w-full rounded-xl bg-[#003087] px-4 font-semibold text-white shadow-sm hover:bg-[#002466] disabled:opacity-50"
                 disabled={status!=="ready"||!eligible}
                 onClick={async()=>{setError("");try{await cardSession.current.submit();}catch(_){setError("Card checkout could not be confirmed. If you approved a payment, check your receipt or donation history before retrying.");}}}>
-                {status==="capturing"?"Verifying donation…":"Confirm card payment"}
+                {status==="capturing"?"Verifying donation…":<>Confirm Fueling<span className="block text-xs font-semibold opacity-85">Confirm card payment</span></>}
               </button>}
             </section>
             {!sandboxMode&&<section aria-label="Google Pay checkout" className="space-y-2 border-t border-slate-200 bg-white pt-4">

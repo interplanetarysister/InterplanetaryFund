@@ -29,7 +29,7 @@ test("subscriptions: consent+price visible, includes folded, no logic change mar
 test("donate: numbered tabs, fee line visible, allocation/invest detail folded, risk visible", () => {
   const s = read("src/pages/Donate.jsx");
   assert.ok(s.includes("{index + 1}. {item.label}"));
-  assert.ok(s.includes("1. How your donation is allocated"));
+  assert.ok(s.includes("Fuel costs — how your donation is allocated"));
   assert.ok(s.includes("optional PayPal fee cover (2.89% + $0.29)"));
   assert.ok(s.includes("No investment is currently offered through this page. Investments carry risk. No returns are guaranteed."));
   assert.ok(s.includes("2. Illustrative example — not a live investment offer"));

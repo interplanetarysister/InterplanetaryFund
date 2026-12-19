@@ -67,7 +67,7 @@ test("amount validation rejects below-min, above-max, and non-integer cents", ()
   assert.equal(parseDonationCents("5.50"), 550);
   assert.match(dialog, /parseDonationCents\(amount\)/);
   assert.match(dialog, /Enter a valid USD amount \(\$1–\$1,000,000\)/);
-  assert.match(dialog, /\[5, 10, 25, 50\]/);
+  assert.match(dialog, /FUELING_AMOUNT_CHIPS/);
 });
 
 test("create-order sends amount, channel, request_key and checkout_token; capture sends the stored token", () => {
