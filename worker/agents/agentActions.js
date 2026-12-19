@@ -11,7 +11,7 @@
 // external platforms without the member's go-ahead in that workflow.
 import { appendTeamContext, redactTeamCredentials } from "./teamContext.js";
 import { createCampaignCover } from "./campaignCoverTool.mjs";
-import { campaignTodo, usablePurpose, uniqueOptions, verifiedCampaignDraft, findDuplicateDraft, parseRequiredTitleLabel, stripInstructionMeta, containsInstructionEcho, trimToWordBoundary, completeSentences, honorRequiredTitleLabel } from "./campaignTodo.mjs";
+import { campaignTodo, usablePurpose, uniqueOptions, verifiedCampaignDraft, findDuplicateDraft, parseRequiredTitleLabel, stripInstructionMeta, containsInstructionEcho, trimToWordBoundary, completeSentences, honorRequiredTitleLabel, isExactTitleDirective } from "./campaignTodo.mjs";
 import { applyAnalysisRecommendation } from "./groundedAnalysisTool.mjs";
 
 export const MAX_RESPONSE_PARAGRAPHS = 2;
@@ -370,11 +370,20 @@ export function campaignReference(text) {
     value: valueQuoted ? clean(valueQuoted[1]) : null };
 }
 function campaignFieldOf(text, goal) {
-  return /\b(goal|target)\b/i.test(text) && goal ? "goal_amount" :
-    /\b(rename|title)\b/i.test(text) ? "title" :
-    /\b(summary|short description)\b/i.test(text) ? "summary" :
+  const setField = /\b(?:set|change|update|edit|rewrite|improve|fix|replace)\s+(?:the\s+|its\s+|my\s+)?(short description|summary|story|description|title|name|goal|target|category)\b/i.exec(text);
+  if (setField) {
+    const f = setField[1].toLowerCase();
+    if (f === "short description" || f === "summary") return "summary";
+    if (f === "story" || f === "description") return "story";
+    if (f === "title" || f === "name") return "title";
+    if (f === "goal" || f === "target") return goal ? "goal_amount" : null;
+    if (f === "category") return "category";
+  }
+  return /\b(summary|short description)\b/i.test(text) ? "summary" :
     /\b(story|description)\b/i.test(text) ? "story" :
-    /\bcategory\b/i.test(text) ? "category" : null;
+    /\b(goal|target)\b/i.test(text) && goal ? "goal_amount" :
+    /\bcategory\b/i.test(text) ? "category" :
+    /\b(rename|title)\b/i.test(text) ? "title" : null;
 }
 
 /**
@@ -415,7 +424,7 @@ export function detectAgentAction(question) {
 
   if (/^(?:please\s+)?(?:(?:can|could|would) you\s+(?:please\s+)?)?(?:create|make|start|set up|setup|build|draft)\s+(?:(?:a|an|my|our|new|draft)\s+){0,3}(?:campaign|fundraiser|fundraising page)\b/i.test(text))
     return {kind:"create_campaign",
-      title: requiredTitleLabel && title === requiredTitleLabel ? null : title,
+      title: requiredTitleLabel && title === requiredTitleLabel && !isExactTitleDirective(text) ? null : title,
       requiredTitleLabel, goal,category:categoryOf(text),brief:text,negatedPublish};
 
   // Edit/apply on an EXISTING campaign wins over every create/draft
@@ -482,7 +491,7 @@ export function detectAgentAction(question) {
   if (/\b(create|make|start|set up|setup|build|launch)\b[^.]{0,60}\b(campaign|fundraiser|fundraising page)\b/i.test(text) ||
       /\bcampaign\b[^.]{0,30}\bfor me\b/i.test(text))
     return { kind: "create_campaign",
-      title: requiredTitleLabel && title === requiredTitleLabel ? null : title,
+      title: requiredTitleLabel && title === requiredTitleLabel && !isExactTitleDirective(text) ? null : title,
       requiredTitleLabel, goal, category: categoryOf(text), brief: text, negatedPublish };
 
   const socialPostAsk = /\b(post|publish|share)\b[^.]{0,50}\b(update|post|announcement)\b/i.test(text) ||
@@ -658,7 +667,10 @@ export function extractPurpose(brief) {
     .replace(/\bplease\b/gi, " ")
     .replace(/\b(?:do not|don't|never) (?:publish|post|launch|share)\b.*$/i, " ")
     .replace(/\b(?:create|make|start|set up|build)\s+(?:a\s+|an\s+|the\s+|new\s+|draft\s+)*(?:campaign|fundraiser)\b/gi, " ");
-  purpose = clean(purpose).replace(/^(?:for|to)\s+/i, "").replace(/[\s,;:.-]+$/, "").trim();
+  purpose = clean(purpose)
+    .replace(/\b(?:goal|target|purpose)\b\s*(?=[,.;]|$)/gi, " ")
+    .replace(/^(?:(?:for|to|with)\s+)+/i, "")
+    .replace(/^[\s,;:.-]+|[\s,;:.-]+$/g, "").trim();
   return purpose;
 }
 
@@ -1270,7 +1282,7 @@ export async function executeAgentAction({ api, env, action, campaignId, request
       // Exact text the member supplied in quotes ("set the summary to
       // '…'") is intentional and saved as given; anything else must be
       // authored prose, never the request echoed back (flaw 2).
-      const exactText = action.quoted && /\bto\s*["“']/.test(action.brief)
+      const exactText = action.quoted && /\b(?:to|=|:)\s*["“']/.test(action.brief)
         ? clean(action.quoted) : "";
       if (exactText) {
         patch[action.field] = action.field === "summary"
@@ -1311,6 +1323,17 @@ export async function executeAgentAction({ api, env, action, campaignId, request
           ? Number(saved[action.field]) !== Number(patch[action.field])
           : String(saved[action.field]) !== String(patch[action.field])))
       throw Error("campaign_update_unverified");
+    // Readback: Done is claimed only after a fresh GET shows the exact
+    // value in the exact field the workspace displays (summary = Short
+    // description). PATCH echo alone proved insufficient live.
+    const readback = await api.rest("GET",
+      `/rest/v1/ifund_campaigns?select=${CAMPAIGN_COLUMNS}&id=eq.${campaign.id}&owner_id=eq.${api.user.id}&limit=1`);
+    const verified = Array.isArray(readback) && readback.length === 1 ? readback[0] : null;
+    if (!verified || verified.id !== campaign.id ||
+        (action.field === "goal_amount"
+          ? Number(verified[action.field]) !== Number(patch[action.field])
+          : String(verified[action.field]) !== String(patch[action.field])))
+      throw Error("campaign_update_readback_unverified");
     const label = { goal_amount: `goal is now $${saved.goal_amount}`,
       title: `title is now "${clean(saved.title)}"`,
       category: `category is now ${saved.category}`,

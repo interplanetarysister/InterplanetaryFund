@@ -283,6 +283,14 @@ export async function applyAnalysisRecommendation({ api, campaignId, field, valu
         ? Number(row[field]) !== Number(patch[field])
         : String(row[field]) !== String(patch[field])))
     throw Error("analysis_apply_unverified");
+  const readback = await api.rest("GET",
+    `/rest/v1/ifund_campaigns?select=id,owner_id,status,title,summary,story,goal_amount&id=eq.${campaignId}&owner_id=eq.${api.user.id}&limit=1`);
+  const verifiedRow = Array.isArray(readback) && readback.length === 1 ? readback[0] : null;
+  if (!verifiedRow || verifiedRow.id !== campaignId ||
+      (field === "goal_amount"
+        ? Number(verifiedRow[field]) !== Number(patch[field])
+        : String(verifiedRow[field]) !== String(patch[field])))
+    throw Error("analysis_apply_readback_unverified");
   return { applied: true, campaign_id: campaignId, field, verified: true };
 }
 export function compareAnalyses(before, after) {
