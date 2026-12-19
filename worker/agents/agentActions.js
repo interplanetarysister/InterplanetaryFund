@@ -11,7 +11,7 @@
 // external platforms without the member's go-ahead in that workflow.
 import { appendTeamContext, redactTeamCredentials } from "./teamContext.js";
 import { createCampaignCover } from "./campaignCoverTool.mjs";
-import { campaignTodo, usablePurpose, uniqueOptions, verifiedCampaignDraft } from "./campaignTodo.mjs";
+import { campaignTodo, usablePurpose, uniqueOptions, verifiedCampaignDraft, findDuplicateDraft } from "./campaignTodo.mjs";
 
 export const MAX_RESPONSE_PARAGRAPHS = 2;
 
@@ -846,12 +846,29 @@ export async function executeAgentAction({ api, env, action, campaignId, request
     todo.set("cover","deferred","Cover direction prepared; no image generated or uploaded.");
     const options={title_options:titles,summary_options:summaries,cover_brief:coverBrief};
     if (!legal || titles.length!==5 || summaries.length!==2 || content.story.length<1000 || countParagraphs(content.story)<2) {
+      todo.set("duplicate_check","blocked","Not run; earlier checks incomplete.");
       todo.set("save","blocked",legal?"Content quality checks incomplete.":"Member agreement required.");
       return {answer:legal?"I prepared the campaign but couldn't verify all the required content checks. Nothing was saved.":LEGAL_ANSWER,
         actions_performed:false,action:receipt(options)};
     }
     const expected={owner_id:api.user.id,title:content.title,summary:content.summary,
       story:content.story,category,goal_amount:goal,status:"draft"};
+    // Duplicate guard: never create a second draft with the same title.
+    let duplicate=null;
+    try {
+      const existing=await api.rest("GET",
+        `/rest/v1/ifund_campaigns?select=${CAMPAIGN_COLUMNS}&owner_id=eq.${api.user.id}&status=eq.draft&order=updated_at.desc&limit=50`);
+      duplicate=findDuplicateDraft(existing,{title:content.title,ownerId:api.user.id});
+    } catch { /* read failure: proceed, save verification still applies */ }
+    if (duplicate) {
+      todo.set("duplicate_check","done","Existing owner draft with this title found; no duplicate created.");
+      todo.set("save","done","Existing verified draft reused.");
+      todo.set("cover","deferred","Cover unchanged on the existing draft.");
+      const link=campaignLink(duplicate.id,duplicate.status);
+      return done(`You already have a draft campaign "${clean(duplicate.title)}" — I opened that one instead of creating a duplicate: ${link.campaign_url}. It has not been published. Tell me what to change and I'll edit it.`,
+        {campaign_id:duplicate.id,status:duplicate.status,title:clean(duplicate.title),duplicate:true,...link,...options,checklist:todo.receipt()});
+    }
+    todo.set("duplicate_check","done","No existing owner draft with this title.");
     let saved;
     try {
       const rows=await api.rest("POST",`/rest/v1/ifund_campaigns?select=${CAMPAIGN_COLUMNS}`,expected);

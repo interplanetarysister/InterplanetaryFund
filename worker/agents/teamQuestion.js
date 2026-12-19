@@ -452,6 +452,20 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
             outcome.action.checklist.context_saved=saved?.state==="saved";
           } catch { /* A verified campaign save stands even if history is unavailable. */ }
         }
+        // Persist the resumable checklist checkpoint (owner-scoped RPC,
+        // idempotent on workflow_ref). Fail-soft: receipt stands either way.
+        try {
+          const cl=outcome.action.checklist;
+          const state=cl.needs_input?.length?"awaiting_user_information"
+            :cl.steps.some(st=>st.status==="blocked")?"blocked":"completed";
+          await api.rpc("ifund_save_checklist_workflow",{
+            p_workflow_ref:cl.workflow_id,p_tool:"campaign_creation_todo",
+            p_version:cl.version,p_agent_handle:contextAgentId,
+            p_campaign_id:outcome.action.campaign_id||null,p_state:state,
+            p_checkpoint:cl.checkpoint||{}});
+          cl.checkpoint_saved=true;
+        } catch { outcome.action.checklist.checkpoint_saved=false; }
+        delete outcome.action.checklist.checkpoint;
       }
       const storyExempt=detectedAction.kind==="write_story" ||
         (detectedAction.kind==="update_campaign" && detectedAction.field==="story");
@@ -656,6 +670,16 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
           speaker:"agent",fetcher});
         analysis.context_saved=stored?.state==="saved";
       } catch { analysis.context_saved=false; }
+      // Persist the private analysis report (owner-scoped RPC). Fail-soft.
+      try {
+        await api.rpc("ifund_save_analysis_report",{
+          p_campaign_id:analysis.state==="ready"?input.campaignId:null,
+          p_version:analysis.version,
+          p_report:{receipt:analysisReceipt(analysis),
+            recommendations:analysis.recommendations||[],
+            funding_opportunities:analysis.funding_opportunities||[]}});
+        analysis.report_saved=true;
+      } catch { analysis.report_saved=false; }
     }
     if (env.IFUND_TEAM_CONTEXT_ENABLED === "enabled") {
       await appendTeamContext({env,jwt:api.jwt,eventKey:replyEventKey(input.requestId),

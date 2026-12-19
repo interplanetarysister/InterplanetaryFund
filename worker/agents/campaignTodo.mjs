@@ -1,39 +1,59 @@
 // Server-owned campaign creation to-do tool. No model may mark a step done.
 // The executor records results, not intentions, and distinguishes private
 // draft readiness from the separate human-authorized publishing workflow.
-export const CAMPAIGN_TODO_VERSION = "2026-12-18-v2";
+// v3 runs on the shared checklist execution engine: every step carries an
+// execution state, dependencies, attempts, evidence and an idempotency key,
+// and the workflow serializes for resume. The legacy receipt shape
+// (steps[].status done/needs_input/blocked/deferred) is preserved.
+import { createChecklistWorkflow, resumeChecklistWorkflow } from "./checklistExecution.mjs";
+export const CAMPAIGN_TODO_VERSION = "2026-12-18-v3";
 const STEPS = [
-  ["permission", "Verify campaign AI permission"],
-  ["purpose", "Identify the member's stated purpose"],
-  ["goal", "Identify the fundraising goal without guessing"],
-  ["category", "Choose a supported category"],
-  ["titles", "Prepare five title choices"],
-  ["summaries", "Prepare two short descriptions"],
-  ["story", "Prepare and check the story"],
-  ["cover", "Generate, verify and attach a cover if authorized"],
-  ["agreement", "Check member agreement"],
-  ["save", "Save and verify owner-scoped private draft"],
-  ["publish", "Keep publication behind member approval"],
+  ["permission", "Verify campaign AI permission", []],
+  ["purpose", "Identify the member's stated purpose", []],
+  ["goal", "Identify the fundraising goal without guessing", []],
+  ["category", "Choose a supported category", []],
+  ["titles", "Prepare five title choices", []],
+  ["summaries", "Prepare two short descriptions", []],
+  ["story", "Prepare and check the story", []],
+  ["cover", "Generate, verify and attach a cover if authorized", ["save"]],
+  ["agreement", "Check member agreement", []],
+  ["duplicate_check", "Check for an existing duplicate draft", []],
+  ["save", "Save and verify owner-scoped private draft", ["permission", "purpose", "titles", "summaries", "story", "agreement", "duplicate_check"]],
+  ["publish", "Keep publication behind member approval", ["save"]],
 ];
-export function campaignTodo() {
-  const steps = STEPS.map(([id,label])=>({id,label,status:"pending"}));
+const LEGACY = { completed: "done", awaiting_user_information: "needs_input", blocked: "blocked", awaiting_authorization: "deferred", failed: "blocked" };
+export function campaignTodo({ workflowId = null, agent = "nexus", checkpoint = null } = {}) {
+  const workflow = checkpoint
+    ? resumeChecklistWorkflow(checkpoint)
+    : createChecklistWorkflow({
+        id: workflowId || `campaign-todo-${crypto.randomUUID()}`,
+        version: CAMPAIGN_TODO_VERSION, tool: "campaign_creation_todo", agent,
+        items: STEPS.map(([id, label, dependencies]) => ({
+          id, label, dependencies,
+          required_permissions: id === "permission" ? ["campaign_ai_consent"] : id === "publish" ? ["member_publication_approval"] : [],
+          completion_criteria: label,
+        })),
+      });
   return {
-    set(id,status,detail) {
-      const step=steps.find(s=>s.id===id);
-      if (!step || !["done","needs_input","blocked","deferred"].includes(status)) throw Error("invalid_campaign_todo_step");
-      Object.assign(step,{status,...(detail?{detail}:{})});
-    },
+    workflow,
+    set(id, status, detail) { workflow.recordLegacy(id, status, detail); },
     receipt() {
-      // Every step must be accounted for before any response is returned.
-      if (steps.some(s=>s.status==="pending")) throw Error("campaign_todo_incomplete");
-      return {version:CAMPAIGN_TODO_VERSION,
-        draft_ready:steps.find(s=>s.id==="save").status==="done",
-        needs_input:steps.filter(s=>s.status==="needs_input").map(s=>s.id),
-        steps:structuredClone(steps)};
+      const r = workflow.receipt();
+      const steps = r.items.map((i) => ({
+        id: i.id, label: i.label, status: LEGACY[i.state] || i.state,
+        state: i.state, attempts: i.attempts,
+        ...(i.detail ? { detail: i.detail } : {}),
+        ...(i.evidence ? { evidence: i.evidence } : {}),
+      }));
+      return {
+        version: CAMPAIGN_TODO_VERSION, workflow_id: r.workflow_id,
+        draft_ready: steps.find((s) => s.id === "save")?.status === "done",
+        needs_input: steps.filter((s) => s.status === "needs_input").map((s) => s.id),
+        questions: workflow.questions(),
+        steps, checkpoint: workflow.serialize(),
+      };
     },
-    blockRemaining(detail) {
-      for (const step of steps) if(step.status==="pending") this.set(step.id,"blocked",detail);
-    },
+    blockRemaining(detail) { workflow.blockRemaining(detail); },
   };
 }
 export function usablePurpose(value) {
@@ -58,4 +78,21 @@ export function verifiedCampaignDraft(rows,expected) {
   for(const key of ["owner_id","status","title","summary","story","category"]) if(row[key]!==expected[key]) return null;
   if(row.goal_amount==null||Number(row.goal_amount)!==expected.goal_amount) return null;
   return row;
+}
+// Duplicate guard: an owner draft with the same normalized title created
+// recently is treated as the same campaign, never silently duplicated.
+export function findDuplicateDraft(rows, { title, ownerId } = {}) {
+  const norm = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const wanted = norm(title);
+  if (!wanted || !Array.isArray(rows)) return null;
+  return rows.find((r) => r && r.owner_id === ownerId && r.status === "draft" && norm(r.title) === wanted) || null;
+}
+// Individual field regeneration preserves every accepted field: only the
+// named field is replaced, and only with a verified non-empty option.
+export function regenerateField(accepted, field, options) {
+  if (!["title", "summary", "story"].includes(field)) throw Error("invalid_regeneration_field");
+  const next = uniqueOptions(Array.isArray(options) ? options : [options], 5, field === "story" ? 15000 : 600)
+    .find((o) => o !== accepted?.[field]);
+  if (!next || (field === "story" && next.length < 1000)) return null;
+  return { ...accepted, [field]: next, regenerated_field: field };
 }
