@@ -60,6 +60,7 @@ test("no truncated fragments: caps trim on word/sentence boundaries", () => {
 
 function mockApi({ campaigns = [] } = {}) {
   const calls = [];
+  const rows = campaigns.map(c => ({ ...c })); // stateful: readback sees PATCH
   const api = {
     user: { id: OWNER, email_confirmed_at: "2026-12-01" },
     jwt: "test-jwt",
@@ -68,12 +69,13 @@ function mockApi({ campaigns = [] } = {}) {
       calls.push([method, path, body]);
       if (path.includes("ifund_legal_acceptances"))
         return [{ owner_id: OWNER, terms_version: "2026-12-17-v6", explicit_consent: true }];
-      if (method === "GET") return campaigns;
+      if (method === "GET") return rows.map(c => ({ ...c }));
       if (method === "POST")
         return [{ id: CAMP, owner_id: OWNER, status: "draft", ...body }];
       if (method === "PATCH") {
-        const base = campaigns.find(c => path.includes(c.id)) || campaigns[0];
-        return [{ ...base, ...body }];
+        const base = rows.find(c => path.includes(c.id)) || rows[0];
+        Object.assign(base, body);
+        return [{ ...base }];
       }
       throw Error("unexpected " + method + " " + path);
     },
@@ -220,6 +222,7 @@ test("structured story apply dispatches end-to-end with verified receipt", async
   const story = ("Supporters deserve the full story here. ".repeat(30)).trim();
   assert.ok(story.length >= 1000);
   const calls = [];
+  const stored = { ...draft };
   const fetcher = async (url, options = {}) => {
     const method = options.method || "GET";
     calls.push([method, url]);
@@ -236,11 +239,12 @@ test("structured story apply dispatches end-to-end with verified receipt", async
     if (url.includes("/ifund_legal_acceptances?"))
       return Response.json([{ owner_id: OWNER, terms_version: "2026-12-17-v6", explicit_consent: true }]);
     if (url.includes("/rest/v1/ifund_campaigns?")) {
-      if (method === "GET") return Response.json([draft]);
+      if (method === "GET") return Response.json([stored]);
       if (method === "PATCH") {
         assert.ok(url.includes("status=eq.draft"), url);
         assert.ok(url.includes("owner_id=eq." + OWNER), url);
-        return Response.json([{ ...draft, ...JSON.parse(options.body) }]);
+        Object.assign(stored, JSON.parse(options.body));
+        return Response.json([{ ...stored }]);
       }
     }
     throw Error("Unexpected upstream call: " + url);
@@ -271,4 +275,41 @@ test("structured story apply dispatches end-to-end with verified receipt", async
       verified: true, campaign_id: CAMP, field: "story" });
   assert.ok(!calls.some(([m, u]) => m === "POST" && u.includes("ifund_campaigns")),
     "structured apply must not create a campaign");
+});
+
+// --- Repair round 2 (retest 2026-12-18 21:49 PT) -----------------------
+const RETEST = "Create a test campaign draft, $100 goal, do not publish. " +
+  "Required title label, use verbatim: Acceptance Retest — delete me. " +
+  "Purpose: acceptance testing agent tools.";
+
+test("round2: verbatim-label phrasing parses and purpose is clean", () => {
+  assert.equal(parseRequiredTitleLabel(RETEST), "Acceptance Retest — delete me");
+  assert.equal(parseRequiredTitleLabel(
+    'Create a campaign with required title label, use verbatim: "Acceptance Retest — delete me" for acceptance testing'),
+    "Acceptance Retest — delete me");
+  assert.equal(parseRequiredTitleLabel(
+    'Create a campaign titled "Help Our Garden Grow" for a community garden'),
+    "Help Our Garden Grow");
+  const action = detectAgentAction(RETEST);
+  assert.equal(action.kind, "create_campaign");
+  assert.equal(action.requiredTitleLabel, "Acceptance Retest — delete me");
+  assert.equal(action.goal, 100);
+  const purpose = extractPurpose(RETEST);
+  assert.match(purpose, /acceptance testing agent tools/);
+  for (const meta of ["Create a test campaign", "Required title label",
+                      "use verbatim", "Acceptance Retest", "Purpose:", "$100"])
+    assert.ok(!purpose.includes(meta), `${meta} in: ${purpose}`);
+});
+
+test("round2: edit naming campaign by title sets summary, not title", () => {
+  const action = detectAgentAction(
+    'Edit the campaign titled "Acceptance Retest — delete me": set the short description to "A verified test summary."');
+  assert.equal(action.kind, "update_campaign");
+  assert.equal(action.field, "summary");
+  assert.equal(action.targetTitle, "Acceptance Retest — delete me");
+  assert.equal(action.quoted, "A verified test summary.");
+  const byId = detectAgentAction(
+    "Update campaign 12549d28-be8c-4297-840f-765109fefb88 short description: \"New summary here.\"");
+  assert.equal(byId.field, "summary");
+  assert.equal(byId.campaignId, "12549d28-be8c-4297-840f-765109fefb88");
 });

@@ -104,17 +104,17 @@ export default function Connections() {
       </section></details>
       <section className="ifund-card-grid grid max-w-3xl grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Connection overview">
         <div className="min-w-0 rounded-2xl border border-border bg-card p-3"><p className="break-words text-[11px] leading-tight text-muted-foreground">Actively connected</p>
-          <p className="mt-0.5 text-2xl font-bold tabular-nums">{connected.length}</p>
+          <p className="mt-0.5 text-2xl font-bold tabular-nums" aria-busy={loading}>{loading ? "—" : connected.length}</p>
         </div>
         <div className="min-w-0 rounded-2xl border border-border bg-card p-3"><p className="break-words text-[11px] leading-tight text-muted-foreground">Available to connect</p>
-          <p className="mt-0.5 text-2xl font-bold tabular-nums">{secureAvailable}</p>
+          <p className="mt-0.5 text-2xl font-bold tabular-nums" aria-busy={loading}>{loading ? "—" : secureAvailable}</p>
           <p className="text-[11px] leading-tight text-muted-foreground">secure sign-in ready</p>
         </div>
         <div className="min-w-0 rounded-2xl border border-border bg-card p-3"><p className="break-words text-[11px] leading-tight text-muted-foreground">Secure sign-in not set up yet</p>
-          <p className="mt-0.5 text-2xl font-bold tabular-nums">{secureNotSetUp}</p>
+          <p className="mt-0.5 text-2xl font-bold tabular-nums" aria-busy={loading}>{loading ? "—" : secureNotSetUp}</p>
         </div>
         <div className="min-w-0 rounded-2xl border border-border bg-card p-3"><p className="break-words text-[11px] leading-tight text-muted-foreground">Saved public pages</p>
-          <p className="mt-0.5 text-2xl font-bold tabular-nums">{links.length}</p>
+          <p className="mt-0.5 text-2xl font-bold tabular-nums" aria-busy={loading}>{loading ? "—" : links.length}</p>
         </div>
       </section>
 

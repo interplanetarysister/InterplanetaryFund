@@ -64,52 +64,85 @@ export function campaignTodo({ workflowId = null, agent = "nexus", checkpoint = 
 // mid-sentence, which produced truncated instruction fragments as
 // titles, descriptions and story openings.
 const QUOTED_LABEL = /["“]([^"”]{2,100})["”]|'([^']{2,100})'/;
+function cleanLabel(value) {
+  const label = String(value || "").replace(/\s+/g, " ")
+    .replace(/^[\s:=\-—–]+|[\s,;]+$/g, "").trim();
+  return label.length >= 2 && label.length <= 100 &&
+    !/^(?:a|an|the|something|anything)$/i.test(label) ? label : null;
+}
 export function parseRequiredTitleLabel(value) {
   const text = String(value || "");
-  const directive = /\b(?:title|label|name)\b[^.;]{0,40}?\b(?:must|should|needs? to|has to|is required to)?\s*(?:contain|include|have|say|read|be|is)\b\s*(?:the\s+(?:words?|text|label|phrase)\s*)?[:=]?\s*/i.exec(text)
-    || /\b(?:include|put|add)\b\s*(?:the\s+(?:words?|text|label|phrase)\s*)?/i.exec(text);
-  if (directive) {
+  // Natural phrasings (retest 2026-12-18): "required title label, use
+  // verbatim: X", "title label: X", 'titled "X"', "title is X",
+  // "use the title X", "label it X", quoted or bare.
+  const patterns = [
+    /\b(?:required\s+)?(?:title|label|name)(?:\s+label)?\b[^.;]{0,40}?\b(?:use\s+)?verbatim\b\s*(?:is\s*)?[:=]?\s*/i,
+    /\b(?:use|using)\s+(?:the\s+)?(?:exact\s+)?(?:title|label|name)\b\s*(?:verbatim\s*)?[:=]?\s*/i,
+    /\b(?:title|label|name)\s*(?:label\s*)?[:=]\s*/i,
+    /\b(?:titled|named|called)\s+/i,
+    /\blabel\s+(?:it|the\s+campaign)\s+/i,
+    /\b(?:title|label|name)\b[^.;]{0,40}?\b(?:must|should|needs? to|has to|is required to)?\s*(?:contain|include|have|say|read|be|is)\b\s*(?:the\s+(?:words?|text|label|phrase)\s*)?[:=]?\s*/i,
+    /\b(?:include|put|add)\b\s*(?:the\s+(?:words?|text|label|phrase)\s*)?/i,
+  ];
+  for (const pattern of patterns) {
+    const directive = pattern.exec(text);
+    if (!directive) continue;
     const rest = text.slice(directive.index + directive[0].length);
-    // "include … in the title" only counts when the title is named nearby.
     if (/^(?:include|put|add)\b/i.test(directive[0]) &&
         !/\b(?:in|to|on)\s+(?:the\s+)?(?:title|label|name)\b/i.test(rest.slice(0, 160)))
-      return null;
+      continue;
     const quoted = QUOTED_LABEL.exec(rest.slice(0, 140));
-    if (quoted && quoted.index <= 4) return (quoted[1] || quoted[2]).trim();
-    const bare = rest.split(/[.;\n]/)[0]
+    if (quoted && quoted.index <= 4) return cleanLabel(quoted[1] || quoted[2]);
+    const bare = rest.split(/[.;\n]/)[0].split(/,\s*(?=(?:goal|target|purpose)\b|\$)/i)[0]
       .replace(/\b(?:in|to|on)\s+(?:the\s+)?(?:title|label|name)\b.*$/i, "")
-      .replace(/^(?:the\s+)?(?:words?|text|label|phrase)\s+/i, "")
-      .replace(/[\s,]+$/, "").trim();
-    if (bare.length >= 2 && bare.length <= 100 &&
-        !/^(?:a|an|the|something|anything)$/i.test(bare)) return bare;
+      .replace(/\s+(?:goal|target)\b.*$/i, "")
+      .replace(/^(?:the\s+)?(?:words?|text|label|phrase)\s+/i, "");
+    const label = cleanLabel(bare);
+    if (label) return label;
   }
   return null;
 }
 // Remove instruction/meta clauses so only the member's stated purpose
-// remains: title-label directives (quoted or not), goal directives,
-// publish/draft directives and quoting instructions.
+// remains: create directives, title-label directives (quoted or not),
+// goal directives, publish/draft directives and quoting instructions.
 export function stripInstructionMeta(value) {
   let text = String(value || "");
   const label = parseRequiredTitleLabel(text);
   if (label) text = text.split(label).join(" ");
   return text
+    .replace(/\b(?:required\s+)?(?:title|label|name)(?:\s+label)?\b[^.;]{0,60}?\bverbatim\b\s*(?:is\s*)?[:=]?\s*(?:["“][^"”]*["”]|'[^']*')/gi, " ")
+    .replace(/\b(?:required\s+)?(?:title|label|name)(?:\s+label)?\b[^.;]{0,60}?\bverbatim\b[^.;]*/gi, " ")
+    .replace(/\b(?:use|using)\s+(?:the\s+)?(?:exact\s+)?(?:title|label|name)\b[^.;]*/gi, " ")
+    .replace(/\b(?:title|label|name)\s*(?:label\s*)?[:=]\s*(?:["“][^"”]*["”]|'[^']*')/gi, " ")
+    .replace(/\b(?:title|label|name)\s*(?:label\s*)?[:=][^.;]*/gi, " ")
+    .replace(/\b(?:titled|named|called)\s+(?:["“][^"”]*["”]|'[^']*'|[^,.;:]+)/gi, " ")
+    .replace(/\blabel\s+(?:it|the\s+campaign)\b[^.;]*/gi, " ")
     .replace(/\b(?:the\s+)?(?:title|label|name)\b[^.;]{0,60}?\b(?:must|should|needs? to|has to)?\s*(?:contain|include|have|say|read|be|is)\b[^.;]*/gi, " ")
     .replace(/\b(?:include|put|add)\b[^.;]{0,80}?\b(?:in|to|on)\s+(?:the\s+)?(?:title|label|name)\b/gi, " ")
+    .replace(/^(?:please\s+)?(?:can|could|would)\s+you\s+(?:please\s+)?/i, " ")
+    .replace(/\b(?:create|make|start|set up|setup|build|draft|launch)\s+(?:a\s+|an\s+|my\s+|our\s+|the\s+|new\s+|test\s+|draft\s+)*(?:campaign|fundraiser|fundraising page)\b/gi, " ")
     .replace(/\b(?:goal|target)(?:\s+amount)?\s*(?:of|to|is|:|=)?\s*\$?\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?\b/gi, " ")
     .replace(/\bwith\s+(?:a\s+)?\$?\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?\s*(?:goal|target)\b/gi, " ")
     .replace(/\$\s?[0-9][0-9,]*(?:\.[0-9]{1,2})?/g, " ")
     .replace(/\b(?:do not|don't|never)\s+(?:publish|post|launch|share|make\s+(?:it\s+)?live)\b[^.;]*/gi, " ")
     .replace(/\bkeep\s+(?:it\s+)?(?:as\s+)?(?:a\s+)?(?:private\s+)?draft\b[^.;]*/gi, " ")
     .replace(/\b(?:in|with)\s+(?:double\s+)?quotes\b/gi, " ")
+    .replace(/\bpurpose\s*[:=]\s*/gi, " ")
+    .replace(/\b(?:test\s+)?(?:campaign|fundraiser)\s+draft\b/gi, " ")
     .replace(/["“”]/g, " ")
     .replace(/\s+/g, " ")
     .replace(/\s+([,.;:!?])/g, "$1")
     .replace(/^[\s,;:.-]+|[\s,;:-]+$/g, "")
     .trim();
 }
-const META_ECHO = /\b(?:create|make|start|set up|build)\s+(?:a\s+|an\s+|my\s+|the\s+|new\s+|draft\s+)*(?:campaign|fundraiser)\b|\btitle\s+(?:must|should|needs? to)\s+(?:contain|include|be)\b|\bgoal\s+(?:of|is|:)\s*\$|\bdo not publish\b/i;
+const META_ECHO = /\b(?:create|make|start|set up|build|draft)\s+(?:a\s+|an\s+|my\s+|the\s+|new\s+|test\s+|draft\s+)*(?:campaign|fundraiser)\b|\b(?:required\s+)?title\s+(?:label\s*)?(?:must|should|needs? to|verbatim|:|=)|\buse\s+verbatim\b|\bgoal\s+(?:of|is|:)\s*\$|\bdo not publish\b|\bpurpose\s*[:=]/i;
 export function containsInstructionEcho(value) {
-  return META_ECHO.test(String(value || ""));
+  const text = String(value || "").trim();
+  // Truncated fragments (unclosed parenthesis/quote, dangling clause)
+  // are never saved as content.
+  if (/[(\["“]\s*$/.test(text) || /\b(?:for|to|with|and|the|a|an)\s*[.!?]?$/i.test(text) && text.length < 80)
+    return true;
+  return META_ECHO.test(text);
 }
 // Trim to a length cap without cutting a word in half.
 export function trimToWordBoundary(value, maxLength) {
@@ -147,9 +180,14 @@ export function honorRequiredTitleLabel(title, label, maxLength = 120) {
     .replace(/[\s,;:.-]+$/, "") : "";
   return rest ? `${required} — ${rest}` : required;
 }
+export function isExactTitleDirective(value) {
+  return /\b(?:titled|named|called)\s+["“']/i.test(String(value||"")) ||
+    /\b(?:title|name)\s*[:=]\s*["“']/i.test(String(value||"")) ||
+    /\b(?:use|using)\s+(?:the\s+)?(?:exact\s+)?title\b/i.test(String(value||""));
+}
 export function usablePurpose(value) {
   const text=stripInstructionMeta(String(value||"").trim().replace(/^(?:can|could|would) you\s*/i,"")); 
-  return text.length>=3 && !/^\[redacted[^\]]*\]$/i.test(text) && !/^(?:for\s+)?(?:me|myself|us|it|this|that|something|a|an|the|new|draft|please|for|to|and|goal|called|named|untitled|now)(?:[\s.,!?]+(?:me|myself|us|it|this|that|something|a|an|the|new|draft|please|for|to|and|goal|called|named|untitled|now))*[\s.,!?]*$/i.test(text) ? text : "";
+  return text.length>=3 && !/^\[redacted[^\]]*\]$/i.test(text) && !/^(?:for\s+)?(?:me|myself|us|it|this|that|something|a|an|the|new|draft|please|for|to|and|with|goal|target|purpose|test|called|named|untitled|now)(?:[\s.,!?]+(?:me|myself|us|it|this|that|something|a|an|the|new|draft|please|for|to|and|with|goal|target|purpose|test|called|named|untitled|now))*[\s.,!?]*$/i.test(text) ? text : "";
 }
 export function uniqueOptions(values,count,maxLength) {
   const seen=new Set(),result=[];

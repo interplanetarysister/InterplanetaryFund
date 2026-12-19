@@ -226,7 +226,10 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
   const needle = filter.trim().toLowerCase();
   const communities = groups.communities
     .filter(c => !needle || (c.name + " " + (c.description || "")).toLowerCase().includes(needle)).slice(0, 6);
-  const social = CONNECTION_PLATFORMS.filter(p => p.kind === "social")
+  // Parity with Connections (retest 2026-12-18): the same secure-sign-in
+  // platform list and states — Slack (kind "app") and Discord were
+  // omitted by a social-only filter + 8-item slice.
+  const social = CONNECTION_PLATFORMS.filter(p => p.method === "secure")
     .map(platform => {
       const record = groups.connections.find(row => matchesStoredConnection(row, OAUTH_PLATFORM_IDS[platform.id] || platform.id) && row.status !== "disconnected") || null;
       const status = connectionStatus(platform, {
@@ -238,7 +241,8 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
       return { platform, record, status };
     })
     .filter(({ platform }) => !needle || platform.name.toLowerCase().includes(needle))
-    .sort((a, b) => Number(b.status.state === "connected") - Number(a.status.state === "connected")).slice(0, 8);
+    .sort((a, b) => Number(b.status.state === "connected") - Number(a.status.state === "connected") ||
+      a.platform.name.localeCompare(b.platform.name));
   const current = ANALYSIS_STAGES[stage - 1];
 
   return <main className="mx-auto max-w-3xl space-y-3 px-4 py-4 pb-28 sm:px-6 sm:py-5">

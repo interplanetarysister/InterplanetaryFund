@@ -63,11 +63,31 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
   let uploaded=false;
   try {
     const auth={authorization:"Bearer "+api.jwt, "content-type":"application/json"};
-    const generated=await fetchWithOneRetry(fetcher,ORIGIN+"/api/ai/images/generate",{
+    const generateOnce=style=>fetcher(ORIGIN+"/api/ai/images/generate",{
       method:"POST",headers:auth,signal:AbortSignal.timeout(240000),
-      body:JSON.stringify({title:"Campaign illustration",style:"interstellar",
+      body:JSON.stringify({title:"Campaign illustration",style,
         description:"A non-photorealistic symbolic illustration of "+(SUBJECTS[category]||SUBJECTS.other)+". No real people, names, text, or documentary claims."})});
-    if(!generated.ok) return {status:"blocked",detail:generated.status===429?"Artwork allowance reached; the draft is saved without artwork.":"Artwork generation was unavailable."};
+    let generated;
+    try { generated=await generateOnce("interstellar"); }
+    catch { generated=await generateOnce("futuristic"); }
+    // One bounded retry with a different style for transient provider /
+    // lettering failures (502/503). Quota (429), consent (403) and auth
+    // (401) answers are definitive — never retried, never hidden.
+    if(generated.status===502||generated.status===503) {
+      try { generated=await generateOnce("futuristic"); } catch { /* keep first answer */ }
+    }
+    if(!generated.ok) {
+      const failure=await generated.json().catch(()=>null);
+      const reason=typeof failure?.error==="string"&&failure.error
+        ? failure.error.replace(/\s+/g," ").slice(0,220) : "";
+      const code=typeof failure?.code==="string"&&failure.code ? " ("+failure.code+")" : "";
+      return {status:generated.status===403?"needs_input":"blocked",
+        detail:(generated.status===429
+          ? "Artwork allowance reached; the draft is saved without artwork. "
+          : "Artwork generation was unavailable (HTTP "+generated.status+code+"). ")
+          +(reason?reason+" ":"")
+          +"Retry from Media Studio or the campaign cover field; the draft itself is saved."};
+    }
     const art=await generated.json();
     const encoded=typeof art?.image_base64==="string"
       ? art.image_base64.replace(/\s+/g,"") : "";

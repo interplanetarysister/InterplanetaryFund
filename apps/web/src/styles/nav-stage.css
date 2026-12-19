@@ -243,3 +243,21 @@
   padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
   scroll-padding-bottom: 1.5rem;
 }
+
+/* Repair round 2 (2026-12-18 retest): long sidebar labels such as
+   "Grants & Opportunities" clipped at the pill edge under
+   whitespace-nowrap. Labels wrap inside the pill; the chevron stays. */
+.ifund-sidebar .ifund-nav-label { min-width: 0; overflow-wrap: anywhere; }
+.ifund-sidebar a.ifund-nav-link, .ifund-sidebar button.ifund-nav-section-toggle {
+  white-space: normal; max-width: 100%;
+}
+/* Floating pills overlap content edges on phones: reserve side + bottom
+   space on scroll containers at small widths (authenticated mobile
+   unverified — reserve is defensive, content stays reachable). */
+@media (max-width: 640px) {
+  .ifund-shell [data-page-scroll],
+  .ifund-global-companion-main .ifund-public {
+    padding-bottom: calc(13.5rem + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(13.5rem + env(safe-area-inset-bottom));
+  }
+}

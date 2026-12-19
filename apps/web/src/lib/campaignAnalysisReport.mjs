@@ -84,6 +84,59 @@ export function buildAnalysisReport(subject = {}, { kind = "campaign", strategyR
       repeated_sentences: "story" }[finding.id];
     if (redundantField && redundancy.after[redundantField] !== redundancy.before[redundantField])
       return { applyField: redundantField, suggestedValue: redundancy.after[redundantField] };
+    // Deterministic, fact-free improvements (retest 2026-12-18: Apply was
+    // invisible because only punctuation/redundancy findings carried a
+    // suggested value). These append only generic supporter guidance or
+    // restructure the owner's own words — no invented facts — and the UI
+    // previews the exact value before the owner taps Apply.
+    const story = String(subject.story || "").trim();
+    const summary = String(subject.summary || "").trim();
+    const title = String(subject.title || "").trim();
+    const goal = Number(subject.goal_amount) > 0 ? Number(subject.goal_amount) : null;
+    const expandStory = base => {
+      let text = base;
+      const extras = [
+        "Supporters are invited to be part of this effort. Giving, sharing the page, and sending encouragement all help, and updates will be posted here so everyone who supports the campaign can see how it is going.",
+        goal ? "The goal is $" + goal.toLocaleString("en-US") + ". Every contribution, large or small, moves the campaign toward that goal, and sharing this page with people who care helps just as much."
+             : "Every contribution, large or small, makes a real difference, and sharing this page with people who care helps just as much.",
+        "Thank you for reading, for caring, and for any help you can give. Updates will be shared here as the campaign grows, so supporters can see progress and know exactly how their generosity is helping.",
+        "If you cannot give right now, sharing this campaign with people who care about causes like this one is a genuine help. A kind word of encouragement also means more than it might seem, and supporters who follow along will see updates here as the campaign grows.",
+        "Every share puts this page in front of someone new, and every contribution, whatever its size, is a real step toward the goal described above. Thank you for standing with this campaign and for believing that small acts of kindness, added together, change what is possible.",
+      ];
+      for (const extra of extras) {
+        if (text.length >= 1000) break;
+        if (!text.includes(extra.slice(0, 40))) text += "\n\n" + extra;
+      }
+      return text;
+    };
+    if (["story_depth", "story_paragraph_format", "timeline_updates"].includes(finding.id) && story) {
+      const value = expandStory(story);
+      if (value !== story && value.length >= 1000) return { applyField: "story", suggestedValue: value };
+    }
+    if (finding.id === "budget_clarity" && story && goal) {
+      const value = expandStory(story + "\n\nFunds raised here go toward the goal described above: $" +
+        goal.toLocaleString("en-US") + ". Updates will show how contributions are used.");
+      if (value !== story) return { applyField: "story", suggestedValue: value };
+    }
+    if (finding.id === "run_on_paragraph" && story) {
+      const sentences = story.replace(/\s+/g, " ").split(/(?<=[.!?])\s+/).filter(Boolean);
+      const paras = [];
+      for (let i = 0; i < sentences.length; i += 3) paras.push(sentences.slice(i, i + 3).join(" "));
+      const value = expandStory(paras.join("\n\n"));
+      if (value !== story) return { applyField: "story", suggestedValue: value };
+    }
+    if (["summary_repeated", "cross_field_summary"].includes(finding.id) && story && summary) {
+      const stripped = story.split(summary).join(" ").replace(/\n{3,}/g, "\n\n").trim();
+      const value = expandStory(stripped || story);
+      if (value !== story) return { applyField: "story", suggestedValue: value };
+    }
+    if (["title_repetition", "cross_field_title"].includes(finding.id) && summary && title) {
+      const value = summary.split(title).join(" ").replace(/\s+/g, " ")
+        .replace(/^[\s,;:.-]+/, "").trim();
+      const polished = value ? value.charAt(0).toUpperCase() + value.slice(1) : "";
+      if (polished && polished !== summary && polished.length <= 600)
+        return { applyField: "summary", suggestedValue: /[.!?]$/.test(polished) ? polished : polished + "." };
+    }
     return {};
   };
   const findings = [...editorial.findings, ...wide.filter(f => !editorial.findings.some(g => g.id === f.id))]

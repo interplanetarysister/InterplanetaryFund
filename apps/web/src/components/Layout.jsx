@@ -172,7 +172,7 @@ export default function Layout() {
       <Link key={to} to={to} aria-label={accessible} title={accessible}
         aria-current={active ? "page" : undefined}
         onClick={() => setOpen(false)}
-        className="ifund-nav-link flex min-h-11 items-center gap-2.5 px-3 py-2.5 text-sm font-semibold whitespace-nowrap">
+        className="ifund-nav-link flex min-h-11 min-w-0 items-center gap-2.5 px-3 py-2.5 text-sm font-semibold">
         <span className="ifund-nav-icon"><Icon className="w-5 h-5 shrink-0" strokeWidth={1.85} aria-hidden="true" /></span>
         <span className="ifund-nav-label flex min-w-0 flex-col leading-tight"><span>{label}</span>{sub && <span className="ifund-nav-sub">{sub}</span>}</span>
         <ChevronRight className="ifund-nav-chevron h-4 w-4" aria-hidden="true" />
@@ -191,7 +191,7 @@ export default function Layout() {
         {!railMode && (
           <button type="button" aria-expanded={expanded} aria-controls={`ifund-nav-${sectionKey}`}
             onClick={() => toggleSection(sectionKey)}
-            className="ifund-nav-section-toggle flex min-h-11 items-center gap-2.5 px-3 py-2.5 text-sm font-bold whitespace-nowrap">
+            className="ifund-nav-section-toggle flex min-h-11 min-w-0 items-center gap-2.5 px-3 py-2.5 text-sm font-bold">
             <span className="ifund-nav-label flex min-w-0 flex-col leading-tight"><span>{label}</span>{sub && <span className="ifund-nav-sub">{sub}</span>}</span>
             <ChevronDown className="ifund-nav-section-chevron ifund-nav-chevron h-4 w-4" aria-hidden="true" />
           </button>
