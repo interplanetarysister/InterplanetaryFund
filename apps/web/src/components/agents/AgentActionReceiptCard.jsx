@@ -17,7 +17,7 @@ export default function AgentActionReceiptCard({ action, mcp }) {
       campaign_story_draft:"Story outline prepared",campaign_recommendations:"Recommendations prepared",
       campaign_implementation_plan:"Plan prepared",campaign_funding_search_queries:"Search suggestions prepared",
       campaign_promo_draft:"Promotion preview prepared",manageAgentContentDraft:"Content saved for review",
-      getVerifiedIFundIntegrationContext:"Publishing records read"
+      getVerifiedIFundIntegrationContext:"Publishing records read",listConnections:"Saved connections reviewed",requestManagedConnectionAction:"Connection help request saved"
     };
     const success=mcp.status==="receipt_verified"||mcp.status==="read_verified";
     const specialist=success?campaignActionSpecialistLabel(mcp.tool,mcp.specialist):null;
@@ -30,6 +30,7 @@ export default function AgentActionReceiptCard({ action, mcp }) {
         {mcp.funding_id && <p className="mt-1 text-sm">USD {(mcp.amount_cents/100).toFixed(2)} · owner-reported, not a processed payment</p>}
         {mcp.grant_id && <p className="mt-1 text-sm">{mcp.grant_status} · revision {mcp.revision} · owner-reported</p>}
         {mcp.tool==="campaign_outreach_opt_in" && success && <p className="mt-1 text-sm">Preference only; no external activity authorized.</p>}
+        {(mcp.tool==="listConnections"||mcp.tool==="requestManagedConnectionAction") && <Link className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm font-semibold" to="/connections">Review Connections</Link>}
         {mcp.campaign_id && <Link className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm font-semibold" to={"/workspace/campaign/"+mcp.campaign_id}>Open campaign workspace</Link>}
         {typeof action?.receipt_path==="string" && /^\/agents\?saved=[A-Za-z0-9-]+#saved-work$/.test(action.receipt_path) && <Link className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm font-semibold" to={action.receipt_path}>Open private saved work</Link>}
       </div>

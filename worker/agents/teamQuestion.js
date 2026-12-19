@@ -1,3 +1,4 @@
+import { isNexusConnectionIntent, runNexusConnectionAction } from "../services/nexus-connection-tools.mjs";
 // Server-authorized question entrypoint for IFund's user-facing agent team.
 // Owner directive 2026-12-13: agents IMPLEMENT work on the member's own
 // campaigns, content and profile when asked (see agentActions.js), instead
@@ -56,7 +57,7 @@ export function validateTeamQuestion(raw) {
     fail(400, "Enter a message of 1–2,000 characters and choose a valid team member.");
   const question = raw.question.trim();
   const recommendation = recommendAgent(question);
-  const privateIntent=isNexusCampaignPrivateIntent(question);
+  const privateIntent=isNexusCampaignPrivateIntent(question)||isNexusConnectionIntent(question);
   if(privateIntent&&raw.agent&&raw.agent!=="auto"&&raw.agent!=="nexus")fail(400,"Use NEXUS for private campaign commands.");
   const selected = privateIntent?"nexus":raw.agent && raw.agent !== "auto" ? raw.agent : recommendation.target;
   // Optional subject context (context-isolation repair): when the client is
@@ -197,7 +198,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
   if (principal?.exec) {
     try {
       const input=validateTeamQuestion(await readJsonBody(request,8000));
-      if(isNexusCampaignPrivateIntent(input.question))fail(403,"Private campaign actions require a verified member session.");
+      if(isNexusCampaignPrivateIntent(input.question)||isNexusConnectionIntent(input.question))fail(403,"Private campaign actions require a verified member session.");
       const messages=isFrontDeskAgent(input.selected)
         ? reachMessages({question:input.question})
         : teamQuestionMessages({question:input.question,selected:input.selected,recommendation:input.recommendation});
@@ -227,12 +228,12 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
       "Enable private AI assistance in My Account before asking the team.");
     const raw=await readJsonBody(request,8000);
     const input=validateTeamQuestion(raw);
-    const privateIntent=isNexusCampaignPrivateIntent(input.question);
+    const privateIntent=isNexusCampaignPrivateIntent(input.question)||isNexusConnectionIntent(input.question);
     // Chief-of-staff dispatch: only NEXUS prepares specialist work, and only
     // for an explicit single-domain action request from the member.
     // Advice-only asks (including builder/growth advice) never create
     // a dispatch or a saved draft: they get a direct answer only.
-    const adviceOnly=isAdviceQuestion(input.question);
+    const adviceOnly=isAdviceQuestion(input.question)||detectAnalysisRequest(input.question);
     const dispatch=!privateIntent && input.selected==="nexus" && !adviceOnly
       ? buildDispatch({question:input.question,requestId:input.requestId})
       : null;
@@ -257,7 +258,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     // verified server-side from the authoritative subscription RPC with
     // the member's own JWT, and fails closed when it cannot be verified.
     let goalKnowledge=null;
-    if (!privateIntent && detectRefineKnowledgeIntent(input.question)) {
+    if (!privateIntent && !detectAnalysisRequest(input.question) && detectRefineKnowledgeIntent(input.question)) {
       let subscription=null;
       try { subscription=await api.rpc("ifund_story_subscription",{}); } catch { subscription=null; }
       const access=classifyMemberAccess(subscription);
@@ -340,7 +341,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
         inference_completed:true});
     }
     if(privateIntent){
-      const outcome=await runNexusCampaignPrivateAction({api,env,input});
+      const outcome=isNexusConnectionIntent(input.question)?await runNexusConnectionAction({api,env,input}):await runNexusCampaignPrivateAction({api,env,input});
       if(!outcome)fail(400,"Private campaign request could not be verified.");
       // These deterministic calls do not consume inference. Do not complete
       // the question reservation when no receipt was verified: a later retry
@@ -428,7 +429,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     // request about the member's own campaigns/content/profile executes
     // here with the member's verified JWT (RLS authoritative) and returns
     // a receipt, instead of advisory text telling the member to do it.
-    const detectedAction=detectAgentAction(input.question);
+    const detectedAction=detectAnalysisRequest(input.question)?null:detectAgentAction(input.question);
     // The request-scoped MCP bridge runs only in member chat, after auth,
     // quota reservation and owner-context checks. It never receives an
     // executive principal or a model-selected action.
@@ -524,7 +525,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     if (dispatch) await recordDispatch(dispatch);
     // Each specialist entry below is an actual bounded model invocation, not
     // a visual simulation or a permission to use an external account/tool.
-    const consulted=planAgentConsultations(input);
+    const consulted=detectAnalysisRequest(input.question)?[]:planAgentConsultations(input);
     const consultations=[];
     for(const specialist of consulted){
       const approvedSkills=await getApprovedSkills(specialist);
@@ -587,7 +588,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
       try {
         analysis=await runGroundedAnalysis({api,question:input.question,
           campaignId:input.campaignId,fetcher});
-      } catch { analysis=null; }
+      } catch { analysis={tool:"ifund_grounded_analysis",state:"data_unavailable",facts:{campaign_count:null,campaigns:[]},sources:[],citations:[],grounding:{member_records:"unavailable",research:"unavailable",private_data_sent_to_sources:false},actions_performed:false}; }
       if (analysis) messages.push({role:"user",
         content:JSON.stringify(groundedAnalysisInstruction(analysis))});
     }

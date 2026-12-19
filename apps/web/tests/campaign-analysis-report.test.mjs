@@ -140,3 +140,12 @@ test("stage colors meet contrast in both themes (computed)", () => {
   assert.match(fieldCss, /\.analysis-field \{[^}]*border: 2px solid hsl\(var\(--input\)\)/);
   assert.match(fieldCss, /\.analysis-field::placeholder \{ color: hsl\(var\(--muted-foreground\)\)/);
 });
+
+test("overview gives actionable prioritized evidence and ignores mismatched strategy rows", () => {
+  const r=buildAnalysisReport(fixture,{strategyRow:{campaign_id:"another-campaign",has_story:true}});
+  assert.equal(r.overview.completenessPct,Math.round(r.ratings.total*100/r.ratings.max));
+  assert.equal(r.overview.priority.field,r.ratings.tips[0].field);
+  assert.match(r.overview.fundingEvidence,/not verified/);
+  assert.equal(r.fixFirst.checks,null);
+  assert.equal(r.fixFirst.checksUnavailable,true);
+});

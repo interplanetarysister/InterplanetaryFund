@@ -29,7 +29,7 @@ export function nexusMcpReadIntent(question) {
   return readCommands.get(question.trim().toLowerCase().replace(/[?.!]$/,"")) || null;
 }
 function currentEvidence(env, kind, now) {
-  const requiredRevision=kind==="campaign_private"?privateRevision:revision;
+  const requiredRevision=kind==="campaign_private"?privateRevision:kind==="campaign_analysis"?"nexus-campaign-analysis-v2":revision;
   if (env?.IFUND_NEXUS_MCP_ENABLED !== "enabled") return null;
   let evidence;
   try { evidence = JSON.parse(env.IFUND_NEXUS_MCP_EVIDENCE || "{}")[kind]; } catch { return null; }
@@ -63,7 +63,8 @@ export async function runNexusMcpAction({api, env, input, action, execute, clock
   if (!read && !write) return null;
   if (write && ["write_story","save_message_draft"].includes(action.kind) && !validId(input.campaignId)) return null;
   const receiptRead = read === receiptReadName;
-  const evidence = currentEvidence(env, write ? "content_writes" : receiptRead ? "publish_receipts" : "campaign_reads", clock());
+  const evidence = currentEvidence(env, write ? "content_writes" : receiptRead ? "publish_receipts" : read==="campaign_recommendations"?"campaign_analysis":"campaign_reads", clock());
+  if (!evidence && read==="campaign_recommendations") return {answer:"The verified Nexus campaign analysis is not available yet. Open your campaign analysis report for the local editorial and funding-pathway checks.",actions_performed:false,mcp:{tool:read,status:"not_authorized"}};
   if (!evidence) return null;
   const name = write ? writeName : read;
   if (read && !receiptRead && !validId(input.campaignId))
@@ -117,7 +118,7 @@ export async function runNexusMcpAction({api, env, input, action, execute, clock
   }] : campaignManagerReadBindings({apiForScope:async authorized=>{
     if (authorized.owner_id !== owner) throw Error("Invalid scope.");
     return api;
-  },evidence});
+  },evidence}).filter(binding=>binding.name===read);
   try {
     const audit = agentOperationsD1(env);
     if (write && !audit)

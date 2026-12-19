@@ -1,3 +1,4 @@
+import { summarizeCampaignAnalysis } from "../../apps/web/src/lib/campaignAnalysisReport.mjs";
 // Native, transport-neutral IFund MCP contracts. No local JSON database,
 // provider calls, or financial writes. Only a trusted registry host may bind
 // these functions to the currently authenticated member API.
@@ -6,7 +7,7 @@ const role = "chief_of_staff";
 const reads = Object.freeze({
   campaign_status: "Read the selected campaign's saved status and goal; funding totals are unavailable until a verified ledger read is bound.",
   campaign_story_draft: "Prepare an unsaved story outline from the selected campaign. No AI generation or publishing.",
-  campaign_recommendations: "Prepare an unsaved practical checklist for the selected campaign.",
+  campaign_recommendations: "Analyze the selected campaign using the same editorial completeness and funding pathway checks as the member report.",
   campaign_implementation_plan: "Prepare an unsaved project plan for the selected campaign; no task is dispatched.",
   campaign_funding_search_queries: "Suggest queries for funding research; no search is performed.",
   campaign_promo_draft: "Prepare unsaved promotion copy for review; no message is sent or posted."
@@ -65,10 +66,10 @@ export function validateCampaignManagerRead(name, input) {
   return normalized;
 }
 const cols = "id,owner_id,title,summary,category,goal_amount,status,updated_at";
-export async function readCampaignManagerRecord(api, owner, id) {
+export async function readCampaignManagerRecord(api, owner, id, includeAnalysis = false) {
   id = campaignId(id);
   if (!UUID.test(owner || "") || api?.user?.id !== owner || typeof api.rest !== "function") throw Error("Member authorization required.");
-  const rows = await api.rest("GET", "/rest/v1/ifund_campaigns?select="+cols+"&id=eq."+id+"&owner_id=eq."+owner+"&limit=2");
+  const rows = await api.rest("GET", "/rest/v1/ifund_campaigns?select="+cols+(includeAnalysis?",story,cover_image_url":"")+"&id=eq."+id+"&owner_id=eq."+owner+"&limit=2");
   const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
   if (!row || row.id !== id || row.owner_id !== owner || typeof row.title !== "string" ||
       (row.summary !== null && typeof row.summary !== "string") || !["draft","active","paused"].includes(row.status)) throw Error("Campaign unavailable.");
@@ -76,15 +77,17 @@ export async function readCampaignManagerRecord(api, owner, id) {
   const amount = row.goal_amount;
   let goalCents = null;
   if (amount !== null && amount !== undefined && amount !== 0 && !/^0(?:\.0{1,2})?$/.test(String(amount))) goalCents = positiveUsdCents(amount);
+  if (includeAnalysis && ![row.story,row.cover_image_url].every(v=>v===null||typeof v==="string")) throw Error("Analysis fields unavailable.");
   return {campaign_id:id,title:row.title,summary:row.summary ?? "",category:typeof row.category === "string" ? row.category : "",status:row.status,
     goal_cents:goalCents,currency:"USD",updated_at:row.updated_at,
-    funding:{status:"unavailable",verified_cents:null}};
+    funding:{status:"unavailable",verified_cents:null},
+    ...(includeAnalysis?{story:row.story??"",cover_image_url:row.cover_image_url??""}:{})};
 }
 function template(name, c, input) {
   const goal = c.goal_cents === null ? "Set a funding goal." : "Goal: USD "+(c.goal_cents/100).toFixed(2)+".";
   switch(name) {
     case "campaign_story_draft": return c.title+"\n"+c.summary+"\n"+goal+" Add a consented example, budget and measurable benefit.";
-    case "campaign_recommendations": return goal+" Break the budget into milestones, define outcomes, and review accessibility and permissions.";
+    case "campaign_recommendations": return summarizeCampaignAnalysis({...c,goal_amount:c.goal_cents===null?null:c.goal_cents/100});
     case "campaign_implementation_plan": return c.title+"\nConfirm scope, budget, owners, dates, safeguards, evidence and close-out reporting.";
     case "campaign_funding_search_queries": return [input.region+" grants "+(input.topic||c.category||"community projects"),"foundation funding "+(input.topic||c.category||"community projects"),"official eligibility and application deadlines"].map(s=>s.trim());
     case "campaign_promo_draft": return "Support "+c.title+": "+c.summary+" "+goal+" Review before sharing through approved channels.";
@@ -106,7 +109,7 @@ export function campaignManagerReadBindings({ apiForScope, evidence }) {
     validateInput:input=>validateCampaignManagerRead(name,input),
     async invoke({input,scope}) {
       const api=await apiForScope(scope);
-      const c=await readCampaignManagerRecord(api,scope.owner_id,input.campaign_id);
+      const c=await readCampaignManagerRecord(api,scope.owner_id,input.campaign_id,name==="campaign_recommendations");
       if(name==="campaign_status") return c;
       return {campaign_id:c.campaign_id,kind:"template",saved:false,external_action:false,
         result:template(name,c,input)};
@@ -197,7 +200,7 @@ export function campaignManagerPrivateBindings({apiForScope,evidence}){
     const api=await apiForScope(scope);
     if(api?.user?.id!==scope.owner_id||!UUID.test(scope.owner_id||""))throw Error("Member authorization required.");
     if(read){
-     await readCampaignManagerRecord(api,scope.owner_id,input.campaign_id);
+     await readCampaignManagerRecord(api,scope.owner_id,input.campaign_id,name==="campaign_recommendations");
      const rows=await api.rest("GET","/rest/v1/ifund_campaign_grant_tracker?select=id,owner_id,campaign_id,name,funder,deadline,notes,status,provenance,revision&owner_id=eq."+scope.owner_id+"&campaign_id=eq."+input.campaign_id+"&order=updated_at.desc,id&limit=100");
      if(!Array.isArray(rows)||rows.length>100||rows.some(r=>r.owner_id!==scope.owner_id||r.campaign_id!==input.campaign_id||!UUID.test(r.id||"")||r.provenance!=="owner_reported"||typeof r.name!=="string"||!r.name.trim()||r.name.length>100||typeof r.funder!=="string"||!r.funder.trim()||r.funder.length>100||!["Researching","Preparing","Submitted","Awarded","Declined","Withdrawn"].includes(r.status)||!Number.isSafeInteger(r.revision)||r.revision<1))throw Error("Grant read unavailable.");
      return {campaign_id:input.campaign_id,grants:rows.map(({id,name,funder,deadline,notes,status,provenance,revision})=>({id,name,funder,deadline,notes,status,provenance,revision}))};

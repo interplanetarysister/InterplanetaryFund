@@ -32,3 +32,11 @@ test("storage unavailable and corrupt records fail closed rather than minting a 
  assert.throws(()=>readPendingCampaignRequest(s,owner),/unreadable/);
  assert.throws(()=>reservePendingCampaignRequest(s,owner,draft,hash,()=>id),/unreadable/);
 });
+
+test("connection request reference retains same id across reload without storing command",async()=>{
+ const s=storage(),prepared={tool:"requestManagedConnectionAction",campaignId:null,command:"request connection help connect facebook"};
+ const hash=await campaignRequestFingerprint(prepared);
+ assert.equal(reservePendingCampaignRequest(s,owner,prepared,hash,()=>id).id,id);
+ assert.equal(reservePendingCampaignRequest(s,owner,prepared,hash,()=>other).id,id);
+ assert.doesNotMatch([...s.entries.values()].join(""),/facebook|request connection help/);
+});

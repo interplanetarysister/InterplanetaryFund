@@ -174,3 +174,16 @@ test("content actions cannot run or fall through without the verified dedicated 
   const read = await runNexusMcpAction({...f,action:null,env:{...f.env,IFUND_AGENT_OPERATIONS_D1_ENABLED:"disabled"}});
   assert.equal(read.mcp.status,"read_verified");
 });
+
+test("analysis uses current scoped campaign fields and separate evidence, not a generic fallback", async()=>{
+ const f=fixture();const input={...f.input,question:"Preview campaign recommendations"};
+ assert.equal((await runNexusMcpAction({...f,action:null,input})).mcp.status,"not_authorized");
+ const version="nexus-campaign-analysis-v2";
+ f.env.IFUND_NEXUS_MCP_EVIDENCE=JSON.stringify({campaign_analysis:{...evidence,tested_revision:version,implementation_revision:version}});
+ let count=0;
+ f.api.rest=async(method,path)=>{count++;assert.equal(method,"GET");assert.match(path,/story,cover_image_url/);assert.match(path,new RegExp("owner_id=eq."+owner));return [{id:campaign,owner_id:owner,title:"Campaign",summary:"A member's summary",category:"community",goal_amount:100,status:"draft",story:"The secret unquoted story includes a budget and progress update.",cover_image_url:null}];};
+ const result=await runNexusMcpAction({...f,action:null,input});
+ assert.equal(result.mcp.status,"read_verified");assert.equal(result.actions_performed,false);assert.equal(count,1);
+ assert.match(result.answer,/Editorial completeness:/);assert.match(result.answer,/not statistically|not a statistically/);assert.match(result.answer,/Eligibility and funding are not verified/);
+ assert.doesNotMatch(result.answer,/secret unquoted/);
+});

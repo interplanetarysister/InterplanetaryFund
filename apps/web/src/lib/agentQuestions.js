@@ -1,3 +1,4 @@
+import { campaignRequestFingerprint, reservePendingCampaignRequest, clearPendingCampaignRequest } from "./nexusPendingCampaignRequest.mjs";
 // One user-initiated request to the IFund specialist gateway. Agents
 // implement work on the member's own campaigns/content and return receipts.
 // Authenticated state is independently checked before AND after the request.
@@ -7,14 +8,14 @@ import { memberIdentity } from "./guestAccess.js";
 export const TEAM_QUESTION_LIMIT=2000;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const privateTools=new Set(["campaign_create","campaign_add_grant","campaign_update_grant","campaign_record_funding"]);
-const mcpTools=new Set([...privateTools,"campaign_list_grants","campaign_status","campaign_story_draft","campaign_recommendations","campaign_implementation_plan","campaign_funding_search_queries","campaign_promo_draft","manageAgentContentDraft","getVerifiedIFundIntegrationContext"]);
+const mcpTools=new Set([...privateTools,"campaign_list_grants","campaign_status","campaign_story_draft","campaign_recommendations","campaign_implementation_plan","campaign_funding_search_queries","campaign_promo_draft","manageAgentContentDraft","getVerifiedIFundIntegrationContext","listConnections","requestManagedConnectionAction"]);
 function projectMcp(result, requestId, campaignId) {
   const m=result.mcp, a=result.action;
   if(result.agent!=="nexus" || !mcpTools.has(m?.tool) ||
     !["receipt_verified","read_verified","not_authorized","not_confirmed"].includes(m.status)) return null;
   if(m.status==="receipt_verified" && result.actions_performed!==true ||
     m.status!=="receipt_verified" && result.actions_performed!==false) return null;
-  const writeTool=privateTools.has(m.tool)||m.tool==="manageAgentContentDraft";
+  const writeTool=privateTools.has(m.tool)||m.tool==="manageAgentContentDraft"||m.tool==="requestManagedConnectionAction";
   const specialist=campaignActionSpecialistLabel(m.tool,m.specialist)?m.specialist:null;
   if(m.specialist!==undefined&&!specialist)return null;
   if((m.status==="receipt_verified"&&!writeTool)||(m.status==="read_verified"&&writeTool)) return null;
@@ -27,6 +28,12 @@ function projectMcp(result, requestId, campaignId) {
       if(a.published!==false||(!UUID.test(a.saved_record_id||"")&&!(a.platform==="facebook"&&UUID.test(a.review_id||"")))) return null;
     } else if(!["save_document_draft","save_budget_draft","save_media_brief","save_application_draft","create_owner_task"].includes(a?.kind)||
       a.published!==false||!UUID.test(a.saved_record_id||"")) return null;
+  }
+  if(m.status==="receipt_verified" && m.tool==="requestManagedConnectionAction") {
+    if(!specialist||a?.kind!=="connection_help_request"||a.request_id!==requestId||
+      !UUID.test(a.connection_request_id||"")||a.campaign_id!==campaignId||a.provider_executed!==false||
+      !["connect","create_account","repair","reauthorize"].includes(a.operation)||typeof a.provider!=="string"||!/^[a-z0-9_]+$/.test(a.provider))return null;
+    return {tool:m.tool,status:m.status,specialist,connection_request_id:a.connection_request_id};
   }
   if(m.status==="receipt_verified" && privateTools.has(m.tool)) {
     if(a?.kind!==m.tool || a.operation!==m.tool || a.request_id!==requestId || !UUID.test(a.campaign_id||"") ||
@@ -47,7 +54,7 @@ function projectMcp(result, requestId, campaignId) {
   }
   return {tool:m.tool,status:m.status,...(specialist?{specialist}:{})};
 }
-export async function askIFundAgent(client,{question,agent="auto",ownerId,campaignId=null,goalTitle=null,fetcher=fetch,signal,requestId=crypto.randomUUID()}){
+export async function askIFundAgent(client,{question,agent="auto",ownerId,campaignId=null,goalTitle=null,fetcher=fetch,signal,requestId=crypto.randomUUID(),recoveryStorage}){
   if(typeof question!=="string" || question.trim().length<1 ||
      question.length>TEAM_QUESTION_LIMIT)
     throw Error("Enter a message of 1–2,000 characters.");
@@ -60,6 +67,19 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
      !session.data.session.access_token)
     throw Error("Your session could not be confirmed.");
   if(!UUID.test(requestId||""))throw Error("Invalid request reference.");
+  // Connection requests are mutations even when typed into generic chat.
+  // Recover the same native idempotency reference across a lost response and
+  // reload, without storing the raw command or connection credentials.
+  const connectionWrite=/^request connection help(?:\s|$)/i.test(question.trim());
+  if(connectionWrite){
+    const backing=recoveryStorage||globalThis.sessionStorage;
+    if(!backing)throw Error("Connection request recovery storage is unavailable.");
+    // Keep this family separate from the campaign action panel's pending slot.
+    recoveryStorage={getItem:key=>backing.getItem("connection:"+key),setItem:(key,value)=>backing.setItem("connection:"+key,value),removeItem:key=>backing.removeItem("connection:"+key)};
+    const prepared={tool:"requestManagedConnectionAction",command:question.trim(),campaignId};
+    const fingerprint=await campaignRequestFingerprint(prepared);
+    requestId=reservePendingCampaignRequest(recoveryStorage,ownerId,prepared,fingerprint,()=>requestId).id;
+  }
   const response=await fetcher("/api/agents/team/question",{
     method:"POST",
     headers:{"Content-Type":"application/json",
@@ -156,6 +176,8 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
   const a=result.action;
   const mcp=projectMcp(result,requestId,campaignId);
   const trustedSuccess=result.actions_performed===true&&(!result.mcp||mcp?.status==="receipt_verified");
+  if(connectionWrite&&mcp?.tool==="requestManagedConnectionAction"&&mcp.status==="receipt_verified"&&trustedSuccess)
+    clearPendingCampaignRequest(recoveryStorage,ownerId,requestId);
   // Campaign receipt link: accept only the canonical owner-workspace or
   // public campaign path for the receipt's own campaign id, so a receipt
   // can never point the member at an arbitrary URL.

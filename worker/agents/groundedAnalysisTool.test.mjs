@@ -84,3 +84,20 @@ test("invented citation URLs are stripped, tool citations survive", async () => 
   assert.equal(receipt.sources[0].url, allowed);
   assert.equal("excerpt" in receipt.sources[0], false);
 });
+
+test("grounded analysis provides real completeness and priority guidance without raw content or invented funds", async()=>{
+ const id="22222222-2222-4222-8222-222222222222";
+ const row={id,owner_id:OWNER,title:"Medical need",summary:"Private summary text",story:"The private story needs assistance and a budget.",goal_amount:null,category:"medical",cover_image_url:null,status:"draft"};
+ const result=await runGroundedAnalysis({api:apiWith([row]),question:"Analyze my campaign",campaignId:id,fetcher:sourceFetcher});
+ assert.equal(result.state,"ready");
+ const fact=result.facts.campaigns[0];
+ assert.equal(fact.goal_amount_usd,null);assert.ok(fact.editorial_review.completeness_points<fact.editorial_review.possible_points);
+ assert.ok(fact.editorial_review.priority_fixes.length>0);
+ assert.match(fact.editorial_review.disclaimer,/not a statistically validated chance/);
+ assert.equal(result.facts.funding_verified,false);
+ assert.doesNotMatch(JSON.stringify(result.facts),/Private summary text|private story/);
+ for(const rows of [[{...row,id:OWNER}],[{...row,owner_id:id}],[row,row]]){
+  const bad=await runGroundedAnalysis({api:apiWith(rows),question:"Analyze my campaign",campaignId:id,fetcher:sourceFetcher});
+  assert.equal(bad.state,"data_unavailable");assert.equal(bad.facts.campaign_count,null);
+ }
+});

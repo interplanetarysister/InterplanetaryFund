@@ -2,9 +2,9 @@
 // campaign text, credentials, or a claim that a server action succeeded.
 import {ACTION_LABELS, UUID} from "./nexusCampaignActions.mjs";
 const PREFIX="ifund:nexus:pending:v1:";
-const writes=new Set(Object.keys(ACTION_LABELS).filter(t=>t!=="campaign_list_grants"));
+const writes=new Set([...Object.keys(ACTION_LABELS).filter(t=>t!=="campaign_list_grants"), "requestManagedConnectionAction"]);
 function key(owner){if(!UUID.test(owner||""))throw Error("Verify your account.");return PREFIX+owner;}
-function valid(p){return p&&UUID.test(p.id||"")&&writes.has(p.tool)&&/^[a-f0-9]{64}$/.test(p.fingerprint||"")&&(p.tool==="campaign_create"?p.campaignId===null:UUID.test(p.campaignId||""));}
+function valid(p){return p&&UUID.test(p.id||"")&&writes.has(p.tool)&&/^[a-f0-9]{64}$/.test(p.fingerprint||"")&&(p.tool==="campaign_create"?p.campaignId===null:p.tool==="requestManagedConnectionAction"?(p.campaignId===null||UUID.test(p.campaignId||"")):UUID.test(p.campaignId||""));}
 export function readPendingCampaignRequest(storage,owner){
  const value=storage.getItem(key(owner));
  if(value===null)return null;

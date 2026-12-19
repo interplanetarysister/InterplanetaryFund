@@ -23,6 +23,10 @@ const CHANNEL_LABEL = { baseline: "Start here", explore: "Worth researching", co
 
 export default function CampaignAnalysis({ kind = "campaign" }) {
   const { id } = useParams();
+  return <CampaignAnalysisSubject key={kind + ":" + id} kind={kind} id={id} />;
+}
+
+function CampaignAnalysisSubject({ kind, id }) {
   const [state, setState] = useState({ phase: "loading", subject: null, strategyRow: null, ownerId: "", error: "" });
   const [stage, setStage] = useState(1);
   const [sharingPlan, setSharingPlan] = useState(false);
@@ -54,7 +58,7 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
       }
       if (!alive.current) return;
       setState({ phase: "ready", subject, strategyRow, ownerId, error: "" });
-      setQuestion("Summarize my analysis report for \"" + (subject.title || "my goal") +
+      setQuestion(kind === "campaign" ? "Analyze my campaign" : "Summarize my analysis report for \"" + (subject.title || "my goal") +
         "\" in at most two short paragraphs: the biggest fix first, then the most realistic funding option to check. Do not claim eligibility or guaranteed funding.");
     } catch (cause) {
       if (alive.current)
@@ -207,6 +211,16 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
       <h1 className="font-display text-xl font-bold leading-tight sm:text-2xl">{report.title}</h1>
     </header>
 
+    <section aria-label="Analysis overview" className="space-y-2 rounded-xl border border-border bg-card p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-semibold">Editorial completeness</h2>
+        <p className="text-2xl font-bold tabular-nums">{report.overview.completenessPct}%</p>
+      </div>
+      {report.overview.priority && <p className="text-sm"><strong>Fix first: {report.overview.priority.label}.</strong> {report.overview.priority.advice}{" "}
+        <Link to={editHref(report.overview.priority.field)} className="inline-flex min-h-11 items-center font-semibold text-primary underline">Open field</Link></p>}
+      <p className="text-xs text-muted-foreground">{report.overview.fundingEvidence} This score is not a chance of success.</p>
+      <button type="button" onClick={() => setStage(4)} className="min-h-11 text-sm font-semibold text-primary underline">View action checklist</button>
+    </section>
     <StageJumpNav compact label="Report stages" stages={ANALYSIS_STAGES} current={stage} onSelect={setStage} />
 
     <StepCard compact n={current.n} name={current.name} hint={current.hint}>
@@ -343,7 +357,7 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
       </>}
 
       {stage === 6 && <>
-        <p className="text-sm text-muted-foreground">Optional. One question counts toward your plan's AI question allowance (Free is capped). The answer is advice only — it submits, joins and publishes nothing.</p>
+        <p className="text-sm text-muted-foreground">Optional. One question counts toward your plan's question allowance (Free is capped). For source-backed advice based on saved fields, ask “Analyze my campaign”. Use the full Nexus workspace for action requests.</p>
         <label className="block text-sm font-semibold" htmlFor="analysis-nexus-question">Your question for NEXUS</label>
         <textarea id="analysis-nexus-question" value={question} onChange={e => setQuestion(e.target.value)}
           maxLength={2000} rows={4} placeholder="Ask about your report"

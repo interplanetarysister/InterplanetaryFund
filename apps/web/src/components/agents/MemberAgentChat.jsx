@@ -242,8 +242,8 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
         </div>
         <FoldedText text={message.text}/>
         {message.kind==="answer"&&message.analysis&&<details className="rounded-lg border border-border p-2 text-xs">
-          <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">Analysis basis · {message.analysis.campaign_count===null?"records unavailable":message.analysis.campaign_count+" of your campaigns"} · {message.analysis.sources.length} source{message.analysis.sources.length===1?"":"s"}</summary>
-          <p className="text-muted-foreground">Grounded in your verified IFund records{message.analysis.sources.length?" and live research from:":"; research was unavailable this time."}</p>
+          <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">Analysis basis · {message.analysis.campaign_count===null?"records unavailable":message.analysis.campaign_count+" campaign record(s) checked"} · {message.analysis.sources.length} source{message.analysis.sources.length===1?"":"s"}</summary>
+          <p className="text-muted-foreground">{message.analysis.state==="data_unavailable"?"Campaign records could not be verified":message.analysis.state==="no_campaigns"?"No matching owner campaign records returned":"Based on owner-scoped campaign records and editorial checks"}{message.analysis.sources.length?"; live research from:":"; research was unavailable this time."}</p>
           {message.analysis.sources.map((source,index)=><p key={source.url}><a className="inline-flex min-h-11 items-center break-all text-cyan-800 underline dark:text-cyan-300" href={source.url} target="_blank" rel="noreferrer">[{index+1}] {source.url}</a></p>)}
         </details>}
         {message.kind==="answer"&&<AgentConsultationTrail consultations={message.consultations}/>}

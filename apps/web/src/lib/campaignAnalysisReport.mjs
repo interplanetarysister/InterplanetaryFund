@@ -71,7 +71,7 @@ export function buildAnalysisReport(subject = {}, { kind = "campaign", strategyR
     .slice(0, 6)
     .map(finding => ({ id: finding.id, title: finding.title, advice: finding.advice, field: findingField(finding) }));
 
-  const checks = strategyRow
+  const checks = strategyRow && strategyRow.campaign_id === subject.id
     ? STRATEGY_CHECKS.map(([key, label, field]) => ({ key, label, field, present: strategyRow[key] === true }))
     : null;
 
@@ -90,11 +90,17 @@ export function buildAnalysisReport(subject = {}, { kind = "campaign", strategyR
   steps.push({ id: "groups", label: "Join an IFund community, or connect an account and approve any external group yourself.", stage: 5 });
 
   return {
+    overview: {
+      completenessPct: ratings.max ? Math.round(ratings.total * 100 / ratings.max) : 0,
+      priority: ratings.tips.length ? { label: ratings.tips[0].label, advice: ratings.tips[0].tip, field: ratings.tips[0].field } : null,
+      fundingEvidence: "Funding and eligibility are not verified by this report.",
+      source: "Saved campaign or mission fields; the sharing-plan checkbox is self-reported.",
+    },
     kind,
     title: goal.title,
     target: goal.target,
     ratings,
-    fixFirst: { findings, checks, checksUnavailable: strategyRow === null && kind === "campaign" },
+    fixFirst: { findings, checks, checksUnavailable: checks === null && kind === "campaign" },
     funding: { channels: goal.channels, suggestedNextStep: goal.suggestedNextStep, disclaimer: goal.disclaimer },
     steps: steps.slice(0, 8).map((step, index) => ({ ...step, n: index + 1 })),
   };
@@ -102,3 +108,16 @@ export function buildAnalysisReport(subject = {}, { kind = "campaign", strategyR
 
 export const analysisHref = (kind, id) =>
   (kind === "mission" ? "/missions/" : "/campaigns/") + encodeURIComponent(id || "") + "/analysis";
+
+// A compact, factual summary for the existing member MCP recommendation tool.
+// No raw story, URL, user identifier, provider claim or model inference.
+export function summarizeCampaignAnalysis(subject) {
+  const report = buildAnalysisReport(subject);
+  const priorities = report.ratings.tips.slice(0, 3).map(row => row.label + ": " + row.tip);
+  const pathways = report.funding.channels.filter(c => c.relevance === "baseline" || c.relevance === "explore").slice(0, 3).map(c => c.title);
+  return [
+    "Editorial completeness: " + report.ratings.total + "/" + report.ratings.max + ". " + report.ratings.disclosure,
+    priorities.length ? "Fix first: " + priorities.join(" ") : "No completeness gaps flagged. Still verify accuracy and permissions.",
+    "Funding pathways to research: " + pathways.join(", ") + ". Eligibility and funding are not verified. Sharing plan is not verified."
+  ].join(" ");
+}

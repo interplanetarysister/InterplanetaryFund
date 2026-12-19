@@ -15,10 +15,11 @@
 //   from the answer, so an invented citation cannot reach the member.
 import { researchPublicPractice, availableResearch } from "./agentResearchTool.mjs";
 import { redactTeamCredentials } from "./teamContext.js";
+import { buildAnalysisReport } from "../../apps/web/src/lib/campaignAnalysisReport.mjs";
 
 export const GROUNDED_ANALYSIS_TOOL = Object.freeze({
   name: "ifund_grounded_analysis",
-  version: "2026-12-17-v1",
+  version: "2026-12-18-v2",
   description:
     "Analyze the member's situation from their own verified IFund " +
     "campaign records plus live excerpts from allowlisted professional " +
@@ -62,12 +63,22 @@ const clean = (value, max) =>
 
 function shapeCampaign(row, ownerId) {
   if (!row || row.owner_id !== ownerId) return null;
-  const goal = Number(row.goal_amount);
+  const goal = row.goal_amount == null || row.goal_amount === "" ? NaN : Number(row.goal_amount);
+  const report = buildAnalysisReport(row);
+  const readiness = report.ratings;
+  // These are derived editorial heuristics, not provider evidence or user claims.
+  const review = {
+    completeness_points: readiness.total, possible_points: readiness.max,
+    priority_fixes: readiness.tips.slice(0,3).map(r=>({label:r.label,advice:r.tip})),
+    pathways_to_check: report.funding.channels.filter(c=>["baseline","explore"].includes(c.relevance)).slice(0,3).map(c=>c.title),
+    disclaimer: readiness.disclosure + " Sharing is not verified. Funding and eligibility are not verified."
+  };
   return {
     title: clean(row.title, 160) || "Untitled campaign",
     category: clean(row.category, 80),
     status: clean(row.status, 40),
-    goal_amount_usd: Number.isFinite(goal) && goal >= 0 ? goal : null,
+    goal_amount_usd: Number.isFinite(goal) && goal > 0 ? goal : null,
+    editorial_review: review,
     has_summary: typeof row.summary === "string" && row.summary.trim().length > 0,
     story_chars: typeof row.story === "string" ? row.story.trim().length : 0,
     created_at: clean(row.created_at, 40),
@@ -81,15 +92,19 @@ export async function runGroundedAnalysis({ api, question, campaignId = null, fe
   if (typeof question !== "string" || !question.trim())
     throw Error("Grounded analysis requires a question.");
 
+  const ownerId=api.user.id;
+  if(campaignId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(campaignId))throw Error("Choose a saved campaign.");
+  if(campaignId)campaignId=campaignId.toLowerCase();
   let campaigns = null;
   try {
     const filter = campaignId ? "&id=eq." + encodeURIComponent(campaignId) : "";
     const rows = await api.rest("GET",
-      "/rest/v1/ifund_campaigns?select=id,owner_id,title,summary,story,category,goal_amount,status,created_at,updated_at" +
-      "&owner_id=eq." + api.user.id + filter +
+      "/rest/v1/ifund_campaigns?select=id,owner_id,title,summary,story,category,goal_amount,status,created_at,updated_at,cover_image_url" +
+      "&owner_id=eq." + ownerId + filter +
       "&order=updated_at.desc&limit=10");
-    if (Array.isArray(rows))
-      campaigns = rows.map((row) => shapeCampaign(row, api.user.id)).filter(Boolean);
+    if (Array.isArray(rows) && rows.length <= 10 && api.user.id===ownerId &&
+        (!campaignId || (rows.length<=1 && rows.every(row=>row?.id===campaignId&&row.owner_id===ownerId))))
+      campaigns = rows.map((row) => shapeCampaign(row, ownerId)).filter(Boolean);
   } catch {
     campaigns = null; // reported as data_unavailable below, never invented
   }
@@ -118,6 +133,8 @@ export async function runGroundedAnalysis({ api, question, campaignId = null, fe
       campaign_count: campaigns === null ? null : campaigns.length,
       campaigns: campaigns || [],
       scoped_to_campaign: Boolean(campaignId),
+      scope: campaignId ? "Selected campaign only" : "Most recently updated campaign records, at most 10",
+      funding_verified: false,
     },
     sources,
     citations: sources.map((source) => source.url),
@@ -152,8 +169,8 @@ export function groundedAnalysisInstruction(result) {
       "cite them inline as [1], [2] matching the citation numbers; " +
       "never invent a source, URL, statistic, deadline, donation total " +
       "or outcome. If no research_sources are present, say research " +
-      "was unavailable this time instead of citing from memory. Give " +
-      "specific next steps, realistic risks, and how to measure " +
+      "was unavailable this time instead of citing from memory. " +
+      "Treat editorial_review as a heuristic, never a success probability. Use its priority fixes and distinguish suggested pathways from actual eligibility or verified fundraising. The campaign count is a bounded sample, not the account total. Give specific next steps, realistic risks, and how to measure " +
       "progress. Maximum 2 paragraphs.",
   };
 }

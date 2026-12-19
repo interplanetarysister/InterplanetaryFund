@@ -23,7 +23,7 @@ function fixture({evidence=true,rowOwner=owner,apiOwner=owner}={}){
   let allowed=true, calls=0;
   const api={user:{id:apiOwner},async rest(method,path){
     calls++;assert.equal(method,"GET");assert(path.includes("owner_id=eq."+owner));assert(path.includes("id=eq."+id));
-    return [{id,owner_id:rowOwner,title:"Synthetic",summary:"Example",category:"other",status:"draft",goal_amount:"12.34",updated_at:"2026-12-17",access_token:"must not appear"}];
+    return [{id,owner_id:rowOwner,title:"Synthetic",summary:"Example",category:"other",status:"draft",goal_amount:"12.34",updated_at:"2026-12-17",story:"A budget and timeline.",cover_image_url:null,access_token:"must not appear"}];
   }};
   const scope=()=>({allowed,owner_id:owner,role:"chief_of_staff",plan_level:1});
   const bindings=campaignManagerReadBindings({apiForScope:async()=>api,evidence:evidence?{available:true,implementation_revision:"fixture",tested_revision:"fixture",cost_status:"verified_free",valid_until:"2099-01-01"}:null});
