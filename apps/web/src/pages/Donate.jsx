@@ -7,6 +7,10 @@ import PlatformSupportDonationDialog from "@/components/payments/PlatformSupport
 import { DONATE_TABS, donateModeFromParams } from "@/lib/donatePage.mjs";
 import { useEnumParam } from "@/hooks/useUrlState";
 import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
+import { PlanetPurchase } from "@/components/planets/PlanetButton";
+import { NatureCredits } from "@/components/campaigns/SectorFilter";
+import { natureImageForCategory } from "@/lib/sectorThemes.mjs";
+import { useNatureImage } from "@/lib/useNatureImage";
 
 // Sprint 7 (2026-11-25): standalone Donate / Checkout page (40-page list,
 // page 31). This page is an ADDITIONAL destination, not a replacement:
@@ -29,6 +33,7 @@ export default function Donate() {
   const [campaignDialogOpen, setCampaignDialogOpen] = useState(false);
   const [supportDialogOpen, setSupportDialogOpen] = useState(false);
   const [paid, setPaid] = useState(null);
+  const natureSrc = useNatureImage(natureImageForCategory(campaign?.category));
 
   const loadCampaign = useCallback(async (campaignId) => {
     setCampaignPhase("loading");
@@ -54,13 +59,14 @@ export default function Donate() {
 
   const content = <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
     <header className="space-y-2">
+      <p className="text-xs font-black uppercase tracking-[.16em] text-primary">Fueling Bay</p>
       <h1 className="flex items-center gap-3 font-display text-3xl font-bold">
-        <HandHeart aria-hidden="true" className="h-7 w-7 text-primary" />Donate / Checkout
+        <HandHeart aria-hidden="true" className="h-7 w-7 text-primary" />Fueling Bay<span className="text-base font-semibold text-muted-foreground">Donate / Checkout</span>
       </h1>
       <p className="text-sm text-muted-foreground">Secure checkout by PayPal. Donations are live; withdrawals for campaign owners will be enabled shortly. You do not need an IFund account, and you can donate as a guest.</p>
     </header>
 
-    <div role="tablist" aria-label="Donate sections" className="ifund-tabbar" onKeyDown={(e) => handleTablistKeyDown(e, setTab)}>
+    <div role="tablist" aria-label="Fueling Bay sections" className="ifund-tabbar" onKeyDown={(e) => handleTablistKeyDown(e, setTab)}>
       {DONATE_TABS.map((item, index) => <button key={item.id} type="button" role="tab"
         id={`donate-tab-${item.id}`} data-tab-id={item.id} tabIndex={tab === item.id ? 0 : -1}
         aria-selected={tab === item.id}
@@ -99,30 +105,31 @@ export default function Donate() {
             className="mt-4 min-h-11 rounded-xl border border-border px-4 py-2 text-sm font-semibold">Retry</button>
         </section>}
         {campaignPhase === "ready" && campaign && <section className="ifund-stage-card space-y-4 rounded-2xl border border-border bg-card p-5">
+          {natureSrc && <div aria-hidden="true" className="ifund-fueling-backdrop" style={{ backgroundImage: `url(${natureSrc})` }} />}
           <div>
             <h2 className="text-xl font-bold">{campaign.title}</h2>
             {campaign.summary && <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{campaign.summary}</p>}
             <Link to={`/campaign/${campaign.id}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">View campaign details</Link>
           </div>
           <details className="ifund-stage-card space-y-2 rounded-xl border border-border bg-background p-4 text-sm">
-            <summary className="flex min-h-11 cursor-pointer items-center font-semibold">1. How your donation is allocated</summary>
+            <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Fuel costs — how your donation is allocated</summary>
             <p className="text-muted-foreground">Choose your amount in secure checkout. You may add an optional 10% support for Interplanetary Fund, separate from the campaign donation. PayPal charges fees on every PayPal payment, itemized at checkout as PayPal fees &amp; handling. You can optionally cover them so the full amount reaches the campaign; if you don&apos;t, the fee comes out of your donation. The platform fee (7% Free, 3% Premium, 1% Unlimited) is deducted once from the organizer&apos;s eligible withdrawal, not added to your checkout amount.</p>
           </details>
           <p className="text-sm text-muted-foreground">Optional 10% platform support and optional PayPal fee cover (2.89% + $0.29) are chosen in checkout.</p>
           <button type="button" aria-haspopup="dialog" onClick={() => setCampaignDialogOpen(true)}
             className="inline-flex min-h-12 items-center rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground">
-            Donate securely
+            Fuel This Mission<span className="block text-xs font-semibold opacity-85">Donate securely</span>
           </button>
           <p className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4" />Card, PayPal, or Google Pay — checkout and card fields securely provided by PayPal. Your payment details are never stored by IFund.</p>
         </section>}
       </> : <section className="ifund-stage-card space-y-4 rounded-2xl border border-border bg-card p-5">
         <div>
-          <h2 className="text-xl font-bold">Support Interplanetary Fund</h2>
+          <p className="text-xs font-black uppercase tracking-[.16em] text-primary">Station Support</p><h2 className="text-xl font-bold">Support Interplanetary Fund</h2>
           <details className="ifund-stage-card rounded-xl border border-border bg-background p-4 text-sm"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">1. What platform support does</summary><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Optional support helps maintain the IFund platform. No portion of this payment is assigned to an individual fundraiser, and the 7% campaign-owner withdrawal fee does not apply to platform support.</p></details>
         </div>
         <button type="button" aria-haspopup="dialog" onClick={() => setSupportDialogOpen(true)}
           className="inline-flex min-h-12 items-center rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground">
-          Support Interplanetary Fund
+          Station Support<span className="block text-xs font-semibold opacity-85">Support Interplanetary Fund</span>
         </button>
         <p className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4" />Card, PayPal, or Google Pay — checkout and card fields securely provided by PayPal. Your payment details are never stored by IFund.</p>
         <p className="text-sm"><Link to="/discover" className="inline-flex min-h-11 items-center font-semibold text-primary underline">Donate to a campaign instead</Link></p>
@@ -151,6 +158,13 @@ export default function Donate() {
       </details>
       <p className="text-sm">To ask about future investment opportunities, <Link to="/contact" className="inline-flex min-h-11 items-center font-semibold text-primary underline">contact Interplanetary Fund</Link>. Nothing on this tab is an offer to sell securities.</p>
     </section>}
+    <section id="planet-vault" aria-labelledby="planet-vault-heading" className="ifund-stage-card space-y-4 rounded-2xl border border-border bg-card p-5">
+      <p className="text-xs font-black uppercase tracking-[.16em] text-primary">Planet Vault</p>
+      <h2 id="planet-vault-heading" className="text-xl font-bold">Planets — $1 each</h2>
+      <p className="text-sm text-muted-foreground">Planets are lifetime points and status only — never cash, nobody cashes out. Buying planets is a separate purchase from donating and helps fund IFund maintenance, with planets as a thank-you gift.</p>
+      <PlanetPurchase />
+    </section>
+    <NatureCredits />
   </main>;
 
   // The dialogs render below the page shell and own every payment call.

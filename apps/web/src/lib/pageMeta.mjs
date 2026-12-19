@@ -71,7 +71,7 @@ export const PAGE_TITLES = {
   "/connections": "Connections", "/community": "Community", "/institutions": "Grants & Opportunities",
   "/analytics": "Command Center", "/plans": "Warp Plans", "/subscriptions": "Subscriptions", "/withdrawals": "Withdrawals",
   "/admin/studio": "Website Studio", "/platform": "Platform", "/create": "Launch Campaign", "/profile": "Ship Settings", "/notifications": "Transmissions",
-  "/campaigns": "Active Missions", "/donate": "Donate / Checkout",
+  "/campaigns": "Active Missions", "/donate": "Fueling Bay — Donate / Checkout",
   "/our-story": "Our Story", "/terms": "Terms of Service", "/privacy": "Privacy Policy", "/health-privacy": "Health Privacy",
   "/social": "Social Feed", "/news": "IFund Newscaster", "/newscaster": "IFund Newscaster", "/blogs": "Stories & Blogs", "/my-blog": "My Blog Studio", "/donors": "Supporters", "/ledger": "Financial Ledger", "/connect": "AI Connections", "/admin/integrations": "Admin Integrations", "/admin/audit": "Audit Log", "/admin/sustainability": "Planet Impact", "/planetary-impact": "Planetary Impact",
   "/templates": "Campaign Templates", "/about": "About", "/contact": "Contact", "/download": "Download IFund", "/walkthrough": "New-User Walkthrough", "/media-kit": "Press Dock",

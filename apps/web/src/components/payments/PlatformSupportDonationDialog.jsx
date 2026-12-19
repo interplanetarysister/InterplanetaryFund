@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { CreditCard, Loader2, ShieldCheck, LockKeyhole, CircleCheck, HandHeart, ArrowUpRight } from "lucide-react";
 import { parseDonationCents } from "@/lib/donationAmount.mjs";
 import { parseProcessingFeeSchedule, processingFeeCents, parseCoverCents } from "@/lib/paymentQuote";
+import { FUELING_AMOUNT_CHIPS, feeScheduleLabel } from "@/lib/fuelingBay.mjs";
 import GooglePayDonationButton from "./GooglePayDonationButton";
 import { IFUND_PLATFORM_SUPPORT_PAYMENT_LINK } from "@/lib/paypalLink";
 import { authClient } from "@/api/auth";
@@ -328,10 +329,10 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
     <DialogContent className="flex max-h-[calc(100dvh-1rem)] flex-col gap-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-3xl border border-[#dce4f2] bg-white p-0 shadow-[0_24px_80px_rgba(0,48,135,.2)] sm:max-h-[min(90dvh,52rem)] sm:max-w-xl">
       <DialogHeader className="space-y-3 border-b border-[#e5ebf5] bg-gradient-to-b from-[#f2f7ff] to-white px-5 pb-5 pt-6 text-left sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
-          <p className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[.16em] text-[#003087]"><HandHeart className="h-4 w-4" aria-hidden="true" /> Interplanetary Fund</p>
+          <p className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[.16em] text-[#003087]"><HandHeart className="h-4 w-4" aria-hidden="true" /> Fueling Bay · Station Support</p>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c5d6ee] bg-white px-3 py-1 text-xs font-semibold text-[#003087]"><LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" /> Secure checkout by PayPal</span>
         </div>
-        <DialogTitle className="pr-9 text-xl font-bold leading-snug text-[#11264b] sm:text-2xl">Support Interplanetary Fund</DialogTitle>
+        <DialogTitle className="pr-9 text-xl font-bold leading-snug text-[#11264b] sm:text-2xl">Station Support<span className="block text-sm font-semibold text-slate-600">Support Interplanetary Fund</span></DialogTitle>
         <DialogDescription className="text-sm text-slate-600">Optional support helps maintain the IFund platform. No portion of this payment is assigned to an individual fundraiser. You do not need an IFund account, and you can support as a guest.</DialogDescription>
       </DialogHeader>
       {complete && receipt ? <div role="status" className="m-5 space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900">
@@ -363,8 +364,8 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
       <div className="space-y-4 px-5 py-5 sm:px-6">
         <div className="space-y-2">
           <p className="text-sm font-semibold text-slate-900">Choose your support amount</p>
-          <div className="grid grid-cols-4 gap-2">
-            {[5, 10, 25, 50].map(value => <button key={value} type="button" disabled={checkoutLocked} aria-pressed={Number(amount)===value}
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            {FUELING_AMOUNT_CHIPS.map(value => <button key={value} type="button" disabled={checkoutLocked} aria-pressed={Number(amount)===value}
               className={Number(amount) === value
                 ? "min-h-11 rounded-xl border-2 border-cyan-500 bg-cyan-50 text-sm font-bold text-blue-950 shadow-sm"
                 : "min-h-11 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:border-cyan-500"}
@@ -376,20 +377,28 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
         </label>
         <label className="flex items-start gap-3 rounded-xl border border-[#dbe6f5] bg-[#f9fbff] px-4 py-4 text-sm text-[#173764]">
           <input type="checkbox" disabled={checkoutLocked} className="mt-1 h-4 w-4 accent-cyan-600" checked={coverOn} onChange={e => setCoverOn(e.target.checked)} />
-          <span className="font-semibold">Cover PayPal fees &amp; handling (optional){suggestedFee !== null && suggestedFee !== undefined ? ` — $${(suggestedFee / 100).toFixed(2)}` : ""} <span className="mt-1 block text-xs font-normal text-slate-600">Checked by default. The full amount reaches Interplanetary Fund when the fee is covered; if you don&apos;t cover it, the fee comes out of your support.</span></span>
+          <span className="font-semibold">Cover PayPal fees &amp; handling (optional){feeScheduleLabel(feeSchedule) ? ` (${feeScheduleLabel(feeSchedule)})` : ""}{suggestedFee !== null && suggestedFee !== undefined ? ` — $${(suggestedFee / 100).toFixed(2)}` : ""} <span className="mt-1 block text-xs font-normal text-slate-600">Checked by default. The full amount reaches Interplanetary Fund when the fee is covered; if you don&apos;t cover it, the fee comes out of your support.</span></span>
         </label>
         {coverOn && suggestedFee !== null && suggestedFee !== undefined && suggestedFee > 0 && <label className="block text-sm font-semibold text-slate-900">Cover amount (USD, up to {"$" + (suggestedFee / 100).toFixed(2)})
           <input type="text" inputMode="decimal" autoComplete="off" className={field} disabled={checkoutLocked} value={coverInput} placeholder={"$" + (suggestedFee / 100).toFixed(2)} onChange={e => setCoverInput(e.target.value)} />
           <span className="mt-1 block text-xs font-normal text-slate-600">Leave blank to cover the full fee, or enter a smaller amount down to $0.00.</span>
         </label>}
+        {coverOn && suggestedFee !== null && suggestedFee !== undefined && suggestedFee > 0 && <label className="block text-sm font-semibold text-slate-900">Fee cover slider
+          <input type="range" min="0" max={suggestedFee} step="1" disabled={checkoutLocked}
+            aria-label="PayPal fees and handling cover amount in cents, reducible to zero"
+            aria-valuetext={`$${((coverCents ?? 0) / 100).toFixed(2)} of $${(suggestedFee / 100).toFixed(2)}`}
+            className="ifund-fueling-slider w-full" value={coverCents ?? suggestedFee}
+            onChange={e => setCoverInput((Number(e.target.value) / 100).toFixed(2))} />
+          <span className="mt-1 flex justify-between text-xs font-normal text-slate-600"><span>$0.00</span><span className="tabular-nums">Covering ${((coverCents ?? 0) / 100).toFixed(2)}</span><span className="tabular-nums">${(suggestedFee / 100).toFixed(2)}</span></span>
+        </label>}
         {coverInvalid && <p role="alert" className="text-xs text-red-700">Enter a cover amount from $0 to {suggestedFee !== null && suggestedFee !== undefined ? "$" + (suggestedFee / 100).toFixed(2) : "the suggested fee"}.</p>}
         {valid && <section aria-label="Your PayPal payment summary" aria-live="polite" className="overflow-hidden rounded-2xl border border-[#c9d9f1] bg-[#f6f9ff] text-sm text-[#183153] shadow-sm">
           <div className="flex items-center justify-between border-b border-[#dce6f5] bg-white px-4 py-3">
-            <h3 className="font-bold text-[#003087]">Your support summary</h3>
+            <h3 className="font-bold text-[#003087]">Mission Payload<span className="block text-xs font-semibold text-slate-600">Your support summary</span></h3>
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#127549]"><CircleCheck className="h-3.5 w-3.5" aria-hidden="true" /> Reviewed before payment</span>
           </div>
           <dl className="space-y-2 px-4 py-4">
-            <div className="flex justify-between gap-4"><dt>Platform support</dt><dd className="font-semibold tabular-nums">{"$" + (gift / 100).toFixed(2)}</dd></div>
+            <div className="flex justify-between gap-4"><dt>Station Support (platform support)</dt><dd className="font-semibold tabular-nums">{"$" + (gift / 100).toFixed(2)}</dd></div>
             <div className="flex justify-between gap-4"><dt>PayPal fees &amp; handling</dt><dd className="font-semibold tabular-nums">{displayedFee === null || displayedFee === undefined ? "Calculated at checkout" : "$" + (displayedFee / 100).toFixed(2)}</dd></div>
             <div className="flex justify-between gap-4 border-t border-[#c9d9f1] pt-3 text-base font-extrabold text-[#003087]"><dt>Total you approve</dt><dd className="tabular-nums">{"$" + (displayedTotal / 100).toFixed(2)} USD</dd></div>
           </dl>
@@ -417,11 +426,11 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
               </section>
               {eligible === false && <p className="text-xs text-slate-500">Direct card fields are unavailable for this account or device. Choose PayPal wallet checkout only if you prefer that separate payment method.</p>}
               <section aria-label="Confirm card payment" className="space-y-3 border-t border-slate-200 bg-white pt-4">
-                <div className="space-y-1 text-center"><h3 className="text-sm font-bold text-[#003087]">Confirm your payment securely</h3><p className="text-xs text-slate-600">You will approve {"$" + (displayedTotal / 100).toFixed(2)} USD before any capture.</p></div>
+                <div className="space-y-1 text-center"><h3 className="text-sm font-bold text-[#003087]">Confirm Fueling<span className="block text-xs font-semibold text-slate-600">Confirm your payment securely</span></h3><p className="text-xs text-slate-600">You will approve {"$" + (displayedTotal / 100).toFixed(2)} USD before any capture.</p></div>
                 {eligible === true && <button type="button" className="min-h-12 w-full rounded-xl bg-[#003087] px-4 font-semibold text-white shadow-sm hover:bg-[#002466] disabled:opacity-50"
                   disabled={status !== "ready" || !eligible}
                   onClick={async () => { setError(""); try { await cardSession.current.submit(); } catch (_) { setError("Card checkout could not be confirmed. If you approved a payment, check your receipt before retrying."); } }}>
-                  {status === "capturing" ? "Verifying support…" : "Confirm card payment"}
+                  {status === "capturing" ? "Verifying support…" : <>Confirm Fueling<span className="block text-xs font-semibold opacity-85">Confirm card payment</span></>}
                 </button>}
               </section>
               <section aria-label="Google Pay checkout" className="space-y-2 border-t border-slate-200 bg-white pt-4">
