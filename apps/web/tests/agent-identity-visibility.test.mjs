@@ -14,22 +14,22 @@ const companion = read("../src/styles/agent-companion.css");
 
 test("agent answers show the original icon for the responding identity", () => {
   assert.match(panel, /message\.kind === "answer"/);
-  assert.match(panel, /<AgentIdentityIcon identity=\{message\.agent\}/);
+  assert.match(panel, /<AgentIdentityIcon (?:decorative )?identity=\{message\.agent\}/);
 });
 
 test("shared team history shows icons for participating agents", () => {
   assert.match(history, /AgentIdentityIcon/);
-  assert.match(history, /<AgentIdentityIcon identity=\{item\.agent_id\}/);
+  assert.match(history, /<AgentIdentityIcon (?:decorative )?identity=\{item\.agent_id\}/);
 });
 
 test("team recommendations show the target specialist icon", () => {
-  assert.match(team, /<AgentIdentityIcon identity=\{recommendation\.target\}/);
+  assert.match(team, /<AgentIdentityIcon (?:decorative )?identity=\{recommendation\.target\}/);
   assert.match(team, /Specialists NEXUS will consult:/);
 });
 
 test("campaign agent launcher shows each original agent icon", () => {
   assert.match(launcher, /AgentIdentityIcon/);
-  assert.match(launcher, /<AgentIdentityIcon identity=\{agent\.identity\}/);
+  assert.match(launcher, /<AgentIdentityIcon (?:decorative )?identity=\{agent\.identity\}/);
 });
 
 test("specialist workspaces show their original agent icons", () => {
@@ -40,7 +40,7 @@ test("specialist workspaces show their original agent icons", () => {
 
 test("editorial queue and NEXUS brief show original agent icons", () => {
   assert.match(editorial, /AgentIdentityIcon/);
-  assert.match(nexusBrief, /<AgentIdentityIcon identity="nexus"/);
+  assert.match(nexusBrief, /<AgentIdentityIcon (?:decorative )?identity="nexus"/);
 });
 
 test("mobile agent panel manages focus, Escape and background scroll", () => {

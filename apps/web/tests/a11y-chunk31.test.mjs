@@ -54,7 +54,7 @@ const AUDITED = new Map([
   ["components/ScrollableNav.jsx:52:nav", "tabIndex=0 + Home/End/Page keys; pointer is drag-scroll"],
   ["components/atlas/CampaignGlobe.jsx:106:svg", "drag-rotate; Rotate west/east buttons"],
   ["components/atlas/CampaignGlobe.jsx:125:g", "role=button tabIndex=0 Enter/Space"],
-  ["components/atlas/USCampaignMap.jsx:45:g", "role=button tabIndex=0 Enter/Space"],
+  ["components/atlas/USCampaignMap.jsx:47:g", "role=button tabIndex=0 Enter/Space"],
   ["components/subscriptions/PremiumOpportunity.jsx:140:div", "role=presentation backdrop; Close button + Escape"],
   ["components/subscriptions/PremiumOpportunity.jsx:142:div", "stopPropagation only, no action"],
   ["components/ui/SearchableSelect.jsx:52:li", "role=option; combobox input arrows/Enter"],
@@ -117,18 +117,18 @@ test("scanner self-check: synthetic clickable div is a defect, audited pin is no
   assert.equal(isDefect({ file: "pages/X.jsx", line: 1, tag: "span" }), true);
   assert.equal(isDefect({ file: "pages/X.jsx", line: 1, tag: "button" }), false);
   assert.equal(
-    isDefect({ file: "components/atlas/USCampaignMap.jsx", line: 45, tag: "g" }),
+    isDefect({ file: "components/atlas/USCampaignMap.jsx", line: 47, tag: "g" }),
     false,
   );
 });
 
-test("every pointer handler is native-interactive or an audited exception (663 traced, 9 non-interactive)", () => {
+test("every pointer handler is native-interactive or an audited exception (665 traced, 9 non-interactive)", () => {
   const { handlerSites } = scan();
-  assert.equal(handlerSites.length, 663); // +6 native-button onClick in AgentSocialCredentials (#572)
+  assert.equal(handlerSites.length, 665); // +2 native-button onClick in MediaKit
   const byTag = {};
   for (const site of handlerSites) byTag[site.tag] = (byTag[site.tag] || 0) + 1;
   assert.deepEqual(byTag, {
-    button: 635, Link: 9, div: 3, NavLink: 1, nav: 1, a: 4,
+    button: 637, Link: 9, div: 3, NavLink: 1, nav: 1, a: 4,
     ChatNewMessagePill: 4, svg: 1, g: 2, Button: 1, li: 1, section: 1,
   });
   const nonInteractive = handlerSites.filter((s) => NON_INTERACTIVE.has(s.tag));
@@ -183,12 +183,12 @@ test("audited exceptions keep their keyboard alternatives", () => {
   assert.match(shorts, />Next<\/button>/);
 });
 
-test("cursor-pointer only on summary/label/Link and the audited option (100 traced)", () => {
+test("cursor-pointer only on summary/label/Link and the audited option (101 traced)", () => {
   const { cursorSites } = scan();
-  assert.equal(cursorSites.length, 100);
+  assert.equal(cursorSites.length, 101); // +1 summary in MediaKit
   const byTag = {};
   for (const site of cursorSites) byTag[site.tag] = (byTag[site.tag] || 0) + 1;
-  assert.deepEqual(byTag, { Link: 2, summary: 84, label: 13, li: 1 });
+  assert.deepEqual(byTag, { Link: 2, summary: 85, label: 13, li: 1 });
   // Every cursor-pointer label wraps a real input, so the input —
   // not the label — is the keyboard target.
   for (const site of cursorSites.filter((s) => s.tag === "label")) {

@@ -95,6 +95,7 @@ const ManagePermissions = lazy(() => import("./pages/ManagePermissions"));
 const PublicSubscriptionPlans = lazy(() => import("./pages/PublicSubscriptionPlans"));
 const MemberOnboarding = lazy(() => import("./pages/MemberOnboarding"));
 const Walkthrough = lazy(() => import("./pages/Walkthrough"));
+const MediaKit = lazy(() => import("./pages/MediaKit"));
 const AdminSustainability = lazy(() => import("./pages/AdminSustainability"));
 const PlanetaryImpact = lazy(() => import("./pages/PlanetaryImpact"));
 const MediaStudio = lazy(() => import("./pages/MediaStudio"));
@@ -204,6 +205,8 @@ function AppRoutes() {
     <Route path="/download" element={<DownloadApp />} />
     <Route path="/walkthrough" element={<Walkthrough />} />
     <Route path="/guide" element={<Navigate to="/walkthrough" replace />} />
+    <Route path="/media-kit" element={<MediaKit />} />
+    <Route path="/press" element={<Navigate to="/media-kit" replace />} />
     <Route path="/p/:slug" element={<StudioPublishedPage />} />
     <Route path="/embed/campaign/:id" element={<EmbedCampaign />} />
     <Route path="/oauth/consent" element={<LegacyAuthorizationNotice />} />

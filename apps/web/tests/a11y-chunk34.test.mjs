@@ -98,7 +98,7 @@ test("scanner self-check: synthetic positive tabindex is caught", () => {
 
 test("tabindex inventory pinned: 38 attributes, zero positive, audited breakdown", () => {
   const texts = scan();
-  assert.equal(texts.size, 255); // +AgentSocialCredentials.jsx from #572
+  assert.equal(texts.size, 256); // +MediaKit.jsx
   const entries = tabIndexesOf(texts);
   assert.equal(entries.length, 38);
   assert.deepEqual(positiveOf(entries), []);

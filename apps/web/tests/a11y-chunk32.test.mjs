@@ -137,12 +137,12 @@ test("scanner self-check: synthetic defects are caught, audited shapes are not",
   assert.equal(isSkip("h3", "h2"), false);
 });
 
-test("heading inventory pinned: 548 headings, multi-h1 files are the audited branch set", () => {
+test("heading inventory pinned: 550 headings, multi-h1 files are the audited branch set", () => {
   const { headings } = scan();
-  assert.equal(headings.length, 548); // +h2 Agent posting access (#572)
+  assert.equal(headings.length, 550); // +h1/h3 in MediaKit
   const byTag = {};
   for (const site of headings) byTag[site.tag] = (byTag[site.tag] || 0) + 1;
-  assert.deepEqual(byTag, { h1: 120, h2: 270, h3: 128, h4: 24, h5: 6 });
+  assert.deepEqual(byTag, { h1: 121, h2: 270, h3: 129, h4: 24, h5: 6 });
   const h1ByFile = {};
   for (const site of headings.filter((s) => s.tag === "h1")) {
     h1ByFile[site.file] = (h1ByFile[site.file] || 0) + 1;
@@ -178,12 +178,12 @@ test("only source-order heading skip is CampaignAnalysis, covered by StepCard's 
   assert.match(stageKit, /<StageHeader n=\{n\} name=\{name\} hint=\{hint\} onDark=\{onDark\} compact=\{compact\} \/>/);
 });
 
-test("landmarks pinned: 222 total, every nav labeled, no duplicate nav names", () => {
+test("landmarks pinned: 224 total, every nav labeled, no duplicate nav names", () => {
   const { landmarks } = scan();
-  assert.equal(landmarks.length, 222); // +header in AgentSocialCredentials (#572)
+  assert.equal(landmarks.length, 224); // +main/header in MediaKit
   const byTag = {};
   for (const site of landmarks) byTag[site.tag] = (byTag[site.tag] || 0) + 1;
-  assert.deepEqual(byTag, { header: 90, main: 98, nav: 21, footer: 4, aside: 9 });
+  assert.deepEqual(byTag, { header: 91, main: 99, nav: 21, footer: 4, aside: 9 });
   assert.deepEqual(landmarks.filter(isUnlabeledNav), []);
   assert.deepEqual(landmarks.filter(isUnlabeledTopAside), []);
   // Literal nav names are unique; the one dynamic nav (StageKit)

@@ -192,11 +192,11 @@ test("scanner self-check: synthetic icon-only defects are caught, named ones pas
   assert.equal(isIconOnly({ ...ternaryIconText }), false);
 });
 
-test("every icon-only control has an accessible name (25 traced, 22 aria-named, 3 component-named)", () => {
+test("every icon-only control has an accessible name (26 traced, 23 aria-named, 3 component-named)", () => {
   const controls = scanControls();
-  assert.equal(controls.length, 1297); // +7 text-named buttons in AgentSocialCredentials (#572)
+  assert.equal(controls.length, 1306); // +9 text-named controls in MediaKit
   const iconOnly = controls.filter(isIconOnly);
-  assert.equal(iconOnly.length, 25);
+  assert.equal(iconOnly.length, 26); // +MediaKit copy button (aria-labelled)
   // Named through component content instead of an aria attribute:
   // AuthPage brand links (BrandLogo visible name; mark alt="" since chunk 35) and the
   // FollowedCampaigns cover link (Image alt = campaign title).
@@ -209,7 +209,7 @@ test("every icon-only control has an accessible name (25 traced, 22 aria-named, 
     const where = `${c.file}:${c.line} <${c.tag}> icons=${c.icons} components=${c.components}`;
     assert.ok(c.named || c.srOnly || componentNamed.has(`${c.file}:${c.line}`), `unnamed icon-only control: ${where}`);
   }
-  assert.equal(iconOnly.filter((c) => c.named).length, 22);
+  assert.equal(iconOnly.filter((c) => c.named).length, 23);
   // No control relies on title alone for its name.
   assert.equal(iconOnly.filter((c) => c.titleOnly && !c.named).length, 0);
 });
@@ -237,6 +237,6 @@ test("role=button pins and dialog close are named", () => {
 test("spot-check: header, theme, and send icon buttons keep their labels", () => {
   assert.match(src("components/Layout.jsx"), /aria-label="Open navigation"><Menu/);
   assert.match(src("components/Layout.jsx"), /aria-label="Visit IFund Help Center"><LifeBuoy/);
-  assert.match(src("components/agents/AgentSidePanel.jsx"), /aria-label="Send message to NEXUS"[\s\S]{0,300}?<Send size=\{18\}\/><\/button>/);
+  assert.match(src("components/agents/AgentSidePanel.jsx"), /aria-label="Send message to NEXUS"[\s\S]{0,300}?<Send size=\{18\} aria-hidden="true"\/><\/button>/);
   assert.match(src("components/ThemeToggle.jsx"), /<button[^>]*aria-label=/);
 });
