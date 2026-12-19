@@ -448,3 +448,23 @@ test("Dashboard no longer queries the campaign table inline", () => {
   assert.match(page, /listMyCampaigns\(client\)/);
   assert.doesNotMatch(page, /from\("ifund_campaigns"\)/);
 });
+
+test("workspace status mutation rejects a different account or stale displayed status before writing", async () => {
+  const wrongOwner = fakeClient();
+  await assert.rejects(setCampaignStatus(wrongOwner.client, DRAFT_ID, "active", {
+    expectedOwner: OTHER, expectedStatus: "draft",
+  }), /account changed/);
+  assert.ok(!wrongOwner.calls.some(call => call.type === "update"));
+
+  const stale = fakeClient({ rows: [campaign({ status: "active" })] });
+  await assert.rejects(setCampaignStatus(stale.client, DRAFT_ID, "paused", {
+    expectedOwner: OWNER, expectedStatus: "draft",
+  }), /changed in another session/);
+  assert.ok(!stale.calls.some(call => call.type === "update"));
+
+  const current = fakeClient();
+  const result = await setCampaignStatus(current.client, DRAFT_ID, "active", {
+    expectedOwner: OWNER, expectedStatus: "draft",
+  });
+  assert.equal(result.status, "active");
+});

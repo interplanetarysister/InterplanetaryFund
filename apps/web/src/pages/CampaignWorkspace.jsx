@@ -50,13 +50,28 @@ const money = (value) => "$" + Number(value || 0).toLocaleString();
 // Missions stay visibly separated and labeled PRIVATE — a Mission never
 // publishes a fundraiser on its own.
 export default function CampaignWorkspace() {
-  const donationsEnabled = usePublicCampaignFundraising();
   const { user } = useAuthSession();
   const { id } = useParams();
+  // React Router reuses route elements when only the parameter changes.
+  // Keep draft timers, pending reads and private tab state in the original
+  // campaign/account instance rather than carrying them onto the next one.
+  return <CampaignWorkspaceSession key={JSON.stringify([user?.id, id])} id={id} user={user} />;
+}
+
+function CampaignWorkspaceSession({ id, user }) {
+  const donationsEnabled = usePublicCampaignFundraising();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const alive = useRef(true);
   const lock = useRef(false);
+  // A queued unmount flush may finish for the original owner, but the API
+  // must reject it if the authenticated account has changed in the meantime.
+  const scope = useMemo(() => ({
+    ownerId: user?.id,
+    assertActive() {
+      if (!user?.id) throw new Error("Sign in before managing campaigns.");
+    },
+  }), [user?.id]);
   const [form, setForm] = useState(emptyCampaignForm);
   // Last form confirmed saved (or loaded) from the server, for the
   // tab-switch save: only genuinely changed drafts are written back.
@@ -104,9 +119,10 @@ export default function CampaignWorkspace() {
   const [taskBusy, setTaskBusy] = useState("");
 
   const load = useCallback(async () => {
+    if (!scope.ownerId) return;
     setPhase("loading"); setLoadError(""); setError("");
     try {
-      const campaign = await loadOwnerCampaign(authClient(), id);
+      const campaign = await loadOwnerCampaign(authClient(), id, scope);
       if (!alive.current) return;
       const loaded = {
         title: campaign.title || "",
@@ -140,7 +156,7 @@ export default function CampaignWorkspace() {
       setLoadError(cause?.message || "That campaign could not be loaded.");
       setPhase("error");
     }
-  }, [id]);
+  }, [id, scope]);
 
   useEffect(() => {
     alive.current = true;
@@ -211,8 +227,8 @@ export default function CampaignWorkspace() {
   }, [id, financePhase]);
 
   useEffect(() => {
-    if (tab === "finance") loadFinanceTotals();
-  }, [tab, loadFinanceTotals]);
+    if (phase === "ready" && tab === "finance" && financePhase === "idle") loadFinanceTotals();
+  }, [phase, tab, financePhase, loadFinanceTotals]);
 
   // No API lists Missions by campaign, so discovery scans the owner's
   // Missions (bounded to the first 30) and keeps the ones linked to this
@@ -224,12 +240,12 @@ export default function CampaignWorkspace() {
       const client = authClient();
       const missions = await listMissions(client, { limit: 30 });
       const links = await Promise.all(missions.map((mission) =>
-        listMissionCampaignLinks(client, mission.id).catch(() => [])));
+        listMissionCampaignLinks(client, mission.id)));
       const linked = missions.filter((mission, index) =>
         links[index].some((link) => link.campaign_id === id));
       const withTasks = await Promise.all(linked.map(async (mission) => ({
         mission,
-        tasks: await listMissionTasks(client, mission.id).catch(() => []),
+        tasks: await listMissionTasks(client, mission.id),
       })));
       if (!alive.current) return;
       setAllMissions(missions);
@@ -243,8 +259,8 @@ export default function CampaignWorkspace() {
   }, [id, linkedPhase]);
 
   useEffect(() => {
-    if (tab === "tasks" || tab === "missions") loadLinkedMissions();
-  }, [tab, loadLinkedMissions]);
+    if (phase === "ready" && (tab === "tasks" || tab === "missions") && linkedPhase === "idle") loadLinkedMissions();
+  }, [phase, tab, linkedPhase, loadLinkedMissions]);
 
   async function toggleLinkedTask(missionId, task) {
     if (taskBusy) return;
@@ -323,7 +339,7 @@ export default function CampaignWorkspace() {
     // input) or clear an explicit-save error the owner still needs to see.
     if (!autosave) { setBusy(true); setError(""); setNotice(""); }
     try {
-      const saved = await saveOwnerCampaign(authClient(), form, { id, status: nextStatus });
+      const saved = await saveOwnerCampaign(authClient(), form, { id, status: nextStatus, expectedStatus: status, scope });
       setStatus(saved.status);
       savedFormRef.current = form;
       // The row now matches this form: the autosaver must not rewrite it.
@@ -338,6 +354,7 @@ export default function CampaignWorkspace() {
       // Another session changed this campaign; reload its stored state rather
       // than leaving a stale form on screen.
       if (isCampaignConflict(cause)) {
+        if (!alive.current) return false;
         load();
         setError(autosave
           ? "This campaign changed in another session. Your latest edits were not saved."
@@ -380,7 +397,7 @@ export default function CampaignWorkspace() {
     }
     lock.current = true; setBusy(true); setError(""); setNotice("");
     try {
-      const saved = await setCampaignStatus(authClient(), id, next);
+      const saved = await setCampaignStatus(authClient(), id, next, { expectedOwner: user?.id, expectedStatus: status });
       setStatus(saved.status);
       setNotice(next === "active"
         ? "Your campaign is published and visible on Discover."

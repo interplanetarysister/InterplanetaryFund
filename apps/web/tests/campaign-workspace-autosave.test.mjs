@@ -80,3 +80,16 @@ test("tab switch and explicit saves are unchanged: they still save with autosave
   assert.match(page, /onSubmit=\{\(event\) => \{ event\.preventDefault\(\); save\(status\); \}\}/);
   assert.match(page, /onClick=\{\(\) => save\("active"\)\}/);
 });
+
+test("campaign and account navigation create independent draft and tab lifetimes", () => {
+  assert.match(page, /<CampaignWorkspaceSession key=\{JSON\.stringify\(\[user\?\.id, id\]\)\} id=\{id\} user=\{user\} \/>/);
+  assert.match(page, /loadOwnerCampaign\(authClient\(\), id, scope\)/);
+  assert.match(page, /saveOwnerCampaign\(authClient\(\), form, \{ id, status: nextStatus, expectedStatus: status, scope \}\)/);
+  assert.match(page, /setCampaignStatus\(authClient\(\), id, next, \{ expectedOwner: user\?\.id, expectedStatus: status \}\)/);
+});
+
+test("failed finance and mission reads wait for explicit Retry and do not masquerade as empty data", () => {
+  assert.match(page, /phase === "ready" && tab === "finance" && financePhase === "idle"/);
+  assert.match(page, /phase === "ready" && \(tab === "tasks" \|\| tab === "missions"\) && linkedPhase === "idle"/);
+  assert.doesNotMatch(page, /listMission(?:CampaignLinks|Tasks)\([^\n]+\.catch\(/);
+});

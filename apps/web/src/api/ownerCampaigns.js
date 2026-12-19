@@ -212,10 +212,12 @@ export async function saveOwnerCampaign(client, form, { id = null, status = "dra
 }
 
 /** Publish, pause or resume an existing owned campaign without editing content. */
-export async function setCampaignStatus(client, id, status) {
+export async function setCampaignStatus(client, id, status, { expectedOwner, expectedStatus } = {}) {
   if (!UUID.test(id || "")) throw new Error("Invalid campaign reference.");
   if (!CAMPAIGN_STATUSES.includes(status)) throw new Error("Invalid campaign status.");
   const owner = await verifiedOwner(client);
+  if (expectedOwner !== undefined && owner !== expectedOwner) throw new Error("Your account changed. Reload your campaigns.");
+  if (expectedStatus !== undefined && !CAMPAIGN_STATUSES.includes(expectedStatus)) throw new Error("Invalid expected campaign status.");
   const { data: existing, error: readError } = await client.from("ifund_campaigns")
     .select(OWNER_CAMPAIGN_COLUMNS)
     .eq("id", id)
@@ -223,6 +225,7 @@ export async function setCampaignStatus(client, id, status) {
     .maybeSingle();
   if (readError || !existing) throw new Error("That campaign was not found for your account.");
   const current = assertOwned(existing, owner, id);
+  if (expectedStatus !== undefined && current.status !== expectedStatus) throw new Error(CAMPAIGN_CONFLICT_MESSAGE);
   if (current.status === status) return current;
   if (!canTransition(current.status, status)) {
     throw new Error(`A ${current.status} campaign cannot be set to ${status}.`);
