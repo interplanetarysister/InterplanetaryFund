@@ -2,7 +2,7 @@ import test from'node:test';import assert from'node:assert/strict';import{readFi
 import{connectionCatalog,connectionProvider,connectionMethods,connectionActionInput,memberConnectionLink}from'../worker/connections/catalog.js';
 const uid='11111111-1111-4111-8111-111111111111';
 test('all source provider identities and logos are preserved without claiming working integrations',()=>{
- const catalog=connectionCatalog();assert.equal(catalog.length,43);assert.equal(new Set(catalog.map(p=>p.id)).size,43);assert.equal(connectionProvider('custom').logo,null);assert.equal(memberConnectionLink('one_drive'),'/connections?connect=one_drive');assert.throws(()=>memberConnectionLink('arbitrary-provider'));
+ const catalog=connectionCatalog();assert.equal(catalog.length,44);assert.equal(new Set(catalog.map(p=>p.id)).size,44);assert.equal(connectionProvider('custom').logo,null);assert.equal(memberConnectionLink('one_drive'),'/connections?connect=one_drive');assert.throws(()=>memberConnectionLink('arbitrary-provider'));
  const manifest=JSON.parse(readFileSync(new URL('../docs/agents/inventory/provider-assets.json',import.meta.url)));assert.equal(manifest.assets.length,42);for(const a of manifest.assets){const actual=readFileSync(new URL('../'+a.path,import.meta.url));assert.equal(createHash('sha256').update(actual).digest('hex'),a.sha256);}
 });
 test('source OAuth hints and saved configuration are not evidence of account or action permission',()=>{

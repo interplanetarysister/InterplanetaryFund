@@ -338,6 +338,15 @@ export default {
       "financial_authority": false
     },
     {
+      "id": "todoist",
+      "name": "Todoist",
+      "kind": "app",
+      "logo": null,
+      "legacy_auth_hint": "oauth",
+      "capability_status": "unverified",
+      "financial_authority": false
+    },
+    {
       "id": "outlook",
       "name": "Outlook",
       "kind": "app",

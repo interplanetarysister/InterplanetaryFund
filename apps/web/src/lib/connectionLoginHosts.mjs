@@ -20,6 +20,8 @@ export const TRUSTED_LOGIN_HOSTS = Object.freeze({
   eventbrite: ["eventbrite.com"],
   pinterest: ["pinterest.com"],
   reddit: ["reddit.com"],
+  notion: ["notion.com"],
+  todoist: ["todoist.com"],
 });
 
 export function hostIsTrusted(provider, url) {

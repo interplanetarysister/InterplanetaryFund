@@ -26,7 +26,7 @@ const HEX = /^#[0-9A-F]{6}$/;
 // Task (B): the icon grid, stats and panel survive the narrow panel-open state.
 
 test("every platform has a real brand color; only the generic entry keeps slate", () => {
-  assert.equal(CONNECTION_PLATFORMS.length, 49);
+  assert.equal(CONNECTION_PLATFORMS.length, 50); // +Todoist
   for (const platform of CONNECTION_PLATFORMS) {
     const brand = platformBrandColor(platform);
     assert.match(brand, HEX, platform.id + " brand color");

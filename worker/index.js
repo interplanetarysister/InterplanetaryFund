@@ -11,6 +11,7 @@ import { routeAudioClips } from './audioClips.js';
 import { routeCaptionGeneration } from './captionGeneration.js';
 import { routeGeocodeCity } from './geocodeCity.js';
 import { routeNexusMaps } from './nexusMaps.js';
+import { routeAgentTools } from './tools/mcpRoute.js';
 import { routeCoordinationStatus } from './coordination.js';
 import { strategyRoute } from './agents/strategy.js';
 import { routeTeamQuestion } from './agents/teamQuestion.js';
@@ -89,6 +90,14 @@ export default {
     }
     if (pathname === '/api/geocode/city') return routeGeocodeCity(request, env);
     if (pathname === '/api/nexus/maps') return routeNexusMaps(request, env);
+    if (pathname === '/api/agents/tools/invoke' ||
+        pathname === '/api/agents/tools/catalog' ||
+        pathname === '/api/agents/tools/permissions' ||
+        pathname === '/api/agents/tools/audit') {
+      // Member-JWT only: executive/user-agent credential tokens are unmapped
+      // in the scope guard and 403 before dispatch.
+      return routeAgentTools(request, env, fetch, principal);
+    }
     if (pathname === '/api/coordination/status') return routeCoordinationStatus(request, env);
     if (pathname.startsWith('/api/executive/') || pathname.startsWith('/api/investor-meeting/')) {
       return routeExecutiveRequest(request, env, fetch, principal);

@@ -120,6 +120,15 @@ const MUTATING_DEFINER_FUNCTIONS = new Set([
   "public.ifund_member_mail_cancel",
   "public.ifund_member_mail_claim",
   "public.ifund_member_mail_complete",
+  // Agent MCP tool permissions (migration 20261218201000, reviewed
+  // 2026-12-18): set_tool_permission derives owner from auth.uid() and
+  // requires member connection; authorize/complete are service-role-only
+  // and write only the tool audit row. Destructive toggles are exact-only
+  // in SQL; no financial authority. agent-tool-permissions-db.test.js
+  // executes grants, owner isolation, and deny-path audit in PostgreSQL.
+  "public.ifund_set_tool_permission",
+  "public.ifund_agent_tool_authorize",
+  "public.ifund_agent_tool_complete",
   // Atomic, authenticated and rate-capped free image quota from the separately tested pending migration.
   "public.ifund_ai_image_consume_free_quota",
   // Existing privileged mutations discovered by the repository-wide definer scan.

@@ -46,6 +46,8 @@ const EXPECTED_SCOPES = {
     "instagram_business_manage_messages",
     "instagram_business_manage_insights",
   ],
+  notion: ["default"],
+  todoist: ["data:read_write"],
 };
 
 const read = (path) =>
@@ -57,8 +59,8 @@ test("the authorization request covers every OAuth provider, one by one", () => 
     [...OAUTH_CONSENT_IDS].sort(),
     [...new Set(Object.values(OAUTH_PLATFORM_IDS))].sort(),
   );
-  assert.equal(OAUTH_CONSENT_PROVIDERS.length, 15);
-  assert.equal(new Set(OAUTH_CONSENT_IDS).size, 15);
+  assert.equal(OAUTH_CONSENT_PROVIDERS.length, 17);
+  assert.equal(new Set(OAUTH_CONSENT_IDS).size, 17);
   for (const id of oauthProviders) {
     const entry = oauthConsent(id);
     assert.ok(entry, `${id} must have an authorization request`);
