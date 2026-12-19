@@ -86,11 +86,11 @@ test("report attaches suggested values only to deterministic fixes", () => {
   const summary = report.fixFirst.findings.find(f => f.id === "summary_punctuation");
   assert.equal(summary.applyField, "summary");
   assert.equal(summary.suggestedValue, "We serve neighbors every week.");
+  // Round 3 supersedes the round-1 pin: deterministic fact-free fixes
+  // (structure, funding use, CTA, social proof) carry suggested values;
+  // anything needing owner facts is labeled needsInput instead.
   for (const finding of report.fixFirst.findings)
-    if (!["summary_punctuation", "story_punctuation", "title_spacing", "summary_redundancy",
-      "story_redundancy", "repeated_sentences", "story_terminal_punctuation",
-      "excess_punctuation", "multiple_spaces"].includes(finding.id))
-      assert.equal(finding.suggestedValue, undefined, finding.id);
+    assert.ok(applyableRecommendation(finding) || finding.needsInput, finding.id);
 });
 
 function fakeClient(ownerId) {

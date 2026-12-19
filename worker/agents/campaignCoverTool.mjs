@@ -22,6 +22,8 @@
 // 4. The attach compare-and-set only matched cover_image_url='' — a
 //    draft whose cover is NULL never matched. One bounded retry with
 //    the is.null variant keeps the CAS (never overwrites a cover).
+import { routeImageStudio } from "../imageStudio.js";
+import { onRequest as uploadCoverObject } from "../../apps/web/functions/api/media/campaign/upload.js";
 const ORIGIN="https://interplanetaryfund.com";
 const JPEG_LIMIT=5*1024*1024;
 const SUBJECTS={
@@ -63,17 +65,34 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
   let uploaded=false;
   try {
     const auth={authorization:"Bearer "+api.jwt, "content-type":"application/json"};
-    const generateOnce=style=>fetcher(ORIGIN+"/api/ai/images/generate",{
-      method:"POST",headers:auth,signal:AbortSignal.timeout(240000),
-      body:JSON.stringify({title:"Campaign illustration",style,
-        description:"A non-photorealistic symbolic illustration of "+(SUBJECTS[category]||SUBJECTS.other)+". No real people, names, text, or documentary claims."})});
+    // Round 3 root cause (HTTP 522): this tool runs inside the Pages
+    // Function and fetched its own public origin, a same-zone subrequest
+    // that times out at the edge during long flux generations. Use the
+    // service binding, else the in-process quota-enforced handler, and
+    // only fall back to the public origin when neither is bound (e.g.
+    // the isolated agent-question Worker without an AI binding).
+    const generateOnce=style=>{
+      const body=JSON.stringify({title:"Campaign illustration",style,
+        description:"A non-photorealistic symbolic illustration of "+(SUBJECTS[category]||SUBJECTS.other)+". No real people, names, text, or documentary claims."});
+      const request=new Request(ORIGIN+"/api/ai/images/generate",{method:"POST",headers:auth,body});
+      if(typeof env?.IFUND_IMAGE_STUDIO?.fetch==="function")
+        return env.IFUND_IMAGE_STUDIO.fetch(request);
+      if(env?.IFUND_IMAGE_AI_ENABLED==="enabled"&&typeof env?.AI?.run==="function")
+        return routeImageStudio(request,{
+          ...env,
+          SUPABASE_URL:env.SUPABASE_URL||env.VITE_SUPABASE_URL,
+          SUPABASE_PUBLISHABLE_KEY:env.SUPABASE_PUBLISHABLE_KEY||env.VITE_SUPABASE_PUBLISHABLE_KEY,
+        },fetcher);
+      return fetcher(ORIGIN+"/api/ai/images/generate",{
+        method:"POST",headers:auth,signal:AbortSignal.timeout(240000),body});
+    };
     let generated;
     try { generated=await generateOnce("interstellar"); }
     catch { generated=await generateOnce("futuristic"); }
     // One bounded retry with a different style for transient provider /
-    // lettering failures (502/503). Quota (429), consent (403) and auth
+    // lettering/edge failures (502/503/504/522). Quota (429), consent (403) and auth
     // (401) answers are definitive — never retried, never hidden.
-    if(generated.status===502||generated.status===503) {
+    if([502,503,504,522].includes(generated.status)) {
       try { generated=await generateOnce("futuristic"); } catch { /* keep first answer */ }
     }
     if(!generated.ok) {
@@ -103,9 +122,16 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
        bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)
       return {status:"blocked",detail:"Artwork exceeded the upload limit."};
     const digest=await sha256(bytes);
-    const response=await fetchWithOneRetry(fetcher,ORIGIN+"/api/media/campaign/upload",{
-      method:"POST",headers:{authorization:auth.authorization,origin:ORIGIN,"content-type":"image/jpeg"},
-      body:bytes,signal:AbortSignal.timeout(60000)});
+    // Same same-zone rule for upload: in-process handler (identical
+    // owner/quota/ledger checks) when the R2 binding is present.
+    const uploadOnce=()=>typeof env?.IFUND_CAMPAIGN_MEDIA?.put==="function"
+      ? uploadCoverObject({env,request:new Request(ORIGIN+"/api/media/campaign/upload",{
+          method:"POST",headers:{authorization:auth.authorization,origin:ORIGIN,"content-type":"image/jpeg"},
+          body:bytes})})
+      : fetcher(ORIGIN+"/api/media/campaign/upload",{
+          method:"POST",headers:{authorization:auth.authorization,origin:ORIGIN,"content-type":"image/jpeg"},
+          body:bytes,signal:AbortSignal.timeout(60000)});
+    const response=await fetchWithOneRetry(uploadOnce,ORIGIN+"/api/media/campaign/upload",{});
     if(response.status!==201) return {status:"blocked",detail:"Artwork storage could not be verified; check the media library before retrying."};
     const saved=await response.json();
     if(typeof saved?.url!=="string"||!/^https:\/\/interplanetaryfund\.com\/api\/media\/campaign\/file\/[0-9a-f-]{36}\.jpg$/i.test(saved.url)||

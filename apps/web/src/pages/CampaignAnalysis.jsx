@@ -301,6 +301,9 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
                 <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-primary underline">Preview suggested {applyable.field}</summary>
                 <p className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-xl border border-border bg-card p-3">{String(applyable.value)}</p>
               </details>}
+              {!applyable && finding.needsInput && <p className="mt-1 font-semibold">{finding.needsInputReason || "Needs your input."}</p>}
+              {!applyable && !finding.needsInput && applyableRecommendation(finding) && !canApply &&
+                <p className="mt-1 font-semibold">Preview and Apply are available to the owner on a draft campaign.</p>}
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 {applyable && <button type="button" disabled={apply?.phase === "applying" || apply?.phase === "applied"}
                   onClick={() => applyFinding(finding)} aria-label={"Apply suggestion: " + finding.title}
