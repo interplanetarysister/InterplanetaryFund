@@ -103,11 +103,12 @@ test("scanner self-check: synthetic focusable aria-hidden is caught", () => {
   assert.equal(focusableHidden('<button aria-label="Close">x</button>').length, 0);
 });
 
-test("aria-hidden inventory pinned: 243 literal true, none dynamic, none focusable", () => {
+test("aria-hidden inventory pinned: 374 literal true, none dynamic, none focusable", () => {
   const texts = scan();
-  assert.equal(texts.size, 255); // +AgentSocialCredentials.jsx from #572
-  // 242 pre-existing + the dialog close X fixed in this chunk.
-  assert.equal(count(texts, 'aria-hidden="true"'), 243);
+  assert.equal(texts.size, 256); // +MediaKit.jsx
+  // 242 pre-existing + dialog close X (chunk 35) + 124 chunk-36
+  // decorative icons/map groups in components/**.
+  assert.equal(count(texts, 'aria-hidden="true"'), 374); // +7 decorative icons/img in MediaKit
   assert.equal(count(texts, "aria-hidden={"), 0);
   assert.equal(count(texts, 'aria-hidden="false"'), 0);
   for (const [file, text] of texts) {
@@ -218,6 +219,6 @@ test("lucide icon inventory pinned for the next sweep", () => {
       }
     }
   }
-  assert.equal(total, 449);
-  assert.equal(hidden, 188); // 187 pre-existing + dialog close X
+  assert.equal(total, 454); // +5 lucide icons in MediaKit
+  assert.equal(hidden, 308); // +5 hidden lucide icons in MediaKit // 187 + dialog X (35) + 115 components icons (36; Layout 2nd-import pair uncounted here)
 });

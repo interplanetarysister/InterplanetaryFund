@@ -1706,6 +1706,32 @@
    "page": 48,
    "disposition": "folded",
    "redirect_target": "/walkthrough"
+  },
+  {
+   "route": "/media-kit",
+   "role": "public",
+   "component": "MediaKit",
+   "source_status": "not_verified",
+   "source_evidence": "",
+   "behavior_evidence": "",
+   "backend_evidence": "",
+   "owner": "frontend",
+   "page": 49,
+   "disposition": "kept",
+   "redirect_target": null
+  },
+  {
+   "route": "/press",
+   "role": "public",
+   "component": "Navigate",
+   "source_status": "not_verified",
+   "source_evidence": "",
+   "behavior_evidence": "",
+   "backend_evidence": "",
+   "owner": "frontend",
+   "page": 49,
+   "disposition": "folded",
+   "redirect_target": "/media-kit"
   }
  ],
   "target_pages": [

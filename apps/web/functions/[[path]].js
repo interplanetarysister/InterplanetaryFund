@@ -33,7 +33,7 @@ export const KNOWN_PATHS = new Set([
   "/privacy", "/delete-account", "/health-privacy", "/contact", "/login",
   "/register", "/forgot-password", "/reset-password", "/auth/callback",
   "/auth/mobile-callback", "/onboarding", "/activate", "/founding-members",
-  "/download", "/walkthrough", "/guide", "/oauth/consent", "/discover", "/shorts", "/globe",
+  "/download", "/walkthrough", "/guide", "/media-kit", "/press", "/oauth/consent", "/discover", "/shorts", "/globe",
   "/institutions", "/fund-your-mission", "/sponsor", "/atlas", "/agents",
   "/messaging", "/mission", "/media-studio", "/ai-images", "/devices",
   "/ops", "/platform", "/analytics", "/donors", "/connect", "/dashboard",
@@ -75,7 +75,7 @@ const ADMIN_TABS = new Set([
 ]);
 
 // Real static trees in public/ — never rewrite their responses.
-const STATIC_PREFIXES = ["/docs", "/stitch-review/", "/fonts/", "/images/", "/platform-logos/"];
+const STATIC_PREFIXES = ["/docs", "/stitch-review/", "/fonts/", "/images/", "/platform-logos/", "/media-kit/"];
 
 const ASSET_EXTENSION =
   /\.(?:js|mjs|css|map|json|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|mp4|webm|mp3|wav|pdf|txt|xml|webmanifest)$/i;

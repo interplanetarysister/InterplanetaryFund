@@ -1,0 +1,16 @@
+Interplanetary Fund — Brand Guidelines
+
+Logo: the planet mark alone, no text inside it. Beside it, typeset "Interplanetary Fund" in Space Grotesk. Do not stretch, recolor, or add effects.
+Fonts: Space Grotesk (headlines), Inter (body).
+Colors:
+- Deep space navy: #080c19
+- Nebula violet: #6d28d9
+- Soft violet: #c4b5fd
+- Signal cyan: #67e8f9
+- Orbit teal: #6be9dc
+- Ice: #f3f8ff
+Voice: clarity, warmth, precision — "Real people. Real impact. Real futures."
+Positioning:
+- AI POWERED FUNDRAISING. HUMAN-PURPOSED IMPACT.
+- Every person is a world. Every idea is a future. Together, we fund what comes next.
+- What If?
