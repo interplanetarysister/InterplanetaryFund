@@ -383,6 +383,7 @@ function CampaignWorkspaceSession({ id, user }) {
       const ok = await save(status);
       if (!ok) return;
     }
+    if (!alive.current) return;
     setTab(target);
   }
 
@@ -403,6 +404,7 @@ function CampaignWorkspaceSession({ id, user }) {
         ? "Your campaign is published and visible on Discover."
         : "Your campaign is paused and hidden from Discover.");
     } catch (cause) {
+      if (!alive.current) return;
       setError(cause?.message || "The campaign status change was not saved.");
       if (isCampaignConflict(cause)) load();
     } finally {

@@ -42,3 +42,8 @@ test("tab switch never publishes: only the Publish button requests active status
   // status, so a draft stays a draft.
   assert.match(page, /onSubmit=\{\(event\) => \{ event\.preventDefault\(\); save\(status\); \}\}/);
 });
+
+test("a completed save cannot navigate back to a workspace that was left during the request", () => {
+  const body = page.slice(page.indexOf("  async function switchTab(target)"), page.indexOf("  async function toggleStatus()"));
+  assert.match(body, /if \(!ok\) return;[\s\S]*if \(!alive\.current\) return;\s*setTab\(target\);/);
+});
