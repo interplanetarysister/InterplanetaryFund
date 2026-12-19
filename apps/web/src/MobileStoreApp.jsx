@@ -1,5 +1,8 @@
 import { BrowserRouter, Routes, Route, NavLink, Link, Navigate, useLocation } from "react-router-dom";
 import { Compass, Home, Leaf, UserCircle, Bookmark } from "lucide-react";
+import CosmicPhotoCredit from "@/components/cosmic/CosmicPhotoCredit";
+import { photoForPath } from "@/lib/cosmicPhotos.mjs";
+import { useNatureImage } from "@/lib/useNatureImage";
 import BrandLogo from "@/components/brand/BrandLogo";
 import AuthPage from "@/pages/AuthPage";
 import ResetPassword from "@/pages/ResetPassword";
@@ -31,8 +34,10 @@ const tabStyle = ({ isActive }) => "flex min-h-12 flex-col items-center justify-
 
 function Frame() {
   const location = useLocation();
+  const photoKey = photoForPath(location.pathname);
+  const photo = useNatureImage(photoKey);
   const authentication = /^\/(?:login|register|forgot-password|reset-password|auth\/callback)/.test(location.pathname);
-  return <div className="min-h-dvh bg-[#091821] text-slate-100">
+  return <div className="ifund-mobile-cosmic-frame min-h-dvh bg-[#091821] text-slate-100" style={{backgroundImage: photo ? `linear-gradient(180deg, rgba(9,24,33,.75), #091821 42rem), url("${photo}")` : undefined, backgroundSize:"auto,100% auto",backgroundRepeat:"no-repeat"}}>
     <header className="sticky top-0 z-40 border-b border-emerald-300/20 bg-[#0c202a]/95 px-4 py-3 shadow-lg backdrop-blur" style={{paddingTop:"max(env(safe-area-inset-top), 12px)"}}>
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
         <Link to="/" aria-label="Interplanetary Fund home" className="inline-flex min-h-11 items-center gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200">
@@ -82,6 +87,7 @@ function Frame() {
       </div>
     </nav>}
     <footer className="mx-auto max-w-3xl space-y-2 border-t border-emerald-300/10 px-5 py-5 text-center text-xs text-slate-400">
+      <CosmicPhotoCredit photoKey={photoKey} className="text-slate-300" />
       <p>Interplanetary Fund · Explore, organize and share fundraising causes.</p>
       <p className="flex flex-wrap items-center justify-center gap-4">
         <Link to="/terms" className="inline-flex min-h-11 items-center underline">Terms</Link>

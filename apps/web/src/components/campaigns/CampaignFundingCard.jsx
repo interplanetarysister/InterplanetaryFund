@@ -36,7 +36,7 @@ export default function CampaignFundingCard({ campaign, onDonate, className = ""
           <p className="text-sm text-stone-500">raised of ${totals.goal.toLocaleString()} goal</p>
         </span>
       </div>
-      <div className="ifund-vine mb-4" role="progressbar" aria-valuenow={Math.round(totals.percentage)} aria-valuemin={0} aria-valuemax={100} aria-label={`${Math.round(totals.percentage)}% of goal raised`}><span className="ifund-vine-fill" style={{ width: `${totals.percentage}%` }} /><span aria-hidden="true" className="ifund-vine-leaf" style={{ left: `${totals.percentage}%` }} /></div>
+      <div className="ifund-vine mb-4" role="progressbar" aria-valuenow={Math.round(totals.percentage)} aria-valuemin={0} aria-valuemax={100} aria-label={`${Math.round(totals.percentage)}% of goal raised`}><span className="ifund-vine-fill" style={{ width: `${totals.percentage}%` }} />{totals.percentage > 0 && <span aria-hidden="true" className="ifund-vine-leaf" style={{ left: `${totals.percentage}%` }} />}</div>
       </>) : (
         <p className="text-sm text-stone-500 mb-4">Verified funding totals appear here as live PayPal donations come in.</p>
       )}

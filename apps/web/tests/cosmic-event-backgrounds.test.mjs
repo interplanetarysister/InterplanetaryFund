@@ -93,34 +93,29 @@ test("eventForPath falls back safely and keeps embeds clean", () => {
   assert.equal(eventForPath("/u/abc123"), "galaxy");
 });
 
-test("the background component covers every variant and stays out of the way", async () => {
+test("legacy markers are noninteractive and every event resolves to a credited local photo", async () => {
   const component = await readFile(new URL("src/components/cosmic/CosmicEventBackground.jsx", webRoot), "utf8");
+  const { COSMIC_PHOTOS, photoForEvent } = await import("../src/lib/cosmicPhotos.mjs");
   assert.match(component, /aria-hidden="true"/);
   assert.match(component, /data-cosmic-event=\{event\}/);
   assert.match(component, /event === COSMIC_EVENT_NONE/);
-  assert.match(component, /return null/);
   for (const event of COSMIC_EVENTS) {
-    assert.match(component, new RegExp(`["']${event.replace("-", "\\-")}["']|\\b${event.replace("-", "\\-")}:`), `${event} has no layers in the component`);
+    const key = photoForEvent(event);
+    assert.ok(COSMIC_PHOTOS[key]?.credit, event);
+    const { default: asset } = await import(`../src/lib/nature/${key}.mjs`);
+    assert.match(asset, /^data:image\//);
   }
 });
 
-test("the event stylesheet defines every variant and freezes on reduced motion", async () => {
+test("there is a single static photo layer with no synthetic event animations", async () => {
   const css = await readFile(new URL("src/styles-cosmic-events.css", webRoot), "utf8");
+  const shared = await readFile(new URL("src/styles-cosmic-refinement.css", webRoot), "utf8");
   const indexCss = await readFile(new URL("src/index.css", webRoot), "utf8");
   assert.match(indexCss, /@import "\.\/styles-cosmic-events\.css";/);
-  assert.match(css, /\.cosmic-event \{[^}]*position: fixed/);
-  assert.match(css, /\.cosmic-event \{[^}]*pointer-events: none/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
-  assert.match(css, /animation: none !important/);
-  for (const layer of [
-    "ce-stars", "ce-burst-core", "ce-burst-ring", "ce-burst-rays",
-    "ce-comet-head", "ce-comet-tail", "ce-eclipse-corona", "ce-eclipse-disc",
-    "ce-lunar-glow", "ce-lunar-disc", "ce-flare-arc", "ce-flare-ember",
-    "ce-nebula", "ce-galaxy-core", "ce-galaxy-spiral", "ce-orbit",
-    "ce-pulsar-core", "ce-pulsar-beam", "ce-meteor", "ce-aurora", "ce-accretion", "ce-hole",
-  ]) {
-    assert.match(css, new RegExp(`\\.${layer}\\b`), `${layer} has no CSS`);
-  }
+  assert.match(css, /\.cosmic-event \{[^}]*display: none[^}]*pointer-events: none/);
+  assert.doesNotMatch(css, /@keyframes|\.ce-/);
+  assert.match(shared, /var\(--ifund-cosmic-photo, none\)/);
+  assert.match(shared, /prefers-contrast: more/);
 });
 
 test("Layout paints the page event behind the app content", async () => {
@@ -135,9 +130,9 @@ test("every public page mounts its own mapped event", async () => {
   for (const [file, event] of Object.entries(PUBLIC_PAGES)) {
     const source = await readFile(new URL(file, webRoot), "utf8");
     assert.match(source, /import CosmicEventBackground from "@\/components\/cosmic\/CosmicEventBackground";/, `${file} does not import the background`);
-    assert.match(source, new RegExp(`<CosmicEventBackground event="${event}" \\/>`), `${file} should mount ${event}`);
+    assert.match(source, new RegExp(`<CosmicEventBackground event="${event}"(?: showCredit)? \\/>`), `${file} should mount ${event}`);
   }
   const auth = await readFile(new URL("src/pages/AuthPage.jsx", webRoot), "utf8");
   assert.match(auth, /const cosmicEvent = isRegister \? "nebula" : "lunar-eclipse";/);
-  assert.match(auth, /<CosmicEventBackground event=\{cosmicEvent\} \/>/);
+  assert.match(auth, /<CosmicEventBackground event=\{cosmicEvent\}(?: showCredit)? \/>/);
 });

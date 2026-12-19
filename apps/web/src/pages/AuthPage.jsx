@@ -274,7 +274,7 @@ export default function AuthPage({ mode = "login", embedded = false }) {
   if (isRegister && !legalReviewed) {
     return (
       <Wrapper className="ifund-public ifund-auth min-h-dvh px-5 py-12 text-white">
-        <CosmicEventBackground event={cosmicEvent} />
+        <CosmicEventBackground event={cosmicEvent} showCredit />
         <div className="mx-auto w-full max-w-xl">
           <Link to="/" className="inline-flex min-h-11 items-center"><BrandLogo size="sm" nameClassName="text-slate-100" /></Link>
           <section className="ifund-auth-card mt-7 rounded-3xl p-6 sm:p-10">
@@ -310,6 +310,7 @@ export default function AuthPage({ mode = "login", embedded = false }) {
   }
   return (
     <Wrapper className="ifund-public ifund-auth min-h-dvh px-5 py-12 text-white">
+      <CosmicEventBackground event={cosmicEvent} showCredit />
       <div className="mx-auto w-full max-w-md">
         <Link to="/" className="inline-flex min-h-11 items-center">
           <BrandLogo size="sm" nameClassName="text-slate-100" />

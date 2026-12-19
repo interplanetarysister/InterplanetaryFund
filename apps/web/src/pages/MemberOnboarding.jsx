@@ -1,3 +1,4 @@
+import CosmicPhotoCredit from "@/components/cosmic/CosmicPhotoCredit";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { loadMyProfile, saveMyProfile } from "@/lib/memberProfile";
@@ -159,5 +160,6 @@ export default function MemberOnboarding({ embedded = false }) {
         </div>
       </section>
     </>}
+  <CosmicPhotoCredit photoKey="nebula" className="text-muted-foreground" />
   </Wrapper>;
 }

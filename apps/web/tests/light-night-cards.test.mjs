@@ -24,29 +24,11 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-test("light night sky: star field and glow layers get deep-hued light variants, dark untouched", () => {
-  const css = read("src/styles-cosmic-events.css");
-  // Dark rules still use white dots / pale gold.
-  assert.match(css, /\.ce-stars \{[^}]*rgba\(255, 255, 255, 0\.9\)/);
-  assert.match(css, /\.ce-burst-core \{[^}]*#ffd27a/);
-  // Light variants exist for every pale layer and use deep hues.
-  for (const layer of ["ce-stars", "ce-burst-core", "ce-burst-ring", "ce-burst-rays",
-    "ce-comet-head", "ce-comet-tail", "ce-nebula-1", "ce-nebula-2", "ce-nebula-3",
-    "ce-galaxy-core", "ce-galaxy-spiral", "ce-orbit", "ce-pulsar-core",
-    "ce-pulsar-beam", "ce-meteor", "ce-aurora-1", "ce-aurora-2"]) {
-    assert.match(css, new RegExp(`html:not\\(\\.dark\\) \\.${layer} \\{`), `${layer} has no light variant`);
-  }
-  assert.match(css, /html:not\(\.dark\) \.ce-stars \{[^}]*rgba\(30, 58, 138, 0\.55\)/);
-  assert.match(css, /html:not\(\.dark\) \.ce-nebula-1 \{[^}]*rgba\(109, 40, 217, 0\.55\)/);
-  assert.match(css, /html:not\(\.dark\) \.ce-meteor \{[^}]*rgba\(30, 64, 175, 0\.9\)/);
-  // No light variant recolors the dark-island layers: eclipse, lunar,
-  // flare and black-hole layers are dark/saturated already and stay.
-  for (const layer of ["ce-eclipse-disc", "ce-lunar-disc", "ce-flare-arc", "ce-hole"]) {
-    assert.doesNotMatch(css, new RegExp(`html:not\\(\\.dark\\) \\.${layer} \\{`), `${layer} must not gain a light variant`);
-  }
-  // Light event opacity stays .5 (dark keeps .85).
-  assert.match(css, /\.cosmic-event \{[^}]*opacity: 0\.5;/);
-  assert.match(css, /\.dark \.cosmic-event \{[^}]*opacity: 0\.85;/);
+test("night sky: photography is static, shaded, and available in both themes", () => {
+  const css = read("src/styles-cosmic-refinement.css");
+  assert.match(css, /var\(--ifund-cosmic-photo, none\)/);
+  assert.match(css, /html\.dark/);
+  assert.doesNotMatch(css, /cosmic-symmetry|@keyframes/);
 });
 
 test("night cards: shared opt-in class is light-scoped with the night palette", () => {

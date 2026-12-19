@@ -69,11 +69,11 @@ test("cosmic geometry stays the single rendered authority: symmetric, local, mot
   const geometry = read("apps/web/src/styles-cosmic-refinement.css");
   const shell = read("apps/web/src/components/agents/GlobalAgentCompanion.jsx");
   // Symmetric local motif with balanced diagonal falloff, reduced-motion and print guards.
-  assert.match(geometry, /cosmic-symmetry\.svg/u);
-  assert.match(geometry, /cosmic-eclipse\.svg/u);
+  assert.doesNotMatch(geometry, /cosmic-symmetry\.svg/u);
+  assert.match(geometry, /var\(--ifund-cosmic-photo, none\)/u);
   assert.match(geometry, /prefers-reduced-motion/u);
-  assert.match(geometry, /@media print/u);
-  assert.equal((geometry.match(/radial-gradient\(ellipse/g) || []).length >= 2, true, "balanced radial pair required");
+  assert.match(geometry, /prefers-contrast: more\), print/u);
+  assert.match(geometry, /linear-gradient/);
   assert.doesNotMatch(geometry, /https?:\/\//u, "decorative assets must stay local");
   // Dashboard Earth treatment remains excluded from decorative geometry.
   assert.match(shell, /pathname==="\/dashboard"\?" ifund-preserve-earth"/u);
@@ -82,6 +82,6 @@ test("cosmic geometry stays the single rendered authority: symmetric, local, mot
   const surface = read("apps/web/src/styles/premium-surface.css");
   assert.doesNotMatch(surface, /cosmic-symmetry|data:image\/svg/u);
   // Bundled local assets actually exist for both layers.
-  assert.ok(exists("apps/web/public/cosmic-symmetry.svg"), "local symmetry asset required");
-  assert.ok(exists("apps/web/public/cosmic-eclipse.svg"), "local eclipse asset required");
+  assert.ok(exists("apps/web/src/lib/nature/nebula.mjs"), "local nebula photo required");
+  assert.ok(exists("apps/web/src/lib/nature/eclipse.mjs"), "local eclipse photo required");
 });

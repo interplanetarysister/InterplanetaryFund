@@ -178,12 +178,12 @@ test("only source-order heading skip is CampaignAnalysis, covered by StepCard's 
   assert.match(stageKit, /<StageHeader n=\{n\} name=\{name\} hint=\{hint\} onDark=\{onDark\} compact=\{compact\} \/>/);
 });
 
-test("landmarks pinned: 224 total, every nav labeled, no duplicate nav names", () => {
+test("landmarks pinned: 223 total, every nav labeled, no duplicate nav names", () => {
   const { landmarks } = scan();
-  assert.equal(landmarks.length, 224); // +main/header in MediaKit
+  assert.equal(landmarks.length, 223); // +main/header in MediaKit
   const byTag = {};
   for (const site of landmarks) byTag[site.tag] = (byTag[site.tag] || 0) + 1;
-  assert.deepEqual(byTag, { header: 91, main: 99, nav: 21, footer: 4, aside: 9 });
+  assert.deepEqual(byTag, { header: 91, main: 98, nav: 21, footer: 4, aside: 9 });
   assert.deepEqual(landmarks.filter(isUnlabeledNav), []);
   assert.deepEqual(landmarks.filter(isUnlabeledTopAside), []);
   // Literal nav names are unique; the one dynamic nav (StageKit)

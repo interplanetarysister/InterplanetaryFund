@@ -2,7 +2,7 @@
 // 2026-11-28: each page gets its own event).
 //
 // Every primary page maps to one of the event variants rendered by
-// CosmicEventBackground (pure CSS/SVG-free, no images, no network). Detail
+// the shared photo palette (local assets, no third-party delivery). Detail
 // and admin routes inherit by prefix, exactly like Layout's PAGE_TITLES.
 // Unknown routes fall back to the quiet "starfield"; embedded campaign pages
 // return "none" so iframed embeds stay visually clean.
