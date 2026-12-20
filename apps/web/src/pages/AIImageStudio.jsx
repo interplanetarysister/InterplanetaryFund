@@ -100,6 +100,9 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
   }
   async function generate(event, improve = false) {
     event?.preventDefault();
+    // This studio is embedded inside the unified editor; its submit must
+    // never bubble into a parent form/handler (2026-12-20 silent-reset).
+    event?.stopPropagation();
     if (operationLock.current || busy) return;
     try { validateArtworkCaption(exactCaption); } catch (cause) { setError(cause.message); return; }
     if (title.trim().length < 4 || title.trim().length > 150 ||
@@ -236,6 +239,11 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
     </header>
     <TrialCreationBalance />
     <PremiumOpportunity context="artwork" />
+    {/* Feedback above the form: in the no-scroll unified editor an error
+        rendered below the form can sit off-screen and read as a silent
+        reset. Failures must be visible where the member is looking. */}
+    {error && <p role="alert" className="ifund-feedback-error">{error}</p>}
+    {message && <p role="status" className="ifund-feedback-success">{message}</p>}
     <form onSubmit={generate} className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-7">
       <h3 className="text-xl font-semibold">Illustrate your cause</h3>
       <label className="block text-sm font-medium">Campaign title
@@ -303,8 +311,6 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       </button>
     </form>
     {!imageUrl && <p className="text-sm text-muted-foreground">Generate artwork first — Save and Edit appear here with your image.</p>}
-    {error && <p role="alert" className="ifund-feedback-error">{error}</p>}
-    {message && <p role="status" className="ifund-feedback-success">{message}</p>}
     {imageUrl && <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
       <h3 className="text-xl font-semibold">Review {artworkKind === "improved" ? "improved" : "generated"} illustration</h3>
       <img src={imageUrl} alt={"AI illustration for " + title} className="max-h-[550px] w-full rounded-xl object-contain" />

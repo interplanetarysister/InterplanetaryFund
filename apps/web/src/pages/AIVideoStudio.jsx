@@ -405,6 +405,12 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
 
   async function generate(event) {
     event?.preventDefault();
+    // Defense in depth: the image studio embedded in the Image tab owns
+    // its own form. A submit bubbling up from that nested form must never
+    // run video validation here — it switched the editor to the Video tab
+    // with an empty prompt, which read as the image form silently
+    // resetting (Orbital Dispatch, 2026-12-20).
+    if (event?.target && event?.currentTarget && event.target !== event.currentTarget) return;
     if (busy) return;
     if (prompt.trim().length < 20 || prompt.trim().length > 900) {
       setError("Describe the video in 20 to 900 characters.");
@@ -704,17 +710,22 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
   }
 
   if (availability !== "enabled") {
+    // Image generation is independent of video availability: never hide
+    // the embedded image studio behind a video status check.
     return (
-      <section className="space-y-3 rounded-2xl border border-border bg-card p-5" aria-label="Video generation status">
-        <h2 className="text-xl font-semibold">Video generation</h2>
-        <p className="text-sm text-muted-foreground">
-          {availability === "checking"
-            ? "Checking whether video generation is enabled…"
-            : availability === "unreachable"
-              ? <>Couldn't check video status. Refresh, or upload in the Editor tab.</>
-              : <>Video generation is turned off on this deployment — this Studio will not pretend to generate a video. Upload in the Editor.</>}
-        </p>
-      </section>
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
+        <section className="space-y-3 rounded-2xl border border-border bg-card p-5" aria-label="Video generation status">
+          <h2 className="text-xl font-semibold">Video generation</h2>
+          <p className="text-sm text-muted-foreground">
+            {availability === "checking"
+              ? "Checking whether video generation is enabled…"
+              : availability === "unreachable"
+                ? <>Couldn't check video status. Refresh, or upload in the Editor tab.</>
+                : <>Video generation is turned off on this deployment — this Studio will not pretend to generate a video. Upload in the Editor.</>}
+          </p>
+        </section>
+        {imageStudio}
+      </div>
     );
   }
 
@@ -739,7 +750,10 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
           When the pilot fills, generation pauses — it never switches to paid generation on its own.
         </p>
       )}
-      <form onSubmit={generate} className="ifund-unified-editor" aria-label="Unified image and video editor">
+      {/* Not a <form>: the Image tab embeds AIImageStudio, which owns its
+          own form. Nested forms made the image submit bubble into video
+          validation, switching tabs and looking like a silent reset. */}
+      <div className="ifund-unified-editor" role="group" aria-label="Unified image and video editor">
         <div role="tablist" aria-label="Editor sections" className="ifund-unified-tabs">
           {EDITOR_TABS.map(([id, label, fullLabel]) => (
             <button key={id} type="button" role="tab" id={"unified-tab-" + id}
@@ -1196,7 +1210,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
           <button type="button" className={button} onClick={saveDraft} disabled={Boolean(busy)} aria-label="Save project">
             Save
           </button>
-          <button type="submit" className="ifund-interactive min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-60" disabled={Boolean(busy)}>
+          <button type="button" onClick={generate} className="ifund-interactive min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-60" disabled={Boolean(busy)}>
             {busy === "generate" ? "Generating…" : "Generate"}
           </button>
           {job?.media_id && previewFile ? (
@@ -1212,7 +1226,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
             </button>
           )}
         </div>
-      </form>
+      </div>
     </section>
   );
 }
