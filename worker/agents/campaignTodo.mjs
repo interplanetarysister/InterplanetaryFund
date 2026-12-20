@@ -129,6 +129,11 @@ export function stripInstructionMeta(value) {
     .replace(/\b(?:in|with)\s+(?:double\s+)?quotes\b/gi, " ")
     .replace(/\bpurpose\s*[:=]\s*/gi, " ")
     .replace(/\b(?:test\s+)?(?:campaign|fundraiser)\s+draft\b/gi, " ")
+    // Leftover instruction adjectives ("a private draft campaign …"
+    // left "Private,.." in the purpose and then in the title).
+    .replace(/\b(?:private|unpublished)\s+(?:draft\s+)?(?=[,.;]|$)/gi, " ")
+    .replace(/[,;:]\s*[.,;:]+/g, " ")
+    .replace(/\s+([,.;:!?])/g, "$1")
     .replace(/["“”]/g, " ")
     .replace(/\s+/g, " ")
     .replace(/\s+([,.;:!?])/g, "$1")
@@ -210,11 +215,23 @@ export function verifiedCampaignDraft(rows,expected) {
 }
 // Duplicate guard: an owner draft with the same normalized title created
 // recently is treated as the same campaign, never silently duplicated.
-export function findDuplicateDraft(rows, { title, ownerId } = {}) {
+export function findDuplicateDraft(rows, { title, ownerId, label } = {}) {
   const norm = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const wanted = norm(title);
-  if (!wanted || !Array.isArray(rows)) return null;
-  return rows.find((r) => r && r.owner_id === ownerId && r.status === "draft" && norm(r.title) === wanted) || null;
+  const wantedLabel = norm(label);
+  if ((!wanted && !wantedLabel) || !Array.isArray(rows)) return null;
+  // Exact title, or the required label as a prefix of either title
+  // (a retry with the clean label must match the earlier draft whose
+  // title was label + generated remainder, and vice versa).
+  const prefixOf = (a, b) => a.length >= 8 && (b === a || b.startsWith(a + " "));
+  return rows.find((r) => {
+    if (!r || r.owner_id !== ownerId || r.status !== "draft") return false;
+    const existing = norm(r.title);
+    return existing === wanted ||
+      (wantedLabel && prefixOf(wantedLabel, existing)) ||
+      (wanted && prefixOf(wanted, existing)) ||
+      (wanted && prefixOf(existing, wanted));
+  }) || null;
 }
 // Individual field regeneration preserves every accepted field: only the
 // named field is replaced, and only with a verified non-empty option.

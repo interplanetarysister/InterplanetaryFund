@@ -182,3 +182,22 @@ test("cover R2 register failure cleans up object and fails closed (round 5)",asy
  assert.equal(result.http_status,429);
  assert.equal(objects.size,0);
 });
+test("cover register failure receipt names the database error code",async()=>{
+ const f=fixture();const objects=new Map();
+ const boundEnv={...env,IFUND_CAMPAIGN_MEDIA_ENABLED:"enabled",
+  IFUND_CAMPAIGN_MEDIA:{
+   put:async(key,data)=>{objects.set(key,new Uint8Array(data));},
+   head:async key=>objects.has(key)?{size:objects.get(key).length}:null,
+   get:async key=>objects.has(key)?{size:objects.get(key).length,
+     arrayBuffer:async()=>objects.get(key).buffer}:null,
+   delete:async key=>{objects.delete(key);}}};
+ const api={...f.api,rpc:async(name)=>{
+   if(name==="ifund_public_cover_object_status") return [];
+   throw Object.assign(Error('column reference "owner_id" is ambiguous'),
+     {status:400,code:"42702"});
+ }};
+ const result=await createCampaignCover({api,fetcher:f.fetcher,env:boundEnv,campaignId:ID,category:"other",brief:"cover"});
+ assert.equal(result.status,"blocked");
+ assert.match(result.detail,/HTTP 400, code 42702/);
+ assert.equal(objects.size,0);
+});
