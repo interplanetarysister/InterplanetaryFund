@@ -40,21 +40,13 @@ const SUBJECTS={
 };
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const sha256=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
-// One bounded retry for transient failures only (network throw or 5xx).
-// 429/4xx are definitive answers — retrying would burn allowance or
-// repeat a refused request. The retry re-sends identical bytes/body.
-async function fetchWithOneRetry(fetcher,url,options){
-  try {
-    const response=await fetcher(url,options);
-    if(response.status<500) return response;
-  } catch { /* transient: one bounded retry below */ }
-  return fetcher(url,options);
-}
 export async function createCampaignCover({api,env,campaignId,category,brief,fetcher=fetch}) {
   if(/\b(?:no|without|skip|omit)\s+(?:an?\s+|the\s+)?(?:cover|image|artwork|photo)|\b(?:do not|don't|never)\s+(?:generate|create|use|upload|add)\s+(?:an?\s+|the\s+)?(?:cover|image|artwork|photo)/i.test(brief||""))
     return {status:"deferred",detail:"Member requested no artwork."};
   if(env?.IFUND_AGENT_CAMPAIGN_COVER_ENABLED!=="enabled")
     return {status:"deferred",detail:"Automatic artwork is not enabled on this deployment."};
+  if(env?.IFUND_IMAGE_AI_ENABLED!==undefined&&env.IFUND_IMAGE_AI_ENABLED!=="enabled")
+    return {status:"deferred",detail:"Image generation is disabled on this deployment."};
   if(!UUID.test(api?.user?.id||"")||!UUID.test(campaignId||"")||!api.jwt)
     return {status:"blocked",detail:"A verified owner and draft are required."};
   // Upload requires confirmed email; do not consume the member's generation
@@ -104,17 +96,17 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
       }
       route="public-origin";
       return fetcher(ORIGIN+"/api/ai/images/generate",{
-        method:"POST",headers:auth,signal:AbortSignal.timeout(240000),body});
+        method:"POST",headers:auth,redirect:"manual",signal:AbortSignal.timeout(240000),body});
     };
-    let generated;
+    let generated, retried=false;
     try { generated=await generateOnce("interstellar"); }
-    catch { generated=await generateOnce("futuristic"); }
+    catch { retried=true;generated=await generateOnce("futuristic"); }
     // One bounded retry with a different style for transient provider /
     // edge failures (503/504/522). A 502 means lettering verification
     // already exhausted its corrective renders inside routeImageStudio —
     // retrying would burn another allowance unit, so it is definitive.
     // Quota (429), consent (403) and auth (401) are never retried.
-    if([503,504,522].includes(generated.status)) {
+    if(!retried&&[503,504,522].includes(generated.status)) {
       try { generated=await generateOnce("futuristic"); } catch { /* keep first answer */ }
     }
     if(!generated.ok) {
@@ -165,6 +157,7 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
       const file=crypto.randomUUID()+".jpg", key="campaigns/public/"+file;
       const receiptRow={url:ORIGIN+"/api/media/campaign/file/"+file,
         content_type:"image/jpeg",bytes:bytes.length,sha256:digest};
+      let registrationAttempted=false;
       try {
         await bucket.put(key,bytes,{httpMetadata:{contentType:"image/jpeg",
           cacheControl:"public, max-age=120, must-revalidate"},
@@ -176,6 +169,7 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
            typeof stored.arrayBuffer!=="function"||
            await sha256(await stored.arrayBuffer())!==digest)
           throw Error("image_bytes_unverified");
+        registrationAttempted=true;
         const rows=await api.rpc("ifund_register_public_cover_object",{
           p_object_key:key,p_content_type:"image/jpeg",
           p_byte_count:bytes.length,p_sha256:digest});
@@ -187,19 +181,20 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
       } catch(error) {
         // Ambiguous register response: keep the object only if the
         // owner-scoped ledger lookup proves the row committed.
-        let committed=false;
+        let committed=false, definitelyUnregistered=!registrationAttempted;
         try {
           const rows=await api.rpc("ifund_public_cover_object_status",
             {p_object_key:key});
           const row=Array.isArray(rows)?rows[0]:rows;
+          definitelyUnregistered=Array.isArray(rows)&&rows.length===0;
           committed=Boolean(row&&row.object_key===key&&
             row.owner_id===api.user.id&&row.object_sha256===digest&&
             Number(row.byte_count)===bytes.length&&!row.deleted_at);
-        } catch { /* lookup unavailable: cleanup below */ }
+        } catch { /* Ambiguous registration: preserve bytes for recovery. */ }
         if(committed) saved=receiptRow;
         else {
           try {
-            if(typeof bucket.delete==="function") await bucket.delete(key);
+            if(definitelyUnregistered&&typeof bucket.delete==="function") await bucket.delete(key);
           } catch { /* retained for reviewed recovery */ }
           const status=Number(error?.status)||503;
           return receipt({status:"blocked",http_status:status,
@@ -210,8 +205,9 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
     } else {
       const uploadOnce=()=>fetcher(ORIGIN+"/api/media/campaign/upload",{
         method:"POST",headers:{authorization:auth.authorization,origin:ORIGIN,"content-type":"image/jpeg"},
-        body:bytes,signal:AbortSignal.timeout(60000)});
-      const response=await fetchWithOneRetry(uploadOnce,ORIGIN+"/api/media/campaign/upload",{});
+        body:bytes,redirect:"manual",signal:AbortSignal.timeout(60000)});
+      // The upload creates a new object; never repeat an ambiguous response.
+      const response=await uploadOnce();
       if(response.status!==201) return receipt({status:"blocked",http_status:response.status,detail:"Artwork storage could not be verified (HTTP "+response.status+"); check the media library before retrying."});
       saved=await response.json();
     }
@@ -232,17 +228,18 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
         rows[0].owner_id===api.user.id&&rows[0].status==="draft"&&
         rows[0].cover_image_url===storedUrl ? "verified" : "invalid";
     };
+    const readAttached=async()=>{
+      const rows=await api.rest("GET","/rest/v1/ifund_campaigns?id=eq."+campaignId+"&owner_id=eq."+api.user.id+"&status=eq.draft&select=id,owner_id,status,cover_image_url&limit=1");
+      return Array.isArray(rows)&&rows.length===1&&rows[0].id===campaignId&&
+        rows[0].owner_id===api.user.id&&rows[0].status==="draft"&&rows[0].cover_image_url===storedUrl;
+    };
     stage="attach";
     let attached=false;
     try {
       const first=await attach("cover_image_url=eq.");
-      attached=first==="verified"||
-        (first==="nomatch"&&await attach("cover_image_url=is.null")==="verified");
-    } catch {
-      // One bounded retry of the same CAS after a transient throw.
-      try { attached=await attach("cover_image_url=eq.")==="verified"; }
-      catch { attached=false; }
-    }
+      if(first==="nomatch") await attach("cover_image_url=is.null");
+    } catch { /* Dropped write response: verify via independent owner read. */ }
+    try { attached=await readAttached(); } catch { attached=false; }
     if(!attached)
       return receipt({status:"blocked",detail:"Artwork was uploaded but attachment was not verified; recover it in your cover library."});
     return receipt({status:"done",detail:"Generated, checked, stored in R2 and attached to the private draft.",cover_image_url:storedUrl});

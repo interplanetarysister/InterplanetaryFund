@@ -14,10 +14,12 @@ export default function VideoSoundtrackSection() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedId, setSelectedId] = useState("");
+  const [search, setSearch] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
   const [loadingVideo, setLoadingVideo] = useState(false);
   const videoUrlRef = useRef("");
   const mounted = useRef(true);
+  const selectionRevision = useRef(0);
 
   useEffect(() => {
     mounted.current = true;
@@ -39,28 +41,30 @@ export default function VideoSoundtrackSection() {
   }, []);
 
   async function chooseVideo(id) {
+    const request = ++selectionRevision.current;
     setSelectedId(id);
     setVideoUrl("");
     if (videoUrlRef.current) { URL.revokeObjectURL(videoUrlRef.current); videoUrlRef.current = ""; }
-    if (!id) return;
+    if (!id) { setLoadingVideo(false); return; }
     const row = videos.find((entry) => entry.id === id);
     if (!row) return;
     setLoadingVideo(true);
     setError("");
     try {
       const blob = await downloadMyMedia(authClient(), row);
-      if (!mounted.current) return;
+      if (!mounted.current || request !== selectionRevision.current) return;
       const url = URL.createObjectURL(blob);
       videoUrlRef.current = url;
       setVideoUrl(url);
     } catch (cause) {
-      if (mounted.current) setError(cause?.message || "That video could not be loaded for preview.");
+      if (mounted.current && request === selectionRevision.current) setError(cause?.message || "That video could not be loaded for preview.");
     } finally {
-      if (mounted.current) setLoadingVideo(false);
+      if (mounted.current && request === selectionRevision.current) setLoadingVideo(false);
     }
   }
 
   const selected = videos.find((entry) => entry.id === selectedId) || null;
+  const filtered = videos.filter(video => video.id === selectedId || video.file_name.toLowerCase().includes(search.trim().toLowerCase()));
 
   return (
     <CollapsibleSection title="Sound for your videos" accent="violet" ariaLabel="Sound for your videos"
@@ -74,15 +78,18 @@ export default function VideoSoundtrackSection() {
         <p role="status" className="text-sm text-muted-foreground">Loading your saved videos…</p>
       ) : videos.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No saved videos yet. Generate one in the Generator tab or upload one in the Editor tab. It will appear here.
+          No saved videos yet. Create or upload one in the Video tab. It will appear here.
         </p>
       ) : (
         <>
+          <label className="block text-sm font-medium">Find a video
+            <input type="search" inputMode="search" autoComplete="off" value={search} onChange={e => setSearch(e.target.value)} className="mt-2 w-full rounded-xl border border-input bg-background px-4 py-2 text-sm" placeholder="Search saved videos" />
+          </label>
           <label className="block text-sm font-medium">Choose a video
             <select value={selectedId} onChange={(e) => void chooseVideo(e.target.value)}
               className="mt-2 w-full rounded-xl border border-input bg-background px-4 py-3 text-sm">
               <option value="">Choose a video…</option>
-              {videos.map((video) => (
+              {filtered.map((video) => (
                 <option key={video.id} value={video.id}>{video.file_name}</option>
               ))}
             </select>
@@ -93,7 +100,7 @@ export default function VideoSoundtrackSection() {
             <VideoWithSoundtrack videoSrc={videoUrl} videoMediaId={selected.id} label={`Preview ${selected.file_name}`} />
           )}
           {selected && (
-            <SoundtrackPicker videoMediaId={selected.id} videoTitle={selected.file_name} />
+            <SoundtrackPicker key={selected.id} videoMediaId={selected.id} videoTitle={selected.file_name} />
           )}
         </>
       )}

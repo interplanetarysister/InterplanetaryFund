@@ -17,6 +17,7 @@ export function studioProjectKey(ownerId) {
 export function provenanceForItem(item) {
   if (!item) return "uploaded";
   if (item.provenance) return item.provenance;
+  if (item.mediaId) return "uploaded";
   if (item.source === "generated")
     return item.kind === "video" ? "ifund-video" : "ifund-image";
   if (item.source === "linked") return "external-url";
@@ -39,7 +40,8 @@ const PROVENANCE_RANK = {
 // Loading an existing library row into the Editor/start frame must
 // reference that row, never create a second copy. Items dedupe by
 // mediaId (falling back to local id); when copies disagree on
-// provenance the stronger (generated) label wins, never Uploaded.
+// provenance, the latest verified canonical row wins. Without that evidence,
+// disagreeing stored labels degrade to Uploaded; never promote an inference.
 export function dedupeStudioItems(items) {
   const byKey = new Map();
   for (const item of items || []) {
@@ -47,8 +49,10 @@ export function dedupeStudioItems(items) {
     const key = item.mediaId ? "media:" + item.mediaId : "id:" + item.id;
     const existing = byKey.get(key);
     if (!existing) { byKey.set(key, item); continue; }
-    const keep = (PROVENANCE_RANK[provenanceForItem(item)] || 0) >
-      (PROVENANCE_RANK[provenanceForItem(existing)] || 0) ? item : existing;
+    const keep = item.provenanceVerified ? item : existing.provenanceVerified ? existing :
+      (PROVENANCE_RANK[provenanceForItem(item)] || 0) > (PROVENANCE_RANK[provenanceForItem(existing)] || 0) ? item : existing;
+    const agrees=provenanceForItem(item)===provenanceForItem(existing);
+    const provenance=keep.provenanceVerified||!keep.mediaId||agrees?provenanceForItem(keep):"uploaded";
     const other = keep === item ? existing : item;
     byKey.set(key, {
       ...other, ...keep,
@@ -56,7 +60,7 @@ export function dedupeStudioItems(items) {
       file: keep.file || other.file || null,
       dataUrl: keep.dataUrl || other.dataUrl || "",
       savedUrl: keep.savedUrl || other.savedUrl || "",
-      provenance: provenanceForItem(keep),
+      provenance, provenanceVerified:Boolean(keep.provenanceVerified),
     });
   }
   return [...byKey.values()];

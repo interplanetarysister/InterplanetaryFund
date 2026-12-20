@@ -13,10 +13,11 @@ import { appendTeamContext, redactTeamCredentials } from "./teamContext.js";
 import { createCampaignCover } from "./campaignCoverTool.mjs";
 import { campaignTodo, usablePurpose, uniqueOptions, verifiedCampaignDraft, findDuplicateDraft, parseRequiredTitleLabel, stripInstructionMeta, containsInstructionEcho, trimToWordBoundary, completeSentences, honorRequiredTitleLabel, isExactTitleDirective } from "./campaignTodo.mjs";
 import { applyAnalysisRecommendation } from "./groundedAnalysisTool.mjs";
+import { MEDIA_AGENT_ACTION_KINDS, detectMediaAgentAction, isMediaAgentAction, executeMediaAgentAction } from "./mediaActions.mjs";
 
 export const MAX_RESPONSE_PARAGRAPHS = 2;
 // Executor action kinds chat can perform — registry derives from this.
-export const AGENT_ACTION_KINDS = Object.freeze(["create_campaign","update_campaign","apply_analysis_recommendation","write_story","list_campaigns","delete_draft_campaign","set_campaign_status","save_document_draft","save_budget_draft","save_media_brief","save_application_draft","create_owner_task","create_social_post","save_message_draft","update_profile","queue_external_publish"]);
+export const AGENT_ACTION_KINDS = Object.freeze(["create_campaign","update_campaign","apply_analysis_recommendation","write_story","list_campaigns","delete_draft_campaign","set_campaign_status","save_document_draft","save_budget_draft","save_media_brief","save_application_draft","create_owner_task","create_social_post","save_message_draft","update_profile","queue_external_publish",...MEDIA_AGENT_ACTION_KINDS]);
 
 const CATEGORIES = ["medical","emergency","education","community","animals",
   "business","creative","memorial","disaster_relief","environment","other"];
@@ -403,6 +404,11 @@ export function detectAgentAction(question) {
     if (boundary.kind === "money" && negated.includes("withdraw")) continue;
     if (boundary.re.test(text)) return { kind: "boundary", boundary: boundary.kind, answer: boundary.answer };
   }
+  // Media commands are anchored and already explicitly owner-directed.
+  // Evaluate them before generic external-publish and campaign patterns;
+  // a quoted clip title is data, not a separate publication request.
+  const mediaAction = detectMediaAgentAction(text);
+  if (mediaAction && !isAdviceQuestion(text)) return mediaAction;
   // External publish/send (2026-12-17): never a dead-end refusal and
   // never sent from chat. The exact text is queued for the member's
   // per-post approval in the review queue (human checkpoint preserved);
@@ -823,6 +829,10 @@ export async function executeAgentAction({ api, env, action, campaignId, request
 
   if (action.kind === "boundary") return notDone(action.answer);
   if (action.kind === "negated_action") return notDone(action.answer);
+  if (isMediaAgentAction(action.kind)) {
+    const result = await executeMediaAgentAction({api, action, fetcher});
+    return {...result, answer: limitParagraphs(result.answer)};
+  }
 
 
   if (PRIVATE_DRAFT_KINDS[action.kind]) {
@@ -1328,20 +1338,22 @@ export async function executeAgentAction({ api, env, action, campaignId, request
     // Readback: Done is claimed only after a fresh GET shows the exact
     // value in the exact field the workspace displays (summary = Short
     // description). PATCH echo alone proved insufficient live.
-    const readback = await api.rest("GET",
-      `/rest/v1/ifund_campaigns?select=${CAMPAIGN_COLUMNS}&id=eq.${campaign.id}&owner_id=eq.${api.user.id}&limit=1`);
+    let readback;
+    try { readback = await api.rest("GET",
+      `/rest/v1/ifund_campaigns?select=${CAMPAIGN_COLUMNS}&id=eq.${campaign.id}&owner_id=eq.${api.user.id}&limit=1`); }
+    catch { readback=null; }
     const verified = Array.isArray(readback) && readback.length === 1 ? readback[0] : null;
-    if (!verified || verified.id !== campaign.id ||
+    if (!verified || verified.id !== campaign.id || verified.owner_id !== api.user.id ||
         (action.field === "goal_amount"
           ? Number(verified[action.field]) !== Number(patch[action.field])
           : String(verified[action.field]) !== String(patch[action.field])))
-      throw Error("campaign_update_readback_unverified");
+      return notDone("The campaign update was submitted, but I could not verify the saved result. Check your campaign before retrying to avoid repeating a change.");
     const label = { goal_amount: `goal is now $${saved.goal_amount}`,
       title: `title is now "${clean(saved.title)}"`,
       category: `category is now ${saved.category}`,
       summary: "summary is updated", story: "story is updated" }[action.field];
-    const link = campaignLink(saved.id, saved.status);
-    const answer = `Done — your campaign "${clean(saved.title)}" ${label}. It's saved${saved.status === "active" ? " and live" : " as a draft"} — open it here: ${link.campaign_url}; tell me the next change and I'll make it.`;
+    const link = campaignLink(verified.id, verified.status);
+    const answer = `Done — your campaign "${clean(verified.title)}" ${label}. It's saved${verified.status === "active" ? " and live" : verified.status === "draft" ? " as a draft" : ""} — open it here: ${link.campaign_url}; tell me the next change and I'll make it.`;
     return action.field === "story"
       ? { answer: `${answer}\n\n${patch.story}`, actions_performed: true,
           action: { kind: action.kind, campaign_id: saved.id, field: action.field, ...link } }

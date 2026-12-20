@@ -78,7 +78,7 @@ test("no tel inputs exist; every number input declares a fitting inputMode", () 
   const tel = inputs.filter((input) => input.type === "tel");
   assert.equal(tel.length, 0, tel.map(at).join(", "));
   const number = inputs.filter((input) => input.type === "number");
-  assert.equal(number.length, 7, number.map(at).join(", "));
+  assert.equal(number.length, 8, number.map(at).join(", "));
   for (const input of number) {
     // The one whole-number field (a 1-30 day count) is numeric; every
     // fractional field (coordinates, money) is decimal.

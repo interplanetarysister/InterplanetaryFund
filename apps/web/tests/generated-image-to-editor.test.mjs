@@ -18,7 +18,7 @@ test("generation completion auto-opens the image in the Editor as selected asset
 });
 
 test("generator stays mounted hidden so prompt/settings survive the auto-open", () => {
-  assert.match(page, /id="studio-panel-generator"[^>]*hidden=\{tab !== "generator"\}/);
+  assert.match(page, /id="studio-panel-generator"[^>]*hidden=\{editing\|\|mode==="library"\}/);
   assert.match(css, /\.ifund-studio-generator-panel\[hidden\] \{ display: none; \}/);
   assert.doesNotMatch(page, /\{tab === "generator" && \(/);
 });

@@ -1,3 +1,4 @@
+import { issueImageReceipt } from "./mediaProvenance.js";
 import { authenticatedUser, response } from './reads.js';
 import { isVerifiedAdmin } from './adminAccess.js';
 import { verifyOwnerAIConsent } from './aiConsent.js';
@@ -176,9 +177,11 @@ export async function routeImageStudio(request, env, fetcher = fetch, principal 
       if (!(await completeTrialContent(env,trialJwt,trialReceipt,fetcher)))
         return response(503,{error:"Your generated artwork could not be finalized. No campaign was changed."});
       trialReceipt = null;
+      const provenanceReceipt = account.exec ? null : await issueImageReceipt(env, account.uid, Uint8Array.from(atob(image), char => char.charCodeAt(0)));
       return response(200, {
         mime_type: 'image/jpeg', image_base64: image, style, generated: true,
         model: IMAGE_MODEL, lettering_check: 'passed',
+        ...(provenanceReceipt ? { provenance_receipt: provenanceReceipt } : {}),
       });
     }
     return response(502, { error: letteringFailure

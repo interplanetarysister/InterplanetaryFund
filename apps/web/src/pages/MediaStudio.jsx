@@ -1,4 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import ProjectEntry from "@/components/media/ProjectEntry";
+import ProjectToolFinder from "@/components/media/ProjectToolFinder";
+import PromptDock from "@/components/media/PromptDock";
+import MediaTour from "@/components/media/MediaTour";
+import { PROJECT_TABS, PROJECT_ROUTES, projectMode, loadProject, saveProject } from "@/lib/mediaProject.mjs";
+import { listOwnerCampaigns } from "@/api/ownerCampaigns";
 import { Link, useNavigate } from "react-router-dom";
 import { uploadMyMedia, listMyMedia, downloadMyMedia } from "@/api/memberMedia";
 import { authClient } from "@/api/auth";
@@ -17,7 +23,6 @@ import {
   AUDIO_PRESETS,
   CUSTOM_PRESETS_KEY,
   FRAME_OPTIONS,
-  MEDIA_STUDIO_TABS,
   STUDIO_LIBRARY_KEY,
   SUBJECT_ANCHOR_X,
   SUBJECT_ANCHOR_Y,
@@ -110,7 +115,7 @@ function loadPersistedLibrary(ownerId) {
         savedUrl: item.savedUrl || "",
         source: item.source || "saved",
         mediaId: item.mediaId || "",
-        provenance: item.provenance || "",
+        provenance: item.mediaId?"uploaded":item.provenance || "",
         sessionOnly: false,
         persisted: true,
         createdAt: item.createdAt || Date.now(),
@@ -153,7 +158,7 @@ function downloadBlob(blob, filename) {
 export default function MediaStudio() {
   // B4: shared tab pattern — push history, preserve other params/hash,
   // normalize invalid ?tab= values away with a replace.
-  const [tab, setTabParam] = useEnumParam({ param: "tab", allowed: MEDIA_STUDIO_TABS, fallback: "generator" });
+  const [tab, setTabParam] = useEnumParam({ param: "tab", allowed: PROJECT_ROUTES, fallback: "generator" });
   const setTab = (next) => {
     hapticSelect();
     // Notices belong to the action that raised them: never carry a
@@ -164,6 +169,17 @@ export default function MediaStudio() {
     setTabParam(next);
   };
 
+  const [started,setStarted]=useState(tab!=="generator");
+  const [campaigns,setCampaigns]=useState([]);
+  const [campaignId,setCampaignId]=useState("");
+  const [draft,setDraft]=useState(null);
+  const [projectRevision,setProjectRevision]=useState(0);
+  const [videoDraft,setVideoDraft]=useState({});
+  const [restoreVideo,setRestoreVideo]=useState(null);
+  const [videoPrompt,setVideoPrompt]=useState({videoGoal:"",videoCategory:"",videoPrompt:""});
+  const [tour,setTour]=useState(false);
+  const viewportRef=useRef(null);
+  const videoGenerateRef=useRef(null);
   const [items, setItems] = useState([]);
   const itemsRef = useRef([]);
   itemsRef.current = items;
@@ -184,6 +200,17 @@ export default function MediaStudio() {
       if (ownerRef.current === ownerId) return;
       ownerRef.current = ownerId;
       setLibraryOwnerId(ownerId);
+      setDraft(loadProject(localStorage,ownerId));
+      setCampaignId("");setVideoPrompt({});setVideoDraft({});setRestoreVideo(null);setProjectRevision(x=>x+1);
+      setImagePrompt({title:"",description:"",style:"interstellar",exactCaption:""});setCaption("");
+      setGeneratedImage(null);setVideoFocusNonce(0);setSelectedId("");setItems([]);setLibraryRows([]);stopMix();stopTone();setTracks({voice:null,music:null,effects:null});
+      setStarted(Boolean(ownerId)&&tab!=="generator");
+      setCampaigns([]);
+      if(ownerId){
+        listOwnerCampaigns(authClient()).then(rows=>{if(live&&ownerRef.current===ownerId)setCampaigns(Array.isArray(rows)?rows:[])}).catch(()=>{});
+        try{setTour(localStorage.getItem("ifund-media-tour:"+ownerId)!=="seen")}catch{}
+      }
+
       if (!ownerId) {
         setItems([]);
         setSelectedId("");
@@ -204,6 +231,8 @@ export default function MediaStudio() {
       listMyMedia(authClient()).then(async (rows) => {
         if (!live || ownerRef.current !== ownerId) return;
         setLibraryRows(rows);
+        const byId=new Map(rows.map(row=>[row.id,row]));
+        setItems(prev=>prev.map(item=>byId.has(item.mediaId)?{...item,provenance:byId.get(item.mediaId).provenance||"uploaded",provenanceVerified:true}:item));
         const wanted = snapshot?.selected?.mediaId;
         if (!wanted) return;
         const existing = itemsRef.current.find((entry) => entry.mediaId === wanted);
@@ -217,8 +246,8 @@ export default function MediaStudio() {
           const item = addItem({
             file, url: URL.createObjectURL(blob), name: row.file_name,
             kind: row.content_kind, mediaId: row.id,
-            provenance: row.provenance || snapshot.selected.provenance,
-            source: sourceForProvenance(row.provenance || snapshot.selected.provenance),
+            provenance: row.provenance || "uploaded",provenanceVerified:true,
+            source: sourceForProvenance(row.provenance || "uploaded"),
             sessionOnly: false,
           });
           setSelectedId(item.id);
@@ -287,6 +316,48 @@ export default function MediaStudio() {
   const spectrumRef = useRef(null);
 
   const selected = items.find((item) => item.id === selectedId) || null;
+  const mode=projectMode(tab,selected?.kind);
+  const editing=tab==="editor";
+  function goMode(next){setStarted(true);setTab(next);viewportRef.current?.scrollTo({top:0});}
+  function resetProject(next="image",campaign=""){
+    setSelectedId("");setImagePrompt({title:campaigns.find(c=>c.id===campaign)?.title||"", description:"", style:"interstellar",exactCaption:""});
+    setCaption("");setGeneratedImage(null);setVideoFocusNonce(0);setVideoMeta(null);setCampaignId(campaign);setVideoPrompt({});setVideoDraft({});setRestoreVideo(null);
+    setProjectRevision(x=>x+1);stopMix();stopTone();setTracks({voice:null,music:null,effects:null});
+    setFrameId("9:16");setSafeZone(true);setAnchorX("center");setAnchorY("center");setViewing({brightness:100,contrast:100,saturation:100,warmth:0,grade:"none"});
+    setGains({...presetForId("balanced").gains});setMuted({voice:false,music:false,effects:false});setSoloed({voice:false,music:false,effects:false});setPresetId("balanced");setClarityState(0);setDuckingState(false);setBalance(0);setSnapshotA(null);setSnapshotB(null);
+    goMode(next);
+  }
+  async function startUpload(file){resetProject(kindForFile(file));const item=await addUpload(file);if(!item)return;
+    setSelectedId(item.id);if(item.kind==="audio"){setTracks({voice:item.file,music:null,effects:null});goMode("audio")}else goMode("editor");
+  }
+  async function continueProject(){
+    if(!draft)return;
+    resetProject(draft.editing?"editor":draft.mode,draft.campaignId);
+    setImagePrompt(draft.imagePrompt||imagePrompt);setCaption(draft.caption||"");
+    setVideoPrompt(draft.promptFields||{});setRestoreVideo(draft.video||{});setVideoDraft(draft.video||{});
+    const editor=draft.editor||{},audio=draft.audio||{};
+    setFrameId(editor.frameId||"9:16");setSafeZone(editor.safeZone!==false);setAnchorX(editor.anchorX||"center");setAnchorY(editor.anchorY||"center");if(editor.viewing)setViewing(editor.viewing);
+    if(audio.gains)setGains(audio.gains);if(audio.muted)setMuted(audio.muted);if(audio.soloed)setSoloed(audio.soloed);if(audio.presetId)setPresetId(audio.presetId);setClarityState(audio.clarity||0);setDuckingState(Boolean(audio.ducking));setBalance(audio.balance||0);setSnapshotA(audio.snapshotA||null);setSnapshotB(audio.snapshotB||null);
+    const existing=itemsRef.current.find(i=>i.id===draft.selectedId||(draft.mediaId&&i.mediaId===draft.mediaId));
+    if(existing)setSelectedId(existing.id);
+    else if(draft.mediaId){
+      const owner=ownerRef.current;
+      try{
+        const rows=await listMyMedia(authClient());const row=rows.find(r=>r.id===draft.mediaId&&!r.deletion_requested_at);
+        if(!row)throw Error("Saved media is no longer in your library.");
+        const blob=await downloadMyMedia(authClient(),row);
+        if(ownerRef.current!==owner)return;
+        const item=addItem({file:new File([blob],row.file_name,{type:row.content_type}),url:URL.createObjectURL(blob),name:row.file_name,kind:row.content_kind,mediaId:row.id,provenance:row.provenance||"uploaded",provenanceVerified:true,source:sourceForProvenance(row.provenance),sessionOnly:false});
+        setSelectedId(item.id);
+      }catch(e){setError(e.message||"Your saved media could not be reopened. Choose it from Library.");}
+    }
+    setNotice(draft.pendingMedia?"Draft settings reopened on this device. Reopen any session-only media or audio tracks.":"On-device draft reopened.");
+  }
+  function storeProject(){
+    try{const snapshot=saveProject(localStorage,libraryOwnerId,{name:campaigns.find(c=>c.id===campaignId)?.title||selected?.name||"Media project",mode,editing,selectedId,mediaId:selected?.mediaId||"",campaignId,imagePrompt,caption,promptFields:videoPrompt,video:videoDraft,editor:{frameId,safeZone,anchorX,anchorY,viewing},audio:{gains,muted,soloed,presetId,clarity,ducking,balance,snapshotA,snapshotB},pendingMedia:Boolean(selected&&!selected.mediaId&&!selected.savedUrl||Object.values(tracks).some(Boolean)||[videoDraft.startFrame,videoDraft.endFrame,...(videoDraft.scenes||[]).map(scene=>scene.frame)].some(frame=>frame?.url))});
+      setDraft(snapshot);setNotice("Draft saved on this device. Session-only files must be reopened.");
+    }catch(e){setError(e.message||"Draft could not be saved.");}
+  }
   const mixCheck = classifyMixLevel(meter);
 
   // Persist only what survives a reload: saved cover links and image data.
@@ -326,7 +397,7 @@ export default function MediaStudio() {
     if (tab !== "editor" || !libraryOwnerId) return;
     let live = true;
     listMyMedia(authClient())
-      .then((rows) => { if (live) setLibraryRows(rows); })
+      .then((rows) => { if(live){setLibraryRows(rows);const byId=new Map(rows.map(row=>[row.id,row]));setItems(prev=>prev.map(item=>byId.has(item.mediaId)?{...item,provenance:byId.get(item.mediaId).provenance||"uploaded",provenanceVerified:true}:item));} })
       .catch(() => {});
     return () => { live = false; };
   }, [tab, libraryOwnerId]);
@@ -357,7 +428,7 @@ export default function MediaStudio() {
   // load an uploaded track without a second upload. Linked videos carry
   // embed/provider/sourceUrl instead of a File: they play from their
   // provider and are session-only by design.
-  function addItem({ file, url, name, kind, source, savedUrl = "", sessionOnly = true, embed = false, provider = "", sourceUrl = "", mediaId = "", provenance = "" }) {
+  function addItem({ file, url, name, kind, source, savedUrl = "", sessionOnly = true, embed = false, provider = "", sourceUrl = "", mediaId = "", provenance = "", provenanceVerified=false }) {
     // An existing private-library row opens as itself: never a second
     // copy, never relabelled. Re-opening selects the same item.
     if (mediaId) {
@@ -367,7 +438,8 @@ export default function MediaStudio() {
           ...existing,
           file: existing.file || file || null,
           url: existing.url || url,
-          provenance: provenanceForItem({ ...existing, provenance: provenance || existing.provenance }),
+          provenance: provenanceVerified ? (provenance||"uploaded") : provenanceForItem(existing),
+          provenanceVerified:provenanceVerified||existing.provenanceVerified||false,
         };
         setItems((current) => dedupeStudioItems(current.map((entry) => (entry.id === existing.id ? merged : entry))));
         return merged;
@@ -375,7 +447,7 @@ export default function MediaStudio() {
     }
     const item = {
       id: nextItemId(), file, kind, name, url, savedUrl, source, mediaId,
-      provenance: provenance || provenanceForItem({ source, kind }),
+      provenance: provenance || provenanceForItem({ source, kind, mediaId }),provenanceVerified,
       sessionOnly, persisted: !sessionOnly, createdAt: Date.now(),
       embed, provider, sourceUrl,
     };
@@ -397,7 +469,7 @@ export default function MediaStudio() {
       const item = addItem({
         file, url: URL.createObjectURL(blob), name: row.file_name,
         kind: row.content_kind, mediaId: row.id,
-        provenance: row.provenance || "uploaded",
+        provenance: row.provenance || "uploaded",provenanceVerified:true,
         source: sourceForProvenance(row.provenance),
         sessionOnly: false,
       });
@@ -513,21 +585,22 @@ export default function MediaStudio() {
     // settings are intact when the member goes back.
     setSelectedId(item.id);
     setVideoMeta(null);
-    setTab("editor");
-    setNotice("Artwork generated and opened in the Editor — view it, edit it, turn it into a video, add sounds, or publish it. It also saved to your Studio Library, and your prompt stays in the Generator.");
+    setStarted(true);setTab("editor");
+    setNotice("Artwork generated and opened in the Editor. Private-library save is being checked.");
   }
 
   // Auto-save receipt: attach the private-library row to the studio
   // item and hand the still to the unified project as its start frame.
-  function handleArtworkStored({ mediaId, file, kind }) {
+  function handleArtworkStored({ mediaId, file, kind, provenance }) {
     if (!mediaId) return;
     const targetId = lastGeneratedRef.current?.id;
     setItems((current) => current.map((entry) =>
-      (entry.id === targetId || entry.file === file ? { ...entry, mediaId } : entry)));
+      (entry.id === targetId || entry.file === file ? { ...entry, mediaId, provenance: provenance || "uploaded", provenanceVerified:true, sessionOnly: false } : entry)));
     setGeneratedImage({ nonce: Date.now(), mediaId, file,
       fileName: file?.name || "Generated artwork",
       description: imagePrompt.description,
-      provenance: kind === "improved" ? "uploaded" : "ifund-image" });
+      provenance: provenance || "uploaded" });
+    setNotice("Artwork saved to your private media library.");
   }
 
   // One action from the Editor/player: this image becomes the video
@@ -556,7 +629,7 @@ export default function MediaStudio() {
       description: imagePrompt.description,
       provenance: provenanceForItem(item) });
     setVideoFocusNonce((current) => current + 1);
-    setTab("generator");
+    setTab("video");
     setNotice("Turning your image into a video — it is loaded as the start frame. Describe how it should move, then Generate.");
   }
 
@@ -1172,7 +1245,7 @@ export default function MediaStudio() {
         const saved = await uploadMyMedia(authClient(), file);
         mediaId = saved.id;
         setItems((current) => current.map((entry) =>
-          entry.id === selected.id ? { ...entry, mediaId } : entry));
+          entry.id === selected.id ? { ...entry, mediaId, provenance: saved.provenance || "uploaded", provenanceVerified:true, sessionOnly: false } : entry));
       }
       navigate("/social?attachMedia=" + encodeURIComponent(mediaId) +
         "&caption=" + encodeURIComponent(caption));
@@ -1194,49 +1267,43 @@ export default function MediaStudio() {
     else { hapticWarn(); setError("Copy is unavailable in this browser. Select the link below and copy it by hand."); }
   }
 
+  const questions=mode==="image"?[{id:"title",label:"Campaign title",max:150},{id:"description",label:"What should the picture show?",max:900},{id:"exactCaption",label:"Words to print (optional)",max:100}]:["video","storyboard"].includes(mode)?[...(!campaignId?[{id:"videoGoal",label:"Goal or plan this video promotes",max:120},{id:"videoCategory",label:"Goal category (optional)",max:60}]:[]),{id:"videoPrompt",label:"Describe the video",max:900}]:[];
+  function requestGenerate(){
+    if(mode==="image")document.getElementById("studio-image-form")?.requestSubmit();
+    else videoGenerateRef.current?.();
+  }
+  function tourStep(step){if(step==="Project")setStarted(false);else if(step==="Save")storeProject();else goMode(step.toLowerCase());}
   return (
-    <main className="ifund-studio-screen mx-auto flex w-full max-w-6xl flex-col gap-2 overflow-hidden px-3 py-2 sm:gap-3 sm:px-6 sm:py-3">
-      <header className="ifund-studio-hero flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1">
-        <div className="min-w-0">
-          <p className="hidden text-xs font-semibold uppercase tracking-widest text-cyan-700 dark:text-cyan-300 sm:block">IFund Creative Studio</p>
-          <h1 className="text-xl font-bold leading-tight sm:text-3xl">Media Studio</h1>
-          <p className="hidden text-sm text-muted-foreground sm:block">Images, video, audio — one studio. Real files, real settings, no invented results.</p>
+    <main className="ifund-studio-screen ifund-project-frame mx-auto flex w-full max-w-6xl flex-col gap-2 overflow-hidden px-3 py-2">
+      <header className="ifund-project-heading"><div className="min-w-0"><h1 className="text-xl font-bold">Media Studio</h1><p className="text-xs text-muted-foreground truncate">{campaigns.find(c=>c.id===campaignId)?.title||selected?.name||"Media project"}{draft?" · Draft on device":""}</p></div>
+      <div className="flex gap-2"><button type="button" className={button} onClick={()=>setStarted(false)}>Project</button><button type="button" className={button} aria-label="Media studio walkthrough" onClick={()=>setTour(true)}>?</button></div></header>
+      <MediaTour owner={libraryOwnerId} open={tour} onClose={()=>setTour(false)} onStep={tourStep}/>
+      {!started&&<div className="ifund-project-entry-wrap"><ProjectEntry draft={draft} campaigns={campaigns} onNew={()=>resetProject()} onUpload={startUpload} onContinue={continueProject} onCampaign={id=>resetProject("image",id)} onLibrary={()=>goMode("library")}/></div>}
+      <div hidden={!started} className="ifund-project-workspace">
+        <div role="tablist" aria-label="Media Studio sections" className="ifund-tabbar ifund-studio-tabbar ifund-project-tabs shrink-0" onKeyDown={e=>handleTablistKeyDown(e,goMode)}>
+          {PROJECT_TABS.map(item=><button key={item.id} type="button" role="tab" id={`studio-tab-${item.id}`} data-tab-id={item.id} tabIndex={mode===item.id?0:-1} aria-selected={mode===item.id} aria-controls="studio-active-workspace" className="ifund-unified-tab ifund-studio-tab" onClick={()=>goMode(item.id)}>{item.label}</button>)}
         </div>
-        {tab !== "library" && <div className="ms-auto"><MediaLibraryLink /></div>}
-      </header>
-
-      <div className={hazardStripe} style={hazardStyle} aria-hidden="true" />
-
-      <div role="tablist" aria-label="Media Studio sections" className="ifund-tabbar ifund-studio-tabbar shrink-0" onKeyDown={(e) => handleTablistKeyDown(e, setTab)}>
-        {MEDIA_STUDIO_TABS.map((item, index) => (
-          <button key={item.id} type="button" role="tab" id={`studio-tab-${item.id}`}
-            data-tab-id={item.id} tabIndex={tab === item.id ? 0 : -1}
-            aria-selected={tab === item.id} aria-controls={`studio-panel-${item.id}`} aria-label={`Stage ${index + 1}: ${item.label}`}
-            className={`${tabButton} ifund-hub-tab ifund-studio-tab ${tab === item.id ? "" : "bg-card"}`}
-            onClick={() => setTab(item.id)}>
-            <span className="ifund-studio-tab-full">{index + 1}. {item.label}</span><span className="ifund-studio-tab-short" aria-hidden="true">{{ generator: "Create", editor: "Edit", audio: "Audio", library: "Library", publish: "Post" }[item.id] || item.label}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="flex shrink-0 gap-2">
-        <button type="button" className="ifund-tap min-h-11 rounded-xl border-2 border-input px-3 text-sm font-semibold" onClick={() => window.dispatchEvent(new CustomEvent("ifund-collapsible-all", { detail: { open: true } }))}>Expand all</button>
-        <button type="button" className="ifund-tap min-h-11 rounded-xl border-2 border-input px-3 text-sm font-semibold" onClick={() => window.dispatchEvent(new CustomEvent("ifund-collapsible-all", { detail: { open: false } }))}>Collapse all</button>
-      </div>
-
-      {error && <p role="alert" className="ifund-feedback-error">{error}</p>}
-      {notice && <p role="status" className="ifund-feedback-success">{notice}</p>}
-
+        <div className="ifund-project-tools" aria-label="Project tools">
+          <button type="button" onClick={()=>goMode(mode==="library"?"image":mode)}>Create</button><button type="button" onClick={()=>goMode("editor")}>Edit</button>
+          <button type="button" onClick={()=>goMode("library")}>Library</button>
+          <button type="button" onClick={()=>window.dispatchEvent(new CustomEvent("ifund-collapsible-all",{detail:{open:true}}))}>Expand all</button>
+          <button type="button" onClick={()=>window.dispatchEvent(new CustomEvent("ifund-collapsible-all",{detail:{open:false}}))}>Collapse all</button>
+        </div>
+        <ProjectToolFinder viewportRef={viewportRef} mode={mode} editing={editing}/>
+        <div className="ifund-project-current" aria-label="Current project item">{selected?<><strong>{selected.name}</strong><span>{provenanceMeta(provenanceForItem(selected)).label}</span></>:<span>No media selected yet</span>}</div>
+        <div className="ifund-project-status">{error&&<p role="alert" className="ifund-feedback-error">{error}</p>}{notice&&<p role="status" className="ifund-feedback-success">{notice}</p>}</div>
+        <div ref={viewportRef} id="studio-active-workspace" role="tabpanel" aria-label={editing?"Edit media":mode==="library"?"Library":PROJECT_TABS.find(t=>t.id===mode)?.label} className="ifund-project-content">
       {/* Generator stays mounted while other tabs show (hidden, not
           unmounted) so a generated image can auto-open in the Editor
           without losing the prompt, settings, or unified project. */}
-        <div role="tabpanel" id="studio-panel-generator" aria-labelledby="studio-tab-generator" hidden={tab !== "generator"} className="ifund-studio-generator-panel flex min-h-0 flex-1 flex-col">
-          <AIVideoStudio
+        <div role="region" id="studio-panel-generator" aria-label="Creation tools" hidden={editing||mode==="library"} className="ifund-studio-generator-panel flex min-h-0 flex-1 flex-col">
+          <AIVideoStudio key={"video-"+libraryOwnerId+"-"+projectRevision}
+            activeSection={mode==="library"?"image":mode} onSectionChange={goMode} generateRef={videoGenerateRef} initialDraft={restoreVideo} onDraftChange={setVideoDraft} projectCampaignId={campaignId} onCampaignChange={setCampaignId} promptValues={videoPrompt} onPromptChange={setVideoPrompt}
             generatedImage={generatedImage}
             videoFocusNonce={videoFocusNonce}
             imageStudio={(
               <AIImageStudio
-                promptValue={imagePrompt}
+                promptValue={imagePrompt} usePromptDock={true}
                 onPromptChange={setImagePrompt}
                 onArtworkReady={handleArtworkReady}
                 onArtworkSaved={handleArtworkSaved}
@@ -1247,22 +1314,22 @@ export default function MediaStudio() {
                 }}
               />
             )}
-            onSendToEditor={({ file, url, kind, mediaId }) => {
+            onVideoReady={({file,url,mediaId,provenance})=>{const item=addItem({file,url:URL.createObjectURL(file),name:file.name,kind:"video",source:"generated",mediaId,provenance:provenance||"uploaded",provenanceVerified:true,sessionOnly:false});setSelectedId(item.id);setTab("editor");setNotice("Video saved to your private library and opened in the Editor.");}}
+            onSendToEditor={({ file, url, kind, mediaId, provenance }) => {
               const item = addItem({ file, url, mediaId,
                 name: file?.name || (kind === "image" ? "Extracted frame" : "Generated video"),
                 kind: kind === "image" ? "image" : "video", source: "generated",
-                provenance: kind === "image" ? "extracted-frame" : "ifund-video" });
+                provenance: provenance || "uploaded",provenanceVerified:Boolean(mediaId&&provenance) });
               sendToEditor(item);
             }}
           />
         </div>
 
-      {tab === "editor" && (
-        <div role="tabpanel" id="studio-panel-editor" aria-labelledby="studio-tab-editor" className="ifund-studio-panel space-y-5">
+        <div hidden={tab !== "editor"} role="region" id="studio-panel-editor" aria-label="Edit your media" className="ifund-studio-panel space-y-5">
           <section className="space-y-4 rounded-2xl border border-yellow-400/60 bg-[#0b0f1e] p-5 text-slate-100 sm:p-6" aria-label="Crash-test editor">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-mono text-lg font-bold tracking-wide">CRASH-TEST LAB // EDITOR</h2>
-              <span className="rounded-full border border-yellow-400/70 px-3 py-1 font-mono text-xs font-semibold text-yellow-300">TEST RIG — PREVIEW ONLY</span>
+              <h2 className="font-mono text-lg font-bold tracking-wide">Edit your media</h2>
+              <span className="rounded-full border border-yellow-400/70 px-3 py-1 font-mono text-xs font-semibold text-yellow-300">Preview only</span>
             </div>
             <div className={hazardStripe} style={hazardStyle} aria-hidden="true" />
             <p className="text-sm text-slate-300">Your real file, real settings — no audience scores, no invented reach.</p>
@@ -1357,7 +1424,7 @@ export default function MediaStudio() {
                       <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-slate-500 px-4 py-2 font-semibold text-slate-100" onClick={() => setTab("publish")}>
                         Publish
                       </button>
-                      <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-slate-500 px-4 py-2 font-semibold text-slate-100" onClick={() => setTab("generator")}>
+                      <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-slate-500 px-4 py-2 font-semibold text-slate-100" onClick={() => setTab("image")}>
                         Back to Generator
                       </button>
                       <span className={"inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold " + provenanceMeta(provenanceForItem(selected)).chip}>
@@ -1518,10 +1585,8 @@ export default function MediaStudio() {
             )}
           </section>
         </div>
-      )}
 
-      {tab === "audio" && (
-        <div role="tabpanel" id="studio-panel-audio" aria-labelledby="studio-tab-audio" className="ifund-studio-panel space-y-5">
+        <div hidden={tab !== "audio"} role="region" id="studio-panel-audio" aria-labelledby="studio-tab-audio" className="ifund-studio-panel space-y-5">
           <h2 className="text-xl font-bold">Audio for social posts</h2>
           {selected?.kind === "image" && (
             <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-4">
@@ -1708,10 +1773,8 @@ export default function MediaStudio() {
           </CollapsibleSection>
           <VideoSoundtrackSection />
         </div>
-      )}
 
-      {tab === "library" && (
-        <div role="tabpanel" id="studio-panel-library" aria-labelledby="studio-tab-library" className="ifund-studio-panel space-y-5">
+        <div hidden={tab !== "library"} role="region" id="studio-panel-library" aria-label="Media library" className="ifund-studio-panel space-y-5">
           <StoredCoverLibrary/>
           <PrivateMediaLibrary onOpenMedia={async (file, row)=>{
             if (row?.id) { await openLibraryRow(row); return; }
@@ -1738,7 +1801,7 @@ export default function MediaStudio() {
                 <p className="text-sm text-muted-foreground">
                   No media on this device yet. Generate artwork or upload a file above — saved cloud media is in the sections above.
                 </p>
-                <button type="button" className={button} onClick={() => setTab("generator")}>Next: 1. Generator</button>
+                <button type="button" className={button} onClick={() => setTab("image")}>Make an image</button>
               </div>
             ) : (
               <ul className="space-y-3">
@@ -1782,10 +1845,8 @@ export default function MediaStudio() {
             )}
           </CollapsibleSection>
         </div>
-      )}
 
-      {tab === "publish" && (
-        <div role="tabpanel" id="studio-panel-publish" aria-labelledby="studio-tab-publish" className="ifund-studio-panel space-y-5">
+        <div hidden={tab !== "publish"} role="region" id="studio-panel-publish" aria-labelledby="studio-tab-publish" className="ifund-studio-panel space-y-5">
           <CollapsibleSection title="Publish" accent="hazard" ariaLabel="Publish finished media" storageKey="studio-publish"
             description="Share the finished item.">
             <p className="text-sm text-muted-foreground">
@@ -1872,7 +1933,10 @@ export default function MediaStudio() {
             )}
           </CollapsibleSection>
         </div>
-      )}
+        </div>
+        {!editing&&<PromptDock questions={questions} values={mode==="image"?imagePrompt:videoPrompt} onChange={(key,value)=>mode==="image"?setImagePrompt(prev=>({...prev,[key]:value})):setVideoPrompt(prev=>({...prev,[key]:value}))} compact/>}
+        <footer className="ifund-project-actions"><button type="button" className={button} onClick={storeProject}>Save draft</button>{!editing&&["image","video","storyboard"].includes(mode)&&<button type="button" className="min-h-11 rounded-xl bg-primary px-3 text-primary-foreground font-semibold" onClick={requestGenerate}>Generate</button>}<button type="button" className={button} onClick={()=>goMode("publish")}>Post / Publish</button></footer>
+      </div>
     </main>
   );
 }

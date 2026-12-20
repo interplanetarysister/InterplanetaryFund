@@ -90,7 +90,7 @@ test("no generated file means no save attempt", async () => {
 // Wiring: the generation paths call the auto-save with the finished file,
 // show the saved state, keep the manual cover-storage Save, and keep Edit.
 test("AI Image Studio auto-saves the generated file and shows the saved state", () => {
-  assert.match(studio, /await autoSaveGeneratedImage\(client, jpeg, autoSavedShaRef\.current, \{ source: improve \? "uploaded" : "ifund-image" \}\);/);
+  assert.match(studio, /await autoSaveGeneratedImage\(client, jpeg, autoSavedShaRef\.current, \{ source: improve\|\|exactCaption\.trim\(\) \? "uploaded" : "ifund-image", provenanceReceipt: exactCaption\.trim\(\)\?null:result\.provenance_receipt \}\);/);
   assert.match(studio, /Saved to your media library\./);
   assert.match(studio, /Save to IFund cover storage/);
   assert.match(studio, /librarySaveError/);

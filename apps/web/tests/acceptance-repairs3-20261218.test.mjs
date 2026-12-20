@@ -59,7 +59,12 @@ test("cover tool avoids same-zone self-fetch and retries 522", () => {
   const tool = readFileSync(new URL("../../../worker/agents/campaignCoverTool.mjs", import.meta.url), "utf8");
   assert.match(tool, /IFUND_IMAGE_STUDIO\?\.fetch/);
   assert.match(tool, /routeImageStudio\(request/);
-  assert.match(tool, /uploadCoverObject\(\{env,request/);
+  // The current isolated worker writes R2 directly and registers through
+  // the owner RPC; the old helper attempted same-zone upload.
+  assert.match(tool, /uploadRoute="in-process-r2"/);
+  assert.match(tool, /bucket.put\(key,bytes/);
+  assert.match(tool, /api.rpc\("ifund_register_public_cover_object"/);
+  assert.match(tool, /attached=await readAttached\(\)/);
   // Round 4: 502 (lettering exhausted) is definitive — no allowance-burning retry.
   assert.match(tool, /\[503,504,522\]/);
   assert.match(tool, /route="in-process"/);

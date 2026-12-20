@@ -143,9 +143,9 @@ test("Tab lists get arrow-key handling, Blogs links are 44px", () => {
     "pages/MediaStudio.jsx",
   ]) {
     const code = src(file);
-    assert.match(code, /handleTablistKeyDown\(e, ?setTab\)/, file);
+    assert.match(code, file.endsWith("MediaStudio.jsx")?/handleTablistKeyDown\(e,goMode\)/:/handleTablistKeyDown\(e, ?setTab\)/, file);
     assert.match(code, /data-tab-id=/, file);
-    assert.match(code, /tabIndex=\{tab ?===/, file);
+    assert.match(code, file.endsWith("MediaStudio.jsx")?/tabIndex=\{mode===/:/tabIndex=\{tab ?===/, file);
   }
   const blogs = src("pages/Blogs.jsx");
   assert.equal((blogs.match(/inline-flex min-h-11 items-center" to="\/(social\?tab=(stories|news)|my-blog|social)"/g) || []).length, 4);

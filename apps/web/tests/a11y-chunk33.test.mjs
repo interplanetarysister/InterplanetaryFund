@@ -113,8 +113,8 @@ test("scanner self-check: synthetic duplicates and dangling refs are caught", ()
 
 test("literal id inventory pinned: 230 ids, only the audited non-co-rendering duplicates", () => {
   const { ids } = scan();
-  assert.equal(ids.length, 230); // +5 mail drift on main, +campaign-timeline/supporters 2026-12-19
-  assert.equal(new Set(ids.map(({ id }) => id)).size, 218); // +5 mail drift, +timeline/supporters
+  assert.equal(ids.length, 239); // +5 mail drift on main, +campaign-timeline/supporters 2026-12-19
+  assert.equal(new Set(ids.map(({ id }) => id)).size, 227); // +5 mail drift, +timeline/supporters
   assert.deepEqual(duplicatesOf(ids), DUPLICATE_IDS);
   // saved-work: signed-out section vs signed-in details.
   const agents = src("pages/AgentsTeam.jsx");
@@ -139,13 +139,13 @@ test("literal references pinned: 136 total, dangling set is exactly the dynamic 
   const byAttr = {};
   for (const ref of refs) byAttr[ref.attr] = (byAttr[ref.attr] || 0) + 1;
   assert.deepEqual(byAttr, {
-    "aria-labelledby": 83,
-    htmlFor: 34, // +2 mail drift on main
-    "aria-controls": 12,
+    "aria-labelledby": 80,
+    htmlFor: 35, // +2 mail drift on main
+    "aria-controls": 14,
     "aria-describedby": 7,
   });
   const dangling = danglingOf(ids, refs);
-  assert.equal(dangling.length, 48);
+  assert.equal(dangling.length, 45);
   for (const ref of dangling) {
     assert.equal(ref.attr, "aria-labelledby", `${ref.file} ${ref.target}`);
     const prefix = ref.target.match(/^(.+)-tab-/)[1];

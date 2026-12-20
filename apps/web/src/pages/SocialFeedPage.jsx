@@ -409,7 +409,7 @@ export default function SocialFeedPage({ community = false }) {
       <label htmlFor="ifund-post" className="font-semibold">Share a post or video</label>
       <details>
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-primary underline underline-offset-4">How posting and media work</summary>
-        <p className="mt-1 text-xs text-muted-foreground">Attach your own uploaded video or image and it plays right here and in Shorts after publishing. You can also paste a public YouTube or Vimeo video link into your post. Media from connected external accounts is not imported without permission.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Attach your own video, image, or audio. Published videos can also appear in Shorts. You can also paste a public YouTube or Vimeo video link into your post. Media from connected external accounts is not imported without permission.</p>
         <p className="mt-2 text-xs text-muted-foreground">External compose links open a review screen in your own network account. Nothing is submitted until you publish there.</p>
         <p className="mt-2 text-xs text-muted-foreground">Drafts sync privately to your IFund account when available; otherwise they stay on this device. Manage external accounts under <Link className="underline" to="/connections">Connections</Link>; publishing here does not automatically post elsewhere.</p>
       </details>

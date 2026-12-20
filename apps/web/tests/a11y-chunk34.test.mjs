@@ -98,7 +98,7 @@ test("scanner self-check: synthetic positive tabindex is caught", () => {
 
 test("tabindex inventory pinned: 41 attributes, zero positive, audited breakdown", () => {
   const texts = scan();
-  assert.equal(texts.size, 264); // +FeeCoverSlider 2026-12-20
+  assert.equal(texts.size, 268); // +FeeCoverSlider 2026-12-20
   const entries = tabIndexesOf(texts);
   assert.equal(entries.length, 41); // +campaign-timeline/supporters anchors 2026-12-19
   assert.deepEqual(positiveOf(entries), []);
@@ -107,7 +107,8 @@ test("tabindex inventory pinned: 41 attributes, zero positive, audited breakdown
   assert.deepEqual(byValue, {
     "{-1}": 19,
     "{0}": 7,
-    "{tab === item.id ? 0 : -1}": 9,
+    "{tab === item.id ? 0 : -1}": 8,
+    "{mode===item.id?0:-1}": 1,
     "{tab===id?0:-1}": 2,
     "{tab === id ? 0 : -1}": 1,
     "{view===id ? 0 : -1}": 1,
@@ -249,7 +250,7 @@ test("autoFocus pinned to the single prompt-first input; focus() calls audited",
   }
   assert.deepEqual(auto, ["pages/WhatIfStart.jsx"]);
   assert.match(src("pages/WhatIfStart.jsx"), /<textarea id="what-if-prompt" autoFocus/);
-  assert.equal(focusCalls, 30); // +command-search ⌘K focus Phase 1
+  assert.equal(focusCalls, 31); // +command-search ⌘K focus Phase 1
   // Dialogs trap Tab and return focus to the trigger on close.
   for (const file of [
     "components/agents/AgentSidePanel.jsx",

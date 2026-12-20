@@ -8,11 +8,13 @@
 // the IFUND_VIDEO_AI_ENABLED flag fails closed with HTTP 503 — the
 // handler reports itself not configured rather than faking a generation.
 import { routeVideoGeneration } from "../../../../../../worker/videoGeneration.js";
+import { routeAudioClips } from "../../../../../../worker/audioClips.js";
 
 const SECURE_HEADERS = { "cache-control": "no-store", "x-content-type-options": "nosniff" };
 
 export async function onRequest({ request, env }) {
   const pathname = new URL(request.url).pathname;
+  const isSoundtrack = /^\/api\/ai\/videos\/[0-9a-f-]{36}\/soundtrack$/i.test(pathname);
   if (pathname !== "/api/ai/videos/status" &&
       pathname !== "/api/ai/videos/generate" &&
       pathname !== "/api/ai/videos/concierge/pending" &&
@@ -24,11 +26,14 @@ export async function onRequest({ request, env }) {
       !/^\/api\/ai\/videos\/concierge\/jobs\/[0-9a-f-]{36}\/(claim|release|complete|fail)$/i.test(pathname) &&
       !/^\/api\/ai\/videos\/concierge\/jobs\/[0-9a-f-]{36}\/frames\/(start|end|scene-\d{1,2})$/i.test(pathname) &&
       !/^\/api\/ai\/videos\/self-hosted\/jobs\/[0-9a-f-]{36}\/(complete|fail|callback)$/i.test(pathname) &&
-      !/^\/api\/ai\/videos\/self-hosted\/jobs\/[0-9a-f-]{36}\/frames\/(start|end|scene-\d{1,2})$/i.test(pathname))
+      !/^\/api\/ai\/videos\/self-hosted\/jobs\/[0-9a-f-]{36}\/frames\/(start|end|scene-\d{1,2})$/i.test(pathname) && !isSoundtrack)
     return Response.json({ error: "Not found." }, { status: 404, headers: SECURE_HEADERS });
 
   try {
-    const result = await routeVideoGeneration(request, env);
+    // Pages routes by the /videos prefix, not by the audio handler's
+    // logical ownership. Dispatch soundtrack URLs to the same server-side
+    // authorization path used by the main Worker.
+    const result = await (isSoundtrack ? routeAudioClips(request, env) : routeVideoGeneration(request, env));
     const headers = new Headers(result.headers);
     headers.set("cache-control", "no-store");
     headers.set("x-content-type-options", "nosniff");

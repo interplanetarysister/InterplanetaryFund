@@ -16,8 +16,8 @@
 // ranges, cloud-metadata hostnames, credential-bearing URLs and redirects
 // to any of those are refused before any fetch. Hostnames are not resolved
 // here (Workers cannot pin DNS); the literal/hostname checks plus
-// redirect re-validation are the guard, and the platform fetch cannot
-// reach private address space. Result URLs a server reports are held to
+// redirect re-validation are the guard; DNS rebinding remains a limitation.
+// Prefer Connector to avoid public-server fetches. Result URLs are held to
 // the same rule before IFund downloads them.
 
 export const SELF_HOSTED_PROVIDER_ID = 'self-hosted';
@@ -52,7 +52,7 @@ function ipv4Parts(hostname) {
 
 export function isBlockedIpv4(parts) {
   const [a, b, c] = parts;
-  return a === 0 || a === 10 || a === 127 || a >= 240 ||
+  return a === 0 || a === 10 || a === 127 || a >= 224 ||
     (a === 100 && b >= 64 && b <= 127) ||          // CGNAT 100.64/10
     (a === 169 && b === 254) ||                    // link-local / cloud metadata
     (a === 172 && b >= 16 && b <= 31) ||           // private 172.16/12
@@ -66,34 +66,19 @@ export function isBlockedIpv4(parts) {
 }
 
 export function isBlockedIpv6(hostname) {
-  // WHATWG URL keeps IPv6 literals bracketed in .hostname? No — it strips
-  // the brackets, e.g. "::1" or "::ffff:7f00:1" (mapped forms normalize
-  // to hex groups). Handle both spellings.
+  // Permit only global-unicast literals; refuse IPv4-mapped, compatible,
+  // translation, local, multicast, special-use and documentation ranges.
+  // DNS resolution/pinning is unavailable in this runtime; prefer Connector.
   const host = hostname.replace(/^\[|\]$/g, '').toLowerCase();
   if (!host.includes(':')) return false;
-  if (host === '::' || host === '::1') return true;
-  const first = host.split(':')[0];
-  const firstValue = first === '' ? 0 : parseInt(first, 16);
-  if (Number.isNaN(firstValue)) return true;
-  if ((firstValue & 0xffc0) === 0xfe80) return true;  // fe80::/10 link-local
-  if ((firstValue & 0xfe00) === 0xfc00) return true;  // fc00::/7 unique-local
-  if ((firstValue & 0xff00) === 0xff00) return true;  // ff00::/8 multicast
-  if (host.startsWith('2001:db8:') || host === '2001:db8::') return true; // documentation
-  if (host.startsWith('64:ff9b:')) return true;       // NAT64 translation
-  // IPv4-mapped / compatible forms: ::ffff:a.b.c.d or ::ffff:xxxx:xxxx
-  const mapped = /^::ffff:(.+)$/.exec(host);
-  if (mapped) {
-    const dotted = ipv4Parts(mapped[1]);
-    if (Array.isArray(dotted)) return isBlockedIpv4(dotted);
-    const groups = mapped[1].split(':');
-    if (groups.length === 2) {
-      const hi = parseInt(groups[0], 16), lo = parseInt(groups[1], 16);
-      if (!Number.isNaN(hi) && !Number.isNaN(lo))
-        return isBlockedIpv4([hi >> 8, hi & 255, lo >> 8, lo & 255]);
-    }
-    return true;
-  }
-  return false;
+  const [first, second] = host.split(':');
+  const firstValue = parseInt(first, 16), secondValue = parseInt(second, 16);
+  if (!Number.isInteger(firstValue) || firstValue < 0x2000 || firstValue > 0x3fff) return true;
+  return firstValue === 0x2002 ||                    // deprecated 6to4
+    firstValue === 0x3fff ||                         // documentation 3fff::/20
+    (firstValue === 0x2001 && (!Number.isInteger(secondValue) ||
+      secondValue < 0x0200 || secondValue === 0x0db8)); // special-use, TEST
+
 }
 
 export function isBlockedHostname(hostname) {
@@ -160,17 +145,19 @@ export async function safeFetch(fetcher, url, options = {}, maxRedirects = 3) {
     const location = response.headers?.get?.('location');
     if (!location || hop === maxRedirects)
       throw new SelfHostedConfigError('Your server redirected the request somewhere IFund cannot follow safely.');
-    // A redirect may drop the Authorization header cross-origin; never
-    // forward the member's API key to a different host.
     const next = validatePublicHttpsUrl(new URL(location, current).toString(), 'server address');
-    if (new URL(next).origin !== new URL(current).origin && options.headers) {
-      const headers = { ...options.headers };
-      for (const name of Object.keys(headers))
-        if (name.toLowerCase() === 'authorization') delete headers[name];
-      options = { ...options, headers };
+    const method = String(options.method || 'GET').toUpperCase();
+    if (new URL(next).origin !== new URL(current).origin) {
+      // Reject cross-origin redirects carrying private frames, callback
+      // secrets, or any mutating request. Even a 303 is not implicit
+      // permission to send a member's data to another server.
+      if (options.body != null || !['GET', 'HEAD'].includes(method))
+        throw new SelfHostedConfigError('Your server redirected a private request to a different origin. Use its final public https address instead.');
+      options = { ...options, headers: {} };
     }
-    if (response.status === 303 && options.method && options.method !== 'GET')
+    if (response.status === 303 && method !== 'HEAD')
       options = { ...options, method: 'GET', body: undefined };
+    await response.body?.cancel().catch(() => {});
     current = next;
   }
   throw new SelfHostedConfigError('Your server redirected the request too many times.');
@@ -212,9 +199,8 @@ export function validateServerConfig(input) {
       throw new SelfHostedConfigError('Enter your server address as a public https:// address.');
     baseUrl = validatePublicHttpsUrl(rawUrl);
   }
-  // Credentials are server-side env bindings only — users are never
-  // asked for an API key (owner direction 2026-12-20). Any previously
-  // stored key is cleared on save.
+  // No key prompts for direct connections (owner direction 2026-12-20).
+  // The service preserves legacy ciphertext; no shared key is forwarded.
   const apiKey = null;
   const model = cleanText(input.model, 120) || SELF_HOSTED_DEFAULT_MODEL;
   if (/[\u0000-\u001f\u007f]/.test(model))
@@ -271,6 +257,10 @@ export function buildComfyUiWorkflow({ prompt, negativePrompt = SELF_HOSTED_NEGA
   width, height, durationSeconds, seed = 0, imageName = null, endImageName = null,
   workflow = null }) {
   const length = Math.max(9, Math.round(durationSeconds * SELF_HOSTED_FPS) + 1);
+  if (endImageName && (!workflow || !JSON.stringify(workflow).includes('__IFUND_END_IMAGE__')))
+    throw new SelfHostedConfigError('This ComfyUI workflow does not accept an end frame. Supply a workflow that uses the end-frame placeholder, or remove the end frame.');
+  if (imageName && workflow && !JSON.stringify(workflow).includes('__IFUND_START_IMAGE__'))
+    throw new SelfHostedConfigError('This ComfyUI workflow does not accept a start frame. Supply a workflow that uses the start-frame placeholder.');
   if (workflow) {
     const values = {
       __IFUND_PROMPT__: prompt, __IFUND_NEGATIVE_PROMPT__: negativePrompt,

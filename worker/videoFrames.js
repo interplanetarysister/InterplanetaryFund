@@ -9,10 +9,12 @@
 // claimed as IFund-generated), and a linked image is 'external-url'.
 import { BodyError } from './bodyLimit.js';
 
-export const FRAME_PROVENANCE = Object.freeze(['ifund-image', 'uploaded', 'external-url']);
+export const FRAME_PROVENANCE = Object.freeze(['ifund-image', 'uploaded', 'extracted-frame', 'external-url', 'legacy-unknown']);
 export const FRAME_PROVENANCE_LABELS = Object.freeze({
   'ifund-image': 'IFund-generated image',
   uploaded: 'Uploaded image',
+  'extracted-frame': 'Extracted frame',
+  'legacy-unknown': 'Origin unverified',
   'external-url': 'External image link',
 });
 export const MAX_STORYBOARD_SCENES = 8;
@@ -96,7 +98,7 @@ export function resolveFrame(frame, libraryRows) {
     source: 'library',
     media_id: row.id,
     file_name: typeof row.file_name === 'string' ? row.file_name.slice(0, 160) : null,
-    provenance: row.provenance === 'ifund-image' ? 'ifund-image' : 'uploaded',
+    provenance: FRAME_PROVENANCE.includes(row.provenance) ? row.provenance : 'legacy-unknown',
   };
 }
 
@@ -114,7 +116,7 @@ export function resolveFrames(input, libraryRows) {
 
 export function frameLabel(frame) {
   if (!frame) return null;
-  return FRAME_PROVENANCE_LABELS[frame.provenance] || 'Uploaded image';
+  return FRAME_PROVENANCE_LABELS[frame.provenance] || 'Origin unverified';
 }
 
 function frameRefText(frame, slot, downloadBase) {

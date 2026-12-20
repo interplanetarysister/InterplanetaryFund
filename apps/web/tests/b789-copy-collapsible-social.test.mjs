@@ -47,7 +47,11 @@ test("B7 empty states carry in-context CTAs", () => {
 test("B7 copy truth: social video attachments and mail reply", () => {
   const studio = src("pages/MediaStudio.jsx");
   assert.doesNotMatch(studio, /Social posts do not take video attachments yet/);
-  assert.match(studio, /Attach this video to an IFund Social post/);
+  assert.match(studio, /Post above carries this video and caption into the composer attached/);
+  assert.match(studio, /navigate\("\/social\?attachMedia=" \+ encodeURIComponent\(mediaId\)/);
+  const social = src("pages/SocialFeedPage.jsx");
+  assert.match(social, /Attach a video, image, or audio file/);
+  assert.match(social, /"video", "image", "audio"/);
   const notifications = src("pages/Notifications.jsx");
   assert.doesNotMatch(notifications, /read and reply to messages/);
   // Mail reply shipped (business reply + compose in Inbox, Dec 19 mail

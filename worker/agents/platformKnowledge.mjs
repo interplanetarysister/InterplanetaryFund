@@ -22,16 +22,16 @@ export const REASONING_FIRST_RULE =
 const CORE_FEATURES = [
   { id: "media-studio", name: "Media Studio unified editor", route: "/media-studio",
     actions: ["generate image", "edit image", "generate video", "storyboard scenes", "audio/voiceover", "save draft", "post/publish"],
-    detail: "One fixed no-scroll screen; Image/Video/Scenes/Audio/Post tabs on the same project; Save/Generate/Post always reachable. IFund stills can be start/end frames or storyboard scenes for video. No API-key prompt ever appears for users." },
+    detail: "Image, video, audio, storyboard and publishing tools in one project workspace. Internal panel scrolling may still be necessary. Saved images can be selected as frames or storyboard references; renderer support varies, and completion requires a verified receipt." },
   { id: "video-concierge", name: "Video concierge (Prepared for you)", route: "/media-studio",
     actions: ["queue video", "check queue position", "receive finished video in personal library"],
-    detail: "Automated operator works the queue (claims jobs, renders image-first with camera motion/captions/voiceover, delivers to the owner's private library with concierge provenance). Members never need to specify render mechanics; the agent reads their live queue state from context." },
+    detail: "Concierge is a queue, not a promise of an immediate render. The operator can claim and deliver a rendered item to the owner's library; only an actual completed job with a media receipt is delivery." },
   { id: "video-self-hosted", name: "IFund-approved generator on user's host", route: "/media-studio",
     actions: ["connect approved generator", "test connection", "generate detailed video faster on own GPU"],
-    detail: "Wan2.2-TI2V-5B approved package (ComfyUI/Connector) running on the member's host for faster, more detailed generation. Android-first editor; on-device light model only on ~12GB+ RAM after hardware check; average phones pair to computer/concierge." },
+    detail: "Optional ComfyUI / polling Connector / custom renderer powered by the member's equipment. Direct servers need a public HTTPS address, optionally a server key entered only in secure settings, never chat. End-frame and storyboard support depends on the renderer. No packaged Android/desktop or on-device inference is verified." },
   { id: "personal-library", name: "Personal media library", route: "/media-studio",
     actions: ["browse own media", "pick start/end frame", "provenance badges", "delete own media", "post own media"],
-    detail: "Each member navigates ONLY their own library — never every video IFund creates. Every item carries provenance (IFund-generated / generated on your server / concierge / uploaded / external); uploaded is never claimed IFund-generated." },
+    detail: "Each member navigates ONLY their own library — never every video IFund creates. Use saved provenance when available; legacy-unknown and uploads must never be represented as IFund-generated." },
   { id: "campaigns", name: "Campaigns", route: "/my-campaigns",
     actions: ["create draft", "edit title/summary/story/goal", "analysis + apply recommendation", "publish with go-ahead", "share to social"],
     detail: "Guests browse; creating needs an account. Fees: Free 7%, Premium 3%, Unlimited 1% at withdrawal; $10 withdrawal minimum; optional donor fee cover 2.89%+$0.29; optional 10% platform support unchecked. Never claim fundraising is entirely free." },
@@ -43,7 +43,7 @@ const CORE_FEATURES = [
     detail: "Connected providers verified live per member; GitHub/LinkedIn/Discord may need secret re-paste by the owner. Agents read the member's own connection state, never another member's." },
   { id: "social-posting", name: "Social feed + posting", route: "/social",
     actions: ["post with attached media/caption", "publications", "share campaign"],
-    detail: "Post carries the exact media + caption from the editor into the composer. External publishing needs human authorization (standing exceptions: Hera, Orbital Dispatch, funding agent, disaster owner yes)." },
+    detail: "A Social post may attach a verified owner media item after explicit confirmation. Other destination links open composers, not confirmed deliveries. External publishing always requires the member’s authorization checkpoint." },
   { id: "mail-inbox", name: "IFund mail + notifications", route: "/mail",
     actions: ["read internal mail", "outbox", "notifications with proof/repair links"],
     detail: "Internal mail is the system of record; external email is transport only. Outbound dispatcher may be disarmed — never claim an external email sent without proof." },
@@ -73,7 +73,7 @@ function derivedEntries() {
   const actions = [{
     id: "chat-actions", name: "Actions agent chat can perform for the member", route: "/agents",
     actions: [...AGENT_ACTION_KINDS],
-    detail: "Executor kinds derived from the shipped executor; money/publish/send stop for go-ahead.",
+    detail: "Executor kinds derived from the shipped executor; money/publish/send stop for go-ahead. Media commands require exact owner-scoped IDs, and deleting a clip requires explicit confirmation. Examples: list my media; list my clips; rename clip ID to \"Name\"; attach clip ID to video ID; show video job ID.",
   }];
   return [...CORE_FEATURES, ...workspaces, ...mcp, ...actions, ...help];
 }
