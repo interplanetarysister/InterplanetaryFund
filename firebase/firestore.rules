@@ -1,0 +1,60 @@
+// Eclipse Studio — Firestore rules for saved-creation metadata.
+//
+// DEPLOY GATE: deploy only together with App Check enforcement and the
+// Firebase Auth custom-token bridge (IFund session -> Firebase custom
+// token whose uid is the IFund member id). Without that bridge every
+// request is unauthenticated and these rules deny it — that is
+// intentional, and the web client reports the rejection honestly and
+// falls back to the IFund library.
+//
+// Spark (free) plan only. Never enable billing / Blaze for this
+// project, and never route Gemini through Vertex AI. Creation media
+// bytes never live here — only owner-scoped metadata pointing at the
+// IFund library copy of record.
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(ownerId) {
+      return signedIn() && request.auth.uid == ownerId;
+    }
+
+    function validCreation(data) {
+      return data.keys().hasOnly(
+               ['ownerId', 'title', 'kind', 'model', 'mediaRef', 'createdAt'])
+        && data.ownerId is string
+        && data.ownerId.size() > 0
+        && data.ownerId.size() <= 128
+        && (!('title' in data)
+            || (data.title is string && data.title.size() <= 200))
+        && (!('kind' in data)
+            || (data.kind is string && data.kind.size() <= 32))
+        && (!('model' in data)
+            || (data.model is string && data.model.size() <= 128))
+        && (!('mediaRef' in data)
+            || (data.mediaRef is string && data.mediaRef.size() <= 512))
+        && (!('createdAt' in data) || data.createdAt is timestamp);
+    }
+
+    match /eclipse_creations/{creationId} {
+      allow read, delete: if isOwner(resource.data.ownerId);
+      allow update: if isOwner(resource.data.ownerId)
+        && isOwner(request.resource.data.ownerId)
+        && validCreation(request.resource.data);
+      allow create: if isOwner(request.resource.data.ownerId)
+        && validCreation(request.resource.data);
+    }
+
+    // Default deny: everything else, including list/query access to
+    // other collections, is refused.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -9,6 +9,7 @@ import { routeImageImprove } from './imageImprove.js';
 import { routeVideoGeneration } from './videoGeneration.js';
 import { routeAudioClips } from './audioClips.js';
 import { routeCaptionGeneration } from './captionGeneration.js';
+import { routeEclipseGemini } from './eclipseGemini.js';
 import { routeGeocodeCity } from './geocodeCity.js';
 import { routeNexusMaps } from './nexusMaps.js';
 import { routeAgentTools } from './tools/mcpRoute.js';
@@ -168,6 +169,7 @@ export default {
     if (pathname === '/api/ai/videos/status' || pathname === '/api/ai/videos/generate' || pathname.startsWith('/api/ai/videos/jobs/') || pathname.startsWith('/api/ai/videos/concierge/') || pathname.startsWith('/api/ai/videos/self-hosted/')) return routeVideoGeneration(request, env);
     if (pathname === '/api/ai/audio/status' || pathname === '/api/ai/audio/clips' || pathname === '/api/ai/audio/narrate' || pathname.startsWith('/api/ai/audio/clips/') || /^\/api\/ai\/videos\/[0-9a-f-]{36}\/soundtrack$/i.test(pathname)) return routeAudioClips(request, env);
     if (pathname === '/api/ai/captions/status' || pathname === '/api/ai/captions/generate') return env.IFUND_IMAGE_STUDIO?.fetch ? env.IFUND_IMAGE_STUDIO.fetch(request) : routeCaptionGeneration(request, env);
+    if (pathname === '/api/eclipse/gemini/status' || pathname === '/api/eclipse/gemini/key' || pathname === '/api/eclipse/gemini/generate') return routeEclipseGemini(request, env, fetch);
     if (pathname === '/api/services' || pathname.startsWith('/api/services/')) return serviceGateway(request, env);
     if (pathname === '/api/studio/pages' || /^\/api\/studio\/pages\/[0-9a-f-]+$/i.test(pathname)) return routeStudioRequest(request, env);
     if (pathname === '/api/studio/generate') return env.IFUND_STUDIO_AI_SERVICE?.fetch ? env.IFUND_STUDIO_AI_SERVICE.fetch(request) : routeStudioGenerateRequest(request, env);

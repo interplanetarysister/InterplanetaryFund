@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CheckCircle2, Loader2, RefreshCw, Search } from "lucide-react";
 import CampaignShareConnections from "@/components/connections/CampaignShareConnections";
+import EclipseGeminiCard from "@/components/media/EclipseGeminiCard";
 import PublishComposer from "@/components/connections/PublishComposer";
 import ConnectionDetailPanel, { BUTTON, INPUT, PRIMARY, BrandMark } from "@/components/connections/ConnectionDetailPanel";
 import { useConnectionWorkspace } from "@/hooks/useConnectionWorkspace";
@@ -117,6 +118,8 @@ export default function Connections() {
           <p className="mt-0.5 text-2xl font-bold tabular-nums" aria-busy={loading}>{loading ? "—" : links.length}</p>
         </div>
       </section>
+
+      <EclipseGeminiCard />
 
       {knownConnections.length > 0 && (
         <section className="space-y-2" aria-label="Active connected platforms">
