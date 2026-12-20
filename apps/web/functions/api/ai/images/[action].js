@@ -36,9 +36,10 @@ export async function onRequest({ request, env }) {
           env.SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY,
       }, fetch, verdict.principal);
     } else {
-      result = pathname === "/api/eclipse/image/status"
-        ? await routeImageStudio(request, env)
-        : typeof env.IFUND_IMAGE_STUDIO?.fetch === "function"
+      // Eclipse status delegates to the isolated image worker too: its
+      // env holds IFUND_IMAGE_AI_ENABLED + AI binding. Answering in
+      // Pages env reported enabled:false while generation worked.
+      result = typeof env.IFUND_IMAGE_STUDIO?.fetch === "function"
           ? await env.IFUND_IMAGE_STUDIO.fetch(request)
           : pathname === "/api/ai/images/improve"
             ? await routeImageImprove(request, env)
