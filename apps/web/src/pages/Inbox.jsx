@@ -11,17 +11,11 @@ import { readMemberMailAccess, loadMemberMail, setMemberMailRead, composeMemberM
 import SearchableSelect from "@/components/ui/SearchableSelect";
 
 function localDestination(value) {
-  const safe = safeNoticeDestination(value);
-  if (!safe) return null;
-  try {
-    const url = new URL(safe, "https://ifund.invalid");
-    // Imported inbox links are navigational hints only. Do not carry tokens,
-    // OAuth codes, arbitrary query state, or fragments into the browser URL.
-    if (url.search || url.hash) return null;
-    return url.pathname;
-  } catch {
-    return null;
-  }
+  // Parity with the notification link contract: safeNoticeDestination
+  // already restricts destinations to real internal routes with bounded
+  // tab/section/item query keys and hashes, so deep links to the proof
+  // item or repair page survive while tokens/codes cannot ride along.
+  return safeNoticeDestination(value);
 }
 
 
@@ -201,7 +195,7 @@ export default function Inbox() {
         {reports.slice(0, 3).map(report => <p className="line-clamp-2 text-sm" key={report.id}>{report.reason}</p>)}
         <Link to="/admin/social-moderation" className="inline-flex min-h-11 items-center text-primary underline">Review community post reports</Link>
       </section>}
-      {isAdmin && <section aria-label="Private IFund business mail" className="space-y-3 rounded-2xl border border-cyan-700/30 bg-card p-4">
+      {isAdmin && <section id="business-mail" aria-label="Private IFund business mail" className="space-y-3 rounded-2xl border border-cyan-700/30 bg-card p-4">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="font-semibold">Business email inbox</h2>
@@ -267,7 +261,7 @@ export default function Inbox() {
               <p className="whitespace-pre-wrap break-words text-sm">{message.content || "(No text body)"}</p>
             </article>
           ))}
-          {memberMail.outbox.length > 0 && <div className="space-y-2">
+          {memberMail.outbox.length > 0 && <div id="outbox" className="space-y-2">
             <h3 className="text-sm font-semibold">Outbox</h3>
             {memberMail.outbox.map(message => (
               <p key={message.id} className="break-words rounded-xl border border-border bg-background p-3 text-sm">

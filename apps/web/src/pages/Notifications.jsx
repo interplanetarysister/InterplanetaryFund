@@ -169,7 +169,7 @@ export default function Notifications(){
     {tab==="mail"&&<section role="tabpanel" id="notifications-panel-mail"
       aria-labelledby="notifications-tab-mail" className="space-y-4 rounded-2xl border border-border bg-card p-5">
       <h2 className="text-xl font-semibold">Mail</h2>
-      <p className="text-sm text-muted-foreground">Notifications summarize activity. Mail is where you read messages sent to your inbox — replying from Mail is not available yet, so use the sender's contact details if you need to respond.</p>
+      <p className="text-sm text-muted-foreground">Notifications summarize activity. Mail is where you read messages sent to your inbox and compose or reply — queued messages send once outbound mail is verified, and a queued message has not been sent yet.</p>
       <Link to="/mail" className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Open Mail</Link>
       <p className="text-xs text-muted-foreground">Your inbox stays at /mail; /inbox remains available as the legacy address for saved message links.</p>
     </section>}
