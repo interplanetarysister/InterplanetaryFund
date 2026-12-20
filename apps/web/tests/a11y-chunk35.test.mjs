@@ -105,7 +105,7 @@ test("scanner self-check: synthetic focusable aria-hidden is caught", () => {
 
 test("aria-hidden inventory pinned: 327 literal true, none dynamic, none focusable", () => {
   const texts = scan();
-  assert.equal(texts.size, 258); // +AgentToolPermissions.jsx
+  assert.equal(texts.size, 259); // +AgentToolPermissions.jsx
   // Traced scan on main (4cc21307) was 318 — the earlier 383 pin
   // overstated the literal count and failed on main. Phase 2 adds 7
   // decorative aria-hidden (vine leaves, orbit ring, hero backdrop,
@@ -119,8 +119,8 @@ test("aria-hidden inventory pinned: 327 literal true, none dynamic, none focusab
   // The only tabIndex inside an aria-hidden subtree: decorative
   // cover videos removed from the tab order.
   for (const file of [
-    "components/campaigns/CampaignCard.jsx",
     "components/campaigns/CampaignPickerRow.jsx",
+    "components/campaigns/CampaignVisual.jsx",
     "components/media/MediaLibraryLink.jsx",
     "pages/Blogs.jsx",
   ]) {

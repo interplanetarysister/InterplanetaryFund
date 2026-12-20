@@ -295,21 +295,14 @@ html.dark .ifund-sector-filter[aria-pressed="true"] { background: var(--sector-a
 .ifund-orbit-ring .ring-track { stroke: color-mix(in srgb, var(--sector-accent) 22%, transparent); }
 .ifund-orbit-ring .ring-fill { stroke: var(--sector-accent); stroke-linecap: round; transition: stroke-dashoffset .6s ease; }
 
-/* Campaign hero nature backdrop + glass header. */
+/* Campaign hero base. Its campaign-specific artwork and palette are owned
+   by campaign-theme.css; real campaign images have their own media frame. */
 .ifund-campaign-hero { position: relative; isolation: isolate; overflow: hidden; }
-.ifund-campaign-hero-bg { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
-.ifund-campaign-hero::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background:
-    repeating-radial-gradient(circle at 90% 10%, transparent 0 44px, color-mix(in srgb, var(--sector-accent) 26%, transparent) 45px 46px, transparent 47px 92px),
-    linear-gradient(160deg, rgb(4 7 17 / .78), rgb(8 12 25 / .62) 55%, color-mix(in srgb, var(--sector-accent) 34%, rgb(4 7 17 / .72)));
-}
 .ifund-glass-panel { background: color-mix(in srgb, var(--card, #fff) 88%, transparent); backdrop-filter: blur(10px); }
 .ifund-log summary, .ifund-log > summary { min-height: 44px; display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 .ifund-bloom { border: 1px solid color-mix(in srgb, var(--sector-accent) 45%, transparent); }
 .ifund-bloom[data-reached="true"] { background: color-mix(in srgb, var(--sector-accent) 16%, transparent); }
 .ifund-bloom[data-reached="false"] { opacity: .62; }
-.ifund-sticky-fuel { box-shadow: 0 10px 30px rgb(4 7 17 / .35); }
 @media (prefers-reduced-motion: reduce) {
   .ifund-vine-fill, .ifund-orbit-ring .ring-fill { transition: none; }
 }

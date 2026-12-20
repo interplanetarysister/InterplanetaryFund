@@ -9,7 +9,7 @@ import CampaignFundingCard from "@/components/campaigns/CampaignFundingCard";
 import CampaignDonationDialog from "@/components/payments/CampaignDonationDialog";
 import CampaignFollowButton from "@/components/campaigns/CampaignFollowButton";
 import CampaignShareButton from "@/components/campaigns/CampaignShareButton";
-import { FALLBACK_IMAGE } from "@/components/brand/brand";
+import CampaignVisual from "@/components/campaigns/CampaignVisual";
 import CampaignCard, { categoryLabels } from "@/components/campaigns/CampaignCard";
 import { WaysToHelp } from "@/components/campaigns/WaysToHelp";
 import { categoryDesign, resolveDesignChoice, templateCallout, templateCategory, templateStyle } from "@/lib/campaignTemplates";
@@ -23,12 +23,11 @@ import usePageMeta from "@/hooks/usePageMeta";
 import { campaignMeta } from "@/lib/pageMeta.mjs";
 import PlanetButton, { PlanetFeatureButton } from "@/components/planets/PlanetButton";
 import { StepLinkCard } from "@/components/ui/StageKit";
-import { milestoneBlooms, natureImageForCategory, sectorForCategory } from "@/lib/sectorThemes.mjs";
-import { useNatureImage } from "@/lib/useNatureImage";
+import { milestoneBlooms, sectorForCategory } from "@/lib/sectorThemes.mjs";
+import { campaignTheme, isCampaignVideo } from "@/lib/campaignTheme.mjs";
 import { verifiedFundingProgress } from "@/lib/fundingTotals";
 import { NatureCredits } from "@/components/campaigns/SectorFilter";
 
-const isVideo = (url = "") => /\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(url);
 
 // Public-site port of the Base44 CampaignDetail page. Owner and admin tools
 // (editing, distribution, outreach agents, AI coach, translations, supporter
@@ -46,7 +45,6 @@ export default function CampaignDetail() {
   const [related, setRelated] = useState([]);
   const [blogAuthor, setBlogAuthor] = useState(null);
   const [error, setError] = useState("");
-  const natureSrc = useNatureImage(natureImageForCategory(campaign?.category));
   const requestVersion = React.useRef(0);
 
   const load = useCallback(async () => {
@@ -129,31 +127,25 @@ export default function CampaignDetail() {
   };
 
   const sector = sectorForCategory(campaign.category);
+  const theme = campaignTheme(campaign);
   const progress = verifiedFundingProgress(campaign);
   const blooms = milestoneBlooms(progress?.percentage);
   const gallery = [...new Set([campaign.cover_image_url, ...(Array.isArray(campaign.gallery_images) ? campaign.gallery_images : []), ...(Array.isArray(campaign.images) ? campaign.images : [])].filter(Boolean))];
 
   return (
-    <main><PullToRefresh onRefresh={load} className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+    <main className="ifund-campaign-page ifund-campaign-theme" data-campaign-style={theme.style} data-campaign-sector={theme.sector}><PullToRefresh onRefresh={load} className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
       {location.state?.justPublished === true && campaign.status === "active" && <CampaignLaunchSuccess onClose={() => navigate(location.pathname + location.search, { replace: true, state: null })} />}
       {platformOnlyMode && <PrelaunchNotice className="mb-6" />}
       <div className="grid lg:grid-cols-3 gap-6">
         {/* Main column */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="ifund-campaign-main lg:col-span-2 space-y-6">
           {showUrgentBanner && (
             <p className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white">Urgent · Emergency assistance</p>
           )}
-          {isVideo(campaign.cover_image_url) ? (
-            <video src={campaign.cover_image_url} controls playsInline preload="metadata" aria-label={`Video for ${displayed.title}`} className="w-full max-h-[36rem] rounded-2xl object-contain bg-slate-950" />
-          ) : (
-            <><Image src={campaign.cover_image_url || FALLBACK_IMAGE} alt={displayed.title} loading="eager" fetchpriority="high" className="w-full max-h-[36rem] rounded-2xl object-contain bg-slate-950" /> {campaign.cover_image_is_ai && <p className="text-xs text-muted-foreground mt-2">AI-generated illustration · People shown may represent the campaign subjects.</p>}</>
-          )}
-          {/* Hero (Phase 2): sector nature-photo backdrop under a dark
-              overlay (.ifund-campaign-hero) with white ink in both
-              themes; the campaign's own cover image above takes
-              precedence and is never replaced by the scenery. */}
-          <div data-sector={sector.id} className={`ifund-sector ifund-campaign-hero rounded-2xl border ${detailStyle.ring} p-5 sm:p-6`}>
-            {natureSrc && <img src={natureSrc} alt="" aria-hidden="true" loading="lazy" className="ifund-campaign-hero-bg" />}
+          {/* Theme artwork is a header treatment, never a campaign upload.
+              The actual photo/video (or clearly labelled sector scenery)
+              occupies its own unobstructed visual slot below the title. */}
+          <div data-sector={sector.id} className="ifund-sector ifund-campaign-hero rounded-2xl border p-5 sm:p-7">
             <div className="flex flex-wrap items-center gap-2 mb-2">
               <Badge variant="outline" className="border-white/40 bg-white/10 text-white">{sector.label} sector · {categoryLabels[campaign.category] || "Other"}</Badge>
               {campaign.location && <Badge variant="outline" className="border-white/40 bg-white/10 text-white"><MapPin className="w-3 h-3 mr-1" />{campaign.location}</Badge>}
@@ -170,9 +162,18 @@ export default function CampaignDetail() {
               <h1 dir={textDirection} className="font-display text-3xl sm:text-4xl font-black leading-tight text-white drop-shadow-[0_1px_0_rgba(0,0,0,.4)]">{displayed.title}</h1>
             </div>
             {displayed.summary && <p dir={textDirection} className="mt-2 text-lg font-medium leading-relaxed whitespace-pre-wrap text-slate-100">{displayed.summary}</p>}
-            <p className="mt-3 text-xs text-slate-300">Nature backdrop is {sector.label} sector scenery — the campaign&rsquo;s own image is shown above.</p>
+            {/* Inline on phones/tablets, so neither the cover nor global
+                Account/NEXUS controls can be obscured by a floating CTA. */}
+            <button type="button"
+              onClick={campaignCanDonate ? () => setDonationOpen(true) : scrollToFunding}
+              className="ifund-campaign-fuel lg:hidden mt-4 min-h-11 rounded-full px-5 py-3 font-bold flex items-center justify-center gap-2"
+              aria-haspopup={campaignCanDonate ? "dialog" : undefined}
+              aria-label={campaignCanDonate ? "Fuel This Mission — donate to this campaign" : "Donations are unavailable. Show funding details"}>
+              <Heart className="w-5 h-5 shrink-0" aria-hidden="true" /> {campaignCanDonate ? <span>Fuel This Mission <span className="block text-xs font-semibold opacity-85">Donate Now</span></span> : "Funding details"}
+            </button>
           </div>
-          <nav aria-label="Campaign sections" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <CampaignVisual key={campaign.id} campaign={campaign} />
+          <nav aria-label="Campaign sections" className="ifund-campaign-tabs grid grid-cols-2 gap-3 sm:grid-cols-4">
             <StepLinkCard n={1} name="Mission Log" hint="Story — why this matters" to="#campaign-story" className="!p-4" />
             <StepLinkCard n={2} name="Transmissions" hint="Updates from the creator" to="#campaign-updates" className="!p-4" />
             <StepLinkCard n={3} name="Visual Log" hint="Photos & media" to="#campaign-images" className="!p-4" />
@@ -180,16 +181,16 @@ export default function CampaignDetail() {
           </nav>
           {/* Phones: funding progress sits directly under the title. */}
           <div id="campaign-funding-mobile" tabIndex={-1} className="scroll-mt-24 lg:hidden">
-            <CampaignFundingCard campaign={campaign} onDonate={() => setDonationOpen(true)} />
+            <CampaignFundingCard campaign={campaign} onDonate={() => setDonationOpen(true)} className="ifund-campaign-surface" />
           </div>
           {displayed.story && (
-            <div id="campaign-story" tabIndex={-1} className="scroll-mt-24 bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm">
+            <div id="campaign-story" tabIndex={-1} className="scroll-mt-24 ifund-campaign-surface bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm">
               <h2 className={`font-display text-xl mb-3 ${cardAccent}`}>Mission Log — 1. The story</h2>
               <p dir={textDirection} className="text-stone-600 leading-relaxed whitespace-pre-wrap">{displayed.story}</p>
             </div>
           )}
           {detailCallout && !detailCallout.empty && (
-            <div className="bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm">
+            <div className="ifund-campaign-surface bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm">
               <h2 className={`font-display text-xl mb-3 ${cardAccent}`}>{detailCallout.heading}</h2>
               {detailCallout.layout === "paragraph" ? (
                 <p className="text-sm leading-relaxed text-stone-600">
@@ -209,7 +210,7 @@ export default function CampaignDetail() {
           )}
 
           <div data-sector={sector.id} className="ifund-sector space-y-3">
-            <details className="ifund-log bg-white rounded-2xl border border-stone-200/70 px-6 py-3 shadow-sm">
+            <details className="ifund-log ifund-campaign-surface bg-white rounded-2xl border border-stone-200/70 px-6 py-3 shadow-sm">
               <summary className="font-display text-lg text-stone-900">Where the fuel goes<span className="text-sm font-medium text-stone-500"> — budget &amp; plan</span></summary>
               {detailCallout && !detailCallout.empty ? (
                 <p className="mt-2 text-sm leading-relaxed text-stone-600">The creator&rsquo;s plan details are in the Mission Log above. IFund does not invent a budget breakdown the creator has not published.</p>
@@ -218,12 +219,12 @@ export default function CampaignDetail() {
               )}
               {progress && <p className="ifund-tabular mt-2 text-sm text-stone-600">Verified so far: ${progress.raised.toLocaleString()} of ${progress.goal.toLocaleString()} goal ({Math.round(progress.percentage)}%).</p>}
             </details>
-            <details className="ifund-log bg-white rounded-2xl border border-stone-200/70 px-6 py-3 shadow-sm">
+            <details className="ifund-log ifund-campaign-surface bg-white rounded-2xl border border-stone-200/70 px-6 py-3 shadow-sm">
               <summary className="font-display text-lg text-stone-900">Planets &amp; thank-yous</summary>
               <p className="mt-2 text-sm leading-relaxed text-stone-600">Planets are $1 lifetime points and status only — never cash. Giving a planet thanks the creator and funds IFund maintenance; it is separate from donating to this campaign.</p>
               <div className="mt-3"><PlanetButton type="campaign" id={campaign.id} /></div>
             </details>
-            <details className="ifund-log bg-white rounded-2xl border border-stone-200/70 px-6 py-3 shadow-sm">
+            <details className="ifund-log ifund-campaign-surface bg-white rounded-2xl border border-stone-200/70 px-6 py-3 shadow-sm">
               <summary className="font-display text-lg text-stone-900">Common questions<span className="text-sm font-medium text-stone-500"> — FAQ</span></summary>
               <div className="mt-2 space-y-2 text-sm leading-relaxed text-stone-600">
                 <p><strong className="text-stone-900">Where does my donation go?</strong> To this campaign through secure checkout. Optional platform support is separate and unchecked by default.</p>
@@ -231,7 +232,7 @@ export default function CampaignDetail() {
                 <p><strong className="text-stone-900">Are totals verified?</strong> Raised and donor totals shown here come from provider-verified donations only.</p>
               </div>
             </details>
-            <section className="bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm" aria-label="Campaign creator">
+            <section className="ifund-campaign-surface bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm" aria-label="Campaign creator">
               <h2 className={`font-display text-xl mb-2 ${cardAccent}`}>Creator</h2>
               {blogAuthor ? (
                 <>
@@ -243,7 +244,7 @@ export default function CampaignDetail() {
               )}
             </section>
           </div>
-          <section id="campaign-updates" tabIndex={-1} className="scroll-mt-24 bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm" aria-label="Campaign updates">
+          <section id="campaign-updates" tabIndex={-1} className="scroll-mt-24 ifund-campaign-surface bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm" aria-label="Campaign updates">
             <h2 className={`font-display text-xl mb-3 ${cardAccent}`}>Transmissions — 2. Updates</h2>
             <div data-sector={sector.id} className="ifund-sector mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Funding milestones">
               {blooms.map((bloom) => (
@@ -263,19 +264,19 @@ export default function CampaignDetail() {
                 </li>))}</ol>
             ) : <p className="text-sm text-stone-600">No transmissions yet — watch this campaign orbit to hear when the creator posts an update.</p>}
           </section>
-          <section id="campaign-images" tabIndex={-1} className="scroll-mt-24 bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm" aria-label="Campaign images">
+          <section id="campaign-images" tabIndex={-1} className="scroll-mt-24 ifund-campaign-surface bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm" aria-label="Campaign images">
             <h2 className={`font-display text-xl mb-3 ${cardAccent}`}>Visual Log — 3. Images</h2>
             {gallery.length === 0 && <p className="text-sm text-stone-600">No campaign images have been published yet.</p>}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {gallery.map((src, i) => (
-                isVideo(src)
+                isCampaignVideo(src)
                   ? <video key={i} src={src} controls playsInline preload="metadata" aria-label={`${displayed.title} video ${i + 1}`} className="aspect-square w-full rounded-xl object-cover bg-slate-950" />
                   : <Image key={i} src={src} alt={`${displayed.title} image ${i + 1}`} className="aspect-square w-full rounded-xl object-cover bg-slate-950" />
               ))}
             </div>
             {campaign.cover_image_is_ai && <p className="mt-2 text-xs text-muted-foreground">AI-generated illustration · People shown may represent the campaign subjects.</p>}
           </section>
-          <section id="campaign-support" tabIndex={-1} data-sector={sector.id} className="ifund-sector scroll-mt-24 bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm" aria-label="Flight Plan — ways to help">
+          <section id="campaign-support" tabIndex={-1} data-sector={sector.id} className="ifund-sector scroll-mt-24 ifund-campaign-surface bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm" aria-label="Flight Plan — ways to help">
             <h2 className={`font-display text-xl mb-3 ${cardAccent}`}>Flight Plan</h2>
             <div className="grid gap-3 sm:grid-cols-3">
               <a href="#campaign-story" className="ifund-interactive flex min-h-11 flex-col justify-center rounded-xl border border-stone-200 px-4 py-3 font-semibold text-stone-900">Chart it<span className="text-xs font-medium text-stone-500">Read the Mission Log</span></a>
@@ -288,7 +289,7 @@ export default function CampaignDetail() {
             )}
           </section>
           <div data-sector={sector.id} className="ifund-sector space-y-3">
-            <details className="ifund-log bg-white rounded-2xl border border-stone-200/70 px-6 py-3 shadow-sm">
+            <details className="ifund-log ifund-campaign-surface bg-white rounded-2xl border border-stone-200/70 px-6 py-3 shadow-sm">
               <summary className="font-display text-lg text-stone-900">Fuel costs<span className="text-sm font-medium text-stone-500"> — fees, in plain words</span></summary>
               <div className="mt-2 space-y-2 text-sm leading-relaxed text-stone-600">
                 <p>Optional IFund platform support (10%) is unchecked by default and separate from your gift to this campaign.</p>
@@ -296,7 +297,7 @@ export default function CampaignDetail() {
                 <p>The platform fee — 7% Free, 3% Premium, 1% Unlimited — is deducted once from the creator&rsquo;s eligible withdrawal (from $10), never added again to your checkout total.</p>
               </div>
             </details>
-            <details className="ifund-log bg-white rounded-2xl border border-stone-200/70 px-6 py-3 shadow-sm">
+            <details className="ifund-log ifund-campaign-surface bg-white rounded-2xl border border-stone-200/70 px-6 py-3 shadow-sm">
               <summary className="font-display text-lg text-stone-900">Shields<span className="text-sm font-medium text-stone-500"> — trust &amp; safety</span></summary>
               <div className="mt-2 space-y-2 text-sm leading-relaxed text-stone-600">
                 <p>Totals on this page are provider-verified donations only. Checkout happens in the secure payment dialog; IFund never asks for card details on this page.</p>
@@ -308,20 +309,20 @@ export default function CampaignDetail() {
         </div>
 
         {/* Sidebar */}
-        <div className="space-y-5 lg:sticky lg:top-8 self-start">
+        <div className="ifund-campaign-side space-y-5 lg:sticky lg:top-8 self-start">
           <div id="campaign-funding-desktop" tabIndex={-1} className="scroll-mt-24 hidden lg:block">
-            <CampaignFundingCard campaign={campaign} onDonate={() => setDonationOpen(true)} />
+            <CampaignFundingCard campaign={campaign} onDonate={() => setDonationOpen(true)} className="ifund-campaign-surface" />
           </div>
           <div id="campaign-share" tabIndex={-1} className="scroll-mt-24"><CampaignShareButton campaign={campaign} /></div>
-          <div className="rounded-xl border border-primary/30 bg-card px-4 py-2">
+          <div className="ifund-campaign-surface rounded-xl border border-primary/30 bg-card px-4 py-2">
             <PlanetButton type="campaign" id={campaign.id} /> <PlanetFeatureButton type="campaign" id={campaign.id} />
           </div>
-          <Link to={`/social?shareCampaign=${encodeURIComponent(campaign.id)}`} className="ifund-interactive block rounded-xl border border-primary/30 bg-card px-4 py-3 text-center text-sm font-semibold text-primary hover:bg-muted">Share this campaign on IFund Social</Link>
+          <Link to={`/social?shareCampaign=${encodeURIComponent(campaign.id)}`} className="ifund-campaign-surface ifund-interactive block rounded-xl border border-primary/30 bg-card px-4 py-3 text-center text-sm font-semibold text-primary hover:bg-muted">Share this campaign on IFund Social</Link>
           <CampaignFollowButton campaignId={campaign.id} status={campaign.status} />
         </div>
       </div>
 
-      <details className="ifund-stage ifund-stage-5 ifund-stage-outline ifund-stage-card mt-9 rounded-2xl bg-card px-5 py-4">
+      <details className="ifund-campaign-surface ifund-stage ifund-stage-5 ifund-stage-outline ifund-stage-card mt-9 rounded-2xl bg-card px-5 py-4">
         <summary className="font-display text-xl text-foreground">Mission telemetry — 2. Campaign analytics</summary>
         <section className="mt-4 grid gap-5 lg:grid-cols-2" aria-label="Campaign analytics">
           <CampaignFundingDonut campaign={campaign} />
@@ -330,7 +331,7 @@ export default function CampaignDetail() {
       </details>
 
       {related.length > 0 && (
-        <details className="ifund-stage ifund-stage-6 ifund-stage-outline ifund-stage-card mt-10 rounded-2xl bg-card px-5 py-4">
+        <details className="ifund-campaign-surface ifund-stage ifund-stage-6 ifund-stage-outline ifund-stage-card mt-10 rounded-2xl bg-card px-5 py-4">
           <summary className="font-display text-xl text-foreground">Nearby orbits — 3. Related campaigns</summary>
           <div className="ifund-card-grid mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {related.map((c) => <CampaignCard key={c.id} campaign={c} />)}
@@ -343,16 +344,6 @@ export default function CampaignDetail() {
       <CampaignDonationDialog campaign={campaign} open={donationOpen} onOpenChange={setDonationOpen}
         onPaid={async () => { try { const fresh = await getCampaignDetail(id); if (fresh) setCampaign(fresh); } catch (_) {} }} />
 
-      {/* The mobile action always refers to this campaign. When checkout is unavailable,
-          it opens funding details rather than suggesting a platform donation. */}
-      <button
-        onClick={campaignCanDonate ? () => setDonationOpen(true) : scrollToFunding}
-        className="ifund-sticky-fuel lg:hidden fixed right-4 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-40 min-h-11 h-14 px-6 rounded-full bg-gradient-to-r from-cyan-700 to-blue-700 text-white font-semibold shadow-lg shadow-blue-500/30 flex items-center gap-2 active:scale-95 transition-transform"
-        aria-haspopup={campaignCanDonate ? "dialog" : undefined}
-        aria-label={campaignCanDonate ? "Fuel This Mission — donate to this campaign" : "Donations are unavailable. Show funding details"}
-      >
-        <span className="flex items-center gap-2"><Heart className="w-5 h-5" aria-hidden="true" /> {campaignCanDonate ? <span>Fuel This Mission<span className="block text-xs font-semibold opacity-85">Donate Now</span></span> : "Funding details"}</span>
-      </button>
     </PullToRefresh></main>
   );
 }

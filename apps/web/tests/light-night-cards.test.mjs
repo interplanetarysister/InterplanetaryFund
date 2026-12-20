@@ -148,7 +148,7 @@ test("Discover main-grid cards paint night surface in light theme (2026-12-12 re
   // Earlier tests only asserted the CSS rules exist, never the card's
   // display type or its parent context, so they could not catch this.
   const card = read("src/components/campaigns/CampaignCard.jsx");
-  assert.match(card, /<Link to=\{to\} onClick=\{\(\) => hapticTap\(\)\} data-sector=\{sector\.id\} className="ifund-sector ifund-mission-card block ifund-interactive-card ifund-night-card ifund-glass-card group bg-card /,
+  assert.match(card, /<Link to=\{to\} onClick=\{\(\) => hapticTap\(\)\} data-sector=\{sector\.id\}[^>]*className="ifund-campaign-theme ifund-sector ifund-mission-card block ifund-interactive-card ifund-night-card ifund-glass-card group bg-card /,
     "CampaignCard root must be block-level with night+glass classes");
   assert.match(card, /<h3 className="ifund-card-title /);
   // The two parent contexts that diverged: Trending = direct grid child,
