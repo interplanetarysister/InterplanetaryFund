@@ -87,8 +87,20 @@ export function NextBar({ n, total, name, onBack, onNext, nextLabel = "Next", do
 // Interactive step card (owner directive 2026-12-17): anywhere a step is
 // described, the whole card is a link to that step — never a dead panel.
 export function StepLinkCard({ n, name, hint, to, onDark = false, className = "" }) {
+  // Same-page section links: one explicit scroll to the target (its
+  // scroll-margin clears the sticky header), instead of router-hash +
+  // native anchor double-jump which overshot past the section inside
+  // the app's nested scroll container (Photos tab, 2026-12-20).
+  const onClick = typeof to === "string" && to.startsWith("#") ? (e) => {
+    const target = document.getElementById(to.slice(1));
+    if (!target) return;
+    e.preventDefault();
+    target.scrollIntoView({ block: "start", behavior: "auto" });
+    window.history.replaceState(null, "", to);
+    target.focus?.({ preventScroll: true });
+  } : undefined;
   return (
-    <Link to={to} aria-label={`Step ${n}: ${name}`}
+    <Link to={to} onClick={onClick} aria-label={`Step ${n}: ${name}`}
       className={`${stageClass(n, onDark)} ifund-stage-outline ifund-night-card group block rounded-2xl border border-border bg-card p-6 transition-transform active:scale-[.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${className}`}>
       <span aria-hidden="true" className="ifund-stage-badge inline-flex size-11 items-center justify-center rounded-full text-lg font-bold">{n}</span>
       <span className="mt-3 block text-lg font-semibold text-foreground">{n}. {name}</span>

@@ -59,6 +59,7 @@ export default function Layout() {
   const [rail, setRail] = useState(() => { try { return window.localStorage.getItem("ifund-sidebar-rail") === "1"; } catch { return false; } });
   const toggleRail = () => setRail((v) => { try { window.localStorage.setItem("ifund-sidebar-rail", v ? "0" : "1"); } catch { /* ignore */ } return !v; });
   const drawerCloseRef = useRef(null);
+  const menuButtonRef = useRef(null);
   // Collapsible "More"/"Administration" headers: closed by default, but a
   // section containing the current page always renders open so the active
   // item is never hidden. Rail (icon-only) mode shows every item.
@@ -110,7 +111,10 @@ export default function Layout() {
     const desktopQuery = window.matchMedia("(min-width: 768px)");
     const onDesktop = (e) => { if (e.matches) setOpen(false); };
     desktopQuery.addEventListener?.("change", onDesktop);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      desktopQuery.removeEventListener?.("change", onDesktop);
+    };
   }, []);
   // Real Transmissions unread count + Your Orbit data. Failures stay
   // honest: count hidden, orbit card shows "unavailable", never invented.
@@ -168,9 +172,12 @@ export default function Layout() {
     return () => {
       window.cancelAnimationFrame(focusFrame);
       window.removeEventListener("keydown", onKey);
-      desktopQuery.removeEventListener?.("change", onDesktop);
       document.body.style.overflow = previousOverflow;
-      if (previouslyFocused?.isConnected) previouslyFocused.focus?.();
+      // Focus returns to the menu button that opened the drawer (or
+      // whatever had focus before), never to the unmounted close button.
+      const target = previouslyFocused?.isConnected && previouslyFocused !== document.body
+        ? previouslyFocused : menuButtonRef.current;
+      target?.focus?.({ preventScroll: true });
     };
   }, [open]);
 
@@ -273,7 +280,7 @@ export default function Layout() {
             action cluster is shrink-0, so the wordmark can shrink/wrap
             inside its own box but never slide under the bell. */}
         <div className="flex min-w-0 flex-1 items-center gap-1">
-          <button onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open} aria-controls="mobile-menu"
+          <button ref={menuButtonRef} onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open} aria-controls="mobile-menu"
                   className="ifund-header-action p-2 min-w-[44px] min-h-[44px] flex items-center justify-center"
                   aria-label="Open navigation"><Menu className="w-5 h-5" aria-hidden="true" /></button>
           {!isRoot && (
