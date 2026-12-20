@@ -30,11 +30,11 @@ export async function sha256Hex(bytes) {
 // saved through this guard set. Throws on any upload or receipt failure so
 // the caller can say so honestly and keep the manual Save available —
 // never silently drop the image.
-export async function autoSaveGeneratedImage(client, file, savedSha256s, { upload = uploadMyMedia } = {}) {
+export async function autoSaveGeneratedImage(client, file, savedSha256s, { upload = uploadMyMedia, source = "ifund-image" } = {}) {
   if (!file || typeof file.arrayBuffer !== "function") throw new Error("No generated image to save.");
   const sha = await sha256Hex(await file.arrayBuffer());
   if (savedSha256s?.has(sha)) return null;
-  const receipt = await upload(client, file);
+  const receipt = await upload(client, file, { source });
   if (!receipt || receipt.sha256 !== sha) throw new Error("The saved media receipt did not match the generated image.");
   savedSha256s?.add(sha);
   return receipt;

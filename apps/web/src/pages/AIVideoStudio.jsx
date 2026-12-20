@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { authClient } from "@/api/auth";
-import { listMyMedia, downloadMyMedia } from "@/api/memberMedia";
+import { listMyMedia, downloadMyMedia, uploadMyMedia } from "@/api/memberMedia";
 import { listOwnerCampaigns } from "@/api/ownerCampaigns";
 import PremiumOpportunity from "@/components/subscriptions/PremiumOpportunity";
 import TrialCreationBalance from "@/components/subscriptions/TrialCreationBalance";
@@ -27,6 +27,29 @@ const RATIOS = [
   ["3:4", "Portrait 3:4"],
 ];
 const ACTIVE_STATES = new Set(["submitted", "running", "provider_pending"]);
+const SELF_HOSTED_ACTIVE_STATES = new Set(["awaiting_self_hosted", "running", "provider_pending"]);
+const EDITOR_TABS = [
+  ["image", "Image"], ["video", "Video"], ["storyboard", "Storyboard"],
+  ["audio", "Audio"], ["publish", "Publish"],
+];
+const PROVENANCE_LABELS = {
+  "ifund-image": "IFund-generated image",
+  uploaded: "Uploaded image",
+  "external-url": "External image link",
+  "extracted-frame": "Uploaded image (extracted frame)",
+};
+const provenanceLabel = (frame) =>
+  frame?.url ? PROVENANCE_LABELS["external-url"]
+    : PROVENANCE_LABELS[frame?.provenance] || PROVENANCE_LABELS.uploaded;
+const framePayload = (frame, rightsConfirmed) => !frame ? undefined
+  : frame.url ? { url: frame.url, rights_confirmed: rightsConfirmed }
+  : { media_id: frame.media_id };
+const DRAFT_KEY = "ifund-unified-video-project-v1";
+const SERVER_TYPES = [
+  ["connector", "IFund Connector — runs on your computer, no port forwarding"],
+  ["comfyui", "ComfyUI — public https address IFund can reach"],
+  ["custom", "Custom API — your own service (POST /jobs contract)"],
+];
 
 /**
  * AI video generation through the allowance-gated Worker (provider-
@@ -44,14 +67,28 @@ const ACTIVE_STATES = new Set(["submitted", "running", "provider_pending"]);
  */
 export default function AIVideoStudio({ onSendToEditor } = {}) {
   const [availability, setAvailability] = useState("checking");
+  const [platformEnabled, setPlatformEnabled] = useState(false);
+  const [selfHostedAvailable, setSelfHostedAvailable] = useState(false);
+  const [providerChoice, setProviderChoice] = useState("platform");
   const [provider, setProvider] = useState(null);
+  const [server, setServer] = useState(null);
+  const [serverLoaded, setServerLoaded] = useState(false);
+  const [serverType, setServerType] = useState("connector");
+  const [serverUrl, setServerUrl] = useState("");
+  const [serverKey, setServerKey] = useState("");
+  const [serverModel, setServerModel] = useState("Wan2.2-TI2V-5B");
+  const [serverWorkflow, setServerWorkflow] = useState("");
+  const [connectorToken, setConnectorToken] = useState("");
+  const [serverBusy, setServerBusy] = useState("");
+  const [serverError, setServerError] = useState("");
+  const [serverMessage, setServerMessage] = useState("");
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [pilot, setPilot] = useState(null);
   const [campaigns, setCampaigns] = useState([]);
   const [campaignId, setCampaignId] = useState("");
   const [goalTitle, setGoalTitle] = useState("");
   const [goalCategory, setGoalCategory] = useState("");
   const [prompt, setPrompt] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [resolution, setResolution] = useState("480P");
   const [ratio, setRatio] = useState("9:16");
@@ -63,6 +100,18 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
   const [message, setMessage] = useState("");
   const [previewUrl, setPreviewUrl] = useState("");
   const [previewFile, setPreviewFile] = useState(null);
+  // Unified image + video project (one project across every editor tab;
+  // switching tabs never unmounts a panel, so nothing typed is lost).
+  const [editorTab, setEditorTab] = useState("video");
+  const [libraryImages, setLibraryImages] = useState([]);
+  const [libraryError, setLibraryError] = useState("");
+  const [startFrame, setStartFrame] = useState(null);
+  const [endFrame, setEndFrame] = useState(null);
+  const [scenes, setScenes] = useState([]);
+  const [sceneStill, setSceneStill] = useState(null);
+  const [extractAt, setExtractAt] = useState(0);
+  const [extracted, setExtracted] = useState(null);
+  const [draftMessage, setDraftMessage] = useState("");
   const mounted = useRef(true);
   const objectUrl = useRef("");
   const requestId = useRef("");
@@ -72,7 +121,12 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
     fetch("/api/ai/videos/status")
       .then((r) => r.json())
       .then((data) => { if (mounted.current) {
-        setAvailability(data?.videoGeneration === "enabled" ? "enabled" : "not_configured");
+        const platform = data?.videoGeneration === "enabled";
+        const selfHosted = data?.self_hosted_available === true;
+        setPlatformEnabled(platform);
+        setSelfHostedAvailable(selfHosted);
+        setAvailability(platform || selfHosted ? "enabled" : "not_configured");
+        if (!platform && selfHosted) setProviderChoice("self-hosted");
         setProvider(typeof data?.provider === "string" ? data.provider : null);
         if (Array.isArray(data?.pilot)) setPilot({ entries: data.pilot, expiresAt: data.pilot_expires_at || null });
       } })
@@ -84,11 +138,65 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
     listOwnerCampaigns(authClient())
       .then((rows) => { if (mounted.current) setCampaigns(Array.isArray(rows) ? rows : []); })
       .catch(() => { if (mounted.current) setCampaigns([]); });
+    // Library stills for start/end frames and storyboard scenes — IFund
+    // image generator stills and uploaded stills alike, each labelled
+    // with its stored provenance.
+    listMyMedia(authClient())
+      .then((rows) => { if (mounted.current)
+        setLibraryImages(rows.filter((row) => row.content_kind === "image" && !row.deletion_requested_at)); })
+      .catch(() => { if (mounted.current)
+        setLibraryError("Your media library could not be loaded, so library stills cannot be picked right now. You can still upload a still or use an image link."); });
+    try {
+      const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+      if (draft && typeof draft === "object") {
+        if (typeof draft.prompt === "string") setPrompt(draft.prompt);
+        if (draft.startFrame) setStartFrame(draft.startFrame);
+        if (draft.endFrame) setEndFrame(draft.endFrame);
+        if (Array.isArray(draft.scenes)) setScenes(draft.scenes.slice(0, 8));
+        if (typeof draft.goalTitle === "string") setGoalTitle(draft.goalTitle);
+      }
+    } catch { /* a broken draft never blocks the studio */ }
     return () => {
       mounted.current = false;
       if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
     };
   }, []);
+
+  // Honest elapsed time while a job is with the member's own server
+  // (progress is shown only when their server reports it).
+  useEffect(() => {
+    if (!job || job.provider !== "self-hosted" || !SELF_HOSTED_ACTIVE_STATES.has(job.state))
+      return undefined;
+    const started = new Date(job.created_at).getTime();
+    const tick = () => setElapsedSeconds(
+      Math.max(0, Math.floor((Date.now() - started) / 1000)));
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [job]);
+
+  useEffect(() => {
+    if (providerChoice !== "self-hosted" || serverLoaded) return;
+    setServerLoaded(true);
+    (async () => {
+      try {
+        const token = await sessionToken();
+        const result = await api("/api/ai/videos/self-hosted/server", token);
+        if (!mounted.current) return;
+        setServer(result?.server || null);
+        if (result?.server) {
+          setServerType(result.server.type);
+          setServerUrl(result.server.base_url || "");
+          setServerModel(result.server.model || "Wan2.2-TI2V-5B");
+        }
+      } catch (cause) {
+        if (mounted.current)
+          setServerError(cause?.message || "Your server setup could not be loaded.");
+      }
+    })();
+    // sessionToken/api are stable helpers defined below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [providerChoice, serverLoaded]);
 
   async function sessionToken() {
     const client = authClient();
@@ -101,8 +209,20 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
     return session.session.access_token;
   }
 
+  async function api(path, token, method = "GET", body) {
+    const response = await fetch(path, {
+      method,
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(result?.error || "That request could not be completed.");
+    return result;
+  }
+
   async function call(path, token, method = "GET") {
-    const imageMode = imageUrl.trim().length > 0;
+    const imageMode = Boolean(startFrame || endFrame ||
+      scenes.some((scene) => scene.frame));
     const effectiveResolution = imageMode && resolution === "480P" ? "720P" : resolution;
     const response = await fetch(path, {
       method,
@@ -111,11 +231,17 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
         ? { body: JSON.stringify({
             prompt: prompt.trim(), resolution: effectiveResolution, ratio, duration,
             request_id: requestId.current,
+            ...(providerChoice === "self-hosted" ? { provider: "self-hosted" } : {}),
             ...(campaignId ? { campaign_id: campaignId } : goalTitle.trim()
               ? { goal_title: goalTitle.trim(),
                   ...(goalCategory.trim() ? { goal_category: goalCategory.trim() } : {}) }
               : {}),
-            ...(imageMode ? { image_url: imageUrl.trim(), rights_confirmed: rightsConfirmed } : {}),
+            ...(startFrame ? { start_frame: framePayload(startFrame, rightsConfirmed) } : {}),
+            ...(endFrame ? { end_frame: framePayload(endFrame, rightsConfirmed) } : {}),
+            ...(scenes.length > 0 ? { scenes: scenes.map((scene) => ({
+              prompt: scene.prompt.trim(), duration_seconds: scene.duration,
+              ...(scene.frame ? { frame: framePayload(scene.frame, rightsConfirmed) } : {}),
+            })) } : {}),
           }) }
         : {}),
     });
@@ -137,6 +263,95 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
     setPreviewFile(new File([blob], row.file_name, { type: row.content_type }));
   }
 
+  function serverConfigBody() {
+    return {
+      type: serverType,
+      ...(serverUrl.trim() ? { base_url: serverUrl.trim() } : {}),
+      ...(serverKey ? { api_key: serverKey } : {}),
+      ...(serverModel.trim() ? { model: serverModel.trim() } : {}),
+      ...(serverWorkflow.trim() ? { workflow: serverWorkflow.trim() } : {}),
+    };
+  }
+
+  async function saveServer() {
+    if (serverBusy) return;
+    setServerBusy("save"); setServerError(""); setServerMessage(""); setConnectorToken("");
+    try {
+      const token = await sessionToken();
+      const result = await api("/api/ai/videos/self-hosted/server", token, "PUT", serverConfigBody());
+      if (!mounted.current) return;
+      setServer(result?.server || null);
+      setServerKey("");
+      if (result?.connector_token) setConnectorToken(result.connector_token);
+      setServerMessage(result?.connector_token
+        ? "Saved. Copy the connector token below now — it is shown only once. Start the Connector on your computer, then test the connection."
+        : "Saved. Test the connection before generating.");
+    } catch (cause) {
+      if (mounted.current) setServerError(cause?.message || "Your server setup could not be saved.");
+    } finally {
+      if (mounted.current) setServerBusy("");
+    }
+  }
+
+  async function testServer() {
+    if (serverBusy) return;
+    setServerBusy("test"); setServerError(""); setServerMessage("");
+    try {
+      const token = await sessionToken();
+      // Test what is on screen when it differs from the saved setup;
+      // otherwise test the saved setup and record the result on it.
+      const unsaved = !server || server.type !== serverType ||
+        (server.base_url || "") !== serverUrl.trim() || Boolean(serverKey);
+      const result = await api("/api/ai/videos/self-hosted/server/test", token, "POST",
+        unsaved ? serverConfigBody() : {});
+      if (!mounted.current) return;
+      if (result?.server) setServer(result.server);
+      if (result?.test?.ok) setServerMessage(result.test.detail);
+      else setServerError(result?.test?.detail || "The connection test did not pass.");
+    } catch (cause) {
+      if (mounted.current) setServerError(cause?.message || "The connection test could not run.");
+    } finally {
+      if (mounted.current) setServerBusy("");
+    }
+  }
+
+  async function removeServer() {
+    if (serverBusy) return;
+    setServerBusy("remove"); setServerError(""); setServerMessage(""); setConnectorToken("");
+    try {
+      const token = await sessionToken();
+      await api("/api/ai/videos/self-hosted/server", token, "DELETE");
+      if (!mounted.current) return;
+      setServer(null); setServerKey("");
+      setServerMessage("Your server setup was removed. Videos already in your library stay there.");
+    } catch (cause) {
+      if (mounted.current) setServerError(cause?.message || "Your server setup could not be removed.");
+    } finally {
+      if (mounted.current) setServerBusy("");
+    }
+  }
+
+  // Poll a self-hosted job by advancing it: Advance dispatches to a
+  // ComfyUI/Custom server or checks its progress; a Connector job just
+  // waits for pickup. Bounded so the tab is not held forever — the job
+  // is durable and "Check again" resumes watching it.
+  async function watchSelfHosted(token, current) {
+    for (let step = 0; step < 120 && current &&
+        SELF_HOSTED_ACTIVE_STATES.has(current.state); step += 1) {
+      if (current.state === "awaiting_self_hosted" && current.error) break;
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      if (!mounted.current) return null;
+      try {
+        current = await call(`/api/ai/videos/jobs/${current.request_id}/advance`, token, "POST");
+      } catch {
+        current = await call(`/api/ai/videos/jobs/${current.request_id}`, token);
+      }
+      if (!mounted.current) return null;
+      setJob(current);
+    }
+    return current;
+  }
+
   async function runJob(token) {
     let current = await call("/api/ai/videos/generate", token, "POST");
     if (mounted.current) setJob(current);
@@ -153,6 +368,13 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
       if (mounted.current) setJob(current);
     }
     if (current?.state === "awaiting_concierge") return current;
+    if (current?.provider === "self-hosted") {
+      // First Advance dispatches (or confirms the Connector queue).
+      current = await call(`/api/ai/videos/jobs/${current.request_id}/advance`, token, "POST");
+      if (!mounted.current) return null;
+      setJob(current);
+      return watchSelfHosted(token, current);
+    }
     // Advance performs the provider call and the save. If the connection
     // drops mid-generation the job survives server-side; polling plus a
     // fresh Advance resumes it without repeating the provider call.
@@ -176,10 +398,28 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
     if (busy) return;
     if (prompt.trim().length < 20 || prompt.trim().length > 900) {
       setError("Describe the video in 20 to 900 characters.");
+      setEditorTab("video");
       return;
     }
-    if (imageUrl.trim() && !rightsConfirmed) {
-      setError("Confirm you have the right to animate that image before generating.");
+    const urlFrames = [startFrame, endFrame, ...scenes.map((scene) => scene.frame)]
+      .some((frame) => frame?.url);
+    if (urlFrames && !rightsConfirmed) {
+      setError("Confirm you have the right to animate those linked images before generating.");
+      setEditorTab("image");
+      return;
+    }
+    if (scenes.some((scene) => scene.prompt.trim().length < 3)) {
+      setError("Describe every storyboard scene (3 to 300 characters), or remove the empty scene.");
+      setEditorTab("storyboard");
+      return;
+    }
+    if (providerChoice === "platform" && provider && provider !== "executive-concierge" &&
+        (endFrame || scenes.length > 0)) {
+      setError("An end frame or storyboard needs your own server or the concierge — the IFund video provider animates one clip from a start frame. Choose \"My own server\", or remove the end frame and scenes.");
+      return;
+    }
+    if (providerChoice === "self-hosted" && !server) {
+      setError("Set up your own server first — save the setup above, test the connection, then generate.");
       return;
     }
     if (!campaignId && !goalTitle.trim()) {
@@ -212,12 +452,19 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
           "prepares it by hand from your campaign or plan, so it takes a little while, not seconds. " +
           "When ready, it will be saved to your private media library, like an upload — open it from the library link here.");
       }
+      else if (finished.state === "awaiting_self_hosted" || finished.state === "provider_pending")
+        setMessage(finished.error ||
+          "Your video is still with your server. Keep the Connector or server running — " +
+          "check again here in a bit, or open your media library when it lands. Nothing was lost.");
       else if (finished.state === "provider_completed")
         setError(finished.error || "Your video was generated but could not be saved yet. Retry saving — the generation will not be repeated.");
       else if (finished.state === "completed") {
         await showStoredVideo(finished);
         window.dispatchEvent(new Event("ifund-ai-creation-completed"));
-        setMessage("Video generated and saved to your private media library. Attach it to a social post, or send it to the Editor.");
+        setEditorTab("publish");
+        setMessage(finished.provider === "self-hosted"
+          ? "Generated on your server and saved to your private media library. Add sound in Audio, extract a frame, or publish from here."
+          : "Video generated and saved to your private media library. Add sound in Audio, extract a frame, or publish from here.");
         requestId.current = "";
       } else
         setMessage("Your video is still generating. Check back in a moment — nothing was lost.");
@@ -249,6 +496,176 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
     } finally {
       if (mounted.current) setBusy("");
     }
+  }
+
+  async function checkAgain() {
+    if (busy || !job) return;
+    setBusy("check"); setError(""); setMessage("");
+    try {
+      const token = await sessionToken();
+      let current = await call(`/api/ai/videos/jobs/${job.request_id}/advance`, token, "POST");
+      if (!mounted.current || !current) return;
+      setJob(current);
+      if (current.provider === "self-hosted")
+        current = await watchSelfHosted(token, current);
+      if (!mounted.current || !current) return;
+      setJob(current);
+      if (current.state === "completed") {
+        await showStoredVideo(current);
+        window.dispatchEvent(new Event("ifund-ai-creation-completed"));
+        setMessage("Generated on your server and saved to your private media library.");
+        requestId.current = "";
+      } else if (current.state === "failed")
+        setError(current.error || "Your server could not finish this video.");
+      else if (current.error)
+        setError(current.error);
+      else
+        setMessage("Still rendering on your server. Check again in a bit — nothing was lost.");
+    } catch (cause) {
+      if (mounted.current) setError(cause?.message || "That check could not run yet.");
+    } finally {
+      if (mounted.current) setBusy("");
+    }
+  }
+
+
+  function saveDraft() {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+        prompt, startFrame, endFrame, scenes, goalTitle,
+      }));
+      setDraftMessage("Project saved on this device — frames, storyboard, and description stay together across tabs.");
+    } catch {
+      setDraftMessage("This browser would not save the project draft. Your work is still on screen.");
+    }
+  }
+
+  async function refreshLibrary() {
+    const rows = await listMyMedia(authClient());
+    const images = rows.filter((row) => row.content_kind === "image" && !row.deletion_requested_at);
+    if (mounted.current) setLibraryImages(images);
+    return images;
+  }
+
+  // Upload an external still (for example one made in another tool): it
+  // lands in the same library, labelled uploaded — never IFund-generated.
+  async function uploadStill(file, apply) {
+    if (!file || busy) return;
+    setBusy("upload"); setError("");
+    try {
+      const receipt = await uploadMyMedia(authClient(), file, { source: "uploaded" });
+      const images = await refreshLibrary();
+      const row = images.find((item) => item.id === receipt.id);
+      if (!row) throw new Error("The still was uploaded but is not in your library list yet. Refresh in a moment.");
+      apply({ media_id: row.id, file_name: row.file_name, provenance: row.provenance || "uploaded" });
+      setMessage("Still uploaded to your library and labelled as an uploaded image.");
+    } catch (cause) {
+      if (mounted.current) setError(cause?.message || "That still could not be uploaded.");
+    } finally {
+      if (mounted.current) setBusy("");
+    }
+  }
+
+  // Frame-level loop: pause-point frame out of the finished video via
+  // canvas, saved to the library, then edited or used as the start
+  // frame to regenerate that segment.
+  async function extractFrame() {
+    if (!previewUrl || busy) return;
+    setBusy("extract"); setError("");
+    try {
+      const video = document.createElement("video");
+      video.muted = true; video.playsInline = true; video.src = previewUrl;
+      await new Promise((resolve, reject) => {
+        video.onloadedmetadata = resolve;
+        video.onerror = () => reject(new Error("That video could not be read for a frame."));
+      });
+      const at = Math.min(Math.max(0, Number(extractAt) || 0),
+        Math.max(0, (video.duration || 0) - 0.05));
+      await new Promise((resolve, reject) => {
+        video.onseeked = resolve;
+        video.onerror = () => reject(new Error("That frame could not be reached."));
+        video.currentTime = at;
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+      canvas.getContext("2d").drawImage(video, 0, 0);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+      if (!blob) throw new Error("That frame could not be captured.");
+      const file = new File([blob], "extracted-frame.jpg", { type: "image/jpeg" });
+      const receipt = await uploadMyMedia(authClient(), file, { source: "extracted-frame" });
+      const images = await refreshLibrary();
+      const row = images.find((item) => item.id === receipt.id);
+      const frame = { media_id: receipt.id, file_name: row?.file_name || file.name,
+        provenance: row?.provenance || "extracted-frame" };
+      if (!mounted.current) return;
+      setExtracted({ file, url: URL.createObjectURL(blob), frame });
+      setMessage("Frame extracted at " + at.toFixed(1) + "s and saved to your library. Edit it, or use it as the start frame to regenerate this segment.");
+    } catch (cause) {
+      if (mounted.current) setError(cause?.message || "That frame could not be extracted.");
+    } finally {
+      if (mounted.current) setBusy("");
+    }
+  }
+
+  function moveScene(index, delta) {
+    setScenes((current) => {
+      const next = [...current];
+      const target = index + delta;
+      if (target < 0 || target >= next.length) return current;
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
+
+  // Type-to-find library picker: type part of a file name, tap the still.
+  // Provenance is shown on every option and on the chosen frame.
+  function framePicker({ label, value, onChange, hint }) {
+    const listId = "frames-" + label.replace(/[^a-z]+/gi, "-").toLowerCase();
+    return (
+      <fieldset className="space-y-2 rounded-xl border border-border p-3">
+        <legend className="px-1 text-sm font-medium">{label}</legend>
+        {value ? (
+          <p role="status" className="text-sm">
+            <span className="font-semibold">{value.url ? value.url : value.file_name || "Library still"}</span>
+            <span className="block text-xs text-muted-foreground">{provenanceLabel(value)}</span>
+          </p>
+        ) : <p className="text-xs text-muted-foreground">{hint}</p>}
+        <label className="block text-sm font-medium">Find a still in your library
+          <input className={field} type="search" list={listId} disabled={Boolean(busy)}
+            placeholder="Type part of the file name…"
+            onChange={(e) => {
+              const row = libraryImages.find((item) =>
+                (item.file_name + " — " + provenanceLabel(item)) === e.target.value);
+              if (row) onChange({ media_id: row.id, file_name: row.file_name,
+                provenance: row.provenance || "uploaded" });
+            }} />
+          <datalist id={listId}>
+            {libraryImages.map((row) => (
+              <option key={row.id} value={row.file_name + " — " + provenanceLabel(row)} />
+            ))}
+          </datalist>
+        </label>
+        <label className="block text-sm font-medium">Or upload a still
+          <input className={field} type="file" accept="image/png,image/jpeg,image/webp,image/gif"
+            disabled={Boolean(busy)}
+            onChange={(e) => { uploadStill(e.target.files?.[0], onChange); e.target.value = ""; }} />
+          <span className="mt-1 block text-xs font-normal text-muted-foreground">
+            Stills from other tools are welcome — they are labelled uploaded, never IFund-generated.
+          </span>
+        </label>
+        <label className="block text-sm font-medium">Or a public image link
+          <input className={field} type="url" autoComplete="off" autoCapitalize="off" spellCheck={false}
+            inputMode="url" maxLength={2048} disabled={Boolean(busy)}
+            value={value?.url || ""}
+            onChange={(e) => onChange(e.target.value.trim() ? { url: e.target.value.trim() } : null)}
+            placeholder="https://… an image you have the right to animate" />
+        </label>
+        {value && (
+          <button type="button" className={button} disabled={Boolean(busy)}
+            onClick={() => onChange(null)}>Clear {label.toLowerCase()}</button>
+        )}
+      </fieldset>
+    );
   }
 
   if (availability !== "enabled") {
@@ -287,7 +704,188 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
           When the pilot fills, generation pauses — it never switches to paid generation on its own.
         </p>
       )}
-      <form onSubmit={generate} className="space-y-4">
+      <form onSubmit={generate} className="ifund-unified-editor" aria-label="Unified image and video editor">
+        <div role="tablist" aria-label="Editor sections" className="ifund-unified-tabs">
+          {EDITOR_TABS.map(([id, label]) => (
+            <button key={id} type="button" role="tab" id={"unified-tab-" + id}
+              aria-selected={editorTab === id} aria-controls={"unified-panel-" + id}
+              className="ifund-unified-tab" onClick={() => setEditorTab(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div role="tabpanel" id="unified-panel-image" aria-labelledby="unified-tab-image"
+          hidden={editorTab !== "image"} className="ifund-unified-panel space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Generate or edit stills in the Image Studio above — they save to your library —
+            then pick the exact start and end frames here. Uploaded stills from other tools
+            work the same way and stay labelled uploaded.
+          </p>
+          {libraryError && <p role="alert" className="ifund-feedback-error">{libraryError}</p>}
+          {framePicker({ label: "Start frame", value: startFrame, onChange: setStartFrame,
+            hint: "Optional. The video animates from this exact still." })}
+          {framePicker({ label: "End frame", value: endFrame, onChange: setEndFrame,
+            hint: "Optional. The video finishes on this exact still. Needs your own server or the concierge." })}
+          {[startFrame, endFrame, ...scenes.map((scene) => scene.frame)].some((frame) => frame?.url) && (
+            <label className="flex min-h-11 items-start gap-3 text-sm">
+              <input type="checkbox" className="mt-1 size-5 shrink-0" checked={rightsConfirmed}
+                disabled={Boolean(busy)} onChange={(e) => setRightsConfirmed(e.target.checked)} />
+              <span>I confirm these linked images are mine or I have the right to animate them. The renderer receives the image links to generate the video.</span>
+            </label>
+          )}
+          <p className="text-xs text-muted-foreground">
+            Library stills stay private: your server or the concierge downloads them through
+            IFund, and the IFund video provider gets a one-job signed link — never a public URL.
+            Frame videos generate at 720p/1080p.
+          </p>
+        </div>
+        <div role="tabpanel" id="unified-panel-video" aria-labelledby="unified-tab-video"
+          hidden={editorTab !== "video"} className="ifund-unified-panel space-y-4">
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Where this video is made</legend>
+          <label className="flex min-h-11 items-start gap-3 text-sm">
+            <input type="radio" name="video-provider" className="mt-1 size-5 shrink-0"
+              checked={providerChoice === "platform"} disabled={Boolean(busy) || !platformEnabled}
+              onChange={() => setProviderChoice("platform")} />
+            <span>
+              {provider === "executive-concierge"
+                ? "Prepared for you (concierge)"
+                : "IFund video provider"}
+              <span className="block text-xs font-normal text-muted-foreground">
+                {platformEnabled
+                  ? provider === "executive-concierge"
+                    ? "An outside agent prepares it by hand from your campaign or plan. Queued — lands in your library."
+                    : "Rendered by IFund's video provider. Saved to your private library."
+                  : "Not available on this deployment right now."}
+              </span>
+            </span>
+          </label>
+          <label className="flex min-h-11 items-start gap-3 text-sm">
+            <input type="radio" name="video-provider" className="mt-1 size-5 shrink-0"
+              checked={providerChoice === "self-hosted"} disabled={Boolean(busy) || !selfHostedAvailable}
+              onChange={() => setProviderChoice("self-hosted")} />
+            <span>
+              My own server (self-hosted)
+              <span className="block text-xs font-normal text-muted-foreground">
+                Detailed video models on your own computer. Free — uses your GPU.
+                {!selfHostedAvailable ? " Not available on this deployment right now." : ""}
+              </span>
+            </span>
+          </label>
+        </fieldset>
+        {providerChoice === "self-hosted" && (
+          <div className="space-y-3 rounded-xl border border-border p-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="text-sm font-semibold">Your server setup</h3>
+              <a href="/help/self-hosted-video" className="text-sm font-semibold underline">
+                Setup guide
+              </a>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              On a phone? Generate, edit, and publish here while your computer does the
+              rendering through the Connector. Rendering on the phone itself needs about
+              12 GB of RAM for a light model and is slow — the guide explains the honest limits.
+            </p>
+            <label className="block text-sm font-medium">Server type
+              <select className={field} value={serverType} disabled={Boolean(busy || serverBusy)}
+                onChange={(e) => setServerType(e.target.value)}>
+                {SERVER_TYPES.map(([value, label]) =>
+                  <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            {serverType !== "connector" ? (
+              <label className="block text-sm font-medium">Server address
+                <input className={field} type="url" autoComplete="off" autoCapitalize="off"
+                  spellCheck={false} inputMode="url" maxLength={2048}
+                  value={serverUrl} disabled={Boolean(busy || serverBusy)}
+                  onChange={(e) => setServerUrl(e.target.value)}
+                  placeholder="https://your-server.example.com" />
+                <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                  Must be a public https address. A computer at home with no public
+                  address uses the IFund Connector instead — no port forwarding.
+                </span>
+              </label>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                The Connector script runs next to ComfyUI on your computer and picks up
+                your jobs from IFund. Save to get its token, start it, then test.
+              </p>
+            )}
+            <label className="block text-sm font-medium">API key (optional)
+              <input className={field} type="password" autoComplete="off" maxLength={512}
+                value={serverKey} disabled={Boolean(busy || serverBusy)}
+                onChange={(e) => setServerKey(e.target.value)}
+                placeholder={server?.api_key_saved
+                  ? "A key is saved — leave blank to keep it"
+                  : "Only if your server requires one"} />
+              <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                Stored encrypted and never shown again after you save.
+              </span>
+            </label>
+            <label className="block text-sm font-medium">Model
+              <input className={field} type="text" maxLength={120}
+                value={serverModel} disabled={Boolean(busy || serverBusy)}
+                onChange={(e) => setServerModel(e.target.value)} />
+              <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                Wan2.2-TI2V-5B does text-to-video and image-to-video, fits 8 GB GPU
+                memory with ComfyUI offloading (12 GB is the realistic target), and has
+                no sound of its own — add narration or music in the editor.
+              </span>
+            </label>
+            <CollapsibleSection title="Use your own ComfyUI workflow (optional)" accent="fuchsia" defaultOpen={false}
+              ariaLabel="Use your own ComfyUI workflow"
+              description="Paste a ComfyUI workflow in API format. Placeholders __IFUND_PROMPT__, __IFUND_WIDTH__, __IFUND_HEIGHT__, __IFUND_LENGTH__, __IFUND_FPS__ and __IFUND_SEED__ are filled in per job.">
+              <label className="block text-sm font-medium">Workflow JSON
+                <textarea className={field} rows={4} maxLength={60000}
+                  value={serverWorkflow} disabled={Boolean(busy || serverBusy)}
+                  onChange={(e) => setServerWorkflow(e.target.value)}
+                  placeholder={server?.workflow_saved
+                    ? "A workflow is saved — paste a new one to replace it"
+                    : "Leave blank for the built-in Wan2.2-TI2V-5B workflow"} />
+              </label>
+            </CollapsibleSection>
+            <div className="flex flex-wrap gap-3">
+              <button type="button" className={button} onClick={saveServer}
+                disabled={Boolean(busy || serverBusy)}>
+                {serverBusy === "save" ? "Saving…" : "Save setup"}
+              </button>
+              <button type="button" className={button} onClick={testServer}
+                disabled={Boolean(busy || serverBusy)}>
+                {serverBusy === "test" ? "Testing…" : "Test connection"}
+              </button>
+              {server && (
+                <button type="button" className={button} onClick={removeServer}
+                  disabled={Boolean(busy || serverBusy)}>
+                  {serverBusy === "remove" ? "Removing…" : "Remove setup"}
+                </button>
+              )}
+            </div>
+            {server?.last_test_at && (
+              <p role="status" className="text-xs text-muted-foreground">
+                Last test {new Date(server.last_test_at).toLocaleString()}:{" "}
+                {server.last_test_ok ? "passed" : "did not pass"}
+                {server.last_test_detail ? " — " + server.last_test_detail : ""}
+              </p>
+            )}
+            {connectorToken && (
+              <div className="space-y-2">
+                <p className="text-sm font-medium">
+                  Connector token — shown once, copy it now:
+                </p>
+                <code className="block break-all rounded-xl border border-border bg-background px-3 py-2 text-xs">
+                  {connectorToken}
+                </code>
+                <p className="text-xs text-muted-foreground">
+                  Run on your computer:{" "}
+                  <code>IFUND_CONNECTOR_TOKEN=&lt;token&gt; python3 ifund-video-connector.py</code>
+                  {" "}Keep the token on that computer; saving again replaces it.
+                </p>
+              </div>
+            )}
+            {serverError && <p role="alert" className="ifund-feedback-error">{serverError}</p>}
+            {serverMessage && <p role="status" className="ifund-feedback-success">{serverMessage}</p>}
+          </div>
+        )}
         {campaigns.length > 0 && (
           <label className="block text-sm font-medium">Campaign this video is for
             <select className={field} value={campaignId} disabled={Boolean(busy)}
@@ -322,33 +920,23 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
           </>
         )}
         <label className="block text-sm font-medium">Describe the video
-          <textarea className={field} rows={3} minLength={20} maxLength={900} required
+          <textarea className={field} rows={3} maxLength={900}
             value={prompt} disabled={Boolean(busy)}
             onChange={(e) => setPrompt(e.target.value)}
             placeholder="A slow sunrise over a community garden, volunteers setting up a free book stall, warm morning light" />
         </label>
-        <label className="block text-sm font-medium">Starting image link (optional — image-to-video)
-          <input className={field} type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} inputMode="url" maxLength={2048}
-            value={imageUrl} disabled={Boolean(busy)}
-            onChange={(e) => setImageUrl(e.target.value)}
-            placeholder="https://… a public link to an image you have the right to animate" />
-        </label>
-        {imageUrl.trim() && (
-          <div className="space-y-2">
-            <label className="flex min-h-11 items-start gap-3 text-sm">
-              <input type="checkbox" className="mt-1 size-5 shrink-0" checked={rightsConfirmed}
-                disabled={Boolean(busy)} onChange={(e) => setRightsConfirmed(e.target.checked)} />
-              <span>I confirm this image is mine or I have the right to animate it. The provider receives the image link to generate the video.</span>
-            </label>
-            <p className="text-xs text-muted-foreground">
-              720p/1080p only. Images from your private media library cannot be starting images.
-            </p>
-          </div>
-        )}
+        <p className="text-sm text-muted-foreground">
+          {startFrame || endFrame || scenes.length > 0
+            ? <>Frames: {startFrame ? "start — " + provenanceLabel(startFrame) : "no start frame"}
+                {endFrame ? " · end — " + provenanceLabel(endFrame) : ""}
+                {scenes.length > 0 ? " · " + scenes.length + " storyboard scene" + (scenes.length === 1 ? "" : "s") : ""}.
+                Change them in the Image and Storyboard tabs — same project.</>
+            : <>No frames yet. Pick start/end stills in the Image tab, or build a storyboard — or generate from words alone.</>}
+        </p>
         <div className="ifund-card-grid grid gap-4 sm:grid-cols-3">
           <label className="block text-sm font-medium">Resolution
-            <select className={field} value={imageUrl.trim() && resolution === "480P" ? "720P" : resolution} disabled={Boolean(busy)} onChange={(e) => setResolution(e.target.value)}>
-              {RESOLUTIONS.filter(([value]) => !imageUrl.trim() || value !== "480P")
+            <select className={field} value={(startFrame || endFrame) && resolution === "480P" ? "720P" : resolution} disabled={Boolean(busy)} onChange={(e) => setResolution(e.target.value)}>
+              {RESOLUTIONS.filter(([value]) => !(startFrame || endFrame) || value !== "480P")
                 .map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
@@ -366,67 +954,205 @@ export default function AIVideoStudio({ onSendToEditor } = {}) {
         <p className="text-xs text-muted-foreground">
           Illustrative scenes only — never pass AI people off as real. One idea per video, with one clear ask.
         </p>
-        <button type="submit" className="ifund-interactive min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-60" disabled={Boolean(busy)}>
-          {busy === "generate" ? "Generating video… this can take a few minutes" : "Generate video"}
-        </button>
-      </form>
-      {job && ACTIVE_STATES.has(job.state) && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Generation in progress ({job.state.replace("_", " ")}). Keep this tab open. If the connection drops,
-          the job is saved and resumes with the same description.
-        </p>
-      )}
-      {job?.state === "awaiting_concierge" && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Queued with the executive concierge — an outside agent prepares your video by hand
-          from the brief{job.campaign_id ? " for your campaign" : ""}, so this takes a little while, not seconds.
-          {queueDepth === null
-            ? ""
-            : queueDepth <= 1
-              ? " Yours is next in the queue."
-              : ` There ${queueDepth - 1 === 1 ? "is 1 video" : `are ${queueDepth - 1} videos`} ahead of yours in the queue.`}{" "}
-          When ready, the finished video will be saved
-          to your private media library, like an upload.
-          <span className="mt-3 block"><MediaLibraryLink label="Open your media library" hint="Your finished video will appear here" /></span>
-        </p>
-      )}
-      {job?.state === "provider_completed" && (
-        <div className="space-y-3">
-          <p role="alert" className="ifund-feedback-error">
-            {job.error || "Your video was generated but could not be saved yet."}
+        {job && ACTIVE_STATES.has(job.state) && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Generation in progress ({job.state.replace("_", " ")}). Keep this tab open. If the connection drops,
+            the job is saved and resumes with the same description.
           </p>
-          <button type="button" className={button} onClick={retrySave} disabled={Boolean(busy)}>
-            {busy === "save" ? "Saving…" : "Retry saving the finished video"}
-          </button>
-        </div>
-      )}
-      {error && <p role="alert" className="ifund-feedback-error">{error}</p>}
-      {message && <p role="status" className="ifund-feedback-success">{message}</p>}
-      {previewUrl && (
-        <div className="space-y-3">
-          <VideoWithSoundtrack videoSrc={previewUrl} videoMediaId={job?.media_id} label="Generated video preview" />
-          <p role="status" className="text-sm font-semibold">Saved to your private media library.</p>
-          <MediaLibraryLink label="Open it in your media library" />
-          <div className="flex flex-wrap gap-3">
-            <button type="button" className={button} onClick={retrySave} disabled={Boolean(busy)}>
-              {busy === "save" ? "Saving…" : "Save again to private media library"}
-            </button>
-            {onSendToEditor && previewFile && (
-              <button type="button" className={button}
-                onClick={() => onSendToEditor({ file: previewFile, url: previewUrl, kind: "video" })}>
-                Edit
+        )}
+        {job?.state === "awaiting_concierge" && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Queued with the executive concierge — an outside agent prepares your video by hand
+            from the brief{job.campaign_id ? " for your campaign" : ""}, so this takes a little while, not seconds.
+            {queueDepth === null
+              ? ""
+              : queueDepth <= 1
+                ? " Yours is next in the queue."
+                : ` There ${queueDepth - 1 === 1 ? "is 1 video" : `are ${queueDepth - 1} videos`} ahead of yours in the queue.`}{" "}
+            When ready, the finished video will be saved
+            to your private media library, like an upload.
+            <span className="mt-3 block"><MediaLibraryLink label="Open your media library" hint="Your finished video will appear here" /></span>
+          </p>
+        )}
+        {job?.provider === "self-hosted" && SELF_HOSTED_ACTIVE_STATES.has(job.state) && (
+          <div className="space-y-3">
+            <p role="status" className="text-sm text-muted-foreground">
+              {job.state === "awaiting_self_hosted"
+                ? "Waiting for your server to pick this up"
+                : "Rendering on your server"}
+              {" "}— {Math.floor(elapsedSeconds / 60)}m {elapsedSeconds % 60}s elapsed
+              {typeof job.progress === "number" ? `, ${Math.round(job.progress)}% reported by your server` : ""}.
+              Keep your server or Connector running. The finished video lands in your
+              private media library, labeled “Generated on your server”.
+            </p>
+            {job.error && <p role="alert" className="ifund-feedback-error">{job.error}</p>}
+            {!busy && (
+              <button type="button" className={button} onClick={checkAgain}>
+                Check again
               </button>
             )}
-            <a href={previewUrl} download={previewFile?.name || "ifund-generated-video.mp4"} className={button}>Download video</a>
           </div>
-          {job?.state === "completed" && job?.media_id && (
-            <CollapsibleSection title="Add sound to this video" accent="fuchsia" ariaLabel="Add sound to this video"
-              description="Generated videos are silent until you attach a clip — narration, music, or effects play in sync with live sound bars.">
+        )}
+        {job?.state === "provider_completed" && (
+          <div className="space-y-3">
+            <p role="alert" className="ifund-feedback-error">
+              {job.error || "Your video was generated but could not be saved yet."}
+            </p>
+            <button type="button" className={button} onClick={retrySave} disabled={Boolean(busy)}>
+              {busy === "save" ? "Saving…" : "Retry saving the finished video"}
+            </button>
+          </div>
+        )}
+        </div>
+        <div role="tabpanel" id="unified-panel-storyboard" aria-labelledby="unified-tab-storyboard"
+          hidden={editorTab !== "storyboard"} className="ifund-unified-panel space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Sequence your stills into scenes. Each scene animates from its still with its own
+            prompt and length, in this order. Storyboards render on your own server or with
+            the concierge, which join the scenes.
+          </p>
+          {framePicker({ label: "Scene still", value: sceneStill, onChange: setSceneStill,
+            hint: "Pick the still for the next scene, then add the scene." })}
+          <button type="button" className={button} disabled={Boolean(busy) || scenes.length >= 8}
+            onClick={() => { setScenes((current) => [...current,
+              { frame: sceneStill, prompt: "", duration: 5 }]); setSceneStill(null); }}>
+            Add scene{scenes.length >= 8 ? " (8 maximum)" : ""}
+          </button>
+          {scenes.map((scene, index) => (
+            <fieldset key={index} className="space-y-2 rounded-xl border border-border p-3">
+              <legend className="px-1 text-sm font-medium">Scene {index + 1}</legend>
+              <p className="text-xs text-muted-foreground">
+                {scene.frame
+                  ? (scene.frame.url || scene.frame.file_name || "Library still") + " — " + provenanceLabel(scene.frame)
+                  : "No still — this scene generates from words."}
+              </p>
+              <label className="block text-sm font-medium">Scene prompt
+                <textarea className={field} rows={2} maxLength={300} value={scene.prompt}
+                  disabled={Boolean(busy)}
+                  onChange={(e) => setScenes((current) => current.map((item, i) =>
+                    i === index ? { ...item, prompt: e.target.value } : item))}
+                  placeholder="What happens in this scene" />
+              </label>
+              <label className="block text-sm font-medium">Scene length (seconds)
+                <select className={field} value={scene.duration} disabled={Boolean(busy)}
+                  onChange={(e) => setScenes((current) => current.map((item, i) =>
+                    i === index ? { ...item, duration: Number(e.target.value) } : item))}>
+                  {[3, 4, 5, 6, 7, 8, 9, 10].map((seconds) =>
+                    <option key={seconds} value={seconds}>{seconds}</option>)}
+                </select>
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={button} disabled={Boolean(busy) || index === 0}
+                  onClick={() => moveScene(index, -1)}>Move up</button>
+                <button type="button" className={button}
+                  disabled={Boolean(busy) || index === scenes.length - 1}
+                  onClick={() => moveScene(index, 1)}>Move down</button>
+                <button type="button" className={button} disabled={Boolean(busy)}
+                  onClick={() => setScenes((current) => current.filter((_, i) => i !== index))}>
+                  Remove scene</button>
+              </div>
+            </fieldset>
+          ))}
+        </div>
+        <div role="tabpanel" id="unified-panel-audio" aria-labelledby="unified-tab-audio"
+          hidden={editorTab !== "audio"} className="ifund-unified-panel space-y-4">
+          {job?.state === "completed" && job?.media_id ? (
+            <>
+              <p className="text-sm text-muted-foreground">
+                Generated videos are silent until you attach a clip — narration, music, or
+                effects play in sync with live sound bars.
+              </p>
               <SoundtrackPicker videoMediaId={job.media_id} videoTitle="this video" />
-            </CollapsibleSection>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Sound attaches to the finished video. Generate in the Video tab first — the
+              project stays put while you switch tabs — then add narration or music here.
+            </p>
           )}
         </div>
-      )}
+        <div role="tabpanel" id="unified-panel-publish" aria-labelledby="unified-tab-publish"
+          hidden={editorTab !== "publish"} className="ifund-unified-panel space-y-4">
+        {previewUrl && (
+          <div className="space-y-3">
+            <VideoWithSoundtrack videoSrc={previewUrl} videoMediaId={job?.media_id} label="Generated video preview" />
+            <p role="status" className="text-sm font-semibold">
+              {job?.provenance ? job.provenance + " — saved" : "Saved"} to your private media library.
+            </p>
+            <MediaLibraryLink label="Open it in your media library" />
+            <div className="flex flex-wrap gap-3">
+              <button type="button" className={button} onClick={retrySave} disabled={Boolean(busy)}>
+                {busy === "save" ? "Saving…" : "Save again to private media library"}
+              </button>
+              {onSendToEditor && previewFile && (
+                <button type="button" className={button}
+                  onClick={() => onSendToEditor({ file: previewFile, url: previewUrl, kind: "video" })}>
+                  Edit
+                </button>
+              )}
+              <a href={previewUrl} download={previewFile?.name || "ifund-generated-video.mp4"} className={button}>Download video</a>
+            </div>
+          </div>
+        )}
+          {previewUrl && (
+            <fieldset className="space-y-2 rounded-xl border border-border p-3">
+              <legend className="px-1 text-sm font-medium">Extract a frame</legend>
+              <label className="block text-sm font-medium">At second
+                <input className={field} type="number" min="0" step="0.1" value={extractAt}
+                  disabled={Boolean(busy)}
+                  onChange={(e) => setExtractAt(e.target.value)} />
+              </label>
+              <button type="button" className={button} disabled={Boolean(busy)}
+                onClick={extractFrame}>
+                {busy === "extract" ? "Extracting…" : "Extract frame to library"}
+              </button>
+              {extracted && (
+                <div className="space-y-2">
+                  <img src={extracted.url} alt="Extracted frame" className="max-h-48 w-full rounded-xl object-contain" />
+                  <div className="flex flex-wrap gap-2">
+                    {onSendToEditor && (
+                      <button type="button" className={button}
+                        onClick={() => onSendToEditor({ file: extracted.file, url: extracted.url, kind: "image" })}>
+                        Edit this frame</button>
+                    )}
+                    <button type="button" className={button} disabled={Boolean(busy)}
+                      onClick={() => { setStartFrame(extracted.frame); requestId.current = "";
+                        setEditorTab("video");
+                        setMessage("Extracted frame is now the start frame. Describe the change and generate to regenerate this segment."); }}>
+                      Use as start frame and regenerate</button>
+                  </div>
+                </div>
+              )}
+            </fieldset>
+          )}
+          {!previewUrl && (
+            <p className="text-sm text-muted-foreground">
+              Nothing to publish yet. The finished video lands here and in your private
+              library — send it to the Editor, attach it to a campaign or post, or download it.
+            </p>
+          )}
+          <MediaLibraryLink label="Open your media library" />
+        </div>
+        <div className="ifund-unified-messages">
+          {error && <p role="alert" className="ifund-feedback-error">{error}</p>}
+          {message && <p role="status" className="ifund-feedback-success">{message}</p>}
+          {draftMessage && <p role="status" className="text-xs text-muted-foreground">{draftMessage}</p>}
+        </div>
+        <div className="ifund-unified-bar">
+          <button type="button" className={button} onClick={saveDraft} disabled={Boolean(busy)}>
+            Save project
+          </button>
+          <button type="submit" className="ifund-interactive min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-60" disabled={Boolean(busy)}>
+            {busy === "generate" ? "Generating…" : "Generate video"}
+          </button>
+          <button type="button" className={button} disabled={!previewFile || Boolean(busy)}
+            onClick={() => { setEditorTab("publish");
+              if (onSendToEditor && previewFile)
+                onSendToEditor({ file: previewFile, url: previewUrl, kind: "video" }); }}>
+            Publish
+          </button>
+        </div>
+      </form>
     </section>
   );
 }

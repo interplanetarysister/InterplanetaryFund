@@ -990,8 +990,12 @@ export default function MediaStudio() {
           <CollapsibleSection title="Make a video" accent="hazard" ariaLabel="Make a video" defaultOpen={false} storageKey="studio-generator-video"
             description="Optional — tap to open.">
           <AIVideoStudio
-            onSendToEditor={({ file, url }) => {
-              const item = addItem({ file, url, name: file?.name || "Generated video", kind: "video", source: "generated" });
+            onSendToEditor={({ file, url, kind }) => {
+              // A finished video, or an extracted frame still headed to
+              // the image editor — same project, same library.
+              const item = addItem({ file, url,
+                name: file?.name || (kind === "image" ? "Extracted frame" : "Generated video"),
+                kind: kind === "image" ? "image" : "video", source: "generated" });
               sendToEditor(item);
             }}
           />
