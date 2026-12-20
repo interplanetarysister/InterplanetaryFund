@@ -192,6 +192,13 @@ async function operationalSnapshot(env, fetcher, admin) {
 }
 
 export async function auditAdminAction(env, fetcher, { action, admin, resource, detail, category = 'admin_builder' }) {
+  // Live ifund_platform_event CHECK constraints only allow category in
+  // (configuration, health_check, knowledge, deployment, security,
+  // recovery, other) and outcome in (success, failure, warning).
+  // Admin audit categories (admin_builder, admin_user_data,
+  // admin_campaign_update, agent_training) and outcome 'recorded' were
+  // rejected, so every audit-first route failed closed. Map to the
+  // allowed enums and preserve the original category in details.
   const rows = await serviceRequest(env, fetcher,
     'ifund_platform_event?select=id', {
       method: 'POST',
@@ -199,11 +206,12 @@ export async function auditAdminAction(env, fetcher, { action, admin, resource, 
       body: JSON.stringify({
         id: crypto.randomUUID(),
         action,
-        category,
+        category: 'security',
         actor_name: 'super_admin:' + admin.uid,
         affected_resource: resource,
-        outcome: 'recorded',
-        details: redactTeamCredentials(String(detail || '')).slice(0, 500),
+        outcome: 'success',
+        details: redactTeamCredentials(
+          '[' + category + '] ' + String(detail || '')).slice(0, 500),
         created_by_id: admin.uid,
         source_system: 'interplanetaryfund',
       }),

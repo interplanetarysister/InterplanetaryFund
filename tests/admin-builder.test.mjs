@@ -137,6 +137,11 @@ test('chat answers as the Builder Coordinator, ≤2 paragraphs, audited, no acti
     (c) => c.url.includes('ifund_platform_event')).opts.body);
   assert.equal(auditBody.action, 'admin_builder_chat_intake');
   assert.equal(auditBody.created_by_id, ADMIN);
+  // Live CHECK enums: category/outcome must be allowed values or every
+  // audit-first route fails closed (2026-12-20 delegated update defect).
+  assert.equal(auditBody.category, 'security');
+  assert.equal(auditBody.outcome, 'success');
+  assert.match(auditBody.details, /^\[admin_builder\]/);
 });
 
 test('queue writes one audited queued task record; retry is idempotent', async () => {
