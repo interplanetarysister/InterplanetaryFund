@@ -37,6 +37,22 @@ export const MEDIA_KIND_META = Object.freeze({
   file: Object.freeze({ label: "File", chip: "bg-slate-200 text-slate-950" }),
 });
 
+// Honest provenance per library asset (owner direction 2026-12-20):
+// every library card and frame option carries its badge; uploaded or
+// external media is never labelled IFund-generated.
+export const MEDIA_PROVENANCE_META = Object.freeze({
+  "ifund-image": Object.freeze({ label: "IFund-generated image", chip: "bg-cyan-200 text-cyan-950" }),
+  "ifund-video": Object.freeze({ label: "IFund-generated video", chip: "bg-fuchsia-200 text-fuchsia-950" }),
+  "self-hosted-video": Object.freeze({ label: "Generated on your server", chip: "bg-violet-200 text-violet-950" }),
+  "concierge-video": Object.freeze({ label: "Concierge-made video", chip: "bg-amber-200 text-amber-950" }),
+  "extracted-frame": Object.freeze({ label: "Extracted frame", chip: "bg-teal-200 text-teal-950" }),
+  "external-url": Object.freeze({ label: "External image link", chip: "bg-slate-200 text-slate-950" }),
+  uploaded: Object.freeze({ label: "Uploaded", chip: "bg-slate-200 text-slate-950" }),
+});
+export function provenanceMeta(provenance) {
+  return MEDIA_PROVENANCE_META[provenance] || MEDIA_PROVENANCE_META.uploaded;
+}
+
 // Kind values reach the library from several stores (private R2 rows,
 // device studio items, soundtrack layers): "audio", "music", "voice",
 // "narration", "sound" and MIME types like "audio/mpeg" all mean the

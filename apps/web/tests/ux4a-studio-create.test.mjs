@@ -47,7 +47,10 @@ test("audio splits into four numbered stages, only tracks open by default", () =
     assert.ok(studio.includes(`title="${title}"`), title);
   }
   assert.match(studio, /title="2\. Voice & presets"[^>]*defaultOpen=\{false\}/);
-  assert.match(studio, /title="Make a video"[^>]*defaultOpen=\{false\}/);
+  // Video is no longer a folded section: the unified editor is the
+  // Generator tab itself (owner no-scroll repair 2026-12-20).
+  assert.doesNotMatch(studio, /title="Make a video"/);
+  assert.match(studio, /<AIVideoStudio\s+imageStudio=\{/);
   // Required audio honesty copy preserved.
   assert.match(studio, /Music-softening under voice is live playback only and is not baked into the file/);
 });

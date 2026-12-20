@@ -120,6 +120,10 @@ export default function SocialFeedPage({ community = false }) {
     </div>
   );
   const campaignToShare = params.get("shareCampaign");
+  // Carry-over from Media Studio Post: ?attachMedia=<library id>&caption=
+  // attaches that exact video/image/audio and prefills the caption.
+  const attachMediaId = params.get("attachMedia");
+  const carryCaption = params.get("caption");
   const sharingUpdate = params.get("kind") === "update";
   const storyToShare = params.get("shareStory");
   const publicationToShare = params.get("sharePublication");
@@ -258,6 +262,28 @@ export default function SocialFeedPage({ community = false }) {
     return () => { active = false; };
   }, [draftKey, canPost]);
 
+  useEffect(() => {
+    if (carryCaption) setBody(previous => previous || carryCaption.slice(0, MAX_POST_LENGTH));
+  }, [carryCaption]);
+
+  useEffect(() => {
+    if (!attachMediaId || !/^[0-9a-f-]{36}$/i.test(attachMediaId) || !user) return;
+    let active = true;
+    listMyMedia(authClient()).then(items => {
+      if (!active) return;
+      const item = items.find(entry => entry.id === attachMediaId && !entry.deletion_requested_at
+        && ["video", "image", "audio"].includes(entry.content_kind));
+      if (item) {
+        setAttachment({ id: item.id, name: item.file_name, kind: item.content_kind });
+        setLibraryItems(items.filter(entry => ["video", "image", "audio"].includes(entry.content_kind) && !entry.deletion_requested_at));
+        setNotice("Your media is attached below — add or edit the caption, then publish.");
+      } else {
+        setAttachError("That media could not be attached — it is not in your library. Choose it from your library below.");
+      }
+    }).catch(() => { if (active) setAttachError("Your media library could not be loaded to attach that item."); });
+    return () => { active = false; };
+  }, [attachMediaId, user?.id]);
+
   async function saveDraft() {
     if (!draftKey || !body.trim()) return;
     let localSaved = false;
@@ -278,8 +304,8 @@ export default function SocialFeedPage({ community = false }) {
     if (!file || attachBusy) return;
     const invalid = validateLibraryFile(file);
     if (invalid) { setAttachError(invalid); return; }
-    if (!["video", "image"].includes(file.type.split("/")[0])) {
-      setAttachError("Attach a video or image file.");
+    if (!["video", "image", "audio"].includes(file.type.split("/")[0])) {
+      setAttachError("Attach a video, image, or audio file.");
       return;
     }
     setAttachBusy(true);
@@ -302,7 +328,7 @@ export default function SocialFeedPage({ community = false }) {
     setAttachError("");
     try {
       const items = await listMyMedia(authClient());
-      setLibraryItems(items.filter(item => ["video", "image"].includes(item.content_kind) && !item.deletion_requested_at));
+      setLibraryItems(items.filter(item => ["video", "image", "audio"].includes(item.content_kind) && !item.deletion_requested_at));
     } catch (cause) {
       setLibraryItems([]);
       setAttachError(cause?.message || "Your media library could not be loaded.");
@@ -399,12 +425,12 @@ export default function SocialFeedPage({ community = false }) {
       <div className="space-y-2 rounded-xl border border-border p-3">
         <p className="text-sm font-medium">Attach media from your library</p>
         {attachment ? <div className="flex flex-wrap items-center gap-3">
-          <p className="min-w-0 break-words text-sm">{attachment.kind === "video" ? "Video" : "Image"} attached: <strong>{attachment.name}</strong>. It becomes public with this post; removing the post or deleting the file stops playback.</p>
+          <p className="min-w-0 break-words text-sm">{attachment.kind === "video" ? "Video" : attachment.kind === "audio" ? "Audio" : "Image"} attached: <strong>{attachment.name}</strong>. It becomes public with this post; removing the post or deleting the file stops playback.</p>
           <button type="button" disabled={busy} onClick={() => setAttachment(null)} className="min-h-11 rounded-xl border border-border px-4 disabled:opacity-50">Remove attachment</button>
         </div> : <div className="flex flex-wrap gap-2">
           <label className={`inline-flex min-h-11 items-center rounded-xl border border-border px-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cyan-500 ${attachBusy ? "opacity-50" : "cursor-pointer"}`}>
-            {attachBusy ? "Uploading…" : "Upload a video or image"}
-            <input type="file" accept="video/mp4,video/webm,image/png,image/jpeg,image/webp,image/gif" className="sr-only" disabled={attachBusy || busy} onChange={attachFile} />
+            {attachBusy ? "Uploading…" : "Upload a video, image, or audio"}
+            <input type="file" accept="video/mp4,video/webm,image/png,image/jpeg,image/webp,image/gif,audio/mpeg,audio/wav,audio/ogg,audio/mp4" className="sr-only" disabled={attachBusy || busy} onChange={attachFile} />
           </label>
           <button type="button" aria-expanded={libraryOpen} aria-controls={libraryPanelId} disabled={attachBusy || busy} onClick={toggleLibrary} className="min-h-11 rounded-xl border border-border px-4 disabled:opacity-50">{libraryOpen ? "Hide my library" : "Choose from my library"}</button>
         </div>}
@@ -412,10 +438,10 @@ export default function SocialFeedPage({ community = false }) {
         {libraryOpen && !attachment && <div id={libraryPanelId}>{libraryItems === null
           ? <p role="status" className="text-sm text-muted-foreground">Loading your library…</p>
           : libraryItems.length === 0
-            ? <div className="space-y-2"><p className="text-sm text-muted-foreground">No videos or images in your library yet. Upload one above, or generate media — it auto-saves to your library.</p><MediaLibraryLink /></div>
+            ? <div className="space-y-2"><p className="text-sm text-muted-foreground">No videos, images, or audio in your library yet. Upload one above, or generate media — it auto-saves to your library.</p><MediaLibraryLink /></div>
             : <ul className="space-y-2">
                 {libraryItems.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2">
-                  <span className="flex min-w-0 items-center gap-2 text-sm"><MediaKindIcon kind={item.content_kind} className="size-8 [&>svg]:size-4" /><span className="min-w-0 break-words">{item.content_kind === "video" ? "Video" : "Image"} · {item.file_name}</span></span>
+                  <span className="flex min-w-0 items-center gap-2 text-sm"><MediaKindIcon kind={item.content_kind} className="size-8 [&>svg]:size-4" /><span className="min-w-0 break-words">{item.content_kind === "video" ? "Video" : item.content_kind === "audio" ? "Audio" : "Image"} · {item.file_name}</span></span>
                   <button type="button" disabled={busy} onClick={() => { setAttachment({ id: item.id, name: item.file_name, kind: item.content_kind }); setLibraryOpen(false); }} className="min-h-11 rounded-lg bg-primary px-4 text-primary-foreground disabled:opacity-50">Attach</button>
                 </li>)}
               </ul>}</div>}

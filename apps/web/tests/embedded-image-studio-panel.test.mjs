@@ -31,5 +31,5 @@ test("AIImageStudio stays embedded-only (no standalone route)", () => {
   assert.doesNotMatch(app, /AIImageStudio/);
   assert.match(app, /path="\/media-studio" element=\{<MemberAccess><MediaStudio \/><\/MemberAccess>\}/);
   assert.match(media, /<AIImageStudio/);
-  assert.match(media, /<h1 className="text-3xl font-bold">Media Studio<\/h1>/);
+  assert.match(media, /<h1 className="text-xl font-bold leading-tight sm:text-3xl">Media Studio<\/h1>/);
 });
