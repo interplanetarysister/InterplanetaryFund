@@ -36,9 +36,10 @@ test("media studio is one fixed no-scroll screen with the unified editor first",
   // 63.3px + .35rem tab margins 11.2px + nav top border 2px) with a
   // visible gap. 3.5rem clipped Save/Generate/Post behind the nav and
   // 4.5rem (72px, PR #609) still hid button bottoms at phone portrait
-  // (2026-12-20); 5.5rem (88px) clears it by ~11px.
-  assert.match(css, /\.ifund-shell \[data-page-scroll\]\.ifund-studio-route \{[^}]*padding-bottom: calc\(5\.5rem \+ env\(safe-area-inset-bottom\)\);/);
-  assert.doesNotMatch(css, /padding-bottom: calc\((?:3\.5|4\.5)rem \+ env\(safe-area-inset-bottom\)\)/);
+  // (2026-12-20); 5.5rem (88px, PR #613) left buttons flush touching
+  // the nav with no visible gap; 6.5rem (104px) clears it by ~27px.
+  assert.match(css, /\.ifund-shell \[data-page-scroll\]\.ifund-studio-route \{[^}]*padding-bottom: calc\(6\.5rem \+ env\(safe-area-inset-bottom\)\);/);
+  assert.doesNotMatch(css, /padding-bottom: calc\((?:3\.5|4\.5|5\.5)rem \+ env\(safe-area-inset-bottom\)\)/);
   assert.match(css, /\.ifund-studio-panel \{\s*flex: 1 1 auto; min-height: 0; overflow-y: auto;/);
   for (const panel of ["editor", "audio", "library", "publish"]) {
     assert.match(studio, new RegExp(`studio-panel-${panel}"[^>]*ifund-studio-panel`));
