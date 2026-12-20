@@ -165,3 +165,39 @@ html { scroll-padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
 .ifund-agent-panel-compose {
   position: sticky; bottom: 0; z-index: 2; background: #090f1e;
 }
+
+/* --- Repair round 2 2026-12-20 (portrait recheck c+f) --- */
+/* (c) Home hero strip: dark well in both themes. Portrait hero
+   content exceeds 100dvh, so the strip (walkthrough/app/count/
+   Missions in Orbit/eclipse credit) can fall past the eclipse
+   layer onto the near-white light surface, where pale cyan/slate
+   text failed AA. Tokens: bg #0b1226, text #e8eef6, muted
+   #c9d8ec, link #a5f3fc — all >7:1 on the well (test-pinned). */
+.ifund-home-hero-strip {
+  background: #0b1226; color: #e8eef6;
+  border: 1px solid rgb(103 232 249 / .28); border-radius: 1.5rem;
+  padding: 1.25rem 1rem 1.5rem;
+  box-shadow: 0 18px 40px rgb(4 7 17 / .25);
+}
+.ifund-home-hero-strip p { color: #c9d8ec; }
+.ifund-home-hero-strip a { color: #a5f3fc; }
+.ifund-home-hero-strip a:hover { color: #ffffff; }
+.ifund-home-hero-strip a.ifund-strip-cta { color: #020617; }
+.ifund-home-hero-strip a.ifund-strip-cta:hover { color: #020617; }
+.ifund-home-hero-strip a:focus-visible { outline: 2px solid #67e8f9; outline-offset: 2px; }
+
+/* (f) Floating overlay rail removed below lg: Account/Ask NEXUS/
+   Launch pills obscured text and tabs at load and common scroll
+   positions in portrait. Replacements verified reachable without
+   it: bottom nav Launch + NEXUS (opens the one chat panel) below
+   md; sidebar/command bar (Launch Campaign, NEXUS online,
+   Account) md-lg; Account/Log in row at the top of the drawer;
+   QuickActions destinations (Following, My campaigns, command
+   center, Log out) in drawer nav / Profile / Dashboard.
+   Desktop >=lg keeps the rail: wide content columns plus the
+   reserved md:pb-28 / scroll-padding gutter keep it off text,
+   and the command bar duplicates its actions. */
+@media (max-width: 1023.98px) {
+  .ifund-global-pill-rail,
+  .ifund-quick-actions { display: none !important; }
+}

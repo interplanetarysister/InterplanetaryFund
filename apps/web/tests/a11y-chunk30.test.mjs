@@ -194,7 +194,7 @@ test("scanner self-check: synthetic icon-only defects are caught, named ones pas
 
 test("every icon-only control has an accessible name (26 traced, 23 aria-named, 3 component-named)", () => {
   const controls = scanControls();
-  assert.equal(controls.length, 1337); // +11 mail drift on main, +7 visual redesign 2026-12-19
+  assert.equal(controls.length, 1338); // +11 mail drift, +7 visual redesign, +1 drawer Account link repair2 (aria-labelled, visible text)
   const iconOnly = controls.filter(isIconOnly);
   assert.equal(iconOnly.length, 26); // +MediaKit copy button (aria-labelled)
   // Named through component content instead of an aria attribute:

@@ -307,6 +307,13 @@ export default function Layout() {
               <span className="font-display text-base font-bold">Mission Control</span>
               <button type="button" ref={drawerCloseRef} onClick={() => setOpen(false)} className="ifund-sidebar-theme min-h-11 min-w-11 rounded-xl p-3" aria-label="Close navigation"><X className="w-5 h-5" aria-hidden="true" /></button>
             </div>
+            {/* Account always reachable without the floating pill
+                (hidden below lg): signed-in profile, signed-out login. */}
+            <Link to={showMemberNav ? "/profile" : "/login"} onClick={() => setOpen(false)}
+              className="ifund-drawer-account flex shrink-0 min-h-11 items-center gap-2 px-4 py-2.5 text-sm font-bold border-b border-current/10"
+              aria-label={showMemberNav ? "Account — my profile and settings" : "Log in to Interplanetary Fund"}>
+              <User className="h-4 w-4" aria-hidden="true" /> {showMemberNav ? "Account" : "Log in"}
+            </Link>
             {renderNav("drawer", false, (<>
               <HubbleArt surface="sidebar" decorative className="ifund-sidebar-art" />
               {yourOrbit}

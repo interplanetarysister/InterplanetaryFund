@@ -21,7 +21,12 @@ export default function MobileBottomNav({ user, onNavigate }) {
   return <nav aria-label="Bottom navigation" className="ifund-mobile-nav ifund-dock md:hidden fixed inset-x-0 bottom-0 z-40 flex pb-safe">
     {tabs.map(({ to, label, sub, icon: Icon }) => {
       const selected = active === to;
-      return <NavLink key={to} to={to} end onClick={() => { hapticTap(); onNavigate?.(); }}
+      return <NavLink key={to} to={to} end onClick={() => { hapticTap(); onNavigate?.();
+          // NEXUS tab opens the one chat panel (replacement for the
+          // floating Ask NEXUS pill, hidden below lg) while still
+          // landing on the real /agents page behind it.
+          if (to === "/agents") window.dispatchEvent(new CustomEvent("ifund-open-agent", { detail: { agent: "nexus" } }));
+        }}
         aria-current={selected ? "page" : undefined} aria-label={sub ? `${label} — ${sub}` : label} title={sub || label}
         className="ifund-bottom-tab flex flex-1 min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-1.5 min-h-[56px] text-[11px] font-semibold">
         <Icon className="w-5 h-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
