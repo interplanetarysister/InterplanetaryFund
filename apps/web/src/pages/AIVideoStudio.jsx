@@ -75,7 +75,7 @@ const SERVER_TYPES = [
  * the deployment has not enabled the provider flag, this section says so
  * plainly instead of pretending to generate.
  */
-export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
+export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedImage, videoFocusNonce } = {}) {
   const [availability, setAvailability] = useState("checking");
   const [platformEnabled, setPlatformEnabled] = useState(false);
   const [selfHostedAvailable, setSelfHostedAvailable] = useState(false);
@@ -126,6 +126,51 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
   const mounted = useRef(true);
   const objectUrl = useRef("");
   const requestId = useRef("");
+
+  // A freshly generated image is the current project asset: it becomes
+  // the video start frame automatically (its private-library row when
+  // auto-save landed, otherwise the file is stored once here), so
+  // "Turn into a video" lands on the Video tab ready to describe motion.
+  const appliedGeneratedNonce = useRef(0);
+  useEffect(() => {
+    if (!generatedImage?.nonce || generatedImage.nonce === appliedGeneratedNonce.current) return;
+    appliedGeneratedNonce.current = generatedImage.nonce;
+    (async () => {
+      try {
+        if (generatedImage.mediaId) {
+          if (!mounted.current) return;
+          setStartFrame({ media_id: generatedImage.mediaId,
+            file_name: generatedImage.fileName || "Generated artwork",
+            provenance: generatedImage.provenance || "ifund-image" });
+          requestId.current = "";
+          refreshLibrary().catch(() => {});
+          return;
+        }
+        if (!generatedImage.file) return;
+        const receipt = await uploadMyMedia(authClient(), generatedImage.file,
+          { source: generatedImage.provenance || "ifund-image" });
+        const images = await refreshLibrary();
+        const row = images.find((item) => item.id === receipt.id);
+        if (!mounted.current) return;
+        setStartFrame({ media_id: receipt.id,
+          file_name: row?.file_name || generatedImage.fileName || "Generated artwork",
+          provenance: row?.provenance || generatedImage.provenance || "ifund-image" });
+        requestId.current = "";
+      } catch (cause) {
+        if (mounted.current)
+          setError(cause?.message || "Your generated image could not be loaded as the start frame. Pick it from your library stills in the Image tab.");
+      }
+    })();
+    // refreshLibrary is a stable-enough helper defined below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [generatedImage]);
+  const appliedVideoFocusNonce = useRef(0);
+  useEffect(() => {
+    if (!videoFocusNonce || videoFocusNonce === appliedVideoFocusNonce.current) return;
+    appliedVideoFocusNonce.current = videoFocusNonce;
+    setEditorTab("video");
+    setMessage("Your image is loaded as the start frame. Describe how it should move, then Generate — add sound in Audio and publish from Post, same project.");
+  }, [videoFocusNonce]);
 
   useEffect(() => {
     mounted.current = true;

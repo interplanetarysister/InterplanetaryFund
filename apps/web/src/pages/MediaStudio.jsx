@@ -177,6 +177,11 @@ export default function MediaStudio() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const lastGeneratedRef = useRef(null);
+  // Generated image as the current project asset: handed to the unified
+  // editor so it is already the video start frame; videoFocusNonce is
+  // the "Turn into a video" jump to its Video tab.
+  const [generatedImage, setGeneratedImage] = useState(null);
+  const [videoFocusNonce, setVideoFocusNonce] = useState(0);
 
   // Editor state: crash-test lab look, real preview only.
   const [frameId, setFrameId] = useState("9:16");
@@ -370,7 +375,55 @@ export default function MediaStudio() {
     readAsDataUrl(file).then((dataUrl) => {
       if (dataUrl) setItems((current) => current.map((entry) => (entry.id === item.id ? { ...entry, dataUrl, url: dataUrl } : entry)));
     });
-    setNotice("Artwork added to your Studio Library. Send it to the Editor when you are ready to frame it.");
+    // Owner directive 2026-12-20: a generated image must render in the
+    // media player/editor, not only save to the library. It opens in
+    // the Editor as the selected project asset immediately; the
+    // Generator panel stays mounted (hidden) so the prompt and
+    // settings are intact when the member goes back.
+    setSelectedId(item.id);
+    setVideoMeta(null);
+    setTab("editor");
+    setNotice("Artwork generated and opened in the Editor — view it, edit it, turn it into a video, add sounds, or publish it. It also saved to your Studio Library, and your prompt stays in the Generator.");
+  }
+
+  // Auto-save receipt: attach the private-library row to the studio
+  // item and hand the still to the unified project as its start frame.
+  function handleArtworkStored({ mediaId, file, kind }) {
+    if (!mediaId) return;
+    const targetId = lastGeneratedRef.current?.id;
+    setItems((current) => current.map((entry) =>
+      (entry.id === targetId || entry.file === file ? { ...entry, mediaId } : entry)));
+    setGeneratedImage({ nonce: Date.now(), mediaId, file,
+      fileName: file?.name || "Generated artwork",
+      provenance: kind === "improved" ? "uploaded" : "ifund-image" });
+  }
+
+  // One action from the Editor/player: this image becomes the video
+  // start frame in the unified project and its Video tab opens.
+  async function turnIntoVideo(item) {
+    if (!item || item.kind !== "image") return;
+    setSelectedId(item.id);
+    let file = item.file || null;
+    if (!item.mediaId && !file && (item.dataUrl || item.url)) {
+      // Persisted studio items keep bytes as a data URL, not a File:
+      // rehydrate so the start frame is real, never claimed empty.
+      try {
+        const response = await fetch(item.dataUrl || item.url);
+        const blob = await response.blob();
+        file = new File([blob], item.name || "studio-image.jpg", { type: blob.type || "image/jpeg" });
+      } catch { file = null; }
+    }
+    if (!item.mediaId && !file) {
+      setError("This image cannot be loaded as a start frame from this session. Download it, then pick it from your library stills in the Generator Image tab.");
+      return;
+    }
+    setError("");
+    setGeneratedImage({ nonce: Date.now(), mediaId: item.mediaId || "",
+      file, fileName: item.name || "Generated artwork",
+      provenance: item.source === "generated" ? "ifund-image" : "uploaded" });
+    setVideoFocusNonce((current) => current + 1);
+    setTab("generator");
+    setNotice("Turning your image into a video — it is loaded as the start frame. Describe how it should move, then Generate.");
   }
 
   function handleArtworkSaved(savedUrl) {
@@ -1040,13 +1093,18 @@ export default function MediaStudio() {
       {error && <p role="alert" className="ifund-feedback-error">{error}</p>}
       {notice && <p role="status" className="ifund-feedback-success">{notice}</p>}
 
-      {tab === "generator" && (
-        <div role="tabpanel" id="studio-panel-generator" aria-labelledby="studio-tab-generator" className="flex min-h-0 flex-1 flex-col">
+      {/* Generator stays mounted while other tabs show (hidden, not
+          unmounted) so a generated image can auto-open in the Editor
+          without losing the prompt, settings, or unified project. */}
+        <div role="tabpanel" id="studio-panel-generator" aria-labelledby="studio-tab-generator" hidden={tab !== "generator"} className="ifund-studio-generator-panel flex min-h-0 flex-1 flex-col">
           <AIVideoStudio
+            generatedImage={generatedImage}
+            videoFocusNonce={videoFocusNonce}
             imageStudio={(
               <AIImageStudio
                 onArtworkReady={handleArtworkReady}
                 onArtworkSaved={handleArtworkSaved}
+                onArtworkStored={handleArtworkStored}
                 onSendToEditor={({ file, url, kind }) => {
                   const item = items.find((entry) => entry.file === file || entry.url === url) || addItem({ file, url, name: file?.name || "Generated artwork", kind: "image", source: "generated" });
                   sendToEditor(item);
@@ -1061,7 +1119,6 @@ export default function MediaStudio() {
             }}
           />
         </div>
-      )}
 
       {tab === "editor" && (
         <div role="tabpanel" id="studio-panel-editor" aria-labelledby="studio-tab-editor" className="ifund-studio-panel space-y-5">
@@ -1139,6 +1196,27 @@ export default function MediaStudio() {
                   <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-slate-500 px-4 py-2 font-semibold text-slate-100" onClick={focusFraming}>
                     Edit
                   </button>
+                  {selected.kind === "image" && (
+                    <div className="flex flex-wrap gap-2" aria-label="Use this image">
+                      <button type="button" className="ifund-interactive min-h-11 rounded-xl bg-yellow-400 px-4 py-2 font-semibold text-black" onClick={() => turnIntoVideo(selected)}>
+                        Turn into a video
+                      </button>
+                      <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-slate-500 px-4 py-2 font-semibold text-slate-100" onClick={() => setTab("audio")}>
+                        Add sounds
+                      </button>
+                      <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-slate-500 px-4 py-2 font-semibold text-slate-100" onClick={() => setTab("publish")}>
+                        Publish
+                      </button>
+                      <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-slate-500 px-4 py-2 font-semibold text-slate-100" onClick={() => setTab("generator")}>
+                        Back to Generator
+                      </button>
+                      {selected.source === "generated" && (
+                        <span className={"inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold " + provenanceMeta("ifund-image").chip}>
+                          {provenanceMeta("ifund-image").label}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <div className="mx-auto w-full overflow-hidden rounded-xl border border-slate-500 bg-black"
                     style={{ aspectRatio: frame.aspect, maxWidth: { "16:9": "100%", "1:1": "420px", "4:5": "360px", "9:16": "270px" }[frame.id] || "420px" }}>
                     <div className="relative h-full w-full">
@@ -1297,6 +1375,21 @@ export default function MediaStudio() {
       {tab === "audio" && (
         <div role="tabpanel" id="studio-panel-audio" aria-labelledby="studio-tab-audio" className="ifund-studio-panel space-y-5">
           <h2 className="text-xl font-bold">Audio for social posts</h2>
+          {selected?.kind === "image" && (
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-4">
+              <img src={selected.url} alt={`Preview of ${selected.name}`} className="h-20 w-20 rounded-xl object-cover" />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">Sounds for {selected.name}</p>
+                <p className="text-sm text-muted-foreground">
+                  Mix voice, music, and effects here. Sound plays with a video, so turn this
+                  image into a video and attach your clip to it — the image stays selected as
+                  your project while you work.
+                </p>
+              </div>
+              <button type="button" className={button} onClick={() => turnIntoVideo(selected)}>Turn into a video</button>
+              <button type="button" className={button} onClick={() => sendToEditor(selected)}>Back to Editor</button>
+            </div>
+          )}
           <CollapsibleSection title="1. Tracks" accent="hazard" ariaLabel="Stage 1: Tracks" storageKey="studio-audio-tracks"
             description="Voice, music, effects.">
             <p className="text-sm text-muted-foreground">
@@ -1546,6 +1639,20 @@ export default function MediaStudio() {
             <p className="text-sm text-muted-foreground">
               Post to IFund Social — the selected video, image, or audio and your caption carry into the composer, attached.
             </p>
+            {selected?.kind === "image" && (
+              <div className="flex flex-wrap items-center gap-3">
+                <img src={selected.url} alt={`Preview of ${selected.name}`} className="h-24 w-24 rounded-xl object-cover" />
+                <p className="min-w-0 flex-1 text-sm">
+                  <span className="font-semibold">{selected.name}</span> is the item that will
+                  post, with your caption below.
+                  {selected.source === "generated" && (
+                    <span className={"ml-2 inline-flex rounded-full px-2 py-0.5 text-xs font-bold " + provenanceMeta("ifund-image").chip}>
+                      {provenanceMeta("ifund-image").label}
+                    </span>
+                  )}
+                </p>
+              </div>
+            )}
             <label className="block text-sm font-medium">Caption
               <textarea className={field} rows={3} maxLength={1000} value={caption}
                 onChange={(e) => setCaption(e.target.value)}

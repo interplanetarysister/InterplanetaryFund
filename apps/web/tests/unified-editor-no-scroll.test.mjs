@@ -49,7 +49,7 @@ test("media studio is one fixed no-scroll screen with the unified editor first",
   // collapsed section under a long image page.
   assert.match(studio, /studio-panel-generator"[^>]*flex min-h-0 flex-1 flex-col/);
   assert.doesNotMatch(studio, /Make a video/);
-  assert.match(studio, /<AIVideoStudio\s+imageStudio=\{/);
+  assert.match(studio, /<AIVideoStudio[\s\S]*?imageStudio=\{/);
   assert.match(video, /\{imageStudio\}/);
   assert.match(css, /\.ifund-unified-editor \{\s*display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;/);
   assert.doesNotMatch(css, /\.ifund-unified-editor \{[^}]*100dvh/);
