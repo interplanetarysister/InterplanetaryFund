@@ -9,7 +9,7 @@ const src = (path) => readFileSync(new URL("../src/" + path, import.meta.url), "
 // autoplay itself must be gated in JS on the user's motion preference,
 // and the decorative video must stay out of the accessibility tree
 // (the adjacent campaign title already names the campaign).
-for (const file of ["components/campaigns/CampaignCard.jsx", "components/campaigns/CampaignPickerRow.jsx"]) {
+for (const file of ["components/campaigns/CampaignVisual.jsx", "components/campaigns/CampaignPickerRow.jsx"]) {
   test(`${file} gates cover-video autoplay on prefers-reduced-motion`, () => {
     const code = src(file);
     assert.match(code, /usePrefersReducedMotion/, "must read the shared reduced-motion hook");

@@ -135,11 +135,13 @@ test('Back to top sits above the pill rail, not under Ask IFund', () => {
   assert.doesNotMatch(backToTop, /bottom-\[calc\(5\.5rem/, 'old pill-band position is gone');
 });
 
-test('Campaign Donate button sits above the pill rail on mobile', () => {
-  assert.match(campaignDetail, /bottom-\[calc\(9\.5rem\+env\(safe-area-inset-bottom\)\)\] z-40/,
-    'mobile Donate button clears the Ask IFund pill instead of hiding under it');
-  assert.doesNotMatch(campaignDetail, /bottom-\[calc\(5\.5rem\+env\(safe-area-inset-bottom\)\)\] z-30 h-14/,
-    'old Donate position under the pill is gone');
+test('Campaign Donate button is inline and clears the floating launcher rail on mobile', () => {
+  assert.match(campaignDetail, /className="ifund-campaign-fuel lg:hidden mt-4 min-h-11/,
+    'mobile Donate remains a labelled target inside the in-flow summary');
+  assert.match(campaignDetail, /onClick=\{campaignCanDonate \? \(\) => setDonationOpen\(true\) : scrollToFunding\}/,
+    'inline Donate still opens the checkout dialog');
+  assert.doesNotMatch(campaignDetail, /bottom-\[calc\((?:5\.5|9\.5)rem\+env\(safe-area-inset-bottom\)\)\] z-/,
+    'old fixed Donate positions are removed');
 });
 
 test('Mobile content reserves 9rem above the viewport bottom, clearing the 128px pill band', () => {

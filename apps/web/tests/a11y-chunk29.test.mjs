@@ -39,7 +39,6 @@ test("controlled video/audio get an inset focus-visible ring (overflow-hidden wr
 
 test("decorative preview videos are aria-hidden and out of the tab order", () => {
   for (const path of [
-    "components/campaigns/CampaignCard.jsx",
     "components/campaigns/CampaignPickerRow.jsx",
     "components/media/MediaLibraryLink.jsx",
     "pages/Blogs.jsx",
@@ -48,6 +47,11 @@ test("decorative preview videos are aria-hidden and out of the tab order", () =>
     assert.match(text, /<video[^>]*aria-hidden="true"[^>]*tabIndex=\{-1\}/, path);
     assert.doesNotMatch(text, /<video[^>]*\bcontrols\b/, path);
   }
+  const visual = src("components/campaigns/CampaignVisual.jsx");
+  const decorative = visual.match(/<video[^>]*aria-hidden="true"[^>]*>/s)?.[0];
+  assert.ok(decorative);
+  assert.match(decorative, /tabIndex=\{-1\}/);
+  assert.doesNotMatch(decorative, /\bcontrols\b/);
 });
 
 test("spectrum canvas label is exposed via role=img; visualizer canvas stays decorative", () => {
@@ -81,6 +85,7 @@ test("controlled media remain labeled and counts hold (coverage is load-bearing)
     "pages/OrbitShorts.jsx",
     "pages/PublicationArticle.jsx",
     "pages/CampaignDetail.jsx",
+    "components/campaigns/CampaignVisual.jsx",
     "components/media/SoundtrackPicker.jsx",
   ]) {
     const text = src(path);

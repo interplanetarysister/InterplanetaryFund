@@ -151,21 +151,23 @@ html:not(.dark) .ce-comet-head {
 html:not(.dark) .ce-comet-tail {
   background: linear-gradient(to left, rgba(2, 132, 199, 0.85), rgba(2, 132, 199, 0));
 }
+/* Eclipses occupy the lower-left sky; the shared rosette lives at
+   the upper right. The disc must never paint over that geometry. */
 .ce-eclipse-corona {
-  top: -10vmin;
-  right: -8vmin;
-  width: 48vmin;
-  height: 48vmin;
+  bottom: -14vmin;
+  left: -10vmin;
+  width: 42vmin;
+  height: 42vmin;
   border-radius: 50%;
   background: radial-gradient(circle, transparent 33%, rgba(255, 190, 90, 0.6) 42%, rgba(255, 120, 40, 0.2) 55%, transparent 68%);
   animation: ce-burst-pulse 9s ease-in-out infinite alternate;
 }
 
 .ce-eclipse-disc {
-  top: -2vmin;
-  right: 0;
-  width: 30vmin;
-  height: 30vmin;
+  bottom: -6vmin;
+  left: -3vmin;
+  width: 27vmin;
+  height: 27vmin;
   border-radius: 50%;
   background: radial-gradient(circle at 38% 34%, #1a2340 0%, #070b16 62%);
   box-shadow: 0 0 40px rgba(255, 180, 90, 0.35);

@@ -73,11 +73,11 @@ test("campaign template carries Phase 2 renames with plain sublabels", () => {
     "sector scenery", "NatureCredits", "milestoneBlooms(progress?.percentage)"]) {
     assert.ok(detail.includes(name), name);
   }
-  // Own cover takes precedence; nature is decorative backdrop only.
-  assert.match(detail, /ifund-campaign-hero-bg/);
-  assert.match(detail, /alt="" aria-hidden="true"/);
+  // Cover takes precedence in a standalone media slot; scenery is explicitly labeled.
+  assert.match(detail, /<CampaignVisual key=\{campaign\.id\} campaign=\{campaign\} \/>/);
+  assert.doesNotMatch(detail, /ifund-campaign-hero-bg/);
   const card = read("src/components/campaigns/CampaignCard.jsx");
-  assert.match(card, /campaign\.cover_image_url \|\| natureSrc/);
+  assert.match(card, /<CampaignVisual campaign=\{campaign\} compact \/>/);
   assert.match(card, /ifund-mission-card/);
   assert.match(card, /role="progressbar"/);
   const funding = read("src/components/campaigns/CampaignFundingCard.jsx");

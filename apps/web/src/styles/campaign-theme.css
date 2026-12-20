@@ -1,0 +1,179 @@
+/* Published campaign theme: template style is the primary palette, sector
+   supplies its complementary hue. A shell inherits only its current detail
+   page's theme; list/related cards independently own their own palette.
+   Each surface uses different artwork (geometry, orbit, aurora wash or
+   border), never the uploaded photo as a CSS background. */
+:is(.ifund-campaign-theme, .ifund-shell:has(.ifund-campaign-page)) {
+  --campaign-primary: 195 85% 55%;
+  --campaign-secondary: 263 78% 68%;
+  --campaign-panel-base: #f7f9ff;
+  --campaign-chrome-base: #edf4fa;
+}
+html.dark :is(.ifund-campaign-theme, .ifund-shell:has(.ifund-campaign-page)) {
+  --campaign-panel-base: #111a2c;
+  --campaign-chrome-base: #101829;
+}
+:is(.ifund-campaign-theme[data-campaign-style="clean"], .ifund-shell:has(.ifund-campaign-page[data-campaign-style="clean"])) { --campaign-primary: 192 78% 48%; }
+:is(.ifund-campaign-theme[data-campaign-style="warm"], .ifund-shell:has(.ifund-campaign-page[data-campaign-style="warm"])) { --campaign-primary: 340 77% 61%; }
+:is(.ifund-campaign-theme[data-campaign-style="cosmic"], .ifund-shell:has(.ifund-campaign-page[data-campaign-style="cosmic"])) { --campaign-primary: 257 83% 66%; }
+:is(.ifund-campaign-theme[data-campaign-style="bold"], .ifund-shell:has(.ifund-campaign-page[data-campaign-style="bold"])) { --campaign-primary: 24 90% 58%; }
+:is(.ifund-campaign-theme[data-campaign-style="editorial"], .ifund-shell:has(.ifund-campaign-page[data-campaign-style="editorial"])) { --campaign-primary: 155 59% 43%; }
+:is(.ifund-campaign-theme[data-campaign-style="community"], .ifund-shell:has(.ifund-campaign-page[data-campaign-style="community"])) { --campaign-primary: 177 70% 47%; }
+:is(.ifund-campaign-theme[data-campaign-sector="care"], .ifund-shell:has(.ifund-campaign-page[data-campaign-sector="care"])) { --campaign-secondary: 268 76% 68%; }
+:is(.ifund-campaign-theme[data-campaign-sector="renewal"], .ifund-shell:has(.ifund-campaign-page[data-campaign-sector="renewal"])) { --campaign-secondary: 150 75% 48%; }
+:is(.ifund-campaign-theme[data-campaign-sector="innovation"], .ifund-shell:has(.ifund-campaign-page[data-campaign-sector="innovation"])) { --campaign-secondary: 193 85% 55%; }
+:is(.ifund-campaign-theme[data-campaign-sector="shelter"], .ifund-shell:has(.ifund-campaign-page[data-campaign-sector="shelter"])) { --campaign-secondary: 37 89% 58%; }
+:is(.ifund-campaign-theme[data-campaign-sector="creative"], .ifund-shell:has(.ifund-campaign-page[data-campaign-sector="creative"])) { --campaign-secondary: 307 77% 64%; }
+
+/* Keep the page geometry independent of the lower-left eclipse. The pattern
+   is never flattened into a photo; preserve high-contrast/print suppression. */
+.ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-shell:has(.ifund-campaign-page) [data-page-scroll] {
+  background-image:
+    radial-gradient(ellipse 45rem 37rem at 5% 10%, hsl(var(--campaign-primary) / .15), transparent 72%),
+    radial-gradient(ellipse 44rem 36rem at 95% 88%, hsl(var(--campaign-secondary) / .14), transparent 74%),
+    url("/cosmic-symmetry.svg") !important;
+}
+html:not(.dark) .ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-shell:has(.ifund-campaign-page) [data-page-scroll] {
+  background-image:
+    radial-gradient(ellipse 45rem 37rem at 5% 10%, hsl(var(--campaign-primary) / .13), transparent 72%),
+    radial-gradient(ellipse 44rem 36rem at 95% 88%, hsl(var(--campaign-secondary) / .10), transparent 74%),
+    url("/cosmic-symmetry-light.svg") !important;
+}
+/* In the desktop workspace, anchor the event to the content viewport,
+   not the whole screen behind the opaque side navigation. */
+.ifund-shell:has(.ifund-campaign-page) [data-page-scroll] > .cosmic-event[data-cosmic-event="eclipse"] {
+  position: absolute;
+  inset: 0;
+}
+.ifund-shell:has(.ifund-campaign-page) .cosmic-event[data-cosmic-event="eclipse"] .ce-eclipse-corona {
+  background: radial-gradient(circle, transparent 33%, hsl(var(--campaign-secondary) / .55) 42%, hsl(var(--campaign-primary) / .22) 55%, transparent 68%);
+}
+.ifund-shell:has(.ifund-campaign-page) .cosmic-event[data-cosmic-event="eclipse"] .ce-eclipse-disc {
+  box-shadow: 0 0 36px hsl(var(--campaign-secondary) / .28);
+}
+/* At short landscape/tablet heights, keep the eclipse in the lower left
+   margin and quiet so it cannot compete with navigation or the rosette. */
+@media (max-height: 520px) {
+  .cosmic-event[data-cosmic-event="eclipse"] :is(.ce-eclipse-disc, .ce-eclipse-corona) { opacity: .45; animation: none; }
+}
+
+/* Distinct sidebar aurora, utility bar and sidebar button treatment. Use the
+   inherited platform text and focus tokens rather than recoloring labels. */
+.ifund-shell:has(.ifund-campaign-page) :is(.ifund-sidebar, .ifund-drawer) {
+  background-image: linear-gradient(162deg, hsl(var(--campaign-primary) / .19), transparent 38%, hsl(var(--campaign-secondary) / .12)), linear-gradient(180deg, var(--campaign-chrome-base), var(--campaign-chrome-base)) !important;
+  border-color: hsl(var(--campaign-primary) / .36);
+}
+.ifund-shell:has(.ifund-campaign-page) :is(.ifund-workspace-bar, .ifund-mobile-header, .ifund-mobile-nav) {
+  background-image: linear-gradient(105deg, hsl(var(--campaign-primary) / .12), hsl(var(--campaign-secondary) / .13)) !important;
+  border-color: hsl(var(--campaign-primary) / .30);
+}
+.ifund-shell:has(.ifund-campaign-page) .ifund-sidebar :is(.ifund-nav-link, .ifund-nav-section-toggle) {
+  border-color: hsl(var(--campaign-primary) / .50);
+  background-image: linear-gradient(120deg, hsl(var(--campaign-primary) / .08), hsl(var(--campaign-secondary) / .07));
+}
+.ifund-shell:has(.ifund-campaign-page) .ifund-sidebar :is(.ifund-nav-link[aria-current="page"], .ifund-nav-section-toggle[aria-expanded="true"]) {
+  box-shadow: inset 3px 0 hsl(var(--campaign-secondary) / .8);
+  border-color: hsl(var(--campaign-secondary) / .75);
+}
+
+/* A quiet dark header with orbit linework and strong white ink. This is
+   decorative design, not a picture of the campaign or a reusable photo. */
+.ifund-campaign-page .ifund-campaign-hero {
+  background-color: #080c1c;
+  background-image:
+    radial-gradient(ellipse at 95% 0%, hsl(var(--campaign-primary) / .42), transparent 65%),
+    radial-gradient(ellipse at 0% 100%, hsl(var(--campaign-secondary) / .20), transparent 66%),
+    linear-gradient(145deg, #070b18, #12182d);
+  border-color: hsl(var(--campaign-secondary) / .58);
+}
+.ifund-campaign-page .ifund-campaign-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: repeating-radial-gradient(ellipse at 96% 12%, transparent 0 43px, hsl(var(--campaign-secondary) / .20) 44px 45px, transparent 46px 84px);
+  mask-image: linear-gradient(105deg, transparent 15%, #000);
+}
+.ifund-campaign-hero > :is(div,p) { position: relative; }
+.ifund-campaign-hero h1 { overflow-wrap: anywhere; }
+.ifund-campaign-fuel {
+  color: #101526;
+  background: hsl(var(--campaign-secondary) / .96);
+  border: 1px solid hsl(var(--campaign-secondary));
+}
+.ifund-campaign-fuel:focus-visible { outline: 2px solid #f7f3ec; outline-offset: 3px; }
+
+/* At the desktop-sidebar breakpoint the workspace is only ~500px wide.
+   Let existing controls wrap instead of truncating their hit areas. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .ifund-shell:has(.ifund-campaign-page) .ifund-workspace-bar {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: .5rem;
+    gap: .5rem;
+  }
+  .ifund-shell:has(.ifund-campaign-page) .ifund-workspace-bar > div:last-child {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .ifund-campaign-page [id^="campaign-"] { scroll-margin-top: 10rem; }
+}
+
+
+/* Photo/video is a real media element, in its own frame with no scrim,
+   decorative tint, title, badge or pseudo-element composited over it. */
+.ifund-campaign-media { border-color: hsl(var(--campaign-primary) / .38); background: #080c17; }
+.ifund-campaign-media-frame {
+  display: grid;
+  place-items: center;
+  background: #080c17;
+  overflow: hidden;
+  min-width: 0;
+}
+.ifund-campaign-media-frame .ifund-campaign-media-element { object-fit: contain; max-height: 34rem; height: auto; width: 100%; }
+.ifund-mission-card .ifund-campaign-media-frame .ifund-campaign-media-element { height: 100%; min-height: 0; }
+.ifund-campaign-media-empty {
+  width: 100%;
+  min-height: 8rem;
+  background: radial-gradient(ellipse at 70% 30%, hsl(var(--campaign-primary) / .25), transparent 70%), #080c17;
+}
+.ifund-campaign-media-caption { padding: .5rem .8rem; font-size: .75rem; color: #d8e1f0; background: #11192b; }
+.ifund-mission-card .ifund-campaign-media-caption { padding: .35rem .8rem; }
+
+/* A softer reading-card wash, contrasted with a separate navigation-tab
+   edge pattern and a side-column radial accent. No photo duplication. */
+.ifund-campaign-page .ifund-campaign-surface {
+  background-color: var(--campaign-panel-base) !important;
+  background-image: linear-gradient(155deg, hsl(var(--campaign-primary) / .08), transparent 45%, hsl(var(--campaign-secondary) / .05));
+  border-color: hsl(var(--campaign-primary) / .34) !important;
+}
+.ifund-campaign-page .ifund-campaign-side > :is(div, a).ifund-campaign-surface,
+.ifund-campaign-page .ifund-campaign-side .ifund-campaign-surface {
+  background-image: radial-gradient(ellipse at 100% 0%, hsl(var(--campaign-secondary) / .16), transparent 72%);
+}
+.ifund-campaign-main { container-type: inline-size; min-width: 0; }
+.ifund-campaign-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (min-width: 42rem) { .ifund-campaign-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+html body .ifund-campaign-page .ifund-campaign-tabs .ifund-night-card {
+  background-color: #11192c;
+  background-image: linear-gradient(142deg, hsl(var(--campaign-primary) / .23), transparent 55%), radial-gradient(ellipse at 95% 100%, hsl(var(--campaign-secondary) / .15), transparent 60%);
+  border-color: hsl(var(--campaign-secondary) / .42);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+html body .ifund-campaign-theme.ifund-mission-card.ifund-night-card {
+  background-color: #11192c;
+  background-image: radial-gradient(ellipse at 8% 100%, hsl(var(--campaign-primary) / .23), transparent 64%), linear-gradient(145deg, #11192c, #151d31);
+  border-color: hsl(var(--campaign-secondary) / .44) !important;
+}
+/* Decorative corner trim belongs to the card, not its actual media. */
+.ifund-campaign-theme.ifund-mission-card::after { display: none; }
+
+@media print, (prefers-contrast: more) {
+  .ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-shell:has(.ifund-campaign-page) [data-page-scroll] { background-image: none !important; }
+  .ifund-campaign-page .ifund-campaign-hero::before { display: none; }
+}
+.ifund-campaign-media-frame .ifund-campaign-media-element { min-width: 0; max-width: 100%; }
+.ifund-mission-card .ifund-campaign-media-frame .ifund-campaign-media-element { max-height: 100%; }

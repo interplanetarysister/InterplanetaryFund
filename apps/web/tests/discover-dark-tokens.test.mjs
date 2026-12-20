@@ -41,7 +41,8 @@ test('CampaignCard and RecommendedCampaigns use theme tokens', () => {
     assert.doesNotMatch(card, new RegExp(banned.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), `CampaignCard must not use ${banned}`);
   }
   assert.match(card, /bg-card rounded-2xl border border-border/, 'card surface uses card/border tokens');
-  assert.match(card, /bg-muted overflow-hidden/, 'cover area uses the muted token');
+  assert.match(card, /<CampaignVisual campaign=\{campaign\} compact \/>/, 'cover area uses the independent media frame');
+  assert.match(read("../src/styles/campaign-theme.css"), /\.ifund-campaign-media-frame \{[^}]*background: #080c17/, "neutral cover frame");
   assert.match(card, /text-foreground leading-snug/, 'card title uses the foreground token');
   assert.doesNotMatch(recommended, /text-stone-/, 'RecommendedCampaigns must not use stone text');
   assert.match(recommended, /text-foreground mb-1/, 'trending heading uses the foreground token');

@@ -17,15 +17,15 @@ const LOADERS = {
 const cache = new Map();
 
 export function useNatureImage(key) {
-  const [src, setSrc] = useState(() => cache.get(key) || "");
+  const [image, setImage] = useState(() => ({ key, src: cache.get(key) || "" }));
   useEffect(() => {
-    if (!LOADERS[key]) { setSrc(""); return undefined; }
-    if (cache.has(key)) { setSrc(cache.get(key)); return undefined; }
+    if (!LOADERS[key]) { setImage({ key, src: "" }); return undefined; }
+    if (cache.has(key)) { setImage({ key, src: cache.get(key) }); return undefined; }
     let alive = true;
     LOADERS[key]()
-      .then((mod) => { cache.set(key, mod.default); if (alive) setSrc(mod.default); })
-      .catch(() => { if (alive) setSrc(""); });
+      .then((mod) => { cache.set(key, mod.default); if (alive) setImage({ key, src: mod.default }); })
+      .catch(() => { if (alive) setImage({ key, src: "" }); });
     return () => { alive = false; };
   }, [key]);
-  return src;
+  return image.key === key ? image.src : (cache.get(key) || "");
 }

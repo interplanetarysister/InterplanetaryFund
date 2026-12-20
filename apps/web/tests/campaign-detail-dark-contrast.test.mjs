@@ -120,17 +120,17 @@ test("the reported Animals case resolves to a light style that now has a dark ov
 });
 
 test("the published detail hero applies the dark surface and dark-mode ink", () => {
-  // Phase 2: the hero is a nature-photo backdrop under a dark overlay
-  // (.ifund-campaign-hero::before, rgb(4 7 17 / .78) → .62) with white
-  // ink in both themes — no cream-on-cream surface remains.
+  // The current header has an opaque dark base and subdued CSS-only
+  // geometric artwork, independent from uploaded or category photos.
   const detail = source("../src/pages/CampaignDetail.jsx");
   assert.match(detail, /ifund-sector ifund-campaign-hero/);
-  assert.match(detail, /ifund-campaign-hero-bg/);
-  assert.match(detail, /alt="" aria-hidden="true"/);
+  assert.doesNotMatch(detail, /ifund-campaign-hero-bg/);
   assert.match(detail, /text-white drop-shadow/);
   assert.match(detail, /text-slate-100/);
-  const css = source("../src/styles/ifund-next-cosmic.css");
-  assert.match(css, /\.ifund-campaign-hero::before[\s\S]*?rgb\(4 7 17 \/ \.78\)/);
+  const css = source("../src/styles/campaign-theme.css");
+  assert.match(css, /\.ifund-campaign-page \.ifund-campaign-hero \{[^}]*background-color: #080c1c/);
+  assert.ok(contrast("#ffffff", "#12182d") >= 4.5);
+  assert.ok(contrast("#f1f5f9", "#12182d") >= 4.5);
 });
 
 test("the template preview applies the same dark surface to its hero", () => {

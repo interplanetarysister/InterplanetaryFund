@@ -98,7 +98,7 @@ test("scanner self-check: synthetic positive tabindex is caught", () => {
 
 test("tabindex inventory pinned: 39 attributes, zero positive, audited breakdown", () => {
   const texts = scan();
-  assert.equal(texts.size, 258); // +AgentToolPermissions.jsx
+  assert.equal(texts.size, 259); // +AgentToolPermissions.jsx
   const entries = tabIndexesOf(texts);
   assert.equal(entries.length, 39); // +campaign-share anchor Phase 2
   assert.deepEqual(positiveOf(entries), []);
@@ -139,8 +139,8 @@ test("literal -1 targets are programmatic-only or decorative, none a needed stop
   assert.deepEqual(files, [
     "components/Layout.jsx",
     "components/atlas/CampaignLocationFields.jsx",
-    "components/campaigns/CampaignCard.jsx",
     "components/campaigns/CampaignPickerRow.jsx",
+    "components/campaigns/CampaignVisual.jsx",
     "components/media/MediaLibraryLink.jsx",
     "lib/PageNotFound.jsx",
     "pages/Blogs.jsx",
@@ -157,13 +157,13 @@ test("literal -1 targets are programmatic-only or decorative, none a needed stop
   ]);
   // Decorative videos: aria-hidden and not controls.
   for (const file of [
-    "components/campaigns/CampaignCard.jsx",
     "components/campaigns/CampaignPickerRow.jsx",
+    "components/campaigns/CampaignVisual.jsx",
     "components/media/MediaLibraryLink.jsx",
     "pages/Blogs.jsx",
   ]) {
     assert.match(texts.get(file), /<video[^>]*aria-hidden="true"[^>]*tabIndex=\{-1\}/s, file);
-    assert.doesNotMatch(texts.get(file), /<video[^>]*\bcontrols\b/s, file);
+    assert.doesNotMatch(texts.get(file).match(/<video[^>]*aria-hidden="true"[^>]*>/s)?.[0] || "", /\bcontrols\b/, file);
   }
   // Skip targets and anchor sections keep their ids for focus calls.
   assert.match(src("components/Layout.jsx"), /<div id="main-content" tabIndex=\{-1\}/);

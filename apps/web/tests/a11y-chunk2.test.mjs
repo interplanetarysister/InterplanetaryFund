@@ -16,11 +16,12 @@ test("Inbox recipient input opts out of autoComplete", () => {
 
 test("CampaignDetail videos are labeled and loading/not-found announce", () => {
   const code = src("pages/CampaignDetail.jsx");
-  assert.match(code, /<video[^>]*playsInline[^>]*aria-label=\{`Video for \$\{displayed\.title\}`\}/);
+  const visual = src("components/campaigns/CampaignVisual.jsx");
+  assert.match(visual, /playsInline[^>]*aria-label=\{`Video for \$\{campaign\.title\}`\}/);
   assert.match(code, /<video key=\{i\}[^>]*aria-label=\{`\$\{displayed\.title\} video \$\{i \+ 1\}`\}/);
   assert.match(code, /role="status"[^>]*>Campaign not found\./);
   assert.match(code, /role="status"[^>]*><Loader2[^>]*\/><span className="sr-only">Loading campaign…<\/span>/);
-  assert.match(code, /<Image src=\{campaign\.cover_image_url[^>]*loading="eager" fetchpriority="high"/);
+  assert.match(visual, /loading=\{compact \? "lazy" : "eager"\} fetchpriority=\{compact \? undefined : "high"\}/);
 });
 
 test("MediaStudio selected-video preview is labeled", () => {
