@@ -990,7 +990,10 @@ test("status reports the concierge queue depth while the concierge is active", a
   const body = await status.json();
   assert.equal(body.videoGeneration, "enabled");
   assert.equal(body.provider, "executive-concierge");
-  assert.deepEqual(body.concierge_queue, { pending: 3, limit: 20 });
+  assert.equal(body.concierge_queue.pending, 3);
+  assert.equal(body.concierge_queue.limit, 20);
+  assert.equal(body.concierge_queue.claimed, 0);
+  assert.equal(typeof body.concierge_queue.oldest_pending_age_seconds, "number");
 });
 
 test("status reports no concierge queue while video is not configured", async () => {

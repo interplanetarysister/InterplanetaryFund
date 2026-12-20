@@ -87,16 +87,20 @@ test("video studio component carries the concierge queue honestly", () => {
   assert.match(component, /listOwnerCampaigns/);
   assert.match(component, /campaign_id: campaignId/);
   assert.match(component, /Campaign this video is for/);
-  // Queued is a first-class state: the executive concierge — an
-  // outside agent — prepares the video by hand, never an instant fake
-  // completion. The Studio names the concierge and the member's place
-  // in the queue, read from the status endpoint's concierge_queue.
+  // Queued is a first-class state: the automated concierge checks the
+  // queue about every 15 minutes and prepares the video — never an
+  // instant fake completion, and never "by hand" copy. The Studio
+  // names the member's place in the queue (job queue_position, with
+  // the status endpoint's concierge_queue as fallback).
   assert.match(component, /awaiting_concierge/);
-  assert.match(component, /executive concierge/i);
-  assert.match(component, /Your video is queued with the executive concierge/);
-  assert.match(component, /prepares it by hand/);
+  assert.match(component, /automated concierge/i);
+  assert.match(component, /Your video is queued with the automated concierge/);
+  assert.match(component, /checks the queue about every 15 minutes/);
+  assert.match(component, /Prepared for you \(automated concierge\)/);
+  assert.match(component, /queue_position/);
   assert.match(component, /ahead of yours in the queue/);
   assert.match(component, /concierge_queue/);
+  assert.doesNotMatch(component, /by hand|outside agent/);
   assert.doesNotMatch(component, /site AI is preparing/);
 });
 
@@ -124,6 +128,12 @@ test("videos Pages Function forwards the concierge pickup routes to the handler"
     env,
   });
   assert.equal(complete.status, 503);
+
+  const claim = await onRequest({
+    request: new Request("https://interplanetaryfund.com/api/ai/videos/concierge/jobs/33333333-3333-4333-8333-333333333333/claim", { method: "POST" }),
+    env,
+  });
+  assert.equal(claim.status, 503);
 
   const foreign = await onRequest({
     request: new Request("https://interplanetaryfund.com/api/ai/videos/concierge/anything-else"),

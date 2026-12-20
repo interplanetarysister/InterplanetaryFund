@@ -48,7 +48,7 @@ test("studio descriptions are a couple of words, disclosures kept short or colla
   assert.match(image, /<summary[^>]*>How wording works<\/summary>/);
   assert.match(image, /Illustrative only — never pass AI scenes off as real/);
   const video = read("src/pages/AIVideoStudio.jsx");
-  assert.match(video, /Short campaign video, prepared for you\. Queued — lands in your private library\./);
+  assert.match(video, /Short campaign video, prepared for you by the automated concierge\. Queued — lands in your private library\./);
   assert.doesNotMatch(video, /executive concierge — an outside agent, not an instant on-site model —\s*\n?\s*prepares it by hand/);
   assert.match(video, /Illustrative scenes only — never pass AI people off as real/);
 });
