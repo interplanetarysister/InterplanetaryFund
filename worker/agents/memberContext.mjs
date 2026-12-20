@@ -12,7 +12,6 @@
 //    platform-wide queue contents — only this member's slice plus
 //    aggregate-free states. A failed source is marked unavailable; the
 //    agent must say so rather than invent or ask the member for it.
-import { listOwnerVideoJobs } from "../videoGeneration.js";
 const clean = (v, n = 120) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : null;
 
 export function ownerOnly(rows, ownerId) {
@@ -43,7 +42,8 @@ export async function loadMemberPlatformContext(api, env = {}, fetcher = fetch) 
         category: clean(r.category, 48), goal_amount: r.goal_amount ?? null })) })),
     (async () => {
       try {
-        const jobs = await listOwnerVideoJobs(env, fetcher, ownerId, 10);
+        const raw = await api.rpc("ifund_my_video_jobs", {});
+        const jobs = ownerOnly(Array.isArray(raw) ? raw : [], ownerId).rows;
         const active = jobs.filter((r) =>
           ["awaiting_concierge", "awaiting_self_hosted", "running", "provider_pending", "submitted", "provider_completed"].includes(r.state));
         return { state: "ready", dropped_other_owner_rows: 0,

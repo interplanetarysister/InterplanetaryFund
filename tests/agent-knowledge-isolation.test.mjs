@@ -31,7 +31,10 @@ test("reasoning-first rule in specialist and front-desk prompts", () => {
 
 test("member context is owner-scoped and drops other-owner rows", async () => {
   const calls = [];
-  const api = { user: { id: OWNER }, rest: async (method, path) => {
+  const api = { user: { id: OWNER }, rpc: async () => [
+      { request_id: "j1", owner_id: OWNER, provider: "executive-concierge", state: "awaiting_concierge", prompt: "rocket", attempts: 0, queue_position: 1, queue_pending: 1 },
+      { request_id: "j2", owner_id: OTHER, provider: "executive-concierge", state: "awaiting_concierge", prompt: "secret", attempts: 0 }],
+    rest: async (method, path) => {
     calls.push(path);
     if (path.includes("ifund_campaigns")) return [
       { id: "c1", owner_id: OWNER, title: "Mine", status: "draft" },
@@ -40,13 +43,7 @@ test("member context is owner-scoped and drops other-owner rows", async () => {
     return [{ id: "m1", owner_id: OWNER, content_kind: "video", file_name: "a.mp4", provenance: "concierge" },
             { id: "m2", owner_id: OTHER, content_kind: "video", file_name: "b.mp4", provenance: "uploaded" }];
   } };
-  const env = { SUPABASE_URL: "https://ssibsfmtodgximseeqsv.supabase.co", SUPABASE_SECRET_KEY: "sb_secret_test" };
-  const fetcher = async (url) => { const rows = url.includes("state=eq.awaiting_concierge")
-    ? [{ request_id: "j1", created_at: "2026-12-20T00:00:00Z", claimed_at: null }]
-    : [{ request_id: "j1", owner_id: OWNER, provider: "executive-concierge", state: "awaiting_concierge", prompt: "rocket", attempts: 0 },
-       { request_id: "j2", owner_id: OTHER, provider: "executive-concierge", state: "awaiting_concierge", prompt: "secret", attempts: 0 }];
-    return { ok: true, text: async () => JSON.stringify(rows), json: async () => rows }; };
-  const ctx = await loadMemberPlatformContext(api, env, fetcher);
+  const ctx = await loadMemberPlatformContext(api);
   assert.equal(ctx.scope, "this_member_only");
   assert.deepEqual(ctx.campaigns.items.map((i) => i.title), ["Mine"]);
   assert.equal(ctx.campaigns.dropped_other_owner_rows, 1);
@@ -59,8 +56,8 @@ test("member context is owner-scoped and drops other-owner rows", async () => {
 });
 
 test("unavailable source is honest, never invented", async () => {
-  const api = { user: { id: OWNER }, rest: async () => { throw Error("down"); } };
-  const ctx = await loadMemberPlatformContext(api, {}, async () => { throw Error("down"); });
+  const api = { user: { id: OWNER }, rpc: async () => { throw Error("down"); }, rest: async () => { throw Error("down"); } };
+  const ctx = await loadMemberPlatformContext(api);
   assert.equal(ctx.campaigns.state, "unavailable");
   assert.equal(ctx.video_jobs.state, "unavailable");
   assert.deepEqual(ownerOnly(null, OWNER), { rows: [], dropped: 0 });
