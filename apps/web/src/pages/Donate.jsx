@@ -63,7 +63,7 @@ export default function Donate() {
       <h1 className="flex items-center gap-3 font-display text-3xl font-bold">
         <HandHeart aria-hidden="true" className="h-7 w-7 text-primary" />Fueling Bay<span className="text-base font-semibold text-muted-foreground">Donate / Checkout</span>
       </h1>
-      <p className="text-sm text-muted-foreground">Secure checkout by PayPal. Donations are live; withdrawals for campaign owners will be enabled shortly. You do not need an IFund account, and you can donate as a guest.</p>
+      <p className="text-sm text-muted-foreground">Secure checkout by PayPal. Donations are live. Campaign owners withdraw eligible funds from $10 after identity verification; every gift is recorded in the signed ledger and receipted. You do not need an IFund account, and you can donate as a guest.</p>
     </header>
 
     <div role="tablist" aria-label="Fueling Bay sections" className="ifund-tabbar" onKeyDown={(e) => handleTablistKeyDown(e, setTab)}>
@@ -79,7 +79,7 @@ export default function Donate() {
     </div>
 
     {tab === "donate" && <section role="tabpanel" id="donate-panel-donate"
-      aria-labelledby="donate-tab-donate" className="space-y-5">
+      aria-labelledby="donate-tab-donate" className="ifund-plain-well space-y-5 p-5">
       {paid === "campaign" && <p role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900">
         <CircleCheck className="mr-2 inline h-5 w-5" />Donation verified with PayPal and recorded. Thank you!
         {" "}<Link to="/giving" className="inline-flex min-h-11 items-center font-semibold underline">View My Giving</Link>

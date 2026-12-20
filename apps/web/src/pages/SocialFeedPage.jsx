@@ -23,6 +23,7 @@ import PlanetLeaderboard from "@/components/planets/PlanetLeaderboard";
 import { getActiveFeatured, getPlanetCounts, planetTargetForEntry } from "@/lib/planetApi";
 import { rankFeed, chronologicalFeed } from "@/lib/planets.mjs";
 import { myFriends } from "@/lib/socialCommunity";
+import HubbleArt from "@/components/cosmic/HubbleArt";
 
 // Sprint 8 (2026-11-25): IFund Social tabs (40-page list). Posts, Shorts,
 // Stories and News live on this one page; /blogs and /news redirect here
@@ -347,6 +348,7 @@ export default function SocialFeedPage({ community = false }) {
     <header>
       <h1 className="font-display text-3xl font-bold">{community ? "IFund Community" : "IFund Social Feed"}</h1>
       <p className="mt-2 text-muted-foreground">Share updates and discover community conversations.</p>
+      <div className="mt-4 max-w-sm"><HubbleArt surface="socialAccent" decorative /></div>
     </header>
     {!community && socialTabList}
     <nav aria-label="Community pages" className="flex flex-wrap gap-2 border-b border-border pb-3">

@@ -13,6 +13,7 @@ import { enterGuestMode, payoutIdentity } from "@/lib/guestAccess";
 import { rememberSignupAIChoices, finalizeSignupAIChoices } from "@/lib/signupAIPreferences";
 import { isFirstRunOnboarding, onboardingDestination } from "@/lib/onboardingProgress";
 import CosmicEventBackground from "@/components/cosmic/CosmicEventBackground";
+import HubbleArt from "@/components/cosmic/HubbleArt";
 
 export default function AuthPage({ mode = "login", embedded = false }) {
   const Wrapper = embedded ? "section" : "main";
@@ -314,7 +315,8 @@ export default function AuthPage({ mode = "login", embedded = false }) {
         <Link to="/" className="inline-flex min-h-11 items-center">
           <BrandLogo size="sm" nameClassName="text-slate-100" />
         </Link>
-        <section className="ifund-auth-card mt-7 rounded-3xl p-7 sm:p-10">
+        <div className="mt-7"><HubbleArt surface="authSide" decorative creditClassName="ifund-hubble-credit-on-art" /></div>
+        <section className="ifund-auth-card mt-5 rounded-3xl p-7 sm:p-10">
           <h1 className="text-3xl font-semibold">{heading}</h1>
           <p className="mt-3 text-sm text-slate-300">
             {isRegister ? "Step 2 of 2 · Email signup is required to create content. Two-factor authentication is only needed at your first withdrawal." : "Sign in securely to Interplanetary Fund."}

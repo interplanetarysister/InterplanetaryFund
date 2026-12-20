@@ -77,7 +77,8 @@ test("AI allowances distinguish creations from questions and trial limits", () =
 test("unbuilt or gated features are never promised as available", () => {
   const all = helpArticles.map((a) => a.answer).join("\n");
   assert.match(bySlug("messaging-mail-and-notifications").answer, /not private messaging between members/);
-  assert.match(bySlug("messaging-mail-and-notifications").answer, /composing and replying from Mail are not available yet/);
+  assert.match(bySlug("messaging-mail-and-notifications").answer, /Outbound sending stays off until the email provider is verified/);
+  assert.match(bySlug("messaging-mail-and-notifications").answer, /queued mail is shown honestly as not sent/);
   assert.match(bySlug("social-feed").answer, /no block or mute tool/);
   assert.match(bySlug("community-groups").answer, /Group-only posting is not connected yet/);
   assert.match(bySlug("planets").answer, /Betting planets is not available/);

@@ -10,6 +10,8 @@ import { ArrowRight } from "lucide-react";
 import CampaignCard from "@/components/campaigns/CampaignCard";
 import SectorFilter from "@/components/campaigns/SectorFilter";
 import { SECTORS, filterBySector } from "@/lib/sectorThemes.mjs";
+import HubbleArt from "@/components/cosmic/HubbleArt";
+import { cardArtSurface } from "@/lib/hubbleArt.mjs";
 
 export default function HomeCampaignCards({ campaigns = [] }) {
   const [sector, setSector] = useState("all");
@@ -42,6 +44,20 @@ export default function HomeCampaignCards({ campaigns = [] }) {
         ))}
       </div>
       )}
+      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+        {[
+          { title: "Verified totals only", body: "Raised amounts and supporter counts come from provider-verified donations recorded in the signed ledger. Example figures are never shown as real." },
+          { title: "Planets are never cash", body: "Planets are $1 lifetime points and status. They thank creators and fund IFund maintenance — separate from donating to a campaign." },
+        ].map((card, index) => (
+          <article key={card.title} className="ifund-card-art-strip overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+            <HubbleArt surface={cardArtSurface(index)} decorative />
+            <div className="p-4">
+              <h3 className="font-display text-base font-semibold text-foreground">{card.title}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{card.body}</p>
+            </div>
+          </article>
+        ))}
+      </div>
     </section>
   );
 }

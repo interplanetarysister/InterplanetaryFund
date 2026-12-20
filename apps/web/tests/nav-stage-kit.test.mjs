@@ -88,30 +88,36 @@ test("plain-language labels; jargon labels retired from nav", () => {
   for (const item of subs) assert.ok(item.sub && item.sub.length > 2, `${item.label} needs plain sublabel`);
 });
 
-test("bottom dock is Home, Sectors, Launch, NEXUS, Control", () => {
+test("bottom dock is Home, Campaigns, Launch, Social, NEXUS", () => {
+  // 2026-12-19 assignment: dashboard/campaigns/social/Nexus with Launch
+  // preserved center. Discover/Sectors and Profile/Control remain in
+  // the sidebar/drawer (asserted in the grouped-nav checks above).
   assert.deepEqual(BOTTOM_TABS.map((t) => t.label),
-    ["Home", "Sectors", "Launch", "NEXUS", "Control"]);
+    ["Home", "Campaigns", "Launch", "Social", "NEXUS"]);
   assert.deepEqual(BOTTOM_TABS.map((t) => t.to),
-    ["/dashboard", "/discover", "/create", "/agents", "/profile"]);
-  assert.deepEqual([...AUTH_TABS], ["/dashboard", "/discover", "/create", "/agents", "/profile"]);
-  assert.deepEqual([...PUBLIC_TABS], ["/", "/discover", "/create", "/agents", "/login"]);
+    ["/dashboard", "/campaigns", "/create", "/social", "/agents"]);
+  assert.deepEqual([...AUTH_TABS], ["/dashboard", "/campaigns", "/create", "/social", "/agents"]);
+  assert.deepEqual([...PUBLIC_TABS], ["/", "/discover", "/create", "/social", "/agents"]);
   assert.match(bottomNav, /BOTTOM_TABS/);
   // Signed-out variant: public labels only, AI Team to the public /agents
   // page, honest Log in tab; no member labels, no register forcing.
   assert.deepEqual(PUBLIC_BOTTOM_TABS.map((t) => t.label),
-    ["Home", "Sectors", "Launch", "NEXUS", "Control"]);
+    ["Home", "Campaigns", "Launch", "Social", "NEXUS"]);
   assert.deepEqual(PUBLIC_BOTTOM_TABS.map((t) => t.to),
-    ["/", "/discover", "/create", "/agents", "/login"]);
+    ["/", "/discover", "/create", "/social", "/agents"]);
   assert.match(bottomNav, /user \? IFUND_BOTTOM_TABS : IFUND_PUBLIC_BOTTOM_TABS/);
   assert.doesNotMatch(bottomNav, /register\?returnTo=/);
   assert.equal(owningNavigationTab("/agents", false), "/agents");
   assert.equal(owningNavigationTab("/help/getting-started", false), "/");
-  assert.equal(owningNavigationTab("/login", false), "/login");
-  assert.equal(owningNavigationTab("/events/123", false), "/discover");
-  assert.equal(owningNavigationTab("/campaigns/9/analysis", true), "/dashboard");
+  assert.equal(owningNavigationTab("/login", false), null);
+  assert.equal(owningNavigationTab("/events/123", false), "/social");
+  assert.equal(owningNavigationTab("/campaigns", true), "/campaigns");
+  assert.equal(owningNavigationTab("/discover", true), "/campaigns");
+  assert.equal(owningNavigationTab("/social", true), "/social");
+  assert.equal(owningNavigationTab("/campaigns/9/analysis", true), "/campaigns");
   assert.equal(owningNavigationTab("/messaging", true), "/agents");
   assert.equal(owningNavigationTab("/create", true), "/create");
-  assert.equal(owningNavigationTab("/profile", true), "/profile");
+  assert.equal(owningNavigationTab("/profile", true), "/dashboard");
 });
 
 test("active state: exactly one item, tab/hash destinations included", () => {

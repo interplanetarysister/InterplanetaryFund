@@ -19,6 +19,7 @@ import { agentToolHref } from "@/lib/agentFeatureRoutes.mjs";
 import { observeDashboardSession } from "@/lib/dashboardSession";
 import { TERMS_VERSION } from "@/lib/legalPolicy";
 import { hasGuestNotice } from "@/lib/guestAccess";
+import HubbleArt from "@/components/cosmic/HubbleArt";
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -92,6 +93,13 @@ export default function Dashboard() {
       </div>
       <Sparkles size={170} strokeWidth={0.65} className="pointer-events-none absolute -right-4 -top-12 text-cyan-300/20 sm:right-10" aria-hidden="true"/>
     </header>
+    <section className="ifund-art-banner" aria-label="Mission Control horizon">
+      <HubbleArt surface="dashboardHorizon" decorative />
+      <div className="ifund-art-banner-well">
+        <p className="text-sm font-semibold">Mission Control</p>
+        <p className="mt-1 text-sm text-muted-foreground">Your campaigns, people and AI specialists — one horizon. Nothing publishes, posts or pays without your approval.</p>
+      </div>
+    </section>
     <details className="ifund-stage-card ifund-night-card ifund-dashboard-card ifund-dashboard-module space-y-3 rounded-2xl border border-border bg-card p-4">
       <summary className="flex min-h-11 cursor-pointer items-center"><h2 className="text-xl font-semibold">1. Start here</h2></summary>
       <p className="text-sm text-muted-foreground">Private Mission from an idea. Fundraiser optional; nothing publishes without your review.</p>

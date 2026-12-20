@@ -15,6 +15,23 @@ export const CAMPAIGN_WORKSPACE_TABS = Object.freeze([
   { id: "missions", label: "Missions" },
 ]);
 
+// Muse-style grouping layer (2026-12-19): content / promotion /
+// settings / connections / preview organize the existing tabs without
+// removing or renaming any of them. Every tab belongs to exactly one
+// group; preview is the real public page (active campaigns) and
+// connections links to the real Connections hub.
+export const WORKSPACE_GROUPS = Object.freeze([
+  { id: "content", label: "Content", sub: "Story, media & updates", tabs: ["story", "media", "updates"] },
+  { id: "promotion", label: "Promotion", sub: "Growth & tasks", tabs: ["growth", "tasks"] },
+  { id: "settings", label: "Settings", sub: "Goals, finance, spending & map", tabs: ["goals", "finance", "spending", "map"] },
+  { id: "connections", label: "Connections", sub: "Missions & connected accounts", tabs: ["missions"] },
+  { id: "preview", label: "Preview", sub: "Public campaign page", tabs: [] },
+]);
+
+export function groupForWorkspaceTab(tabId) {
+  return WORKSPACE_GROUPS.find((g) => g.tabs.includes(tabId)) || WORKSPACE_GROUPS[0];
+}
+
 // Deep-link field ids (preserved from the single-page editor) -> tab.
 export const WORKSPACE_FIELD_TABS = Object.freeze({
   "campaign-title": "story",

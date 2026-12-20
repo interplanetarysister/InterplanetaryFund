@@ -128,6 +128,14 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
        ...(typeof a.status==="string"?{status:a.status.slice(0,40)}:{}),
        ...(typeof a.title==="string"?{title:a.title.slice(0,160)}:{}),
        ...(typeof a.specialist==="string"&&/^[a-z]{3,20}$/.test(a.specialist)?{specialist:a.specialist}:{}),
+       // Approval/receipt fields (2026-12-19): external posts queue for
+       // per-post member approval and document drafts save privately;
+       // dropping these made both receipt cards unreachable. Bounded:
+       // saved-work path pattern only, short status strings, boolean.
+       ...(typeof a.receipt_path==="string"&&/^\/agents\?saved=[A-Za-z0-9-]+#saved-work$/.test(a.receipt_path)?{receipt_path:a.receipt_path}:{}),
+       ...(typeof a.platform==="string"&&/^[a-z_]{2,30}$/.test(a.platform)?{platform:a.platform}:{}),
+       ...(typeof a.review_status==="string"?{review_status:a.review_status.slice(0,60)}:{}),
+       ...(a.published===true?{published:true}:{}),
        ...(a.duplicate===true?{duplicate:true}:{}),
        ...(Array.isArray(a.title_options)?{title_options:a.title_options.filter(t=>typeof t==="string").slice(0,5).map(t=>t.slice(0,120))}:{}),
        ...(Array.isArray(a.summary_options)?{summary_options:a.summary_options.filter(t=>typeof t==="string").slice(0,2).map(t=>t.slice(0,600))}:{}),

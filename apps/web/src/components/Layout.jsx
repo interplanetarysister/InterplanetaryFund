@@ -16,6 +16,8 @@ import { eventForPath } from "@/lib/cosmicEvents";
 import QuickActions from "@/components/QuickActions";
 import ScrollableNav from "@/components/ScrollableNav";
 import MobileBottomNav from "@/components/MobileBottomNav";
+import HubbleArt from "@/components/cosmic/HubbleArt";
+import { hapticsEnabled, setHapticsEnabled, hapticSurface } from "@/lib/haptics";
 import { navigationBackFallback, canReturnWithinApp } from "@/lib/navigation";
 import { helpPathForLocation } from "@/lib/helpCenter";
 import { pageTitle } from "@/lib/pageMeta.mjs";
@@ -61,6 +63,8 @@ export default function Layout() {
   // section containing the current page always renders open so the active
   // item is never hidden. Rail (icon-only) mode shows every item.
   const [openSections, setOpenSections] = useState({});
+  const [hapticsOn, setHapticsOn] = useState(() => hapticsEnabled());
+  const toggleHaptics = () => { const next = !hapticsOn; setHapticsEnabled(next); setHapticsOn(next); if (next) hapticSurface(); };
   const toggleSection = (key) => setOpenSections((v) => ({ ...v, [key]: !v[key] }));
   // Session-aware navigation. The status is a client hint only; every
   // protected read and write is still enforced by Supabase row level security.
@@ -227,6 +231,7 @@ export default function Layout() {
         <p className="ifund-nav-label mt-1 text-sm"><span className="ifund-tabular font-bold">{orbit?.wallet ? orbit.wallet.balance : "—"}</span> planets <span className="opacity-80">(points only, never cash)</span></p>
         <p className="ifund-nav-label mt-0.5 text-xs opacity-90">{planLabel || "Checking your plan…"}</p>
         <Link to="/plans" className="ifund-nav-label mt-1 inline-flex min-h-11 items-center text-xs font-semibold underline underline-offset-4">Warp Plans — plans &amp; pricing</Link>
+        <button type="button" onClick={toggleHaptics} aria-pressed={hapticsOn} className="ifund-nav-label mt-1 flex min-h-11 items-center text-xs font-semibold underline underline-offset-4">Haptic feedback: {hapticsOn ? "on" : "off"}</button>
       </>) : (<>
         <p className="ifund-nav-label text-xs font-bold uppercase tracking-[.14em]">Your Orbit</p>
         <p className="ifund-nav-label mt-1 text-sm">Sign in to see your planets and plan.</p>
@@ -250,6 +255,7 @@ export default function Layout() {
           <button type="button" onClick={toggleRail} aria-expanded={!rail} aria-controls="ifund-desktop-sidebar" aria-label={rail ? "Expand sidebar" : "Collapse sidebar to icons"} className="ifund-tap mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-current/15 px-3 text-sm font-semibold"><ChevronLeft className={`h-4 w-4 transition-transform duration-200 ${rail ? "rotate-180" : ""}`} aria-hidden="true" /><span className="ifund-nav-label">Collapse</span></button>
         </div>
         {renderNav("desktop", rail)}
+        <HubbleArt surface="sidebar" decorative className="ifund-sidebar-art shrink-0" />
         {yourOrbit}
       </aside>
 
@@ -293,6 +299,7 @@ export default function Layout() {
               <button type="button" ref={drawerCloseRef} onClick={() => setOpen(false)} className="ifund-sidebar-theme min-h-11 min-w-11 rounded-xl p-3" aria-label="Close navigation"><X className="w-5 h-5" aria-hidden="true" /></button>
             </div>
             {renderNav("drawer", false)}
+            <HubbleArt surface="sidebar" decorative className="ifund-sidebar-art shrink-0" />
             {yourOrbit}
           </div>
         </>

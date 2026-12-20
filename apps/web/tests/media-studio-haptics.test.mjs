@@ -40,9 +40,15 @@ test("haptics library exports all four helpers and no-ops without navigator.vibr
   });
   const lib = read("src/lib/haptics.js");
   assert.match(lib, /navigator\.vibrate/);
-  assert.match(lib, /export const hapticTap = \(\) => haptic\(8\)/);
-  assert.match(lib, /export const hapticSelect = \(\) => haptic\(12\)/);
-  assert.match(lib, /export const hapticSuccess = \(\) => haptic\(\[10, 24, 10\]\)/);
+  // Cosmic Humanism patterns: ghost 8, warm 14, milestone [20,60,20,60,40].
+  assert.match(lib, /ghost: 8/);
+  assert.match(lib, /warm: 14/);
+  assert.match(lib, /primary: 18/);
+  assert.match(lib, /surface: 10/);
+  assert.match(lib, /milestone: Object\.freeze\(\[20, 60, 20, 60, 40\]\)/);
+  assert.match(lib, /export const hapticTap = hapticGhost/);
+  assert.match(lib, /export const hapticSelect = hapticWarm/);
+  assert.match(lib, /export const hapticSuccess = hapticMilestone/);
   assert.match(lib, /export const hapticWarn = \(\) => haptic\(\[20, 40, 20\]\)/);
 });
 

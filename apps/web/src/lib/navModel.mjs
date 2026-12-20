@@ -85,25 +85,28 @@ export const PUBLIC_MORE_NAV = Object.freeze([
   { to: "/fundraising-tips", label: "Fundraising Guide", icon: "book" },
 ]);
 
-// Bottom bar (owner plan): Discover, Create, My Campaigns, AI Team, Profile.
+// Bottom bar (2026-12-19 assignment): dashboard, campaigns, social,
+// Nexus — with Launch preserved in the center. Sectors/Discover and
+// Control/Profile remain one tap away in the sidebar/drawer; no
+// destination or admin gate is removed.
 export const BOTTOM_TABS = Object.freeze([
   { to: "/dashboard", label: "Home", sub: "Mission Control dashboard", icon: "house" },
-  { to: "/discover", label: "Sectors", sub: "Star Map — discover campaigns", icon: "compass" },
+  { to: "/campaigns", label: "Campaigns", sub: "My campaigns", icon: "folder" },
   { to: "/create", label: "Launch", sub: "Launch Campaign — create a campaign", icon: "plus" },
+  { to: "/social", label: "Social", sub: "Community feed", icon: "users" },
   { to: "/agents", label: "NEXUS", sub: "NEXUS Crew — AI Team", icon: "bot" },
-  { to: "/profile", label: "Control", sub: "Ship Settings — my profile", icon: "user" },
 ]);
 
-// Signed-out bottom bar: public labels only. AI Team goes to the public
-// /agents page (never forced through register), Help is public, and the
-// account slot is an honest "Log in". No member labels (My Campaigns /
-// Profile) are shown to visitors.
+// Signed-out bottom bar: same five slots with public destinations only.
+// Campaigns opens public discovery; AI Team goes to the public /agents
+// page (never forced through register); Log in stays in the header and
+// drawer. No member labels are shown to visitors.
 export const PUBLIC_BOTTOM_TABS = Object.freeze([
   { to: "/", label: "Home", sub: "Start here", icon: "house" },
-  { to: "/discover", label: "Sectors", sub: "Star Map — discover campaigns", icon: "compass" },
+  { to: "/discover", label: "Campaigns", sub: "Star Map — discover campaigns", icon: "compass" },
   { to: "/create", label: "Launch", sub: "Launch Campaign — create a campaign", icon: "plus" },
+  { to: "/social", label: "Social", sub: "Community feed", icon: "users" },
   { to: "/agents", label: "NEXUS", sub: "NEXUS Crew — AI Team", icon: "bot" },
-  { to: "/login", label: "Control", sub: "Log in", icon: "user" },
 ]);
 
 export const ALL_NAV_ITEMS = Object.freeze([

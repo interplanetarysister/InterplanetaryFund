@@ -21,16 +21,18 @@ export default function GlobalAgentCompanion({ children }) {
   const isHome = pathname === "/";
   const signedIn = Boolean(user?.id && !user.is_anonymous);
   useEffect(() => {
-    const openAgent = event => { if (window.location.pathname !== "/") {
+    const openAgent = event => {
       // Single-agent chat: every open request lands in the NEXUS chat,
       // whatever specialist a legacy link named. Prefill is preserved.
       setActiveAgent("nexus");
       if(typeof event.detail?.prefill==="string" && event.detail.prefill.trim())setVoiceSuggestion({id:Date.now(),text:event.detail.prefill.slice(0,1600)});
-    }};
+    };
     window.addEventListener("ifund-open-agent", openAgent);
     return () => window.removeEventListener("ifund-open-agent", openAgent);
   }, []);
-  useEffect(() => { if (isHome) setActiveAgent(null); }, [isHome]);
+  // The panel stays mounted on home so the conversation, draft and
+  // voice choices persist across navigation; only the floating
+  // launcher is hidden there, where the What If prompt leads.
   return <div className={"ifund-global-companion-shell"+(pathname==="/dashboard"?" ifund-preserve-earth":"")}>
     <SkipLink />
     <ReferralTrialBootstrap />
@@ -59,6 +61,6 @@ export default function GlobalAgentCompanion({ children }) {
         <Compass size={15} aria-hidden="true" />
       </button>}
     </div>
-    {!isHome && <AgentSidePanel agent={activeAgent} voiceSuggestion={voiceSuggestion} onSelect={setActiveAgent} onClose={() => setActiveAgent(null)} />}
+    <AgentSidePanel agent={activeAgent} voiceSuggestion={voiceSuggestion} onSelect={setActiveAgent} onClose={() => setActiveAgent(null)} />}
   </div>;
 }

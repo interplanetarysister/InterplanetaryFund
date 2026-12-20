@@ -99,7 +99,8 @@ test("card haptics: CampaignCard taps the existing haptic helper", () => {
   assert.match(card, /<Link to=\{to\} onClick=\{\(\) => hapticTap\(\)\}/);
   // The helper itself is unchanged (8ms tap) and theme-independent.
   const haptics = read("src/lib/haptics.js");
-  assert.match(haptics, /export const hapticTap = \(\) => haptic\(8\);/);
+  assert.match(haptics, /export const hapticTap = hapticGhost;/);
+  assert.match(haptics, /ghost: 8/);
   // navigator.vibrate is Android-only in practice; the helper no-ops
   // elsewhere, so the tap never throws on desktop or iOS.
   assert.match(haptics, /navigator\.vibrate/);

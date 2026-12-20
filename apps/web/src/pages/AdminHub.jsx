@@ -109,7 +109,7 @@ export default function AdminHub() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl space-y-7 px-4 py-8 sm:px-6">
+    <main className="ifund-plain-well mx-auto my-6 max-w-6xl space-y-7 px-4 py-8 sm:px-6">
       <header className="space-y-3">
         <p className="text-sm font-semibold uppercase tracking-[.16em] text-emerald-600 dark:text-emerald-300">IFund administration</p>
         <h1 className="text-3xl font-bold tracking-tight">Administrative workspace</h1>
