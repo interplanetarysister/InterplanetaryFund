@@ -685,19 +685,24 @@ html:not(.dark) .ifund-night-card .ifund-card-title { color: #f7f3ec; }
 }
 
 /* Unified image+video editor (owner direction 2026-12-20, repaired after
-   signed-in phone check): the whole Media Studio is one fixed screen.
-   The page never scrolls — tab panels scroll internally, the unified
-   editor's Image/Video/Scenes/Audio/Post tabs switch in place on the same
-   project, and Save/Generate/Post are always together at the bottom.
-   Height = viewport minus mobile header (~4.25rem) minus the shell scroll
-   container's 9rem bottom padding (bottom nav + quick actions). */
-.ifund-studio-screen {
-  height: calc(100dvh - 13.25rem - env(safe-area-inset-bottom));
-  min-height: 26rem;
+   signed-in phone check; page scroll locked 2026-12-20 after desktop
+   check found the page scrolling past the editor to support/footer):
+   the whole Media Studio is one fixed screen at every width. Layout
+   marks the route .ifund-studio-route: the page container does not
+   scroll, renders no support card/footer below the editor, and the
+   editor fills the height the shell leaves it — no viewport math.
+   Tab panels scroll internally; Save/Generate/Post stay at the bottom.
+   Mobile keeps clearance for the fixed bottom nav only. */
+.ifund-shell [data-page-scroll].ifund-studio-route {
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
 }
 @media (min-width: 768px) {
-  /* Desktop: workspace bar + 7rem bottom padding inside the scroll area. */
-  .ifund-studio-screen { height: calc(100dvh - 11.5rem); }
+  .ifund-shell [data-page-scroll].ifund-studio-route { padding-bottom: 0; }
+}
+.ifund-studio-screen {
+  flex: 1 1 auto; min-height: 0;
 }
 .ifund-studio-screen .ifund-studio-hero { padding: .625rem 1rem; }
 @media (min-width: 640px) {
