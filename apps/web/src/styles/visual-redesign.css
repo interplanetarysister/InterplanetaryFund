@@ -225,3 +225,147 @@ html { scroll-padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
 @media (prefers-reduced-transparency: reduce) {
   .ifund-hero-text-scrim, .ifund-story-hero-well { backdrop-filter: none; background: rgb(4 7 17 / .92); }
 }
+
+/* --- Donate/Fueling sheet contrast repair 2026-12-20 ---
+   Root cause: the global .dark remaps in index.css turn named light
+   surfaces (bg-white, bg-cyan-50) dark and named slate text light,
+   but this sheet's arbitrary hex colors (text-[#003087],
+   text-blue-950, header gradient from-[#f2f7ff] to-white,
+   bg-[#f9fbff]) were not remapped. Dark theme therefore mixed a
+   white header with dark controls: selected $25 dark-blue on dark
+   navy, secure pill dark text on dark pill, close X pale on white.
+   Fix: one scoped plain-money-well token set for the whole sheet.
+   Every text/control pair below is AA >=4.5:1 in BOTH themes
+   (test-pinned in donate-sheet-contrast-20261220.test.mjs).
+   Amounts/fees/payment logic untouched. */
+.ifund-donate-sheet {
+  --donate-surface: #ffffff;
+  --donate-ink: #11264b;
+  --donate-muted: #475569;
+  --donate-accent: #003087;
+  --donate-well: #f6f9ff;
+  --donate-border: #c9d9f1;
+  --donate-input-bg: #ffffff;
+  --donate-chip-bg: #ffffff;
+  --donate-chip-ink: #334155;
+  --donate-chip-selected-bg: #ecfeff;
+  --donate-chip-selected-ink: #172554;
+  --donate-pill-bg: #ffffff;
+  --donate-pill-ink: #003087;
+  --donate-close-bg: #e8eef6;
+  --donate-close-ink: #11264b;
+  background: var(--donate-surface) !important;
+  color: var(--donate-ink);
+  font-variant-numeric: tabular-nums;
+}
+.dark .ifund-donate-sheet {
+  --donate-surface: #101a2e;
+  --donate-ink: #eef4ff;
+  --donate-muted: #c9d8ec;
+  --donate-accent: #a5f3fc;
+  --donate-well: #16233c;
+  --donate-border: #3d5173;
+  --donate-input-bg: #0b1226;
+  --donate-chip-bg: #16233c;
+  --donate-chip-ink: #e8eef6;
+  --donate-chip-selected-bg: #164e63;
+  --donate-chip-selected-ink: #ecfeff;
+  --donate-pill-bg: #16233c;
+  --donate-pill-ink: #a5f3fc;
+  --donate-close-bg: #1e3a5f;
+  --donate-close-ink: #eef4ff;
+}
+/* Header gradient is theme-tokenized, never white in dark theme. */
+.ifund-donate-sheet .ifund-donate-header {
+  background-image: linear-gradient(to bottom, #f2f7ff, #ffffff);
+}
+.dark .ifund-donate-sheet .ifund-donate-header {
+  background-image: linear-gradient(to bottom, #16233c, #101a2e);
+}
+/* Arbitrary hex text inside the sheet follows the tokens in dark. */
+.dark .ifund-donate-sheet [class~="text-[#003087]"] {
+  color: var(--donate-accent) !important;
+  -webkit-text-fill-color: var(--donate-accent) !important;
+}
+.dark .ifund-donate-sheet [class~="text-[#11264b]"],
+.dark .ifund-donate-sheet [class~="text-[#173764]"],
+.dark .ifund-donate-sheet [class~="text-[#183153]"] {
+  color: var(--donate-ink) !important;
+  -webkit-text-fill-color: var(--donate-ink) !important;
+}
+.dark .ifund-donate-sheet [class~="text-[#127549]"] {
+  color: #6ee7b7 !important;
+  -webkit-text-fill-color: #6ee7b7 !important;
+}
+/* Arbitrary pale wells + borders darken with the sheet. */
+.dark .ifund-donate-sheet [class~="bg-[#f9fbff]"],
+.dark .ifund-donate-sheet [class~="bg-[#f6f9ff]"] {
+  background-color: var(--donate-well) !important;
+}
+.dark .ifund-donate-sheet [class~="border-[#dce4f2]"],
+.dark .ifund-donate-sheet [class~="border-[#e5ebf5]"],
+.dark .ifund-donate-sheet [class~="border-[#c5d6ee]"],
+.dark .ifund-donate-sheet [class~="border-[#dbe6f5]"],
+.dark .ifund-donate-sheet [class~="border-[#c9d9f1]"],
+.dark .ifund-donate-sheet [class~="border-[#dce6f5]"] {
+  border-color: var(--donate-border) !important;
+}
+/* Amount chips: selected state is explicit in both themes. */
+.ifund-donate-sheet .ifund-donate-chip {
+  background: var(--donate-chip-bg) !important;
+  color: var(--donate-chip-ink) !important;
+  -webkit-text-fill-color: var(--donate-chip-ink) !important;
+}
+.ifund-donate-sheet .ifund-donate-chip-selected {
+  background: var(--donate-chip-selected-bg) !important;
+  color: var(--donate-chip-selected-ink) !important;
+  -webkit-text-fill-color: var(--donate-chip-selected-ink) !important;
+  border-color: #0891b2 !important;
+}
+.dark .ifund-donate-sheet .ifund-donate-chip-selected {
+  border-color: #67e8f9 !important;
+}
+/* Secure-checkout pill and close X: solid well, full opacity. */
+.ifund-donate-sheet .ifund-donate-secure-pill {
+  background: var(--donate-pill-bg) !important;
+  color: var(--donate-pill-ink) !important;
+  -webkit-text-fill-color: var(--donate-pill-ink) !important;
+  border-color: var(--donate-border) !important;
+}
+.ifund-donate-sheet > button {
+  background: var(--donate-close-bg) !important;
+  color: var(--donate-close-ink) !important;
+  opacity: 1;
+}
+.ifund-donate-sheet > button:hover { opacity: 1; filter: brightness(1.08); }
+.ifund-donate-sheet > button:focus-visible {
+  outline: 2px solid var(--donate-accent); outline-offset: 2px;
+}
+/* Text inputs (amount / cover) keep ink-on-input in both themes. */
+.ifund-donate-sheet input[type="text"] {
+  background: var(--donate-input-bg) !important;
+  color: var(--donate-ink) !important;
+  -webkit-text-fill-color: var(--donate-ink) !important;
+  border-color: var(--donate-border) !important;
+}
+.ifund-donate-sheet input[type="text"]::placeholder {
+  color: var(--donate-muted) !important;
+  -webkit-text-fill-color: var(--donate-muted) !important;
+  opacity: 1;
+}
+
+/* --- NEXUS panel intro clipping repair 2026-12-20 ---
+   The panel is a 100dvh flex column with overflow-y:auto; default
+   flex-shrink let header/intro/status/roster shrink below their
+   content height, so specialist chips clipped the intro line.
+   Only the messages region may shrink/scroll; every other block
+   keeps its natural height and the panel scrolls as a whole. */
+.ifund-agent-side-panel > * { flex-shrink: 0; }
+.ifund-agent-side-panel > .relative {
+  flex-shrink: 1; min-height: 0;
+}
+.ifund-agent-panel-intro { overflow: visible; }
+/* Complete-state link hover must not flash pale in dark theme. */
+.dark .ifund-donate-sheet [class~="hover:bg-emerald-100"]:hover {
+  background-color: var(--donate-well) !important;
+}
