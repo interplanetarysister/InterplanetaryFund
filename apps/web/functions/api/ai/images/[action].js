@@ -12,7 +12,7 @@ const SECURE_HEADERS = { "cache-control": "no-store", "x-content-type-options": 
 
 export async function onRequest({ request, env }) {
   const pathname = new URL(request.url).pathname;
-  if (pathname !== "/api/ai/images/generate" && pathname !== "/api/ai/images/improve")
+  if (!["/api/ai/images/generate", "/api/ai/images/improve", "/api/eclipse/image/generate", "/api/eclipse/image/status"].includes(pathname))
     return Response.json({ error: "Not found." }, { status: 404, headers: SECURE_HEADERS });
 
   try {
@@ -23,7 +23,7 @@ export async function onRequest({ request, env }) {
     // member JWTs. Improve stays member-only.
     let result;
     if (hasExecutiveToken(request)) {
-      if (pathname !== "/api/ai/images/generate")
+      if (pathname !== "/api/ai/images/generate" && pathname !== "/api/eclipse/image/generate")
         return Response.json(
           { error: "Executive credentials cannot access this endpoint." },
           { status: 403, headers: SECURE_HEADERS });
@@ -36,11 +36,13 @@ export async function onRequest({ request, env }) {
           env.SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY,
       }, fetch, verdict.principal);
     } else {
-      result = typeof env.IFUND_IMAGE_STUDIO?.fetch === "function"
-        ? await env.IFUND_IMAGE_STUDIO.fetch(request)
-        : pathname === "/api/ai/images/generate"
-          ? await routeImageStudio(request, env)
-          : await routeImageImprove(request, env);
+      result = pathname === "/api/eclipse/image/status"
+        ? await routeImageStudio(request, env)
+        : typeof env.IFUND_IMAGE_STUDIO?.fetch === "function"
+          ? await env.IFUND_IMAGE_STUDIO.fetch(request)
+          : pathname === "/api/ai/images/improve"
+            ? await routeImageImprove(request, env)
+            : await routeImageStudio(request, env);
     }
     const headers = new Headers(result.headers);
     headers.set("cache-control", "no-store");
