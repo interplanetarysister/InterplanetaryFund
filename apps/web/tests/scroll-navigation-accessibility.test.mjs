@@ -14,6 +14,6 @@ test("hash navigation respects reduced motion and avoids retaining stale scroll"
   assert.match(source,/decodeURIComponent/);
   assert.match(source,/prefers-reduced-motion: reduce/);
   assert.match(source,/target\.scrollIntoView/);
-  assert.match(source,/else scrollToStart\(\)/);
-  assert.match(source,/window\.clearTimeout\(timer\)/);
+  assert.match(source,/if \(!hash\) scrollToStart\(\)/);
+  assert.match(source,/window\.clearTimeout/);
 });
