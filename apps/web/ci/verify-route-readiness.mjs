@@ -36,6 +36,18 @@ for (const path of navigation) {
 // and negative-case evidence before the one consolidated preview build.
 const acceptanceRoutes = new Set([...declaredRoutes, ...mappedLegacyRoutes]);
 const allowedRoles = new Set(["public", "member", "admin", "super_admin"]);
+const roleRank = { public: 0, member: 1, admin: 2, super_admin: 3 };
+// Inspect actual Route opening tags, not manifest labels. All current guarded
+// routes carry explicit wrappers in their element. This is a static UX guard
+// cross-check, not proof of server-side authorization or of nested components.
+const requiredRouteRole = new Map();
+for (const match of app.matchAll(/<Route\s+path="([^"]+)"\s+element=\{([\s\S]*?)\}\s*\/>/g)) {
+  const [, path, element] = match;
+  const minRole = /<SuperAdminAccess\b/.test(element) ? "super_admin"
+    : /<AdminAccess\b/.test(element) ? "admin"
+    : /<MemberAccess\b/.test(element) ? "member" : "public";
+  requiredRouteRole.set(path, minRole);
+}
 const allowedStatuses = new Set(["not_implemented", "not_verified", "source_ready"]);
 try {
   const register = JSON.parse(read("ci/route-acceptance.json"));
@@ -52,6 +64,9 @@ try {
       unfinished.push("Stale acceptance route: " + entry.route);
     if (!allowedRoles.has(entry.role))
       unfinished.push("Invalid route role: " + entry.route);
+    const required = requiredRouteRole.get(entry.route);
+    if (required && allowedRoles.has(entry.role) && roleRank[entry.role] < roleRank[required])
+      unfinished.push("Route role weaker than source guard: " + entry.route + " (requires " + required + ")");
     if (!allowedStatuses.has(entry.source_status))
       unfinished.push("Invalid route source state: " + entry.route);
     if (entry.source_status !== "source_ready" ||
