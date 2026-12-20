@@ -108,3 +108,11 @@ test("Gemini image is BYOK-only in worker routing", () => {
   assert.match(worker, /kind === "image" && source !== "member_key"/);
   assert.match(worker, /defaultImageRoute: "\/api\/eclipse\/image\/generate"/);
 });
+
+test("Eclipse status delegates to isolated image worker (Pages env lacks flag)", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const src = await readFile(new URL("../functions/api/ai/images/[action].js", import.meta.url), "utf8");
+  assert.ok(!src.includes('pathname === "/api/eclipse/image/status"\n        ? await routeImageStudio'),
+    "status must not answer locally in Pages env (enabled:false defect)");
+  assert.ok(src.includes("IFUND_IMAGE_STUDIO?.fetch"));
+});
