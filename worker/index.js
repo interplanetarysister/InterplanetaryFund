@@ -166,7 +166,10 @@ export default {
       return new Response(result.body, { status: result.status, headers });
     }
     if (pathname === '/api/public/help/index') return routePublicHelpIndex(request, env);
-    if (pathname === '/api/ai/images/generate' || pathname === '/api/eclipse/image/generate' || pathname === '/api/eclipse/image/status') return (!principal && pathname !== '/api/eclipse/image/status' && env.IFUND_IMAGE_STUDIO?.fetch) ? env.IFUND_IMAGE_STUDIO.fetch(request) : routeImageStudio(request, env, fetch, principal);
+    if (pathname === '/api/ai/images/generate' || pathname === '/api/eclipse/image/generate' || pathname === '/api/eclipse/image/status') // Eclipse status must answer from the isolated image worker (its env
+    // holds IFUND_IMAGE_AI_ENABLED + AI binding); Pages env lacks the flag,
+    // so answering locally reported enabled:false while generation worked.
+    return ((pathname === '/api/eclipse/image/status' || !principal) && env.IFUND_IMAGE_STUDIO?.fetch) ? env.IFUND_IMAGE_STUDIO.fetch(request) : routeImageStudio(request, env, fetch, principal);
     if (pathname === '/api/ai/images/improve') return env.IFUND_IMAGE_STUDIO?.fetch ? env.IFUND_IMAGE_STUDIO.fetch(request) : routeImageImprove(request, env);
     if (pathname === '/api/ai/videos/status' || pathname === '/api/ai/videos/generate' || pathname.startsWith('/api/ai/videos/jobs/') || pathname.startsWith('/api/ai/videos/concierge/') || pathname.startsWith('/api/ai/videos/self-hosted/')) return routeVideoGeneration(request, env);
     if (pathname === '/api/ai/audio/status' || pathname === '/api/ai/audio/clips' || pathname === '/api/ai/audio/narrate' || pathname.startsWith('/api/ai/audio/clips/') || /^\/api\/ai\/videos\/[0-9a-f-]{36}\/soundtrack$/i.test(pathname)) return routeAudioClips(request, env);

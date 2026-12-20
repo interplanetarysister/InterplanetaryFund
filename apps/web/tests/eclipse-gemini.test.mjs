@@ -46,7 +46,7 @@ test("statusLabel is honest for unknown, disabled, unconfigured, platform, and B
 test("quota honesty copy is exact and names whose quota is spent", () => {
   assert.equal(
     QUOTA_HONESTY_TEXT,
-    "Your free quota, $0 to IFund. Video is not included in Gemini free tier.",
+    "Free-tier quota permitting, $0 to IFund. Free-tier content may be reviewed by Google — do not send sensitive or personal information. Video is not included in Gemini free tier.",
   );
   assert.match(quotaHonestyText({ byok: { connected: true } }), /your own Google free quota/);
   assert.match(quotaHonestyText({ platformConfigured: true }), /shared free quota/);
@@ -85,7 +85,7 @@ test("buildGeneratePayload shapes text/image payloads and omits an unchosen mode
     buildGeneratePayload({ kind: "image", model: " some-model ", prompt: "a lighthouse" }),
     { kind: "image", prompt: "a lighthouse", model: "some-model" },
   );
-  assert.throws(() => buildGeneratePayload({ kind: "video", prompt: "x" }), /text or image/);
+  assert.throws(() => buildGeneratePayload({ kind: "video", prompt: "x" }), /text, image or voice/);
   assert.throws(() => buildGeneratePayload({ kind: "text", prompt: "  " }), /Write what/);
   assert.throws(
     () => buildGeneratePayload({ kind: "text", prompt: "x".repeat(8001) }),

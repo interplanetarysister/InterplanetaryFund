@@ -27,7 +27,7 @@ export const GEMINI_KEY_PAGE_LABEL = "aistudio.google.com/apikey";
 
 // Honesty copy — single source so the card and tests cannot drift.
 export const QUOTA_HONESTY_TEXT =
-  "Your free quota, $0 to IFund. Video is not included in Gemini free tier.";
+  "Free-tier quota permitting, $0 to IFund. Free-tier content may be reviewed by Google — do not send sensitive or personal information. Video is not included in Gemini free tier.";
 export const IMAGE_NEXT_SLICE_TEXT =
   "Gemini helps with prompts here. Image generation runs free on Cloudflare Workers AI (FLUX) in the studio generator — Gemini image models are not free through the API (free-tier limit 0).";
 export const QUOTA_LIMIT_TEXT =
@@ -103,8 +103,8 @@ export function buildKeyPayload(raw) {
  * picks its configured default.
  */
 export function buildGeneratePayload({ kind, model, prompt } = {}) {
-  if (kind !== "text" && kind !== "image")
-    throw new Error("Choose text or image generation.");
+  if (kind !== "text" && kind !== "image" && kind !== "tts")
+    throw new Error("Choose text, image or voice generation.");
   const text = typeof prompt === "string" ? prompt.trim() : "";
   if (!text) throw new Error("Write what you want Gemini to help with first.");
   if (text.length > MAX_PROMPT_CHARS)

@@ -41,7 +41,7 @@ const noKey = async () => null;
 
 test("validateGeminiGenerate enforces per-kind model allowlist and defaults", () => {
   assert.deepEqual(validateGeminiGenerate({ kind: "text", prompt: " hi " }),
-    { kind: "text", model: "gemini-flash-lite-latest", prompt: "hi" });
+    { kind: "text", model: "gemini-3.5-flash-lite", prompt: "hi" });
   assert.deepEqual(validateGeminiGenerate({ kind: "image", prompt: "a planet" }),
     { kind: "image", model: "gemini-2.5-flash-image", prompt: "a planet" });
   for (const bad of [
@@ -57,7 +57,8 @@ test("validateGeminiGenerate enforces per-kind model allowlist and defaults", ()
     assert.throws(() => validateGeminiGenerate(bad),
       (e) => e instanceof BodyError && e.status === 422);
   }
-  assert.ok(GEMINI_TEXT_MODELS.includes("gemini-2.5-flash-lite"));
+  assert.deepEqual([...GEMINI_TEXT_MODELS], ["gemini-3.5-flash-lite", "gemini-4-hydrogen"]);
+  assert.ok(!GEMINI_TEXT_MODELS.some((m) => m.endsWith("-latest")));
   assert.deepEqual([...GEMINI_IMAGE_MODELS], ["gemini-2.5-flash-image"]);
   assert.equal(geminiEnabled({ IFUND_GEMINI_ENABLED: "enabled" }), true);
   assert.equal(geminiEnabled({ IFUND_GEMINI_ENABLED: "true" }), false);
@@ -71,13 +72,13 @@ test("callGeminiGenerate text success sends key header, never in URL", async () 
     return json({ candidates: [{ content: { parts: [{ text: "Hello " }, { text: "planet" }] } }] });
   };
   const result = await callGeminiGenerate({
-    apiKey: memberKey, kind: "text", model: "gemini-flash-lite-latest",
+    apiKey: memberKey, kind: "text", model: "gemini-3.5-flash-lite",
     prompt: "Say hi", fetcher,
   });
   assert.deepEqual(result, { text: "Hello planet" });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url,
-    "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent");
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent");
   assert.ok(!calls[0].url.includes(memberKey));
   assert.equal(calls[0].options.headers["x-goog-api-key"], memberKey);
   assert.deepEqual(JSON.parse(calls[0].options.body),
@@ -271,4 +272,41 @@ test("key DELETE removes own row", async () => {
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { connected: false });
   assert.equal(deletedFor, uid);
+});
+
+test("official plan: text failover primary->hydrogen on unavailable, same key", async () => {
+  const urls = [];
+  const fetcher = async (url) => {
+    urls.push(String(url));
+    if (String(url).includes("gemini-3.5-flash-lite")) return json({ error: {} }, 503);
+    return json({ candidates: [{ content: { parts: [{ text: "failover ok" }] } }] });
+  };
+  const res = await routeEclipseGemini(
+    request("/api/eclipse/gemini/generate", { method: "POST", body: { kind: "text", prompt: "hi" } }),
+    { ...baseEnv, GEMINI_API_KEY: platformKey }, fetcher,
+    { auth: authed, loadMemberKey: noKey, verifyConsent: consentOk });
+  const body = await res.json();
+  assert.equal(res.status, 200);
+  assert.equal(body.model, "gemini-4-hydrogen");
+  assert.equal(body.failoverFrom, "gemini-3.5-flash-lite");
+  assert.equal(body.text, "failover ok");
+  assert.equal(urls.length, 2);
+});
+
+test("official plan: TTS kind pinned model, audio parse, shutdown note in status", async () => {
+  assert.deepEqual(validateGeminiGenerate({ kind: "tts", prompt: "Hello" }),
+    { kind: "tts", model: "gemini-3.1-flash-tts-preview", prompt: "Hello" });
+  const audio = Buffer.alloc(512, 5).toString("base64");
+  let sentBody;
+  const fetcher = async (url, options) => {
+    sentBody = JSON.parse(options.body);
+    return json({ candidates: [{ content: { parts: [
+      { inlineData: { mimeType: "audio/l16; rate=24000; channels=1", data: audio } },
+    ] } }] });
+  };
+  const result = await callGeminiGenerate({
+    apiKey: memberKey, kind: "tts", prompt: "Hello", fetcher });
+  assert.equal(result.mimeType, "audio/l16; rate=24000; channels=1");
+  assert.equal(result.audioBase64, audio);
+  assert.deepEqual(sentBody.generationConfig.responseModalities, ["AUDIO"]);
 });
