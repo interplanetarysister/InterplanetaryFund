@@ -73,3 +73,12 @@ test("admin user-data requires explicit user + reason + request", () => {
     validateUserDataSelection({ user_id: OWNER, request_id: req, reason: "support case review" }),
     { userId: OWNER, reason: "support case review", requestId: req });
 });
+
+test("device-local studio library is account-scoped, legacy key cleared", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const src = await readFile(new URL("../apps/web/src/pages/MediaStudio.jsx", import.meta.url), "utf8");
+  assert.match(src, /STUDIO_LIBRARY_KEY \+ ":" \+ ownerId/);
+  assert.match(src, /localStorage\.removeItem\(STUDIO_LIBRARY_KEY\)/);
+  assert.doesNotMatch(src, /localStorage\.setItem\(STUDIO_LIBRARY_KEY,/);
+  assert.doesNotMatch(src, /useState\(\(\) => loadPersistedLibrary\(\)\)/);
+});
