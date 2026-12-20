@@ -113,7 +113,7 @@ export default function Donate() {
           </div>
           <details className="ifund-stage-card space-y-2 rounded-xl border border-border bg-background p-4 text-sm">
             <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Fuel costs — how your donation is allocated</summary>
-            <p className="text-muted-foreground">Choose your amount in secure checkout. You may add an optional 10% support for Interplanetary Fund, separate from the campaign donation. PayPal charges fees on every PayPal payment, itemized at checkout as PayPal fees &amp; handling. You can optionally cover them so the full amount reaches the campaign; if you don&apos;t, the fee comes out of your donation. The platform fee (7% Free, 3% Premium, 1% Unlimited) is deducted once from the organizer&apos;s eligible withdrawal, not added to your checkout amount.</p>
+            <p className="text-muted-foreground">Choose your amount in secure checkout. You may add an optional 10% support for Interplanetary Fund (unchecked by default), separate from the campaign donation. PayPal charges fees on every PayPal payment, itemized at checkout as PayPal fees &amp; handling. You can optionally cover them so the full amount reaches the campaign; if you don&apos;t, the fee comes out of your donation. The platform fee (7% Free, 3% Premium, 1% Unlimited) is deducted once from the organizer&apos;s eligible withdrawal, not added to your checkout amount.</p>
           </details>
           <p className="text-sm text-muted-foreground">Optional 10% platform support and optional PayPal fee cover (2.89% + $0.29) are chosen in checkout.</p>
           <button type="button" aria-haspopup="dialog" onClick={() => setCampaignDialogOpen(true)}

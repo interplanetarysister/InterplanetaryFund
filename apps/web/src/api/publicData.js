@@ -53,6 +53,7 @@ export function mapCampaign(row = {}) {
     latitude: row.map_opt_in === true && row.map_latitude !== null ? numOrNull(row.map_latitude) : null,
     longitude: row.map_opt_in === true && row.map_longitude !== null ? numOrNull(row.map_longitude) : null,
     status: row.status || "active",
+    created_at: row.created_at || null,
     // Disaster relief is a priority flag set only when a campaign owner
     // answers "yes" to a disaster check-in (see disasterCheckins.js). It is
     // distinct from the "disaster_relief" category: the flag means the

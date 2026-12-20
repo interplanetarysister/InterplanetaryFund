@@ -22,6 +22,19 @@
     <meta name="twitter:image" content="https://interplanetaryfund.com/ifund-logo.jpg" />
     <link rel="canonical" href="https://interplanetaryfund.com/" />
     <meta name="theme-color" content="#101b34" />
+    <script>
+      // Pre-paint theme: apply saved/system preference before first
+      // paint so dark users never see a light flash. App.jsx keeps
+      // this in sync after mount.
+      try {
+        var t = localStorage.getItem("ifund-theme");
+        var dark = t === "dark" || (t !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        if (dark) document.documentElement.classList.add("dark");
+        document.documentElement.style.colorScheme = dark ? "dark" : "light";
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute("content", dark ? "#101b34" : "#e8eef6");
+      } catch (e) { /* storage unavailable: system default applies */ }
+    </script>
   </head>
   <body>
     <div id="root"></div>

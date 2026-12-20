@@ -108,6 +108,10 @@
   .ifund-nav-link:active, .ifund-bottom-tab:active { transform: none; }
 }
 
+/* Sector chip on night cards: the card is dark in both themes, so
+   chip text uses the bright accent (deep ink was ~2.4-3.4:1). */
+.ifund-night-card .ifund-sector-chip { color: var(--sector-accent); }
+
 /* Focus visibility on art-adjacent interactive surfaces. */
 .ifund-art-banner a:focus-visible, .ifund-sidebar-art a:focus-visible {
   outline: 2px solid var(--cn-cyan-ink, #0e7490); outline-offset: 2px;
