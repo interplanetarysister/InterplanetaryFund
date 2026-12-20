@@ -26,6 +26,8 @@ import { GROUNDED_ANALYSIS_TOOL, detectAnalysisRequest, runGroundedAnalysis,
   analysisReceipt } from "./groundedAnalysisTool.mjs";
 import { detectAgentAction, executeAgentAction, isAdviceQuestion, isExplicitEditRequest, isStoryGenerationRequest, limitParagraphs, stripFalseActionClaims, stripUngroundedContext, AGENT_GROUNDING_RULE } from "./agentActions.js";
 import { isTextLlmAvailable, runTextModel } from "../services/llmProvider.mjs";
+import { platformKnowledgeBrief, platformKnowledgeVersion, PLATFORM_FEATURES, REASONING_FIRST_RULE } from "./platformKnowledge.mjs";
+import { loadMemberPlatformContext } from "./memberContext.mjs";
 import { IFUND_WORKER_RELEASE, errorCode, errorStatus, logWorkerError } from "./workerMeta.js";
 
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
@@ -112,6 +114,7 @@ export function teamQuestionMessages({question, selected, recommendation, histor
   const privateHistory=verifiedTeamHistoryBrief(history,{trustedOwnerRead:true,maxEvents:6});
   const system = [
     IFUND_MEMBER_FIRST_AGENT_POLICY,
+    REASONING_FIRST_RULE,
     "You are " + SPECIALISTS[selected] + ", an Interplanetary Fund specialist. Respond to this person's specific question directly and usefully.",
     "Specialty: " + role.skill + ". " + role.lesson,
     specialistSkillBoundary(selected,{memoryVerified:history.length>0}),
@@ -160,6 +163,7 @@ export function reachMessages({question, history = []}) {
   ).join("\n");
   const system = [
     IFUND_MEMBER_FIRST_AGENT_POLICY,
+    REASONING_FIRST_RULE,
     "You are REACH, the member's single front door at IFund for outreach, connections and growth. Behind you, specialist teammates handle communications, outreach, connections and growth analysis; the member talks only to you, so never tell them to go ask a different agent — handle it here, or give the one concrete workspace step yourself.",
     IFUND_COMMUNICATION_STYLE,
     "Your combined specialist knowledge:\n" + lessons,
@@ -182,7 +186,7 @@ export function reachMessages({question, history = []}) {
 }
 
 export const MAX_TEAM_ANSWER_CHARS = 6000;
-export function validateTeamAnswer(raw,selected,{storyExempt=false,question="",history=[]}={}) {
+export function validateTeamAnswer(raw,selected,{storyExempt=false,question="",history=[],serverContext=""}={}) {
   const response=typeof raw === "string" ? raw : raw?.response;
   if (typeof response !== "string" || !response.trim())
     fail(503,"The selected agent did not return a usable answer.");
@@ -193,7 +197,7 @@ export function validateTeamAnswer(raw,selected,{storyExempt=false,question="",h
   // any first-person completed-action claim is invented and stripped
   // deterministically before the paragraph cap (flaw 3). Story output
   // may legitimately narrate in first person, so it is not stripped.
-  const guarded=storyExempt ? response.trim() : stripUngroundedContext(stripFalseActionClaims(response.trim()),{question,history});
+  const guarded=storyExempt ? response.trim() : stripUngroundedContext(stripFalseActionClaims(response.trim()),{question,history,serverContext});
   const bounded=clampAdvisoryText(
     limitParagraphs(guarded,{exempt:storyExempt}),MAX_TEAM_ANSWER_CHARS);
   return {agent:selected,agent_name:SPECIALISTS[selected],answer:redactTeamCredentials(bounded.text).slice(0,MAX_TEAM_ANSWER_CHARS),type:"advisory",actions_performed:false};
@@ -215,6 +219,8 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
       campaign_todo_version:CAMPAIGN_TODO_VERSION,
       grounded_analysis_version:GROUNDED_ANALYSIS_TOOL.version,
       campaign_cover_enabled:env.IFUND_AGENT_CAMPAIGN_COVER_ENABLED==="enabled",
+      platform_knowledge_version:platformKnowledgeVersion(),
+      platform_knowledge_features:PLATFORM_FEATURES.length,
       // The status read itself is public; asking a question is not.
       requires_membership:false,question_requires_membership:true,
       external_publishing:false,provider_actions:false,owner_actions:true};
@@ -352,6 +358,16 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     // save, needs_input, or prepared for a checkpoint launch) — recording
     // "prepared" first would leave a stale claim behind finished work.
     const teamContextOn = env.IFUND_TEAM_CONTEXT_ENABLED === "enabled";
+    // Live per-member platform state + current feature registry, loaded
+    // fresh this request (owner-scoped; see memberContext.mjs). Advisory
+    // and consultation paths below receive both; executor paths already
+    // read authoritative records themselves.
+    const memberPlatformContext = await loadMemberPlatformContext(api, env, fetcher);
+    const knowledgeBrief = platformKnowledgeBrief(input.question);
+    const knowledgeContextMessage = {role:"user",content:JSON.stringify({
+      platform_knowledge:knowledgeBrief,
+      member_platform_context:memberPlatformContext,
+      instruction:"Platform knowledge is current as of this request (registry version in platform_knowledge.version). Member context is this member's own live state only. Reason from both; do not ask for specifics they answer."})};
     async function recordDispatch(record) {
       if (!record) return record;
       record.context_saved = false;
@@ -592,6 +608,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     for(const specialist of consulted){
       const approvedSkills=await getApprovedSkills(specialist);
       const messages=teamQuestionMessages({...input,selected:specialist,history,approvedSkills});
+      messages.push(knowledgeContextMessage);
       if(consultations.length){
         // The later specialist reviews earlier findings as untrusted evidence;
         // neither model can issue executable instructions to the other.
@@ -620,6 +637,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
       : (frontDesk
           ? reachMessages({question:input.question,history})
           : teamQuestionMessages({...input,history,approvedSkills}));
+    messages.push(knowledgeContextMessage);
     if(consultations.length && approvedSkills.length){
       const skillContext=approvedSkills.map(s=>({
         skill_key:String(s.skill_key).slice(0,80),
@@ -709,7 +727,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     // personable wording; internal consultation summaries above stay low.
     const storyExempt=isStoryGenerationRequest(input.question,input.selected);
     const result=await runTextModel(env,MODEL,{messages,max_tokens:storyExempt?1100:450,temperature:0.6},{route:"teamQuestion"});
-    const answer=validateTeamAnswer(result,input.selected,{storyExempt,question:input.question,history});
+    const answer=validateTeamAnswer(result,input.selected,{storyExempt,question:input.question,history,serverContext:JSON.stringify(memberPlatformContext)});
     // Invented citations never reach the member: only URLs the grounded
     // analysis tool actually retrieved may stay in an analysis answer.
     if (analysis) {

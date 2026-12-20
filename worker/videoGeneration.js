@@ -780,6 +780,28 @@ export async function conciergeQueueStats(env, fetcher, now = Date.now()) {
   };
 }
 
+// Owner-scoped job list for agent chat context (2026-12-20): the jobs
+// table is service-role-only and keyed (owner_id, request_id) — there is
+// no id column and no member-JWT read. This helper is the only chat path:
+// verified owner id in, that owner's jobs + concierge queue position out.
+export async function listOwnerVideoJobs(env, fetcher, ownerId, limit = 10) {
+  const rows = await supabase(env, fetcher,
+    JOBS + '?select=' + JOB_SELECT + '&owner_id=eq.' + ownerId +
+    '&order=created_at.desc&limit=' + Math.min(20, Math.max(1, limit)),
+    { admin: true });
+  if (!Array.isArray(rows)) fail(503, 'Video jobs could not be verified.');
+  const mine = rows.filter((r) => r.owner_id === ownerId);
+  let queue = null;
+  try { queue = await conciergeQueueStats(env, fetcher); } catch { queue = null; }
+  return mine.map((job) => {
+    const position = queue && job.state === 'awaiting_concierge'
+      ? queue.rows.findIndex((r) => r.request_id === job.request_id) + 1 : 0;
+    return { ...publicJob(job, position > 0
+      ? { position, pending: queue.pending } : null),
+      prompt: typeof job.prompt === 'string' ? job.prompt.slice(0, 160) : null };
+  });
+}
+
 export const CONCIERGE_QUEUE_FULL_MESSAGE =
   'The video queue is full right now — 20 videos are waiting for the concierge. ' +
   'Try again once the queue clears; this request was not counted against your AI creations.';

@@ -27,6 +27,7 @@ import { guardExecutiveToken, routeExecutiveCredentialAdmin, routeUserAgentCrede
 import { routeExecutiveExecutor } from './executiveAgentActions.js';
 import { routeAdminBuilder } from './adminBuilder.js';
 import { routeAdminTraining } from './adminTraining.js';
+import { routeAdminUserData } from './adminUserData.js';
 import { IFUND_WORKER_RELEASE, requestId } from './agents/workerMeta.js';
 import { routeStudioRequest, routePublicStudioPage, routeStudioGenerateRequest, routeStudioStatusRequest, routeStudioVersionRequest, routePublicHelpIndex } from './studioRoutes.js';
 
@@ -59,6 +60,11 @@ export default {
       // server-side in adminBuilder.js). Executive tokens never reach
       // here: /api/admin/* is unmapped in the executive scope guard.
       return routeAdminBuilder(request, env);
+    }
+    if (pathname === '/api/admin/user-data') {
+      // Explicit-select admin user-data view (super_admin, reason +
+      // audit before data; no ambient cross-user browsing).
+      return routeAdminUserData(request, env);
     }
     if (pathname === '/api/admin/agents/training/run') {
       // Super-admin agent-training trigger from the admin agent chat

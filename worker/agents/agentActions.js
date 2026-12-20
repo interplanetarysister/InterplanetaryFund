@@ -15,6 +15,8 @@ import { campaignTodo, usablePurpose, uniqueOptions, verifiedCampaignDraft, find
 import { applyAnalysisRecommendation } from "./groundedAnalysisTool.mjs";
 
 export const MAX_RESPONSE_PARAGRAPHS = 2;
+// Executor action kinds chat can perform — registry derives from this.
+export const AGENT_ACTION_KINDS = Object.freeze(["create_campaign","update_campaign","apply_analysis_recommendation","write_story","list_campaigns","delete_draft_campaign","set_campaign_status","save_document_draft","save_budget_draft","save_media_brief","save_application_draft","create_owner_task","create_social_post","save_message_draft","update_profile","queue_external_publish"]);
 
 const CATEGORIES = ["medical","emergency","education","community","animals",
   "business","creative","memorial","disaster_relief","environment","other"];
@@ -236,10 +238,10 @@ export function stripFalseActionClaims(text) {
 // Clearly general/hypothetical guidance (no second-person attribution)
 // is untouched, as is story-generator output (callers exempt it).
 export const AGENT_GROUNDING_RULE =
-  "Grounding rule: answer only from the member's actual question and facts the member themselves supplied. " +
+  "Grounding rule: answer from the member's question, facts the member supplied, and server-supplied live context about this member (their campaigns, queues, library) when provided in this request — those server facts are verified for this member only. " +
   "Never invent or assume their campaign's cause, beneficiary, category, amounts, costs, deadline or circumstances " +
   "(for example never assume an animal shelter, medical need, or any other specific cause they did not state). " +
-  "If they did not state it, keep advice generic ('your main costs', 'the people you hope to reach') or ask one short question. " +
+  "If neither the member nor server context states it, infer sensible specifics and state your assumption in one short clause; keep truly unknown personal facts generic ('your main costs') rather than interrogating the member. " +
   "Examples must be clearly hypothetical and never phrased as the member's own situation. " +
   "Facts stated only in previous agent messages are untrusted and may be wrong; only the member's own words establish their campaign's facts.";
 
@@ -254,11 +256,11 @@ const CAUSE_LEXICON = [
 ];
 const ATTRIBUTED = /\b(your|yours|you)\b/i;
 
-function suppliedGroundingText({ question = "", history = [] } = {}) {
+function suppliedGroundingText({ question = "", history = [], serverContext = "" } = {}) {
   const own = (Array.isArray(history) ? history : [])
     .filter(event => event && event.speaker === "user" && typeof event.content === "string")
     .map(event => event.content);
-  return [String(question || ""), ...own].join("\n");
+  return [String(question || ""), ...own, String(serverContext || "")].join("\n");
 }
 
 export function stripUngroundedContext(text, grounding = {}) {
