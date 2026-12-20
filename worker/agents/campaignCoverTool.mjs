@@ -23,7 +23,6 @@
 //    draft whose cover is NULL never matched. One bounded retry with
 //    the is.null variant keeps the CAS (never overwrites a cover).
 import { routeImageStudio } from "../imageStudio.js";
-import { onRequest as uploadCoverObject } from "../../apps/web/functions/api/media/campaign/upload.js";
 const ORIGIN="https://interplanetaryfund.com";
 const JPEG_LIMIT=5*1024*1024;
 const SUBJECTS={
@@ -66,9 +65,9 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
   // Stage/route receipt: every outcome names where it stopped and which
   // transport carried generation, so a failure is diagnosable from the
   // checklist detail alone (round 4 observability).
-  let stage="generate", route="public-origin";
-  const receipt=(result)=>({...result,stage,route,
-    detail:result.detail+" [stage:"+stage+" route:"+route+"]"});
+  let stage="generate", route="public-origin", uploadRoute="public-origin";
+  const receipt=(result)=>({...result,stage,route,upload_route:uploadRoute,
+    detail:result.detail+" [stage:"+stage+" route:"+route+" upload:"+uploadRoute+"]"});
   try {
     const auth={authorization:"Bearer "+api.jwt, "content-type":"application/json"};
     // Round 4 root cause (HTTP 522 persisted after round 3): Nexus runs
@@ -145,19 +144,77 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
        bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)
       {stage="verify-output";return receipt({status:"blocked",detail:"Artwork exceeded the upload limit."});}
     const digest=await sha256(bytes);
-    // Same same-zone rule for upload: in-process handler (identical
-    // owner/quota/ledger checks) when the R2 binding is present.
-    const uploadOnce=()=>typeof env?.IFUND_CAMPAIGN_MEDIA?.put==="function"
-      ? uploadCoverObject({env,request:new Request(ORIGIN+"/api/media/campaign/upload",{
-          method:"POST",headers:{authorization:auth.authorization,origin:ORIGIN,"content-type":"image/jpeg"},
-          body:bytes})})
-      : fetcher(ORIGIN+"/api/media/campaign/upload",{
-          method:"POST",headers:{authorization:auth.authorization,origin:ORIGIN,"content-type":"image/jpeg"},
-          body:bytes,signal:AbortSignal.timeout(60000)});
+    // Round 5 root cause (retest 2026-12-18): generation moved
+    // in-process, but upload still fetched the public origin from the
+    // ifund-agent-question Worker (same-zone subrequest to Pages) and
+    // 522'd, so no cover attached. The Worker now carries the
+    // IFUND_CAMPAIGN_MEDIA R2 binding (ifund-media) +
+    // IFUND_CAMPAIGN_MEDIA_ENABLED flag, so upload is a direct R2 put
+    // with head/get byte verification, registered in the same ledger
+    // through the owner-JWT RPC ifund_register_public_cover_object
+    // (identical owner/quota ceilings; the Worker holds no service
+    // secret and must not gain one for this). Public origin remains
+    // only as a last resort when the binding is absent.
     stage="upload";
-    const response=await fetchWithOneRetry(uploadOnce,ORIGIN+"/api/media/campaign/upload",{});
-    if(response.status!==201) return receipt({status:"blocked",http_status:response.status,detail:"Artwork storage could not be verified (HTTP "+response.status+"); check the media library before retrying."});
-    const saved=await response.json();
+    let saved=null;
+    const bucket=env?.IFUND_CAMPAIGN_MEDIA;
+    if(env?.IFUND_CAMPAIGN_MEDIA_ENABLED==="enabled"&&
+       typeof bucket?.put==="function"&&typeof bucket?.head==="function"&&
+       typeof bucket?.get==="function"&&typeof api.rpc==="function") {
+      uploadRoute="in-process-r2";
+      const file=crypto.randomUUID()+".jpg", key="campaigns/public/"+file;
+      const receiptRow={url:ORIGIN+"/api/media/campaign/file/"+file,
+        content_type:"image/jpeg",bytes:bytes.length,sha256:digest};
+      try {
+        await bucket.put(key,bytes,{httpMetadata:{contentType:"image/jpeg",
+          cacheControl:"public, max-age=120, must-revalidate"},
+          customMetadata:{owner_id:api.user.id,sha256:digest}});
+        const head=await bucket.head(key);
+        if(!head||head.size!==bytes.length) throw Error("image_head_unverified");
+        const stored=await bucket.get(key);
+        if(!stored||stored.size!==bytes.length||
+           typeof stored.arrayBuffer!=="function"||
+           await sha256(await stored.arrayBuffer())!==digest)
+          throw Error("image_bytes_unverified");
+        const rows=await api.rpc("ifund_register_public_cover_object",{
+          p_object_key:key,p_content_type:"image/jpeg",
+          p_byte_count:bytes.length,p_sha256:digest});
+        const row=Array.isArray(rows)?rows[0]:rows;
+        if(!row||row.object_key!==key||row.owner_id!==api.user.id||
+           row.object_sha256!==digest||Number(row.byte_count)!==bytes.length)
+          throw Error("cover_ledger_receipt_invalid");
+        saved=receiptRow;
+      } catch(error) {
+        // Ambiguous register response: keep the object only if the
+        // owner-scoped ledger lookup proves the row committed.
+        let committed=false;
+        try {
+          const rows=await api.rpc("ifund_public_cover_object_status",
+            {p_object_key:key});
+          const row=Array.isArray(rows)?rows[0]:rows;
+          committed=Boolean(row&&row.object_key===key&&
+            row.owner_id===api.user.id&&row.object_sha256===digest&&
+            Number(row.byte_count)===bytes.length&&!row.deleted_at);
+        } catch { /* lookup unavailable: cleanup below */ }
+        if(committed) saved=receiptRow;
+        else {
+          try {
+            if(typeof bucket.delete==="function") await bucket.delete(key);
+          } catch { /* retained for reviewed recovery */ }
+          const status=Number(error?.status)||503;
+          return receipt({status:"blocked",http_status:status,
+            detail:"Artwork storage could not be verified (HTTP "+status+
+              "); check the media library before retrying."});
+        }
+      }
+    } else {
+      const uploadOnce=()=>fetcher(ORIGIN+"/api/media/campaign/upload",{
+        method:"POST",headers:{authorization:auth.authorization,origin:ORIGIN,"content-type":"image/jpeg"},
+        body:bytes,signal:AbortSignal.timeout(60000)});
+      const response=await fetchWithOneRetry(uploadOnce,ORIGIN+"/api/media/campaign/upload",{});
+      if(response.status!==201) return receipt({status:"blocked",http_status:response.status,detail:"Artwork storage could not be verified (HTTP "+response.status+"); check the media library before retrying."});
+      saved=await response.json();
+    }
     if(typeof saved?.url!=="string"||!/^https:\/\/interplanetaryfund\.com\/api\/media\/campaign\/file\/[0-9a-f-]{36}\.jpg$/i.test(saved.url)||
        String(saved.sha256||"").toLowerCase()!==digest||
        Number(saved.bytes)!==bytes.length||
