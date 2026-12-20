@@ -93,12 +93,13 @@ export default function Dashboard() {
       </div>
       <Sparkles size={170} strokeWidth={0.65} className="pointer-events-none absolute -right-4 -top-12 text-cyan-300/20 sm:right-10" aria-hidden="true"/>
     </header>
-    <section className="ifund-art-banner" aria-label="Mission Control horizon">
-      <HubbleArt surface="dashboardHorizon" decorative />
-      <div className="ifund-art-banner-well">
+    <section className="ifund-art-banner ifund-art-integrated" aria-label="Mission Control horizon">
+      <HubbleArt surface="dashboardHorizon" decorative>
+      <div className="ifund-art-overlay">
         <p className="text-sm font-semibold">Mission Control</p>
         <p className="mt-1 text-sm text-muted-foreground">Your campaigns, people and AI specialists — one horizon. Nothing publishes, posts or pays without your approval.</p>
       </div>
+      </HubbleArt>
     </section>
     <details className="ifund-stage-card ifund-night-card ifund-dashboard-card ifund-dashboard-module space-y-3 rounded-2xl border border-border bg-card p-4">
       <summary className="flex min-h-11 cursor-pointer items-center"><h2 className="text-xl font-semibold">1. Start here</h2></summary>

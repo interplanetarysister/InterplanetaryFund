@@ -369,3 +369,92 @@ html { scroll-padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
 .dark .ifund-donate-sheet [class~="hover:bg-emerald-100"]:hover {
   background-color: var(--donate-well) !important;
 }
+
+/* --- Art integration repair 2026-12-20 (Mikki: artwork was rendering
+   as an additional image card instead of the intended integration
+   space) ---
+   Every Hubble/nature placement is now the background layer of its
+   section/card: the frame sizes to its content (no separate banner
+   height pushing content down), the art fills it absolute
+   (fit-to-size variants, object-fit cover), and the section's own
+   title/controls/text sit inside the frame on a near-opaque glass
+   well. Credit stays a small visible line below the frame, never a
+   card. Wells are tokenized AA in both themes: light #ffffff/.94
+   with card-foreground, dark rgb(19 28 48/.94) with #eef4ff;
+   dark-overlay variant #0b1226/.88 with #e8eef6 for always-dark
+   surfaces (auth, NEXUS panel). Test-pinned contrast pairs. */
+.ifund-art-integrated .ifund-hubble-art-frame,
+.ifund-art-banner.ifund-art-integrated .ifund-hubble-art-frame,
+.ifund-sidebar-art.ifund-art-integrated .ifund-hubble-art-frame,
+.ifund-card-art-strip.ifund-art-integrated .ifund-hubble-art-frame,
+.ifund-agent-side-panel .ifund-art-integrated .ifund-hubble-art-frame {
+  height: auto; min-height: 7rem; aspect-ratio: auto !important;
+  display: flex; align-items: flex-end; padding: .75rem;
+}
+.ifund-art-overlay {
+  position: relative; z-index: 1; width: 100%; min-width: 0;
+  border-radius: 1rem; padding: 1rem 1.125rem;
+  background: hsl(var(--card) / .94); color: hsl(var(--card-foreground));
+  border: 1px solid hsl(var(--border));
+  box-shadow: 0 18px 40px rgb(4 7 17 / .18);
+  backdrop-filter: blur(8px) saturate(1.15);
+}
+.dark .ifund-art-overlay {
+  background: rgb(19 28 48 / .94); color: #eef4ff;
+  border-color: rgb(103 232 249 / .22);
+}
+.ifund-art-overlay-dark, .dark .ifund-art-overlay-dark {
+  background: rgb(11 18 38 / .88); color: #e8eef6;
+  border-color: rgb(103 232 249 / .28);
+}
+.ifund-art-overlay-dark p { color: #dbeafe; }
+@media (prefers-reduced-transparency: reduce) {
+  .ifund-art-overlay { backdrop-filter: none; background: hsl(var(--card)); }
+  .dark .ifund-art-overlay { background: #131c30; }
+  .ifund-art-overlay-dark, .dark .ifund-art-overlay-dark { background: #0b1226; }
+}
+/* Sidebar/drawer: Your Orbit well sits inside the art frame. */
+.ifund-sidebar-art.ifund-art-integrated .ifund-your-orbit {
+  position: relative; z-index: 1; width: 100%; margin: 0;
+  background: hsl(var(--card) / .94); color: hsl(var(--card-foreground));
+  border: 1px solid hsl(var(--border)); border-radius: 1rem;
+  backdrop-filter: blur(8px) saturate(1.15);
+}
+.dark .ifund-sidebar-art.ifund-art-integrated .ifund-your-orbit {
+  background: rgb(19 28 48 / .94); color: #eef4ff;
+  border-color: rgb(103 232 249 / .22);
+}
+/* Fueling nature scenery: background layer behind the title block,
+   campaign cover thumb unobstructed (whole contain) inside the well. */
+.ifund-fueling-integrated { position: relative; overflow: hidden; border-radius: 1rem; }
+.ifund-fueling-integrated .ifund-fueling-backdrop {
+  position: absolute; inset: 0; height: auto; border: 0; border-radius: 0;
+}
+.ifund-fueling-overlay {
+  position: relative; z-index: 1; margin: .75rem; border-radius: .875rem;
+  padding: .875rem 1rem;
+  background: hsl(var(--card) / .94); color: hsl(var(--card-foreground));
+  border: 1px solid hsl(var(--border));
+  backdrop-filter: blur(8px) saturate(1.15);
+}
+.dark .ifund-fueling-overlay {
+  background: rgb(19 28 48 / .94); color: #eef4ff;
+  border-color: rgb(103 232 249 / .22);
+}
+/* Donate sheet header overlay follows the sheet's money tokens. */
+.ifund-donate-sheet .ifund-fueling-overlay {
+  background: var(--donate-surface); color: var(--donate-ink);
+  border-color: var(--donate-border);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ifund-fueling-overlay { backdrop-filter: none; background: hsl(var(--card)); }
+  .dark .ifund-fueling-overlay { background: #131c30; }
+}
+/* Fee-cover slider: 44px thumb target both engines. */
+.ifund-fueling-slider { min-height: 44px; }
+.ifund-fueling-slider::-webkit-slider-thumb {
+  width: 44px; height: 44px; cursor: pointer;
+}
+.ifund-fueling-slider::-moz-range-thumb {
+  width: 44px; height: 44px; cursor: pointer;
+}

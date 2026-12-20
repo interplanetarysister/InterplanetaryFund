@@ -3,7 +3,8 @@ import {authClient} from "@/api/auth";
 import {CreditCard,ShieldCheck,Loader2} from "lucide-react";
 import {isNativeBundle} from "@/lib/nativeApi";
 import {premiumCardErrorMessage,premiumPurchaseState} from "@/lib/premiumCardCheckoutFeedback.mjs";
-import {parseProcessingFeeSchedule,processingFeeCents,parseCoverCents} from "@/lib/paymentQuote";
+import {parseProcessingFeeSchedule,processingFeeCents,sliderCoverCents} from "@/lib/paymentQuote";
+import FeeCoverSlider from "@/components/payments/FeeCoverSlider";
 
 const API="/api/payments/premium-one-time";
 // A dedicated SDK namespace prevents the subscription card form from using
@@ -63,7 +64,7 @@ export default function PremiumOneTimeCheckout({method,activeSubscription=false}
   // the full suggestion. Kept in a ref so the payment buttons read the
   // current cover at approval time without re-rendering the card fields.
   const [coverOn,setCoverOn]=useState(true);
-  const [coverInput,setCoverInput]=useState("");
+  const [coverChoice,setCoverChoice]=useState(null);
   const coverRef=useRef(null);
   const [fieldErrors,setFieldErrors]=useState({number:false,expiry:false,cvv:false});
   const [walletNotice,setWalletNotice]=useState("");
@@ -77,11 +78,7 @@ export default function PremiumOneTimeCheckout({method,activeSubscription=false}
   // suggestion. An empty input means the full suggestion; an invalid input
   // falls back to the suggestion and shows a hint.
   const suggestedFee=processingFeeCents(499,feeSchedule);
-  const parsedCover=coverInput===""?null:parseCoverCents(coverInput,suggestedFee);
-  const coverCents=!coverOn?0
-    :coverInput===""?(suggestedFee??null)
-    :(parsedCover??(suggestedFee??null));
-  const coverInvalid=coverOn&&coverInput!==""&&parsedCover===null;
+  const coverCents=!coverOn?0:sliderCoverCents(coverChoice,suggestedFee);
   useEffect(()=>{coverRef.current=coverCents;});
 
   async function checkPurchaseStatus(){
@@ -313,11 +310,7 @@ export default function PremiumOneTimeCheckout({method,activeSubscription=false}
       <input type="checkbox" disabled={busy} className="mt-1 h-4 w-4 accent-cyan-600" checked={coverOn} onChange={e=>setCoverOn(e.target.checked)}/>
       <span className="font-semibold">Cover PayPal fees &amp; handling (optional){suggestedFee!==null&&suggestedFee!==undefined?` — $${(suggestedFee/100).toFixed(2)}`:""} <span className="mt-1 block text-xs font-normal text-muted-foreground">Checked by default. The full $4.99 goes to your Premium month when the fee is covered; if you don&apos;t cover it, the fee comes out of the $4.99 — you still get your full month.</span></span>
     </label>
-    {coverOn&&suggestedFee!==null&&suggestedFee!==undefined&&suggestedFee>0&&<label className="block text-sm font-semibold">Cover amount (USD, up to {"$"+(suggestedFee/100).toFixed(2)})
-      <input type="text" inputMode="decimal" autoComplete="off" className={field} disabled={busy} value={coverInput} placeholder={"$"+(suggestedFee/100).toFixed(2)} onChange={e=>setCoverInput(e.target.value)}/>
-      <span className="mt-1 block text-xs font-normal text-muted-foreground">Leave blank to cover the full fee, or enter a smaller amount down to $0.00.</span>
-    </label>}
-    {coverInvalid&&<p role="alert" className="text-xs text-destructive">Enter a cover amount from $0 to {suggestedFee!==null&&suggestedFee!==undefined?"$"+(suggestedFee/100).toFixed(2):"the suggested fee"}.</p>}
+    {coverOn&&<FeeCoverSlider suggestedFee={suggestedFee} coverCents={coverCents} disabled={busy} onChoose={setCoverChoice} labelClassName="block text-sm font-semibold" mutedClassName="text-muted-foreground" />}
     <p className="text-xs text-muted-foreground">One month of access, no automatic renewal. You may buy another month manually after it expires. PayPal charges a processing fee on every PayPal payment; covering it is optional — if you cover it, the full $4.99 goes to your Premium month; if you don&apos;t, the fee comes out of the $4.99 and you still get your full month.</p>
     <p className="text-xs text-muted-foreground">Visa, Mastercard, Discover, and American Express may be used when enabled by PayPal for this merchant and card. American Express cards have a four-digit security code. No PayPal account is needed for eligible direct card payments.</p>
     <section aria-label="Secure one-time card fields" className="space-y-2">

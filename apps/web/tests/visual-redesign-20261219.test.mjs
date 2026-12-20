@@ -125,7 +125,9 @@ test("repair round: credits never overlapped, banners fill width", () => {
   const css = read("src/styles/visual-redesign.css");
   // Caption well follows the credit in flow — no negative margin over it.
   assert.doesNotMatch(css, /\.ifund-art-banner-well \{[^}]*margin:\s*-/);
-  assert.match(css, /\.ifund-art-banner-well \{[^}]*margin: \.75rem 1rem 0/);
+  // 2026-12-20 art integration: well moved INSIDE the frame as overlay.
+  assert.match(css, /\.ifund-art-integrated \.ifund-hubble-art-frame/);
+  assert.match(css, /\.ifund-art-overlay \{/);
   // Capped frames fill container width at fixed height (aspect-ratio +
   // max-height shrank banners to ~370px); cover keeps aspect undistorted.
   assert.match(css, /\.ifund-art-banner \.ifund-hubble-art-frame \{ height: clamp\(10rem, 32vw, 20rem\)/);

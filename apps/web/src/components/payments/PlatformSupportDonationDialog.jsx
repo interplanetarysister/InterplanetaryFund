@@ -2,9 +2,10 @@ import React, { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { CreditCard, Loader2, ShieldCheck, LockKeyhole, CircleCheck, HandHeart, ArrowUpRight } from "lucide-react";
 import { parseDonationCents } from "@/lib/donationAmount.mjs";
-import { parseProcessingFeeSchedule, processingFeeCents, parseCoverCents } from "@/lib/paymentQuote";
+import { parseProcessingFeeSchedule, processingFeeCents, sliderCoverCents } from "@/lib/paymentQuote";
 import { FUELING_AMOUNT_CHIPS, feeScheduleLabel } from "@/lib/fuelingBay.mjs";
 import GooglePayDonationButton from "./GooglePayDonationButton";
+import FeeCoverSlider from "./FeeCoverSlider";
 import { IFUND_PLATFORM_SUPPORT_PAYMENT_LINK } from "@/lib/paypalLink";
 import { authClient } from "@/api/auth";
 import { isNativeBundle } from "@/lib/nativeApi";
@@ -99,7 +100,7 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
   // adjustable down to $0 or up to the suggestion. An empty input means
   // the full suggestion.
   const [coverOn, setCoverOn] = useState(true);
-  const [coverInput, setCoverInput] = useState("");
+  const [coverChoice, setCoverChoice] = useState(null);
   const paypalHost = useRef(null), numberHost = useRef(null), expiryHost = useRef(null), cvvHost = useRef(null);
   const cardSession = useRef(null), tokens = useRef(new Map()), keys = useRef(new Map()),
     checkoutTokens = useRef(new Map()), supportIds = useRef(new Map()),
@@ -114,11 +115,7 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
   // typed amount falls back to the suggestion and shows a hint; the server
   // validates the cover actually sent.
   const suggestedFee = valid ? processingFeeCents(gift, feeSchedule) : null;
-  const parsedCover = coverInput === "" ? null : parseCoverCents(coverInput, suggestedFee);
-  const coverCents = !coverOn ? 0
-    : coverInput === "" ? (suggestedFee ?? null)
-    : (parsedCover ?? (suggestedFee ?? null));
-  const coverInvalid = coverOn && coverInput !== "" && parsedCover === null;
+  const coverCents = !coverOn ? 0 : sliderCoverCents(coverChoice, suggestedFee);
   // The fee shown before approval comes from the server fee schedule; the
   // create-order response is authoritative and replaces it once known.
   const displayedFee = serverFee !== null ? serverFee : coverCents;
@@ -379,19 +376,7 @@ export default function PlatformSupportDonationDialog({ open, onOpenChange, onSu
           <input type="checkbox" disabled={checkoutLocked} className="mt-1 h-4 w-4 accent-cyan-600" checked={coverOn} onChange={e => setCoverOn(e.target.checked)} />
           <span className="font-semibold">Cover PayPal fees &amp; handling (optional){feeScheduleLabel(feeSchedule) ? ` (${feeScheduleLabel(feeSchedule)})` : ""}{suggestedFee !== null && suggestedFee !== undefined ? ` — $${(suggestedFee / 100).toFixed(2)}` : ""} <span className="mt-1 block text-xs font-normal text-slate-600">Checked by default. The full amount reaches Interplanetary Fund when the fee is covered; if you don&apos;t cover it, the fee comes out of your support.</span></span>
         </label>
-        {coverOn && suggestedFee !== null && suggestedFee !== undefined && suggestedFee > 0 && <label className="block text-sm font-semibold text-slate-900">Cover amount (USD, up to {"$" + (suggestedFee / 100).toFixed(2)})
-          <input type="text" inputMode="decimal" autoComplete="off" className={field} disabled={checkoutLocked} value={coverInput} placeholder={"$" + (suggestedFee / 100).toFixed(2)} onChange={e => setCoverInput(e.target.value)} />
-          <span className="mt-1 block text-xs font-normal text-slate-600">Leave blank to cover the full fee, or enter a smaller amount down to $0.00.</span>
-        </label>}
-        {coverOn && suggestedFee !== null && suggestedFee !== undefined && suggestedFee > 0 && <label className="block text-sm font-semibold text-slate-900">Fee cover slider
-          <input type="range" min="0" max={suggestedFee} step="1" disabled={checkoutLocked}
-            aria-label="PayPal fees and handling cover amount in cents, reducible to zero"
-            aria-valuetext={`$${((coverCents ?? 0) / 100).toFixed(2)} of $${(suggestedFee / 100).toFixed(2)}`}
-            className="ifund-fueling-slider w-full" value={coverCents ?? suggestedFee}
-            onChange={e => setCoverInput((Number(e.target.value) / 100).toFixed(2))} />
-          <span className="mt-1 flex justify-between text-xs font-normal text-slate-600"><span>$0.00</span><span className="tabular-nums">Covering ${((coverCents ?? 0) / 100).toFixed(2)}</span><span className="tabular-nums">${(suggestedFee / 100).toFixed(2)}</span></span>
-        </label>}
-        {coverInvalid && <p role="alert" className="text-xs text-red-700">Enter a cover amount from $0 to {suggestedFee !== null && suggestedFee !== undefined ? "$" + (suggestedFee / 100).toFixed(2) : "the suggested fee"}.</p>}
+        {coverOn && <FeeCoverSlider suggestedFee={suggestedFee} coverCents={coverCents} disabled={checkoutLocked} onChoose={setCoverChoice} />}
         {valid && <section aria-label="Your PayPal payment summary" aria-live="polite" className="overflow-hidden rounded-2xl border border-[#c9d9f1] bg-[#f6f9ff] text-sm text-[#183153] shadow-sm">
           <div className="flex items-center justify-between border-b border-[#dce6f5] bg-white px-4 py-3">
             <h3 className="font-bold text-[#003087]">Mission Payload<span className="block text-xs font-semibold text-slate-600">Your support summary</span></h3>

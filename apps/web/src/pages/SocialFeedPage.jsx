@@ -371,10 +371,13 @@ export default function SocialFeedPage({ community = false }) {
   </main>;
 
   return <main className="ifund-sacred-social mx-auto max-w-3xl space-y-6 px-4 py-8">
-    <header>
-      <h1 className="font-display text-3xl font-bold">{community ? "IFund Community" : "IFund Social Feed"}</h1>
-      <p className="mt-2 text-muted-foreground">Share updates and discover community conversations.</p>
-      <div className="mt-4 max-w-sm"><HubbleArt surface="socialAccent" decorative /></div>
+    <header className="ifund-art-integrated">
+      <HubbleArt surface="socialAccent" decorative>
+        <div className="ifund-art-overlay">
+          <h1 className="font-display text-3xl font-bold">{community ? "IFund Community" : "IFund Social Feed"}</h1>
+          <p className="mt-2 text-muted-foreground">Share updates and discover community conversations.</p>
+        </div>
+      </HubbleArt>
     </header>
     {!community && socialTabList}
     <nav aria-label="Community pages" className="flex flex-wrap gap-2 border-b border-border pb-3">

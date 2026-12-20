@@ -315,12 +315,8 @@ export default function AuthPage({ mode = "login", embedded = false }) {
         <Link to="/" className="inline-flex min-h-11 items-center">
           <BrandLogo size="sm" nameClassName="text-slate-100" />
         </Link>
-        <div className="mt-7"><HubbleArt surface="authSide" decorative creditClassName="ifund-hubble-credit-on-art" /></div>
+        <div className="ifund-art-integrated mt-7"><HubbleArt surface="authSide" decorative creditClassName="ifund-hubble-credit-on-art"><div className="ifund-art-overlay ifund-art-overlay-dark"><h1 className="text-3xl font-semibold">{heading}</h1><p className="mt-3 text-sm text-slate-300">{isRegister ? "Step 2 of 2 · Email signup is required to create content. Two-factor authentication is only needed at your first withdrawal." : "Sign in securely to Interplanetary Fund."}</p></div></HubbleArt></div>
         <section className="ifund-auth-card mt-5 rounded-3xl p-7 sm:p-10">
-          <h1 className="text-3xl font-semibold">{heading}</h1>
-          <p className="mt-3 text-sm text-slate-300">
-            {isRegister ? "Step 2 of 2 · Email signup is required to create content. Two-factor authentication is only needed at your first withdrawal." : "Sign in securely to Interplanetary Fund."}
-          </p>
           <div className="mt-3 rounded-xl border border-cyan-500/25 bg-cyan-500/10 p-3">
             <p className="text-sm text-slate-200">IFund helps people reach goals with donations, grants, work, donated essentials, equipment, volunteers, and trusted connections — not fundraising alone.</p>
             <button type="button" className="mt-2 min-h-11 rounded-lg border border-cyan-400/50 px-4 text-sm font-semibold text-cyan-100"

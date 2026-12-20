@@ -643,13 +643,8 @@ export default function CampaignWorkspace() {
 
       {tab === "growth" && (
         <div role="tabpanel" id="workspace-panel-growth" aria-labelledby="workspace-tab-growth" className="space-y-5">
-          <div className="max-w-md"><HubbleArt surface="promotion" decorative /></div>
+          <div className="ifund-art-integrated"><HubbleArt surface="promotion" decorative><div className="ifund-art-overlay"><p className="text-sm font-semibold">Grow this mission</p><p className="mt-1 text-sm text-muted-foreground">Open Campaign Strategy for writing guidance, or Analytics for Command Center reporting.</p><div className="mt-3 flex flex-wrap gap-3"><Link to="/strategy" className="inline-flex min-h-12 items-center rounded-xl border border-border px-6 font-semibold">Open Campaign Strategy</Link><Link to="/analytics" className="inline-flex min-h-12 items-center rounded-xl border border-border px-6 font-semibold">Open Analytics</Link></div></div></HubbleArt></div>
           <AgentAdviceReview ownerId={user?.id || null} campaignId={id} currentStory={form.story} disabled={disabled} onBusyChange={setHandoffBusy} onApply={text => { change("story",text); setNotice(""); setError(""); }} />
-          <p className="text-sm text-muted-foreground">Open Campaign Strategy for writing guidance, or Analytics for Command Center reporting.</p>
-          <div className="flex flex-wrap gap-3">
-            <Link to="/strategy" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-border px-6 font-semibold">Open Campaign Strategy</Link>
-            <Link to="/analytics" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-border px-6 font-semibold">Open Analytics</Link>
-          </div>
         </div>
       )}
 

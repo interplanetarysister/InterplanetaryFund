@@ -108,14 +108,16 @@ export default function Donate() {
             className="mt-4 min-h-11 rounded-xl border border-border px-4 py-2 text-sm font-semibold">Retry</button>
         </section>}
         {campaignPhase === "ready" && campaign && <section className="ifund-stage-card space-y-4 rounded-2xl border border-border bg-card p-5">
-          {natureSrc && <div aria-hidden="true" className="ifund-fueling-backdrop" style={{ backgroundImage: `url(${natureSrc})`, height: 128 }} />}
-          <div>
+          <div className="ifund-fueling-integrated">
+            {natureSrc && <div aria-hidden="true" className="ifund-fueling-backdrop" style={{ backgroundImage: `url(${natureSrc})` }} />}
+          <div className="ifund-fueling-overlay">
             <div className="flex items-start gap-3">
               {campaignThumb && <img src={campaignThumb} alt="" loading="lazy" className="h-[72px] w-24 shrink-0 rounded-xl bg-slate-950 object-contain" />}
               <h2 className="min-w-0 text-xl font-bold">{campaign.title}</h2>
             </div>
             {campaign.summary && <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{campaign.summary}</p>}
             <Link to={`/campaign/${campaign.id}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">View campaign details</Link>
+          </div>
           </div>
           <details className="ifund-stage-card space-y-2 rounded-xl border border-border bg-background p-4 text-sm">
             <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Fuel costs — how your donation is allocated</summary>

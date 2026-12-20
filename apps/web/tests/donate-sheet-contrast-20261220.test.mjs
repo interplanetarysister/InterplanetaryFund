@@ -86,6 +86,6 @@ test('NEXUS panel intro cannot be clipped by specialist chips', () => {
   // Flex column panel: only the messages region may shrink.
   assert.match(css, /\.ifund-agent-side-panel > \* \{ flex-shrink: 0; \}/);
   assert.match(css, /\.ifund-agent-side-panel > \.relative \{\s*flex-shrink: 1; min-height: 0;\s*\}/);
-  assert.match(panel, /className="ifund-agent-panel-intro shrink-0 px-4 pb-3 text-sm leading-relaxed text-slate-300"/);
+  assert.match(panel, /ifund-art-overlay-dark ifund-agent-panel-intro text-sm leading-relaxed/); // integrated over art 2026-12-20
   assert.match(panel, /<div className="shrink-0 px-4 pb-2"><AgentTeamRoster compact onDark\/><\/div>/);
 });

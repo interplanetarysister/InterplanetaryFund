@@ -317,8 +317,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
       </div>
       <button type="button" onClick={() => { stopListening(); stopAudio(); onClose(); }} className="ifund-agent-panel-close inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-white/10" aria-label="Close agent panel"><X size={22}/></button>
     </header>
-    <div className="shrink-0 px-4 pb-2"><HubbleArt surface="nexusPopout" decorative creditClassName="ifund-hubble-credit-on-art" /></div>
-    <p className="ifund-agent-panel-intro shrink-0 px-4 pb-3 text-sm leading-relaxed text-slate-300">One chat with NEXUS while you browse — the specialist team works behind NEXUS and finished drafts come back here with a receipt.</p>
+    <div className="ifund-art-integrated shrink-0 px-4 pb-2"><HubbleArt surface="nexusPopout" decorative creditClassName="ifund-hubble-credit-on-art"><p className="ifund-art-overlay ifund-art-overlay-dark ifund-agent-panel-intro text-sm leading-relaxed">One chat with NEXUS while you browse — the specialist team works behind NEXUS and finished drafts come back here with a receipt.</p></HubbleArt></div>
     <p role="status" className="shrink-0 px-4 pb-2 text-xs text-slate-400">{serviceStatus===undefined?"Checking agent connection…":AGENT_LIVE_LABELS[liveState]}</p>
     <div className="shrink-0 px-4 pb-2"><AgentTeamRoster compact onDark/></div>
     {historyState.status === "error" && <p role="status" className="px-4 pb-2 text-xs text-amber-300">Saved history could not be loaded. You can still send a new message.</p>}

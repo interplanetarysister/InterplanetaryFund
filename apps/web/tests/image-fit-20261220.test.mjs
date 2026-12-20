@@ -41,7 +41,7 @@ test("glassy scrim only behind hero text; wells stay readable", () => {
   assert.match(css, /prefers-reduced-transparency/);
   assert.match(css, /clamp\(10rem, 32vw, 20rem\)/);
   assert.match(read("src/pages/Home.jsx"), /ifund-hero-text-scrim/);
-  assert.match(read("src/pages/Discover.jsx"), /ifund-art-banner mt-5/);
+  assert.match(read("src/pages/Discover.jsx"), /ifund-art-integrated/); // 2026-12-20 integrated, not separate banner
 });
 
 test("uploaded images: fit only, never recreated/cut out/overlaid", () => {

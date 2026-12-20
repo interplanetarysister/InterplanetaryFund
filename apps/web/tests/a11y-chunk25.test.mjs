@@ -21,24 +21,26 @@ const src = (path) => readFileSync(new URL(path, srcRoot), "utf8");
 //   (no assertive duplication anywhere), and the skip link keeps
 //   its #main-content target with a focus-visible reveal.
 
-test("CampaignDonationDialog announces amount and fee-cover validation", () => {
+test("CampaignDonationDialog announces amount validation; fee cover is slide-to-choose (cannot be invalid)", () => {
   const code = src("components/payments/CampaignDonationDialog.jsx");
-  assert.match(code, /\{coverInvalid&&<p role="alert" className="text-xs text-red-700">Enter a cover amount from \$0 to /);
+  assert.match(code, /<FeeCoverSlider/); assert.doesNotMatch(code, /coverInvalid/);
   assert.match(code, /\{!valid\?<p role="alert" className="text-xs text-red-700">Enter a valid USD amount \(\$1–\$1,000,000\)/);
   // Announcement only: no field is blamed for these messages.
   assert.doesNotMatch(code, /aria-invalid|aria-errormessage/);
 });
 
-test("PlatformSupportDonationDialog announces amount and fee-cover validation", () => {
+test("PlatformSupportDonationDialog announces amount validation; fee cover is slide-to-choose", () => {
   const code = src("components/payments/PlatformSupportDonationDialog.jsx");
-  assert.match(code, /\{coverInvalid && <p role="alert" className="text-xs text-red-700">Enter a cover amount from \$0 to /);
+  assert.match(code, /<FeeCoverSlider/); assert.doesNotMatch(code, /coverInvalid/);
   assert.match(code, /\{!valid \? <p role="alert" className="text-xs text-red-700">Enter a valid USD amount \(\$1–\$1,000,000\)/);
   assert.doesNotMatch(code, /aria-invalid|aria-errormessage/);
 });
 
-test("PremiumOneTimeCheckout fee-cover alert stays the matching pattern", () => {
+test("PremiumOneTimeCheckout fee cover is slide-to-choose, no typed alert", () => {
   const code = src("components/subscriptions/PremiumOneTimeCheckout.jsx");
-  assert.match(code, /\{coverInvalid&&<p role="alert" className="text-xs text-destructive">Enter a cover amount from \$0 to /);
+  assert.match(code, /<FeeCoverSlider/); assert.doesNotMatch(code, /coverInvalid/);
+  const slider = src("components/payments/FeeCoverSlider.jsx");
+  assert.match(slider, /aria-valuetext/); assert.match(slider, /aria-live="polite"/);
 });
 
 test("skip link target and focus reveal stay intact", () => {
