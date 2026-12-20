@@ -29,11 +29,20 @@ const button = "ifund-interactive min-h-11 rounded-xl border-2 border-black bg-y
  * instead. No image is attached to a campaign merely because it was
  * generated or saved in either store.
  */
-export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendToEditor, onArtworkStored } = {}) {
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [style, setStyle] = useState("interstellar");
-  const [exactCaption,setExactCaption] = useState("");
+export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendToEditor, onArtworkStored, promptValue, onPromptChange } = {}) {
+  // Controlled when embedded in Media Studio: the prompt survives tab
+  // switches, editor round-trips, remounts and session restore.
+  const [localPrompt, setLocalPrompt] = useState({ title: "", description: "", style: "interstellar", exactCaption: "" });
+  const prompt = promptValue || localPrompt;
+  const { title, description, style, exactCaption } = prompt;
+  const setPromptField = (field, value) => {
+    const next = { ...prompt, [field]: value };
+    if (onPromptChange) onPromptChange(next); else setLocalPrompt(next);
+  };
+  const setTitle = (value) => setPromptField("title", value);
+  const setDescription = (value) => setPromptField("description", value);
+  const setStyle = (value) => setPromptField("style", value);
+  const setExactCaption = (value) => setPromptField("exactCaption", value);
   const [access,setAccess] = useState(null);
   const [referenceFile, setReferenceFile] = useState(null);
   const [confirmedRights, setConfirmedRights] = useState(false);
@@ -120,6 +129,14 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
     try {
       const reference = improve ? await prepareReferenceJpeg(referenceFile) : null;
       const client = authClient();
+      // Refresh a near-expiry session before the long generation, so
+      // completion lands in the Editor instead of bouncing to login.
+      try {
+        const { data: current } = await client.auth.getSession();
+        const expiresAt = current?.session?.expires_at;
+        if (expiresAt && expiresAt * 1000 - Date.now() < 180000)
+          await client.auth.refreshSession();
+      } catch { /* the checks below fail honestly if still signed out */ }
       const before = await client.auth.getUser();
       const { data: session, error: sessionError } = await client.auth.getSession();
       if (before.error || sessionError || !before.data?.user?.id ||

@@ -10,6 +10,7 @@ import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import { plural } from "@/lib/plural.mjs";
 import MediaLibraryLink from "@/components/media/MediaLibraryLink";
 import { provenanceMeta } from "@/lib/mediaStudio.mjs";
+import { motionPromptForImage } from "@/lib/studioProjectState.mjs";
 import { Link } from "react-router-dom";
 
 const field = "mt-2 w-full min-h-11 rounded-xl border border-input bg-background px-4 py-2";
@@ -50,6 +51,28 @@ const ProvenanceBadge = ({ frame }) => (
     {provenanceLabel(frame)}
   </span>
 );
+function FrameThumb({ frame, libraryImages }) {
+  const [src, setSrc] = useState(frame?.thumb_url || frame?.url || "");
+  useEffect(() => {
+    setSrc(frame?.thumb_url || frame?.url || "");
+    if (frame?.thumb_url || frame?.url || !frame?.media_id) return undefined;
+    const row = (libraryImages || []).find((entry) => entry.id === frame.media_id);
+    if (!row) return undefined;
+    let live = true;
+    let objectUrl = "";
+    downloadMyMedia(authClient(), row).then((blob) => {
+      if (!live) return;
+      objectUrl = URL.createObjectURL(blob);
+      setSrc(objectUrl);
+    }).catch(() => {});
+    return () => { live = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [frame, libraryImages]);
+  if (!frame) return null;
+  return src
+    ? <img src={src} alt={"Start frame: " + (frame.file_name || "library still")}
+        className="h-20 w-20 shrink-0 rounded-xl object-cover" />
+    : <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-dashed border-border text-xs text-muted-foreground">Still loading…</span>;
+}
 const framePayload = (frame, rightsConfirmed) => !frame ? undefined
   : frame.url ? { url: frame.url, rights_confirmed: rightsConfirmed }
   : { media_id: frame.media_id };
@@ -132,6 +155,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
   // auto-save landed, otherwise the file is stored once here), so
   // "Turn into a video" lands on the Video tab ready to describe motion.
   const appliedGeneratedNonce = useRef(0);
+  const promptEditedRef = useRef(false);
   useEffect(() => {
     if (!generatedImage?.nonce || generatedImage.nonce === appliedGeneratedNonce.current) return;
     appliedGeneratedNonce.current = generatedImage.nonce;
@@ -141,7 +165,10 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
           if (!mounted.current) return;
           setStartFrame({ media_id: generatedImage.mediaId,
             file_name: generatedImage.fileName || "Generated artwork",
+            thumb_url: generatedImage.url || "",
             provenance: generatedImage.provenance || "ifund-image" });
+          if (!promptEditedRef.current && generatedImage.description)
+            setPrompt(motionPromptForImage(generatedImage.description));
           requestId.current = "";
           refreshLibrary().catch(() => {});
           return;
@@ -154,7 +181,10 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
         if (!mounted.current) return;
         setStartFrame({ media_id: receipt.id,
           file_name: row?.file_name || generatedImage.fileName || "Generated artwork",
+          thumb_url: generatedImage.url || "",
           provenance: row?.provenance || generatedImage.provenance || "ifund-image" });
+        if (!promptEditedRef.current && generatedImage.description)
+          setPrompt(motionPromptForImage(generatedImage.description));
         requestId.current = "";
       } catch (cause) {
         if (mounted.current)
@@ -205,8 +235,8 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
     try {
       const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
       if (draft && typeof draft === "object") {
-        if (typeof draft.prompt === "string") setPrompt(draft.prompt);
-        if (draft.startFrame) setStartFrame(draft.startFrame);
+        if (typeof draft.prompt === "string" && !appliedGeneratedNonce.current) setPrompt(draft.prompt);
+        if (draft.startFrame && !appliedGeneratedNonce.current) setStartFrame(draft.startFrame);
         if (draft.endFrame) setEndFrame(draft.endFrame);
         if (Array.isArray(draft.scenes)) setScenes(draft.scenes.slice(0, 8));
         if (typeof draft.goalTitle === "string") setGoalTitle(draft.goalTitle);
@@ -687,10 +717,11 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
       <fieldset className="space-y-2 rounded-xl border border-border p-3">
         <legend className="px-1 text-sm font-medium">{label}</legend>
         {value ? (
-          <p role="status" className="text-sm">
+          <div role="status" className="flex flex-wrap items-center gap-3 text-sm">
+            <FrameThumb frame={value} libraryImages={libraryImages} />
             <span className="font-semibold">{value.url ? value.url : value.file_name || "Library still"}</span>
             <ProvenanceBadge frame={value} />
-          </p>
+          </div>
         ) : <p className="text-xs text-muted-foreground">{hint}</p>}
         <div className="space-y-2">
           <label className="block text-sm font-medium">Find a still in your library
@@ -803,7 +834,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
           {EDITOR_TABS.map(([id, label, fullLabel]) => (
             <button key={id} type="button" role="tab" id={"unified-tab-" + id}
               aria-selected={editorTab === id} aria-controls={"unified-panel-" + id} aria-label={fullLabel}
-              className="ifund-unified-tab" onClick={() => { setEditorTab(id);
+              className="ifund-unified-tab" onClick={() => { setEditorTab(id); setMessage(""); setError("");
               if (id === "image" || id === "storyboard")
                 refreshLibrary().catch(() => {}); }}>
               {label}
@@ -1008,17 +1039,22 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
         <label className="block text-sm font-medium">Describe the video
           <textarea className={field} rows={3} maxLength={900}
             value={prompt} disabled={Boolean(busy)}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder="A slow sunrise over a community garden, volunteers setting up a free book stall, warm morning light" />
+            onChange={(e) => { promptEditedRef.current = true; setPrompt(e.target.value); }}
+            placeholder="Describe how this image should move — for example, a slow zoom as light warms the scene" />
         </label>
-        <p className="text-sm text-muted-foreground">
-          {startFrame || endFrame || scenes.length > 0
-            ? <>Frames: {startFrame ? "start — " + provenanceLabel(startFrame) : "no start frame"}
-                {endFrame ? " · end — " + provenanceLabel(endFrame) : ""}
-                {scenes.length > 0 ? " · " + scenes.length + " storyboard scene" + (scenes.length === 1 ? "" : "s") : ""}.
-                Change them in the Image and Storyboard tabs — same project.</>
-            : <>No frames yet. Pick start/end stills in the Image tab, or build a storyboard — or generate from words alone.</>}
-        </p>
+        {startFrame || endFrame || scenes.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+            {startFrame && <FrameThumb frame={startFrame} libraryImages={libraryImages} />}
+            <p>
+              Frames: {startFrame ? <>start — {startFrame.file_name || "library still"} <ProvenanceBadge frame={startFrame} /></> : "no start frame"}
+              {endFrame ? " · end — " + provenanceLabel(endFrame) : ""}
+              {scenes.length > 0 ? " · " + scenes.length + " storyboard scene" + (scenes.length === 1 ? "" : "s") : ""}.
+              Change them in the Image and Storyboard tabs — same project.
+            </p>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">No frames yet. Pick start/end stills in the Image tab, or build a storyboard — or generate from words alone.</p>
+        )}
         <div className="ifund-card-grid grid gap-4 sm:grid-cols-3">
           <label className="block text-sm font-medium">Resolution
             <select className={field} value={(startFrame || endFrame) && resolution === "480P" ? "720P" : resolution} disabled={Boolean(busy)} onChange={(e) => setResolution(e.target.value)}>

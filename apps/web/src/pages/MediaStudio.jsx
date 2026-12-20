@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { uploadMyMedia } from "@/api/memberMedia";
+import { uploadMyMedia, listMyMedia, downloadMyMedia } from "@/api/memberMedia";
 import { authClient } from "@/api/auth";
 import { uploadCampaignCover } from "@/api/campaignCovers";
 import {deleteCampaignCover} from "@/api/campaignMedia.js";
@@ -48,6 +48,11 @@ import { encodeWavPCM16 } from "@/lib/audioExport.mjs";
 import { useEnumParam } from "@/hooks/useUrlState";
 import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
 import { publicMediaDirectSources, videoFromUrl } from "@/lib/videoLinks.js";
+import {
+  dedupeStudioItems, editorPickerOptions, parseProjectSnapshot,
+  provenanceForItem, serializeProjectSnapshot, sourceForProvenance,
+  studioProjectKey,
+} from "@/lib/studioProjectState.mjs";
 import { hapticSelect, hapticSuccess, hapticWarn } from "@/lib/haptics";
 
 const field = "mt-2 w-full min-h-11 rounded-xl border border-input bg-background px-4 py-2";
@@ -104,6 +109,8 @@ function loadPersistedLibrary(ownerId) {
         url: item.dataUrl || item.savedUrl,
         savedUrl: item.savedUrl || "",
         source: item.source || "saved",
+        mediaId: item.mediaId || "",
+        provenance: item.provenance || "",
         sessionOnly: false,
         persisted: true,
         createdAt: item.createdAt || Date.now(),
@@ -149,19 +156,74 @@ export default function MediaStudio() {
   const [tab, setTabParam] = useEnumParam({ param: "tab", allowed: MEDIA_STUDIO_TABS, fallback: "generator" });
   const setTab = (next) => {
     hapticSelect();
+    // Notices belong to the action that raised them: never carry a
+    // stale "Turning your image into a video…" into another tab.
+    // Handlers that set a notice after setTab still show theirs.
+    setNotice("");
+    setError("");
     setTabParam(next);
   };
 
   const [items, setItems] = useState([]);
+  const itemsRef = useRef([]);
+  itemsRef.current = items;
   const [libraryOwnerId, setLibraryOwnerId] = useState(null);
+  const ownerRef = useRef(undefined);
+  const [libraryRows, setLibraryRows] = useState([]);
+  // Generator prompt lives here (controlled) so tab switches, editor
+  // round-trips, remounts and session restore never lose it.
+  const [imagePrompt, setImagePrompt] = useState({ title: "", description: "", style: "interstellar", exactCaption: "" });
   useEffect(() => {
     let live = true;
     const apply = (user) => {
       if (!live) return;
       const ownerId = user && !user.is_anonymous ? user.id : null;
+      // Same owner (initial session, token refresh, re-login as the
+      // same member): keep items and Editor selection exactly as they
+      // are. Resetting here emptied the Editor after generation.
+      if (ownerRef.current === ownerId) return;
+      ownerRef.current = ownerId;
       setLibraryOwnerId(ownerId);
-      setItems(loadPersistedLibrary(ownerId));
-      setSelectedId("");
+      if (!ownerId) {
+        setItems([]);
+        setSelectedId("");
+        setLibraryRows([]);
+        return;
+      }
+      const persisted = loadPersistedLibrary(ownerId);
+      setItems((current) => dedupeStudioItems([...current, ...persisted]));
+      // Restore the durable project snapshot: prompt, caption, and the
+      // selected asset re-opened from its private-library row, so a
+      // session expiry + re-login returns to the same Editor project.
+      let snapshot = null;
+      try { snapshot = parseProjectSnapshot(localStorage.getItem(studioProjectKey(ownerId))); } catch { snapshot = null; }
+      if (snapshot?.prompt?.title || snapshot?.prompt?.description)
+        setImagePrompt((current) => (current.title || current.description ? current : snapshot.prompt));
+      if (snapshot?.caption)
+        setCaption((current) => current || snapshot.caption);
+      listMyMedia(authClient()).then(async (rows) => {
+        if (!live || ownerRef.current !== ownerId) return;
+        setLibraryRows(rows);
+        const wanted = snapshot?.selected?.mediaId;
+        if (!wanted) return;
+        const existing = itemsRef.current.find((entry) => entry.mediaId === wanted);
+        if (existing) { setSelectedId(existing.id); return; }
+        const row = rows.find((entry) => entry.id === wanted && !entry.deletion_requested_at);
+        if (!row) return;
+        try {
+          const blob = await downloadMyMedia(authClient(), row);
+          if (!live || ownerRef.current !== ownerId) return;
+          const file = new File([blob], row.file_name, { type: row.content_type });
+          const item = addItem({
+            file, url: URL.createObjectURL(blob), name: row.file_name,
+            kind: row.content_kind, mediaId: row.id,
+            provenance: row.provenance || snapshot.selected.provenance,
+            source: sourceForProvenance(row.provenance || snapshot.selected.provenance),
+            sessionOnly: false,
+          });
+          setSelectedId(item.id);
+        } catch { /* asset stays in the Library; nothing is faked */ }
+      }).catch(() => {});
     };
     authClient().auth.getUser().then(({ data }) => apply(data?.user)).catch(() => apply(null));
     const { data } = authClient().auth.onAuthStateChange((event, session) => {
@@ -169,6 +231,8 @@ export default function MediaStudio() {
       apply(session?.user || null);
     });
     return () => { live = false; data?.subscription?.unsubscribe(); };
+    // addItem is a stable-enough helper defined below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [selectedId, setSelectedId] = useState("");
   const [notice, setNotice] = useState("");
@@ -233,12 +297,39 @@ export default function MediaStudio() {
     try {
       const durable = items
         .filter((item) => item.savedUrl || item.dataUrl)
-        .map((item) => ({ id: item.id, kind: item.kind, name: item.name, savedUrl: item.savedUrl || "", source: item.source, createdAt: item.createdAt, dataUrl: item.dataUrl || "" }));
+        .map((item) => ({ id: item.id, kind: item.kind, name: item.name, savedUrl: item.savedUrl || "", source: item.source, mediaId: item.mediaId || "", provenance: provenanceForItem(item), createdAt: item.createdAt, dataUrl: item.dataUrl || "" }));
       localStorage.setItem(key, JSON.stringify(durable));
     } catch {
       // Storage full or unavailable: session items still work; nothing is faked.
     }
   }, [items, libraryOwnerId]);
+
+  // Durable project snapshot (selected asset identity + prompt +
+  // caption) per owner, so session expiry/re-login restores the same
+  // Editor project instead of an empty bench.
+  const selectedForSnapshot = items.find((item) => item.id === selectedId) || null;
+  useEffect(() => {
+    const key = studioProjectKey(libraryOwnerId);
+    if (!key) return;
+    try {
+      localStorage.setItem(key, serializeProjectSnapshot({
+        selected: selectedForSnapshot, prompt: imagePrompt, caption,
+      }));
+    } catch { /* storage unavailable: session state still works */ }
+    // selectedForSnapshot identity changes with items; snapshot fields are stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [libraryOwnerId, selectedId, selectedForSnapshot?.mediaId, imagePrompt, caption]);
+
+  // Editor picker lists the private library too: refresh rows when
+  // the Editor opens so newly saved media is pickable immediately.
+  useEffect(() => {
+    if (tab !== "editor" || !libraryOwnerId) return;
+    let live = true;
+    listMyMedia(authClient())
+      .then((rows) => { if (live) setLibraryRows(rows); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [tab, libraryOwnerId]);
 
   // Custom presets are the member's own saved levels, kept in this browser.
   useEffect(() => {
@@ -266,14 +357,54 @@ export default function MediaStudio() {
   // load an uploaded track without a second upload. Linked videos carry
   // embed/provider/sourceUrl instead of a File: they play from their
   // provider and are session-only by design.
-  function addItem({ file, url, name, kind, source, savedUrl = "", sessionOnly = true, embed = false, provider = "", sourceUrl = "", mediaId = "" }) {
+  function addItem({ file, url, name, kind, source, savedUrl = "", sessionOnly = true, embed = false, provider = "", sourceUrl = "", mediaId = "", provenance = "" }) {
+    // An existing private-library row opens as itself: never a second
+    // copy, never relabelled. Re-opening selects the same item.
+    if (mediaId) {
+      const existing = itemsRef.current.find((entry) => entry.mediaId === mediaId);
+      if (existing) {
+        const merged = {
+          ...existing,
+          file: existing.file || file || null,
+          url: existing.url || url,
+          provenance: provenanceForItem({ ...existing, provenance: provenance || existing.provenance }),
+        };
+        setItems((current) => dedupeStudioItems(current.map((entry) => (entry.id === existing.id ? merged : entry))));
+        return merged;
+      }
+    }
     const item = {
       id: nextItemId(), file, kind, name, url, savedUrl, source, mediaId,
+      provenance: provenance || provenanceForItem({ source, kind }),
       sessionOnly, persisted: !sessionOnly, createdAt: Date.now(),
       embed, provider, sourceUrl,
     };
-    setItems((current) => [item, ...current]);
+    setItems((current) => dedupeStudioItems([item, ...current]));
     return item;
+  }
+
+  // Open a private-library row in the Editor referencing the row
+  // itself (mediaId + stored provenance), so Publish/start-frame use
+  // the existing file instead of uploading a duplicate.
+  async function openLibraryRow(row) {
+    if (!row) return;
+    const existing = itemsRef.current.find((entry) => entry.mediaId === row.id);
+    if (existing) { sendToEditor(existing); return; }
+    setError("");
+    try {
+      const blob = await downloadMyMedia(authClient(), row);
+      const file = new File([blob], row.file_name, { type: row.content_type });
+      const item = addItem({
+        file, url: URL.createObjectURL(blob), name: row.file_name,
+        kind: row.content_kind, mediaId: row.id,
+        provenance: row.provenance || "uploaded",
+        source: sourceForProvenance(row.provenance),
+        sessionOnly: false,
+      });
+      sendToEditor(item);
+    } catch (cause) {
+      setError(cause?.message || "That library item could not be opened.");
+    }
   }
 
   async function addUpload(file, source = "uploaded") {
@@ -370,7 +501,7 @@ export default function MediaStudio() {
   // --- Generator wiring: AI Image Studio stays the only image generator. ---
   function handleArtworkReady({ file, url, kind }) {
     if (!file || !url) return;
-    const item = addItem({ file, url, name: file.name || "Generated artwork", kind: "image", source: "generated" });
+    const item = addItem({ file, url, name: file.name || "Generated artwork", kind: "image", source: "generated", provenance: kind === "improved" ? "uploaded" : "ifund-image" });
     lastGeneratedRef.current = { id: item.id, file };
     readAsDataUrl(file).then((dataUrl) => {
       if (dataUrl) setItems((current) => current.map((entry) => (entry.id === item.id ? { ...entry, dataUrl, url: dataUrl } : entry)));
@@ -395,6 +526,7 @@ export default function MediaStudio() {
       (entry.id === targetId || entry.file === file ? { ...entry, mediaId } : entry)));
     setGeneratedImage({ nonce: Date.now(), mediaId, file,
       fileName: file?.name || "Generated artwork",
+      description: imagePrompt.description,
       provenance: kind === "improved" ? "uploaded" : "ifund-image" });
   }
 
@@ -420,7 +552,9 @@ export default function MediaStudio() {
     setError("");
     setGeneratedImage({ nonce: Date.now(), mediaId: item.mediaId || "",
       file, fileName: item.name || "Generated artwork",
-      provenance: item.source === "generated" ? "ifund-image" : "uploaded" });
+      url: item.dataUrl || item.url || "",
+      description: imagePrompt.description,
+      provenance: provenanceForItem(item) });
     setVideoFocusNonce((current) => current + 1);
     setTab("generator");
     setNotice("Turning your image into a video — it is loaded as the start frame. Describe how it should move, then Generate.");
@@ -1102,6 +1236,8 @@ export default function MediaStudio() {
             videoFocusNonce={videoFocusNonce}
             imageStudio={(
               <AIImageStudio
+                promptValue={imagePrompt}
+                onPromptChange={setImagePrompt}
                 onArtworkReady={handleArtworkReady}
                 onArtworkSaved={handleArtworkSaved}
                 onArtworkStored={handleArtworkStored}
@@ -1114,7 +1250,8 @@ export default function MediaStudio() {
             onSendToEditor={({ file, url, kind, mediaId }) => {
               const item = addItem({ file, url, mediaId,
                 name: file?.name || (kind === "image" ? "Extracted frame" : "Generated video"),
-                kind: kind === "image" ? "image" : "video", source: "generated" });
+                kind: kind === "image" ? "image" : "video", source: "generated",
+                provenance: kind === "image" ? "extracted-frame" : "ifund-video" });
               sendToEditor(item);
             }}
           />
@@ -1143,10 +1280,23 @@ export default function MediaStudio() {
                     if (item) { setSelectedId(item.id); setVideoMeta(null); }
                   }} />
               </label>
-              {items.length > 0 && (
-                <SearchableSelect label="Open an item from the Library — type to find" value={selectedId}
-                  options={[{ value: "", label: "Choose media…" }, ...items.filter((item) => item.kind !== "audio").map((item) => ({ value: item.id, label: `${item.name} (${item.kind})` }))]}
-                  onChange={(value) => { setSelectedId(value); setVideoMeta(null); }} className="sm:max-w-md" />
+              {(items.length > 0 || libraryRows.length > 0) && (
+                <SearchableSelect label="Open an item from the Library — type to find"
+                  value={selected ? "item:" + selected.id : ""}
+                  options={[{ value: "", label: "Choose media…" },
+                    ...editorPickerOptions(items, libraryRows).map((option) => ({
+                      value: option.value,
+                      label: option.label + " — " + provenanceMeta(option.provenance).label,
+                    }))]}
+                  onChange={(value) => {
+                    setVideoMeta(null);
+                    if (value.startsWith("library:")) {
+                      const row = libraryRows.find((entry) => entry.id === value.slice(8));
+                      if (row) void openLibraryRow(row);
+                    } else if (value.startsWith("item:")) {
+                      setSelectedId(value.slice(5));
+                    } else setSelectedId("");
+                  }} className="sm:max-w-md" />
               )}
             </div>
             <details className="rounded-xl border-2 border-slate-500 p-3">
@@ -1210,11 +1360,9 @@ export default function MediaStudio() {
                       <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-slate-500 px-4 py-2 font-semibold text-slate-100" onClick={() => setTab("generator")}>
                         Back to Generator
                       </button>
-                      {selected.source === "generated" && (
-                        <span className={"inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold " + provenanceMeta("ifund-image").chip}>
-                          {provenanceMeta("ifund-image").label}
-                        </span>
-                      )}
+                      <span className={"inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold " + provenanceMeta(provenanceForItem(selected)).chip}>
+                        {provenanceMeta(provenanceForItem(selected)).label}
+                      </span>
                     </div>
                   )}
                   <div className="mx-auto w-full overflow-hidden rounded-xl border border-slate-500 bg-black"
@@ -1379,7 +1527,11 @@ export default function MediaStudio() {
             <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-4">
               <img src={selected.url} alt={`Preview of ${selected.name}`} className="h-20 w-20 rounded-xl object-cover" />
               <div className="min-w-0 flex-1">
-                <p className="font-semibold">Sounds for {selected.name}</p>
+                <p className="font-semibold">Sounds for {selected.name}{" "}
+                  <span className={"inline-flex rounded-full px-2 py-0.5 text-xs font-bold " + provenanceMeta(provenanceForItem(selected)).chip}>
+                    {provenanceMeta(provenanceForItem(selected)).label}
+                  </span>
+                </p>
                 <p className="text-sm text-muted-foreground">
                   Mix voice, music, and effects here. Sound plays with a video, so turn this
                   image into a video and attach your clip to it — the image stays selected as
@@ -1561,9 +1713,9 @@ export default function MediaStudio() {
       {tab === "library" && (
         <div role="tabpanel" id="studio-panel-library" aria-labelledby="studio-tab-library" className="ifund-studio-panel space-y-5">
           <StoredCoverLibrary/>
-          <PrivateMediaLibrary onOpenMedia={async file=>{
-            const item=await addUpload(file,"cloud-library");
-            if(item){setSelectedId(item.id);setVideoMeta(null);setTab("editor");}
+          <PrivateMediaLibrary onOpenMedia={async (file, row)=>{
+            if (row?.id) { await openLibraryRow(row); return; }
+            setError("That library item could not be identified, so it was not opened as a copy.");
           }}/>
           <CollapsibleSection title="Library" accent="hazard" ariaLabel="Studio library" defaultOpen={false} storageKey="studio-library"
             description="Media kept on this device.">
@@ -1595,7 +1747,7 @@ export default function MediaStudio() {
                     <MediaItemThumb kind={item.kind} url={item.embed ? "" : item.url} name={item.name} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{item.name}</p>
-                      <p className="mt-1"><span className={"inline-flex rounded-full px-2 py-0.5 text-xs font-bold " + provenanceMeta(item.source === "generated" ? (item.kind === "video" ? "ifund-video" : "ifund-image") : "uploaded").chip}>{provenanceMeta(item.source === "generated" ? (item.kind === "video" ? "ifund-video" : "ifund-image") : "uploaded").label}</span></p>
+                      <p className="mt-1"><span className={"inline-flex rounded-full px-2 py-0.5 text-xs font-bold " + provenanceMeta(provenanceForItem(item)).chip}>{provenanceMeta(provenanceForItem(item)).label}</span></p>
                       <p className="text-xs text-muted-foreground">
                         {item.kind} · {item.source === "generated" ? "Generated here" : item.source === "saved" ? "Saved on this device" : "Uploaded"} · {item.sessionOnly ? "This session only" : "Saved on this device"}
                         {item.savedUrl ? " · Cover link saved" : ""}
@@ -1645,11 +1797,9 @@ export default function MediaStudio() {
                 <p className="min-w-0 flex-1 text-sm">
                   <span className="font-semibold">{selected.name}</span> is the item that will
                   post, with your caption below.
-                  {selected.source === "generated" && (
-                    <span className={"ml-2 inline-flex rounded-full px-2 py-0.5 text-xs font-bold " + provenanceMeta("ifund-image").chip}>
-                      {provenanceMeta("ifund-image").label}
-                    </span>
-                  )}
+                  <span className={"ml-2 inline-flex rounded-full px-2 py-0.5 text-xs font-bold " + provenanceMeta(provenanceForItem(selected)).chip}>
+                    {provenanceMeta(provenanceForItem(selected)).label}
+                  </span>
                 </p>
               </div>
             )}

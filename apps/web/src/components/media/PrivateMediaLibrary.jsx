@@ -106,7 +106,7 @@ export default function PrivateMediaLibrary({onOpenMedia}){
   await run("open",async()=>{
    const blob=await downloadMyMedia(authClient(),item);
    const file=new File([blob],item.file_name,{type:item.content_type});
-   await onOpenMedia(file);
+   await onOpenMedia(file,item);
   },{refresh:false});
  }
  async function remove(item){
