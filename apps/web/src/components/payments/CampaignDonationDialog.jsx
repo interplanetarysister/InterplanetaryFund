@@ -253,7 +253,7 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
   // iframe or a misleading payment success state inside the native shell.
   if (nativeCheckoutUnavailable) return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md bg-white p-6 text-slate-900">
+      <DialogContent className="ifund-donate-sheet max-w-md bg-white p-6 text-slate-900">
         <DialogHeader>
           <DialogTitle>Mobile donations are not available yet</DialogTitle>
           <DialogDescription>
@@ -277,11 +277,11 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
     if(!value){tokens.current.clear();keys.current.clear();checkoutTokens.current.clear();setComplete(false);setError("");}
     onOpenChange?.(value);
   }}>
-    <DialogContent className="flex max-h-[calc(100dvh-1rem)] flex-col gap-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-3xl border border-[#dce4f2] bg-white p-0 shadow-[0_24px_80px_rgba(0,48,135,.2)] sm:max-h-[min(90dvh,52rem)] sm:max-w-xl">
-      <DialogHeader className="space-y-3 border-b border-[#e5ebf5] bg-gradient-to-b from-[#f2f7ff] to-white px-5 pb-5 pt-6 text-left sm:px-6">
+    <DialogContent className="ifund-donate-sheet flex max-h-[calc(100dvh-1rem)] flex-col gap-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-3xl border border-[#dce4f2] bg-white p-0 shadow-[0_24px_80px_rgba(0,48,135,.2)] sm:max-h-[min(90dvh,52rem)] sm:max-w-xl">
+      <DialogHeader className="ifund-donate-header space-y-3 border-b border-[#e5ebf5] bg-gradient-to-b from-[#f2f7ff] to-white px-5 pb-5 pt-6 text-left sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
           <p className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[.16em] text-[#003087]"><HandHeart className="h-4 w-4" aria-hidden="true" /> Fueling Bay · Donate</p>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c5d6ee] bg-white px-3 py-1 text-xs font-semibold text-[#003087]"><LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" /> Secure checkout by PayPal</span>
+          <span className="ifund-donate-secure-pill inline-flex items-center gap-1.5 rounded-full border border-[#c5d6ee] bg-white px-3 py-1 text-xs font-semibold text-[#003087]"><LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" /> Secure checkout by PayPal</span>
         </div>
         {natureSrc && <div aria-hidden="true" className="ifund-fueling-backdrop" style={{ backgroundImage: `url(${natureSrc})`, height: 128 }} />}
         <div className="flex items-start gap-3 pr-9">
@@ -303,8 +303,8 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
             {FUELING_AMOUNT_CHIPS.map(value=><button key={value} type="button" disabled={checkoutLocked} aria-pressed={Number(amount)===value}
               className={Number(amount)===value
-                ? "min-h-11 rounded-xl border-2 border-cyan-500 bg-cyan-50 text-sm font-bold text-blue-950 shadow-sm"
-                : "min-h-11 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:border-cyan-500"}
+                ? "ifund-donate-chip-selected min-h-11 rounded-xl border-2 border-cyan-500 bg-cyan-50 text-sm font-bold text-blue-950 shadow-sm"
+                : "ifund-donate-chip min-h-11 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:border-cyan-500"}
               onClick={()=>setAmount(String(value))}>{"$"+value}</button>)}
           </div>
         </div>
