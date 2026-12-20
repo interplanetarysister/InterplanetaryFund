@@ -73,12 +73,17 @@ export default function Home() {
           submitLabel="Launch Campaign" maxLength={1500}
           note="Your idea stays private until you choose to publish."
           onSubmit={begin} className="mt-9 w-full max-w-2xl !rounded-3xl !border-cyan-100/25 !bg-[#111a30]/95 !p-5 sm:!p-7" />
-        <div className="mt-7 flex flex-wrap items-center justify-center gap-3 text-sm">
+        {/* Hero strip well: dark in BOTH themes. Portrait hero content
+            is taller than 100dvh, so this strip can fall past the
+            eclipse layer onto the light surface — pale cyan/slate
+            text there failed contrast. The well guarantees AA. */}
+        <div className="ifund-home-hero-strip mt-7 w-full max-w-3xl">
+        <div className="flex flex-wrap items-center justify-center gap-3 text-sm">
           <Link to="/create?manual=1" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-cyan-300/40 px-5 font-semibold text-cyan-100 hover:bg-cyan-100/10"><Sparkles className="h-4 w-4" /> Launch Campaign</Link>
           <Link to="/discover" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/20 px-5 font-semibold text-slate-200 hover:bg-white/10"><Compass className="h-4 w-4" /> Star Map — explore campaigns</Link>
         </div>
         <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-          {!signedIn && <Link to="/register" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-cyan-300 px-6 font-bold text-slate-950 hover:bg-cyan-200"><Sparkles className="h-5 w-5" /> Create free account</Link>}
+          {!signedIn && <Link to="/register" className="ifund-strip-cta inline-flex min-h-12 items-center gap-2 rounded-xl bg-cyan-300 px-6 font-bold text-slate-950 hover:bg-cyan-200"><Sparkles className="h-5 w-5" /> Create free account</Link>}
           <Link to="/walkthrough" className="inline-flex min-h-12 items-center rounded-xl border border-cyan-200/50 px-5 font-semibold text-cyan-100 hover:bg-cyan-100/10">New? Take the walkthrough</Link>
           <Link to="/download" className="inline-flex min-h-12 items-center rounded-xl px-4 font-semibold text-cyan-200 underline underline-offset-4 hover:text-white">Get the IFund app</Link>
         </div>
@@ -91,6 +96,7 @@ export default function Home() {
         <a href="#missions-in-orbit" className="ifund-scroll-cue mt-4 text-sm font-semibold text-cyan-100">Missions in Orbit <ChevronDown className="h-4 w-4" aria-hidden="true" /></a>
         <p className="mt-2 text-xs text-slate-300">Eclipse artwork generated in-browser with CSS for Interplanetary Fund; no photograph.</p>
         {!signedIn && <p className="mt-6 text-sm text-slate-300">Already a member? <Link to="/login" className="inline-flex min-h-11 items-center font-semibold text-cyan-200 underline underline-offset-4">Log in</Link></p>}
+        </div>
       </section>
     {reliefCampaigns.length > 0 && (
       <section className="mx-auto max-w-6xl px-5 pb-2 pt-2 sm:px-8" aria-label="Disaster relief campaigns">

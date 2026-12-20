@@ -110,7 +110,7 @@ test("aria-hidden inventory pinned: 330 literal true, none dynamic, none focusab
   // overstated the literal count and failed on main. Phase 2 adds 7
   // decorative aria-hidden (vine leaves, orbit ring, hero backdrop,
   // milestone bloom glyph, sticky Heart, NEXUS Send repair).
-  assert.equal(count(texts, 'aria-hidden="true"'), 330); // +plan-card status glyph 2026-12-19
+  assert.equal(count(texts, 'aria-hidden="true"'), 331); // +plan-card glyph, +drawer Account User icon repair2 (decorative, link named)
   assert.equal(count(texts, "aria-hidden={"), 0);
   assert.equal(count(texts, 'aria-hidden="false"'), 0);
   for (const [file, text] of texts) {
@@ -221,6 +221,6 @@ test("lucide icon inventory pinned for the next sweep", () => {
       }
     }
   }
-  assert.equal(total, 459); // +3 lucide icons Phase 1 (Bell/Search/Rocket net)
-  assert.equal(hidden, 254); // traced 250 on main (earlier 311 pin overstated) + sticky Heart + NEXUS Send Phase 2
+  assert.equal(total, 460); // +drawer Account User icon repair2 // +3 lucide icons Phase 1 (Bell/Search/Rocket net)
+  assert.equal(hidden, 255); // +drawer Account User icon aria-hidden repair2 // traced 250 on main (earlier 311 pin overstated) + sticky Heart + NEXUS Send Phase 2
 });

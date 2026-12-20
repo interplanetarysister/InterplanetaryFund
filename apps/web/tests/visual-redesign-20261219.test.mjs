@@ -167,3 +167,58 @@ test("repair round: tab rows wrap, Nexus voice controls reachable", () => {
   assert.match(css, /\.ifund-agent-side-panel \{ overflow-y: auto/);
   assert.match(css, /\.ifund-agent-panel-compose \{\s*position: sticky; bottom: 0/);
 });
+
+// --- Repair round 2 2026-12-20: portrait recheck (c) + (f) ---
+function luminance(hex) {
+  const c = hex.replace("#", "");
+  const rgb = [0, 2, 4].map((i) => parseInt(c.slice(i, i + 2), 16) / 255)
+    .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+}
+const contrast = (a, b) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+test("(c) home hero strip is a dark well with AA text in both themes", () => {
+  const home = read("src/pages/Home.jsx");
+  assert.match(home, /ifund-home-hero-strip/);
+  // Strip wraps walkthrough/app/count/cue/credit, not just part of it.
+  const strip = home.slice(home.indexOf("ifund-home-hero-strip"));
+  for (const text of ["New? Take the walkthrough", "Get the IFund app",
+    "active missions in orbit right now", "Missions in Orbit",
+    "Eclipse artwork generated in-browser"]) {
+    assert.ok(strip.includes(text), `strip contains: ${text}`);
+  }
+  const css = read("src/styles/visual-redesign.css");
+  const bg = css.match(/\.ifund-home-hero-strip \{[^}]*background: (#[0-9a-f]{6})/i)[1];
+  const fg = css.match(/\.ifund-home-hero-strip \{[^}]*color: (#[0-9a-f]{6})/i)[1];
+  const muted = css.match(/\.ifund-home-hero-strip p \{ color: (#[0-9a-f]{6})/i)[1];
+  const link = css.match(/\.ifund-home-hero-strip a \{ color: (#[0-9a-f]{6})/i)[1];
+  for (const [name, color] of [["text", fg], ["muted", muted], ["link", link]]) {
+    assert.ok(contrast(color, bg) >= 4.5, `${name} ${color} on ${bg} = ${contrast(color, bg).toFixed(2)}:1 >= 4.5`);
+  }
+  // No light-theme override may lighten the well (both themes same).
+  assert.doesNotMatch(css, /:not\(\.dark\)[^{]*\.ifund-home-hero-strip/);
+});
+
+test("(f) floating rail + QuickActions hidden below lg, replacements reachable", async () => {
+  const css = read("src/styles/visual-redesign.css");
+  assert.match(css, /@media \(max-width: 1023\.98px\) \{\s*\.ifund-global-pill-rail,\s*\.ifund-quick-actions \{ display: none !important; \}/);
+  const { BOTTOM_TABS, PUBLIC_BOTTOM_TABS, PRIMARY_NAV, MORE_NAV } = await import("../src/lib/navModel.mjs");
+  for (const tabs of [BOTTOM_TABS, PUBLIC_BOTTOM_TABS]) {
+    assert.ok(tabs.some((t) => t.to === "/create" && t.label === "Launch"), "Launch in bottom nav");
+    assert.ok(tabs.some((t) => t.to === "/agents" && t.label === "NEXUS"), "NEXUS in bottom nav");
+  }
+  // Bottom-nav NEXUS opens the one chat panel, not just the page.
+  assert.match(read("src/components/MobileBottomNav.jsx"),
+    /to === "\/agents"\) window\.dispatchEvent\(new CustomEvent\("ifund-open-agent"/);
+  // Account reachable: drawer row (signed-in profile / signed-out
+  // login) + nav model profile/following destinations preserved.
+  const layout = read("src/components/Layout.jsx");
+  assert.match(layout, /ifund-drawer-account/);
+  assert.match(layout, /showMemberNav \? "\/profile" : "\/login"/);
+  const all = [...PRIMARY_NAV, ...MORE_NAV];
+  assert.ok(all.some((t) => t.to === "/profile"), "profile in drawer/sidebar nav");
+  assert.ok(all.some((t) => t.to === "/following"), "following in drawer/sidebar nav");
+});
