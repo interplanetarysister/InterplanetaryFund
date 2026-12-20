@@ -208,6 +208,7 @@ export default function Help() {
           Signed-in members can open a support ticket and track its status. Public email contact remains available; never include passwords, authentication codes, or card details.
         </p>
         <Link to="/help?tab=tickets" className="inline-flex min-h-11 items-center mt-4 mr-4 text-cyan-700 font-semibold underline underline-offset-4">Open a support ticket <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" /></Link>
+        <Link to="/notifications#report-issue" className="inline-flex min-h-11 items-center mt-4 mr-4 text-cyan-700 font-semibold underline underline-offset-4">Report an issue &amp; track its repair <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" /></Link>
         <a href="mailto:support@interplanetaryfund.com" className="inline-flex min-h-11 items-center mt-4 text-cyan-700 font-semibold underline underline-offset-4">
           Email IFund support <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
         </a>
