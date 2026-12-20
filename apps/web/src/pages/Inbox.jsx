@@ -271,16 +271,6 @@ export default function Inbox() {
           </article>
         ))}
         {businessReplyNotice && <p role="status" className="text-sm text-emerald-700">{businessReplyNotice}</p>}
-        {businessMailStatus === "ready" && businessOutbox.length > 0 && <div className="space-y-2">
-          <h3 className="text-sm font-semibold">Business outbox</h3>
-          {businessOutbox.map(message => (
-            <p key={message.id} className="break-words rounded-xl border border-border bg-background p-3 text-sm">
-              From {message.from_address} to {message.to_address} — {message.subject || "(No subject)"} · <span className="capitalize">{message.status}</span>
-              {message.status === "queued" && <span className="text-muted-foreground"> (not sent yet{message.failure_reason ? ` — last attempt: ${String(message.failure_reason).replaceAll("_", " ")}; it will retry automatically` : " — outbound mail is being verified"})</span>}
-              {message.status === "failed" && <span className="text-muted-foreground"> (not sent{message.failure_reason ? ` — ${String(message.failure_reason).replaceAll("_", " ")}` : ""}. Reply again to try again.)</span>}
-            </p>
-          ))}
-        </div>}
       </section>}
       <section aria-label="Your IFund mailbox" aria-describedby={memberMailError && !recipientInvalid && !subjectInvalid && !bodyInvalid ? "member-mail-error" : undefined} className="space-y-3 rounded-2xl border border-cyan-700/30 bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -316,18 +306,6 @@ export default function Inbox() {
               <p className="whitespace-pre-wrap break-words text-sm">{message.content || "(No text body)"}</p>
             </article>
           ))}
-          {memberMail.outbox.length > 0 && <div id="outbox" className="space-y-2">
-            <h3 className="text-sm font-semibold">Outbox</h3>
-            {memberMail.outbox.map(message => (
-              <p key={message.id} className="break-words rounded-xl border border-border bg-background p-3 text-sm">
-                To {message.to_address} — {message.subject || "(No subject)"} · <span className="capitalize">{message.status}</span>
-                {message.status === "queued" && <span className="text-muted-foreground"> (not sent yet{message.failure_reason ? ` — last attempt: ${String(message.failure_reason).replaceAll("_", " ")}; it will retry automatically` : " — outbound mail is being verified"})</span>}
-                {message.status === "failed" && <span className="text-muted-foreground"> (not sent{message.failure_reason ? ` — ${String(message.failure_reason).replaceAll("_", " ")}` : ""}. Compose a new message to try again.)</span>}
-                {message.status === "queued" && <button type="button" className="ml-2 min-h-11 rounded-lg border border-border px-3 text-xs"
-                  onClick={async () => { try { await cancelMemberMail(authClient(), message.id); await loadMemberMailbox(); } catch (e) { setMemberMailError(e.message); } }}>Cancel queued</button>}
-              </p>
-            ))}
-          </div>}
           <form onSubmit={submitCompose} className="space-y-2" aria-label="Compose mail">
             <h3 className="text-sm font-semibold">{compose.inReplyTo ? "Reply" : "Compose"}</h3>
             <input required type="email" autoComplete="off" inputMode="email" value={compose.to} aria-label="Recipient" aria-invalid={recipientInvalid || undefined} aria-errormessage={recipientInvalid ? "member-mail-error" : undefined} aria-describedby={recipientInvalid ? "member-mail-error" : undefined}
@@ -346,6 +324,38 @@ export default function Inbox() {
             <p className="text-xs text-muted-foreground">Messages queue safely and send once outbound mail is verified. A queued message has not been sent.</p>
           </form>
         </>}
+      </section>
+      <section id="outbox" aria-label="Outbox" className="space-y-3 rounded-2xl border border-cyan-700/30 bg-card p-4">
+        <div>
+          <h2 className="font-semibold">Outbox</h2>
+          <p className="text-xs text-muted-foreground">Queued, sending, sent, failed, and cancelled mail. Queued mail has not been sent until outbound mail is verified.</p>
+        </div>
+        {memberMailStatus === "loading" && <p role="status" className="text-sm text-muted-foreground">Checking your outbox…</p>}
+        {memberMailStatus === "unavailable" && <p className="text-sm text-muted-foreground">Your outbox could not be verified right now.</p>}
+        {memberMailStatus === "not-active" && !isAdmin && <p className="text-sm text-muted-foreground">No queued mail. An active @interplanetaryfund.com mailbox is needed to queue mail.</p>}
+        {memberMailStatus === "ready" && memberMail && (memberMail.outbox.length ? memberMail.outbox.map(message => (
+          <p key={message.id} className="break-words rounded-xl border border-border bg-background p-3 text-sm">
+            To {message.to_address} — {message.subject || "(No subject)"} · <span className="capitalize">{message.status}</span>
+            {message.status === "queued" && <span className="text-muted-foreground"> (not sent yet{message.failure_reason ? ` — last attempt: ${String(message.failure_reason).replaceAll("_", " ")}; it will retry automatically` : " — outbound mail is being verified"})</span>}
+            {message.status === "failed" && <span className="text-muted-foreground"> (not sent{message.failure_reason ? ` — ${String(message.failure_reason).replaceAll("_", " ")}` : ""}. Compose a new message to try again.)</span>}
+            {message.status === "cancelled" && <span className="text-muted-foreground"> (not sent)</span>}
+            {message.status === "queued" && <button type="button" className="ml-2 min-h-11 rounded-lg border border-border px-3 text-xs"
+              onClick={async () => { try { await cancelMemberMail(authClient(), message.id); await loadMemberMailbox(); } catch (e) { setMemberMailError(e.message); } }}>Cancel queued</button>}
+          </p>
+        )) : <p className="text-sm text-muted-foreground">No queued mail.</p>)}
+        {isAdmin && <div className="space-y-2">
+          <h3 className="text-sm font-semibold">Business outbox</h3>
+          {businessMailStatus === "loading" && <p role="status" className="text-sm text-muted-foreground">Checking business outbox…</p>}
+          {businessMailStatus === "unavailable" && <p className="text-sm text-muted-foreground">Business outbox could not be verified right now.</p>}
+          {businessMailStatus === "ready" && (businessOutbox.length ? businessOutbox.map(message => (
+            <p key={message.id} className="break-words rounded-xl border border-border bg-background p-3 text-sm">
+              From {message.from_address} to {message.to_address} — {message.subject || "(No subject)"} · <span className="capitalize">{message.status}</span>
+              {message.status === "queued" && <span className="text-muted-foreground"> (not sent yet{message.failure_reason ? ` — last attempt: ${String(message.failure_reason).replaceAll("_", " ")}; it will retry automatically` : " — outbound mail is being verified"})</span>}
+              {message.status === "failed" && <span className="text-muted-foreground"> (not sent{message.failure_reason ? ` — ${String(message.failure_reason).replaceAll("_", " ")}` : ""}. Reply again to try again.)</span>}
+              {message.status === "cancelled" && <span className="text-muted-foreground"> (not sent)</span>}
+            </p>
+          )) : <p className="text-sm text-muted-foreground">No queued business mail.</p>)}
+        </div>}
       </section>
       <p className="text-sm text-muted-foreground">To talk to an IFund agent, open <Link to="/messaging" className="font-semibold text-cyan-600 underline">Messaging</Link>. Mail does not show private agent conversations.</p>
       <section className="flex flex-wrap gap-2" aria-label="Mail filters">
