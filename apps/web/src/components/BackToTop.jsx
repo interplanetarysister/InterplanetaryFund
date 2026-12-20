@@ -29,7 +29,11 @@ export default function BackToTop() {
         if (target && "scrollTo" in target) target.scrollTo({ top: 0, behavior: "smooth" });
         else window.scrollTo({ top: 0, behavior: "smooth" });
       }}
-      className="fixed left-4 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] md:left-auto md:right-4 md:bottom-[6.25rem] z-30 w-11 h-11 rounded-full bg-cyan-500 text-slate-950 shadow-lg flex items-center justify-center hover:bg-cyan-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 transition-colors"
+      // Hidden below lg (2026-12-20 portrait recheck): the floating button
+      // overlaid left-edge text/controls on mobile (leaderboard heading,
+      // card icons, Watch button). Bottom nav + native scroll suffice
+      // there; desktop keeps the right-edge button clear of content.
+      className="hidden lg:flex fixed right-4 bottom-[6.25rem] z-30 w-11 h-11 rounded-full bg-cyan-500 text-slate-950 shadow-lg items-center justify-center hover:bg-cyan-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 transition-colors"
       aria-label="Back to top"
     >
       <ArrowUp className="w-5 h-5" />
