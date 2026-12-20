@@ -39,6 +39,15 @@ export function parseCoverCents(value, suggestedFeeCents) {
   if (suggestedFeeCents !== null && suggestedFeeCents !== undefined && cents > suggestedFeeCents) return null;
   return cents;
 }
+// Slide-to-choose cover (2026-12-20): null choice = pre-selected full
+// fee; a slid choice clamps into 0..full computed fee (the cap), integer
+// cents only. Returns null only while the fee schedule is unknown.
+export function sliderCoverCents(choiceCents, suggestedFeeCents) {
+  if (suggestedFeeCents === null || suggestedFeeCents === undefined) return null;
+  if (choiceCents === null || choiceCents === undefined) return suggestedFeeCents;
+  if (!Number.isFinite(choiceCents)) return suggestedFeeCents;
+  return Math.min(suggestedFeeCents, Math.max(0, Math.round(choiceCents)));
+}
 // coverCents is the donor-chosen part of the computed fee. Null means "not
 // chosen yet" and defaults to the full suggested fee (the pre-selected
 // option in the dialogs). A chosen cover must be an integer in 0..suggested;

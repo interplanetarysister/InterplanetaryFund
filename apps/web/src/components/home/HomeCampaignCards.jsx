@@ -53,12 +53,13 @@ export default function HomeCampaignCards({ campaigns = [] }) {
           { title: "Verified totals only", body: "Raised amounts and supporter counts come from provider-verified donations recorded in the signed ledger. Example figures are never shown as real." },
           { title: "Planets are never cash", body: "Planets are $1 lifetime points and status. They thank creators and fund IFund maintenance — separate from donating to a campaign." },
         ].map((card, index) => (
-          <article key={card.title} className="ifund-card-art-strip overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-            <HubbleArt surface={cardArtSurface(index)} decorative />
-            <div className="p-4">
+          <article key={card.title} className="ifund-card-art-strip ifund-art-integrated overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+            <HubbleArt surface={cardArtSurface(index)} decorative>
+            <div className="ifund-art-overlay">
               <h3 className="font-display text-base font-semibold text-foreground">{card.title}</h3>
               <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{card.body}</p>
             </div>
+            </HubbleArt>
           </article>
         ))}
       </div>

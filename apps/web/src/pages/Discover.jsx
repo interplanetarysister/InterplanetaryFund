@@ -116,8 +116,9 @@ export default function Discover() {
   // every state (loading, error, loaded) so the Globe tab stays reachable
   // even while Discover's own campaign fetch is pending or has failed.
   const header = (
-    <section className="ifund-night-card ifund-cosmic-panel mb-6 rounded-2xl border border-border p-5 sm:p-6" aria-label="Discover campaigns">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <section className="ifund-night-card ifund-cosmic-panel ifund-art-integrated mb-6 rounded-2xl border border-border p-5 sm:p-6" aria-label="Discover campaigns">
+      <HubbleArt surface="discoverNebula" decorative>
+      <div className="ifund-art-overlay flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="ifund-page-heading text-foreground mb-2">Star Map — Missions in Orbit</h1>
           <p className="text-muted-foreground">
@@ -126,7 +127,7 @@ export default function Discover() {
         </div>
         <div className="flex flex-wrap items-center gap-2">{shortsLink}<Link to="/globe" className="ifund-interactive inline-flex min-h-11 items-center gap-2 rounded-xl border border-cyan-400/50 px-4 text-sm font-semibold text-cyan-700 dark:text-cyan-300"><Globe2 className="h-4 w-4"/> Campaign Atlas</Link>{helpLink}<PageTips pageId="discover" /></div>
       </div>
-      <div className="ifund-art-banner mt-5"><HubbleArt surface="discoverNebula" decorative /></div>
+      </HubbleArt>
     </section>
   );
 

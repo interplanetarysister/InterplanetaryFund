@@ -40,7 +40,7 @@ test("night-sky cards: campaign, discovery, dashboard and home cards carry ifund
   assert.match(card, /ifund-night-card ifund-glass-card group bg-card rounded-2xl border border-border/);
   assert.match(card, /<TrustBadge donorCount=/);
   assert.match(card, /role="progressbar" aria-valuenow=\{Math\.round\(pct\)\}/); // progress vine Phase 2
-  assert.match(discover, /ifund-night-card ifund-cosmic-panel mb-6 rounded-2xl border border-border p-5/);
+  assert.match(discover, /ifund-night-card ifund-cosmic-panel ifund-art-integrated mb-6 rounded-2xl border border-border p-5/);
   assert.match(dashboard, /ifund-night-card ifund-dashboard-card ifund-dashboard-module/);
   assert.equal((dashboard.match(/ifund-night-card ifund-dashboard-card/g) || []).length, 3);
   assert.match(events, /ifund-night-card space-y-4 rounded-2xl border border-border bg-card/);

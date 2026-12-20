@@ -227,12 +227,13 @@ export default function AgentsTeam() {
         <span className="ifund-agents-chip">You approve actions</span>
       </div>
     </header>
-    <section className="ifund-art-banner" aria-label="Nexus cosmic geometry">
-      <HubbleArt surface="nexusPanel" decorative />
-      <div className="ifund-art-banner-well">
+    <section className="ifund-art-banner ifund-art-integrated" aria-label="Nexus cosmic geometry">
+      <HubbleArt surface="nexusPanel" decorative>
+      <div className="ifund-art-overlay">
         <p className="text-sm font-semibold">NEXUS — one conversation, the whole team as tools</p>
         <p className="mt-1 text-sm text-muted-foreground">Ask in plain words. Specialists work behind NEXUS; receipts and plan cards come back here. Money, publishing and external posting always wait for your explicit approval.</p>
       </div>
+      </HubbleArt>
     </section>
     <div role="tablist" aria-label="Agent sections" className="ifund-tabbar" onKeyDown={(e)=>handleTablistKeyDown(e,setTab)}>
       {AGENTS_PAGE_TABS.map((item) => (

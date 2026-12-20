@@ -275,8 +275,7 @@ export default function Layout() {
           <button type="button" onClick={toggleRail} aria-expanded={!rail} aria-controls="ifund-desktop-sidebar" aria-label={rail ? "Expand sidebar" : "Collapse sidebar to icons"} className="ifund-tap mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-current/15 px-3 text-sm font-semibold"><ChevronLeft className={`h-4 w-4 transition-transform duration-200 ${rail ? "rotate-180" : ""}`} aria-hidden="true" /><span className="ifund-nav-label">Collapse</span></button>
         </div>
         {renderNav("desktop", rail, (<>
-          <HubbleArt surface="sidebar" decorative className="ifund-sidebar-art" />
-          {yourOrbit}
+          <HubbleArt surface="sidebar" decorative className="ifund-sidebar-art ifund-art-integrated">{yourOrbit}</HubbleArt>
         </>))}
       </aside>
 
@@ -327,8 +326,7 @@ export default function Layout() {
               <User className="h-4 w-4" aria-hidden="true" /> {showMemberNav ? "Account" : "Log in"}
             </Link>
             {renderNav("drawer", false, (<>
-              <HubbleArt surface="sidebar" decorative className="ifund-sidebar-art" />
-              {yourOrbit}
+              <HubbleArt surface="sidebar" decorative className="ifund-sidebar-art ifund-art-integrated">{yourOrbit}</HubbleArt>
             </>))}
           </div>
         </>

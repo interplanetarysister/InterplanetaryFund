@@ -37,10 +37,13 @@ test("defaults preserved: Station Support unchecked, fee cover pre-selected to $
   assert.match(dialog, /const \[coverOn,setCoverOn\]=useState\(true\)/);
   assert.match(support, /const \[coverOn, setCoverOn\] = useState\(true\)/);
   for (const src of [dialog, support]) {
-    assert.match(src, /type="range" min="0" max=\{suggestedFee\}/);
-    assert.match(src, /reducible to zero/);
+    // Shared slide-to-choose component (2026-12-20, typing removed).
+    assert.match(src, /<FeeCoverSlider/);
     assert.match(src, /PayPal fees &amp; handling/);
   }
+  const slider = read("src/components/payments/FeeCoverSlider.jsx");
+  assert.match(slider, /type="range" min="0" max=\{suggestedFee\}/);
+  assert.match(slider, /slide from zero to the full fee/);
   assert.equal(feeScheduleLabel({ percent: 2.89, fixedCents: 29 }), "2.89% + $0.29");
   assert.equal(feeScheduleLabel(null), null);
 });

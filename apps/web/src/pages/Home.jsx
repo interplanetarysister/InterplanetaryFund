@@ -119,14 +119,15 @@ export default function Home() {
       </section>
     )}
     <section className="mx-auto max-w-6xl px-5 pt-10 sm:px-8" aria-label="Featured cosmic art">
-      <div className="ifund-art-banner">
-        <HubbleArt surface="communityFeatured" />
-        <div className="ifund-art-banner-well">
+      <div className="ifund-art-banner ifund-art-integrated">
+        <HubbleArt surface="communityFeatured">
+        <div className="ifund-art-overlay">
           <p className="text-sm font-semibold">A reef of new stars, a community of new beginnings</p>
           <p className="mt-1 text-sm text-muted-foreground">Every mission below is real and live. Campaign photos are each organizer&rsquo;s own — theme art never replaces them.</p>
         </div>
+        </HubbleArt>
       </div>
-      <div className="mx-auto mt-4 max-w-sm sm:hidden"><HubbleArt surface="homeHeroMobile" decorative /></div>
+      <div className="ifund-art-integrated mx-auto mt-4 max-w-sm sm:hidden"><HubbleArt surface="homeHeroMobile" decorative><div className="ifund-art-overlay"><p className="text-sm font-semibold">Missions in Orbit</p><a href="#missions-in-orbit" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">See real campaigns below</a></div></HubbleArt></div>
     </section>
     <div id="missions-in-orbit"><HomeCampaignCards campaigns={generalCampaigns} /></div>
     <section className="mx-auto grid max-w-6xl gap-4 px-5 py-12 sm:grid-cols-3 sm:px-8" aria-label="How IFund helps">
