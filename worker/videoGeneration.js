@@ -1002,12 +1002,12 @@ async function selfHostedDownloadOptions(env, fetcher, ownerId, job) {
   // A ComfyUI/custom result on the member's own origin may sit behind
   // their API key; send it only to that exact origin, never elsewhere.
   const server = await readSelfHostedServer(env, fetcher, ownerId).catch(() => null);
-  if (server?.base_url && server.api_key_ciphertext) {
+  const apiKey = typeof env?.SELF_HOSTED_VIDEO_API_KEY === 'string'
+    ? env.SELF_HOSTED_VIDEO_API_KEY.trim() : '';
+  if (apiKey && server?.base_url) {
     try {
-      if (new URL(job.provider_video_url).origin === new URL(server.base_url).origin) {
-        const { apiKey } = await decryptOAuthValue(server.api_key_ciphertext, env);
-        if (apiKey) options.headers = { Authorization: 'Bearer ' + apiKey };
-      }
+      if (new URL(job.provider_video_url).origin === new URL(server.base_url).origin)
+        options.headers = { Authorization: 'Bearer ' + apiKey };
     } catch { /* download proceeds without the key and reports honestly */ }
   }
   return options;
@@ -1189,7 +1189,6 @@ function publicServer(row) {
     type: row.server_type,
     base_url: row.base_url ?? null,
     model: row.model,
-    api_key_saved: Boolean(row.api_key_ciphertext),
     workflow_saved: Boolean(row.workflow_json),
     connector_token_saved: Boolean(row.connector_token_hash),
     connector_last_seen_at: row.connector_last_seen_at ?? null,
@@ -1266,12 +1265,11 @@ async function deleteSelfHostedServer(request, env, fetcher) {
   return response(200, { server: null });
 }
 
-async function selfHostedAuthHeaders(env, server, presentedKey) {
-  let apiKey = presentedKey;
-  if (apiKey === undefined && server?.api_key_ciphertext) {
-    try { apiKey = (await decryptOAuthValue(server.api_key_ciphertext, env)).apiKey; }
-    catch { apiKey = null; }
-  }
+async function selfHostedAuthHeaders(env) {
+  // Provider credentials live only in server-side env bindings; users
+  // are never prompted for an API key (owner direction 2026-12-20).
+  const apiKey = typeof env?.SELF_HOSTED_VIDEO_API_KEY === 'string'
+    ? env.SELF_HOSTED_VIDEO_API_KEY.trim() : '';
   return apiKey ? { Authorization: 'Bearer ' + apiKey } : {};
 }
 
@@ -1305,7 +1303,7 @@ async function testSelfHostedServer(request, env, fetcher) {
             ? 'Your Connector has not checked in recently. Start it on your computer, wait a few seconds, then test again.'
             : 'Your Connector has not checked in yet. Save this setup, start the Connector with the token shown, wait a few seconds, then test again.' };
   } else {
-    const headers = await selfHostedAuthHeaders(env, saved, config.apiKey);
+    const headers = await selfHostedAuthHeaders(env);
     const probe = async (path) => {
       const res = await safeFetch(fetcher, config.baseUrl + path,
         { headers, signal: AbortSignal.timeout(8000) });
@@ -1430,7 +1428,7 @@ async function advanceSelfHostedJob(request, env, fetcher, actor, job) {
   const baseUrl = validatePublicHttpsUrl(server.base_url);
   const headers = {
     'Content-Type': 'application/json',
-    ...(await selfHostedAuthHeaders(env, server, undefined)),
+    ...(await selfHostedAuthHeaders(env)),
   };
 
   if (job.state === 'provider_pending') {
@@ -1513,7 +1511,7 @@ async function advanceSelfHostedJob(request, env, fetcher, actor, job) {
         form.append('overwrite', 'true');
         const upload = await safeFetch(fetcher, baseUrl + '/upload/image', {
           method: 'POST',
-          headers: await selfHostedAuthHeaders(env, server, undefined),
+          headers: await selfHostedAuthHeaders(env),
           body: form, signal: AbortSignal.timeout(30000),
         });
         const uploaded = await upload.json().catch(() => null);

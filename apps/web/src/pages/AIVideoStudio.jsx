@@ -84,7 +84,6 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
   const [serverLoaded, setServerLoaded] = useState(false);
   const [serverType, setServerType] = useState("connector");
   const [serverUrl, setServerUrl] = useState("");
-  const [serverKey, setServerKey] = useState("");
   const [serverModel, setServerModel] = useState("Wan2.2-TI2V-5B");
   const [serverWorkflow, setServerWorkflow] = useState("");
   const [connectorToken, setConnectorToken] = useState("");
@@ -278,7 +277,6 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
     return {
       type: serverType,
       ...(serverUrl.trim() ? { base_url: serverUrl.trim() } : {}),
-      ...(serverKey ? { api_key: serverKey } : {}),
       ...(serverModel.trim() ? { model: serverModel.trim() } : {}),
       ...(serverWorkflow.trim() ? { workflow: serverWorkflow.trim() } : {}),
     };
@@ -312,7 +310,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
       // Test what is on screen when it differs from the saved setup;
       // otherwise test the saved setup and record the result on it.
       const unsaved = !server || server.type !== serverType ||
-        (server.base_url || "") !== serverUrl.trim() || Boolean(serverKey);
+        (server.base_url || "") !== serverUrl.trim();
       const result = await api("/api/ai/videos/self-hosted/server/test", token, "POST",
         unsaved ? serverConfigBody() : {});
       if (!mounted.current) return;
@@ -426,11 +424,11 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
     }
     if (providerChoice === "platform" && provider && provider !== "executive-concierge" &&
         (endFrame || scenes.length > 0)) {
-      setError("An end frame or storyboard needs your own server or the concierge — the IFund video provider animates one clip from a start frame. Choose \"My own server\", or remove the end frame and scenes.");
+      setError("An end frame or storyboard needs the approved generator on your host or the concierge — the IFund video provider animates one clip from a start frame. Choose the approved generator on your host, or remove the end frame and scenes.");
       return;
     }
     if (providerChoice === "self-hosted" && !server) {
-      setError("Set up your own server first — save the setup above, test the connection, then generate.");
+      setError("Set up the approved generator on your host first — save the setup above, test the connection, then generate.");
       return;
     }
     if (!campaignId && !goalTitle.trim()) {
@@ -763,7 +761,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
           {framePicker({ label: "Start frame", value: startFrame, onChange: setStartFrame,
             hint: "Optional. The video animates from this exact still." })}
           {framePicker({ label: "End frame", value: endFrame, onChange: setEndFrame,
-            hint: "Optional. The video finishes on this exact still. Needs your own server or the concierge." })}
+            hint: "Optional. The video finishes on this exact still. Needs the approved generator on your host or the concierge." })}
           {[startFrame, endFrame, ...scenes.map((scene) => scene.frame)].some((frame) => frame?.url) && (
             <label className="flex min-h-11 items-start gap-3 text-sm">
               <input type="checkbox" className="mt-1 size-5 shrink-0" checked={rightsConfirmed}
@@ -805,7 +803,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
             <span>
               My own server (self-hosted)
               <span className="block text-xs font-normal text-muted-foreground">
-                Detailed video models on your own computer. Free — uses your GPU.
+                The IFund-approved generator package (Wan2.2-TI2V-5B) running on your host — faster generation on your GPU, free. Speed depends on your hardware; nothing is promised beyond what your machine reports.
                 {!selfHostedAvailable ? " Not available on this deployment right now." : ""}
               </span>
             </span>
@@ -849,18 +847,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
                 your jobs from IFund. Save to get its token, start it, then test.
               </p>
             )}
-            <label className="block text-sm font-medium">API key (optional)
-              <input className={field} type="password" autoComplete="off" maxLength={512}
-                value={serverKey} disabled={Boolean(busy || serverBusy)}
-                onChange={(e) => setServerKey(e.target.value)}
-                placeholder={server?.api_key_saved
-                  ? "A key is saved — leave blank to keep it"
-                  : "Only if your server requires one"} />
-              <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                Stored encrypted and never shown again after you save.
-              </span>
-            </label>
-            <label className="block text-sm font-medium">Model
+                        <label className="block text-sm font-medium">Model
               <input className={field} type="text" maxLength={120}
                 value={serverModel} disabled={Boolean(busy || serverBusy)}
                 onChange={(e) => setServerModel(e.target.value)} />
@@ -1046,7 +1033,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
           hidden={editorTab !== "storyboard"} className="ifund-unified-panel space-y-4">
           <p className="text-sm text-muted-foreground">
             Sequence your stills into scenes. Each scene animates from its still with its own
-            prompt and length, in this order. Storyboards render on your own server or with
+            prompt and length, in this order. Storyboards render with the approved generator on your host or with
             the concierge, which join the scenes.
           </p>
           {framePicker({ label: "Scene still", value: sceneStill, onChange: setSceneStill,

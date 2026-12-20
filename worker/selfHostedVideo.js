@@ -127,7 +127,7 @@ export function validatePublicHttpsUrl(value, label = 'server address') {
       'Your ' + label + ' must start with https:// so IFund can reach it safely. ' +
       'For a computer at home with no public https address, use the IFund Connector instead — it needs no port forwarding.');
   if (parsed.username || parsed.password)
-    throw new SelfHostedConfigError('Do not put a username or password in the ' + label + '. Use the API key field instead.');
+    throw new SelfHostedConfigError('Do not put a username or password in the ' + label + '. ');
   if (parsed.hash)
     throw new SelfHostedConfigError('Remove the # part from your ' + label + '.');
   if (isBlockedHostname(parsed.hostname))
@@ -187,7 +187,7 @@ const cleanText = (value, max) => typeof value === 'string'
  */
 export function validateServerConfig(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input) ||
-      Object.keys(input).some((key) => !['type', 'base_url', 'api_key', 'clear_api_key', 'model', 'workflow'].includes(key)))
+      Object.keys(input).some((key) => !['type', 'base_url', 'model', 'workflow'].includes(key)))
     throw new SelfHostedConfigError('Choose a server type and enter its address.');
   const type = input.type;
   if (!SELF_HOSTED_SERVER_TYPES.includes(type))
@@ -212,14 +212,10 @@ export function validateServerConfig(input) {
       throw new SelfHostedConfigError('Enter your server address as a public https:// address.');
     baseUrl = validatePublicHttpsUrl(rawUrl);
   }
-  let apiKey;
-  if (input.clear_api_key === true) apiKey = null;
-  else if (input.api_key !== undefined && input.api_key !== null && input.api_key !== '') {
-    if (typeof input.api_key !== 'string' || input.api_key.length > 512 ||
-        /[\u0000-\u001f\u007f]/.test(input.api_key))
-      throw new SelfHostedConfigError('That API key does not look right. Paste it again, or leave it blank.');
-    apiKey = input.api_key.trim();
-  }
+  // Credentials are server-side env bindings only — users are never
+  // asked for an API key (owner direction 2026-12-20). Any previously
+  // stored key is cleared on save.
+  const apiKey = null;
   const model = cleanText(input.model, 120) || SELF_HOSTED_DEFAULT_MODEL;
   if (/[\u0000-\u001f\u007f]/.test(model))
     throw new SelfHostedConfigError('That model name does not look right.');

@@ -212,16 +212,17 @@ test("safeFetch refuses redirects to private addresses and strips auth cross-ori
 // --- Config, payloads, state mapping --------------------------------------
 
 test("server config validation per type", () => {
-  const comfy = validateServerConfig({ type: "comfyui", base_url: "https://gpu.example.com/", api_key: " k " });
+  const comfy = validateServerConfig({ type: "comfyui", base_url: "https://gpu.example.com/" });
   assert.deepEqual([comfy.type, comfy.baseUrl, comfy.apiKey, comfy.model],
-    ["comfyui", "https://gpu.example.com", "k", "Wan2.2-TI2V-5B"]);
+    ["comfyui", "https://gpu.example.com", null, "Wan2.2-TI2V-5B"]);
+  // Users are never asked for an API key: sending one is rejected.
+  assert.throws(() => validateServerConfig({ type: "comfyui",
+    base_url: "https://gpu.example.com", api_key: "k" }), /Choose a server type/);
   // Connector needs no public URL; a local label is allowed and never fetched.
   const connector = validateServerConfig({ type: "connector", base_url: "http://127.0.0.1:8188" });
   assert.equal(connector.baseUrl, "http://127.0.0.1:8188");
   assert.equal(validateServerConfig({ type: "connector" }).baseUrl, null);
-  // Blank key keeps the saved one; explicit clear removes it.
-  assert.equal(validateServerConfig({ type: "custom", base_url: "https://x.example.com" }).apiKey, undefined);
-  assert.equal(validateServerConfig({ type: "custom", base_url: "https://x.example.com", clear_api_key: true }).apiKey, null);
+  assert.equal(validateServerConfig({ type: "custom", base_url: "https://x.example.com" }).apiKey, null);
   assert.throws(() => validateServerConfig({ type: "comfyui" }), /public https/);
   assert.throws(() => validateServerConfig({ type: "comfyui", base_url: "https://192.168.0.2:8188" }), /private or local/);
   assert.throws(() => validateServerConfig({ type: "nope", base_url: "https://x.example.com" }), /Choose/);
@@ -320,18 +321,16 @@ test("self-hosted readiness needs the shared pipeline plus encryption key", () =
 
 // --- Routes -----------------------------------------------------------------
 
-test("server save encrypts the key, never returns it, and delete removes it", async () => {
+test("server save never accepts or returns a key, and delete removes it", async () => {
   const service = fakeServices();
   const env = baseEnv(fakeBucket());
   const saved = await routeVideoGeneration(memberReq("/api/ai/videos/self-hosted/server", "PUT",
-    { type: "comfyui", base_url: "https://gpu.example.com", api_key: "member-secret-key" }),
+    { type: "comfyui", base_url: "https://gpu.example.com" }),
     env, service.fetcher);
   assert.equal(saved.status, 200);
   const body = await saved.json();
-  assert.equal(body.server.api_key_saved, true);
-  assert.equal(JSON.stringify(body).includes("member-secret-key"), false);
-  assert.equal(JSON.stringify(service.state.server).includes("member-secret-key"), false);
-  assert.equal(service.state.server.api_key_ciphertext.version, 1);
+  assert.equal("api_key_saved" in body.server, false);
+  assert.equal(service.state.server.api_key_ciphertext, null);
 
   const got = await routeVideoGeneration(memberReq("/api/ai/videos/self-hosted/server"), env, service.fetcher);
   assert.equal((await got.json()).server.base_url, "https://gpu.example.com");
@@ -401,9 +400,10 @@ test("custom server lifecycle: dispatch, poll with progress, store with provenan
     throw new Error("unexpected " + url);
   };
   const service = fakeServices(external);
-  const env = baseEnv(fakeBucket());
+  // Credential comes from the server-side env binding only.
+  const env = { ...baseEnv(fakeBucket()), SELF_HOSTED_VIDEO_API_KEY: "member-secret-key" };
   await routeVideoGeneration(memberReq("/api/ai/videos/self-hosted/server", "PUT",
-    { type: "custom", base_url: "https://gpu.example.com", api_key: "member-secret-key" }),
+    { type: "custom", base_url: "https://gpu.example.com" }),
     env, service.fetcher);
 
   const submitted = await routeVideoGeneration(generateReq(1), env, service.fetcher);
@@ -546,7 +546,8 @@ test("signed custom callback completes and stores; bad signature is refused", as
     throw new Error("unexpected " + url);
   };
   const service = fakeServices(external);
-  const env = baseEnv(fakeBucket());
+  // Credential comes from the server-side env binding only.
+  const env = { ...baseEnv(fakeBucket()), SELF_HOSTED_VIDEO_API_KEY: "member-secret-key" };
   await routeVideoGeneration(memberReq("/api/ai/videos/self-hosted/server", "PUT",
     { type: "custom", base_url: "https://gpu.example.com" }), env, service.fetcher);
   await routeVideoGeneration(generateReq(6), env, service.fetcher);
