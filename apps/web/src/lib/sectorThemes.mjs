@@ -51,20 +51,24 @@ export function natureImageForCategory(category) {
   return CATEGORY_IMAGE[category] || "garden";
 }
 
-// Provenance for every bundled nature photograph, verified 2026-12-18
-// against the source file/page named here. Images are resized to
-// 800px and recompressed in-repo (lib/nature/*.mjs base64 modules);
-// no hotlinks. Credit lines render in the Photo credits collapsible
-// on Discover and campaign pages.
+// Provenance for every bundled nature photograph. Each ships 800w and
+// 1600w retina variants (lib/nature/*.mjs base64 modules, code-split);
+// no hotlinks. Retina variants re-verified 2026-12-20: five re-sourced
+// from the Wikimedia original at full resolution; three Unsplash
+// originals are not retrievable at high resolution (source pages no
+// longer carry them), so those retina variants are AI-recreated
+// adaptations from the credited reference and are labeled as such
+// wherever credits render. Credit lines render in the Photo credits
+// collapsible on Discover and campaign pages and in the Fueling Bay.
 export const NATURE_CREDITS = Object.freeze([
-  { key: "canopy", title: "Trees and sunshine (Muir Woods sequoias)", author: "Richs5812", license: "Public domain", source: "https://en.wikiquote.org/wiki/File:Trees_and_sunshine.JPG" },
-  { key: "seedling", title: "Hands holding soil and a young seedling", author: "Madara", license: "Unsplash License", source: "https://ksda1.net/development" },
-  { key: "aurora", title: "Aurora Borealis, Tromsø, Norway", author: "Andi Gentsch", license: "CC BY-SA 2.0", source: "https://en.wikivoyage.org/wiki/File:Aurora_Borealis_Troms%C3%B8_Norway.jpg" },
-  { key: "milky", title: "Milky Way above trees, Blue Rock Estate", author: "Andy Schneider", license: "CC0 1.0", source: "https://en.wikiquote.org/wiki/File:Milky_Way_above_trees_1_(Unsplash).jpg" },
-  { key: "garden", title: "UBC Botanical Garden, Vancouver", author: "Daderot", license: "CC0 1.0", source: "https://commons.wikimedia.org/wiki/File:General_view_-_UBC_Botanical_Garden_-_Vancouver,_Canada_-_DSC08307.jpg" },
-  { key: "harvest", title: "Organic farming in Richmond, Virginia (Amy Hicks harvesting greens)", author: "U.S. Department of Agriculture", license: "Public domain (U.S. federal work)", source: "https://upload.wikimedia.org/wikipedia/commons/a/ac/Organic_farming_in_Richmond%2C_Virginia_%289284%29.jpg" },
-  { key: "shelter", title: "House at dusk behind wildflowers", author: "Valentina Locatelli", license: "Unsplash License", source: "https://www.citysignal.com/arrived-homes-one-more-way-to-get-involved-in-real-estate/" },
-  { key: "creative", title: "Colorful street mural", author: "Javier Bosch", license: "Unsplash License", source: "https://learninginstitute.implement.dk/insights" },
+  { key: "canopy", title: "Trees and sunshine (Muir Woods sequoias)", author: "Richs5812", license: "Public domain", source: "https://commons.wikimedia.org/wiki/File:Trees_and_sunshine.JPG", retina: "1600x1200, re-sourced from the 2048x1536 original" },
+  { key: "seedling", title: "Hands holding soil and a young seedling", author: "Madara", license: "Unsplash License", source: "https://ksda1.net/development", retina: "1600x856 AI-recreated adaptation of the credited image (original high-res unavailable)" },
+  { key: "aurora", title: "Aurora Borealis, Tromsø, Norway", author: "Andi Gentsch", license: "CC BY-SA 2.0", source: "https://commons.wikimedia.org/wiki/File:Aurora_Borealis_Troms%C3%B8_Norway.jpg", retina: "1600x1060, re-sourced from the 4634x3069 original" },
+  { key: "milky", title: "Milky Way above trees, Blue Rock Estate", author: "Andy Schneider", license: "CC0 1.0", source: "https://commons.wikimedia.org/wiki/File:Milky_Way_above_trees_1_(Unsplash).jpg", retina: "1600x1067, re-sourced from the 5760x3840 original" },
+  { key: "garden", title: "UBC Botanical Garden, Vancouver", author: "Daderot", license: "CC0 1.0", source: "https://commons.wikimedia.org/wiki/File:General_view_-_UBC_Botanical_Garden_-_Vancouver,_Canada_-_DSC08307.jpg", retina: "1600x1067, re-sourced from the 5472x3648 original" },
+  { key: "harvest", title: "Organic farming in Richmond, Virginia (Amy Hicks harvesting greens)", author: "U.S. Department of Agriculture", license: "Public domain (U.S. federal work)", source: "https://commons.wikimedia.org/wiki/File:Organic_farming_in_Richmond%2C_Virginia_%289284%29.jpg", retina: "1600x1062, re-sourced from the 4288x2848 original" },
+  { key: "shelter", title: "House at dusk behind wildflowers", author: "Valentina Locatelli", license: "Unsplash License", source: "https://unsplash.com/photos/P8bsrm8KbM0", retina: "1600x1072 AI-recreated adaptation inspired by the credited image (original high-res unavailable)" },
+  { key: "creative", title: "Colorful street mural", author: "Javier Bosch", license: "Unsplash License", source: "https://learninginstitute.implement.dk/insights", retina: "1600x1200 AI-recreated adaptation of the credited image (original high-res unavailable)" },
 ]);
 
 // Milestone blooms for Transmissions: computed from the same real

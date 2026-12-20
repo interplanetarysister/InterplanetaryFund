@@ -228,7 +228,7 @@ export function ManagedConnectionsServiceWorkspace({ ownerId, initialCampaignId=
         <label className="block text-sm font-semibold">Provider<select className={field} disabled={locked} value={provider} onChange={event => { setProvider(event.target.value); clearScope(); }}>
           <option value="">Choose a provider</option>{providers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         {chosen && <>
-          <div className="flex items-center gap-3">{typeof chosen.logo === "string" && /^\/platform-logos\/[a-z0-9_]+\.(?:svg|png)$/.test(chosen.logo) && <img src={chosen.logo} alt="" className="h-9 w-9 object-contain"/>}<strong>{chosen.name}</strong></div>
+          <div className="flex items-center gap-3">{typeof chosen.logo === "string" && /^\/platform-logos\/[a-z0-9_]+\.(?:svg|png)$/.test(chosen.logo) && <img src={chosen.logo} alt="" className={chosen.logo.includes("google_contacts") ? "h-4 w-4 object-contain" : "h-8 w-8 object-contain"}/>}<strong>{chosen.name}</strong></div>
           <CampaignSelect campaigns={workspace.campaigns} value={campaign} disabled={locked} accountScope onChange={value => { setCampaign(value); clearScope(); }}/>
           <button type="button" className={button} disabled={locked} onClick={() => { const exact = provider; service.inspect("methods?provider=" + encodeURIComponent(exact), undefined, result => { if (result.provider === exact) setMethods(result); }); }}>Check setup guidance</button>
           {methods?.provider === provider && <p role="status" className="text-sm">{methods.message} Current setup: {methods.status}. Financial authority is not granted.</p>}

@@ -13,7 +13,7 @@ export const CANONICAL_ORIGIN = "https://interplanetaryfund.com";
 export const BRAND_TITLE = "Interplanetary Fund — What If?";
 export const DEFAULT_DESCRIPTION =
   "Interplanetary Fund — the Universal Fundraising Operating System. Create one campaign, connect your platforms once, and fund everywhere from a single mission control.";
-export const DEFAULT_OG_IMAGE = `${CANONICAL_ORIGIN}/ifund-logo.jpg`;
+export const DEFAULT_OG_IMAGE = `${CANONICAL_ORIGIN}/og-image.jpg`;
 
 // Safe legacy/dead-route redirects (B1). Every destination is a live route
 // verified in App.jsx. /faq, /legal, /volunteer and /support/new became

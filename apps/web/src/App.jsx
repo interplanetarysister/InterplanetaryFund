@@ -117,7 +117,7 @@ const LAYOUT_COMING_SOON = [];
 // not the old brand photo (/ifund-logo.jpg). A plain <img> on purpose: the
 // shared Image component falls back to /ifund-logo.jpg on error, which would
 // silently bring the old icon back if the favicon ever failed to load.
-const LOADING_ICON = "/favicon-48.png";
+const LOADING_ICON = "/icon-192.png"; // 192px source for 48 CSS px = retina-crisp
 const Loading = () => <div className="fixed inset-0 flex items-center justify-center bg-background"><img src={LOADING_ICON} alt="Interplanetary Fund" className="h-12 w-12 animate-pulse rounded-2xl object-contain" /></div>;
 
 // Sprint 6 (2026-11-25): the legacy /analytics, /strategy and

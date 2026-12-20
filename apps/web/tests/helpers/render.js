@@ -42,7 +42,22 @@ export async function loadComponent(entry) {
     external: ["react", "react-dom", "react/jsx-runtime", "react-router", "react-router-dom"],
     // SSR snapshots do not execute OS sharing. The native bridge is packaged
     // only in independently built Capacitor apps, not this Node test runner.
-    plugins: entry.endsWith("CampaignShareButton.jsx") ? [{
+    plugins: [{
+      // Base64 image asset modules (nature/hubble/story, several MB)
+      // are data, not behavior; bundling them into every render test
+      // OOM-kills esbuild. Stub them — asset presence/dimensions are
+      // asserted by the image-fit/nature-retina tests directly.
+      name: "stub-image-assets",
+      setup(builder) {
+        builder.onResolve({ filter: /\/(nature|hubble|story)\/[a-z0-9-]+\.mjs$/ }, () => ({
+          path: "image-asset", namespace: "ifund-ssr",
+        }));
+        builder.onLoad({ filter: /.*/, namespace: "ifund-ssr" }, (args) =>
+          args.path === "image-asset"
+            ? { contents: 'export default "";', loader: "js" }
+            : undefined);
+      },
+    }, ...(entry.endsWith("CampaignShareButton.jsx") ? [{
       name: "server-render-native-bridge",
       setup(builder) {
         builder.onResolve({ filter: /nativeApi$/ }, () => ({
@@ -53,7 +68,7 @@ export async function loadComponent(entry) {
           loader: "js",
         }));
       },
-    }] : [],
+    }] : [])],
     logLevel: "silent",
   });
   stubBrowserGlobals();
