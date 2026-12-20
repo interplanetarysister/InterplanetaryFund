@@ -287,7 +287,7 @@ export async function routeEclipseGemini(request, env = {}, fetcher = fetch, opt
       }
       return reply(200, {
         enabled: geminiEnabled(env),
-        platformConfigured: typeof env.GEMINI_API_KEY === "string" && env.GEMINI_API_KEY.length > 0,
+        platformConfigured: !!platformGeminiKey(env),
         byok,
         byokAvailable,
         textModels: [...GEMINI_TEXT_MODELS],
@@ -373,8 +373,8 @@ export async function routeEclipseGemini(request, env = {}, fetcher = fetch, opt
           code: "gemini_key_unreadable",
         });
       }
-    } else if (typeof env.GEMINI_API_KEY === "string" && env.GEMINI_API_KEY.length > 0) {
-      apiKey = env.GEMINI_API_KEY;
+    } else if (platformGeminiKey(env)) {
+      apiKey = platformGeminiKey(env);
       source = "platform";
     }
     if (!apiKey)

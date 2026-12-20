@@ -153,7 +153,7 @@ test("route generate flag-off is 503 gemini_disabled after auth", async () => {
 test("status masks keys: hint only, booleans for platform and App Check", async () => {
   const env = {
     ...baseEnv,
-    GEMINI_API_KEY: platformKey,
+    Gemini_api_key: platformKey,
     FIREBASE_PROJECT_ID: "ifund-test-project",
     Firebase_appcheck_secret: "test-appcheck-secret-value-9999",
   };

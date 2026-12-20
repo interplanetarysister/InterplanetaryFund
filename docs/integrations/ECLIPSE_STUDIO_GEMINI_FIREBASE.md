@@ -43,7 +43,7 @@ unconfigured.
 
 Server-side (Cloudflare Worker/Pages bindings):
 
-- `GEMINI_API_KEY` — **secret**. The platform free-tier key. Mikki
+- `GEMINI_API_KEY` (code also accepts `Gemini_api_key`, the mixed-case name saved in Cloudflare prod 2026-12-20) — **secret**. The platform free-tier key. Mikki
   pastes it herself in her Cloudflare phone browser after the build;
   nobody else handles the value.
 - `FIREBASE_APPCHECK_SECRET` (code also accepts `Firebase_appcheck_secret`, the mixed-case name saved in Cloudflare prod 2026-12-20) — **secret, server-side only**. Mikki's
