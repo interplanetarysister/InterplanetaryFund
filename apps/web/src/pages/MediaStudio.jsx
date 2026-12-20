@@ -79,9 +79,19 @@ function readAsDataUrl(file) {
   });
 }
 
-function loadPersistedLibrary() {
+// Device-local studio items are account-scoped (2026-12-20 isolation
+// repair): the legacy unscoped key leaked the previous account's items
+// to the next account/visitor on a shared device, so it is cleared and
+// never read. Items load/persist only under the signed-in owner's key.
+function studioLibraryKey(ownerId) {
+  return ownerId ? STUDIO_LIBRARY_KEY + ":" + ownerId : null;
+}
+function loadPersistedLibrary(ownerId) {
   try {
-    const raw = localStorage.getItem(STUDIO_LIBRARY_KEY);
+    localStorage.removeItem(STUDIO_LIBRARY_KEY);
+    const key = studioLibraryKey(ownerId);
+    if (!key) return [];
+    const raw = localStorage.getItem(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -142,7 +152,24 @@ export default function MediaStudio() {
     setTabParam(next);
   };
 
-  const [items, setItems] = useState(() => loadPersistedLibrary());
+  const [items, setItems] = useState([]);
+  const [libraryOwnerId, setLibraryOwnerId] = useState(null);
+  useEffect(() => {
+    let live = true;
+    const apply = (user) => {
+      if (!live) return;
+      const ownerId = user && !user.is_anonymous ? user.id : null;
+      setLibraryOwnerId(ownerId);
+      setItems(loadPersistedLibrary(ownerId));
+      setSelectedId("");
+    };
+    authClient().auth.getUser().then(({ data }) => apply(data?.user)).catch(() => apply(null));
+    const { data } = authClient().auth.onAuthStateChange((event, session) => {
+      if (event === "TOKEN_REFRESHED") return;
+      apply(session?.user || null);
+    });
+    return () => { live = false; data?.subscription?.unsubscribe(); };
+  }, []);
   const [selectedId, setSelectedId] = useState("");
   const [notice, setNotice] = useState("");
   const [caption, setCaption] = useState("");
@@ -196,15 +223,17 @@ export default function MediaStudio() {
   // Persist only what survives a reload: saved cover links and image data.
   // Video/audio bytes stay in this browser session and are labelled as such.
   useEffect(() => {
+    const key = studioLibraryKey(libraryOwnerId);
+    if (!key) return;
     try {
       const durable = items
         .filter((item) => item.savedUrl || item.dataUrl)
         .map((item) => ({ id: item.id, kind: item.kind, name: item.name, savedUrl: item.savedUrl || "", source: item.source, createdAt: item.createdAt, dataUrl: item.dataUrl || "" }));
-      localStorage.setItem(STUDIO_LIBRARY_KEY, JSON.stringify(durable));
+      localStorage.setItem(key, JSON.stringify(durable));
     } catch {
       // Storage full or unavailable: session items still work; nothing is faked.
     }
-  }, [items]);
+  }, [items, libraryOwnerId]);
 
   // Custom presets are the member's own saved levels, kept in this browser.
   useEffect(() => {
