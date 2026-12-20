@@ -115,7 +115,7 @@ test("cover generates in-process via AI binding when no service binding (agent-q
  assert.equal(result.status,"done");
  assert.equal(result.route,"in-process");
  assert.equal(result.stage,"attach");
- assert.ok(result.detail.includes("[stage:attach route:in-process]"));
+ assert.ok(result.detail.includes("[stage:attach route:in-process upload:public-origin]"));
  assert.deepEqual(aiCalls,["@cf/black-forest-labs/flux-1-schnell","@cf/meta/llama-3.2-11b-vision-instruct"]);
  assert.deepEqual(f.calls,["upload","patch"]);
 });
@@ -131,5 +131,54 @@ test("cover failure receipt names stage, route and HTTP status",async()=>{
  assert.equal(result.stage,"generate");
  assert.equal(result.route,"public-origin");
  assert.equal(result.http_status,502);
- assert.ok(result.detail.includes("[stage:generate route:public-origin]"));
+ assert.ok(result.detail.includes("[stage:generate route:public-origin upload:public-origin]"));
+});
+test("cover uploads in-process to R2 + owner RPC ledger when binding present (round 5)",async()=>{
+ const f=fixture();const bytes=new Uint8Array(96);bytes.set([255,216,255]);
+ const objects=new Map();const rpcCalls=[];
+ const boundEnv={...env,IFUND_CAMPAIGN_MEDIA_ENABLED:"enabled",
+  IFUND_CAMPAIGN_MEDIA:{
+   put:async(key,data)=>{objects.set(key,new Uint8Array(data));},
+   head:async key=>objects.has(key)?{size:objects.get(key).length}:null,
+   get:async key=>objects.has(key)?{size:objects.get(key).length,
+     arrayBuffer:async()=>objects.get(key).buffer}:null,
+   delete:async key=>{objects.delete(key);}}};
+ const api={...f.api,rpc:async(name,body)=>{
+   rpcCalls.push(name);
+   assert.equal(name,"ifund_register_public_cover_object");
+   assert.match(body.p_object_key,/^campaigns\/public\/[0-9a-f-]{36}\.jpg$/);
+   assert.equal(body.p_byte_count,96);
+   return [{object_key:body.p_object_key,owner_id:OWNER,
+     object_sha256:body.p_sha256,byte_count:96}];
+ }};
+ const fetcher=async(path,opts)=>{
+   assert.ok(!String(path).endsWith("/upload"),"must not self-fetch public upload origin");
+   return f.fetcher(path,opts);
+ };
+ const result=await createCampaignCover({api,fetcher,env:boundEnv,campaignId:ID,category:"other",brief:"cover"});
+ assert.equal(result.status,"done");
+ assert.equal(result.upload_route,"in-process-r2");
+ assert.deepEqual(rpcCalls,["ifund_register_public_cover_object"]);
+ assert.equal(objects.size,1);
+ assert.deepEqual(f.calls,["generate","patch"]);
+});
+test("cover R2 register failure cleans up object and fails closed (round 5)",async()=>{
+ const f=fixture();const objects=new Map();
+ const boundEnv={...env,IFUND_CAMPAIGN_MEDIA_ENABLED:"enabled",
+  IFUND_CAMPAIGN_MEDIA:{
+   put:async(key,data)=>{objects.set(key,new Uint8Array(data));},
+   head:async key=>objects.has(key)?{size:objects.get(key).length}:null,
+   get:async key=>objects.has(key)?{size:objects.get(key).length,
+     arrayBuffer:async()=>objects.get(key).buffer}:null,
+   delete:async key=>{objects.delete(key);}}};
+ const api={...f.api,rpc:async(name)=>{
+   if(name==="ifund_public_cover_object_status") return [];
+   throw Object.assign(Error("quota"),{status:429});
+ }};
+ const result=await createCampaignCover({api,fetcher:f.fetcher,env:boundEnv,campaignId:ID,category:"other",brief:"cover"});
+ assert.equal(result.status,"blocked");
+ assert.equal(result.stage,"upload");
+ assert.equal(result.upload_route,"in-process-r2");
+ assert.equal(result.http_status,429);
+ assert.equal(objects.size,0);
 });
