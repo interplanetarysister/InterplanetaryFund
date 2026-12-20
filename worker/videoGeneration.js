@@ -37,6 +37,19 @@
 //   POST /api/ai/videos/jobs/:id/advance run provider, download, store
 //   GET  /api/ai/videos/jobs/:id         poll the job state
 //   GET  /api/ai/videos/status           public enabled/not-configured flag
+// Self-hosted routes (member's own server, provider 'self-hosted', chosen
+// per request — see worker/selfHostedVideo.js): the member saves one
+// server config (ComfyUI / IFund Connector / Custom API), generation
+// queues in 'awaiting_self_hosted' with the same brief the concierge
+// gets, Advance dispatches to a public https ComfyUI/Custom server and
+// polls it, or the member's Connector polls IFund and returns the bytes.
+// Either way the result lands through the same verified storage path,
+// with provenance provider='self-hosted' on the job.
+//   GET|PUT|DELETE /api/ai/videos/self-hosted/server   own server config
+//   POST /api/ai/videos/self-hosted/server/test        real connection test
+//   GET  /api/ai/videos/self-hosted/pending            connector pickup
+//   POST /api/ai/videos/self-hosted/jobs/:id/complete|fail  connector return
+//   POST /api/ai/videos/self-hosted/jobs/:id/callback  signed custom callback
 // Concierge-only routes (shared-secret header, never member JWTs):
 //   GET  /api/ai/videos/concierge/pending            queued briefs
 //   POST /api/ai/videos/concierge/jobs/:id/complete  return finished bytes
@@ -64,6 +77,16 @@ import { UUID, fail, supabase, member } from './media/privateDocuments.js';
 import { storeMemberMediaBytes, memberMediaSignature } from './media/memberMedia.js';
 import { findPublicFacingViolations, stripPublicFacingViolations } from '../apps/web/src/lib/campaignCopyQuality.mjs';
 import { goalFingerprint } from './agents/goalKnowledge.js';
+import { encryptOAuthValue, decryptOAuthValue } from './oauth.js';
+import {
+  SELF_HOSTED_PROVIDER_ID, SELF_HOSTED_DEFAULT_MODEL, SELF_HOSTED_MAX_ACTIVE_JOBS,
+  SelfHostedConfigError, validateServerConfig, validatePublicHttpsUrl,
+  safeFetch, frameSize, buildComfyUiPayload, buildCustomJobPayload,
+  mapCustomJobState, mapComfyHistory, comfyViewUrl, selfHostedEncryptionReady,
+  deriveCallbackSecret, verifyCallback, generateConnectorToken, hashConnectorToken,
+} from './selfHostedVideo.js';
+
+export { SELF_HOSTED_PROVIDER_ID };
 
 export const VIDEO_MODEL = 'alibaba/wan-3.0';
 export const VIDEO_I2V_MODEL = 'alibaba/wan-2.7-i2v';
@@ -87,6 +110,8 @@ const JOBS = '/rest/v1/ifund_video_generations';
 const JOB_SELECT = 'owner_id,request_id,provider,model,state,prompt,resolution,ratio,duration_seconds,mode,image_url,rights_confirmed,provider_job_id,provider_video_url,media_id,allowance_tracked,error,created_at,updated_at,campaign_id,goal_title,goal_category';
 const CONCIERGE_JOB_SELECT = JOB_SELECT + ',brief';
 const CAMPAIGNS = '/rest/v1/ifund_campaigns';
+const SERVERS = '/rest/v1/ifund_self_hosted_video_servers';
+const SERVER_SELECT = 'owner_id,server_type,base_url,api_key_ciphertext,model,workflow_json,connector_token_hash,connector_last_seen_at,last_test_at,last_test_ok,last_test_detail,created_at,updated_at';
 const CAMPAIGN_SELECT = 'id,owner_id,title,summary,story,category,goal_amount,cover_image_url,status';
 const MAX_BRIEF_CHARS = 4000; // matches the brief column check (migration 20261128010000)
 const CONCIERGE_PENDING_LIMIT = 20;
@@ -162,6 +187,9 @@ export function providerModel(env, providerId, mode) {
   // The concierge has no provider model: generation happens off-platform
   // and the job records the concierge label as its model.
   if (providerId === CONCIERGE_PROVIDER_ID) return CONCIERGE_MODEL;
+  // Self-hosted jobs record the member's own configured model; this is
+  // only the default before a server is saved.
+  if (providerId === SELF_HOSTED_PROVIDER_ID) return SELF_HOSTED_DEFAULT_MODEL;
   // IFUND_VIDEO_MODEL / IFUND_VIDEO_I2V_MODEL override the model for
   // whichever provider is active; defaults are per provider and mode.
   const override = mode === 'image' ? env?.IFUND_VIDEO_I2V_MODEL : env?.IFUND_VIDEO_MODEL;
@@ -233,6 +261,15 @@ export function videoAIReady(env) {
   return typeof env?.AI?.run === 'function';
 }
 
+// Self-hosted readiness is independent of the platform provider: the
+// member's own machine renders, so no platform credential or pilot quota
+// applies. It still needs the shared pipeline (flag, canonical project,
+// media store) plus the encryption key that protects saved API keys and
+// derives per-job callback secrets. Without it the routes fail closed.
+export function selfHostedVideoReady(env) {
+  return videoCommonReady(env) && selfHostedEncryptionReady(env);
+}
+
 /**
  * Provider adapter contract. An adapter exposes:
  *   submit(input) -> { status:'completed', videoUrl }
@@ -250,6 +287,9 @@ export function createVideoProvider(env, fetcher = fetch, providerId = videoProv
   // them; returning null keeps any unexpected Advance an honest
   // not-available instead of a wrong provider call.
   if (providerId === CONCIERGE_PROVIDER_ID) return null;
+  // Self-hosted dispatch/poll is per-member config, not a platform
+  // adapter; Advance handles it separately (advanceSelfHostedJob).
+  if (providerId === SELF_HOSTED_PROVIDER_ID) return null;
   if (providerId === MODEL_STUDIO_PROVIDER_ID) {
     const key = modelStudioKey(env);
     if (!key) return null;
@@ -397,8 +437,14 @@ function validateImageUrl(value) {
 
 export function validateVideoRequest(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input) ||
-      Object.keys(input).some(key => !['prompt', 'resolution', 'ratio', 'duration', 'request_id', 'image_url', 'rights_confirmed', 'campaign_id', 'goal_title', 'goal_category'].includes(key)))
+      Object.keys(input).some(key => !['prompt', 'resolution', 'ratio', 'duration', 'request_id', 'image_url', 'rights_confirmed', 'campaign_id', 'goal_title', 'goal_category', 'provider'].includes(key)))
     throw new BodyError(422, 'Describe the video you want to generate.');
+  // Provider choice is per request: absent means the platform provider;
+  // 'self-hosted' means the member's own saved server. Anything else is
+  // refused rather than silently routed somewhere the member did not pick.
+  if (input.provider !== undefined && input.provider !== null &&
+      input.provider !== SELF_HOSTED_PROVIDER_ID)
+    throw new BodyError(422, 'Choose the IFund provider or your own server for this video.');
   const prompt = typeof input.prompt === 'string' ? input.prompt.trim() : '';
   if (prompt.length < 20 || prompt.length > 900 || /[\u0000-\u001f\u007f]/.test(prompt))
     throw new BodyError(422, 'Describe the video in 20 to 900 characters.');
@@ -464,6 +510,7 @@ export function validateVideoRequest(input) {
     prompt, resolution, ratio, duration, requestId: input.request_id.toLowerCase(),
     mode, imageUrl, rightsConfirmed: input.rights_confirmed === true, campaignId,
     goalTitle, goalCategory, goalSubject,
+    provider: input.provider === SELF_HOSTED_PROVIDER_ID ? SELF_HOSTED_PROVIDER_ID : null,
   };
 }
 
@@ -584,9 +631,11 @@ function publicJob(job) {
     request_id: job.request_id, state: job.state, provider: job.provider,
     model: job.model, mode: job.mode ?? 'text', resolution: job.resolution, ratio: job.ratio,
     duration_seconds: job.duration_seconds, media_id: job.media_id ?? null,
+    provenance: job.provider === SELF_HOSTED_PROVIDER_ID ? 'Generated on your server' : null,
     campaign_id: job.campaign_id ?? null,
     goal_title: job.goal_title ?? null,
     error: job.error ?? null, created_at: job.created_at, updated_at: job.updated_at,
+    ...(Number.isFinite(job.progress) ? { progress: job.progress } : {}),
   };
 }
 
@@ -638,9 +687,16 @@ async function patchJob(env, fetcher, actor, requestId, fields, filter = '') {
 }
 
 async function submitJob(request, env, fetcher) {
-  if (!videoAIReady(env))
+  if (!videoAIReady(env) && !selfHostedVideoReady(env))
     return response(503, { error: 'AI video generation is not currently available.' });
   const input = validateVideoRequest(await readJsonBody(request, 6000));
+  // Readiness follows the member's provider choice: a self-hosted job
+  // needs only the shared pipeline + encryption (their machine renders),
+  // a platform job needs the platform provider configured.
+  if (input.provider === SELF_HOSTED_PROVIDER_ID && !selfHostedVideoReady(env))
+    return response(503, { error: 'Generating on your own server is not currently available.' });
+  if (input.provider !== SELF_HOSTED_PROVIDER_ID && !videoAIReady(env))
+    return response(503, { error: 'AI video generation is not currently available.' });
   const actor = await member(request, env, fetcher);
   const aiConsent = await verifyOwnerAIConsent(env, { uid: actor.id, jwt: actor.jwt }, fetcher);
   if (!aiConsent.allowed) return response(aiConsent.status, {
@@ -652,7 +708,7 @@ async function submitJob(request, env, fetcher) {
   // the Model Studio pilot, a request that would pass the model's known
   // free quota fails closed with the pilot-capacity state. There is no
   // paid fallback behind this gate.
-  const providerId = videoProviderId(env);
+  const providerId = input.provider ?? videoProviderId(env);
   if (providerId === MODEL_STUDIO_PROVIDER_ID && env.IFUND_VIDEO_ALLOW_PAID_MODELS !== 'enabled') {
     const model = providerModel(env, providerId, input.mode);
     const quota = FREE_QUOTA_SECONDS[model];
@@ -664,6 +720,28 @@ async function submitJob(request, env, fetcher) {
   }
 
   let receipt;
+  // Self-hosted gates, before any allowance is reserved: a saved server
+  // must exist (setup is a member action, not a generation failure), a
+  // resubmit returns the existing job, and one member may have at most
+  // SELF_HOSTED_MAX_ACTIVE_JOBS self-hosted jobs in flight so a single
+  // server config cannot flood the Worker/R2 ingest path.
+  let selfHostedServer = null;
+  if (providerId === SELF_HOSTED_PROVIDER_ID) {
+    const queued = await readJob(env, fetcher, actor, input.requestId);
+    if (queued) return response(200, { job: publicJob(queued) });
+    selfHostedServer = await readSelfHostedServer(env, fetcher, actor.id);
+    if (!selfHostedServer)
+      return response(422, {
+        error: 'Set up your own server first, then generate. Open the setup form above and save your ComfyUI, Connector, or Custom API details.',
+        code: 'self_hosted_not_configured',
+      });
+    if (await selfHostedActiveJobs(env, fetcher, actor.id) >= SELF_HOSTED_MAX_ACTIVE_JOBS)
+      return response(429, {
+        error: 'Your server already has ' + SELF_HOSTED_MAX_ACTIVE_JOBS +
+          ' videos in progress. Wait for one to finish, then generate the next.',
+        code: 'self_hosted_busy',
+      });
+  }
   // Concierge queue cap (max 20 pending): the pickup list only ever
   // shows 20, so a 21st job would wait behind a queue the runner never
   // sees. Refuse before any allowance is reserved. A resubmit of a job
@@ -698,7 +776,9 @@ async function submitJob(request, env, fetcher) {
   // exist to spend); the allowance reservation above is the only gate.
   const campaign = input.campaignId
     ? await readOwnCampaign(env, fetcher, actor, input.campaignId) : null;
-  const brief = providerId === CONCIERGE_PROVIDER_ID
+  // The concierge and the member's own server both render off-platform
+  // from the same discretion-scanned brief.
+  const brief = providerId === CONCIERGE_PROVIDER_ID || providerId === SELF_HOSTED_PROVIDER_ID
     ? buildConciergeBrief({
         campaign,
         goal: !campaign && input.goalSubject
@@ -711,7 +791,9 @@ async function submitJob(request, env, fetcher) {
   const now = new Date().toISOString();
   const body = {
     owner_id: actor.id, request_id: input.requestId, provider: providerId,
-    model: providerModel(env, providerId, input.mode),
+    model: providerId === SELF_HOSTED_PROVIDER_ID
+      ? (selfHostedServer?.model || SELF_HOSTED_DEFAULT_MODEL)
+      : providerModel(env, providerId, input.mode),
     state: 'submitted', prompt: input.prompt,
     resolution: input.resolution, ratio: input.ratio,
     duration_seconds: input.duration, mode: input.mode,
@@ -729,7 +811,8 @@ async function submitJob(request, env, fetcher) {
     body.goal_category = input.goalCategory;
   }
   if (brief !== null) {
-    body.state = 'awaiting_concierge';
+    body.state = providerId === SELF_HOSTED_PROVIDER_ID
+      ? 'awaiting_self_hosted' : 'awaiting_concierge';
     body.brief = brief;
     if (select === JOB_SELECT) select = CONCIERGE_JOB_SELECT;
   }
@@ -766,10 +849,15 @@ function verifyVideoBytes(bytes, headerType) {
   return type;
 }
 
-async function downloadProviderVideo(fetcher, videoUrl) {
+async function downloadProviderVideo(fetcher, videoUrl, { safe = false, headers = undefined } = {}) {
   let result;
   try {
-    result = await fetcher(videoUrl, { signal: AbortSignal.timeout(120000) });
+    // Self-hosted result URLs come from the member's server, so they are
+    // fetched through the SSRF guard (public https, redirect re-checked)
+    // even though they were validated when recorded.
+    result = safe
+      ? await safeFetch(fetcher, videoUrl, { signal: AbortSignal.timeout(120000), headers })
+      : await fetcher(videoUrl, { signal: AbortSignal.timeout(120000) });
   } catch {
     fail(503, 'Your video was generated but could not be downloaded for saving. Retry to finish saving it — the generation will not be repeated.');
   }
@@ -809,8 +897,26 @@ async function storeVerifiedVideo(env, fetcher, actor, job, bytes, type,
   return completed ?? { ...job, state: 'completed', media_id: stored.id, error: finalizeNote };
 }
 
+async function selfHostedDownloadOptions(env, fetcher, ownerId, job) {
+  const options = { safe: true };
+  // A ComfyUI/custom result on the member's own origin may sit behind
+  // their API key; send it only to that exact origin, never elsewhere.
+  const server = await readSelfHostedServer(env, fetcher, ownerId).catch(() => null);
+  if (server?.base_url && server.api_key_ciphertext) {
+    try {
+      if (new URL(job.provider_video_url).origin === new URL(server.base_url).origin) {
+        const { apiKey } = await decryptOAuthValue(server.api_key_ciphertext, env);
+        if (apiKey) options.headers = { Authorization: 'Bearer ' + apiKey };
+      }
+    } catch { /* download proceeds without the key and reports honestly */ }
+  }
+  return options;
+}
+
 async function storeFinishedVideo(env, fetcher, actor, job) {
-  const { bytes, type } = await downloadProviderVideo(fetcher, job.provider_video_url);
+  const downloadOptions = job.provider === SELF_HOSTED_PROVIDER_ID
+    ? await selfHostedDownloadOptions(env, fetcher, actor.id, job) : {};
+  const { bytes, type } = await downloadProviderVideo(fetcher, job.provider_video_url, downloadOptions);
   return storeVerifiedVideo(env, fetcher, actor, job, bytes, type,
     () => completeTrialContent(env, actor.jwt, {
       tracked: job.allowance_tracked === true, requestId: job.request_id, kind: 'video',
@@ -818,15 +924,30 @@ async function storeFinishedVideo(env, fetcher, actor, job) {
 }
 
 async function advanceJob(request, env, fetcher, requestId) {
-  if (!videoAIReady(env))
+  if (!videoAIReady(env) && !selfHostedVideoReady(env))
     return response(503, { error: 'AI video generation is not currently available.' });
   const actor = await member(request, env, fetcher);
   let job = await readJob(env, fetcher, actor, requestId);
   if (!job) return response(404, { error: 'Video generation job not found.' });
+  if (job.provider === SELF_HOSTED_PROVIDER_ID && !selfHostedVideoReady(env))
+    return response(503, { error: 'Generating on your own server is not currently available.' });
+  if (job.provider !== SELF_HOSTED_PROVIDER_ID && !videoAIReady(env))
+    return response(503, { error: 'AI video generation is not currently available.' });
   if (job.state === 'completed' || job.state === 'failed')
     return response(200, { job: publicJob(job) });
 
-  if (job.state === 'submitted' || job.state === 'running') {
+  // Self-hosted: dispatch to (or poll) the member's own server, or wait
+  // for their Connector. A completed outcome falls through to the shared
+  // provider_completed storage block below.
+  if (job.provider === SELF_HOSTED_PROVIDER_ID &&
+      ['awaiting_self_hosted', 'running', 'provider_pending'].includes(job.state)) {
+    const advanced = await advanceSelfHostedJob(request, env, fetcher, actor, job);
+    if (advanced.response) return advanced.response;
+    job = advanced.job;
+  }
+
+  if ((job.state === 'submitted' || job.state === 'running') &&
+      job.provider !== SELF_HOSTED_PROVIDER_ID) {
     const claimed = await claimJob(env, fetcher, actor, job);
     if (!claimed) {
       const current = await readJob(env, fetcher, actor, requestId);
@@ -884,7 +1005,7 @@ async function advanceJob(request, env, fetcher, requestId) {
     }) ?? { ...job, state: 'provider_completed', provider_video_url: outcome.videoUrl };
   }
 
-  if (job.state === 'provider_pending') {
+  if (job.state === 'provider_pending' && job.provider !== SELF_HOSTED_PROVIDER_ID) {
     const provider = createVideoProvider(env, fetcher, job.provider);
     if (!provider) fail(503, 'AI video generation is not currently available.');
     let outcome;
@@ -921,6 +1042,554 @@ async function advanceJob(request, env, fetcher, requestId) {
     }
   }
   return response(200, { job: publicJob(job) });
+}
+
+// --- Self-hosted server config, dispatch, connector and callback API -----
+// Member routes use the member JWT; the API key is encrypted at rest
+// (encryptOAuthValue) and never returned — only "saved" state. Connector
+// routes authenticate with the per-member connector token (shown once at
+// save, stored as a SHA-256 hash). The custom callback authenticates with
+// a per-job HMAC secret derived server-side and never stored.
+
+async function readSelfHostedServer(env, fetcher, ownerId) {
+  const rows = await supabase(env, fetcher,
+    SERVERS + '?select=' + SERVER_SELECT + '&owner_id=eq.' + ownerId + '&limit=1',
+    { admin: true });
+  if (!Array.isArray(rows) || rows.length > 1)
+    fail(503, 'Your server setup could not be verified.');
+  return rows.length === 1 ? rows[0] : null;
+}
+
+async function selfHostedActiveJobs(env, fetcher, ownerId) {
+  const rows = await supabase(env, fetcher,
+    JOBS + '?select=request_id&owner_id=eq.' + ownerId +
+    '&provider=eq.' + SELF_HOSTED_PROVIDER_ID +
+    '&state=in.(awaiting_self_hosted,running,provider_pending)' +
+    '&limit=' + (SELF_HOSTED_MAX_ACTIVE_JOBS + 1), { admin: true });
+  if (!Array.isArray(rows)) fail(503, 'Video generation queue could not be verified.');
+  return rows.length;
+}
+
+function publicServer(row) {
+  if (!row) return null;
+  return {
+    configured: true,
+    type: row.server_type,
+    base_url: row.base_url ?? null,
+    model: row.model,
+    api_key_saved: Boolean(row.api_key_ciphertext),
+    workflow_saved: Boolean(row.workflow_json),
+    connector_token_saved: Boolean(row.connector_token_hash),
+    connector_last_seen_at: row.connector_last_seen_at ?? null,
+    last_test_at: row.last_test_at ?? null,
+    last_test_ok: row.last_test_ok ?? null,
+    last_test_detail: row.last_test_detail ?? null,
+    updated_at: row.updated_at ?? null,
+  };
+}
+
+function selfHostedGate(env) {
+  return selfHostedVideoReady(env) ? null
+    : response(503, { error: 'Generating on your own server is not currently available.' });
+}
+
+async function getSelfHostedServer(request, env, fetcher) {
+  const gate = selfHostedGate(env);
+  if (gate) return gate;
+  const actor = await member(request, env, fetcher);
+  const row = await readSelfHostedServer(env, fetcher, actor.id);
+  return response(200, { server: publicServer(row) });
+}
+
+async function putSelfHostedServer(request, env, fetcher) {
+  const gate = selfHostedGate(env);
+  if (gate) return gate;
+  const actor = await member(request, env, fetcher);
+  const config = validateServerConfig(await readJsonBody(request, 70000));
+  const existing = await readSelfHostedServer(env, fetcher, actor.id);
+  // Write-only key: undefined keeps the saved key, null clears it, a
+  // string replaces it (encrypted immediately, never echoed back).
+  const apiKeyCiphertext = config.apiKey === undefined
+    ? (existing?.api_key_ciphertext ?? null)
+    : config.apiKey === null ? null
+    : await encryptOAuthValue({ apiKey: config.apiKey }, env);
+  // Saving a connector setup mints a fresh token (returned once, stored
+  // hashed) and revokes the previous one; other types hold no token.
+  let connectorToken = null;
+  let connectorTokenHash = null;
+  if (config.type === 'connector') {
+    connectorToken = generateConnectorToken();
+    connectorTokenHash = await hashConnectorToken(connectorToken);
+  }
+  const now = new Date().toISOString();
+  const rows = await supabase(env, fetcher,
+    SERVERS + '?on_conflict=owner_id&select=' + SERVER_SELECT, {
+      method: 'POST', admin: true,
+      prefer: 'resolution=merge-duplicates,return=representation',
+      body: {
+        owner_id: actor.id, server_type: config.type, base_url: config.baseUrl,
+        api_key_ciphertext: apiKeyCiphertext, model: config.model,
+        workflow_json: config.workflow === undefined
+          ? (existing?.workflow_json ?? null) : config.workflow,
+        connector_token_hash: connectorTokenHash,
+        connector_last_seen_at: null,
+        last_test_at: null, last_test_ok: null, last_test_detail: null,
+        created_at: existing?.created_at ?? now, updated_at: now,
+      },
+    });
+  if (!Array.isArray(rows) || rows.length !== 1)
+    fail(503, 'Your server setup could not be saved.');
+  return response(200, {
+    server: publicServer(rows[0]),
+    ...(connectorToken ? { connector_token: connectorToken } : {}),
+  });
+}
+
+async function deleteSelfHostedServer(request, env, fetcher) {
+  const gate = selfHostedGate(env);
+  if (gate) return gate;
+  const actor = await member(request, env, fetcher);
+  await supabase(env, fetcher, SERVERS + '?owner_id=eq.' + actor.id,
+    { method: 'DELETE', admin: true, prefer: 'return=minimal' });
+  return response(200, { server: null });
+}
+
+async function selfHostedAuthHeaders(env, server, presentedKey) {
+  let apiKey = presentedKey;
+  if (apiKey === undefined && server?.api_key_ciphertext) {
+    try { apiKey = (await decryptOAuthValue(server.api_key_ciphertext, env)).apiKey; }
+    catch { apiKey = null; }
+  }
+  return apiKey ? { Authorization: 'Bearer ' + apiKey } : {};
+}
+
+// A real connection test: an actual request to the member's server with
+// a short timeout, reporting what actually answered. Never a fake pass.
+async function testSelfHostedServer(request, env, fetcher) {
+  const gate = selfHostedGate(env);
+  if (gate) return gate;
+  const actor = await member(request, env, fetcher);
+  const body = await readJsonBody(request, 70000);
+  const saved = await readSelfHostedServer(env, fetcher, actor.id);
+  const testingSaved = !body || typeof body !== 'object' || body.type === undefined;
+  let config;
+  if (testingSaved) {
+    if (!saved)
+      return response(422, { error: 'Save your server setup first, then test the connection.' });
+    config = { type: saved.server_type, baseUrl: saved.base_url, apiKey: undefined, model: saved.model };
+  } else {
+    config = validateServerConfig(body);
+  }
+  const started = Date.now();
+  let test;
+  if (config.type === 'connector') {
+    const seen = saved?.connector_last_seen_at
+      ? Date.now() - new Date(saved.connector_last_seen_at).getTime() : Infinity;
+    test = seen <= 120000
+      ? { ok: true, reachable: true, latency_ms: null,
+          detail: 'Your Connector checked in within the last 2 minutes, so it can pick up jobs.' }
+      : { ok: false, reachable: false, latency_ms: null,
+          detail: saved?.connector_last_seen_at
+            ? 'Your Connector has not checked in recently. Start it on your computer, wait a few seconds, then test again.'
+            : 'Your Connector has not checked in yet. Save this setup, start the Connector with the token shown, wait a few seconds, then test again.' };
+  } else {
+    const headers = await selfHostedAuthHeaders(env, saved, config.apiKey);
+    const probe = async (path) => {
+      const res = await safeFetch(fetcher, config.baseUrl + path,
+        { headers, signal: AbortSignal.timeout(8000) });
+      const text = await res.text().catch(() => '');
+      let data = null;
+      try { data = JSON.parse(text); } catch { /* non-JSON is still an answer */ }
+      return { status: res.status, ok: res.ok, data };
+    };
+    try {
+      if (config.type === 'comfyui') {
+        const stats = await probe('/system_stats');
+        const latency = Date.now() - started;
+        if (!stats.ok) {
+          test = { ok: false, reachable: true, latency_ms: latency,
+            detail: 'Your server answered (HTTP ' + stats.status + ') but ComfyUI did not report its status. Check the address and API key.' };
+        } else {
+          let models = null, modelNote = '';
+          try {
+            const list = await probe('/models/diffusion_models');
+            if (Array.isArray(list.data)) {
+              models = list.data.filter((name) => typeof name === 'string').slice(0, 50);
+              modelNote = models.some((name) => /wan2\.2_ti2v_5b/i.test(name))
+                ? ' The Wan2.2-TI2V-5B model file is present.'
+                : ' The Wan2.2-TI2V-5B model file was not listed — download it before generating, or save your own workflow.';
+            }
+          } catch { /* model list is best-effort detail */ }
+          test = { ok: true, reachable: true, latency_ms: latency,
+            detail: 'ComfyUI answered in ' + latency + ' ms.' + modelNote,
+            ...(models ? { models } : {}) };
+        }
+      } else {
+        let health = await probe('/health');
+        if (health.status === 404) health = await probe('/');
+        const latency = Date.now() - started;
+        test = health.ok
+          ? { ok: true, reachable: true, latency_ms: latency,
+              detail: 'Your server answered in ' + latency + ' ms.' }
+          : { ok: false, reachable: true, latency_ms: latency,
+              detail: 'Your server answered (HTTP ' + health.status + ') but did not confirm it is ready. Check the address, API key, and that it serves GET /health.' };
+      }
+    } catch (error) {
+      test = { ok: false, reachable: false, latency_ms: Date.now() - started,
+        detail: error instanceof SelfHostedConfigError ? error.message
+          : 'IFund could not reach your server. Check it is running, the address is public https, and any firewall or tunnel allows IFund in.' };
+    }
+  }
+  let server = saved;
+  if (testingSaved && saved) {
+    const rows = await supabase(env, fetcher,
+      SERVERS + '?owner_id=eq.' + actor.id + '&select=' + SERVER_SELECT, {
+        method: 'PATCH', admin: true, prefer: 'return=representation',
+        body: {
+          last_test_at: new Date().toISOString(), last_test_ok: test.ok,
+          last_test_detail: test.detail.slice(0, 300),
+          updated_at: new Date().toISOString(),
+        },
+      }).catch(() => null);
+    if (Array.isArray(rows) && rows.length === 1) server = rows[0];
+  }
+  return response(200, { test, server: publicServer(server) });
+}
+
+async function readJobWithBrief(env, fetcher, ownerId, requestId) {
+  const rows = await supabase(env, fetcher,
+    JOBS + '?select=' + CONCIERGE_JOB_SELECT + '&owner_id=eq.' + ownerId +
+    '&request_id=eq.' + requestId + '&limit=1', { admin: true });
+  if (!Array.isArray(rows) || rows.length > 1)
+    fail(503, 'Video generation job could not be verified.');
+  return rows.length === 1 ? rows[0] : null;
+}
+
+const selfHostedSeed = (requestId) =>
+  parseInt(requestId.replace(/-/g, '').slice(0, 8), 16) % 2147483647;
+
+// Dispatch or poll one self-hosted job. Returns { job } (possibly in
+// provider_completed, for the shared storage block) or { response }.
+// An unreachable server is an honest, retryable job error — the job
+// stays queued instead of failing or faking a result.
+async function advanceSelfHostedJob(request, env, fetcher, actor, job) {
+  const server = await readSelfHostedServer(env, fetcher, actor.id);
+  if (!server) {
+    const noted = await patchJob(env, fetcher, actor, job.request_id, {
+      error: 'Your server setup was removed, so this video cannot render. Save your server setup again, then retry.',
+    });
+    return { job: noted ?? job };
+  }
+  if (server.server_type === 'connector')
+    return { job }; // the Connector polls IFund; nothing to dispatch
+
+  const baseUrl = validatePublicHttpsUrl(server.base_url);
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(await selfHostedAuthHeaders(env, server, undefined)),
+  };
+
+  if (job.state === 'provider_pending') {
+    let outcome;
+    try {
+      if (server.server_type === 'comfyui') {
+        const res = await safeFetch(fetcher,
+          baseUrl + '/history/' + encodeURIComponent(job.provider_job_id),
+          { headers, signal: AbortSignal.timeout(15000) });
+        if (!res.ok) throw new Error('history http ' + res.status);
+        const mapped = mapComfyHistory(await res.json().catch(() => null), job.provider_job_id);
+        outcome = mapped.status === 'completed'
+          ? { status: 'completed', videoUrl: comfyViewUrl(baseUrl, mapped.file) }
+          : mapped;
+      } else {
+        const res = await safeFetch(fetcher,
+          baseUrl + '/jobs/' + encodeURIComponent(job.provider_job_id),
+          { headers, signal: AbortSignal.timeout(15000) });
+        if (!res.ok) throw new Error('jobs http ' + res.status);
+        outcome = mapCustomJobState(await res.json().catch(() => null));
+        if (outcome.status === 'unknown')
+          outcome = { status: 'pending', progress: null,
+            note: 'Your server answered but did not report a job state IFund recognizes (queued, rendering, done, or failed).' };
+      }
+    } catch {
+      const noted = await patchJob(env, fetcher, actor, job.request_id, {
+        error: 'IFund could not reach your server to check this video. It may still be rendering — keep this tab open or check again in a moment.',
+      });
+      return { job: noted ?? job };
+    }
+    if (outcome.status === 'pending') {
+      const current = outcome.note
+        ? await patchJob(env, fetcher, actor, job.request_id, { error: outcome.note })
+        : job;
+      return { job: { ...(current ?? job), progress: outcome.progress ?? null } };
+    }
+    if (outcome.status === 'failed') {
+      const failed = await patchJob(env, fetcher, actor, job.request_id,
+        { state: 'failed', error: outcome.error });
+      return { job: failed ?? { ...job, state: 'failed', error: outcome.error } };
+    }
+    const done = await patchJob(env, fetcher, actor, job.request_id, {
+      state: 'provider_completed', provider_video_url: outcome.videoUrl, error: null,
+    });
+    return { job: done ?? { ...job, state: 'provider_completed', provider_video_url: outcome.videoUrl } };
+  }
+
+  // awaiting_self_hosted (or a stale running claim): claim, then dispatch.
+  if (job.state === 'running' &&
+      Date.now() - new Date(job.updated_at).getTime() <= RUNNING_STALE_MS)
+    return { job };
+  const claimed = await patchJob(env, fetcher, actor, job.request_id,
+    { state: 'running', error: null },
+    job.state === 'running'
+      ? '&state=eq.running&updated_at=eq.' + encodeURIComponent(job.updated_at)
+      : '&state=eq.awaiting_self_hosted');
+  if (!claimed) {
+    const current = await readJob(env, fetcher, actor, job.request_id);
+    return { job: current ?? job };
+  }
+  job = claimed;
+  try {
+    const withBrief = await readJobWithBrief(env, fetcher, actor.id, job.request_id);
+    const prompt = withBrief?.brief || job.prompt;
+    const { width, height } = frameSize(job.resolution, job.ratio);
+    const seed = selfHostedSeed(job.request_id);
+    let providerJobId;
+    if (server.server_type === 'comfyui') {
+      let imageName = null;
+      if (job.mode === 'image' && job.image_url) {
+        // Image-to-video: hand ComfyUI the member's public starting image
+        // through its own upload endpoint, fetched SSRF-safely.
+        const imageRes = await safeFetch(fetcher, job.image_url,
+          { signal: AbortSignal.timeout(30000) });
+        if (!imageRes.ok) throw new Error('starting image download failed');
+        const imageBytes = new Uint8Array(await imageRes.arrayBuffer());
+        if (!imageBytes.length || imageBytes.length > 10 * 1024 * 1024)
+          throw new Error('starting image size not supported');
+        const form = new FormData();
+        form.append('image', new Blob([imageBytes],
+          { type: imageRes.headers.get('content-type') || 'image/jpeg' }),
+          'ifund-start-' + job.request_id + '.jpg');
+        form.append('overwrite', 'true');
+        const upload = await safeFetch(fetcher, baseUrl + '/upload/image', {
+          method: 'POST',
+          headers: await selfHostedAuthHeaders(env, server, undefined),
+          body: form, signal: AbortSignal.timeout(30000),
+        });
+        const uploaded = await upload.json().catch(() => null);
+        if (!upload.ok || typeof uploaded?.name !== 'string')
+          throw new Error('starting image upload failed');
+        imageName = uploaded.subfolder ? uploaded.subfolder + '/' + uploaded.name : uploaded.name;
+      }
+      const res = await safeFetch(fetcher, baseUrl + '/prompt', {
+        method: 'POST', headers, signal: AbortSignal.timeout(30000),
+        body: JSON.stringify(buildComfyUiPayload({
+          jobId: job.request_id, prompt, width, height,
+          durationSeconds: job.duration_seconds, seed, imageName,
+          workflow: server.workflow_json,
+        })),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || typeof data?.prompt_id !== 'string')
+        throw new Error('comfyui prompt rejected');
+      providerJobId = data.prompt_id;
+    } else {
+      const callbackUrl = new URL(request.url).origin +
+        '/api/ai/videos/self-hosted/jobs/' + job.request_id + '/callback';
+      const callbackSecret = await deriveCallbackSecret(env, actor.id, job.request_id);
+      const res = await safeFetch(fetcher, baseUrl + '/jobs', {
+        method: 'POST', headers, signal: AbortSignal.timeout(30000),
+        body: JSON.stringify(buildCustomJobPayload({
+          jobId: job.request_id, prompt, width, height,
+          durationSeconds: job.duration_seconds, seed,
+          imageUrl: job.mode === 'image' ? job.image_url : null,
+          model: server.model, callbackUrl, callbackSecret,
+        })),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || data?.accepted === false)
+        throw new Error('custom server rejected the job');
+      providerJobId = String(data?.server_job_id || data?.job_id || data?.id || job.request_id);
+    }
+    const pending = await patchJob(env, fetcher, actor, job.request_id, {
+      state: 'provider_pending', provider_job_id: providerJobId, error: null,
+    });
+    return { job: pending ?? { ...job, state: 'provider_pending', provider_job_id: providerJobId } };
+  } catch (error) {
+    const message = error instanceof SelfHostedConfigError ? error.message
+      : 'IFund could not send this video to your server. Check your server is running and reachable at its public https address, then retry — this attempt does not count as a completed creation.';
+    const requeued = await patchJob(env, fetcher, actor, job.request_id, {
+      state: 'awaiting_self_hosted', error: message,
+    });
+    return { job: requeued ?? { ...job, state: 'awaiting_self_hosted', error: message } };
+  }
+}
+
+// --- Connector pickup API ---------------------------------------------------
+// Authenticated by the per-member connector token, never a member JWT:
+// the caller is the script on the member's own machine.
+
+async function connectorServer(request, env, fetcher) {
+  const token = request.headers.get('x-ifund-connector-token') || '';
+  if (token.length < 20 || token.length > 200) return null;
+  const hash = await hashConnectorToken(token);
+  const rows = await supabase(env, fetcher,
+    SERVERS + '?select=' + SERVER_SELECT + '&connector_token_hash=eq.' + hash + '&limit=1',
+    { admin: true });
+  if (!Array.isArray(rows) || rows.length !== 1) return null;
+  const server = rows[0];
+  await supabase(env, fetcher, SERVERS + '?owner_id=eq.' + server.owner_id, {
+    method: 'PATCH', admin: true, prefer: 'return=minimal',
+    body: { connector_last_seen_at: new Date().toISOString() },
+  }).catch(() => null);
+  return server;
+}
+
+function connectorPendingView(job) {
+  const { width, height } = frameSize(job.resolution, job.ratio);
+  return {
+    request_id: job.request_id, brief: job.brief ?? null, prompt: job.prompt,
+    mode: job.mode ?? 'text', image_url: job.image_url ?? null,
+    resolution: job.resolution, ratio: job.ratio,
+    duration_seconds: job.duration_seconds, model: job.model,
+    width, height, fps: 24, seed: selfHostedSeed(job.request_id),
+    created_at: job.created_at,
+  };
+}
+
+async function connectorPending(request, env, fetcher) {
+  const gate = selfHostedGate(env);
+  if (gate) return gate;
+  const server = await connectorServer(request, env, fetcher);
+  if (!server) return response(401, { error: 'Connector token is not authorized.' });
+  const rows = await supabase(env, fetcher,
+    JOBS + '?select=' + CONCIERGE_JOB_SELECT + '&owner_id=eq.' + server.owner_id +
+    '&provider=eq.' + SELF_HOSTED_PROVIDER_ID + '&state=eq.awaiting_self_hosted' +
+    '&order=created_at.asc&limit=5', { admin: true });
+  if (!Array.isArray(rows)) fail(503, 'Connector queue could not be verified.');
+  return response(200, { jobs: rows.map(connectorPendingView) });
+}
+
+async function readConnectorJob(env, fetcher, server, requestId) {
+  const job = await readJobWithBrief(env, fetcher, server.owner_id, requestId);
+  return job && job.provider === SELF_HOSTED_PROVIDER_ID ? job : null;
+}
+
+async function connectorComplete(request, env, fetcher, requestId) {
+  const gate = selfHostedGate(env);
+  if (gate) return gate;
+  const server = await connectorServer(request, env, fetcher);
+  if (!server) return response(401, { error: 'Connector token is not authorized.' });
+  const job = await readConnectorJob(env, fetcher, server, requestId);
+  if (!job) return response(404, { error: 'Self-hosted job not found.' });
+  if (job.state === 'completed') return response(200, { job: conciergeJobView(job) });
+  if (job.state !== 'awaiting_self_hosted')
+    return response(409, {
+      error: 'This self-hosted job is ' + job.state + ' and cannot accept a returned video.',
+      job: conciergeJobView(job),
+    });
+  const { bytes, type } = await readConciergeVideoBody(request);
+  let completed;
+  try {
+    completed = await storeVerifiedVideo(env, fetcher, { id: job.owner_id }, job, bytes, type,
+      () => completeTrialContentForOwner(env, job.owner_id, {
+        tracked: job.allowance_tracked === true, requestId: job.request_id, kind: 'video',
+      }, fetcher),
+      '&state=eq.awaiting_self_hosted');
+  } catch (error) {
+    const message = error instanceof Error ? String(error.message).slice(0, 240)
+      : 'Your video was generated but could not be saved.';
+    await patchConciergeJob(env, fetcher, job, { error: message }).catch(() => null);
+    throw error;
+  }
+  if (!completed) {
+    const current = await readConnectorJob(env, fetcher, server, requestId);
+    return response(200, { job: conciergeJobView(current ?? job) });
+  }
+  return response(200, { job: conciergeJobView({ ...job, ...completed }) });
+}
+
+async function connectorFail(request, env, fetcher, requestId) {
+  const gate = selfHostedGate(env);
+  if (gate) return gate;
+  const server = await connectorServer(request, env, fetcher);
+  if (!server) return response(401, { error: 'Connector token is not authorized.' });
+  const job = await readConnectorJob(env, fetcher, server, requestId);
+  if (!job) return response(404, { error: 'Self-hosted job not found.' });
+  if (job.state === 'completed' || job.state === 'failed')
+    return response(200, { job: conciergeJobView(job) });
+  if (job.state !== 'awaiting_self_hosted')
+    return response(409, {
+      error: 'This self-hosted job is ' + job.state + ' and cannot be failed.',
+      job: conciergeJobView(job),
+    });
+  const body = await readJsonBody(request, 2000);
+  const reason = typeof body?.reason === 'string'
+    ? body.reason.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 240) : '';
+  const error = reason ||
+    'Your server could not finish this video. This attempt does not count as a completed creation.';
+  const failed = await patchConciergeJob(env, fetcher, job,
+    { state: 'failed', error }, '&state=eq.awaiting_self_hosted');
+  return response(200, { job: conciergeJobView(failed ?? { ...job, state: 'failed', error }) });
+}
+
+// Signed callback from a Custom API server. The signature is
+// HMAC-SHA256 over the exact body with the per-job secret IFund sent in
+// the dispatch payload; state guards make it single-use in effect.
+async function selfHostedCallback(request, env, fetcher, requestId) {
+  const gate = selfHostedGate(env);
+  if (gate) return gate;
+  const declared = Number(request.headers.get('content-length') || 0);
+  if (declared > 10000) return response(413, { error: 'Callback body too large.' });
+  const raw = await request.text().catch(() => '');
+  if (!raw || raw.length > 10000) return response(400, { error: 'Callback body could not be read.' });
+  const job = await readConciergeJob(env, fetcher, requestId);
+  if (!job || job.provider !== SELF_HOSTED_PROVIDER_ID)
+    return response(404, { error: 'Self-hosted job not found.' });
+  const secret = await deriveCallbackSecret(env, job.owner_id, job.request_id);
+  if (!await verifyCallback(secret, raw, request.headers.get('x-ifund-signature') || ''))
+    return response(401, { error: 'Callback signature is not authorized.' });
+  let body;
+  try { body = JSON.parse(raw); } catch {
+    return response(400, { error: 'Callback body is not valid JSON.' });
+  }
+  if (job.state === 'completed') return response(200, { job: conciergeJobView(job) });
+  if (!['awaiting_self_hosted', 'provider_pending'].includes(job.state))
+    return response(409, {
+      error: 'This self-hosted job is ' + job.state + ' and cannot accept a callback.',
+      job: conciergeJobView(job),
+    });
+  const outcome = mapCustomJobState(body);
+  if (outcome.status === 'failed' && body?.state !== 'failed' && body?.state !== 'error')
+    return response(422, { error: outcome.error });
+  if (outcome.status === 'failed') {
+    const failed = await patchConciergeJob(env, fetcher, job,
+      { state: 'failed', error: outcome.error },
+      '&state=in.(awaiting_self_hosted,provider_pending)');
+    return response(200, { job: conciergeJobView(failed ?? { ...job, state: 'failed' }) });
+  }
+  if (outcome.status !== 'completed')
+    return response(200, { job: conciergeJobView(job) }); // progress ping
+  const recorded = await patchConciergeJob(env, fetcher, job, {
+    state: 'provider_completed', provider_video_url: outcome.videoUrl, error: null,
+  }, '&state=in.(awaiting_self_hosted,provider_pending)');
+  const current = recorded ?? { ...job, state: 'provider_completed', provider_video_url: outcome.videoUrl };
+  // Save now so the video lands even if the member closed the tab; a
+  // download/storage failure leaves provider_completed for Advance.
+  try {
+    const options = await selfHostedDownloadOptions(env, fetcher, job.owner_id, current);
+    const { bytes, type } = await downloadProviderVideo(fetcher, current.provider_video_url, options);
+    const completed = await storeVerifiedVideo(env, fetcher, { id: job.owner_id }, current, bytes, type,
+      () => completeTrialContentForOwner(env, job.owner_id, {
+        tracked: job.allowance_tracked === true, requestId: job.request_id, kind: 'video',
+      }, fetcher),
+      '&state=eq.provider_completed');
+    return response(200, { job: conciergeJobView(completed ?? current) });
+  } catch (error) {
+    const message = error instanceof Error ? String(error.message).slice(0, 240)
+      : 'Your video was generated but could not be saved yet.';
+    await patchConciergeJob(env, fetcher, current, { error: message }).catch(() => null);
+    return response(200, { job: conciergeJobView({ ...current, error: message }) });
+  }
 }
 
 // --- Concierge pickup API -------------------------------------------------
@@ -1097,6 +1766,11 @@ export async function routeVideoGeneration(request, env, fetcher = fetch) {
         provider: providerId,
         model: providerModel(env, providerId, 'text'),
         imageModel: providerModel(env, providerId, 'image'),
+        // The member's own server is a per-user choice alongside the
+        // platform provider; it can be available even when the platform
+        // provider is not configured.
+        self_hosted_available: selfHostedVideoReady(env),
+        self_hosted_model: SELF_HOSTED_DEFAULT_MODEL,
       };
       // Pilot visibility: while the Model Studio pilot runs, the status
       // reports the free-quota burn per active model so the remaining
@@ -1132,6 +1806,28 @@ export async function routeVideoGeneration(request, env, fetcher = fetch) {
       if (request.method !== 'POST') return response(405, { error: 'Method not allowed.' });
       return await submitJob(request, env, fetcher);
     }
+    if (path === '/api/ai/videos/self-hosted/server') {
+      if (request.method === 'GET') return await getSelfHostedServer(request, env, fetcher);
+      if (request.method === 'PUT') return await putSelfHostedServer(request, env, fetcher);
+      if (request.method === 'DELETE') return await deleteSelfHostedServer(request, env, fetcher);
+      return response(405, { error: 'Method not allowed.' });
+    }
+    if (path === '/api/ai/videos/self-hosted/server/test') {
+      if (request.method !== 'POST') return response(405, { error: 'Method not allowed.' });
+      return await testSelfHostedServer(request, env, fetcher);
+    }
+    if (path === '/api/ai/videos/self-hosted/pending') {
+      if (request.method !== 'GET') return response(405, { error: 'Method not allowed.' });
+      return await connectorPending(request, env, fetcher);
+    }
+    const selfHostedMatch = /^\/api\/ai\/videos\/self-hosted\/jobs\/([0-9a-f-]{36})\/(complete|fail|callback)$/i.exec(path);
+    if (selfHostedMatch && UUID.test(selfHostedMatch[1])) {
+      if (request.method !== 'POST') return response(405, { error: 'Method not allowed.' });
+      const requestId = selfHostedMatch[1].toLowerCase();
+      if (selfHostedMatch[2] === 'complete') return await connectorComplete(request, env, fetcher, requestId);
+      if (selfHostedMatch[2] === 'fail') return await connectorFail(request, env, fetcher, requestId);
+      return await selfHostedCallback(request, env, fetcher, requestId);
+    }
     if (path === '/api/ai/videos/concierge/pending') {
       if (request.method !== 'GET') return response(405, { error: 'Method not allowed.' });
       return await conciergePending(request, env, fetcher);
@@ -1152,7 +1848,7 @@ export async function routeVideoGeneration(request, env, fetcher = fetch) {
         return await advanceJob(request, env, fetcher, requestId);
       }
       if (request.method !== 'GET') return response(405, { error: 'Method not allowed.' });
-      if (!videoAIReady(env))
+      if (!videoAIReady(env) && !selfHostedVideoReady(env))
         return response(503, { error: 'AI video generation is not currently available.' });
       const actor = await member(request, env, fetcher);
       const job = await readJob(env, fetcher, actor, requestId);

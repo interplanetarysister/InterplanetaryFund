@@ -159,7 +159,7 @@ export default {
     if (pathname === '/api/public/help/index') return routePublicHelpIndex(request, env);
     if (pathname === '/api/ai/images/generate') return (!principal && env.IFUND_IMAGE_STUDIO?.fetch) ? env.IFUND_IMAGE_STUDIO.fetch(request) : routeImageStudio(request, env, fetch, principal);
     if (pathname === '/api/ai/images/improve') return env.IFUND_IMAGE_STUDIO?.fetch ? env.IFUND_IMAGE_STUDIO.fetch(request) : routeImageImprove(request, env);
-    if (pathname === '/api/ai/videos/status' || pathname === '/api/ai/videos/generate' || pathname.startsWith('/api/ai/videos/jobs/') || pathname.startsWith('/api/ai/videos/concierge/')) return routeVideoGeneration(request, env);
+    if (pathname === '/api/ai/videos/status' || pathname === '/api/ai/videos/generate' || pathname.startsWith('/api/ai/videos/jobs/') || pathname.startsWith('/api/ai/videos/concierge/') || pathname.startsWith('/api/ai/videos/self-hosted/')) return routeVideoGeneration(request, env);
     if (pathname === '/api/ai/audio/status' || pathname === '/api/ai/audio/clips' || pathname === '/api/ai/audio/narrate' || pathname.startsWith('/api/ai/audio/clips/') || /^\/api\/ai\/videos\/[0-9a-f-]{36}\/soundtrack$/i.test(pathname)) return routeAudioClips(request, env);
     if (pathname === '/api/ai/captions/status' || pathname === '/api/ai/captions/generate') return env.IFUND_IMAGE_STUDIO?.fetch ? env.IFUND_IMAGE_STUDIO.fetch(request) : routeCaptionGeneration(request, env);
     if (pathname === '/api/services' || pathname.startsWith('/api/services/')) return serviceGateway(request, env);
