@@ -113,7 +113,8 @@ export function useHashScroll(deps = []) {
       if (cancelled) return true;
       const element = document.getElementById(targetId);
       if (!element) return false;
-      element.scrollIntoView({ behavior: "smooth", block: "start" });
+      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
+      element.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
       return true;
     };
     const frame = requestAnimationFrame(() => {

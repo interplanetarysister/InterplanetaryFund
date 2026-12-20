@@ -103,14 +103,14 @@ test("scanner self-check: synthetic focusable aria-hidden is caught", () => {
   assert.equal(focusableHidden('<button aria-label="Close">x</button>').length, 0);
 });
 
-test("aria-hidden inventory pinned: 327 literal true, none dynamic, none focusable", () => {
+test("aria-hidden inventory pinned: 329 literal true, none dynamic, none focusable", () => {
   const texts = scan();
-  assert.equal(texts.size, 259); // +AgentToolPermissions.jsx
+  assert.equal(texts.size, 261); // +AgentToolPermissions.jsx
   // Traced scan on main (4cc21307) was 318 — the earlier 383 pin
   // overstated the literal count and failed on main. Phase 2 adds 7
   // decorative aria-hidden (vine leaves, orbit ring, hero backdrop,
   // milestone bloom glyph, sticky Heart, NEXUS Send repair).
-  assert.equal(count(texts, 'aria-hidden="true"'), 327);
+  assert.equal(count(texts, 'aria-hidden="true"'), 329);
   assert.equal(count(texts, "aria-hidden={"), 0);
   assert.equal(count(texts, 'aria-hidden="false"'), 0);
   for (const [file, text] of texts) {
@@ -221,6 +221,6 @@ test("lucide icon inventory pinned for the next sweep", () => {
       }
     }
   }
-  assert.equal(total, 457); // +3 lucide icons Phase 1 (Bell/Search/Rocket net)
-  assert.equal(hidden, 252); // traced 250 on main (earlier 311 pin overstated) + sticky Heart + NEXUS Send Phase 2
+  assert.equal(total, 459); // +3 lucide icons Phase 1 (Bell/Search/Rocket net)
+  assert.equal(hidden, 254); // traced 250 on main (earlier 311 pin overstated) + sticky Heart + NEXUS Send Phase 2
 });

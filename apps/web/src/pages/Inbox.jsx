@@ -219,7 +219,7 @@ export default function Inbox() {
         {reports.slice(0, 3).map(report => <p className="line-clamp-2 text-sm" key={report.id}>{report.reason}</p>)}
         <Link to="/admin/social-moderation" className="inline-flex min-h-11 items-center text-primary underline">Review community post reports</Link>
       </section>}
-      {isAdmin && <section id="business-mail" aria-label="Private IFund business mail" className="space-y-3 rounded-2xl border border-cyan-700/30 bg-card p-4">
+      {isAdmin && <section id="business-mail" aria-label="Private IFund business mail" className="scroll-mt-24 space-y-3 rounded-2xl border border-cyan-700/30 bg-card p-4">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="font-semibold">Business email inbox</h2>
@@ -325,7 +325,7 @@ export default function Inbox() {
           </form>
         </>}
       </section>
-      <section id="outbox" aria-label="Outbox" className="space-y-3 rounded-2xl border border-cyan-700/30 bg-card p-4">
+      <section id="outbox" aria-label="Outbox" className="scroll-mt-24 space-y-3 rounded-2xl border border-cyan-700/30 bg-card p-4">
         <div>
           <h2 className="font-semibold">Outbox</h2>
           <p className="text-xs text-muted-foreground">Queued, sending, sent, failed, and cancelled mail. Queued mail has not been sent until outbound mail is verified.</p>
