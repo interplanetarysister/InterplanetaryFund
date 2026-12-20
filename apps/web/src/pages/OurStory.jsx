@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Compass, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,15 @@ const STORY = [
 ];
 
 export default function OurStory() {
+  // Fit-to-size hero: AI-recreated wide adaptation (2048x712) of the
+  // archived planet artwork, generated 2026-12-20 from it as reference
+  // so the desktop hero no longer crops 65% + upscales 1.41x.
+  const [heroSrc, setHeroSrc] = useState(HERO_IMAGE);
+  useEffect(() => {
+    let active = true;
+    import("@/lib/story/planet-wide-ai.mjs").then((m) => { if (active) setHeroSrc(m.default); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   const platformOnlyMode = !usePublicCampaignFundraising();
   const { user } = useAuthSession();
   const isAuthenticated = Boolean(user);
@@ -66,14 +75,16 @@ export default function OurStory() {
       {/* Story hero — distinct from the homepage hero: no prompt composer,
           no campaign browsing. The story is the page. */}
       <section className="ifund-public-hero relative overflow-hidden deep-space">
-        <img src={HERO_IMAGE} alt="A glowing planet arc surrounded by stars and soft nebula light" className="absolute inset-0 w-full h-full opacity-40 object-cover" style={{ objectPosition: "70% 60%" }} />
-        <div className="relative px-5 sm:px-8 py-14 sm:py-20 max-w-3xl mx-auto text-center">
+        <img src={heroSrc} alt="A glowing planet arc surrounded by stars and soft nebula light" className="absolute inset-0 w-full h-full opacity-60 object-cover" style={{ objectPosition: "70% 60%" }} />
+        <div className="relative px-5 sm:px-8 py-14 sm:py-20 max-w-3xl mx-auto text-center"><div className="ifund-story-hero-well">
           <p className="ifund-editorial-eyebrow mb-6">Our Story</p>
           <div className="flex justify-center mb-7"><BrandLogo size="sm" nameClassName="text-slate-100 text-sm" /></div>
           <h1 className="ifund-page-heading text-white">
             Why we built Interplanetary Fund
           </h1>
           <p className="text-slate-300 text-base sm:text-lg leading-relaxed mt-5 max-w-xl mx-auto">Ask for help — or make something possible.</p>
+          <p className="mt-4 text-xs text-slate-400">Hero artwork: AI-recreated wide adaptation of Interplanetary Fund&rsquo;s archived planet artwork.</p>
+        </div>
         </div>
       </section>
 

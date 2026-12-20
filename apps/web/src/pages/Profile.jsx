@@ -177,7 +177,7 @@ export default function Profile() {
       <h2 id="profile-account" className="text-xl font-semibold">4. Account</h2>
       <p className="break-all text-sm text-muted-foreground">{profile.email}</p>
       <div className="flex flex-wrap items-center gap-4">
-        {photo ? <img src={photo} alt="Your profile photo" className="size-16 rounded-full object-cover" /> :
+        {photo ? <img src={photo} alt="Your profile photo" className="size-16 rounded-full object-cover object-[50%_20%]" /> :
           <UserRound aria-hidden="true" className="size-16 rounded-full border border-border p-3" />}
         <label className="min-w-0 flex-1 text-sm font-medium">
           Profile photo

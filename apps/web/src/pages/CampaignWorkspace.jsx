@@ -31,6 +31,7 @@ import CampaignDocuments from "@/components/campaigns/CampaignDocuments";
 import { useEnumParam } from "@/hooks/useUrlState";
 import { plural } from "@/lib/plural.mjs";
 import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
+import { isCampaignVideo } from "@/lib/campaignTheme.mjs";
 
 const CATEGORY_ORDER = ["medical", "emergency", "education", "community", "animals",
   "business", "creative", "memorial", "disaster_relief", "environment", "other"];
@@ -524,6 +525,16 @@ export default function CampaignWorkspace() {
             <input id="campaign-cover" type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} inputMode="url" maxLength={COVER_URL_MAX} value={form.cover_image_url} disabled={disabled}
               onChange={(e) => change("cover_image_url", e.target.value)} className={fieldClass} />
           </label>
+          {/^https?:\/\//i.test(form.cover_image_url.trim()) && (
+            <figure className="m-0">
+              <div className="aspect-[16/9] w-full max-w-md overflow-hidden rounded-xl bg-slate-950">
+                {isCampaignVideo(form.cover_image_url.trim())
+                  ? <video src={form.cover_image_url.trim()} controls playsInline preload="metadata" aria-label="Current cover video preview" className="h-full w-full object-contain" />
+                  : <img src={form.cover_image_url.trim()} alt="Current cover preview" className="h-full w-full object-contain" />}
+              </div>
+              <figcaption className="mt-1 text-xs text-muted-foreground">Current cover preview — shown whole, never cropped.</figcaption>
+            </figure>
+          )}
           <CampaignDocuments key={(user?.id||"guest")+":"+id} campaignId={id} ownerId={user?.id||null} />
           <p className="text-sm text-muted-foreground">
             Image and video tools live in Media Studio. Make images in{" "}

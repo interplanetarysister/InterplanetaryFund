@@ -121,7 +121,7 @@ function SocialItem({ post, likes, onHidden, user, planetCount = 0, onPlanetCoun
     {video && <div className="mx-auto max-w-[240px] overflow-hidden rounded-xl" aria-label="Video shared with this post">
       <ShortsVideo key={post.id+":"+video.src} descriptionId={descriptionId} item={{ id: "post-"+post.id, kind:"Community", title: post.body?.slice(0, 160) || "Public video", video }} />
     </div>}
-    {mediaUrl && !mediaVideo && <Image src={mediaUrl} alt="Image shared with this post" loading="lazy"
+    {mediaUrl && !mediaVideo && <Image src={mediaUrl} fittingType="fit" alt="Image shared with this post" loading="lazy"
       className="max-h-72 w-full rounded-xl object-contain" />}
     {externalUrl && <a href={externalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-primary underline">View original post</a>}
     <div className="flex flex-wrap items-center gap-4 border-t border-border pt-3 text-sm">
@@ -166,7 +166,7 @@ function PublicCampaignVideoCard({ item, planetCount = 0, onPlanetCount }) {
     {item.video && <div className="mx-auto max-w-[240px] overflow-hidden rounded-xl">
       <ShortsVideo item={{ id: item.id, title: item.title, video: item.video }} />
     </div>}
-    {item.image && <Image src={item.image} alt={`Cover image for ${item.title}`} loading="lazy" className="max-h-72 w-full rounded-xl object-contain" />}
+    {item.image && <Image src={item.image} fittingType="fit" alt={`Cover image for ${item.title}`} loading="lazy" className="max-h-72 w-full rounded-xl object-contain" />}
     <div className="flex flex-wrap items-center gap-4">
       <Link to={item.href} className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 font-semibold text-primary-foreground">
         View campaign

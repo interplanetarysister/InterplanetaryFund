@@ -61,7 +61,7 @@ export default function Home() {
         </nav>
       </header>
       <main id="main-content" tabIndex={-1} className="relative z-10">
-      <section aria-label="Start a campaign" className="mx-auto flex min-h-[calc(100dvh-5rem)] max-w-5xl flex-col items-center justify-center px-5 py-14 text-center sm:px-8 sm:py-20">
+      <section aria-label="Start a campaign" className="mx-auto flex min-h-[calc(100dvh-5rem)] max-w-5xl flex-col items-center justify-center px-5 py-14 text-center sm:px-8 sm:py-20"><div className="ifund-hero-text-scrim flex w-full flex-col items-center">
         <h1 className="ifund-marketing-hero max-w-4xl font-semibold tracking-tight">
           What if <span className="brand-gradient-text">anything</span> were possible?
         </h1>
@@ -97,6 +97,7 @@ export default function Home() {
         <p className="mt-2 text-xs text-slate-300">Eclipse artwork generated in-browser with CSS for Interplanetary Fund; no photograph.</p>
         {!signedIn && <p className="mt-6 text-sm text-slate-300">Already a member? <Link to="/login" className="inline-flex min-h-11 items-center font-semibold text-cyan-200 underline underline-offset-4">Log in</Link></p>}
         </div>
+        </div>
       </section>
     {reliefCampaigns.length > 0 && (
       <section className="mx-auto max-w-6xl px-5 pb-2 pt-2 sm:px-8" aria-label="Disaster relief campaigns">
@@ -125,7 +126,7 @@ export default function Home() {
           <p className="mt-1 text-sm text-muted-foreground">Every mission below is real and live. Campaign photos are each organizer&rsquo;s own — theme art never replaces them.</p>
         </div>
       </div>
-      <div className="mt-4 sm:hidden"><HubbleArt surface="homeHeroMobile" decorative /></div>
+      <div className="mx-auto mt-4 max-w-sm sm:hidden"><HubbleArt surface="homeHeroMobile" decorative /></div>
     </section>
     <div id="missions-in-orbit"><HomeCampaignCards campaigns={generalCampaigns} /></div>
     <section className="mx-auto grid max-w-6xl gap-4 px-5 py-12 sm:grid-cols-3 sm:px-8" aria-label="How IFund helps">

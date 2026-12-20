@@ -70,24 +70,50 @@ export const HUBBLE_CROPS = Object.freeze({
   }),
 });
 
+
+// Fit-to-size variants (Mikki 2026-12-20: "Images for backgrounds
+// should be fit to size same with other placements. If needed
+// recreate similar image with a.i. using image as reference, so
+// detail isnt sacrificed"). kind "refit" = focal crop/resize derived
+// from the higher-res supplied desktop WebP (no upscale, real image).
+// kind "ai" = AI-recreated wide adaptation generated from the supplied
+// scene as reference where the near-square source could not fill a
+// wide banner without discarding 55-79% of the scene; it is NOT the
+// Hubble photograph and the credit line says so. Cutouts were
+// assessed and rejected for all Hubble surfaces: diffuse gas and
+// starfields have no clean alpha boundary (halo/gimmick risk).
+export const FIT_VARIANTS = Object.freeze({
+  "sidebar-pano": { kind: "refit", file: "mystic-mountain-sidebar-pano", width: 1200, height: 400, bytes: 30028, sha256: "60c65f027696c704fa7d3bb81dbde35288538d3b550d93ae78462c63bdc1148e", placement: "sidebar/drawer strip ~234-304x80 (aspect ~3)" },
+  "dashboard-wide": { kind: "ai", file: "mystic-mountain-wide-ai", width: 2048, height: 640, bytes: 90642, sha256: "7f75a1a045d42f902c12984e25246f4e65e984d1b9290e98364a120c1c49e784", placement: "dashboard horizon banner up to ~1216x320 (aspect 3.2)" },
+  "card-a-pano": { kind: "refit", file: "mystic-mountain-card-pano", width: 1536, height: 400, bytes: 32898, sha256: "1257717770926cd1f6ee2bd3f7806393671e4d03c2c20e88c9601e1fb15ba653", placement: "home text-card strip up to ~538x132 (aspect 3.84)" },
+  "card-b-pano": { kind: "refit", file: "mystic-mountain-infrared-card-pano", width: 1536, height: 400, bytes: 39802, sha256: "bd36244dcc1ccecec7c8eac9108aa85d1312e7ea280a7347eebcc39d71f1b348", placement: "home text-card strip up to ~538x132 (aspect 3.84)" },
+  "discover-wide": { kind: "ai", file: "mystic-mountain-infrared-wide-ai", width: 2048, height: 640, bytes: 127558, sha256: "ec4c3ff9425573befcd4649be0ee169e276249f1b3e3dadcee7808ab565b34f8", placement: "discover nebula banner up to ~1054x320 (aspect 3.2)" },
+  "nexus-wide": { kind: "ai", file: "mystic-mountain-infrared-wide-ai", width: 2048, height: 640, bytes: 127558, sha256: "ec4c3ff9425573befcd4649be0ee169e276249f1b3e3dadcee7808ab565b34f8", placement: "Nexus panel banner up to ~1124x320 (aspect 3.2)" },
+  "popout-pano": { kind: "refit", file: "mystic-mountain-infrared-popout-pano", width: 1536, height: 300, bytes: 28898, sha256: "bcf6f58f71db08c4b5c2332293b24ecdfa34c788b704996255032795d0c948ac", placement: "Nexus pop-out strip up to ~488x80 (aspect 5.12)" },
+  "community-wide": { kind: "ai", file: "cosmic-reef-wide-ai", width: 2048, height: 640, bytes: 194266, sha256: "31df6c96734ed9338bcad2d4e0e4887e807a704221e4c18c90c021e7e6f2cdf2", placement: "home featured banner up to ~1088x320 (aspect 3.2), blue ring preserved" },
+  "auth-16x10": { kind: "refit", file: "cosmic-reef-auth", width: 960, height: 600, bytes: 100652, sha256: "fc24f83087c047bb7637480165d91ce7b949ff46caa3af3539d4e70018a2edc8", placement: "auth art 408x255 (aspect 1.6)" },
+  "social-2x": { kind: "refit", file: "cosmic-reef-social", width: 768, height: 528, bytes: 68342, sha256: "ef2c0f81a00a82b8cb170ac954bc6f549c1506e57cbe5f700fbff9e23f81c91e", placement: "social accent 384x264 at 2x" },
+  "promotion-2x": { kind: "refit", file: "cosmic-reef-promotion", width: 896, height: 616, bytes: 97638, sha256: "4fba30b58257478311697828b189ba5fc1ee0f1da2c4f8c8cdaf923859bd95eb", placement: "workspace promotion 448x308 at 2x" },
+});
+
 // Coordinated art mapping (assignment 2026-12-19). Every one of the 12
 // crops has a named surface; no identical artwork on adjacent surfaces;
 // eclipse (existing cosmic-eclipse.svg) and geometry (CSS) stay
 // separate treatments; a campaign's uploaded cover always wins and is
 // never obstructed — theme art belongs to text-bearing card surfaces.
 export const ART_SURFACES = Object.freeze({
-  sidebar: { scene: "mystic-mountain", crop: "sidebar", note: "Mystic Mountain sidebar (desktop rail + mobile drawer)" },
-  dashboardHorizon: { scene: "mystic-mountain", crop: "desktop", note: "Horizon dashboard banner" },
-  homeHeroMobile: { scene: "mystic-mountain", crop: "mobile", note: "Home hero art on small screens, below the eclipse prompt" },
-  cardAlternateA: { scene: "mystic-mountain", crop: "card", note: "Alternate mountain card surface A (text-bearing cards)" },
-  discoverNebula: { scene: "mystic-mountain-infrared", crop: "desktop", note: "Nebula discovery header" },
-  nexusPanel: { scene: "mystic-mountain-infrared", crop: "mobile", note: "Cosmic geometry Nexus panel header art" },
-  nexusPopout: { scene: "mystic-mountain-infrared", crop: "sidebar", note: "Nexus side pop-out header art" },
-  cardAlternateB: { scene: "mystic-mountain-infrared", crop: "card", note: "Alternate mountain card surface B (text-bearing cards)" },
-  communityFeatured: { scene: "cosmic-reef", crop: "desktop", note: "Forest community / Wanderer featured banner (red-blue nebula)" },
-  authSide: { scene: "cosmic-reef", crop: "mobile", note: "Home/auth side art beside the orange eclipse" },
-  socialAccent: { scene: "cosmic-reef", crop: "sidebar", note: "Social/connections accent surface" },
-  promotion: { scene: "cosmic-reef", crop: "card", note: "Red-blue nebula promotion surface" },
+  sidebar: { scene: "mystic-mountain", crop: "sidebar", variant: "sidebar-pano", position: "50% 40%", note: "Mystic Mountain sidebar (desktop rail + mobile drawer)" },
+  dashboardHorizon: { scene: "mystic-mountain", crop: "desktop", variant: "dashboard-wide", position: "50% 45%", note: "Horizon dashboard banner" },
+  homeHeroMobile: { scene: "mystic-mountain", crop: "mobile", position: "50% 40%", note: "Home hero art on small screens, below the eclipse prompt" },
+  cardAlternateA: { scene: "mystic-mountain", crop: "card", variant: "card-a-pano", position: "50% 42%", note: "Alternate mountain card surface A (text-bearing cards)" },
+  discoverNebula: { scene: "mystic-mountain-infrared", crop: "desktop", variant: "discover-wide", position: "45% 45%", note: "Nebula discovery header" },
+  nexusPanel: { scene: "mystic-mountain-infrared", crop: "mobile", variant: "nexus-wide", position: "45% 45%", note: "Cosmic geometry Nexus panel header art" },
+  nexusPopout: { scene: "mystic-mountain-infrared", crop: "sidebar", variant: "popout-pano", position: "45% 42%", note: "Nexus side pop-out header art" },
+  cardAlternateB: { scene: "mystic-mountain-infrared", crop: "card", variant: "card-b-pano", position: "45% 42%", note: "Alternate mountain card surface B (text-bearing cards)" },
+  communityFeatured: { scene: "cosmic-reef", crop: "desktop", variant: "community-wide", position: "50% 55%", note: "Forest community / Wanderer featured banner (red-blue nebula)" },
+  authSide: { scene: "cosmic-reef", crop: "mobile", variant: "auth-16x10", position: "50% 55%", note: "Home/auth side art beside the orange eclipse" },
+  socialAccent: { scene: "cosmic-reef", crop: "sidebar", variant: "social-2x", position: "50% 50%", note: "Social/connections accent surface" },
+  promotion: { scene: "cosmic-reef", crop: "card", variant: "promotion-2x", position: "50% 50%", note: "Red-blue nebula promotion surface" },
 });
 
 const LOADERS = {
@@ -105,10 +131,31 @@ const LOADERS = {
   "cosmic-reef:card": () => import("./hubble/cosmic-reef-card.mjs"),
 };
 
+const VARIANT_LOADERS = {
+  "mystic-mountain-sidebar-pano": () => import("./hubble/mystic-mountain-sidebar-pano.mjs"),
+  "mystic-mountain-wide-ai": () => import("./hubble/mystic-mountain-wide-ai.mjs"),
+  "mystic-mountain-card-pano": () => import("./hubble/mystic-mountain-card-pano.mjs"),
+  "mystic-mountain-infrared-card-pano": () => import("./hubble/mystic-mountain-infrared-card-pano.mjs"),
+  "mystic-mountain-infrared-wide-ai": () => import("./hubble/mystic-mountain-infrared-wide-ai.mjs"),
+  "mystic-mountain-infrared-popout-pano": () => import("./hubble/mystic-mountain-infrared-popout-pano.mjs"),
+  "cosmic-reef-wide-ai": () => import("./hubble/cosmic-reef-wide-ai.mjs"),
+  "cosmic-reef-auth": () => import("./hubble/cosmic-reef-auth.mjs"),
+  "cosmic-reef-social": () => import("./hubble/cosmic-reef-social.mjs"),
+  "cosmic-reef-promotion": () => import("./hubble/cosmic-reef-promotion.mjs"),
+};
+
 export function hubbleSurface(name) {
   const surface = ART_SURFACES[name];
   if (!surface) return null;
-  return { ...surface, sceneInfo: HUBBLE_SCENES[surface.scene], cropInfo: HUBBLE_CROPS[surface.scene][surface.crop] };
+  const variantInfo = surface.variant ? FIT_VARIANTS[surface.variant] : null;
+  return { ...surface, sceneInfo: HUBBLE_SCENES[surface.scene], cropInfo: variantInfo || HUBBLE_CROPS[surface.scene][surface.crop], variantInfo };
+}
+
+export async function loadHubbleVariant(file) {
+  const loader = VARIANT_LOADERS[file];
+  if (!loader) return null;
+  const mod = await loader();
+  return mod.default;
 }
 
 export async function loadHubbleArt(scene, crop) {

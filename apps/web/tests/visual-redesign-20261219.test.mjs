@@ -128,7 +128,7 @@ test("repair round: credits never overlapped, banners fill width", () => {
   assert.match(css, /\.ifund-art-banner-well \{[^}]*margin: \.75rem 1rem 0/);
   // Capped frames fill container width at fixed height (aspect-ratio +
   // max-height shrank banners to ~370px); cover keeps aspect undistorted.
-  assert.match(css, /\.ifund-art-banner \.ifund-hubble-art-frame \{ height: clamp\(10rem, 32vw, 16rem\)/);
+  assert.match(css, /\.ifund-art-banner \.ifund-hubble-art-frame \{ height: clamp\(10rem, 32vw, 20rem\)/);
   assert.match(css, /aspect-ratio: auto !important/);
   assert.match(css, /\.ifund-hubble-art-frame > img \{[^}]*object-fit: cover/);
   assert.doesNotMatch(css, /\.ifund-(art-banner|sidebar-art|card-art-strip) \.ifund-hubble-art-frame \{ max-height/);

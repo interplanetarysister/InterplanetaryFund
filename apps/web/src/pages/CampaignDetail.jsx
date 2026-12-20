@@ -272,8 +272,10 @@ export default function CampaignDetail() {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {gallery.map((src, i) => (
                 isCampaignVideo(src)
-                  ? <video key={i} src={src} controls playsInline preload="metadata" aria-label={`${displayed.title} video ${i + 1}`} className="aspect-square w-full rounded-xl object-cover bg-slate-950" />
-                  : <Image key={i} src={src} alt={`${displayed.title} image ${i + 1}`} className="aspect-square w-full rounded-xl object-cover bg-slate-950" />
+                  ? <video key={i} src={src} controls playsInline preload="metadata" aria-label={`${displayed.title} video ${i + 1}`} className="aspect-[4/3] w-full rounded-xl object-contain bg-slate-950" />
+                  : <a key={i} href={src} target="_blank" rel="noopener noreferrer" aria-label={`Enlarge ${displayed.title} image ${i + 1} (opens full image in a new tab)`} className="block rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                      <Image src={src} fittingType="fit" alt={`${displayed.title} image ${i + 1}`} className="aspect-[4/3] w-full rounded-xl object-contain bg-slate-950" />
+                    </a>
               ))}
             </div>
             {campaign.cover_image_is_ai && <p className="mt-2 text-xs text-muted-foreground">AI-generated illustration · People shown may represent the campaign subjects.</p>}

@@ -57,19 +57,20 @@ html:not(.dark) .ifund-global-companion-shell:not(.ifund-preserve-earth) .ifund-
   .cosmic-event[data-cosmic-event="eclipse"] :is(.ce-eclipse-disc, .ce-eclipse-corona) { opacity: .45; animation: none; }
 }
 
-/* Distinct sidebar aurora, utility bar and sidebar button treatment. Use the
-   inherited platform text and focus tokens rather than recoloring labels. */
+/* Campaign chrome keeps only its border/active accents (2026-12-20
+   readability refit): navigation surfaces themselves stay on the
+   opaque token fills from styles-connected-interactions.css — no
+   sector-tinted background-image over sidebar, workspace bar, mobile
+   header/nav, or nav pills, so nav text contrast is theme-token
+   deterministic. Inherited platform text/focus tokens unchanged. */
 .ifund-shell:has(.ifund-campaign-page) :is(.ifund-sidebar, .ifund-drawer) {
-  background-image: linear-gradient(162deg, hsl(var(--campaign-primary) / .19), transparent 38%, hsl(var(--campaign-secondary) / .12)), linear-gradient(180deg, var(--campaign-chrome-base), var(--campaign-chrome-base)) !important;
   border-color: hsl(var(--campaign-primary) / .36);
 }
 .ifund-shell:has(.ifund-campaign-page) :is(.ifund-workspace-bar, .ifund-mobile-header, .ifund-mobile-nav) {
-  background-image: linear-gradient(105deg, hsl(var(--campaign-primary) / .12), hsl(var(--campaign-secondary) / .13)) !important;
   border-color: hsl(var(--campaign-primary) / .30);
 }
 .ifund-shell:has(.ifund-campaign-page) .ifund-sidebar :is(.ifund-nav-link, .ifund-nav-section-toggle) {
   border-color: hsl(var(--campaign-primary) / .50);
-  background-image: linear-gradient(120deg, hsl(var(--campaign-primary) / .08), hsl(var(--campaign-secondary) / .07));
 }
 .ifund-shell:has(.ifund-campaign-page) .ifund-sidebar :is(.ifund-nav-link[aria-current="page"], .ifund-nav-section-toggle[aria-expanded="true"]) {
   box-shadow: inset 3px 0 hsl(var(--campaign-secondary) / .8);
@@ -177,3 +178,9 @@ html body .ifund-campaign-theme.ifund-mission-card.ifund-night-card {
 }
 .ifund-campaign-media-frame .ifund-campaign-media-element { min-width: 0; max-width: 100%; }
 .ifund-mission-card .ifund-campaign-media-frame .ifund-campaign-media-element { max-height: 100%; }
+
+/* Compact frame keeps a true 16/9 box (width-capped in CampaignVisual);
+   the element fills that box so contain/cover decide fit, never overflow. */
+.ifund-campaign-media-frame-compact .ifund-campaign-media-element { height: 100%; max-height: 100%; }
+.ifund-campaign-media[data-media-role="campaign"] .ifund-campaign-media-element { object-fit: contain; }
+.ifund-campaign-media[data-media-role="scenery"] .ifund-campaign-media-element { object-fit: cover; }

@@ -68,7 +68,7 @@ export default function PublicMemberProfile() {
     <header className="space-y-4 rounded-2xl border border-border bg-card p-5">
       <div className="flex flex-wrap items-center gap-4">
         {profile.avatar_key
-          ? <Image src={avatarUrl(profile.id, profile.avatar_key)} alt="" className="size-16 rounded-full object-cover" />
+          ? <Image src={avatarUrl(profile.id, profile.avatar_key)} alt="" className="size-16 rounded-full object-cover object-[50%_20%]" />
           : <UserRound aria-hidden="true" className="size-16 rounded-full border border-border p-3" />}
         <div className="min-w-0 break-words">
           <h1 className="font-display text-3xl font-bold">{profile.display_name || "IFund member"}</h1>

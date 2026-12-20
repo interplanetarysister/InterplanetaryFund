@@ -8,7 +8,7 @@ import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import CampaignCard from "@/components/campaigns/CampaignCard";
-import SectorFilter from "@/components/campaigns/SectorFilter";
+import SectorFilter, { NatureCredits } from "@/components/campaigns/SectorFilter";
 import { SECTORS, filterBySector } from "@/lib/sectorThemes.mjs";
 import HubbleArt from "@/components/cosmic/HubbleArt";
 import { cardArtSurface } from "@/lib/hubbleArt.mjs";
@@ -44,6 +44,10 @@ export default function HomeCampaignCards({ campaigns = [] }) {
         ))}
       </div>
       )}
+      {/* Nature fallback photos appear on cards without their own cover,
+          so their credits (author + license + source) render here too,
+          same collapsible as Discover/Donate. */}
+      <div className="mt-5"><NatureCredits /></div>
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
         {[
           { title: "Verified totals only", body: "Raised amounts and supporter counts come from provider-verified donations recorded in the signed ledger. Example figures are never shown as real." },

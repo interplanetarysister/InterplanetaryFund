@@ -739,7 +739,7 @@
   }
 
   .glass-panel {
-    @apply border border-white/10 bg-white/5 backdrop-blur-xl;
+    @apply border border-white/10 bg-white/5; /* no backdrop-blur (2026-12-20 glass refit) */
   }
 
   .brand-gradient-text {
