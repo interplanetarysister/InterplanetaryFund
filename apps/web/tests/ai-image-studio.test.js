@@ -47,7 +47,7 @@ test("validated image prompt has four approved styles, capped length, no custom 
   assert.equal(style, "interstellar");
   assert.ok(prompt.length <= 2048);
   assert.match(prompt, /no.*real people/i);
-  assert.equal(IMAGE_MODEL, "@cf/black-forest-labs/flux-1-schnell");
+  assert.equal(IMAGE_MODEL, "@cf/black-forest-labs/flux-2-klein-4b");
   for (const invalid of [
     { ...payload, style: "photorealistic" },
     { ...payload, title: "x" },
@@ -74,9 +74,9 @@ test("enabled image generation verifies owner, consumes quota before AI, and ret
     if (model === IMAGE_TEXT_MODEL) { visionCalls++; return { response: "NONE" }; }
     aiCalls++;
     assert.equal(model, IMAGE_MODEL);
-    assert.equal(options.steps, 4);
-    assert.ok(options.prompt.includes(payload.description));
-    assert.ok(!options.prompt.includes(payload.title),
+    const formText = await new Response(options.multipart.body).text();
+    assert.ok(formText.includes(payload.description));
+    assert.ok(!formText.includes(payload.title),
       "the campaign title must never be handed to the model as renderable text");
     assert.ok(service.calls.some(call => call.url.endsWith("/rpc/ifund_ai_image_consume_free_quota")),
       "inference must happen only after a server-verified quota result");
