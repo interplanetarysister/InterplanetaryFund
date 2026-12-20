@@ -1215,6 +1215,15 @@ export default function MediaStudio() {
   }, []);
   const donationUrl = donationCampaign
     ? donationPageUrl(window.location.origin, donationCampaign.id) : "";
+  // The composer caption itself carries the donation link exactly once:
+  // prefill/append when the donation page resolves, preserving user
+  // edits and never duplicating on re-render (guarded per URL).
+  const captionLinkApplied = useRef("");
+  useEffect(() => {
+    if (!donationUrl || captionLinkApplied.current === donationUrl) return;
+    captionLinkApplied.current = donationUrl;
+    setCaption((current) => captionWithDonationLink(current, donationUrl, donationCampaign?.title));
+  }, [donationUrl, donationCampaign?.title]);
 
   // Post carry-over: the selected video/image/audio and the caption go
   // straight into the IFund Social composer, attached — no re-picking.
@@ -1248,7 +1257,9 @@ export default function MediaStudio() {
 
   function copyPostText() {
     if (!selected?.savedUrl) return;
-    const text = captionWithDonationLink(`New artwork for my fundraiser:\n\n${selected.savedUrl}`, donationUrl, donationCampaign?.title);
+    const text = captionWithDonationLink(
+      caption.trim() ? `${caption.trim()}\n\n${selected.savedUrl}` : `New artwork for my fundraiser:\n\n${selected.savedUrl}`,
+      donationUrl, donationCampaign?.title);
     const done = () => {
       hapticSuccess();
       setNotice("Post text copied. Paste it into the social composer to share the link.");

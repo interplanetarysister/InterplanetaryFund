@@ -2,7 +2,8 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Link, useParams, useLocation, useNavigate } from "react-router-dom";
 import CampaignLaunchSuccess from "@/components/campaigns/CampaignLaunchSuccess";
 import { authClient } from "@/api/auth";
-import { getCampaignDetail, listRelatedCampaigns } from "@/api/publicData";
+import { getCampaignDetail, listRelatedCampaigns, mapCampaign } from "@/api/publicData";
+import { loadOwnerCampaign } from "@/api/ownerCampaigns";
 import { Image } from "@/components/ui/image";
 import { Badge } from "@/components/ui/badge";
 import CampaignFundingCard from "@/components/campaigns/CampaignFundingCard";
@@ -40,6 +41,7 @@ export default function CampaignDetail() {
   const location = useLocation();
   const navigate = useNavigate();
   const [campaign, setCampaign] = useState(null);
+  const [ownerPreview, setOwnerPreview] = useState(false);
   const [donationOpen, setDonationOpen] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [related, setRelated] = useState([]);
@@ -55,9 +57,22 @@ export default function CampaignDetail() {
     setRelated([]);
     setBlogAuthor(null);
     try {
-      const c = await getCampaignDetail(id);
+      let c = await getCampaignDetail(id);
       if (version !== requestVersion.current) return;
-      if (!c) { setNotFound(true); setCampaign(null); return; }
+      if (!c) {
+        // Owner preview: a signed-in owner opening their own draft/paused
+        // link sees it privately; everyone else still gets not-found.
+        // loadOwnerCampaign is owner-scoped (owner_id = auth.uid()).
+        try {
+          const own = await loadOwnerCampaign(authClient(), id);
+          if (version !== requestVersion.current) return;
+          c = { ...mapCampaign(own), preview_only: own.status !== "active" };
+          setOwnerPreview(own.status !== "active");
+        } catch {
+          if (version !== requestVersion.current) return;
+          setNotFound(true); setCampaign(null); return;
+        }
+      } else setOwnerPreview(false);
       setNotFound(false);
       setCampaign(c);
       // Author is published-only; no unpublished blog or draft ownership leaks.
@@ -135,6 +150,11 @@ export default function CampaignDetail() {
   return (
     <main className="ifund-campaign-page ifund-campaign-theme" data-campaign-style={theme.style} data-campaign-sector={theme.sector}><PullToRefresh onRefresh={load} className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
       {location.state?.justPublished === true && campaign.status === "active" && <CampaignLaunchSuccess onClose={() => navigate(location.pathname + location.search, { replace: true, state: null })} />}
+      {ownerPreview && <div role="status" className="mb-6 rounded-2xl border border-border bg-card p-4 text-sm">
+        <strong>Private {campaign.status} preview — only you can see this.</strong>{" "}
+        This link opens for you as the owner; it stays hidden from everyone else until you publish.{" "}
+        <Link className="font-semibold text-primary underline" to={`/workspace/campaign/${campaign.id}`}>Open workspace to edit or publish</Link>
+      </div>}
       {platformOnlyMode && <PrelaunchNotice className="mb-6" />}
       <div className="grid lg:grid-cols-3 gap-6">
         {/* Main column */}

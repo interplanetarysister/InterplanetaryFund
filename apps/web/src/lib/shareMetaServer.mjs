@@ -77,7 +77,16 @@ export function shareMetaForRow(route, row) {
   if (!route || !row || typeof row !== "object") return null;
   if (route.kind === "campaign") {
     if (row.status !== "active" || String(row.id || "").toLowerCase() !== route.id) return null;
-    return campaignMeta(row);
+    const meta = campaignMeta(row);
+    if (!meta) return null;
+    // Public goal/category ride along so donation-page import from an
+    // IFund page carries them instead of blank/other.
+    const goal = Number(row.goal_amount);
+    return {
+      ...meta,
+      ...(Number.isFinite(goal) && goal > 0 ? { goalAmount: String(Math.round(goal)) } : {}),
+      ...(typeof row.category === "string" && row.category ? { category: row.category } : {}),
+    };
   }
   if (route.kind === "publication") {
     if (row.status !== "published" || row.final_approved !== true || row.id !== route.id) return null;
@@ -134,6 +143,8 @@ export function injectShareMeta(html, meta) {
     ["twitter:title", "name", title],
     ["twitter:description", "name", description],
     ["twitter:image", "name", image],
+    ...(meta.goalAmount ? [["ifund:goal_amount", "property", meta.goalAmount]] : []),
+    ...(meta.category ? [["ifund:category", "property", meta.category]] : []),
   ];
   let out = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeAttr(title)}</title>`);
   const missing = [];
@@ -175,7 +186,7 @@ export async function fetchShareMeta(env, route, fetchImpl = fetch) {
     let row = null;
     if (route.kind === "campaign") {
       const query = new URLSearchParams({
-        select: "id,title,summary,story,cover_image_url,status",
+        select: "id,title,summary,story,cover_image_url,status,goal_amount,category",
         id: `eq.${route.id}`, status: "eq.active", limit: "1",
       });
       const rows = await supabaseRead(env, fetchImpl, `/rest/v1/ifund_campaigns?${query}`);
