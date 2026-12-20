@@ -45,3 +45,17 @@ test("inbox deep links keep bounded query/hash; stale mail copy repaired", () =>
   assert.doesNotMatch(notifications, /replying from Mail is not available yet/);
   assert.match(notifications, /queued message has not been sent yet/);
 });
+
+test("outbox section always renders, even when empty or no mailbox", () => {
+  const inbox = web("src/pages/Inbox.jsx");
+  // Exactly one #outbox anchor, not gated on rows existing.
+  assert.equal(inbox.match(/id="outbox"/g).length, 1);
+  assert.match(inbox, /<section id="outbox" aria-label="Outbox"/);
+  assert.doesNotMatch(inbox, /outbox\.length > 0 &&/);
+  assert.doesNotMatch(inbox, /businessOutbox\.length > 0 &&/);
+  // Honest empty states for member, no-mailbox, and business (admin) paths.
+  assert.match(inbox, /No queued mail\./);
+  assert.match(inbox, /No queued business mail\./);
+  assert.match(inbox, /Queued mail has not been sent until outbound mail is verified\./);
+  assert.match(inbox, /Business outbox/);
+});
