@@ -128,7 +128,7 @@ test("Layout paints the page event behind the app content", async () => {
   assert.match(layout, /import CosmicEventBackground from "@\/components\/cosmic\/CosmicEventBackground";/);
   assert.match(layout, /import \{ eventForPath \} from "@\/lib\/cosmicEvents";/);
   assert.match(layout, /<CosmicEventBackground event=\{eventForPath\(pathname\)\} \/>/);
-  assert.match(layout, /className="relative z-10 w-full min-w-0 max-w-full overflow-x-hidden"/);
+  assert.match(layout, /relative z-10 w-full min-w-0 max-w-full overflow-x-hidden/);
 });
 
 test("every public page mounts its own mapped event", async () => {

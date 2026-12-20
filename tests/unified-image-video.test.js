@@ -444,7 +444,8 @@ test("editor is one fixed screen: in-place tabs, persistent panels, sticky bar, 
   assert.match(component, /Move up/);
   assert.doesNotMatch(component, /\bdeck\b/i);
   // Fixed frame, internal panel scroll, sticky bar, phone-width rules.
-  assert.match(css, /\.ifund-studio-screen \{\s*height: calc\(100dvh/);
+  assert.match(css, /\.ifund-studio-screen \{\s*flex: 1 1 auto; min-height: 0;/);
+  assert.match(css, /\[data-page-scroll\]\.ifund-studio-route \{[^}]*overflow: hidden/);
   assert.match(css, /\.ifund-unified-panel \{[^}]*overflow-y: auto/);
   assert.match(css, /\.ifund-unified-bar \{\s*flex: 0 0 auto; display: flex/);
   assert.match(css, /@media \(max-width: 480px\) \{[\s\S]*?\.ifund-unified-tab/);

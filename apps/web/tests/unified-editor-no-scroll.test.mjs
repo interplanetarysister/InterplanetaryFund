@@ -16,7 +16,21 @@ test("media studio is one fixed no-scroll screen with the unified editor first",
 
   // Fixed screen shell; panels scroll internally, the page does not.
   assert.match(studio, /ifund-studio-screen mx-auto flex w-full max-w-6xl flex-col/);
-  assert.match(css, /\.ifund-studio-screen \{\s*height: calc\(100dvh - 13\.25rem/);
+  assert.match(css, /\.ifund-studio-screen \{\s*flex: 1 1 auto; min-height: 0;/);
+  assert.doesNotMatch(css, /\.ifund-studio-screen \{[^}]*100dvh/);
+
+  // Page scroll locked on the Media Studio route at every width
+  // (2026-12-20 desktop check: page scrolled past the editor to the
+  // support card/footer): Layout marks the route, the container does
+  // not scroll, and no support/footer/quick-actions render below it.
+  const layout = read("../src/components/Layout.jsx");
+  assert.match(layout, /const isMediaStudio = pathname === "\/media-studio"/);
+  assert.match(layout, /isMediaStudio \? "ifund-studio-route overflow-hidden"/);
+  assert.match(layout, /\{!isMediaStudio && <LegalFooter \/>\}/);
+  assert.match(layout, /!isMediaStudio && !pathname\.startsWith\("\/campaign\/"\)[^\n]*<PlatformSupportHostedButton \/>/);
+  assert.match(layout, /\{!isMediaStudio && <QuickActions/);
+  assert.match(css, /\.ifund-shell \[data-page-scroll\]\.ifund-studio-route \{\s*display: flex; flex-direction: column;\s*overflow: hidden;/);
+  assert.match(css, /@media \(min-width: 768px\) \{\s*\.ifund-shell \[data-page-scroll\]\.ifund-studio-route \{ padding-bottom: 0; \}/);
   assert.match(css, /\.ifund-studio-panel \{\s*flex: 1 1 auto; min-height: 0; overflow-y: auto;/);
   for (const panel of ["editor", "audio", "library", "publish"]) {
     assert.match(studio, new RegExp(`studio-panel-${panel}"[^>]*ifund-studio-panel`));
@@ -56,6 +70,13 @@ test("library still picker shows visible options with provenance badges", () => 
   assert.match(video, /<ProvenanceBadge frame=\{row\} \/>/);
   assert.match(video, /No library stills yet/);
   assert.match(video, /refreshLibrary\(\)\.catch/);
+  // "No still matches" only when a search is actually typed and matches
+  // nothing — never alongside the visible options (2026-12-20 bug: the
+  // empty-query filter counted zero matches and showed it always, with
+  // the count glued to "all").
+  assert.match(video, /libraryImages\.length > 0 && stillQuery\[label\] &&/);
+  assert.match(video, /clear it to see all \$\{libraryImages\.length\}\./);
+  assert.doesNotMatch(video, /filter\(\(row\) => stillQuery\[label\] &&/);
   assert.match(library, /provenanceMeta\(item\.provenance\)\.label/);
   assert.match(lib, /"self-hosted-video": Object\.freeze\(\{ label: "Generated on your server"/);
 });

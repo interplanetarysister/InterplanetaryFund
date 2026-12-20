@@ -13,7 +13,9 @@ test("Layout scroll container is not a main landmark and footer is its sibling c
   const layout = read("components/Layout.jsx");
   assert.doesNotMatch(layout, /<main[\s>]/);
   assert.match(layout, /<div id="main-content" tabIndex=\{-1\} data-page-scroll/);
-  assert.match(layout, /<LegalFooter \/>\s*<\/div>/);
+  // Footer is the scroll container's last child — except on the fixed
+  // no-scroll Media Studio route, where it does not render at all.
+  assert.match(layout, /\{!isMediaStudio && <LegalFooter \/>\}\s*<\/div>/);
 });
 
 test("routed pages that relied on Layout's main now render their own", () => {

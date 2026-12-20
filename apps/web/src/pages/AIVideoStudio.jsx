@@ -672,10 +672,10 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
                 ))}
             </ul>
           )}
-          {libraryImages.length > 0 &&
-            libraryImages.filter((row) => stillQuery[label] &&
+          {libraryImages.length > 0 && stillQuery[label] &&
+            libraryImages.filter((row) =>
               row.file_name.toLowerCase().includes(stillQuery[label].toLowerCase())).length === 0 && (
-            <p className="text-xs text-muted-foreground">No still matches that search — clear it to see all {libraryImages.length}.</p>
+            <p className="text-xs text-muted-foreground">{`No still matches that search — clear it to see all ${libraryImages.length}.`}</p>
           )}
         </div>
         <label className="block text-sm font-medium">Or upload a still

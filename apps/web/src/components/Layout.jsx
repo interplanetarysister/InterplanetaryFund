@@ -81,6 +81,11 @@ export default function Layout() {
   // described accurately on the destination page.
   const hasAiAgents = true;
   const { pathname, search, hash } = useLocation();
+  // Media Studio is one fixed no-scroll screen (owner direction
+  // 2026-12-20): on this route the page container never scrolls and the
+  // support card / legal footer / floating quick actions do not render
+  // below the editor — tab panels scroll internally instead.
+  const isMediaStudio = pathname === "/media-studio" || pathname === "/media-studio/";
   const title = pageTitle(pathname, search);
   // Document title is set centrally in App.jsx (RouteTitle) for every
   // route — including standalone pages outside this Layout — on every
@@ -334,9 +339,9 @@ export default function Layout() {
       {/* Scroll container only: each routed page owns the single main
           landmark, and LegalFooter below is its sibling so it renders as
           the top-level contentinfo instead of nesting inside main. */}
-      <div id="main-content" tabIndex={-1} data-page-scroll className="ifund-experience ifund-stage flex-1 min-h-0 w-full min-w-0 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-28 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-background text-foreground">
+      <div id="main-content" tabIndex={-1} data-page-scroll className={`ifund-experience ifund-stage flex-1 min-h-0 w-full min-w-0 overflow-x-hidden overscroll-y-contain bg-background text-foreground ${isMediaStudio ? "ifund-studio-route overflow-hidden" : "pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-28 overflow-y-auto"}`}>
         <CosmicEventBackground event={eventForPath(pathname)} />
-        <div className="ifund-workspace-bar ifund-command-bar hidden md:flex sticky top-0 z-20 items-center gap-3 px-4 sm:px-6">
+        <div className="ifund-workspace-bar ifund-command-bar hidden shrink-0 md:flex sticky top-0 z-20 items-center gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-3 min-w-0 shrink-0">
             <span className="ifund-page-icon" aria-hidden="true"><PageIcon className="w-5 h-5" strokeWidth={1.85} /></span>
             <div className="min-w-0">
@@ -387,19 +392,20 @@ export default function Layout() {
             animate={{ opacity: 1, x: 0 }}
             exit={prefersReducedMotion ? { opacity: 1, x: 0 } : { opacity: 0, x: "100%" }}
             transition={{ duration: prefersReducedMotion ? 0 : 0.25, ease: "easeOut" }}
-            className="relative z-10 w-full min-w-0 max-w-full overflow-x-hidden"
+            className={`relative z-10 w-full min-w-0 max-w-full overflow-x-hidden ${isMediaStudio ? "flex min-h-0 flex-1 flex-col" : ""}`}
           >
             <ErrorBoundary key={pathname}>
-              <div key={pathname} className="ifund-page-settle"><Outlet /></div>
+              <div key={pathname} className={`ifund-page-settle ${isMediaStudio ? "flex min-h-0 flex-1 flex-col" : ""}`}><Outlet /></div>
             </ErrorBoundary>
           </motion.div>
         </AnimatePresence>
-        <QuickActions user={showMemberNav ? user : null} />
-        <BackToTop />
+        {!isMediaStudio && <QuickActions user={showMemberNav ? user : null} />}
+        {!isMediaStudio && <BackToTop />}
         {/* /donate renders its own platform-support card in-page; the
-            footer card there duplicated it (audit 2026-12-16). */}
-        {!pathname.startsWith("/campaign/") && !pathname.startsWith("/campaigns/") && !pathname.startsWith("/workspace/campaign/") && pathname !== "/donate" && pathname !== "/donate/" && <PlatformSupportHostedButton />}
-        <LegalFooter />
+            footer card there duplicated it (audit 2026-12-16). Media
+            Studio is a fixed screen: no support card or footer below it. */}
+        {!isMediaStudio && !pathname.startsWith("/campaign/") && !pathname.startsWith("/campaigns/") && !pathname.startsWith("/workspace/campaign/") && pathname !== "/donate" && pathname !== "/donate/" && <PlatformSupportHostedButton />}
+        {!isMediaStudio && <LegalFooter />}
       </div>
     </div>
   );

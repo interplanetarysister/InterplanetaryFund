@@ -101,8 +101,8 @@ test("AI Video Studio: Edit label, Save again, and a visible saved state on a pr
   const preview = video.slice(video.indexOf("{previewUrl && ("));
   assert.match(preview, /onClick=\{retrySave\} disabled=\{Boolean\(busy\)\}>/);
   assert.match(preview, /Save again to private media library/);
-  assert.match(preview, /Saved to your private media library\./);
-  assert.match(preview, /onSendToEditor\(\{ file: previewFile, url: previewUrl, kind: "video" \}\)\}>\s*Edit\s*<\/button>/);
+  assert.match(preview, /\} to your private media library\./); // provenance-aware saved state
+  assert.match(preview, /onSendToEditor\(\{ file: previewFile, url: previewUrl,\s*kind: "video", mediaId: job\?\.media_id \|\| "" \}\)\}>/);
   // Save again re-runs Advance (idempotent on a completed job) — the
   // provider_completed retry path is untouched.
   assert.match(video, /Retry saving the finished video/);
