@@ -75,3 +75,36 @@ test("honest labelling: provider label and Gemini text-only copy", () => {
   assert.match(studio, /providerLabel/);
   assert.match(studio, /Gemini helps with prompts only/);
 });
+
+import { routeImageStudio } from "../../../worker/imageStudio.js";
+
+test("Eclipse default route: status names free provider, generate alias is authenticated route", async () => {
+  const env = {
+    IFUND_IMAGE_AI_ENABLED: "enabled",
+    AI: { run: async () => ({ image: jpeg }) },
+    SUPABASE_URL: "https://ssibsfmtodgximseeqsv.supabase.co",
+    SUPABASE_PUBLISHABLE_KEY: "sb_publishable_testvalue",
+  };
+  const status = await routeImageStudio(
+    new Request("https://interplanetaryfund.com/api/eclipse/image/status"), env);
+  assert.equal(status.status, 200);
+  const body = await status.json();
+  assert.equal(body.provider, "cloudflare-workers-ai");
+  assert.equal(body.free_route, true);
+  assert.equal(body.auth, "member_jwt");
+  assert.equal(body.gemini_image, "byok_only");
+  assert.equal(body.generate_path, "/api/eclipse/image/generate");
+  const unauth = await routeImageStudio(new Request(
+    "https://interplanetaryfund.com/api/eclipse/image/generate",
+    { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Test title", description: "A hopeful valley at sunrise for families", style: "interstellar" }) }),
+    env, async () => Response.json({}, { status: 401 }));
+  assert.equal(unauth.status, 401, "standalone Eclipse must send member JWT; no keys in app");
+});
+
+test("Gemini image is BYOK-only in worker routing", () => {
+  const worker = readFileSync(new URL("../../../worker/eclipseGemini.js", import.meta.url), "utf8");
+  assert.match(worker, /gemini_image_byok_only/);
+  assert.match(worker, /kind === "image" && source !== "member_key"/);
+  assert.match(worker, /defaultImageRoute: "\/api\/eclipse\/image\/generate"/);
+});

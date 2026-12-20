@@ -292,6 +292,9 @@ export async function routeEclipseGemini(request, env = {}, fetcher = fetch, opt
         byokAvailable,
         textModels: [...GEMINI_TEXT_MODELS],
         imageModels: [...GEMINI_IMAGE_MODELS],
+        imageRoute: "byok_only",
+        defaultImageRoute: "/api/eclipse/image/generate",
+        imageNote: "Gemini image models are not free through the API (free-tier limit 0). Default image generation is the free Cloudflare Workers AI route; Gemini image is BYOK-only and may require your own billing.", 
         firebaseConfigured: !!(env.VITE_FIREBASE_PROJECT_ID || env.FIREBASE_PROJECT_ID),
         firebaseAppCheckConfigured: !!(env.FIREBASE_APPCHECK_SECRET || env.Firebase_appcheck_secret),
       });
@@ -382,11 +385,21 @@ export async function routeEclipseGemini(request, env = {}, fetcher = fetch, opt
         error: "Gemini is not configured yet. Connect your own Gemini API key to generate.",
         code: "gemini_not_configured",
       });
+    // Corrected routing 2026-12-20: platform key never pays for Gemini
+    // images (free-tier image limit is 0). BYOK only, labelled.
+    if (kind === "image" && source !== "member_key")
+      return reply(403, {
+        error: "Gemini image generation is BYOK-only because it is not free through the API. Use the free Eclipse image route, or connect your own Gemini key (your billing may apply).",
+        code: "gemini_image_byok_only",
+        defaultImageRoute: "/api/eclipse/image/generate",
+      });
 
     const result = await callGeminiGenerate({ apiKey, model, kind, prompt, fetcher });
-    const quotaNote = source === "member_key"
-      ? "Generated with your own Gemini API key, using its free-tier quota."
-      : "Generated with the shared IFund Gemini free-tier quota; limits may apply. Connect your own key for your own quota.";
+    const quotaNote = kind === "image"
+      ? "Generated with your own Gemini API key (BYOK). Gemini image models are not free through the API; your Google billing/quota applies."
+      : source === "member_key"
+        ? "Generated with your own Gemini API key, using its free-tier quota."
+        : "Generated with the shared IFund Gemini free-tier quota; limits may apply. Connect your own key for your own quota.";
     if (kind === "text")
       return reply(200, { kind, model, source, text: result.text, quotaNote });
     return reply(200, {

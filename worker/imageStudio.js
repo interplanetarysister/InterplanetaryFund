@@ -161,7 +161,24 @@ export async function routeImageStudio(request, env, fetcher = fetch, principal 
   const generationTimeoutMs = Number.isFinite(options.generationTimeoutMs)
     ? Math.min(Math.max(options.generationTimeoutMs, 1000), 120000)
     : 120000;
-  if (new URL(request.url).pathname !== '/api/ai/images/generate')
+  const pathname = new URL(request.url).pathname;
+  // Eclipse default image route (corrected plan 2026-12-20): inside-IFund
+  // and standalone Eclipse share this authenticated server route; the
+  // standalone app holds no provider keys and sends the member JWT.
+  if (pathname === '/api/eclipse/image/status') {
+    if (request.method !== 'GET')
+      return response(405, { error: 'Method not allowed.', code: 'method_not_allowed' }, { allow: 'GET' });
+    return response(200, {
+      enabled: imageAIReady(env), provider: IMAGE_PROVIDER,
+      provider_label: IMAGE_PROVIDER_LABEL, model: IMAGE_MODEL,
+      model_label: IMAGE_MODEL_LABEL, fallback_model: FALLBACK_IMAGE_MODEL,
+      fallback_model_label: FALLBACK_IMAGE_MODEL_LABEL, free_route: true,
+      auth: 'member_jwt', generate_path: '/api/eclipse/image/generate',
+      gemini_image: 'byok_only',
+      note: 'Free image generation on Cloudflare Workers AI. Gemini helps with prompts; Gemini image models are not free through the API and are BYOK-only.',
+    });
+  }
+  if (pathname !== '/api/ai/images/generate' && pathname !== '/api/eclipse/image/generate')
     return response(404, { error: 'Not found.' });
   if (request.method !== 'POST')
     return response(405, { error: 'Method not allowed.', code: 'method_not_allowed' }, { allow: 'POST' });

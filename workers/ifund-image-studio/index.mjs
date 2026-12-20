@@ -18,6 +18,8 @@ export default createIsolatedWorker({
   }),
   routes: {
     "/api/ai/images/generate": { methods: ["POST"], handler: routeImageStudio },
+    "/api/eclipse/image/generate": { methods: ["POST"], handler: routeImageStudio },
+    "/api/eclipse/image/status": { methods: ["GET"], handler: routeImageStudio },
     "/api/ai/images/improve": { methods: ["POST"], handler: routeImageImprove },
     "/api/ai/captions/status": { methods: ["GET"], handler: routeCaptionGeneration },
     "/api/ai/captions/generate": { methods: ["POST"], handler: routeCaptionGeneration },
