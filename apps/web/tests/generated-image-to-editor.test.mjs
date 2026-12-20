@@ -47,7 +47,7 @@ test("editor action bar: add sounds and publish retain the selected image", () =
 });
 
 test("provenance stays IFund-generated and silent-reset fix is not regressed", () => {
-  assert.match(page, /provenanceMeta\("ifund-image"\)\.label/);
+  assert.match(page, /provenanceMeta\(provenanceForItem\(selected\)\)\.label/);
   assert.match(videoStudio, /role="group" aria-label="Unified image and video editor"/);
   assert.match(imageStudio, /event\?\.stopPropagation\(\)/);
 });
