@@ -699,12 +699,14 @@ html:not(.dark) .ifund-night-card .ifund-card-title { color: #f7f3ec; }
    collapse) and the nav's 2px top border = ~76.5px + safe-area.
    The 3.5rem (56px) reserve clipped the action bar, and 4.5rem (72px,
    PR #609) still left button bottoms/corners behind the nav at phone
-   portrait. 5.5rem (88px) clears the measured nav with an ~11px gap
-   so Save/Generate/Post sit fully visible above it. */
+   portrait. 5.5rem (88px, PR #613) left the buttons flush touching
+   the nav with no visible gap at phone portrait. 6.5rem (104px)
+   clears the measured nav with a real ~27px visible gap so
+   Save/Generate/Post sit fully visible above it. */
 .ifund-shell [data-page-scroll].ifund-studio-route {
   display: flex; flex-direction: column;
   overflow: hidden;
-  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
 }
 @media (min-width: 768px) {
   .ifund-shell [data-page-scroll].ifund-studio-route { padding-bottom: 0; }
