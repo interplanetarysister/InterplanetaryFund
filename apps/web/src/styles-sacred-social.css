@@ -24,12 +24,11 @@
     radial-gradient(circle 58px at calc(50% - 28px) calc(18% - 48px), transparent 55px, rgba(119,173,238,.12) 56px 57px, transparent 58px);
   mask-image: linear-gradient(to bottom, black, transparent 94%);
 }
+/* Solid bg-card fill already; no backdrop-filter (2026-12-20 refit) —
+   the faint radial washes keep the glass tint without blurring or
+   depending on whatever scrolls beneath the card. */
 .ifund-social-card {
-  backdrop-filter: blur(12px);
   background-image:
     radial-gradient(circle at 100% 0%, rgba(64,191,224,.055), transparent 35%),
     radial-gradient(circle at 4% 100%, rgba(147,80,204,.045), transparent 32%);
-}
-@media (prefers-reduced-transparency: reduce) {
-  .ifund-social-card { backdrop-filter: none; }
 }

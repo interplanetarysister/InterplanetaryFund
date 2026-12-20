@@ -33,14 +33,14 @@
 
 /* Sidebar art strip: Mystic Mountain behind the orbit card area,
    text on a near-opaque well, never over raw imagery. */
-.ifund-sidebar-art { margin: .75rem .75rem 0; }
+.ifund-sidebar-art { margin: .75rem .75rem 0; width: auto; }
 .ifund-sidebar-art .ifund-hubble-art-frame { height: 5rem; }
 .ifund-rail .ifund-sidebar-art { display: none; }
 
 /* Banner surfaces (dashboard horizon, discover nebula, community
    featured): art leads, heading text sits in a near-opaque well. */
 .ifund-art-banner { position: relative; }
-.ifund-art-banner .ifund-hubble-art-frame { height: clamp(10rem, 32vw, 16rem); }
+.ifund-art-banner .ifund-hubble-art-frame { height: clamp(10rem, 32vw, 20rem); }
 .ifund-art-banner-well {
   position: relative; margin: .75rem 1rem 0; border-radius: 1rem;
   padding: 1rem 1.125rem;
@@ -96,7 +96,7 @@
 }
 /* Text-bearing card art header: theme art strip above card text;
    campaign-uploaded covers are never given this treatment. */
-.ifund-card-art-strip .ifund-hubble-art-frame { height: 5.5rem; border-radius: .75rem .75rem 0 0; }
+.ifund-card-art-strip .ifund-hubble-art-frame { height: 8.25rem; border-radius: .75rem .75rem 0 0; }
 .ifund-card-art-strip .ifund-hubble-credit { padding: 0 .75rem; }
 
 /* --- Motion timings (Cosmic Humanism table) + reduced motion --- */
@@ -200,4 +200,28 @@ html { scroll-padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
 @media (max-width: 1023.98px) {
   .ifund-global-pill-rail,
   .ifund-quick-actions { display: none !important; }
+}
+
+/* --- Fit-to-size pass 2026-12-20 (Mikki: fit backgrounds to size,
+   AI-recreate where detail would be sacrificed; cutouts where
+   sensible; glassy overlay where sensible; easily readable;
+   navigation not complex) ---
+   Banner/strip frames now hold fit-to-size variants (registry
+   FIT_VARIANTS): wide AI adaptations for banners, focal pano refits
+   for strips. Text never sits on raw art: wells below art, credits
+   in flow. Glassy scrim only behind hero text columns. */
+.ifund-hero-text-scrim {
+  background: radial-gradient(ellipse 90% 80% at 50% 45%, rgb(4 7 17 / .72), rgb(4 7 17 / .38) 55%, transparent 78%);
+  border-radius: 2rem; padding: 1.5rem 1rem;
+  backdrop-filter: blur(2px);
+}
+.ifund-story-hero-well {
+  background: rgb(4 7 17 / .78); border: 1px solid rgb(103 232 249 / .25);
+  border-radius: 1.5rem; padding: 2rem 1.25rem;
+  backdrop-filter: blur(6px) saturate(1.2);
+  box-shadow: 0 18px 40px rgb(4 7 17 / .35);
+}
+.ifund-story-hero-well p { color: #dbeafe; }
+@media (prefers-reduced-transparency: reduce) {
+  .ifund-hero-text-scrim, .ifund-story-hero-well { backdrop-filter: none; background: rgb(4 7 17 / .92); }
 }

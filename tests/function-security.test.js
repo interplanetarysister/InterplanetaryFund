@@ -131,6 +131,12 @@ const MUTATING_DEFINER_FUNCTIONS = new Set([
   "public.ifund_agent_tool_complete",
   // Atomic, authenticated and rate-capped free image quota from the separately tested pending migration.
   "public.ifund_ai_image_consume_free_quota",
+  // Cover-object registration (migration 20261218220000, artwork repair
+  // 2026-12-20): derives owner from auth.uid(), requires confirmed active
+  // account, exact key/content/byte/sha shape, owner+global 24h ceilings
+  // under advisory lock; writes only the caller's own ledger row. Public
+  // execute revoked, authenticated only; no financial authority.
+  "public.ifund_register_public_cover_object",
   // Existing privileged mutations discovered by the repository-wide definer scan.
   // Each is an exact function name, never a wildcard migration exemption.
   // The separate test below must independently prove explicit PUBLIC revocation;

@@ -27,7 +27,7 @@ export default function EmbedCampaign() {
   const totals = verifiedFundingProgress(campaign);
   return <main className="mx-auto max-w-sm bg-transparent p-2">
     <a href={"/campaign/" + encodeURIComponent(campaign.id) + "#campaign-funding"} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-lg" aria-label={"View " + campaign.title + " on Interplanetary Fund in a new tab"}>
-      <Image src={campaign.cover_image_url || FALLBACK_IMAGE} alt={campaign.title} className="h-40 w-full object-cover bg-stone-900" />
+      <Image src={campaign.cover_image_url || FALLBACK_IMAGE} fittingType="fit" alt={campaign.title} className="aspect-[16/9] w-full object-contain bg-slate-950" />
       <div className="space-y-3 p-4">
         <h1 className="font-display text-lg font-semibold leading-snug text-stone-900">{campaign.title}</h1>
         {campaign.summary && <p className="text-sm text-stone-600">{campaign.summary}</p>}

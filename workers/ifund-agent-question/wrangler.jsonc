@@ -7,20 +7,22 @@
   // Bindings: AI (ai); plain_text IFUND_TEAM_CONTEXT_ENABLED,
   // IFUND_TEAM_QUESTIONS_ENABLED, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL;
   // secret_text IFUND_WORKFORCE_EXECUTOR_KEY.
-  // Campaign cover (round 4, verified live 2026-12-18): this Worker has
-  // NO IFUND_IMAGE_STUDIO service binding, NO IFUND_IMAGE_AI_ENABLED and
-  // NO R2 binding. Cover generation therefore runs in-process on the AI
-  // binding under IFUND_AGENT_CAMPAIGN_COVER_ENABLED (consent/quota/
-  // lettering checks unchanged); upload goes to the public origin where
-  // Pages holds R2 + media flag + secret key. Do not "fix" the missing
-  // flag by fetching the public generate route — that 522s at the edge.
+  // Campaign cover (round 5, 2026-12-18): generation runs in-process
+  // on the AI binding under IFUND_AGENT_CAMPAIGN_COVER_ENABLED
+  // (consent/quota/lettering checks unchanged). Upload is a direct
+  // R2 put via IFUND_CAMPAIGN_MEDIA -> ifund-media +
+  // IFUND_CAMPAIGN_MEDIA_ENABLED, registered through the owner-JWT
+  // RPC ifund_register_public_cover_object — fetching the public
+  // origin from this Worker 522s at the edge (rounds 3-4 evidence),
+  // and this Worker must not gain a Supabase service secret.
   "$schema": "https://json.schemastore.org/wrangler.json",
   "name": "ifund-agent-question",
   "main": "index.mjs",
   "compatibility_date": "2025-01-01",
   "workers_dev": true,
   "keep_vars": true,
-  "vars": { "IFUND_AGENT_CAMPAIGN_COVER_ENABLED": "enabled" },
+  "vars": { "IFUND_AGENT_CAMPAIGN_COVER_ENABLED": "enabled", "IFUND_CAMPAIGN_MEDIA_ENABLED": "enabled" },
+  "r2_buckets": [{ "binding": "IFUND_CAMPAIGN_MEDIA", "bucket_name": "ifund-media" }],
   "d1_databases": [{ "binding": "IFUND_AGENT_OPERATIONS_DB", "database_name": "ifund-agent-operations", "database_id": "ff610eeb-e18f-477a-b7f1-99896f31a24e" }],
   "observability": {
     "enabled": true,

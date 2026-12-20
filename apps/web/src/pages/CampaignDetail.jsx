@@ -270,11 +270,17 @@ export default function CampaignDetail() {
             <h2 className={`font-display text-xl mb-3 ${cardAccent}`}>Visual Log — 3. Images</h2>
             {gallery.length === 0 && <p className="text-sm text-stone-600">No campaign images have been published yet.</p>}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {gallery.map((src, i) => (
-                isCampaignVideo(src)
-                  ? <video key={i} src={src} controls playsInline preload="metadata" aria-label={`${displayed.title} video ${i + 1}`} className="aspect-square w-full rounded-xl object-cover bg-slate-950" />
-                  : <Image key={i} src={src} alt={`${displayed.title} image ${i + 1}`} className="aspect-square w-full rounded-xl object-cover bg-slate-950" />
-              ))}
+              {gallery.map((src, i) => {
+                // A single gallery item spans and centers in the frame
+                // instead of sitting half-width at the left edge; the
+                // whole uploaded image stays visible (contain, no crop).
+                const solo = gallery.length === 1 ? "col-span-2 sm:col-span-3 mx-auto w-full max-w-2xl" : "";
+                return isCampaignVideo(src)
+                  ? <video key={i} src={src} controls playsInline preload="metadata" aria-label={`${displayed.title} video ${i + 1}`} className={`aspect-[4/3] w-full rounded-xl object-contain object-center bg-slate-950 ${solo}`} />
+                  : <a key={i} href={src} target="_blank" rel="noopener noreferrer" aria-label={`Enlarge ${displayed.title} image ${i + 1} (opens full image in a new tab)`} className={`block rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${solo}`}>
+                      <Image src={src} fittingType="fit" alt={`${displayed.title} image ${i + 1}`} className="aspect-[4/3] w-full rounded-xl object-contain object-center bg-slate-950" />
+                    </a>;
+              })}
             </div>
             {campaign.cover_image_is_ai && <p className="mt-2 text-xs text-muted-foreground">AI-generated illustration · People shown may represent the campaign subjects.</p>}
           </section>

@@ -71,6 +71,11 @@ test("image credits complete with eclipse artwork disclosure", () => {
   const credits = read("src/components/campaigns/SectorFilter.jsx");
   assert.match(credits, /lunar eclipse is original CSS artwork/);
   assert.match(donate, /<NatureCredits \/>/);
+  // Home cards show the same nature fallbacks, so credits render there.
+  assert.match(read("src/components/home/HomeCampaignCards.jsx"), /<NatureCredits \/>/);
+  // Fueling nature strip: taller, focal point raised (2026-12-20 refit).
+  assert.match(read("src/styles/ifund-next-cosmic.css"),
+    /\.ifund-fueling-backdrop \{[^}]*height: 128px;[^}]*background-position: center 42%;/s);
 });
 
 test("money logic untouched: server-validated total and payout absence", () => {

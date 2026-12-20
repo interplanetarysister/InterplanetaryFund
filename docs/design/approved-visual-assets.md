@@ -37,3 +37,21 @@ clearance, do not publish them or unapproved substitutes.
 | IFUND-VIS-009 | Purple cosmic nebula | Exact source pending | Campaign backgrounds |
 
 ESA/Hubble licensing: https://esahubble.org/public/copyright/ . Individual credits verified 2026-12-19 for IFUND-VIS-001/002/003 (above). Preserve rich detailed imagery, distinct coordinated backgrounds, unobstructed user photos, accessible text, mobile optimization and zero-cost hosting. Do not substitute unapproved imagery. External sync remains request-only.
+
+## Fit-to-size variants 2026-12-20
+
+Owner direction: backgrounds fit to placement size; AI-recreate from the
+image as reference where detail would otherwise be sacrificed; cutouts
+and glassy overlays where sensible; easily readable; navigation not
+complex. Registry: `FIT_VARIANTS` in `apps/web/src/lib/hubbleArt.mjs`
+(kind, dimensions, sha256, placement). Refit variants are focal
+crop/resize derivatives of the supplied desktop WebPs (real image, no
+upscale). AI variants (2048x640 wide banners for dashboard/discover/
+Nexus/home-featured) were generated 2026-12-20 using the supplied scene
+as reference; they are AI-recreated adaptations, NOT the Hubble
+photographs, and every rendering credit line says so while retaining the
+full original credit + CC BY 4.0 link. Cutouts assessed and rejected for
+Hubble/nature scenery (diffuse subjects, halo risk); sensible cutout/
+contain treatment applied to logo/planet-arc hero (AI wide adaptation
+2048x712 of the archived Base44 planet artwork, credited on /our-story).
+Campaign-uploaded images are never AI-recreated, cut out, or overlaid.

@@ -125,8 +125,8 @@ export default function Blogs({ news = false }) {
         : publications.length ? <div className="ifund-card-grid grid gap-4 sm:grid-cols-2">{publications.map(item =>
         <Link className="block rounded-2xl border border-border bg-card p-5 hover:border-primary" key={item.id} to={`/publications/${encodeURIComponent(item.id)}`}>
           {(() => { const cover = approvedCoverMedia(item.cover_image_url); return cover ? (cover.kind === "video"
-            ? <video src={cover.url} muted playsInline preload="metadata" aria-hidden="true" tabIndex={-1} className="mb-3 h-36 w-full rounded-xl object-cover" />
-            : <Image src={cover.url} alt="" loading="lazy" className="mb-3 h-36 w-full rounded-xl object-cover" />) : null; })()}
+            ? <video src={cover.url} muted playsInline preload="metadata" aria-hidden="true" tabIndex={-1} className="mb-3 aspect-[16/9] w-full rounded-xl object-contain bg-slate-950" />
+            : <Image src={cover.url} fittingType="fit" alt="" loading="lazy" className="mb-3 aspect-[16/9] w-full rounded-xl object-contain bg-slate-950" />) : null; })()}
           <h4 className="break-words text-lg font-semibold">{item.title}</h4>
           {typeof item.summary === "string" && item.summary && <p className="mt-2 line-clamp-3 text-muted-foreground">{item.summary}</p>}
           {typeof item.published_at === "string" && item.published_at && <time className="mt-3 block text-xs text-muted-foreground" dateTime={item.published_at}>{new Date(item.published_at).toLocaleDateString()}</time>}
@@ -142,7 +142,7 @@ function StorySection({ title, icon: Icon, entries, empty }) {
     {entries.length ? <div className="ifund-card-grid grid gap-4 sm:grid-cols-2">{entries.map(entry =>
       <article key={entry.id} className="rounded-2xl border border-border bg-card p-5">
         <Link to={`/blogs/${encodeURIComponent(entry.id)}`} className="block hover:text-primary">
-        {typeof entry.blog?.cover_image_url === "string" && entry.blog?.cover_image_url && <Image src={entry.blog?.cover_image_url} alt="" loading="lazy" className="mb-3 h-36 w-full rounded-xl object-cover" />}
+        {typeof entry.blog?.cover_image_url === "string" && entry.blog?.cover_image_url && <Image src={entry.blog?.cover_image_url} fittingType="fit" alt="" loading="lazy" className="mb-3 aspect-[16/9] w-full rounded-xl object-contain bg-slate-950" />}
         <p className="text-xs font-semibold uppercase text-primary">{entry.type === "newsletter" ? "Newsletter" : (typeof entry.blog?.title === "string" ? entry.blog?.title : "Story")}</p>
         <h4 className="mt-2 break-words text-lg font-semibold">{typeof entry.title === "string" ? entry.title : "Untitled story"}</h4>
         {typeof entry.summary === "string" && entry.summary && <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{entry.summary}</p>}
