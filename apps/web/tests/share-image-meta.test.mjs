@@ -107,7 +107,7 @@ test("video covers and credential-bearing images are never og:image", () => {
     });
     assert.equal(meta.image, "", cover);
     // Falls back to the site default image, never the unsafe URL.
-    assert.match(injectShareMeta(SHELL, meta), /og:image" content="https:\/\/interplanetaryfund\.com\/ifund-logo\.jpg"/);
+    assert.match(injectShareMeta(SHELL, meta), /og:image" content="https:\/\/interplanetaryfund\.com\/og-image\.jpg"/); // retina og 2400x1260, audited 2026-12-20
   }
 });
 

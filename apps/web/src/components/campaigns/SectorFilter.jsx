@@ -42,7 +42,7 @@ export function NatureCredits() {
       <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground">
         {NATURE_CREDITS.map((credit) => (
           <li key={credit.key}>
-            {credit.title} — {credit.author}, {credit.license}.{" "}
+            {credit.title} — {credit.author}, {credit.license}.{credit.retina ? ` Retina variant: ${credit.retina}.` : ""}{" "}
             <a href={credit.source} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-2">Source</a>
           </li>
         ))}

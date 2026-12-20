@@ -399,7 +399,7 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
         {status==="capturing"&&<p role="status">Verifying PayPal capture and saving your donation… Please keep checkout open.</p>}
         {error&&!sdkFailed&&<p role="alert" className="text-xs text-red-700">{error}</p>}
       </div>}
-      {natureSrc && natureCredit && <p className="border-t border-[#e5ebf5] px-5 py-3 text-xs text-slate-500 sm:px-6">Nature scenery: {natureCredit.title} by {natureCredit.author} · {natureCredit.license}</p>}
+      {natureSrc && natureCredit && <p className="border-t border-[#e5ebf5] px-5 py-3 text-xs text-slate-500 sm:px-6">Nature scenery: {natureCredit.title} by {natureCredit.author} · {natureCredit.license}{natureCredit.retina?.includes("AI-recreated") ? " · AI-recreated adaptation" : ""}</p>}
     </DialogContent>
   </Dialog>;
 }

@@ -8,7 +8,7 @@ const exists = (path) => existsSync(fileURLToPath(new URL(path, import.meta.url)
 test("loading screen shows the planet favicon, not the old brand photo", () => {
   const app = read("../src/App.jsx");
   // The Suspense fallback renders the planet favicon asset.
-  assert.match(app, /LOADING_ICON = "\/favicon-48\.png"/);
+  assert.match(app, /LOADING_ICON = "\/icon-192\.png"/); // retina: 192px source at 48 CSS px, audited 2026-12-20
   assert.match(app, /<img src=\{LOADING_ICON\}/);
   // The loading icon must not go through BrandLogo / the shared Image
   // component: both resolve to /ifund-logo.jpg (BrandLogo's mark, and the
