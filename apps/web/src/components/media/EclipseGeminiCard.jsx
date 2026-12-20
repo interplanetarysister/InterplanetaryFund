@@ -16,6 +16,7 @@ import {
   statusLabel,
   validateKeyInput,
 } from "@/lib/eclipseGemini.mjs";
+import { readFirebaseConfig, firebaseCreationsStatus } from "@/lib/firebaseCreations.mjs";
 
 // Eclipse Studio — Gemini card (Connections). Prompt assist works here
 // now; image generation joins the studio generator in the next slice
@@ -154,9 +155,7 @@ export default function EclipseGeminiCard() {
                 : "not connected"}
             </li>
             <li>
-              Saved creations: {status?.firebaseConfigured
-                ? "Firebase configured for creation metadata; your IFund library stays the copy of record."
-                : "kept in your IFund library (Firebase not configured)."}
+              Saved creations: {firebaseCreationsStatus(readFirebaseConfig(import.meta.env)).message}
             </li>
             <li>{appCheckLabel(status)}</li>
           </ul>
