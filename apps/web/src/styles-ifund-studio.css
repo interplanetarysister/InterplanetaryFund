@@ -775,3 +775,7 @@ html:not(.dark) .ifund-night-card .ifund-card-title { color: #f7f3ec; }
   .ifund-unified-bar { gap: .375rem; padding-inline: .5rem; }
   .ifund-unified-bar > button, .ifund-unified-bar > a { padding-inline: .25rem; font-size: .875rem; }
 }
+/* Generator panel stays mounted (hidden) across studio tabs so the
+   prompt and unified project survive auto-opening a generated image
+   in the Editor. */
+.ifund-studio-generator-panel[hidden] { display: none; }

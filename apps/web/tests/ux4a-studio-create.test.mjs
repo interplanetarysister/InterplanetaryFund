@@ -50,7 +50,7 @@ test("audio splits into four numbered stages, only tracks open by default", () =
   // Video is no longer a folded section: the unified editor is the
   // Generator tab itself (owner no-scroll repair 2026-12-20).
   assert.doesNotMatch(studio, /title="Make a video"/);
-  assert.match(studio, /<AIVideoStudio\s+imageStudio=\{/);
+  assert.match(studio, /<AIVideoStudio[\s\S]*?imageStudio=\{/);
   // Required audio honesty copy preserved.
   assert.match(studio, /Music-softening under voice is live playback only and is not baked into the file/);
 });

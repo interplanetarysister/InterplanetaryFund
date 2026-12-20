@@ -108,7 +108,7 @@ test("Generator reuses the existing image studio and states video generation hon
   assert.doesNotMatch(page, /\/api\/ai\/images\/generate/);
   assert.doesNotMatch(page, /flux-1-schnell/);
   const studio = read("src/pages/AIImageStudio.jsx");
-  assert.match(studio, /AIImageStudio\(\{ onArtworkReady, onArtworkSaved, onSendToEditor \}/);
+  assert.match(studio, /AIImageStudio\(\{ onArtworkReady, onArtworkSaved, onSendToEditor, onArtworkStored \}/);
   assert.match(studio, /onArtworkReady\?\.\(\{ file: jpeg, url, kind:/);
   assert.match(studio, /onArtworkSaved\?\.\(url\)/);
   // Owner decision 2026-11-30: the review button is labelled "Edit" (it

@@ -29,7 +29,7 @@ const button = "ifund-interactive min-h-11 rounded-xl border-2 border-black bg-y
  * instead. No image is attached to a campaign merely because it was
  * generated or saved in either store.
  */
-export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendToEditor } = {}) {
+export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendToEditor, onArtworkStored } = {}) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [style, setStyle] = useState("interstellar");
@@ -167,13 +167,18 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       // the review section stays, the reason is shown, and the manual
       // cover-storage Save still works.
       try {
-        await autoSaveGeneratedImage(client, jpeg, autoSavedShaRef.current, { source: improve ? "uploaded" : "ifund-image" });
+        const receipt = await autoSaveGeneratedImage(client, jpeg, autoSavedShaRef.current, { source: improve ? "uploaded" : "ifund-image" });
+        // The private-library row id lets the unified project use this
+        // exact still as a video start frame without a second upload.
+        if (receipt?.id) onArtworkStored?.({ mediaId: receipt.id, file: jpeg, kind: improve ? "improved" : "generated" });
         if (!mounted.current) return;
         setLibrarySaved(true);
         setLibrarySaveError("");
         setMessage(improve
           ? "The selected image was improved with AI and saved to your media library. The original file was not stored."
-          : "Artwork generated and saved to your media library. Review it. Use Save to IFund cover storage only if you also want a public cover link.");
+          : onArtworkReady
+            ? "Artwork generated, saved to your media library, and opened in the Editor — view it, edit it, turn it into a video, add sounds, or publish it from there. Your prompt stays in the Generator."
+            : "Artwork generated and saved to your media library. Review it. Use Save to IFund cover storage only if you also want a public cover link.");
       } catch (cause) {
         if (!mounted.current) return;
         setLibrarySaveError(cause?.message || "This image could not be saved to your media library automatically.");
