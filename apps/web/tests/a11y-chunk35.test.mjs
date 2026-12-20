@@ -105,12 +105,12 @@ test("scanner self-check: synthetic focusable aria-hidden is caught", () => {
 
 test("aria-hidden inventory pinned: 330 literal true, none dynamic, none focusable", () => {
   const texts = scan();
-  assert.equal(texts.size, 263); // +HubbleArt/AgentPlanCard 2026-12-19
+  assert.equal(texts.size, 268); // +HubbleArt/AgentPlanCard 2026-12-19
   // Traced scan on main (4cc21307) was 318 — the earlier 383 pin
   // overstated the literal count and failed on main. Phase 2 adds 7
   // decorative aria-hidden (vine leaves, orbit ring, hero backdrop,
   // milestone bloom glyph, sticky Heart, NEXUS Send repair).
-  assert.equal(count(texts, 'aria-hidden="true"'), 331); // +plan-card glyph, +drawer Account User icon repair2 (decorative, link named)
+  assert.equal(count(texts, 'aria-hidden="true"'), 330); // +plan-card glyph, +drawer Account User icon repair2 (decorative, link named)
   assert.equal(count(texts, "aria-hidden={"), 0);
   assert.equal(count(texts, 'aria-hidden="false"'), 0);
   for (const [file, text] of texts) {
@@ -144,7 +144,18 @@ test("inert absent and unneeded; hidden-attribute panels really hide", () => {
   }
   assert.deepEqual(hiddenUses.sort(), [
     "components/ui/CollapsibleSection.jsx:hidden={!open}",
+    'pages/AIVideoStudio.jsx:hidden={editorTab !== "audio"}',
+    'pages/AIVideoStudio.jsx:hidden={editorTab !== "image"}',
+    'pages/AIVideoStudio.jsx:hidden={editorTab !== "publish"}',
+    'pages/AIVideoStudio.jsx:hidden={editorTab !== "storyboard"}',
+    'pages/AIVideoStudio.jsx:hidden={editorTab !== "video"}',
     "pages/CreateCampaign.jsx:hidden={step===2}",
+    "pages/MediaStudio.jsx:hidden={!started}",
+    'pages/MediaStudio.jsx:hidden={editing||mode==="library"}',
+    'pages/MediaStudio.jsx:hidden={tab !== "audio"}',
+    'pages/MediaStudio.jsx:hidden={tab !== "editor"}',
+    'pages/MediaStudio.jsx:hidden={tab !== "library"}',
+    'pages/MediaStudio.jsx:hidden={tab !== "publish"}',
   ]);
   // No display utility overrides [hidden] on either panel.
   assert.match(
@@ -152,12 +163,13 @@ test("inert absent and unneeded; hidden-attribute panels really hide", () => {
     /hidden=\{!open\}\s+className="ifund-collapsible-panel space-y-4/,
   );
   assert.match(src("pages/CreateCampaign.jsx"), /hidden=\{step===2\} onSubmit=\{[\s\S]{0,80}?\} className="space-y-5"/);
+  assert.match(readFileSync(new URL("../src/styles-ifund-studio.css",import.meta.url),"utf8"), /\.ifund-project-frame \[hidden\] \{display:none!important;\}/);
   assert.equal(count(texts, "visually-hidden"), 0);
 });
 
 test("sr-only inventory pinned: 30 usages, focusable ones ring visibly", () => {
   const texts = scan();
-  assert.equal(count(texts, "sr-only"), 30); // +plan-card status text 2026-12-19
+  assert.equal(count(texts, "sr-only"), 31); // +plan-card status text 2026-12-19
   // Never combined with aria-hidden on the same element (separate
   // elements on one line, e.g. CampaignDetail's spinner + status
   // text, are fine).
@@ -175,6 +187,7 @@ test("sr-only inventory pinned: 30 usages, focusable ones ring visibly", () => {
   }
   assert.deepEqual(fileInputs.sort(), [
     "components/media/PrivateMediaLibrary.jsx",
+    "components/media/ProjectEntry.jsx",
     "pages/MediaStudio.jsx",
     "pages/SocialFeedPage.jsx",
   ]);

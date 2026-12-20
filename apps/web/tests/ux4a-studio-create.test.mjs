@@ -21,10 +21,12 @@ function ratio(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-test("media studio tabs are numbered and named stages", () => {
+test("media studio tabs name the media modes plainly, without old stage numbering", () => {
   const studio = read("src/pages/MediaStudio.jsx");
-  assert.match(studio, /aria-label=\{`Stage \$\{index \+ 1\}: \$\{item\.label\}`\}/);
-  assert.match(studio, /\{index \+ 1\}\. \{item\.label\}/);
+  assert.match(studio, /PROJECT_TABS\.map/);
+  assert.match(studio, /aria-selected=\{mode===item\.id\}/);
+  assert.match(studio, /\{item\.label\}<\/button>/);
+  assert.doesNotMatch(studio, /Stage \$\{index \+ 1\}/);
 });
 
 test("editor detail folds into numbered stage cards, copy preserved", () => {

@@ -29,7 +29,7 @@ const button = "ifund-interactive min-h-11 rounded-xl border-2 border-black bg-y
  * instead. No image is attached to a campaign merely because it was
  * generated or saved in either store.
  */
-export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendToEditor, onArtworkStored, promptValue, onPromptChange } = {}) {
+export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendToEditor, onArtworkStored, promptValue, onPromptChange, usePromptDock=false } = {}) {
   // Controlled when embedded in Media Studio: the prompt survives tab
   // switches, editor round-trips, remounts and session restore.
   const [localPrompt, setLocalPrompt] = useState({ title: "", description: "", style: "interstellar", exactCaption: "" });
@@ -73,6 +73,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
     };
   }, []);
 
+  useEffect(()=>{if(usePromptDock&&!operationLock.current)invalidateArtwork();},[title,description,exactCaption,usePromptDock]);
   function clearArtwork() {
     if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
     objectUrl.current = "";
@@ -163,7 +164,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       const raw = new File([bytes], improve ? "ifund-improved-cover.jpg" : "ifund-generated-cover.jpg", {
         type: "image/jpeg",
       });
-      const jpeg = await overlayExactArtworkCaption(raw,exactCaption);
+      const jpeg = exactCaption.trim() ? await overlayExactArtworkCaption(raw,exactCaption) : raw;
       const after = await client.auth.getUser();
       if (after.error || after.data?.user?.id !== before.data.user.id)
         throw new Error("Your account changed before the image could be shown.");
@@ -184,10 +185,11 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       // the review section stays, the reason is shown, and the manual
       // cover-storage Save still works.
       try {
-        const receipt = await autoSaveGeneratedImage(client, jpeg, autoSavedShaRef.current, { source: improve ? "uploaded" : "ifund-image" });
+        const receipt = await autoSaveGeneratedImage(client, jpeg, autoSavedShaRef.current, { source: improve||exactCaption.trim() ? "uploaded" : "ifund-image", provenanceReceipt: exactCaption.trim()?null:result.provenance_receipt });
         // The private-library row id lets the unified project use this
         // exact still as a video start frame without a second upload.
-        if (receipt?.id) onArtworkStored?.({ mediaId: receipt.id, file: jpeg, kind: improve ? "improved" : "generated" });
+        if (!mounted.current) return;
+        if (receipt?.id) onArtworkStored?.({ mediaId: receipt.id, file: jpeg, kind: improve ? "improved" : "generated", provenance:receipt.provenance||"uploaded" });
         if (!mounted.current) return;
         setLibrarySaved(true);
         setLibrarySaveError("");
@@ -266,9 +268,9 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
         reset. Failures must be visible where the member is looking. */}
     {error && <p role="alert" className="ifund-feedback-error">{error}</p>}
     {message && <p role="status" className="ifund-feedback-success">{message}</p>}
-    <form onSubmit={generate} className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-7">
+    <form id="studio-image-form" onSubmit={generate} className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-7">
       <h3 className="text-xl font-semibold">Illustrate your cause</h3>
-      <label className="block text-sm font-medium">Campaign title
+      {!usePromptDock&&<><label className="block text-sm font-medium">Campaign title
         <input className={field} value={title} onChange={e => { setTitle(e.target.value); invalidateArtwork(); }}
           required minLength={4} maxLength={150} disabled={Boolean(busy)} />
       </label>
@@ -277,6 +279,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
           value={description} onChange={e => { setDescription(e.target.value); invalidateArtwork(); }}
           required disabled={Boolean(busy)} />
       </label>
+      </>}
       <label className="block text-sm font-medium">Artwork style
         <select className={field} value={style} onChange={e => { setStyle(e.target.value); invalidateArtwork(); }} disabled={Boolean(busy)}>
           {STYLES.map(([value,label]) => <option key={value} value={value}>{label}</option>)}
@@ -289,14 +292,15 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
           <summary className="min-h-11 cursor-pointer py-2 font-semibold">How wording works</summary>
           <p>Images are generated with no text requested. Every image is checked for stray lettering before you see it — if misspelled words appear, the image is refused and you can try again. IFund adds the wording afterward, spelled exactly as approved. AI suggestions are checked for real words and public-facing wording. You review and approve the exact text before anything is printed.</p>
         </details>
-        <div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={Boolean(busy)} onClick={()=>{setExactCaption(title.slice(0,100));invalidateArtwork();}}>Use title exactly</button>
+        {!usePromptDock&&<><div className="flex flex-wrap gap-2"><button type="button" className={button} disabled={Boolean(busy)} onClick={()=>{setExactCaption(title.slice(0,100));invalidateArtwork();}}>Use title exactly</button>
           <button type="button" className={button} disabled={Boolean(busy)} onClick={suggestCaptionWording}>{busy === "caption" ? "Asking AI…" : "Suggest wording with AI"}</button>
           <button type="button" className={button} disabled={Boolean(busy)} onClick={()=>{setExactCaption("");invalidateArtwork();}}>No words</button></div>
         <label className="block text-sm font-medium">Exact caption to print
           <input className={field} maxLength={100} spellCheck={true} value={exactCaption} disabled={Boolean(busy)}
             onChange={e=>{setExactCaption(e.target.value);invalidateArtwork();}} placeholder="Your wording, spelled exactly as approved" />
         </label>
-        <p className="text-xs text-muted-foreground">Spelling prints exactly as in the box. Check the artwork before use.</p>
+        </>}{usePromptDock&&<p className="text-sm">Words to print: {exactCaption||"None"}. Edit in the project prompt.</p>}
+        <p className="text-xs text-muted-foreground">Spelling prints exactly as entered. Check the artwork before use.</p>
       </section>
       <section className="space-y-3 rounded-xl border border-border p-4" aria-label="Optional image improvement">
         <h4 className="font-semibold">Improve an image you already have (optional)</h4>

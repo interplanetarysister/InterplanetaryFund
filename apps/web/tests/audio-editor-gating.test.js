@@ -33,7 +33,7 @@ test("video studio shows the sound picker after a video completes; media studio 
   assert.match(video, /import SoundtrackPicker from "@\/components\/media\/SoundtrackPicker";/);
   assert.match(video, /import VideoWithSoundtrack from "@\/components\/media\/VideoWithSoundtrack";/);
   assert.match(video, /<VideoWithSoundtrack videoSrc=\{previewUrl\} videoMediaId=\{job\?\.media_id\}/);
-  assert.match(video, /job\?\.state === "completed" && job\?\.media_id && \(/);
+  assert.match(video, /job\?\.state === "completed" && job\?\.media_id \? \(/);
   assert.match(video, /<SoundtrackPicker videoMediaId=\{job\.media_id\}/);
   const studio = read("../src/pages/MediaStudio.jsx");
   assert.match(studio, /import VideoSoundtrackSection from "@\/components\/media\/VideoSoundtrackSection";/);

@@ -8,14 +8,14 @@ const image = read("../src/pages/AIImageStudio.jsx");
 
 // 2026-12-20 Orbital Dispatch: Media Studio image generation silently
 // reset twice. Root cause: the unified editor wrapped the embedded
-// AIImageStudio (which owns a <form>) in its own <form onSubmit={video
+// AIImageStudio (which owns a <form>) in its own <form id="studio-image-form" onSubmit={video
 // generate}>. The image submit bubbled into video validation, which
 // switched the editor to the Video tab with an empty prompt — reading
 // as the image form clearing with no error and no image.
 test("unified editor is not a form wrapping the image studio form", () => {
   assert.doesNotMatch(video, /<form\s+(onSubmit|className|aria-label)/);
   assert.match(video, /<div className="ifund-unified-editor" role="group"/);
-  assert.match(image, /<form onSubmit=\{generate\}/);
+  assert.match(image, /<form id="studio-image-form" onSubmit=\{generate\}/);
 });
 
 test("video Generate is an explicit button, not a form submit", () => {
@@ -36,8 +36,8 @@ test("image studio stays visible when video generation is unavailable", () => {
   assert.match(gate, /\{imageStudio\}/);
 });
 
-test("image feedback renders above the form, visible in the no-scroll editor", () => {
+test("image feedback renders above the form, before the image form", () => {
   const feedback = image.indexOf('{error && <p role="alert"');
-  const form = image.indexOf("<form onSubmit={generate}");
+  const form = image.indexOf('<form id="studio-image-form" onSubmit={generate}');
   assert.ok(feedback > -1 && form > -1 && feedback < form);
 });

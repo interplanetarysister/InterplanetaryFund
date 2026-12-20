@@ -425,6 +425,65 @@ const MUTATING_DEFINER_FUNCTIONS = new Set([
   "public.ifund_member_mail_compose",
 ]);
 
+// Dec 18–19 source review: unlike older historical entries, these are
+// pinned to the exact migration + function pair, so a later CREATE OR
+// REPLACE does not silently inherit this exception. Review authorizes
+// the scoped definer mutation, not deployed runtime behavior. The
+// independent role assertions below check the actual local grants.
+const REVIEWED_DEC1819_DEFINERS = new Map([
+  // Private checkpoints/reports: owner_id is always auth.uid(), active
+  // verified member guard, payload constraints, checkpoint idempotency
+  // unique owner + workflow_ref. Only the member's own private rows
+  // may be read/written; campaign_id is metadata, not a verified grant
+  // to access a campaign. Neither function changes campaign content or
+  // finances. Unvalidated campaign_id and durable quota are hardening
+  // follow-ups, not proof of campaign authority.
+  ["supabase/migrations/20261218210000_ifund_agent_checklist_workflows.sql: public.ifund_save_checklist_workflow", "member"],
+  ["supabase/migrations/20261218210000_ifund_agent_checklist_workflows.sql: public.ifund_save_analysis_report", "member"],
+  // Notification fan-out helper is internal, not a client-callable RPC.
+  // Trigger-only mutations write notification rows from existing inbound
+  // mail, moderation/support, inbox and terminal outbox events; canonical
+  // keys deduplicate. Audience is the stored owner, explicitly granted
+  // business-mail readers, or confirmed non-anonymous super-admins
+  // (server app_metadata, not email or client metadata). Source grants
+  // revoke all client roles; no dispatch/payment/campaign permission.
+  ["supabase/migrations/20261219210000_ifund_mail_admin_notifications_issue_lifecycle.sql: public.ifund_notify_super_admins", "internal"],
+  ["supabase/migrations/20261219210000_ifund_mail_admin_notifications_issue_lifecycle.sql: public.ifund_admin_mail_arrival_notice", "internal"],
+  ["supabase/migrations/20261219210000_ifund_mail_admin_notifications_issue_lifecycle.sql: public.ifund_inbox_arrival_notice", "internal"],
+  ["supabase/migrations/20261219210000_ifund_mail_admin_notifications_issue_lifecycle.sql: public.ifund_moderation_report_notice", "internal"],
+  ["supabase/migrations/20261219210000_ifund_mail_admin_notifications_issue_lifecycle.sql: public.ifund_support_request_notice", "internal"],
+  ["supabase/migrations/20261219210000_ifund_mail_admin_notifications_issue_lifecycle.sql: public.ifund_support_member_reply_notice", "internal"],
+  ["supabase/migrations/20261219210000_ifund_mail_admin_notifications_issue_lifecycle.sql: public.ifund_outbox_terminal_notice", "internal"],
+  ["supabase/migrations/20261219260000_ifund_internal_mail_completion.sql: public.ifund_outbox_terminal_notice", "internal"],
+  // Issue reports derive reporter from confirmed non-anonymous auth.uid();
+  // length/proof constraints, 10/hr count, writes only own issue and
+  // internal admin notice. Count check is not atomic under parallel
+  // submissions and source does not require active lifecycle; hardening
+  // follow-up is recorded, not an assertion of rate-limit completeness.
+  // Transitions require verified super-admin or service role, lock the
+  // issue row, prevent verified rollback and require proof+note before
+  // the deduplicated notice. The replacement additionally allowlists
+  // internal proof routes and excludes the reporter from admin fan-out.
+  ["supabase/migrations/20261219210000_ifund_mail_admin_notifications_issue_lifecycle.sql: public.ifund_issue_report", "member"],
+  ["supabase/migrations/20261219210000_ifund_mail_admin_notifications_issue_lifecycle.sql: public.ifund_issue_transition", "member"],
+  ["supabase/migrations/20261219240000_ifund_issue_confirmation_dedupe_proof_allowlist.sql: public.ifund_issue_report", "member"],
+  ["supabase/migrations/20261219240000_ifund_issue_confirmation_dedupe_proof_allowlist.sql: public.ifund_issue_transition", "member"],
+  // Incoming mail mirror: trigger only on the service-role business
+  // messages table; derive owner exclusively from persisted mailbox ID
+  // and known auth.users UUID; fail closed if no valid mailbox owner.
+  ["supabase/migrations/20261219250000_ifund_business_mail_schema_commit.sql: business_mail.sync_message_to_inbox", "internal"],
+  // Business reply: checks auth.uid() using explicit private ACL or
+  // verified server app_metadata super-admin; derives selected original
+  // sender, recipient and subject server-side; validates body and key,
+  // queues idempotently, marks read/audits; never dispatches. Existing
+  // ACL gate lacks active-lifecycle check (hardening follow-up).
+  // Route attestation: verified super-admin/service role, bounded evidence,
+  // entitlement + exact opted-in alias candidate; audit + update routing
+  // timestamp only, never creating entitlement/payment evidence.
+  ["supabase/migrations/20261219260000_ifund_internal_mail_completion.sql: public.ifund_admin_mail_reply", "member"],
+  ["supabase/migrations/20261219260000_ifund_internal_mail_completion.sql: public.ifund_attest_email_routing", "member"],
+]);
+
 /** Every create [or replace] function header, with its body terminator. */
 function functionHeaders(
   files = SQL_FILES,
@@ -502,7 +561,8 @@ test("SECURITY DEFINER functions are read-only unless explicitly allowlisted", (
       (fn) =>
         fn.definer &&
         !/language\s+sql|\bstable\b/i.test(fn.header) &&
-        !MUTATING_DEFINER_FUNCTIONS.has(fn.name),
+        !MUTATING_DEFINER_FUNCTIONS.has(fn.name) &&
+        !REVIEWED_DEC1819_DEFINERS.has(fn.file + ": " + fn.name),
     )
     .map((fn) => fn.file + ": " + fn.name);
   assert.deepEqual(
@@ -510,6 +570,34 @@ test("SECURITY DEFINER functions are read-only unless explicitly allowlisted", (
     [],
     "Mutating SECURITY DEFINER functions require explicit review",
   );
+});
+
+test("reviewed Dec 18–19 definer exceptions require exact definitions and scoped client grants", () => {
+  const functions = functionHeaders();
+  for (const [reference, access] of REVIEWED_DEC1819_DEFINERS) {
+    const matching = functions.filter(fn => fn.file + ": " + fn.name === reference);
+    assert.equal(matching.length, 1, reference + " exact reviewed definition");
+    const [fn] = matching;
+    assert.ok(fn.definer && fn.pinned, reference + " pinned definer");
+    const escaped = fn.name.replaceAll(".", "\\.");
+    // Each of these migration definitions declares its own explicit
+    // signature revoke and (when authorized) authenticated grant.
+    const revoke = new RegExp("revoke\\s+all\\s+on\\s+function\\s+" + escaped +
+      "\\s*\\([^)]*\\)\\s+from\\s+([^;]+);", "i").exec(fn.source);
+    assert.ok(revoke, reference + " explicit revoke");
+    const revoked = revoke[1].toLowerCase().split(/\s*,\s*/).map(role => role.trim());
+    assert.ok(revoked.includes("public") && revoked.includes("anon"), reference + " public/anon revoked");
+    const grantPattern = new RegExp("grant\\s+execute\\s+on\\s+function\\s+" + escaped +
+      "\\s*\\([^)]*\\)\\s+to\\s+([^;]+);", "gi");
+    const granted = [...fn.source.matchAll(grantPattern)].flatMap(match =>
+      match[1].toLowerCase().split(/\s*,\s*/).map(role => role.trim()));
+    if (access === "internal") {
+      assert.ok(revoked.includes("authenticated"), reference + " authenticated explicitly revoked");
+      assert.deepEqual(granted, [], reference + " no client or service direct grant");
+    } else {
+      assert.deepEqual(granted, ["authenticated"], reference + " authenticated RPC grant only");
+    }
+  }
 });
 
 test("execute on a definer function is revoked from public before being granted", () => {

@@ -35,6 +35,11 @@ Python 3.10+, standard library only — nothing to install.
 Keep the token on this computer. It authorizes picking up and returning
 your video jobs; saving the Connector setup in IFund replaces it.
 
+The pinned workflow animates one start frame. An end frame or storyboard
+requires a custom render command; the Connector refuses them in pinned
+mode instead of dropping the input. Real hardware compatibility and
+rendering speed must be validated on your machine.
+
 ## Your own render command
 
 Skip ComfyUI and run anything that writes a video file:
@@ -50,7 +55,8 @@ Your command runs with two environment variables:
   (the generation brief), `prompt`, `mode`, `image_url`, `width`,
   `height`, `duration_seconds`, `fps`, `seed`, `model`.
 - `IFUND_OUTPUT` — path your command must write the finished MP4/WebM
-  to (40 MB library cap).
+  to (40 MB cap; the video must have readable duration metadata and match
+  the requested duration).
 
 Exit non-zero to report the job failed with your console output in the
 Connector log.

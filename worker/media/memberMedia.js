@@ -1,6 +1,7 @@
 // Member-only image/audio/video library stored in the existing IFund R2 bucket.
 // No public URLs or client-side service credentials. Metadata cannot be edited
 // by users outside the controlled, owner-authenticated upload/deletion paths.
+import { verifyImageReceipt } from "../mediaProvenance.js";
 import {UUID,fail,supabase,member,boundedBytes,hex,validName,verifiedAdmin} from "./privateDocuments.js";
 const MAX_FILES=50, MAX_TOTAL=268435456, MIME=Object.freeze({
  "image/png":["image","png",5242880],
@@ -64,10 +65,10 @@ async function record(env,fetcher,actor,id){
  * retained-object rule when a receipt is uncertain. `knownRows` lets the
  * upload route reuse the inventory it already fetched for its own checks.
  */
-export const MEDIA_PROVENANCE=Object.freeze(["uploaded","ifund-image","extracted-frame","ifund-video","self-hosted-video","concierge-video"]);
+export const MEDIA_PROVENANCE=Object.freeze(["legacy-unknown","uploaded","ifund-image","extracted-frame","external-url","ifund-video","self-hosted-video","byok-video","concierge-video"]);
 export async function storeMemberMediaBytes(env,fetcher,bucket,actor,{bytes,type,name,knownRows=null,adminUnlimited=null,provenance="uploaded"}){
  const rule=MIME[type];
- if(!rule)fail(415,"Choose a supported image, video or audio file.");
+ if(!rule||bytes.length>rule[2]||!memberMediaSignature(bytes,type))fail(415,"Choose a supported media file with verified bytes.");
  const rows=knownRows??await memberRows(env,fetcher,actor,"id,owner_id,file_size");
  const total=rows.reduce((n,x)=>n+Number(x.file_size||0),0);
  // Verified admin/super_admin accounts are unlimited (no library count or
@@ -92,14 +93,14 @@ export async function storeMemberMediaBytes(env,fetcher,bucket,actor,{bytes,type
   const stored=await supabase(env,fetcher,"/rest/v1/ifund_member_media?select=id,owner_id,object_sha256",{
    method:"POST",admin:true,prefer:"return=representation",
    body:{id,owner_id:actor.id,content_kind:rule[0],content_type:type,file_name:name,
-    provenance:MEDIA_PROVENANCE.includes(provenance)?provenance:"uploaded",
+    provenance:MEDIA_PROVENANCE.includes(provenance)?provenance:"legacy-unknown",
     file_size:bytes.length,object_store:"r2",object_path:key,object_etag:head.etag,
     object_sha256:sha,object_verified_at:new Date().toISOString()}
   });
   if(!Array.isArray(stored)||stored.length!==1||stored[0].id!==id||
      stored[0].owner_id!==actor.id||stored[0].object_sha256!==sha)
     fail(503,"Private media metadata could not be verified.");
-  return {id,name,kind:rule[0],type,size:bytes.length,sha256:sha};
+  return {id,name,kind:rule[0],type,size:bytes.length,sha256:sha,provenance:MEDIA_PROVENANCE.includes(provenance)?provenance:"legacy-unknown"};
  }catch(error){
   if(created){
    // A network error may occur AFTER the database inserted the receipt. Never
@@ -140,11 +141,14 @@ async function upload(request,env,fetcher,bucket,actor){
  }
  const bytes=await boundedBytes(request,rule[2]);
  if(!memberMediaSignature(bytes,type))fail(415,"Media bytes do not match the declared file type.");
- // Provenance asserted by the saving studio flow (IFund image generator
- // auto-save, frame extract). Everything else is an upload — external
- // stills are labelled uploaded, never claimed IFund-generated.
+ // Only an owner-bound, verified server receipt can claim IFund
+ // generation. Unverified browser bytes, even a claimed extraction,
+ // remain uploads; never retroactively claim an asset was generated.
  const claimed=request.headers.get("x-ifund-media-source")||"";
- const provenance=rule[0]==="image"&&["ifund-image","extracted-frame"].includes(claimed)?claimed:"uploaded";
+ const receipt=request.headers.get("x-ifund-media-receipt")||"";
+ const verified=rule[0]==="image"&&claimed==="ifund-image"&&
+   await verifyImageReceipt(env,actor.id,bytes,receipt);
+ const provenance=verified?"ifund-image":"uploaded";
  const stored=await storeMemberMediaBytes(env,fetcher,bucket,actor,{bytes,type,name,knownRows:rows,adminUnlimited:admin,provenance});
  return json(201,stored);
 }

@@ -66,7 +66,7 @@ test("every creation surface links to the library", () => {
     "src/pages/AIVideoStudio.jsx": 3, // header, queued, result
     "src/pages/AIImageStudio.jsx": 2, // header, result
     "src/components/campaigns/CampaignImageChoices.jsx": 2, // intro, result
-    "src/pages/MediaStudio.jsx": 2, // header (non-library stages), publish
+    "src/pages/MediaStudio.jsx": 1, // publish; project rail opens Library directly
     "src/pages/Profile.jsx": 1,
     "src/pages/SocialFeedPage.jsx": 1, // empty picker
     "src/components/media/SoundtrackPicker.jsx": 1,
@@ -112,9 +112,9 @@ test("detail copy folds, honest limits preserved, empty states go Next", () => {
   assert.match(covers, /About saved covers/);
   assert.match(covers, /cannot be deleted until you remove or replace it/);
   const studio = read("src/pages/MediaStudio.jsx");
-  assert.match(studio, /Next: 1\. Generator/);
+  assert.match(studio, /Make an image/);
   // Library link hides on the Library stage itself.
-  assert.match(studio, /tab !== "library" && <div className="ms-auto"><MediaLibraryLink \/><\/div>/);
+  assert.match(studio, /onClick=\{\(\)=>goMode\("library"\)\}>Library/);
 });
 
 test("chip + link contrast passes AA in both themes", () => {

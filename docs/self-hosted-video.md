@@ -38,7 +38,8 @@ router works as-is.
 5. Back in Media Studio, tap **Test connection**. It reports honestly
    whether your Connector has checked in.
 6. Generate. The job card shows it waiting for your server, then
-   rendering with elapsed time, then saved to your library with the
+   waiting for completion (elapsed time; the current Connector does not
+   report rendering progress), then saved to your library with the
    label "Generated on your server".
 
 You can also point the Connector at your own render command instead of
@@ -48,14 +49,17 @@ ComfyUI (`--command`); see `tools/ifund-video-connector.README.md`.
 
 If your ComfyUI is already reachable at a public `https://` address
 (for example through a tunnel you control), choose **ComfyUI**, paste
-the address, add an API key if your setup requires one, and test the
-connection. IFund submits the pinned Wan2.2-TI2V-5B workflow to
+the address and test the connection. Direct setup does not send credentials.
+For authenticated servers use the Connector; do not expose a private renderer merely to use this option. IFund submits the pinned Wan2.2-TI2V-5B workflow to
 `/prompt`, polls `/history`, and downloads the result from `/view`.
 
 IFund will not call private or local addresses (`192.168.…`,
 `127.0.0.1`, `*.local`, cloud metadata addresses, plain `http://`) —
 that is a security rule, not a bug. For a computer at home, use the
-Connector.
+Connector. Literal IP ranges and blocked host names are checked before
+each direct fetch and each redirect; this Worker cannot resolve and pin
+the socket-level DNS result, so DNS rebinding at fetch time remains a
+documented limitation. Cross-origin redirects never receive a job submission body. IFund never forwards a shared credential to a member server.
 
 ### 3. Custom API
 
@@ -67,14 +71,15 @@ Your own service can implement this contract over public https:
   server_job_id: "..." }`.
 - `GET /jobs/:id` → `{ state: "queued" | "rendering" | "done" |
   "failed", progress?, result_url?, error? }`. `result_url` must be a
-  public https link to an MP4 or WebM.
+  public https link to an MP4 or WebM with readable duration metadata,
+  within the requested length and the 40 MB library limit.
 - `GET /health` → any 2xx (used by Test connection).
 - Optional callback: instead of waiting for IFund to poll, POST
   `{ state: "done", result_url }` (or `{ state: "failed", error }`)
   to `callback_url` with header `x-ifund-signature` set to the hex
   HMAC-SHA256 of the exact request body, keyed by `callback_secret`.
-- If you saved an API key in IFund, IFund sends it as
-  `Authorization: Bearer <key>` on every call to your server.
+- Direct requests do not include an IFund or member API key. Use the
+  polling Connector and configure authentication locally if needed.
 
 ## The model: Wan2.2-TI2V-5B
 
@@ -123,8 +128,8 @@ current status.
   job shows elapsed time. There is no fake preview.
 - Server offline or render failed: the job shows the real error and
   stays retryable. IFund never substitutes a different video.
-- Your API key is encrypted at rest, write-only in the UI (never shown
-  again after save), and sent only to your server's address.
+- No API key is requested for direct servers or forwarded from IFund.
+  Existing encrypted credentials are preserved when editing configuration.
 - The connector token is shown once and stored only as a hash. Saving
   the Connector setup again replaces it.
 - Content rules are unchanged: illustrative scenes only, never pass AI
@@ -132,28 +137,29 @@ current status.
 
 ## Image stills, end frames, and storyboards
 
-The video editor is one fixed screen with Image, Video, Storyboard,
-Audio, and Publish tabs over the same project — Save, Generate, and
-Publish stay reachable and switching tabs loses nothing.
+Use the Image and Video project tools together to prepare your
+start/end stills or storyboard before submitting a generation.
 
 - Generate or edit stills with the IFund image generator/editor; they
   save to your library. In the Image tab, pick the exact start and end
   frames (type part of the file name to find a still), upload a still
   from another tool, or paste a public image link with a rights
-  confirmation. Every still is labelled honestly: IFund-generated,
-  uploaded, or external link. Uploaded stills are never claimed as
-  IFund-generated.
+  confirmation. New IFund-generated labels require a verified owner-bound server
+  receipt. Uploaded stills and old/unverified provenance are not
+  claimed as IFund-generated.
 - In the Storyboard tab, sequence stills into up to 8 scenes, each with
-  its own prompt and length, and reorder them. Storyboards and end
-  frames render on your own server or with the concierge, which join the
-  scenes; the IFund video provider animates one clip from a start frame
-  and says so instead of dropping your stills.
+  its own prompt and length, and reorder them. A custom API or custom Connector command must implement multi-scene
+  rendering and stitching. The pinned ComfyUI workflow does not stitch
+  scenes or use end frames; it rejects those inputs rather than dropping
+  them. The concierge receives the brief for manual work. Actual
+  completion depends on the renderer; storyboard stitching has not been
+  demonstrated against a real server.
 - Library stills stay private. The Connector downloads them from IFund
   with your connector token; a Custom API server fetches
   `start_frame.download_path` (likewise `end_frame` and each scene
   still) with header `x-ifund-frame-secret` set to the job's
   `callback_secret`; ComfyUI receives the stills as uploads (the pinned
-  Wan2.2-TI2V-5B workflow animates from the start still — a custom
+  Wan2.2-TI2V-5B workflow animates from the start still — a compatible custom
   workflow can wire `__IFUND_START_IMAGE__` / `__IFUND_END_IMAGE__`).
 - After a video finishes, Publish can extract a frame at a chosen
   second into your library: edit it in the image editor, or use it as

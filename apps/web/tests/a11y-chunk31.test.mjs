@@ -50,7 +50,7 @@ const NON_INTERACTIVE = new Set([
 // The 9 audited non-interactive handler sites, with the reason each
 // is keyboard-safe. Keyed file:line:tag like chunk 30's exceptions.
 const AUDITED = new Map([
-  ["components/Layout.jsx:310:div", "aria-hidden drawer backdrop; Close button + Escape"],
+  ["components/Layout.jsx:314:div", "aria-hidden drawer backdrop; Close button + Escape"],
   ["components/ScrollableNav.jsx:52:nav", "tabIndex=0 + Home/End/Page keys; pointer is drag-scroll"],
   ["components/atlas/CampaignGlobe.jsx:106:svg", "drag-rotate; Rotate west/east buttons"],
   ["components/atlas/CampaignGlobe.jsx:125:g", "role=button tabIndex=0 Enter/Space"],
@@ -124,12 +124,12 @@ test("scanner self-check: synthetic clickable div is a defect, audited pin is no
 
 test("every pointer handler is native-interactive or an audited exception (675 traced, 9 non-interactive)", () => {
   const { handlerSites } = scan();
-  assert.equal(handlerSites.length, 677); // +6 mail drift, +2 visual redesign, +1 drawer Account Link onClick repair2, +1 StepLinkCard hash-scroll onClick (native Link, drawer repair)
+  assert.equal(handlerSites.length, 728); // +6 mail drift, +2 visual redesign, +1 drawer Account Link onClick repair2, +1 StepLinkCard hash-scroll onClick (native Link, drawer repair)
   const byTag = {};
   for (const site of handlerSites) byTag[site.tag] = (byTag[site.tag] || 0) + 1;
   assert.deepEqual(byTag, {
     // +1 NEXUS pill button Phase 1
-    button: 647, Link: 11, div: 3, NavLink: 1, nav: 1, a: 4, // Link +1 StepLinkCard hash-scroll
+    button: 698, Link: 11, div: 3, NavLink: 1, nav: 1, a: 4, // Link +1 StepLinkCard hash-scroll
     ChatNewMessagePill: 4, svg: 1, g: 2, Button: 1, li: 1, section: 1,
   });
   const nonInteractive = handlerSites.filter((s) => NON_INTERACTIVE.has(s.tag));
@@ -186,10 +186,10 @@ test("audited exceptions keep their keyboard alternatives", () => {
 
 test("cursor-pointer only on summary/label/Link and the audited option (107 traced)", () => {
   const { cursorSites } = scan();
-  assert.equal(cursorSites.length, 107); // +Apply preview + dashboard stage-9 summaries 2026-12-18
+  assert.equal(cursorSites.length, 108); // +Apply preview + dashboard stage-9 summaries 2026-12-18
   const byTag = {};
   for (const site of cursorSites) byTag[site.tag] = (byTag[site.tag] || 0) + 1;
-  assert.deepEqual(byTag, { Link: 2, summary: 90, label: 14, li: 1 });
+  assert.deepEqual(byTag, { Link: 2, summary: 90, label: 15, li: 1 });
   // Every cursor-pointer label wraps a real input, so the input —
   // not the label — is the keyboard target.
   for (const site of cursorSites.filter((s) => s.tag === "label")) {

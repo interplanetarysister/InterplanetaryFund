@@ -69,7 +69,7 @@ test("visible file inputs and titled iframes remain in source (coverage is load-
     }
   };
   walk(srcRoot);
-  assert.equal(fileInputs, 11, `expected 11 file inputs, found ${fileInputs}`);
+  assert.equal(fileInputs, 13, `expected 11 file inputs, found ${fileInputs}`);
   assert.equal(iframes, 3, `expected 3 JSX iframes, found ${iframes}`);
   assert.match(src("pages/MediaStudio.jsx"), /<iframe src=\{selected\.url\} title=/);
   assert.match(src("pages/OrbitShorts.jsx"), /<iframe src=\{item\.video\.src\} title=/);

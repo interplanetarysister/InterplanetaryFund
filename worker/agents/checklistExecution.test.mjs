@@ -65,13 +65,20 @@ test("grounded recommendations are field-linked with verified evidence", () => {
 test("apply recommendation is owner-draft compare-and-set and verified", async () => {
   const owner = "11111111-1111-4111-8111-111111111111";
   const camp = "22222222-2222-4222-8222-222222222222";
+  let saved = null;
   const api = { user: { id: owner }, rest: async (method, path, patch) => {
     assert.match(path, new RegExp(`owner_id=eq\\.${owner}`));
     assert.match(path, /status=eq\.draft/);
-    return [{ id: camp, owner_id: owner, status: "draft", ...patch }];
+    if(method === "GET") return saved ? [saved] : [];
+    assert.equal(method,"PATCH");
+    saved = { id: camp, owner_id: owner, status: "draft", ...patch };
+    return [saved];
   } };
   const out = await applyAnalysisRecommendation({ api, campaignId: camp, field: "summary", value: "New summary" });
   assert.equal(out.verified, true);
+  const wrongOwner = { ...api, rest: async (method,path,patch) =>
+    method === "GET" ? [{...saved,owner_id:camp}] : api.rest(method,path,patch) };
+  await assert.rejects(() => applyAnalysisRecommendation({api:wrongOwner,campaignId:camp,field:"summary",value:"Another summary"}), /analysis_apply_readback_unverified/);
   await assert.rejects(() => applyAnalysisRecommendation({ api, campaignId: camp, field: "status", value: "active" }), /invalid_analysis_apply_field/);
   const before = { facts: { campaigns: [{ quality: { readiness: 20 }, readiness_gaps: [1, 2], verified_raised_usd: null }] } };
   const after = { facts: { campaigns: [{ quality: { readiness: 80 }, readiness_gaps: [], verified_raised_usd: null }] } };

@@ -18,9 +18,10 @@ const src = (path) => readFileSync(new URL("../src/" + path, import.meta.url), "
 const FOCUS = /has-\[:focus-visible\]:outline\b[^"]*has-\[:focus-visible\]:outline-2/;
 
 const UPLOADS = [
+  ["components/media/ProjectEntry.jsx", "Upload <small>", 'accept="image/*,video/*,audio/*"'],
   ["pages/MediaStudio.jsx", "Upload video or image", 'accept="video/*,image/*"'],
   ["pages/MediaStudio.jsx", "Upload media", 'accept="video/*,image/*,audio/*"'],
-  ["pages/SocialFeedPage.jsx", "Upload a video or image", 'accept="video/mp4,video/webm,image/png,image/jpeg,image/webp,image/gif"'],
+  ["pages/SocialFeedPage.jsx", "Upload a video, image, or audio", 'accept="video/mp4,video/webm,image/png,image/jpeg,image/webp,image/gif,audio/mpeg,audio/wav,audio/ogg,audio/mp4"'],
   ["components/media/PrivateMediaLibrary.jsx", "Upload to private library", 'accept=".png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mp3,.wav,.ogg,.m4a'],
 ];
 

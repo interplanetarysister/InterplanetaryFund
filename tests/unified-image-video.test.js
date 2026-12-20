@@ -217,7 +217,7 @@ test("provenance resolves from the stored record, never the client", () => {
   }, rows);
   assert.equal(resolved.startFrame.provenance, "ifund-image");
   // An extracted/uploaded still is never upgraded to IFund-generated.
-  assert.equal(resolved.endFrame.provenance, "uploaded");
+  assert.equal(resolved.endFrame.provenance, "extracted-frame");
   assert.equal(resolved.scenes[0].frame.provenance, "external-url");
   assert.throws(() => resolveFrames({
     startFrame: { source: "library", mediaId: OTHER_ID }, endFrame: null, scenes: [],
@@ -257,7 +257,7 @@ test("custom payload and ComfyUI placeholders carry start/end/scenes", () => {
   const wf = buildComfyUiWorkflow({
     prompt: "p", width: 720, height: 1280, durationSeconds: 5, seed: 1,
     imageName: "start.jpg", endImageName: "end.jpg",
-    workflow: { "1": { class_type: "LoadImage", inputs: { image: "__IFUND_END_IMAGE__" } } },
+    workflow: { "1": { class_type: "LoadImage", inputs: { image: "__IFUND_END_IMAGE__" } }, "2": { class_type: "LoadImage", inputs: { image: "__IFUND_START_IMAGE__" } } },
   });
   assert.equal(wf["1"].inputs.image, "end.jpg");
 });
@@ -421,7 +421,7 @@ test("Pages entrypoint forwards self-hosted and frame routes, not foreign ones",
   assert.equal(foreign.status, 404);
 });
 
-test("editor is one fixed screen: in-place tabs, persistent panels, sticky bar, phone CSS", () => {
+test("editor has a persistent fixed outer workspace, tool pane and pinned actions; phone fit requires runtime verification", () => {
   const component = readFileSync(
     new URL("../apps/web/src/pages/AIVideoStudio.jsx", import.meta.url), "utf8");
   const css = readFileSync(
@@ -443,6 +443,11 @@ test("editor is one fixed screen: in-place tabs, persistent panels, sticky bar, 
   assert.match(component, /Use as start frame and regenerate/);
   assert.match(component, /Move up/);
   assert.doesNotMatch(component, /\bdeck\b/i);
+  const outer = readFileSync(new URL("../apps/web/src/pages/MediaStudio.jsx", import.meta.url), "utf8");
+  assert.match(outer, /className="ifund-project-actions"/);
+  assert.match(outer, /onClick=\{storeProject\}>Save draft/);
+  assert.match(outer, /onClick=\{\(\)=>goMode\("publish"\)\}>Post \/ Publish/);
+  assert.match(outer, /ProjectToolFinder viewportRef=\{viewportRef\}/);
   // Fixed frame, internal panel scroll, sticky bar, phone-width rules.
   assert.match(css, /\.ifund-studio-screen \{\s*flex: 1 1 auto; min-height: 0;/);
   assert.match(css, /\[data-page-scroll\]\.ifund-studio-route \{[^}]*overflow: hidden/);

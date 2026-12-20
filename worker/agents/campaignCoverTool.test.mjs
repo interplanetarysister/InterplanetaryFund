@@ -7,9 +7,13 @@ const env={IFUND_AGENT_CAMPAIGN_COVER_ENABLED:"enabled"};
 function fixture({mismatch=false,quota=false,wrongOwner=false}={}){
  const bytes=new Uint8Array(96);bytes.set([255,216,255]);
  const calls=[];
+ let written=null;
  const api={user:{id:OWNER,email_confirmed_at:"2026-12-01"},jwt:"fake-token",rest:async(method,path,body)=>{
-   calls.push("patch");assert.equal(method,"PATCH");assert.ok(path.includes("owner_id=eq."+OWNER));assert.ok(path.includes("status=eq.draft"));assert.ok(path.includes("cover_image_url=eq."));
-   return [{id:ID,owner_id:wrongOwner?ID:OWNER,status:"draft",cover_image_url:body.cover_image_url}];
+   assert.ok(path.includes("owner_id=eq."+OWNER));assert.ok(path.includes("status=eq.draft"));
+   if(method==="GET"){calls.push("read");return written?[written]:[];}
+   calls.push("patch");assert.equal(method,"PATCH");assert.ok(path.includes("cover_image_url=eq."));
+   written={id:ID,owner_id:wrongOwner?ID:OWNER,status:"draft",cover_image_url:body.cover_image_url};
+   return [written];
  }};
  const fetcher=async(path,opts)=>{
    // redirect:"error" throws in the Pages runtime; it must not be set.
@@ -29,11 +33,11 @@ function fixture({mismatch=false,quota=false,wrongOwner=false}={}){
 test("cover uses quota gateway, verifies upload and attaches only to owned empty draft",async()=>{
  const f=fixture();
  const result=await createCampaignCover({...f,env,campaignId:ID,category:"medical",brief:"Private person"});
- assert.deepEqual(f.calls,["generate","upload","patch"]);
+ assert.deepEqual(f.calls,["generate","upload","patch","read"]);
  assert.equal(result.status,"done");assert.equal(result.cover_image_url,url+"#ifund-ai-artwork");
 });
 test("cover opt-out, quota and invalid upload/owner fail closed",async()=>{
- for(const [opts,brief,expected,calls] of [[{},"no cover", "deferred",[]],[{quota:true},"cover","blocked",["generate"]],[{mismatch:true},"cover","blocked",["generate","upload"]],[{wrongOwner:true},"cover","blocked",["generate","upload","patch"]]]){
+ for(const [opts,brief,expected,calls] of [[{},"no cover", "deferred",[]],[{quota:true},"cover","blocked",["generate"]],[{mismatch:true},"cover","blocked",["generate","upload"]],[{wrongOwner:true},"cover","blocked",["generate","upload","patch","read"]]]){
   const f=fixture(opts);const result=await createCampaignCover({...f,env,campaignId:ID,category:"medical",brief});assert.equal(result.status,expected);assert.deepEqual(f.calls,calls);
  }
 });
@@ -47,14 +51,16 @@ test("cover retries one transient generate failure, then verifies and attaches",
  };
  const result=await createCampaignCover({api:f.api,fetcher:flaky,env,campaignId:ID,category:"other",brief:"cover"});
  assert.equal(result.status,"done");
- assert.deepEqual(f.calls,["generate","upload","patch"]);
+ assert.deepEqual(f.calls,["generate","upload","patch","read"]);
 });
 test("cover attach retries with is.null CAS for NULL-cover drafts",async()=>{
- const f=fixture();const filters=[];
+ const f=fixture();const filters=[];let written;
  const api={...f.api,rest:async(method,path,body)=>{
+   if(method==="GET") return written?[written]:[];
    filters.push(path.includes("is.null")?"is.null":"eq.");
    if(!path.includes("is.null")) return [];
-   return [{id:ID,owner_id:OWNER,status:"draft",cover_image_url:body.cover_image_url}];
+   written={id:ID,owner_id:OWNER,status:"draft",cover_image_url:body.cover_image_url};
+   return [written];
  }};
  const result=await createCampaignCover({api,fetcher:f.fetcher,env,campaignId:ID,category:"other",brief:"cover"});
  assert.equal(result.status,"done");
@@ -82,7 +88,7 @@ test("cover prefers service binding over public-origin self-fetch",async()=>{
  const result=await createCampaignCover({api:f.api,fetcher:f.fetcher,env:boundEnv,campaignId:ID,category:"other",brief:"cover"});
  assert.equal(result.status,"done");
  assert.equal(bindingCalls,1);
- assert.deepEqual(f.calls,["upload","patch"]);
+ assert.deepEqual(f.calls,["upload","patch","read"]);
 });
 test("cover generates in-process via AI binding when no service binding (agent-question Worker shape)",async()=>{
  const f=fixture();
@@ -117,7 +123,7 @@ test("cover generates in-process via AI binding when no service binding (agent-q
  assert.equal(result.stage,"attach");
  assert.ok(result.detail.includes("[stage:attach route:in-process upload:public-origin]"));
  assert.deepEqual(aiCalls,["@cf/black-forest-labs/flux-1-schnell","@cf/meta/llama-3.2-11b-vision-instruct"]);
- assert.deepEqual(f.calls,["upload","patch"]);
+ assert.deepEqual(f.calls,["upload","patch","read"]);
 });
 test("cover failure receipt names stage, route and HTTP status",async()=>{
  const f=fixture();
@@ -160,7 +166,7 @@ test("cover uploads in-process to R2 + owner RPC ledger when binding present (ro
  assert.equal(result.upload_route,"in-process-r2");
  assert.deepEqual(rpcCalls,["ifund_register_public_cover_object"]);
  assert.equal(objects.size,1);
- assert.deepEqual(f.calls,["generate","patch"]);
+ assert.deepEqual(f.calls,["generate","patch","read"]);
 });
 test("cover R2 register failure cleans up object and fails closed (round 5)",async()=>{
  const f=fixture();const objects=new Map();
@@ -181,4 +187,53 @@ test("cover R2 register failure cleans up object and fails closed (round 5)",asy
  assert.equal(result.upload_route,"in-process-r2");
  assert.equal(result.http_status,429);
  assert.equal(objects.size,0);
+});
+
+
+test("cover success requires independent persisted readback, accepts ambiguous PATCH only when saved", async()=>{
+ const f=fixture();const failing={...f.api,rest:async(method,path,body)=>{
+   if(method==="GET")return [];
+   return f.api.rest(method,path,body);
+ }};
+ const absent=await createCampaignCover({api:failing,fetcher:f.fetcher,env,campaignId:ID,category:"other",brief:"cover"});
+ assert.equal(absent.status,"blocked");
+ const g=fixture();const uncertain={...g.api,rest:async(method,path,body)=>{
+   const rows=await g.api.rest(method,path,body);
+   if(method==="PATCH")throw Error("lost response");
+   return rows;
+ }};
+ const found=await createCampaignCover({api:uncertain,fetcher:g.fetcher,env,campaignId:ID,category:"other",brief:"cover"});
+ assert.equal(found.status,"done");
+ assert.deepEqual(g.calls,["generate","upload","patch","read"]);
+});
+
+test("explicit image disable is respected before AI or service binding use",async()=>{
+ const f=fixture();const disabled={...env,IFUND_IMAGE_AI_ENABLED:"disabled",AI:{run:()=>{throw Error("must not run");}},IFUND_IMAGE_STUDIO:{fetch:()=>{throw Error("must not run");}}};
+ const result=await createCampaignCover({...f,env:disabled,campaignId:ID,brief:"cover"});
+ assert.equal(result.status,"deferred");assert.deepEqual(f.calls,[]);
+});
+
+test("cover generation attempts are bounded even if first response is lost",async()=>{
+ const f=fixture();let attempts=0;
+ const fetcher=async(path,opts)=>{
+   if(String(path).endsWith("/generate")){
+     attempts++;if(attempts===1)throw Error("lost response");
+     return Response.json({error:"still busy"},{status:503});
+   }
+   return f.fetcher(path,opts);
+ };
+ const result=await createCampaignCover({...f,fetcher,env,campaignId:ID,brief:"cover"});
+ assert.equal(attempts,2);assert.equal(result.status,"blocked");
+});
+
+test("cover R2 preserves bytes if both registration and independent status are ambiguous",async()=>{
+ const f=fixture();const objects=new Map();
+ const boundEnv={...env,IFUND_CAMPAIGN_MEDIA_ENABLED:"enabled",IFUND_CAMPAIGN_MEDIA:{
+   put:async(key,data)=>{objects.set(key,new Uint8Array(data));},
+   head:async key=>({size:objects.get(key).length}),
+   get:async key=>({size:objects.get(key).length,arrayBuffer:async()=>objects.get(key).buffer}),
+   delete:async key=>{objects.delete(key);}}};
+ const api={...f.api,rpc:async()=>{throw Error("network unreachable");}};
+ const outcome=await createCampaignCover({...f,api,env:boundEnv,campaignId:ID,brief:"cover"});
+ assert.equal(outcome.status,"blocked");assert.equal(objects.size,1);
 });

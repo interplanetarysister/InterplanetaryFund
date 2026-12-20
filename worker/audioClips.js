@@ -14,8 +14,8 @@
 //
 // Visibility: a clip is readable by its owner, by every account holder when
 // an administrator marked it shared, and by anyone (including guests) when
-// it is attached as a soundtrack to a video — the member chose to publish
-// that video with sound. Unattached, unshared clips are owner-only.
+// it is attached as a soundtrack to a publicly visible posted video.
+// Attaching a private draft video is not publication. Unattached, unshared clips are owner-only.
 // Every write is owner-checked server-side; the client never decides access.
 import { response } from './reads.js';
 import { authenticatedAdminUser } from './reads.js';
@@ -23,7 +23,7 @@ import { verifyOwnerAIConsent } from './aiConsent.js';
 import { reserveTrialContent, completeTrialContent } from './trialAiContent.js';
 import { readJsonBody, BodyError } from './bodyLimit.js';
 import { UUID, fail, supabase, member } from './media/privateDocuments.js';
-import { storeMemberMediaBytes } from './media/memberMedia.js';
+import { memberMediaSignature, storeMemberMediaBytes } from './media/memberMedia.js';
 
 export const NARRATION_MODEL = '@cf/myshell-ai/melotts';
 export const NARRATION_LANGS = Object.freeze(['en', 'es', 'fr', 'zh', 'jp', 'kr']);
@@ -125,11 +125,37 @@ async function clipById(env, fetcher, id) {
   return Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
 }
 
-async function soundtrackAttached(env, fetcher, clipId) {
-  const rows = await supabase(env, fetcher,
-    '/rest/v1/ifund_video_soundtracks?select=video_media_id&clip_id=eq.' + clipId + '&limit=1',
+// The existing public post media route only permits current visible social
+// post attachments. Match that rule, not mere existence of a soundtrack.
+async function publicVideo(env, fetcher, videoId, ownerId) {
+  if (!UUID.test(videoId || '') || !UUID.test(ownerId || '')) return false;
+  const media = await mediaRows(env, fetcher, [videoId]);
+  const video = Array.isArray(media) && media.length === 1 ? media[0] : null;
+  if (!video || video.id !== videoId || video.owner_id !== ownerId ||
+      video.content_kind !== 'video' || video.deletion_requested_at) return false;
+  const posts = await supabase(env, fetcher,
+    '/rest/v1/ifund_posts?select=id&media_id=eq.' + videoId + '&author_id=eq.' + ownerId + '&limit=10',
     { admin: true });
-  return Array.isArray(rows) && rows.length > 0;
+  if (!Array.isArray(posts)) fail(503, 'Published media visibility could not be verified.');
+  for (const post of posts) {
+    if (!UUID.test(post?.id || '')) continue;
+    const reports = await supabase(env, fetcher,
+      '/rest/v1/ifund_social_reports?select=id&post_id=eq.' + post.id + '&status=in.(open,removed)&limit=1',
+      { admin: true });
+    if (!Array.isArray(reports)) fail(503, 'Published media visibility could not be verified.');
+    if (reports.length === 0) return true;
+  }
+  return false;
+}
+
+async function visibleSoundtrack(env, fetcher, clipId) {
+  const rows = await supabase(env, fetcher,
+    '/rest/v1/ifund_video_soundtracks?select=video_media_id,owner_id&clip_id=eq.' + clipId + '&limit=100',
+    { admin: true });
+  if (!Array.isArray(rows)) fail(503, 'Clip attachments could not be verified.');
+  for (const row of rows)
+    if (await publicVideo(env, fetcher, row.video_media_id, row.owner_id)) return true;
+  return false;
 }
 
 // Optional member identity: a missing or invalid token means "guest" here,
@@ -214,9 +240,14 @@ async function narrate(request, env, fetcher) {
   if (!bytes || bytes.length < 1000)
     fail(503, 'Narration could not be generated. Retry.');
   if (bytes.length > 16777216) fail(503, 'The generated narration is too large to store.');
+  // Cloudflare model outputs can be MP3 or WAV depending on the runtime.
+  // Choose from the actual signature; never relabel unverified audio.
+  const type = memberMediaSignature(bytes, 'audio/mpeg') ? 'audio/mpeg' :
+    memberMediaSignature(bytes, 'audio/wav') ? 'audio/wav' : null;
+  if (!type) fail(503, 'Narration output was not a supported audio file.');
   const stored = await storeMemberMediaBytes(env, fetcher, env.IFUND_CAMPAIGN_MEDIA, actor,
-    { bytes, type: 'audio/wav', name: 'ifund-narration.wav' });
-  const duration = wavDurationSeconds(bytes);
+    { bytes, type, name: 'ifund-narration.' + (type === 'audio/mpeg' ? 'mp3' : 'wav') });
+  const duration = type === 'audio/wav' ? wavDurationSeconds(bytes) : null;
   const created = await supabase(env, fetcher, '/rest/v1/ifund_sound_clips',
     { method: 'POST', admin: true, prefer: 'return=representation',
       body: { owner_id: actor.id, media_id: stored.id, title: title || text.slice(0, 60),
@@ -229,7 +260,10 @@ async function narrate(request, env, fetcher) {
     // report the failure instead of deleting their audio.
     fail(503, 'The narration was generated and saved to your media library, but the clip could not be listed. Open your library and add it as a clip, or retry.');
   }
-  await completeTrialContent(env, actor.jwt, receipt, fetcher);
+  // Failed reservations expire in the canonical database after 30 minutes.
+  // Do not claim a completed AI allowance without its verified receipt.
+  if (await completeTrialContent(env, actor.jwt, receipt, fetcher) !== true)
+    fail(503, 'Narration was saved to your private library, but its creation receipt could not be finalized.');
   return json(201, { clip: clipShape(created[0],
     { file_name: stored.name, content_type: stored.type, file_size: stored.size }) });
 }
@@ -251,17 +285,57 @@ async function setShared(request, env, fetcher, clipId, shared) {
   return json(200, { clip: clipShape(updated[0], media[0]) });
 }
 
+async function renameClip(request, env, fetcher, clipId) {
+  const actor = await member(request, env, fetcher);
+  const body = await readJsonBody(request, 8192);
+  if (!body || Object.keys(body).length !== 1 || !validTitle(body.title))
+    fail(400, 'Name the clip (1 to 120 characters).');
+  const clip = await clipById(env, fetcher, clipId);
+  if (!clip || clip.owner_id !== actor.id) fail(404, 'That clip was not found.');
+  const title = body.title.trim();
+  const path = '/rest/v1/ifund_sound_clips?id=eq.' + clipId + '&owner_id=eq.' + actor.id;
+  const rows = await supabase(env, fetcher, path, {
+    method: 'PATCH', admin: true, prefer: 'return=representation', body: { title } });
+  if (!Array.isArray(rows) || rows.length !== 1 || rows[0].id !== clipId ||
+      rows[0].owner_id !== actor.id || rows[0].title !== title)
+    fail(503, 'Renaming the clip could not be verified.');
+  const saved = await clipById(env, fetcher, clipId);
+  if (!saved || saved.owner_id !== actor.id || saved.title !== title)
+    fail(503, 'Renaming the clip could not be verified.');
+  const media = await mediaRows(env, fetcher, [saved.media_id]);
+  return json(200, { clip: clipShape(saved, media[0]) });
+}
+
+async function deleteClip(request, env, fetcher, clipId) {
+  const actor = await member(request, env, fetcher);
+  const clip = await clipById(env, fetcher, clipId);
+  if (!clip || clip.owner_id !== actor.id) fail(404, 'That clip was not found.');
+  // Service-role RPC locks the clip against the FK key-share lock of a
+  // simultaneous attachment. A check followed by REST DELETE would race.
+  // The original library audio bytes and media-delete cascade stay intact.
+  const receipt = await supabase(env, fetcher, '/rest/v1/rpc/ifund_delete_unattached_sound_clip', {
+    method: 'POST', admin: true, body: { p_owner_id: actor.id, p_clip_id: clipId } });
+  if (receipt?.status === 'attached')
+    fail(409, 'Remove this clip from its video soundtracks before deleting it.');
+  if (receipt?.status === 'not_found') fail(404, 'That clip was not found.');
+  if (receipt?.status !== 'deleted' || receipt.clip_id !== clipId ||
+      receipt.owner_id !== actor.id || await clipById(env, fetcher, clipId))
+    fail(503, 'Deleting the clip could not be verified.');
+  return json(200, { deleted: true, clip_id: clipId });
+}
+
 async function clipBytes(request, env, fetcher, clipId) {
   const clip = await clipById(env, fetcher, clipId);
   if (!clip) return json(404, { error: 'That clip was not found.' });
   const actor = await optionalMember(request, env, fetcher);
   const isOwner = actor?.id === clip.owner_id;
-  const isPublic = clip.shared === true || await soundtrackAttached(env, fetcher, clipId);
-  if (!isOwner && !isPublic)
+  const permitted = isOwner || (Boolean(actor) && clip.shared === true) ||
+    await visibleSoundtrack(env, fetcher, clipId);
+  if (!permitted)
     return json(404, { error: 'That clip was not found.' });
   const media = await mediaRows(env, fetcher, [clip.media_id]);
   const row = Array.isArray(media) && media.length === 1 ? media[0] : null;
-  if (!row || row.content_kind !== 'audio' || row.deletion_requested_at)
+  if (!row || row.id !== clip.media_id || row.owner_id !== clip.owner_id || row.content_kind !== 'audio' || row.deletion_requested_at)
     return json(404, { error: 'That clip was not found.' });
   const object = await env.IFUND_CAMPAIGN_MEDIA.get(row.object_path);
   if (!object || object.size !== row.file_size || object.etag !== row.object_etag ||
@@ -281,7 +355,12 @@ async function getSoundtrack(request, env, fetcher, videoMediaId) {
     '/rest/v1/ifund_video_soundtracks?select=video_media_id,clip_id,owner_id,gain&video_media_id=eq.' + videoMediaId + '&limit=1',
     { admin: true });
   if (!Array.isArray(rows) || rows.length !== 1) return json(200, { clip_id: null });
-  const clip = await clipById(env, fetcher, rows[0].clip_id);
+  const track = rows[0];
+  if (track.video_media_id !== videoMediaId || !UUID.test(track.owner_id || '')) return json(200, { clip_id: null });
+  const actor = await optionalMember(request, env, fetcher);
+  if (actor?.id !== track.owner_id && !await publicVideo(env, fetcher, videoMediaId, track.owner_id))
+    return json(200, { clip_id: null });
+  const clip = await clipById(env, fetcher, track.clip_id);
   if (!clip) return json(200, { clip_id: null });
   return json(200, { clip_id: clip.id, gain: rows[0].gain,
     clip: { title: clip.title, layer: clip.layer, source: clip.source, shared: clip.shared === true } });
@@ -299,12 +378,16 @@ async function setSoundtrack(request, env, fetcher, videoMediaId) {
     fail(400, 'Sound level must be between 0 and 1.');
   const media = await mediaRows(env, fetcher, [videoMediaId]);
   const video = Array.isArray(media) && media.length === 1 ? media[0] : null;
-  if (!video || video.owner_id !== actor.id || video.content_kind !== 'video' || video.deletion_requested_at)
+  if (!video || video.id !== videoMediaId || video.owner_id !== actor.id || video.content_kind !== 'video' || video.deletion_requested_at)
     fail(404, 'That video is not in your media library.');
   if (clipId === null) {
     await supabase(env, fetcher,
       '/rest/v1/ifund_video_soundtracks?video_media_id=eq.' + videoMediaId + '&owner_id=eq.' + actor.id,
       { method: 'DELETE', admin: true });
+    const remaining = await supabase(env, fetcher,
+      '/rest/v1/ifund_video_soundtracks?select=video_media_id&video_media_id=eq.' + videoMediaId + '&owner_id=eq.' + actor.id + '&limit=1',
+      { admin: true });
+    if (!Array.isArray(remaining) || remaining.length !== 0) fail(503, 'Soundtrack removal could not be verified.');
     return json(200, { clip_id: null });
   }
   const clip = await clipById(env, fetcher, clipId);
@@ -312,24 +395,30 @@ async function setSoundtrack(request, env, fetcher, videoMediaId) {
   if (clip.owner_id !== actor.id && clip.shared !== true)
     fail(404, 'That clip was not found.');
   const clipMedia = await mediaRows(env, fetcher, [clip.media_id]);
-  if (!clipMedia.length || clipMedia[0].content_kind !== 'audio' || clipMedia[0].deletion_requested_at)
+  if (!Array.isArray(clipMedia) || clipMedia.length !== 1 || clipMedia[0].id !== clip.media_id ||
+      clipMedia[0].owner_id !== clip.owner_id || clipMedia[0].content_kind !== 'audio' || clipMedia[0].deletion_requested_at)
     fail(404, 'That clip was not found.');
   const existing = await supabase(env, fetcher,
-    '/rest/v1/ifund_video_soundtracks?select=video_media_id&video_media_id=eq.' + videoMediaId + '&limit=1',
+    '/rest/v1/ifund_video_soundtracks?select=video_media_id,owner_id&video_media_id=eq.' + videoMediaId + '&owner_id=eq.' + actor.id + '&limit=1',
     { admin: true });
   const row = { video_media_id: videoMediaId, clip_id: clipId, owner_id: actor.id,
     gain: gain === null ? 0.8 : gain };
-  if (Array.isArray(existing) && existing.length === 1) {
-    const updated = await supabase(env, fetcher,
-      '/rest/v1/ifund_video_soundtracks?video_media_id=eq.' + videoMediaId + '&select=video_media_id,clip_id,owner_id,gain',
-      { method: 'PATCH', admin: true, prefer: 'return=representation', body: row });
-    if (!Array.isArray(updated) || updated.length !== 1) fail(503, 'The soundtrack could not be saved. Retry.');
-    return json(200, { clip_id: updated[0].clip_id, gain: updated[0].gain });
-  }
-  const created = await supabase(env, fetcher, '/rest/v1/ifund_video_soundtracks',
-    { method: 'POST', admin: true, prefer: 'return=representation', body: row });
-  if (!Array.isArray(created) || created.length !== 1) fail(503, 'The soundtrack could not be saved. Retry.');
-  return json(200, { clip_id: created[0].clip_id, gain: created[0].gain });
+  if (!Array.isArray(existing) || existing.length > 1) fail(503, 'The soundtrack could not be verified.');
+  const saved = existing.length === 1
+    ? await supabase(env, fetcher,
+      '/rest/v1/ifund_video_soundtracks?video_media_id=eq.' + videoMediaId + '&owner_id=eq.' + actor.id + '&select=video_media_id,clip_id,owner_id,gain',
+      { method: 'PATCH', admin: true, prefer: 'return=representation', body: row })
+    : await supabase(env, fetcher, '/rest/v1/ifund_video_soundtracks',
+      { method: 'POST', admin: true, prefer: 'return=representation', body: row });
+  const match = rows => Array.isArray(rows) && rows.length === 1 &&
+    rows[0].video_media_id === videoMediaId && rows[0].owner_id === actor.id &&
+    rows[0].clip_id === clipId && Number(rows[0].gain) === row.gain;
+  if (!match(saved)) fail(503, 'The soundtrack could not be saved. Retry.');
+  const readback = await supabase(env, fetcher,
+    '/rest/v1/ifund_video_soundtracks?select=video_media_id,clip_id,owner_id,gain&video_media_id=eq.' + videoMediaId + '&owner_id=eq.' + actor.id + '&limit=1',
+    { admin: true });
+  if (!match(readback)) fail(503, 'The soundtrack save could not be verified.');
+  return json(200, { clip_id: clipId, gain: row.gain });
 }
 
 export async function routeAudioClips(request, env, fetcher = fetch) {
@@ -347,8 +436,11 @@ export async function routeAudioClips(request, env, fetcher = fetch) {
     if (parts.join('/') === 'api/ai/audio/narrate' && request.method === 'POST')
       return await narrate(request, env, fetcher);
     if (parts.length === 5 && parts[0] === 'api' && parts[1] === 'ai' && parts[2] === 'audio' &&
-      parts[3] === 'clips' && UUID.test(parts[4] || '') && request.method === 'GET')
-      return await clipBytes(request, env, fetcher, parts[4]);
+      parts[3] === 'clips' && UUID.test(parts[4] || '')) {
+      if (request.method === 'GET') return await clipBytes(request, env, fetcher, parts[4]);
+      if (request.method === 'PATCH') return await renameClip(request, env, fetcher, parts[4]);
+      if (request.method === 'DELETE') return await deleteClip(request, env, fetcher, parts[4]);
+    }
     if (parts.length === 6 && parts[0] === 'api' && parts[1] === 'ai' && parts[2] === 'audio' &&
       parts[3] === 'clips' && UUID.test(parts[4] || '') && request.method === 'POST') {
       if (parts[5] === 'share') return await setShared(request, env, fetcher, parts[4], true);
