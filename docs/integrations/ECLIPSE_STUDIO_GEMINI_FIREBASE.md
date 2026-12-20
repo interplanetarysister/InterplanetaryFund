@@ -154,3 +154,26 @@ tier and is not offered through this provider.
 3. **AI Logic client** — only after public config is bound **and**
    App Check is enforced with the server secret configured; keep the
    server routes as the fallback and quota guard.
+
+## Firebase project findings (2026-12-20, browser-verified)
+
+- Project **InterplanetaryFund**, ID `interplanetaryfund`, number
+  `149740266464`. It was **already on Blaze pay-as-you-go when found**;
+  nothing in this work changed billing, and no paid usage path is enabled
+  by default in code. **Cost risk:** Blaze can bill beyond free quotas.
+  Mikki decision owed: downgrade to Spark (if nothing needs Blaze) or
+  set budget alerts + spend caps and keep Blaze deliberately.
+- AI Logic is enabled with the **Gemini Developer API** provider and the
+  required APIs enabled; AI monitoring is off.
+- App Check is **Unregistered** for all three apps (Android
+  Interplanetaryfund.com, web agent-platform-app-builder, web
+  Interplanetaryfund `1:149740266464:web:3f8a9c02a9f3d1a58e3ec5`).
+  Client AI Logic calls are likely blocked until an App Check provider
+  (reCAPTCHA Enterprise for web) is registered and enforced; the server
+  `FIREBASE_APPCHECK_SECRET` / `Firebase_appcheck_secret` alone does not
+  register the client provider.
+- Firestore named database `ifund-agent-builder` (us-west1) exists and is
+  empty. Storage is not set up; media binaries stay on R2.
+- Web config `apiKey`/`authDomain`/`storageBucket` not yet retrieved;
+  `VITE_FIREBASE_*` stay unbound until retrieved and verified. The build
+  is fail-closed and config-optional until then.
