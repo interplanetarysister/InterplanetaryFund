@@ -45,6 +45,13 @@ export function geminiEnabled(env) {
   return env?.IFUND_GEMINI_ENABLED === "enabled";
 }
 
+// Owner saved the platform key in Cloudflare prod as Gemini_api_key
+// (mixed case, 2026-12-20); accept both names, canonical first.
+export function platformGeminiKey(env) {
+  const key = env?.GEMINI_API_KEY || env?.Gemini_api_key;
+  return typeof key === "string" && key.length >= 20 ? key : null;
+}
+
 export class GeminiProviderError extends Error {
   constructor(status, code, message, providerStatus = null) {
     super(message);
