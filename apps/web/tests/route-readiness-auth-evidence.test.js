@@ -41,9 +41,9 @@ function evaluate(modify = rows => rows) {
       "const STANDALONE_COMING_SOON = [];",
       "const LAYOUT_COMING_SOON = [];",
       '<Route path="/" element={<Home />} />',
-      '<Route path="/admin/audit" element={<Audit />} />',
-      '<Route path="/devices" element={<Devices />} />',
-      '<Route path="/ops" element={<Ops />} />',
+      '<Route path="/admin/audit" element={<MemberAccess><AdminAccess><Audit /></AdminAccess></MemberAccess>} />',
+      '<Route path="/devices" element={<MemberAccess><Devices /></MemberAccess>} />',
+      '<Route path="/ops" element={<MemberAccess><SuperAdminAccess><Ops /></SuperAdminAccess></MemberAccess>} />',
     ].join("\n"));
     writeFileSync(join(workspace, "src", "components", "Layout.jsx"),
       'const nav = [{ to: "/admin/audit" }, { to: "/devices" }, { to: "/ops" }];');
@@ -93,3 +93,13 @@ test("unverified and invented source states both block preview", () => {
     assert.match(result.stderr, /Missing source and test acceptance: \/devices/);
   }
 });
+
+for (const route of ["/devices", "/admin/audit", "/ops"]) {
+  test("a public manifest label cannot bypass " + route + " source guard", () => {
+    const result = evaluate(rows => rows.map(row => row.route === route ? {
+      ...row, role: "public", backend_evidence: "",
+    } : row));
+    assert.notEqual(result.status, 0);
+    assert.ok(result.stderr.includes("Route role weaker than source guard: " + route));
+  });
+}
