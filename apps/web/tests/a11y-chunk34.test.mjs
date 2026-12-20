@@ -120,6 +120,9 @@ test("tabindex inventory pinned: 41 attributes, zero positive, audited breakdown
     for (const match of text.matchAll(/tabindex/g)) lower.push(file);
   }
   assert.deepEqual(lower.sort(), [
+    // +2 Layout drawer focus-trap selector strings (PR #598)
+    "components/Layout.jsx",
+    "components/Layout.jsx",
     "components/SkipLink.jsx",
     "components/SkipLink.jsx",
     "components/agents/AgentSidePanel.jsx",

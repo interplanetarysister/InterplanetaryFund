@@ -51,7 +51,7 @@ export default function OurStory() {
   useDocumentTitle("Our Story");
 
   return (
-    <div className="ifund-public min-h-dvh bg-background pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
+    <div className="ifund-public min-h-dvh bg-background pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-28">
       <CosmicEventBackground event="nebula" />
       <MobileBottomNav user={isAuthenticated ? user : null} />
       {/* Signed-out, the story page carries its own CTAs; a floating

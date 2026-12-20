@@ -39,7 +39,7 @@ export default function Home() {
   function begin(prompt) {
     navigate("/create?manual=1", { state: { prompt, source: "home-what-if" } });
   }
-  return <div className="ifund-public ifund-eclipse-deck relative min-h-dvh bg-[#080c18] text-white pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-0">
+  return <div className="ifund-public ifund-eclipse-deck relative min-h-dvh bg-[#080c18] text-white pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-28">
     <QuickActions user={signedIn ? user : null} />
     <MobileBottomNav user={signedIn ? user : null} />
     {/* Audit repair 2026-12-15: one <main> landmark covers the hero,

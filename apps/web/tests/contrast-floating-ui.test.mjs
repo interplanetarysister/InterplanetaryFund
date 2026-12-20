@@ -145,9 +145,9 @@ test('Campaign Donate button is inline and clears the floating launcher rail on 
 });
 
 test('Mobile content reserves 9rem above the viewport bottom, clearing the 128px pill band', () => {
-  assert.match(layout, /pb-\[calc\(9rem\+env\(safe-area-inset-bottom\)\)\] md:pb-0/,
+  assert.match(layout, /pb-\[calc\(9rem\+env\(safe-area-inset-bottom\)\)\] md:pb-28/,
     'Layout main padding clears the pill band');
-  assert.match(home, /pb-\[calc\(9rem\+env\(safe-area-inset-bottom\)\)\] md:pb-0/,
+  assert.match(home, /pb-\[calc\(9rem\+env\(safe-area-inset-bottom\)\)\] md:pb-28/,
     'Home padding clears the pill band');
   assert.match(indexCss, /\.ifund-experience \{\s*padding-bottom: calc\(9rem \+ env\(safe-area-inset-bottom\)\);/,
     'index.css mobile .ifund-experience padding matches');

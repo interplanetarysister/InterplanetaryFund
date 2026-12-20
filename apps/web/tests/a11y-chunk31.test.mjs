@@ -50,7 +50,7 @@ const NON_INTERACTIVE = new Set([
 // The 9 audited non-interactive handler sites, with the reason each
 // is keyboard-safe. Keyed file:line:tag like chunk 30's exceptions.
 const AUDITED = new Map([
-  ["components/Layout.jsx:294:div", "aria-hidden drawer backdrop; Close button + Escape"],
+  ["components/Layout.jsx:303:div", "aria-hidden drawer backdrop; Close button + Escape"],
   ["components/ScrollableNav.jsx:52:nav", "tabIndex=0 + Home/End/Page keys; pointer is drag-scroll"],
   ["components/atlas/CampaignGlobe.jsx:106:svg", "drag-rotate; Rotate west/east buttons"],
   ["components/atlas/CampaignGlobe.jsx:125:g", "role=button tabIndex=0 Enter/Space"],

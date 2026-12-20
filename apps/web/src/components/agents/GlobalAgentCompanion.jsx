@@ -61,6 +61,6 @@ export default function GlobalAgentCompanion({ children }) {
         <Compass size={15} aria-hidden="true" />
       </button>}
     </div>
-    <AgentSidePanel agent={activeAgent} voiceSuggestion={voiceSuggestion} onSelect={setActiveAgent} onClose={() => setActiveAgent(null)} />}
+    <AgentSidePanel agent={activeAgent} voiceSuggestion={voiceSuggestion} onSelect={setActiveAgent} onClose={() => setActiveAgent(null)} />
   </div>;
 }

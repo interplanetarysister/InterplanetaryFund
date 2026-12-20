@@ -6,9 +6,9 @@
    separate treatments and never blended on one surface. */
 
 /* --- Hubble art + visible linked credit (CC BY 4.0) --- */
-.ifund-hubble-art { margin: 0; min-width: 0; }
+.ifund-hubble-art { margin: 0; min-width: 0; width: 100%; }
 .ifund-hubble-art-frame {
-  position: relative; display: block; overflow: hidden;
+  position: relative; display: block; overflow: hidden; width: 100%;
   border-radius: 1rem; background: var(--ch-midnight-orbit, #080c19);
 }
 .ifund-hubble-art-frame > img {
@@ -34,15 +34,15 @@
 /* Sidebar art strip: Mystic Mountain behind the orbit card area,
    text on a near-opaque well, never over raw imagery. */
 .ifund-sidebar-art { margin: .75rem .75rem 0; }
-.ifund-sidebar-art .ifund-hubble-art-frame { max-height: 7.5rem; }
+.ifund-sidebar-art .ifund-hubble-art-frame { height: 5rem; }
 .ifund-rail .ifund-sidebar-art { display: none; }
 
 /* Banner surfaces (dashboard horizon, discover nebula, community
    featured): art leads, heading text sits in a near-opaque well. */
 .ifund-art-banner { position: relative; }
-.ifund-art-banner .ifund-hubble-art-frame { max-height: 16rem; }
+.ifund-art-banner .ifund-hubble-art-frame { height: clamp(10rem, 32vw, 16rem); }
 .ifund-art-banner-well {
-  position: relative; margin: -3.5rem 1rem 0; border-radius: 1rem;
+  position: relative; margin: .75rem 1rem 0; border-radius: 1rem;
   padding: 1rem 1.125rem;
   background: hsl(var(--card) / .94); color: hsl(var(--card-foreground));
   border: 1px solid hsl(var(--border));
@@ -96,7 +96,7 @@
 }
 /* Text-bearing card art header: theme art strip above card text;
    campaign-uploaded covers are never given this treatment. */
-.ifund-card-art-strip .ifund-hubble-art-frame { max-height: 5.5rem; border-radius: .75rem .75rem 0 0; }
+.ifund-card-art-strip .ifund-hubble-art-frame { height: 5.5rem; border-radius: .75rem .75rem 0 0; }
 .ifund-card-art-strip .ifund-hubble-credit { padding: 0 .75rem; }
 
 /* --- Motion timings (Cosmic Humanism table) + reduced motion --- */
@@ -119,5 +119,49 @@
 .dark .ifund-art-banner a:focus-visible, .dark .ifund-sidebar-art a:focus-visible {
   outline-color: var(--cn-cyan, #72e8f3);
 }
-.ifund-agent-side-panel .ifund-hubble-art-frame { max-height: 6rem; }
-.ifund-sidebar-art .ifund-hubble-art-frame { max-height: 6rem; }
+.ifund-agent-side-panel .ifund-hubble-art-frame { height: 5rem; }
+
+
+/* --- Repair round 2026-12-20 (signed-in visual acceptance) --- */
+/* (a)(b) Capped frames: aspect-ratio + max-height shrank the frame
+   width to ~370px and the caption well's negative margin overlapped
+   the credit. Frames now fill their container width at a fixed
+   banner height (img object-fit:cover, focal center), the credit
+   sits in normal flow below the art, and the well follows it —
+   nothing overlaps the CC BY 4.0 credit. */
+.ifund-art-banner .ifund-hubble-art-frame,
+.ifund-sidebar-art .ifund-hubble-art-frame,
+.ifund-card-art-strip .ifund-hubble-art-frame,
+.ifund-agent-side-panel .ifund-hubble-art-frame {
+  width: 100%; max-height: none; aspect-ratio: auto !important;
+}
+.ifund-hubble-art-frame > img { object-position: center; }
+.ifund-hubble-credit { position: relative; z-index: 1; overflow-wrap: anywhere; }
+.ifund-art-banner-well { z-index: auto; }
+
+/* (c) Light home: the eclipse layer is hero-only, so below-hero
+   sections sit on the light .ifund-public surface and token text
+   (Missions in Orbit heading) keeps AA contrast in both themes. */
+.ifund-eclipse { inset: 0 0 auto; height: min(100dvh, 72rem); }
+
+/* (d) Sidebar art/orbit live inside the scrollable nav flow (Layout),
+   never as a fixed block cutting across destinations. */
+.ifund-sidebar-art { flex-shrink: 0; }
+.ifund-sidebar-nav { scroll-padding-bottom: 1rem; }
+
+/* (f) Floating controls never cover drawer content or page ends:
+   hidden while the drawer is open, scroll containers reserve room. */
+body:has(#mobile-menu) .ifund-global-pill-rail,
+body:has(#mobile-menu) .ifund-quick-actions { display: none; }
+[data-page-scroll] { scroll-padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
+html { scroll-padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
+
+/* Social/hub tab rows wrap instead of cutting the last tab. */
+.ifund-tabbar { flex-wrap: wrap; overflow-x: visible; scroll-snap-type: none; }
+
+/* Nexus panel scrolls as a whole; compose (voice controls) sticks
+   to the panel bottom so Speak/Voice/Hands-free stay reachable. */
+.ifund-agent-side-panel { overflow-y: auto; overscroll-behavior: contain; }
+.ifund-agent-panel-compose {
+  position: sticky; bottom: 0; z-index: 2; background: #090f1e;
+}
