@@ -52,8 +52,18 @@
 //   POST /api/ai/videos/self-hosted/jobs/:id/callback  signed custom callback
 // Concierge-only routes (shared-secret header, never member JWTs):
 //   GET  /api/ai/videos/concierge/pending            queued briefs
+//   POST /api/ai/videos/concierge/jobs/:id/claim     lease a job to render
+//   POST /api/ai/videos/concierge/jobs/:id/release   give a lease back
 //   POST /api/ai/videos/concierge/jobs/:id/complete  return finished bytes
 //   POST /api/ai/videos/concierge/jobs/:id/fail      report a failed job
+// Automated operator (owner direction 2026-12-20): a scheduled operator
+// works the queue every ~15 minutes (scripts/concierge-render.mjs, see
+// docs/operations/VIDEO_CONCIERGE_RUNBOOK.md) so a member never waits for
+// a result that is never coming. Claim takes a 45-minute lease
+// (claimed_at) and counts the attempt; complete/fail/release clear the
+// lease, an expired lease is claimable again, and a job that exhausts
+// CONCIERGE_MAX_ATTEMPTS claims is failed honestly instead of waiting
+// forever — its allowance is never completed.
 // Two generative modes, both true AI generation (never assembly of member
 // footage): 'text' is text-to-video (Wan 3.0); 'image' is image-to-video
 // (Wan 2.7 I2V) from a start frame. Unified image + video (owner
@@ -118,7 +128,11 @@ const JOBS = '/rest/v1/ifund_video_generations';
 // path, not only at submit time. Concierge reads additionally carry the
 // brief. The brief itself is generator-facing material and is never
 // exposed through the member job API.
-const JOB_SELECT = 'owner_id,request_id,provider,model,state,prompt,resolution,ratio,duration_seconds,mode,image_url,rights_confirmed,provider_job_id,provider_video_url,media_id,allowance_tracked,error,created_at,updated_at,campaign_id,goal_title,goal_category,start_frame,end_frame,scenes';
+// claimed_at/attempts (migration 20261220040000) ride the member select
+// too, so the Studio can say honestly whether the automated concierge is
+// preparing this video right now. operator_note is operator-only and is
+// never selected into any view.
+const JOB_SELECT = 'owner_id,request_id,provider,model,state,prompt,resolution,ratio,duration_seconds,mode,image_url,rights_confirmed,provider_job_id,provider_video_url,media_id,allowance_tracked,error,created_at,updated_at,campaign_id,goal_title,goal_category,start_frame,end_frame,scenes,claimed_at,attempts';
 const CONCIERGE_JOB_SELECT = JOB_SELECT + ',brief';
 const CAMPAIGNS = '/rest/v1/ifund_campaigns';
 const SERVERS = '/rest/v1/ifund_self_hosted_video_servers';
@@ -126,6 +140,16 @@ const SERVER_SELECT = 'owner_id,server_type,base_url,api_key_ciphertext,model,wo
 const CAMPAIGN_SELECT = 'id,owner_id,title,summary,story,category,goal_amount,cover_image_url,status';
 const MAX_BRIEF_CHARS = 4000; // matches the brief column check (migration 20261128010000)
 const CONCIERGE_PENDING_LIMIT = 20;
+// Automated-operator lease: one claim owns a job for 45 minutes (a render
+// plus upload fits well inside it; a crashed operator's job becomes
+// claimable again when it lapses). At most 4 claims render a job — the
+// claim that would exceed that fails the job honestly instead.
+export const CONCIERGE_CLAIM_LEASE_MS = 45 * 60 * 1000;
+export const CONCIERGE_MAX_ATTEMPTS = 4;
+export const CONCIERGE_EXHAUSTED_MESSAGE =
+  'We could not finish this video after several tries, so it was stopped ' +
+  'rather than left waiting. This attempt does not count as a completed ' +
+  'creation — please try generating again.';
 const MAX_VIDEO_BYTES = 41943040; // member-media video cap (memberMedia.js)
 const MIN_VIDEO_BYTES = 1024;
 const RUNNING_STALE_MS = 10 * 60 * 1000;
@@ -681,12 +705,18 @@ export function allowanceDenial(receipt) {
   }[receipt?.code] || [503, 'Your AI generation allowance could not be verified.'];
 }
 
-function publicJob(job) {
+function publicJob(job, queue = null) {
   if (!job) return null;
   return {
     request_id: job.request_id, state: job.state, provider: job.provider,
     model: job.model, mode: job.mode ?? 'text', resolution: job.resolution, ratio: job.ratio,
     duration_seconds: job.duration_seconds, media_id: job.media_id ?? null,
+    // Automated-concierge honesty: claimed_at set means the operator is
+    // preparing this video now; queue position/pending ride along when
+    // the caller read the queue (member job poll).
+    claimed_at: job.claimed_at ?? null,
+    attempts: Number.isInteger(job.attempts) ? job.attempts : 0,
+    ...(queue ? { queue_position: queue.position, queue_pending: queue.pending } : {}),
     provenance: job.provider === SELF_HOSTED_PROVIDER_ID ? 'Generated on your server' : null,
     campaign_id: job.campaign_id ?? null,
     goal_title: job.goal_title ?? null,
@@ -723,12 +753,31 @@ async function readJob(env, fetcher, actor, requestId) {  const rows = await sup
 // can show an honest queue position. The pickup list itself is capped
 // at the same limit, so the depth query reads one row past it.
 export async function conciergeQueueDepth(env, fetcher) {
+  return (await conciergeQueueStats(env, fetcher)).pending;
+}
+
+// One oldest-first queue read behind the depth cap, the status endpoint
+// (pending / claimed / oldest wait) and the member job poll (this job's
+// position). Claimed = a lease taken within CONCIERGE_CLAIM_LEASE_MS.
+export async function conciergeQueueStats(env, fetcher, now = Date.now()) {
   const rows = await supabase(env, fetcher,
-    JOBS + '?select=request_id&provider=eq.' + CONCIERGE_PROVIDER_ID +
-    '&state=eq.awaiting_concierge&limit=' + (CONCIERGE_PENDING_LIMIT + 1),
+    JOBS + '?select=request_id,created_at,claimed_at&provider=eq.' +
+    CONCIERGE_PROVIDER_ID +
+    '&state=eq.awaiting_concierge&order=created_at.asc&limit=' +
+    (CONCIERGE_PENDING_LIMIT + 1),
     { admin: true });
   if (!Array.isArray(rows)) fail(503, 'Video generation queue could not be verified.');
-  return rows.length;
+  const oldest = rows.length > 0 ? Date.parse(rows[0].created_at) : NaN;
+  return {
+    pending: rows.length,
+    claimed: rows.filter((row) => {
+      const claimed = Date.parse(row.claimed_at || '');
+      return Number.isFinite(claimed) && now - claimed < CONCIERGE_CLAIM_LEASE_MS;
+    }).length,
+    oldest_pending_age_seconds: Number.isFinite(oldest)
+      ? Math.max(0, Math.floor((now - oldest) / 1000)) : null,
+    rows,
+  };
 }
 
 export const CONCIERGE_QUEUE_FULL_MESSAGE =
@@ -993,6 +1042,8 @@ async function storeVerifiedVideo(env, fetcher, actor, job, bytes, type,
   }
   const completed = await patchJob(env, fetcher, actor, job.request_id, {
     state: 'completed', media_id: stored.id, error: finalizeNote,
+    // Terminal: the automated-concierge lease (if any) ends with the job.
+    claimed_at: null,
   }, patchFilter);
   return completed ?? { ...job, state: 'completed', media_id: stored.id, error: finalizeNote };
 }
@@ -1798,11 +1849,15 @@ function conciergeJobView(job) {
     request_id: job.request_id, state: job.state,
     campaign_id: job.campaign_id ?? null, media_id: job.media_id ?? null,
     error: job.error ?? null, created_at: job.created_at, updated_at: job.updated_at,
+    claimed_at: job.claimed_at ?? null,
+    attempts: Number.isInteger(job.attempts) ? job.attempts : 0,
   };
 }
 
-function conciergePendingView(job) {
+function conciergePendingView(job, now = Date.now()) {
   const base = '/api/ai/videos/concierge/jobs/' + job.request_id + '/frames';
+  const created = Date.parse(job.created_at || '');
+  const claimed = Date.parse(job.claimed_at || '');
   return {
     request_id: job.request_id, campaign_id: job.campaign_id ?? null,
     brief: job.brief ?? null, prompt: job.prompt, mode: job.mode ?? 'text',
@@ -1812,6 +1867,14 @@ function conciergePendingView(job) {
     scenes: scenesForPayload(job.scenes, (index) => base + '/scene-' + (index + 1)),
     ratio: job.ratio, duration_seconds: job.duration_seconds,
     created_at: job.created_at,
+    // Automated-operator lease state, so a runner can pick the oldest
+    // unclaimed job and never double-render one another runner holds.
+    claimed_at: job.claimed_at ?? null,
+    claim_expires_at: Number.isFinite(claimed)
+      ? new Date(claimed + CONCIERGE_CLAIM_LEASE_MS).toISOString() : null,
+    attempts: Number.isInteger(job.attempts) ? job.attempts : 0,
+    age_seconds: Number.isFinite(created)
+      ? Math.max(0, Math.floor((now - created) / 1000)) : null,
   };
 }
 
@@ -1874,7 +1937,108 @@ async function conciergePending(request, env, fetcher) {
     '&provider=eq.' + CONCIERGE_PROVIDER_ID + '&state=eq.awaiting_concierge' +
     '&order=created_at.asc&limit=' + CONCIERGE_PENDING_LIMIT, { admin: true });
   if (!Array.isArray(rows)) fail(503, 'Concierge queue could not be verified.');
-  return response(200, { jobs: rows.map(conciergePendingView) });
+  // Not rows.map(conciergePendingView): map would pass the index as `now`.
+  return response(200, { jobs: rows.map((job) => conciergePendingView(job)) });
+}
+
+// Claim/release bodies are optional JSON ({force, note}); a bare POST
+// with no JSON body means the defaults.
+async function readOptionalJsonBody(request) {
+  const mime = request.headers.get('content-type') || '';
+  if (!/^application\/json(?:\s*;|\s*$)/i.test(mime)) return {};
+  if (request.headers.get('content-length') === '0') return {};
+  const body = await readJsonBody(request, 2000);
+  return body && typeof body === 'object' && !Array.isArray(body) ? body : {};
+}
+
+function operatorNote(body) {
+  return typeof body?.note === 'string'
+    ? body.note.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 500) : '';
+}
+
+// Lease one queued job to the automated operator. Only awaiting_concierge
+// jobs claim; a live lease (claimed within 45 minutes) refuses with 409
+// unless force is set (an operator who knows the previous runner is
+// gone). Each successful claim counts one attempt; the claim that would
+// exceed CONCIERGE_MAX_ATTEMPTS fails the job honestly instead — the
+// member is told, the allowance is never completed, and the job never
+// waits forever. The conditional PATCH (state + lease + attempts) makes
+// concurrent claims single-winner.
+async function conciergeClaim(request, env, fetcher, requestId) {
+  const gate = conciergeGate(request, env);
+  if (gate) return gate;
+  const body = await readOptionalJsonBody(request);
+  const force = body.force === true;
+  const job = await readConciergeJob(env, fetcher, requestId);
+  if (!job || job.provider !== CONCIERGE_PROVIDER_ID)
+    return response(404, { error: 'Concierge job not found.' });
+  if (job.state !== 'awaiting_concierge')
+    return response(409, {
+      error: 'This concierge job is ' + job.state + ' and cannot be claimed.',
+      job: conciergeJobView(job),
+    });
+  const now = Date.now();
+  const claimed = Date.parse(job.claimed_at || '');
+  if (!force && Number.isFinite(claimed) && now - claimed < CONCIERGE_CLAIM_LEASE_MS)
+    return response(409, {
+      error: 'This concierge job is already claimed by the automated operator.',
+      claimed_at: job.claimed_at,
+      claim_expires_at: new Date(claimed + CONCIERGE_CLAIM_LEASE_MS).toISOString(),
+      job: conciergePendingView(job, now),
+    });
+  const attempts = Number.isInteger(job.attempts) ? job.attempts : 0;
+  if (attempts + 1 > CONCIERGE_MAX_ATTEMPTS) {
+    const failed = await patchConciergeJob(env, fetcher, job, {
+      state: 'failed', claimed_at: null, error: CONCIERGE_EXHAUSTED_MESSAGE,
+      operator_note: operatorNote(body) ||
+        'Attempts exhausted (' + attempts + ' claims) without a finished video.',
+    }, '&state=eq.awaiting_concierge');
+    const current = failed ?? await readConciergeJob(env, fetcher, requestId) ?? job;
+    return response(200, { job: conciergeJobView(current), exhausted: true });
+  }
+  const cutoff = new Date(now - CONCIERGE_CLAIM_LEASE_MS).toISOString();
+  const leaseFilter = force ? ''
+    : '&or=(claimed_at.is.null,claimed_at.lt.' + encodeURIComponent(cutoff) + ')';
+  const note = operatorNote(body);
+  const claimedJob = await patchConciergeJob(env, fetcher, job, {
+    claimed_at: new Date(now).toISOString(), attempts: attempts + 1,
+    ...(note ? { operator_note: note } : {}),
+  }, '&state=eq.awaiting_concierge&attempts=eq.' + attempts + leaseFilter);
+  if (!claimedJob) {
+    // Another runner won the conditional update — report its lease.
+    const current = await readConciergeJob(env, fetcher, requestId);
+    return response(409, {
+      error: 'This concierge job is already claimed by the automated operator.',
+      claimed_at: current?.claimed_at ?? null,
+      job: current ? conciergePendingView(current) : conciergePendingView(job),
+    });
+  }
+  return response(200, { job: conciergePendingView(claimedJob) });
+}
+
+// Give a lease back without failing the job: the render attempt did not
+// finish, so the next operator run retries promptly instead of waiting
+// out the lease. The attempt already counted at claim time.
+async function conciergeRelease(request, env, fetcher, requestId) {
+  const gate = conciergeGate(request, env);
+  if (gate) return gate;
+  const body = await readOptionalJsonBody(request);
+  const job = await readConciergeJob(env, fetcher, requestId);
+  if (!job || job.provider !== CONCIERGE_PROVIDER_ID)
+    return response(404, { error: 'Concierge job not found.' });
+  if (job.state !== 'awaiting_concierge')
+    return response(409, {
+      error: 'This concierge job is ' + job.state + ' and cannot be released.',
+      job: conciergeJobView(job),
+    });
+  const note = operatorNote(body);
+  const released = await patchConciergeJob(env, fetcher, job, {
+    claimed_at: null,
+    ...(note ? { operator_note: note } : {}),
+  }, '&state=eq.awaiting_concierge');
+  return response(200, {
+    job: conciergePendingView(released ?? { ...job, claimed_at: null }),
+  });
 }
 
 async function readConciergeVideoBody(request) {
@@ -1957,8 +2121,13 @@ async function conciergeFail(request, env, fetcher, requestId) {
     'The concierge could not finish this generation. This attempt does not count as a completed creation.';
   // Existing failure semantics: the allowance is never completed for a
   // failed generation; the reservation lapses under the usual rules.
+  // Terminal: the operator lease clears with the job; an operator note
+  // (never member-visible) may ride along for the runbook trail.
+  const note = operatorNote(body);
   const failed = await patchConciergeJob(env, fetcher, job,
-    { state: 'failed', error }, '&state=eq.awaiting_concierge');
+    { state: 'failed', error, claimed_at: null,
+      ...(note ? { operator_note: note } : {}) },
+    '&state=eq.awaiting_concierge');
   return response(200, {
     job: conciergeJobView(failed ?? { ...job, state: 'failed', error }),
   });
@@ -1989,9 +2158,14 @@ export async function routeVideoGeneration(request, env, fetcher = fetch) {
       // pickup, so the Studio can show an honest queue position instead
       // of a silent wait.
       if (body.videoGeneration === 'enabled' && providerId === CONCIERGE_PROVIDER_ID) {
+        const stats = await conciergeQueueStats(env, fetcher);
         body.concierge_queue = {
-          pending: await conciergeQueueDepth(env, fetcher),
+          pending: stats.pending,
           limit: CONCIERGE_PENDING_LIMIT,
+          // Automated-operator visibility: how many queued videos are
+          // being prepared right now, and how long the oldest has waited.
+          claimed: stats.claimed,
+          oldest_pending_age_seconds: stats.oldest_pending_age_seconds,
         };
       }
       if (body.videoGeneration === 'enabled' && providerId === MODEL_STUDIO_PROVIDER_ID &&
@@ -2053,10 +2227,14 @@ export async function routeVideoGeneration(request, env, fetcher = fetch) {
       return await serveJobFrame(request, env, fetcher,
         conciergeFrameMatch[1].toLowerCase(), conciergeFrameMatch[2].toLowerCase(), 'concierge');
     }
-    const conciergeMatch = /^\/api\/ai\/videos\/concierge\/jobs\/([0-9a-f-]{36})\/(complete|fail)$/i.exec(path);
+    const conciergeMatch = /^\/api\/ai\/videos\/concierge\/jobs\/([0-9a-f-]{36})\/(claim|release|complete|fail)$/i.exec(path);
     if (conciergeMatch && UUID.test(conciergeMatch[1])) {
       if (request.method !== 'POST') return response(405, { error: 'Method not allowed.' });
       const requestId = conciergeMatch[1].toLowerCase();
+      if (conciergeMatch[2] === 'claim')
+        return await conciergeClaim(request, env, fetcher, requestId);
+      if (conciergeMatch[2] === 'release')
+        return await conciergeRelease(request, env, fetcher, requestId);
       return conciergeMatch[2] === 'complete'
         ? await conciergeComplete(request, env, fetcher, requestId)
         : await conciergeFail(request, env, fetcher, requestId);
@@ -2080,7 +2258,18 @@ export async function routeVideoGeneration(request, env, fetcher = fetch) {
       const actor = await member(request, env, fetcher);
       const job = await readJob(env, fetcher, actor, requestId);
       if (!job) return response(404, { error: 'Video generation job not found.' });
-      return response(200, { job: publicJob(job) });
+      // A queued concierge job reports its place in line, so the wait is
+      // honest and visible instead of silent. A queue-read failure omits
+      // the position rather than failing the member's poll.
+      let queue = null;
+      if (job.state === 'awaiting_concierge') {
+        try {
+          const stats = await conciergeQueueStats(env, fetcher);
+          const index = stats.rows.findIndex((row) => row.request_id === requestId);
+          if (index >= 0) queue = { position: index + 1, pending: stats.pending };
+        } catch { queue = null; }
+      }
+      return response(200, { job: publicJob(job, queue) });
     }
     return response(404, { error: 'Not found.' });
   } catch (error) {

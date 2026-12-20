@@ -66,9 +66,10 @@ const SERVER_TYPES = [
  * Generation is a durable job: submit reserves one shared AI creation,
  * Advance runs the provider and stores the finished video in the
  * member's private media library through the same pipeline as an upload.
- * Concierge jobs are queued instead — the site AI prepares the video
- * from the chosen campaign and it lands in the library when ready; the
- * queued state says so plainly and never fakes an instant result.
+ * Concierge jobs are queued instead — the automated concierge checks
+ * the queue about every 15 minutes, prepares the video from the chosen
+ * campaign or plan, and it lands in the library when ready; the queued
+ * state says so plainly and never fakes an instant result.
  * A generated video is never discarded because saving failed — the job
  * keeps the finished generation and Advance retries only the save. When
  * the deployment has not enabled the provider flag, this section says so
@@ -364,9 +365,9 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
   async function runJob(token) {
     let current = await call("/api/ai/videos/generate", token, "POST");
     if (mounted.current) setJob(current);
-    // Concierge jobs are queued, not run by Advance: the executive
-    // concierge — an outside agent, not an on-site model — picks the job
-    // up and prepares the video off-platform. Poll the job itself for a
+    // Concierge jobs are queued, not run by Advance: the automated
+    // concierge checks the queue about every 15 minutes, claims the job
+    // and prepares the video. Poll the job itself for a
     // bounded while so a quick return lands in this session; after that
     // the member checks Saved media — the job is durable either way and
     // nothing about it is faked as instant.
@@ -457,9 +458,10 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
               setQueueDepth(data.concierge_queue.pending);
           })
           .catch(() => {});
-        setMessage("Your video is queued with the executive concierge — an outside agent " +
-          "prepares it by hand from your campaign or plan, so it takes a little while, not seconds. " +
-          "When ready, it will be saved to your private media library, like an upload — open it from the library link here.");
+        setMessage("Your video is queued with the automated concierge, which checks the queue " +
+          "about every 15 minutes and prepares it from your campaign or plan — so it takes a " +
+          "little while, not seconds. When ready, it will be saved to your private media " +
+          "library, like an upload — open it from the library link here.");
       }
       else if (finished.state === "awaiting_self_hosted" || finished.state === "provider_pending")
         setMessage(finished.error ||
@@ -722,7 +724,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
         <h2 className="text-lg font-semibold sm:text-xl">Video generation</h2>
         <p className="hidden text-sm text-muted-foreground sm:block">
           {provider === "executive-concierge"
-            ? <>Short campaign video, prepared for you. Queued — lands in your private library.</>
+            ? <>Short campaign video, prepared for you by the automated concierge. Queued — lands in your private library.</>
             : <>Short AI campaign video. Saved to your private library.</>}
         </p>
         <MediaLibraryLink />
@@ -785,12 +787,12 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
               onChange={() => setProviderChoice("platform")} />
             <span>
               {provider === "executive-concierge"
-                ? "Prepared for you (concierge)"
+                ? "Prepared for you (automated concierge)"
                 : "IFund video provider"}
               <span className="block text-xs font-normal text-muted-foreground">
                 {platformEnabled
                   ? provider === "executive-concierge"
-                    ? "An outside agent prepares it by hand from your campaign or plan. Queued — lands in your library."
+                    ? "The automated concierge checks the queue about every 15 minutes and prepares it from your campaign or plan. Queued — lands in your library."
                     : "Rendered by IFund's video provider. Saved to your private library."
                   : "Not available on this deployment right now."}
               </span>
@@ -987,13 +989,28 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio } = {}) {
         )}
         {job?.state === "awaiting_concierge" && (
           <p role="status" className="text-sm text-muted-foreground">
-            Queued with the executive concierge — an outside agent prepares your video by hand
-            from the brief{job.campaign_id ? " for your campaign" : ""}, so this takes a little while, not seconds.
-            {queueDepth === null
-              ? ""
-              : queueDepth <= 1
+            {job.claimed_at &&
+              Date.now() - new Date(job.claimed_at).getTime() < 45 * 60 * 1000
+              ? <>The automated concierge is preparing your video now
+                  {job.campaign_id ? " from your campaign" : " from your plan"}.</>
+              : <>Queued with the automated concierge, which checks the queue about every
+                  15 minutes and prepares your video
+                  {job.campaign_id ? " from your campaign" : " from your plan"} — so this
+                  takes a little while, not seconds.</>}
+            {typeof job.queue_position === "number"
+              ? job.queue_position <= 1
                 ? " Yours is next in the queue."
-                : ` There ${queueDepth - 1 === 1 ? "is 1 video" : `are ${queueDepth - 1} videos`} ahead of yours in the queue.`}{" "}
+                : ` Yours is number ${job.queue_position} in the queue` +
+                  (typeof job.queue_pending === "number" && job.queue_pending > job.queue_position
+                    ? ` of ${job.queue_pending} waiting.` : ".")
+              : queueDepth === null
+                ? ""
+                : queueDepth <= 1
+                  ? " Yours is next in the queue."
+                  : ` There ${queueDepth - 1 === 1 ? "is 1 video" : `are ${queueDepth - 1} videos`} ahead of yours in the queue.`}{" "}
+            {job.created_at && (
+              <>Waiting since {new Date(job.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. </>
+            )}
             When ready, the finished video will be saved
             to your private media library, like an upload.
             <span className="mt-3 block"><MediaLibraryLink label="Open your media library" hint="Your finished video will appear here" /></span>
