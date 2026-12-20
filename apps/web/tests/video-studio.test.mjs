@@ -30,13 +30,17 @@ test("video studio component drives the real job lifecycle and never fakes a res
   assert.match(component, /TrialCreationBalance/);
   // No provider URL is ever rendered as the member's video.
   assert.doesNotMatch(component, /provider_video_url/);
-  // Image-to-video: a member-supplied public image link plus an explicit
-  // rights confirmation; private library images are never offered as a
-  // starting image because the library has no public links.
-  assert.match(component, /image_url: imageUrl\.trim\(\)/);
-  assert.match(component, /rights_confirmed: rightsConfirmed/);
-  assert.match(component, /I confirm this image is mine or I have the right to animate it/);
-  assert.match(component, /private media library cannot be/);
+  // Unified image + video: start/end frames from the member's library
+  // (IFund-generated or uploaded, provenance labelled) or a public image
+  // link with an explicit rights confirmation; storyboard scenes ride
+  // the same request. Library stills stay private — signed/authenticated
+  // frame download, never a public URL.
+  assert.match(component, /start_frame: framePayload\(startFrame, rightsConfirmed\)/);
+  assert.match(component, /end_frame: framePayload\(endFrame, rightsConfirmed\)/);
+  assert.match(component, /scenes: scenes\.map/);
+  assert.match(component, /I confirm these linked images are mine or I have the right to animate them/);
+  assert.match(component, /Library stills stay private/);
+  assert.match(component, /labelled uploaded, never IFund-generated/);
   // The context doc shapes short clips for vertical feeds: 9:16 is the
   // default format, one idea per video, one clear ask.
   assert.match(component, /const \[ratio, setRatio\] = useState\("9:16"\)/);

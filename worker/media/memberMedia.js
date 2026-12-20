@@ -59,7 +59,8 @@ async function record(env,fetcher,actor,id){
  * retained-object rule when a receipt is uncertain. `knownRows` lets the
  * upload route reuse the inventory it already fetched for its own checks.
  */
-export async function storeMemberMediaBytes(env,fetcher,bucket,actor,{bytes,type,name,knownRows=null,adminUnlimited=null}){
+export const MEDIA_PROVENANCE=Object.freeze(["uploaded","ifund-image","extracted-frame","ifund-video","self-hosted-video","concierge-video"]);
+export async function storeMemberMediaBytes(env,fetcher,bucket,actor,{bytes,type,name,knownRows=null,adminUnlimited=null,provenance="uploaded"}){
  const rule=MIME[type];
  if(!rule)fail(415,"Choose a supported image, video or audio file.");
  const rows=knownRows??await memberRows(env,fetcher,actor,"id,owner_id,file_size");
@@ -86,6 +87,7 @@ export async function storeMemberMediaBytes(env,fetcher,bucket,actor,{bytes,type
   const stored=await supabase(env,fetcher,"/rest/v1/ifund_member_media?select=id,owner_id,object_sha256",{
    method:"POST",admin:true,prefer:"return=representation",
    body:{id,owner_id:actor.id,content_kind:rule[0],content_type:type,file_name:name,
+    provenance:MEDIA_PROVENANCE.includes(provenance)?provenance:"uploaded",
     file_size:bytes.length,object_store:"r2",object_path:key,object_etag:head.etag,
     object_sha256:sha,object_verified_at:new Date().toISOString()}
   });
@@ -133,7 +135,12 @@ async function upload(request,env,fetcher,bucket,actor){
  }
  const bytes=await boundedBytes(request,rule[2]);
  if(!memberMediaSignature(bytes,type))fail(415,"Media bytes do not match the declared file type.");
- const stored=await storeMemberMediaBytes(env,fetcher,bucket,actor,{bytes,type,name,knownRows:rows,adminUnlimited:admin});
+ // Provenance asserted by the saving studio flow (IFund image generator
+ // auto-save, frame extract). Everything else is an upload — external
+ // stills are labelled uploaded, never claimed IFund-generated.
+ const claimed=request.headers.get("x-ifund-media-source")||"";
+ const provenance=rule[0]==="image"&&["ifund-image","extracted-frame"].includes(claimed)?claimed:"uploaded";
+ const stored=await storeMemberMediaBytes(env,fetcher,bucket,actor,{bytes,type,name,knownRows:rows,adminUnlimited:admin,provenance});
  return json(201,stored);
 }
 async function download(env,fetcher,bucket,actor,id){
@@ -217,7 +224,7 @@ export async function routeMemberMedia(request,env,fetcher=fetch){
   const actor=await member(request,env,fetcher),bucket=env.IFUND_CAMPAIGN_MEDIA;
   if(parts.length===3&&request.method==="POST")return await upload(request,env,fetcher,bucket,actor);
   if(parts.length===3&&request.method==="GET"){
-   const rows=await memberRows(env,fetcher,actor,"id,owner_id,content_kind,content_type,file_name,file_size,created_at,deletion_requested_at,object_sha256");
+   const rows=await memberRows(env,fetcher,actor,"id,owner_id,content_kind,content_type,file_name,file_size,created_at,deletion_requested_at,object_sha256,provenance");
    return json(200,{items:rows});
   }
   if(parts.length===4&&parts[3]==="all"&&request.method==="DELETE"){

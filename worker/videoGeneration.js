@@ -56,10 +56,15 @@
 //   POST /api/ai/videos/concierge/jobs/:id/fail      report a failed job
 // Two generative modes, both true AI generation (never assembly of member
 // footage): 'text' is text-to-video (Wan 3.0); 'image' is image-to-video
-// (Wan 2.7 I2V) from a member-supplied PUBLIC image URL with a recorded
-// rights confirmation. The I2V model accepts only an image URL, and Phase
-// 1 private library media never gets a public URL, so library images are
-// deliberately not an I2V source.
+// (Wan 2.7 I2V) from a start frame. Unified image + video (owner
+// direction 2026-12-20, worker/videoFrames.js): start/end frames and
+// storyboard scene stills come from the member's own library (IFund
+// image generator/editor stills and uploaded stills alike, owner-verified,
+// provenance recorded per frame) or a public image URL with a recorded
+// rights confirmation. A library still never gets a public URL: the
+// concierge/connector/custom renderer downloads its bytes from an
+// authenticated frame endpoint, ComfyUI receives an upload, and a
+// platform/BYOK provider fetches a per-job signed frame URL.
 // A finished provider generation is never discarded: its result URL is
 // recorded on the job (state provider_completed) BEFORE storage is
 // attempted, and a storage failure leaves the job in that recoverable
@@ -85,6 +90,12 @@ import {
   mapCustomJobState, mapComfyHistory, comfyViewUrl, selfHostedEncryptionReady,
   deriveCallbackSecret, verifyCallback, generateConnectorToken, hashConnectorToken,
 } from './selfHostedVideo.js';
+import {
+  validateFrameRef, validateScenes, libraryFrameIds, resolveFrames,
+  frameBriefLines, frameForPayload, scenesForPayload, publicFrame,
+  publicScenes, frameForSlot, frameLabel, frameSigningReady,
+  signFrameAccess, verifyFrameAccess,
+} from './videoFrames.js';
 
 export { SELF_HOSTED_PROVIDER_ID };
 
@@ -107,7 +118,7 @@ const JOBS = '/rest/v1/ifund_video_generations';
 // path, not only at submit time. Concierge reads additionally carry the
 // brief. The brief itself is generator-facing material and is never
 // exposed through the member job API.
-const JOB_SELECT = 'owner_id,request_id,provider,model,state,prompt,resolution,ratio,duration_seconds,mode,image_url,rights_confirmed,provider_job_id,provider_video_url,media_id,allowance_tracked,error,created_at,updated_at,campaign_id,goal_title,goal_category';
+const JOB_SELECT = 'owner_id,request_id,provider,model,state,prompt,resolution,ratio,duration_seconds,mode,image_url,rights_confirmed,provider_job_id,provider_video_url,media_id,allowance_tracked,error,created_at,updated_at,campaign_id,goal_title,goal_category,start_frame,end_frame,scenes';
 const CONCIERGE_JOB_SELECT = JOB_SELECT + ',brief';
 const CAMPAIGNS = '/rest/v1/ifund_campaigns';
 const SERVERS = '/rest/v1/ifund_self_hosted_video_servers';
@@ -437,7 +448,7 @@ function validateImageUrl(value) {
 
 export function validateVideoRequest(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input) ||
-      Object.keys(input).some(key => !['prompt', 'resolution', 'ratio', 'duration', 'request_id', 'image_url', 'rights_confirmed', 'campaign_id', 'goal_title', 'goal_category', 'provider'].includes(key)))
+      Object.keys(input).some(key => !['prompt', 'resolution', 'ratio', 'duration', 'request_id', 'image_url', 'rights_confirmed', 'campaign_id', 'goal_title', 'goal_category', 'provider', 'start_frame', 'end_frame', 'scenes'].includes(key)))
     throw new BodyError(422, 'Describe the video you want to generate.');
   // Provider choice is per request: absent means the platform provider;
   // 'self-hosted' means the member's own saved server. Anything else is
@@ -450,9 +461,22 @@ export function validateVideoRequest(input) {
     throw new BodyError(422, 'Describe the video in 20 to 900 characters.');
   const imageUrl = input.image_url === undefined || input.image_url === null || input.image_url === ''
     ? null : validateImageUrl(input.image_url);
-  const mode = imageUrl ? 'image' : 'text';
-  if (mode === 'image' && input.rights_confirmed !== true)
-    throw new BodyError(422, 'Confirm you have the right to animate that image before generating.');
+  // Unified image + video: start/end frames + storyboard scenes. The
+  // legacy image_url is the start frame as an external link; giving both
+  // is refused rather than guessing which still the member meant.
+  const frameHelpers = { validateUrl: validateImageUrl, uuid: UUID };
+  let startFrame = validateFrameRef(input.start_frame, 'start frame', frameHelpers);
+  const endFrame = validateFrameRef(input.end_frame, 'end frame', frameHelpers);
+  const scenes = validateScenes(input.scenes, frameHelpers);
+  if (imageUrl && startFrame)
+    throw new BodyError(422, 'Choose one start frame: a library still or an image link, not both.');
+  if (imageUrl) {
+    if (input.rights_confirmed !== true)
+      throw new BodyError(422, 'Confirm you have the right to animate that image before generating.');
+    startFrame = { source: 'url', url: imageUrl };
+  }
+  const anyFrame = Boolean(startFrame || endFrame || scenes.some((scene) => scene.frame));
+  const mode = anyFrame ? 'image' : 'text';
   const resolution = input.resolution === undefined
     ? (mode === 'image' ? '720P' : '480P') : input.resolution;
   if (!(mode === 'image' ? VIDEO_I2V_RESOLUTIONS : VIDEO_RESOLUTIONS).includes(resolution))
@@ -506,10 +530,14 @@ export function validateVideoRequest(input) {
   // any allowance is reserved.
   if (!campaignId && !goalSubject)
     throw new BodyError(422, 'Choose what this video is for first: pick one of your campaigns, or name the goal or plan it promotes. Videos are prepared from that subject\u2019s story and context \u2014 a description alone is not enough.');
+  const urlFrames = [startFrame, endFrame, ...scenes.map((scene) => scene.frame)]
+    .some((frame) => frame?.source === 'url');
   return {
     prompt, resolution, ratio, duration, requestId: input.request_id.toLowerCase(),
-    mode, imageUrl, rightsConfirmed: input.rights_confirmed === true, campaignId,
+    mode, imageUrl: startFrame?.source === 'url' ? startFrame.url : null,
+    rightsConfirmed: urlFrames, campaignId,
     goalTitle, goalCategory, goalSubject,
+    startFrame, endFrame, scenes,
     provider: input.provider === SELF_HOSTED_PROVIDER_ID ? SELF_HOSTED_PROVIDER_ID : null,
   };
 }
@@ -545,7 +573,8 @@ async function readOwnCampaign(env, fetcher, actor, campaignId) {
  * a finished video assembled from clips, not to a single generation.
  */
 export function buildVideoPrompt({ campaign = null, goal = null, prompt, mode = 'text',
-  imageUrl = null, resolution, ratio, duration }) {
+  imageUrl = null, resolution, ratio, duration,
+  startFrame = null, endFrame = null, scenes = [], frameDownloadBase = null }) {
   const lines = [
     goal && !campaign
       ? 'Original short promotional video for a personal goal or plan on Interplanetary Fund.'
@@ -578,8 +607,23 @@ export function buildVideoPrompt({ campaign = null, goal = null, prompt, mode = 
     if (campaign.cover_image_url)
       lines.push('Campaign cover image, as a subject and setting reference: ' + campaign.cover_image_url);
   }
-  if (mode === 'image' && imageUrl)
+  if (mode === 'image' && imageUrl && !startFrame)
     lines.push('Starting image supplied by the organizer, with rights confirmed: ' + imageUrl);
+  // Exact stills the member picked in the image studio / library, with
+  // provenance. With a download base (concierge/self-hosted brief) the
+  // lines carry media ids and byte-download paths; without one (a
+  // platform provider prompt) only the provenance is named — private
+  // library ids never leave IFund to a provider.
+  if (frameDownloadBase) {
+    lines.push(...frameBriefLines({ startFrame, endFrame, scenes }, frameDownloadBase));
+  } else {
+    if (startFrame)
+      lines.push('Animate from the supplied start frame (' +
+        String(frameLabel(startFrame)).toLowerCase() + ').');
+    if (endFrame)
+      lines.push('Finish on the supplied end frame (' +
+        String(frameLabel(endFrame)).toLowerCase() + ').');
+  }
   lines.push("Organizer's direction for this video: " + prompt);
   lines.push(
     'How to build this video: open on the person or the result in the first 1–2 seconds — ' +
@@ -604,15 +648,27 @@ export function buildVideoPrompt({ campaign = null, goal = null, prompt, mode = 
  * re-scanned; any residual violation fails closed instead of shipping.
  */
 export function buildConciergeBrief({ campaign = null, goal = null, prompt, mode = 'text',
-  imageUrl = null, resolution, ratio, duration }) {
-  const source = [campaign?.title, campaign?.summary, campaign?.story, goal?.title, prompt]
-    .filter(Boolean).join('\n');
+  imageUrl = null, resolution, ratio, duration,
+  startFrame = null, endFrame = null, scenes = [], frameDownloadBase = null }) {
+  const source = [campaign?.title, campaign?.summary, campaign?.story, goal?.title, prompt,
+    ...scenes.map((scene) => scene.prompt)].filter(Boolean).join('\n');
   const built = buildVideoPrompt({ campaign, goal, prompt, mode, imageUrl, resolution, ratio, duration });
   const cleaned = stripPublicFacingViolations(built, source);
   if (!cleaned || findPublicFacingViolations(cleaned, source).length > 0)
     fail(503, 'A video brief could not be prepared from this campaign wording. ' +
       'Remove direct appeals from the campaign text and the video description, then try again.');
-  return cleaned.slice(0, MAX_BRIEF_CHARS);
+  // The frame/storyboard section is structured material (provenance,
+  // media ids, scene order) appended after the discretion scan so it is
+  // never sentence-stripped or truncated away by the brief cap: room is
+  // reserved for it first. Scene prompts pass the same scan.
+  const frameSection = frameBriefLines(
+    { startFrame, endFrame, scenes: scenes.map((scene) => ({
+      ...scene,
+      prompt: stripPublicFacingViolations(scene.prompt, source) || scene.prompt,
+    })) }, frameDownloadBase).join('\n\n');
+  if (!frameSection) return cleaned.slice(0, MAX_BRIEF_CHARS);
+  const room = Math.max(0, MAX_BRIEF_CHARS - frameSection.length - 2);
+  return cleaned.slice(0, room) + '\n\n' + frameSection.slice(0, MAX_BRIEF_CHARS);
 }
 
 // Honest per-state allowance denials (D7): expected account states are not
@@ -634,6 +690,9 @@ function publicJob(job) {
     provenance: job.provider === SELF_HOSTED_PROVIDER_ID ? 'Generated on your server' : null,
     campaign_id: job.campaign_id ?? null,
     goal_title: job.goal_title ?? null,
+    start_frame: publicFrame(job.start_frame),
+    end_frame: publicFrame(job.end_frame),
+    scenes: publicScenes(job.scenes),
     error: job.error ?? null, created_at: job.created_at, updated_at: job.updated_at,
     ...(Number.isFinite(job.progress) ? { progress: job.progress } : {}),
   };
@@ -689,7 +748,7 @@ async function patchJob(env, fetcher, actor, requestId, fields, filter = '') {
 async function submitJob(request, env, fetcher) {
   if (!videoAIReady(env) && !selfHostedVideoReady(env))
     return response(503, { error: 'AI video generation is not currently available.' });
-  const input = validateVideoRequest(await readJsonBody(request, 6000));
+  const input = validateVideoRequest(await readJsonBody(request, 24000));
   // Readiness follows the member's provider choice: a self-hosted job
   // needs only the shared pipeline + encryption (their machine renders),
   // a platform job needs the platform provider configured.
@@ -703,6 +762,39 @@ async function submitJob(request, env, fetcher) {
     error: aiConsent.status === 403
       ? 'Turn on AI Assistance in My Account to use AI video generation.'
       : 'AI permission could not be verified.' });
+
+  const providerIdEarly = input.provider ?? videoProviderId(env);
+  // Unified image + video: library frame stills are verified against the
+  // member's own library (owner-filtered) and provenance is read from the
+  // stored record — before any allowance is reserved, so a frame that is
+  // not theirs costs nothing. Provider capability is checked the same
+  // way: a synchronous platform/BYOK provider animates one start frame
+  // (image-to-video); an end frame or a storyboard needs a renderer that
+  // can honor it (the member's own server or the concierge), and saying
+  // so beats silently dropping the member's stills.
+  const syncProvider = providerIdEarly !== CONCIERGE_PROVIDER_ID &&
+    providerIdEarly !== SELF_HOSTED_PROVIDER_ID;
+  if (syncProvider && input.endFrame)
+    return response(422, { error: 'An end frame needs your own server or the concierge — the IFund video provider animates from a start frame only. Remove the end frame, or choose "My own server".' });
+  if (syncProvider && input.scenes.length > 0)
+    return response(422, { error: 'A storyboard needs your own server or the concierge to animate and join the scenes — the IFund video provider makes one clip from a start frame. Remove the scenes, or choose "My own server".' });
+  if (syncProvider && input.startFrame?.source === 'library' && !frameSigningReady(env))
+    return response(422, { error: 'A library start frame cannot be handed to the IFund video provider on this deployment yet. Use a public image link, your own server, or the concierge.' });
+  let frames = { startFrame: null, endFrame: null, scenes: [] };
+  {
+    const ids = libraryFrameIds(input);
+    let rows = new Map();
+    if (ids.length > 0) {
+      const found = await supabase(env, fetcher,
+        '/rest/v1/ifund_member_media?select=id,owner_id,content_kind,content_type,file_name,provenance,deletion_requested_at' +
+        '&owner_id=eq.' + actor.id + '&id=in.(' + ids.join(',') + ')&limit=20',
+        { admin: true });
+      if (!Array.isArray(found)) fail(503, 'Your media library could not be verified.');
+      rows = new Map(found.filter((row) => row.owner_id === actor.id)
+        .map((row) => [row.id, row]));
+    }
+    frames = resolveFrames(input, rows);
+  }
 
   // Pilot capacity gate (checked before any allowance is reserved): on
   // the Model Studio pilot, a request that would pass the model's known
@@ -785,6 +877,10 @@ async function submitJob(request, env, fetcher) {
           ? { title: input.goalTitle, category: input.goalCategory } : null,
         prompt: input.prompt, mode: input.mode, imageUrl: input.imageUrl,
         resolution: input.resolution, ratio: input.ratio, duration: input.duration,
+        ...frames,
+        frameDownloadBase: (providerId === CONCIERGE_PROVIDER_ID
+          ? '/api/ai/videos/concierge/jobs/' : '/api/ai/videos/self-hosted/jobs/') +
+          input.requestId + '/frames',
       })
     : null;
 
@@ -798,6 +894,8 @@ async function submitJob(request, env, fetcher) {
     resolution: input.resolution, ratio: input.ratio,
     duration_seconds: input.duration, mode: input.mode,
     image_url: input.imageUrl, rights_confirmed: input.rightsConfirmed,
+    start_frame: frames.startFrame, end_frame: frames.endFrame,
+    scenes: frames.scenes,
     allowance_tracked: receipt.tracked === true,
     created_at: now, updated_at: now,
   };
@@ -883,6 +981,8 @@ async function storeVerifiedVideo(env, fetcher, actor, job, bytes, type,
   const bucket = env.IFUND_CAMPAIGN_MEDIA;
   const stored = await storeMemberMediaBytes(env, fetcher, bucket, actor, {
     bytes, type, name: 'AI-generated video.' + (type === 'video/webm' ? 'webm' : 'mp4'),
+    provenance: job.provider === SELF_HOSTED_PROVIDER_ID ? 'self-hosted-video'
+      : job.provider === CONCIERGE_PROVIDER_ID ? 'concierge-video' : 'ifund-video',
   });
   let finalizeNote = null;
   try {
@@ -974,7 +1074,19 @@ async function advanceJob(request, env, fetcher, requestId) {
       goal: subjectGoal,
       prompt: job.prompt, mode: job.mode, imageUrl: job.image_url,
       resolution: job.resolution, ratio: job.ratio, duration: job.duration_seconds,
+      startFrame: job.start_frame ?? null,
     }), subjectSource);
+    // Image-to-video start frame: an external link goes as-is; a library
+    // still goes as a per-job signed frame URL the provider fetches —
+    // the still itself never becomes public.
+    let startImage = job.mode === 'image' ? job.image_url : undefined;
+    if (job.mode === 'image' && job.start_frame?.source === 'library') {
+      if (!frameSigningReady(env))
+        fail(503, 'Your library start frame cannot be handed to the video provider on this deployment yet.');
+      const sig = await signFrameAccess(env, actor.id, job.request_id, 'start');
+      startImage = new URL(request.url).origin +
+        '/api/ai/videos/jobs/' + job.request_id + '/frames/start?sig=' + sig;
+    }
     if (!providerPrompt || findPublicFacingViolations(providerPrompt, subjectSource).length > 0)
       fail(503, 'A video prompt could not be prepared from this campaign wording. ' +
         'Remove direct appeals from the campaign text and the video description, then try again.');
@@ -983,7 +1095,7 @@ async function advanceJob(request, env, fetcher, requestId) {
       outcome = await provider.submit({
         prompt: providerPrompt, resolution: job.resolution,
         ratio: job.ratio, duration: job.duration_seconds,
-        image: job.mode === 'image' ? job.image_url : undefined,
+        image: startImage,
       });
     } catch (error) {
       if (error instanceof VideoProviderError) {
@@ -1268,6 +1380,38 @@ async function readJobWithBrief(env, fetcher, ownerId, requestId) {
 const selfHostedSeed = (requestId) =>
   parseInt(requestId.replace(/-/g, '').slice(0, 8), 16) % 2147483647;
 
+// Bytes for one resolved frame still, wherever it lives: a library still
+// is read from the owner's private R2 object (owner re-verified against
+// the job), an external link is fetched through the SSRF guard. Bounded
+// to the library image cap either way.
+async function frameBytes(env, fetcher, job, frame) {
+  if (!frame) return null;
+  if (frame.source === 'url') {
+    const res = await safeFetch(fetcher, frame.url,
+      { signal: AbortSignal.timeout(30000) });
+    if (!res.ok) throw new Error('frame image download failed');
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (!bytes.length || bytes.length > 10 * 1024 * 1024)
+      throw new Error('frame image size not supported');
+    return { bytes, type: res.headers.get('content-type') || 'image/jpeg' };
+  }
+  const rows = await supabase(env, fetcher,
+    '/rest/v1/ifund_member_media?select=id,owner_id,content_kind,content_type,file_name,file_size,object_path,deletion_requested_at' +
+    '&owner_id=eq.' + job.owner_id + '&id=eq.' + frame.media_id + '&limit=1',
+    { admin: true });
+  const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
+  if (!row || row.owner_id !== job.owner_id || row.content_kind !== 'image' ||
+      row.deletion_requested_at)
+    throw new Error('frame still is no longer in the member library');
+  const object = await env.IFUND_CAMPAIGN_MEDIA.get(row.object_path);
+  if (!object || typeof object.arrayBuffer !== 'function')
+    throw new Error('frame still could not be read from the library');
+  const bytes = new Uint8Array(await object.arrayBuffer());
+  if (!bytes.length || bytes.length !== row.file_size || bytes.length > 5242880)
+    throw new Error('frame still could not be verified');
+  return { bytes, type: row.content_type };
+}
+
 // Dispatch or poll one self-hosted job. Returns { job } (possibly in
 // provider_completed, for the shared storage block) or { response }.
 // An unreachable server is an honest, retryable job error — the job
@@ -1355,20 +1499,17 @@ async function advanceSelfHostedJob(request, env, fetcher, actor, job) {
     const seed = selfHostedSeed(job.request_id);
     let providerJobId;
     if (server.server_type === 'comfyui') {
-      let imageName = null;
-      if (job.mode === 'image' && job.image_url) {
-        // Image-to-video: hand ComfyUI the member's public starting image
-        // through its own upload endpoint, fetched SSRF-safely.
-        const imageRes = await safeFetch(fetcher, job.image_url,
-          { signal: AbortSignal.timeout(30000) });
-        if (!imageRes.ok) throw new Error('starting image download failed');
-        const imageBytes = new Uint8Array(await imageRes.arrayBuffer());
-        if (!imageBytes.length || imageBytes.length > 10 * 1024 * 1024)
-          throw new Error('starting image size not supported');
+      // Image-to-video: hand ComfyUI the member's exact start still (and
+      // end still, for a member workflow that wires it) through its own
+      // upload endpoint — library bytes from private R2, external links
+      // fetched SSRF-safely. The pinned Wan workflow animates from the
+      // start still; storyboard scenes ride the brief.
+      const uploadFrame = async (frame, slot) => {
+        if (!frame) return null;
+        const { bytes, type } = await frameBytes(env, fetcher, job, frame);
         const form = new FormData();
-        form.append('image', new Blob([imageBytes],
-          { type: imageRes.headers.get('content-type') || 'image/jpeg' }),
-          'ifund-start-' + job.request_id + '.jpg');
+        form.append('image', new Blob([bytes], { type }),
+          'ifund-' + slot + '-' + job.request_id + '.jpg');
         form.append('overwrite', 'true');
         const upload = await safeFetch(fetcher, baseUrl + '/upload/image', {
           method: 'POST',
@@ -1377,14 +1518,19 @@ async function advanceSelfHostedJob(request, env, fetcher, actor, job) {
         });
         const uploaded = await upload.json().catch(() => null);
         if (!upload.ok || typeof uploaded?.name !== 'string')
-          throw new Error('starting image upload failed');
-        imageName = uploaded.subfolder ? uploaded.subfolder + '/' + uploaded.name : uploaded.name;
-      }
+          throw new Error(slot + ' frame upload failed');
+        return uploaded.subfolder ? uploaded.subfolder + '/' + uploaded.name : uploaded.name;
+      };
+      const startFrame = job.start_frame ??
+        (job.mode === 'image' && job.image_url
+          ? { source: 'url', url: job.image_url, provenance: 'external-url' } : null);
+      const imageName = await uploadFrame(startFrame, 'start');
+      const endImageName = await uploadFrame(job.end_frame ?? null, 'end');
       const res = await safeFetch(fetcher, baseUrl + '/prompt', {
         method: 'POST', headers, signal: AbortSignal.timeout(30000),
         body: JSON.stringify(buildComfyUiPayload({
           jobId: job.request_id, prompt, width, height,
-          durationSeconds: job.duration_seconds, seed, imageName,
+          durationSeconds: job.duration_seconds, seed, imageName, endImageName,
           workflow: server.workflow_json,
         })),
       });
@@ -1403,6 +1549,12 @@ async function advanceSelfHostedJob(request, env, fetcher, actor, job) {
           durationSeconds: job.duration_seconds, seed,
           imageUrl: job.mode === 'image' ? job.image_url : null,
           model: server.model, callbackUrl, callbackSecret,
+          startFrame: frameForPayload(job.start_frame,
+            '/api/ai/videos/self-hosted/jobs/' + job.request_id + '/frames/start'),
+          endFrame: frameForPayload(job.end_frame,
+            '/api/ai/videos/self-hosted/jobs/' + job.request_id + '/frames/end'),
+          scenes: scenesForPayload(job.scenes, (index) =>
+            '/api/ai/videos/self-hosted/jobs/' + job.request_id + '/frames/scene-' + (index + 1)),
         })),
       });
       const data = await res.json().catch(() => null);
@@ -1446,9 +1598,13 @@ async function connectorServer(request, env, fetcher) {
 
 function connectorPendingView(job) {
   const { width, height } = frameSize(job.resolution, job.ratio);
+  const base = '/api/ai/videos/self-hosted/jobs/' + job.request_id + '/frames';
   return {
     request_id: job.request_id, brief: job.brief ?? null, prompt: job.prompt,
     mode: job.mode ?? 'text', image_url: job.image_url ?? null,
+    start_frame: frameForPayload(job.start_frame, base + '/start'),
+    end_frame: frameForPayload(job.end_frame, base + '/end'),
+    scenes: scenesForPayload(job.scenes, (index) => base + '/scene-' + (index + 1)),
     resolution: job.resolution, ratio: job.ratio,
     duration_seconds: job.duration_seconds, model: job.model,
     width, height, fps: 24, seed: selfHostedSeed(job.request_id),
@@ -1648,13 +1804,68 @@ function conciergeJobView(job) {
 }
 
 function conciergePendingView(job) {
+  const base = '/api/ai/videos/concierge/jobs/' + job.request_id + '/frames';
   return {
     request_id: job.request_id, campaign_id: job.campaign_id ?? null,
     brief: job.brief ?? null, prompt: job.prompt, mode: job.mode ?? 'text',
     image_url: job.image_url ?? null, resolution: job.resolution,
+    start_frame: frameForPayload(job.start_frame, base + '/start'),
+    end_frame: frameForPayload(job.end_frame, base + '/end'),
+    scenes: scenesForPayload(job.scenes, (index) => base + '/scene-' + (index + 1)),
     ratio: job.ratio, duration_seconds: job.duration_seconds,
     created_at: job.created_at,
   };
+}
+
+// Serve one library frame still's bytes to the renderer that owns the
+// job. Auth is per route and never a member JWT: the concierge shared
+// secret, the member's connector token or per-job frame secret (custom
+// API), or the per-job signed URL a platform/BYOK provider fetches.
+// External-link frames have no bytes here — the renderer fetches the
+// link named in the brief/payload itself.
+async function serveJobFrame(request, env, fetcher, requestId, slot, authKind) {
+  const job = await readConciergeJob(env, fetcher, requestId);
+  if (!job) return response(404, { error: 'Video generation job not found.' });
+  if (authKind === 'concierge') {
+    const gate = conciergeGate(request, env);
+    if (gate) return gate;
+    if (job.provider !== CONCIERGE_PROVIDER_ID)
+      return response(404, { error: 'Video generation job not found.' });
+  } else if (authKind === 'self-hosted') {
+    const gate = selfHostedGate(env);
+    if (gate) return gate;
+    if (job.provider !== SELF_HOSTED_PROVIDER_ID)
+      return response(404, { error: 'Video generation job not found.' });
+    const server = await connectorServer(request, env, fetcher);
+    let authorized = Boolean(server && server.owner_id === job.owner_id);
+    if (!authorized) {
+      const presented = request.headers.get('x-ifund-frame-secret') || '';
+      const expected = await deriveCallbackSecret(env, job.owner_id, job.request_id);
+      let diff = presented.length === expected.length ? 0 : 1;
+      for (let i = 0; i < expected.length; i += 1)
+        diff |= expected.charCodeAt(i) ^ (presented.charCodeAt(i) || 0);
+      authorized = diff === 0;
+    }
+    if (!authorized)
+      return response(401, { error: 'Frame download is not authorized.' });
+  } else { // signed provider URL
+    const sig = new URL(request.url).searchParams.get('sig') || '';
+    // The signed URL is for the provider fetching the start frame while
+    // the job runs — it stops working once the job settles.
+    if (!['submitted', 'running', 'provider_pending'].includes(job.state) ||
+        !await verifyFrameAccess(env, job.owner_id, job.request_id, slot, sig))
+      return response(401, { error: 'Frame download is not authorized.' });
+  }
+  const frame = frameForSlot(job, slot);
+  if (!frame) return response(404, { error: 'That frame is not part of this video.' });
+  if (frame.source !== 'library')
+    return response(404, { error: 'That frame is an external image link — fetch the link in the brief.' });
+  const { bytes, type } = await frameBytes(env, fetcher, job, frame);
+  return new Response(bytes, { status: 200, headers: {
+    'content-type': type, 'content-length': String(bytes.length),
+    'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff',
+    'x-ifund-frame-provenance': frame.provenance || 'uploaded',
+  } });
 }
 
 async function conciergePending(request, env, fetcher) {
@@ -1820,6 +2031,12 @@ export async function routeVideoGeneration(request, env, fetcher = fetch) {
       if (request.method !== 'GET') return response(405, { error: 'Method not allowed.' });
       return await connectorPending(request, env, fetcher);
     }
+    const selfHostedFrameMatch = /^\/api\/ai\/videos\/self-hosted\/jobs\/([0-9a-f-]{36})\/frames\/(start|end|scene-\d{1,2})$/i.exec(path);
+    if (selfHostedFrameMatch && UUID.test(selfHostedFrameMatch[1])) {
+      if (request.method !== 'GET') return response(405, { error: 'Method not allowed.' });
+      return await serveJobFrame(request, env, fetcher,
+        selfHostedFrameMatch[1].toLowerCase(), selfHostedFrameMatch[2].toLowerCase(), 'self-hosted');
+    }
     const selfHostedMatch = /^\/api\/ai\/videos\/self-hosted\/jobs\/([0-9a-f-]{36})\/(complete|fail|callback)$/i.exec(path);
     if (selfHostedMatch && UUID.test(selfHostedMatch[1])) {
       if (request.method !== 'POST') return response(405, { error: 'Method not allowed.' });
@@ -1832,6 +2049,12 @@ export async function routeVideoGeneration(request, env, fetcher = fetch) {
       if (request.method !== 'GET') return response(405, { error: 'Method not allowed.' });
       return await conciergePending(request, env, fetcher);
     }
+    const conciergeFrameMatch = /^\/api\/ai\/videos\/concierge\/jobs\/([0-9a-f-]{36})\/frames\/(start|end|scene-\d{1,2})$/i.exec(path);
+    if (conciergeFrameMatch && UUID.test(conciergeFrameMatch[1])) {
+      if (request.method !== 'GET') return response(405, { error: 'Method not allowed.' });
+      return await serveJobFrame(request, env, fetcher,
+        conciergeFrameMatch[1].toLowerCase(), conciergeFrameMatch[2].toLowerCase(), 'concierge');
+    }
     const conciergeMatch = /^\/api\/ai\/videos\/concierge\/jobs\/([0-9a-f-]{36})\/(complete|fail)$/i.exec(path);
     if (conciergeMatch && UUID.test(conciergeMatch[1])) {
       if (request.method !== 'POST') return response(405, { error: 'Method not allowed.' });
@@ -1839,6 +2062,12 @@ export async function routeVideoGeneration(request, env, fetcher = fetch) {
       return conciergeMatch[2] === 'complete'
         ? await conciergeComplete(request, env, fetcher, requestId)
         : await conciergeFail(request, env, fetcher, requestId);
+    }
+    const jobFrameMatch = /^\/api\/ai\/videos\/jobs\/([0-9a-f-]{36})\/frames\/(start|end|scene-\d{1,2})$/i.exec(path);
+    if (jobFrameMatch && UUID.test(jobFrameMatch[1])) {
+      if (request.method !== 'GET') return response(405, { error: 'Method not allowed.' });
+      return await serveJobFrame(request, env, fetcher,
+        jobFrameMatch[1].toLowerCase(), jobFrameMatch[2].toLowerCase(), 'signed');
     }
     const jobMatch = /^\/api\/ai\/videos\/jobs\/([0-9a-f-]{36})(\/advance)?$/i.exec(path);
     if (jobMatch && UUID.test(jobMatch[1])) {

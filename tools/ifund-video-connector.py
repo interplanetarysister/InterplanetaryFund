@@ -117,14 +117,40 @@ def comfy_headers(api_key):
     return {"Authorization": "Bearer " + api_key} if api_key else {}
 
 
-def comfy_upload_image(comfy_url, api_key, image_url, request_id):
-    """Download the member's public starting image and hand it to ComfyUI."""
-    with urllib.request.urlopen(image_url, timeout=60) as response:
+def fetch_frame_bytes(frame, ifund_url, token):
+    """Bytes for one start/end/scene still: a library still is downloaded
+    from IFund with the connector token (it has no public URL); an
+    external still is fetched from its link."""
+    if not frame:
+        return None, None
+    if frame.get("download_path"):
+        request = urllib.request.Request(
+            ifund_url + frame["download_path"],
+            headers={"x-ifund-connector-token": token})
+    elif frame.get("url"):
+        request = urllib.request.Request(frame["url"])
+    else:
+        return None, None
+    with urllib.request.urlopen(request, timeout=60) as response:
         data = response.read(10 * 1024 * 1024 + 1)
         content_type = response.headers.get_content_type()
     if not data or len(data) > 10 * 1024 * 1024:
+        raise RuntimeError("frame still is empty or larger than 10 MB")
+    return data, content_type
+
+
+def comfy_upload_image(comfy_url, api_key, image_url, request_id,
+                       frame=None, ifund_url=None, token=None, slot="start"):
+    """Hand ComfyUI the member's exact frame still (library or link)."""
+    if frame:
+        data, content_type = fetch_frame_bytes(frame, ifund_url, token)
+    else:
+        with urllib.request.urlopen(image_url, timeout=60) as response:
+            data = response.read(10 * 1024 * 1024 + 1)
+            content_type = response.headers.get_content_type()
+    if not data or len(data) > 10 * 1024 * 1024:
         raise RuntimeError("starting image is empty or larger than 10 MB")
-    filename = "ifund-start-%s.jpg" % request_id
+    filename = "ifund-%s-%s.jpg" % (slot, request_id)
     boundary = "ifund-" + uuid.uuid4().hex
     body = b"".join([
         ("--%s\r\n" % boundary).encode(),
@@ -148,10 +174,22 @@ def comfy_upload_image(comfy_url, api_key, image_url, request_id):
     return (subfolder + "/" + name) if subfolder else name
 
 
-def render_with_comfyui(job, comfy_url, api_key):
+def render_with_comfyui(job, comfy_url, api_key, ifund_url=None, token=None):
+    # Unified image+video: animate from the member's exact start still.
+    # The pinned Wan workflow takes a start image; an end still and
+    # storyboard scenes ride the brief (a custom render command receives
+    # them in the job JSON with local frame files).
     image_name = None
-    if job.get("mode") == "image" and job.get("image_url"):
+    start_frame = job.get("start_frame")
+    if start_frame:
+        image_name = comfy_upload_image(
+            comfy_url, api_key, None, job["request_id"],
+            frame=start_frame, ifund_url=ifund_url, token=token, slot="start")
+    elif job.get("mode") == "image" and job.get("image_url"):
         image_name = comfy_upload_image(comfy_url, api_key, job["image_url"], job["request_id"])
+    if job.get("end_frame") or job.get("scenes"):
+        log("This job carries an end frame / storyboard in its brief; "
+            "the pinned ComfyUI workflow animates from the start still.")
     payload = {"prompt": build_workflow(job, image_name),
                "client_id": "ifund-connector-" + job["request_id"]}
     headers = {"Content-Type": "application/json"}
@@ -199,8 +237,23 @@ def render_with_comfyui(job, comfy_url, api_key):
     raise RuntimeError("rendering timed out after 2 hours")
 
 
-def render_with_command(job, command):
+def render_with_command(job, command, ifund_url=None, token=None):
     with tempfile.TemporaryDirectory() as tmp:
+        # Download frame stills next to the job JSON so a custom renderer
+        # can animate the exact start/end/scene stills.
+        frame_files = {}
+        slots = [("start", job.get("start_frame")), ("end", job.get("end_frame"))]
+        slots += [("scene-%d" % (i + 1), (scene or {}).get("frame"))
+                  for i, scene in enumerate(job.get("scenes") or [])]
+        for slot, frame in slots:
+            data, _ = fetch_frame_bytes(frame, ifund_url, token)
+            if data:
+                path = os.path.join(tmp, "frame-%s.jpg" % slot)
+                with open(path, "wb") as handle:
+                    handle.write(data)
+                frame_files[slot] = path
+        if frame_files:
+            job = dict(job, frame_files=frame_files)
         job_path = os.path.join(tmp, "job.json")
         output_path = os.path.join(tmp, "output.mp4")
         with open(job_path, "w", encoding="utf-8") as handle:
@@ -269,9 +322,9 @@ def main():
             log("Job %s: %s" % (request_id, (job.get("prompt") or "")[:80]))
             try:
                 if args.command:
-                    data, content_type = render_with_command(job, args.command)
+                    data, content_type = render_with_command(job, args.command, ifund_url, args.token)
                 else:
-                    data, content_type = render_with_comfyui(job, comfy_url, args.comfyui_key)
+                    data, content_type = render_with_comfyui(job, comfy_url, args.comfyui_key, ifund_url, args.token)
                 result = upload_result(ifund_url, args.token, request_id, data, content_type)
                 state = (result.get("job") or {}).get("state")
                 log("Uploaded. IFund job state: %s" % state)

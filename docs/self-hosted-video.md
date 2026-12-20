@@ -129,3 +129,32 @@ current status.
   the Connector setup again replaces it.
 - Content rules are unchanged: illustrative scenes only, never pass AI
   people off as real, and confirm rights for any starting image.
+
+## Image stills, end frames, and storyboards
+
+The video editor is one fixed screen with Image, Video, Storyboard,
+Audio, and Publish tabs over the same project — Save, Generate, and
+Publish stay reachable and switching tabs loses nothing.
+
+- Generate or edit stills with the IFund image generator/editor; they
+  save to your library. In the Image tab, pick the exact start and end
+  frames (type part of the file name to find a still), upload a still
+  from another tool, or paste a public image link with a rights
+  confirmation. Every still is labelled honestly: IFund-generated,
+  uploaded, or external link. Uploaded stills are never claimed as
+  IFund-generated.
+- In the Storyboard tab, sequence stills into up to 8 scenes, each with
+  its own prompt and length, and reorder them. Storyboards and end
+  frames render on your own server or with the concierge, which join the
+  scenes; the IFund video provider animates one clip from a start frame
+  and says so instead of dropping your stills.
+- Library stills stay private. The Connector downloads them from IFund
+  with your connector token; a Custom API server fetches
+  `start_frame.download_path` (likewise `end_frame` and each scene
+  still) with header `x-ifund-frame-secret` set to the job's
+  `callback_secret`; ComfyUI receives the stills as uploads (the pinned
+  Wan2.2-TI2V-5B workflow animates from the start still — a custom
+  workflow can wire `__IFUND_START_IMAGE__` / `__IFUND_END_IMAGE__`).
+- After a video finishes, Publish can extract a frame at a chosen
+  second into your library: edit it in the image editor, or use it as
+  the start frame to regenerate that segment.

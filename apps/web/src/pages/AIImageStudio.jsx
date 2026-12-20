@@ -164,7 +164,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       // the review section stays, the reason is shown, and the manual
       // cover-storage Save still works.
       try {
-        await autoSaveGeneratedImage(client, jpeg, autoSavedShaRef.current);
+        await autoSaveGeneratedImage(client, jpeg, autoSavedShaRef.current, { source: improve ? "uploaded" : "ifund-image" });
         if (!mounted.current) return;
         setLibrarySaved(true);
         setLibrarySaveError("");

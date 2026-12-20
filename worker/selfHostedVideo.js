@@ -272,13 +272,20 @@ export const SELF_HOSTED_NEGATIVE_PROMPT =
  * placeholders become numbers when the whole value is the placeholder).
  */
 export function buildComfyUiWorkflow({ prompt, negativePrompt = SELF_HOSTED_NEGATIVE_PROMPT,
-  width, height, durationSeconds, seed = 0, imageName = null, workflow = null }) {
+  width, height, durationSeconds, seed = 0, imageName = null, endImageName = null,
+  workflow = null }) {
   const length = Math.max(9, Math.round(durationSeconds * SELF_HOSTED_FPS) + 1);
   if (workflow) {
     const values = {
       __IFUND_PROMPT__: prompt, __IFUND_NEGATIVE_PROMPT__: negativePrompt,
       __IFUND_WIDTH__: width, __IFUND_HEIGHT__: height,
       __IFUND_LENGTH__: length, __IFUND_FPS__: SELF_HOSTED_FPS, __IFUND_SEED__: seed,
+      // Unified image+video: a member workflow may wire the uploaded
+      // start/end stills itself (the pinned Wan2.2-TI2V-5B workflow
+      // below takes a start image only; the end still is uploaded to
+      // ComfyUI either way and named here).
+      __IFUND_START_IMAGE__: imageName || '',
+      __IFUND_END_IMAGE__: endImageName || '',
     };
     const substitute = (node) => {
       if (typeof node === 'string') {
@@ -328,7 +335,11 @@ export function buildComfyUiPayload(input) {
 /** The Custom API / Connector job contract (POST /jobs body). */
 export function buildCustomJobPayload({ jobId, prompt, negativePrompt = SELF_HOSTED_NEGATIVE_PROMPT,
   width, height, durationSeconds, seed = 0, imageUrl = null, model = SELF_HOSTED_DEFAULT_MODEL,
-  callbackUrl = null, callbackSecret = null }) {
+  callbackUrl = null, callbackSecret = null,
+  startFrame = null, endFrame = null, scenes = [] }) {
+  const urls = [imageUrl, startFrame?.url, endFrame?.url,
+    ...scenes.map((scene) => scene.frame?.url)]
+    .filter((url, index, all) => url && all.indexOf(url) === index);
   return {
     job_id: jobId,
     prompt,
@@ -338,7 +349,14 @@ export function buildCustomJobPayload({ jobId, prompt, negativePrompt = SELF_HOS
     fps: SELF_HOSTED_FPS,
     seed,
     model,
-    source_image_urls: imageUrl ? [imageUrl] : [],
+    source_image_urls: urls,
+    // Unified image+video: exact start/end stills and the storyboard,
+    // each with honest provenance. A library still has no public URL —
+    // fetch its bytes from download_path with the header
+    // x-ifund-frame-secret set to callback_secret.
+    start_frame: startFrame,
+    end_frame: endFrame,
+    scenes,
     ...(callbackUrl ? { callback_url: callbackUrl, callback_secret: callbackSecret } : {}),
   };
 }
