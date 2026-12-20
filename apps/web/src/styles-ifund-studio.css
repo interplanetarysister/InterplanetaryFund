@@ -692,16 +692,19 @@ html:not(.dark) .ifund-night-card .ifund-card-title { color: #f7f3ec; }
    scroll, renders no support card/footer below the editor, and the
    editor fills the height the shell leaves it — no viewport math.
    Tab panels scroll internally; Save/Generate/Post stay at the bottom.
-   Mobile clearance must exceed the fixed bottom nav's real height:
-   56px tab min-height is not the nav height — icon + two-line label +
-   padding + border + safe-area padding render ~61px + safe-area, so
-   the old 3.5rem (56px) reserve clipped the action bar behind the nav
-   at phone portrait (2026-12-20). 4.5rem leaves the whole bar visible
-   above the nav with margin. */
+   Mobile clearance must exceed the fixed bottom nav's real height,
+   measured from its parts (2026-12-20): tab border 4px + py-1.5 12px
+   + icon 20px + gap 2px + two-line 11px/1.15 label 25.3px = 63.3px,
+   plus tab margins .35rem top/bottom (11.2px, flex margins do not
+   collapse) and the nav's 2px top border = ~76.5px + safe-area.
+   The 3.5rem (56px) reserve clipped the action bar, and 4.5rem (72px,
+   PR #609) still left button bottoms/corners behind the nav at phone
+   portrait. 5.5rem (88px) clears the measured nav with an ~11px gap
+   so Save/Generate/Post sit fully visible above it. */
 .ifund-shell [data-page-scroll].ifund-studio-route {
   display: flex; flex-direction: column;
   overflow: hidden;
-  padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
 }
 @media (min-width: 768px) {
   .ifund-shell [data-page-scroll].ifund-studio-route { padding-bottom: 0; }

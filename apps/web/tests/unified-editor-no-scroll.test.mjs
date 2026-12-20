@@ -31,12 +31,14 @@ test("media studio is one fixed no-scroll screen with the unified editor first",
   assert.match(layout, /\{!isMediaStudio && <QuickActions/);
   assert.match(css, /\.ifund-shell \[data-page-scroll\]\.ifund-studio-route \{\s*display: flex; flex-direction: column;\s*overflow: hidden;/);
   assert.match(css, /@media \(min-width: 768px\) \{\s*\.ifund-shell \[data-page-scroll\]\.ifund-studio-route \{ padding-bottom: 0; \}/);
-  // Phone clearance exceeds the fixed bottom nav's real height
-  // (~61px + safe-area: icon, two-line label, padding, border) — the
-  // old 3.5rem reserve clipped Save/Generate/Post behind the nav at
-  // phone portrait (2026-12-20, 886x1920).
-  assert.match(css, /\.ifund-shell \[data-page-scroll\]\.ifund-studio-route \{[^}]*padding-bottom: calc\(4\.5rem \+ env\(safe-area-inset-bottom\)\);/);
-  assert.doesNotMatch(css, /padding-bottom: calc\(3\.5rem \+ env\(safe-area-inset-bottom\)\)/);
+  // Phone clearance exceeds the fixed bottom nav's measured height
+  // (~76.5px + safe-area: tab border/padding/icon/gap/two-line label
+  // 63.3px + .35rem tab margins 11.2px + nav top border 2px) with a
+  // visible gap. 3.5rem clipped Save/Generate/Post behind the nav and
+  // 4.5rem (72px, PR #609) still hid button bottoms at phone portrait
+  // (2026-12-20); 5.5rem (88px) clears it by ~11px.
+  assert.match(css, /\.ifund-shell \[data-page-scroll\]\.ifund-studio-route \{[^}]*padding-bottom: calc\(5\.5rem \+ env\(safe-area-inset-bottom\)\);/);
+  assert.doesNotMatch(css, /padding-bottom: calc\((?:3\.5|4\.5)rem \+ env\(safe-area-inset-bottom\)\)/);
   assert.match(css, /\.ifund-studio-panel \{\s*flex: 1 1 auto; min-height: 0; overflow-y: auto;/);
   for (const panel of ["editor", "audio", "library", "publish"]) {
     assert.match(studio, new RegExp(`studio-panel-${panel}"[^>]*ifund-studio-panel`));
