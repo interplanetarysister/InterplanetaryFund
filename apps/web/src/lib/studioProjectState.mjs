@@ -98,6 +98,9 @@ export function serializeProjectSnapshot({ selected, prompt, caption } = {}) {
       name: selected.name || "",
       kind: selected.kind || "image",
       provenance: provenanceForItem(selected),
+      promptTitle: selected.promptTitle || "",
+      promptDescription: selected.promptDescription || "",
+      promptStyle: selected.promptStyle || "",
     } : null,
     prompt: prompt ? {
       title: prompt.title || "",
@@ -120,6 +123,9 @@ export function parseProjectSnapshot(raw) {
         kind: ["image", "video", "audio"].includes(parsed.selected.kind)
           ? parsed.selected.kind : "image",
         provenance: String(parsed.selected.provenance || "uploaded"),
+        promptTitle: String(parsed.selected.promptTitle || ""),
+        promptDescription: String(parsed.selected.promptDescription || ""),
+        promptStyle: String(parsed.selected.promptStyle || ""),
       } : null,
       prompt: parsed.prompt && typeof parsed.prompt === "object" ? {
         title: String(parsed.prompt.title || ""),
@@ -141,4 +147,56 @@ export function motionPromptForImage(description) {
   const text = String(description || "").trim();
   if (!text) return "";
   return ("Animate this image: " + text).slice(0, 900);
+}
+
+// Prompt metadata travels with the asset: stored on the private
+// library row at generation (prompt_title/description/style) and in
+// the project snapshot, so Library -> Editor -> Video in a fresh
+// browser still knows the image's own description. Filename alone is
+// never treated as a description.
+export function promptMetadataFromRow(row) {
+  if (!row) return { title: "", description: "", style: "" };
+  return {
+    title: String(row.prompt_title || row.promptTitle || "").slice(0, 150),
+    description: String(row.prompt_description || row.promptDescription || "").slice(0, 900),
+    style: String(row.prompt_style || row.promptStyle || "").slice(0, 40),
+  };
+}
+
+export function promptMetadataFromItem(item) {
+  if (!item) return { title: "", description: "", style: "" };
+  return promptMetadataFromRow(item);
+}
+
+// Restore fills only empty fields: a prompt the member has typed is
+// never overwritten by a snapshot, a library row, or an Editor
+// round-trip. Opening a library item cannot wipe the generator.
+export function mergePromptRestore(current, restored) {
+  const base = current || {};
+  const next = restored || {};
+  return {
+    title: base.title || next.title || "",
+    description: base.description || next.description || "",
+    style: base.title || base.description ? (base.style || "interstellar")
+      : (next.style || base.style || "interstellar"),
+    exactCaption: base.exactCaption || next.exactCaption || "",
+  };
+}
+
+// Snapshot writes must never clobber a saved non-empty prompt with an
+// empty one (owner resolving, fresh mount, Library-Edit route).
+export function promptForSnapshotWrite(current, existingSnapshot) {
+  const merged = mergePromptRestore(current, existingSnapshot?.prompt);
+  return merged;
+}
+
+// Description for Turn into a video comes from the image itself.
+// The live generator prompt is only a fallback for the just-generated
+// image; another image never inherits whatever is typed now.
+export function descriptionForTurnIntoVideo(item, imagePrompt, lastGeneratedId) {
+  const own = promptMetadataFromItem(item).description;
+  if (own) return own;
+  if (item && lastGeneratedId && item.id === lastGeneratedId)
+    return String(imagePrompt?.description || "");
+  return "";
 }

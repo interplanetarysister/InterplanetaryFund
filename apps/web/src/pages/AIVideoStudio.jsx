@@ -166,6 +166,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
           setStartFrame({ media_id: generatedImage.mediaId,
             file_name: generatedImage.fileName || "Generated artwork",
             thumb_url: generatedImage.url || "",
+            description: generatedImage.description || "",
             provenance: generatedImage.provenance || "ifund-image" });
           if (!promptEditedRef.current && generatedImage.description)
             setPrompt(motionPromptForImage(generatedImage.description));
@@ -175,13 +176,17 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
         }
         if (!generatedImage.file) return;
         const receipt = await uploadMyMedia(authClient(), generatedImage.file,
-          { source: generatedImage.provenance || "ifund-image" });
+          { source: generatedImage.provenance || "ifund-image",
+            prompt: generatedImage.description
+              ? { title: generatedImage.title || "", description: generatedImage.description, style: generatedImage.style || "" }
+              : null });
         const images = await refreshLibrary();
         const row = images.find((item) => item.id === receipt.id);
         if (!mounted.current) return;
         setStartFrame({ media_id: receipt.id,
           file_name: row?.file_name || generatedImage.fileName || "Generated artwork",
           thumb_url: generatedImage.url || "",
+          description: generatedImage.description || row?.prompt_description || "",
           provenance: row?.provenance || generatedImage.provenance || "ifund-image" });
         if (!promptEditedRef.current && generatedImage.description)
           setPrompt(motionPromptForImage(generatedImage.description));
@@ -235,7 +240,11 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
     try {
       const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
       if (draft && typeof draft === "object") {
-        if (typeof draft.prompt === "string" && !appliedGeneratedNonce.current) setPrompt(draft.prompt);
+        if (typeof draft.prompt === "string" && draft.prompt && !appliedGeneratedNonce.current) {
+          promptEditedRef.current = true;
+          setPrompt(draft.prompt);
+        } else if (draft.startFrame?.description && !appliedGeneratedNonce.current)
+          setPrompt(motionPromptForImage(draft.startFrame.description));
         if (draft.startFrame && !appliedGeneratedNonce.current) setStartFrame(draft.startFrame);
         if (draft.endFrame) setEndFrame(draft.endFrame);
         if (Array.isArray(draft.scenes)) setScenes(draft.scenes.slice(0, 8));
@@ -747,8 +756,13 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
                   <li key={row.id}>
                     <button type="button" disabled={Boolean(busy)}
                       className="flex min-h-11 w-full flex-wrap items-center gap-2 rounded-xl border border-border px-3 py-2 text-left text-sm font-medium disabled:opacity-60"
-                      onClick={() => onChange({ media_id: row.id, file_name: row.file_name,
-                        provenance: row.provenance || "uploaded" })}>
+                      onClick={() => {
+                        onChange({ media_id: row.id, file_name: row.file_name,
+                          description: row.prompt_description || "",
+                          provenance: row.provenance || "uploaded" });
+                        if (label === "Start frame" && !promptEditedRef.current && row.prompt_description)
+                          setPrompt(motionPromptForImage(row.prompt_description));
+                      }}>
                       <span className="min-w-0 flex-1 break-words">{row.file_name}</span>
                       <ProvenanceBadge frame={row} />
                     </button>

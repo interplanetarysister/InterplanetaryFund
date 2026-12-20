@@ -175,7 +175,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       // Sprint 5: Media Studio listens for generated artwork so it can be
       // added to the Studio Library and sent to the Editor. Standalone use
       // passes no callbacks and behaves exactly as before.
-      onArtworkReady?.({ file: jpeg, url, kind: improve ? "improved" : "generated" });
+      onArtworkReady?.({ file: jpeg, url, kind: improve ? "improved" : "generated", prompt: { title: title.trim(), description: description.trim(), style } });
       window.dispatchEvent(new Event("ifund-ai-creation-completed"));
       setArtworkKind(improve ? "improved" : "generated");
       // Auto-save: the image is persisted to the owner's private media
@@ -184,10 +184,10 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       // the review section stays, the reason is shown, and the manual
       // cover-storage Save still works.
       try {
-        const receipt = await autoSaveGeneratedImage(client, jpeg, autoSavedShaRef.current, { source: improve ? "uploaded" : "ifund-image" });
+        const receipt = await autoSaveGeneratedImage(client, jpeg, autoSavedShaRef.current, { source: improve ? "uploaded" : "ifund-image", prompt: { title: title.trim(), description: description.trim(), style } });
         // The private-library row id lets the unified project use this
         // exact still as a video start frame without a second upload.
-        if (receipt?.id) onArtworkStored?.({ mediaId: receipt.id, file: jpeg, kind: improve ? "improved" : "generated" });
+        if (receipt?.id) onArtworkStored?.({ mediaId: receipt.id, file: jpeg, kind: improve ? "improved" : "generated", prompt: { title: title.trim(), description: description.trim(), style } });
         if (!mounted.current) return;
         setLibrarySaved(true);
         setLibrarySaveError("");

@@ -49,9 +49,10 @@ import { useEnumParam } from "@/hooks/useUrlState";
 import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
 import { publicMediaDirectSources, videoFromUrl } from "@/lib/videoLinks.js";
 import {
-  dedupeStudioItems, editorPickerOptions, parseProjectSnapshot,
-  provenanceForItem, serializeProjectSnapshot, sourceForProvenance,
-  studioProjectKey,
+  dedupeStudioItems, descriptionForTurnIntoVideo, editorPickerOptions,
+  mergePromptRestore, parseProjectSnapshot, promptForSnapshotWrite,
+  promptMetadataFromRow, provenanceForItem, serializeProjectSnapshot,
+  sourceForProvenance, studioProjectKey,
 } from "@/lib/studioProjectState.mjs";
 import { hapticSelect, hapticSuccess, hapticWarn } from "@/lib/haptics";
 
@@ -111,6 +112,9 @@ function loadPersistedLibrary(ownerId) {
         source: item.source || "saved",
         mediaId: item.mediaId || "",
         provenance: item.provenance || "",
+        promptTitle: item.promptTitle || "",
+        promptDescription: item.promptDescription || "",
+        promptStyle: item.promptStyle || "",
         sessionOnly: false,
         persisted: true,
         createdAt: item.createdAt || Date.now(),
@@ -197,8 +201,15 @@ export default function MediaStudio() {
       // session expiry + re-login returns to the same Editor project.
       let snapshot = null;
       try { snapshot = parseProjectSnapshot(localStorage.getItem(studioProjectKey(ownerId))); } catch { snapshot = null; }
-      if (snapshot?.prompt?.title || snapshot?.prompt?.description)
-        setImagePrompt((current) => (current.title || current.description ? current : snapshot.prompt));
+      const snapshotPrompt = snapshot?.prompt?.title || snapshot?.prompt?.description
+        ? snapshot.prompt
+        : snapshot?.selected?.promptDescription
+          ? { title: snapshot.selected.promptTitle || "",
+              description: snapshot.selected.promptDescription,
+              style: snapshot.selected.promptStyle || "interstellar", exactCaption: "" }
+          : null;
+      if (snapshotPrompt)
+        setImagePrompt((current) => mergePromptRestore(current, snapshotPrompt));
       if (snapshot?.caption)
         setCaption((current) => current || snapshot.caption);
       listMyMedia(authClient()).then(async (rows) => {
@@ -214,13 +225,19 @@ export default function MediaStudio() {
           const blob = await downloadMyMedia(authClient(), row);
           if (!live || ownerRef.current !== ownerId) return;
           const file = new File([blob], row.file_name, { type: row.content_type });
+          const rowPrompt = promptMetadataFromRow(row);
           const item = addItem({
             file, url: URL.createObjectURL(blob), name: row.file_name,
             kind: row.content_kind, mediaId: row.id,
             provenance: row.provenance || snapshot.selected.provenance,
             source: sourceForProvenance(row.provenance || snapshot.selected.provenance),
+            promptTitle: rowPrompt.title || snapshot.selected.promptTitle || "",
+            promptDescription: rowPrompt.description || snapshot.selected.promptDescription || "",
+            promptStyle: rowPrompt.style || snapshot.selected.promptStyle || "",
             sessionOnly: false,
           });
+          if (rowPrompt.title || rowPrompt.description)
+            setImagePrompt((current) => mergePromptRestore(current, rowPrompt));
           setSelectedId(item.id);
         } catch { /* asset stays in the Library; nothing is faked */ }
       }).catch(() => {});
@@ -297,7 +314,7 @@ export default function MediaStudio() {
     try {
       const durable = items
         .filter((item) => item.savedUrl || item.dataUrl)
-        .map((item) => ({ id: item.id, kind: item.kind, name: item.name, savedUrl: item.savedUrl || "", source: item.source, mediaId: item.mediaId || "", provenance: provenanceForItem(item), createdAt: item.createdAt, dataUrl: item.dataUrl || "" }));
+        .map((item) => ({ id: item.id, kind: item.kind, name: item.name, savedUrl: item.savedUrl || "", source: item.source, mediaId: item.mediaId || "", provenance: provenanceForItem(item), promptTitle: item.promptTitle || "", promptDescription: item.promptDescription || "", promptStyle: item.promptStyle || "", createdAt: item.createdAt, dataUrl: item.dataUrl || "" }));
       localStorage.setItem(key, JSON.stringify(durable));
     } catch {
       // Storage full or unavailable: session items still work; nothing is faked.
@@ -312,8 +329,14 @@ export default function MediaStudio() {
     const key = studioProjectKey(libraryOwnerId);
     if (!key) return;
     try {
+      // Never clobber a saved non-empty prompt with an empty one:
+      // owner resolving, a fresh mount, or the Library-Edit route
+      // must not erase the generator prompt from the snapshot.
+      const existing = parseProjectSnapshot(localStorage.getItem(key));
       localStorage.setItem(key, serializeProjectSnapshot({
-        selected: selectedForSnapshot, prompt: imagePrompt, caption,
+        selected: selectedForSnapshot,
+        prompt: promptForSnapshotWrite(imagePrompt, existing),
+        caption: caption || existing?.caption || "",
       }));
     } catch { /* storage unavailable: session state still works */ }
     // selectedForSnapshot identity changes with items; snapshot fields are stable.
@@ -357,7 +380,7 @@ export default function MediaStudio() {
   // load an uploaded track without a second upload. Linked videos carry
   // embed/provider/sourceUrl instead of a File: they play from their
   // provider and are session-only by design.
-  function addItem({ file, url, name, kind, source, savedUrl = "", sessionOnly = true, embed = false, provider = "", sourceUrl = "", mediaId = "", provenance = "" }) {
+  function addItem({ file, url, name, kind, source, savedUrl = "", sessionOnly = true, embed = false, provider = "", sourceUrl = "", mediaId = "", provenance = "", promptTitle = "", promptDescription = "", promptStyle = "" }) {
     // An existing private-library row opens as itself: never a second
     // copy, never relabelled. Re-opening selects the same item.
     if (mediaId) {
@@ -368,6 +391,9 @@ export default function MediaStudio() {
           file: existing.file || file || null,
           url: existing.url || url,
           provenance: provenanceForItem({ ...existing, provenance: provenance || existing.provenance }),
+          promptTitle: existing.promptTitle || promptTitle,
+          promptDescription: existing.promptDescription || promptDescription,
+          promptStyle: existing.promptStyle || promptStyle,
         };
         setItems((current) => dedupeStudioItems(current.map((entry) => (entry.id === existing.id ? merged : entry))));
         return merged;
@@ -375,6 +401,7 @@ export default function MediaStudio() {
     }
     const item = {
       id: nextItemId(), file, kind, name, url, savedUrl, source, mediaId,
+      promptTitle, promptDescription, promptStyle,
       provenance: provenance || provenanceForItem({ source, kind }),
       sessionOnly, persisted: !sessionOnly, createdAt: Date.now(),
       embed, provider, sourceUrl,
@@ -388,8 +415,19 @@ export default function MediaStudio() {
   // the existing file instead of uploading a duplicate.
   async function openLibraryRow(row) {
     if (!row) return;
+    const rowPrompt = promptMetadataFromRow(row);
+    if (rowPrompt.title || rowPrompt.description)
+      setImagePrompt((current) => mergePromptRestore(current, rowPrompt));
     const existing = itemsRef.current.find((entry) => entry.mediaId === row.id);
-    if (existing) { sendToEditor(existing); return; }
+    if (existing) {
+      if (rowPrompt.description && !existing.promptDescription)
+        setItems((current) => current.map((entry) => (entry.id === existing.id
+          ? { ...entry, promptTitle: entry.promptTitle || rowPrompt.title,
+              promptDescription: rowPrompt.description,
+              promptStyle: entry.promptStyle || rowPrompt.style } : entry)));
+      sendToEditor({ ...existing, promptDescription: existing.promptDescription || rowPrompt.description });
+      return;
+    }
     setError("");
     try {
       const blob = await downloadMyMedia(authClient(), row);
@@ -399,6 +437,9 @@ export default function MediaStudio() {
         kind: row.content_kind, mediaId: row.id,
         provenance: row.provenance || "uploaded",
         source: sourceForProvenance(row.provenance),
+        promptTitle: rowPrompt.title,
+        promptDescription: rowPrompt.description,
+        promptStyle: rowPrompt.style,
         sessionOnly: false,
       });
       sendToEditor(item);
@@ -499,9 +540,12 @@ export default function MediaStudio() {
   }
 
   // --- Generator wiring: AI Image Studio stays the only image generator. ---
-  function handleArtworkReady({ file, url, kind }) {
+  function handleArtworkReady({ file, url, kind, prompt }) {
     if (!file || !url) return;
-    const item = addItem({ file, url, name: file.name || "Generated artwork", kind: "image", source: "generated", provenance: kind === "improved" ? "uploaded" : "ifund-image" });
+    const item = addItem({ file, url, name: file.name || "Generated artwork", kind: "image", source: "generated", provenance: kind === "improved" ? "uploaded" : "ifund-image",
+      promptTitle: prompt?.title || imagePrompt.title,
+      promptDescription: prompt?.description || imagePrompt.description,
+      promptStyle: prompt?.style || imagePrompt.style });
     lastGeneratedRef.current = { id: item.id, file };
     readAsDataUrl(file).then((dataUrl) => {
       if (dataUrl) setItems((current) => current.map((entry) => (entry.id === item.id ? { ...entry, dataUrl, url: dataUrl } : entry)));
@@ -519,14 +563,16 @@ export default function MediaStudio() {
 
   // Auto-save receipt: attach the private-library row to the studio
   // item and hand the still to the unified project as its start frame.
-  function handleArtworkStored({ mediaId, file, kind }) {
+  function handleArtworkStored({ mediaId, file, kind, prompt }) {
     if (!mediaId) return;
     const targetId = lastGeneratedRef.current?.id;
     setItems((current) => current.map((entry) =>
       (entry.id === targetId || entry.file === file ? { ...entry, mediaId } : entry)));
     setGeneratedImage({ nonce: Date.now(), mediaId, file,
       fileName: file?.name || "Generated artwork",
-      description: imagePrompt.description,
+      description: prompt?.description || imagePrompt.description,
+      title: prompt?.title || imagePrompt.title,
+      style: prompt?.style || imagePrompt.style,
       provenance: kind === "improved" ? "uploaded" : "ifund-image" });
   }
 
@@ -553,7 +599,9 @@ export default function MediaStudio() {
     setGeneratedImage({ nonce: Date.now(), mediaId: item.mediaId || "",
       file, fileName: item.name || "Generated artwork",
       url: item.dataUrl || item.url || "",
-      description: imagePrompt.description,
+      description: descriptionForTurnIntoVideo(item, imagePrompt, lastGeneratedRef.current?.id),
+      title: item.promptTitle || "",
+      style: item.promptStyle || "",
       provenance: provenanceForItem(item) });
     setVideoFocusNonce((current) => current + 1);
     setTab("generator");

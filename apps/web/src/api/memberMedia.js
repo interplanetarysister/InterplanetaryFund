@@ -56,7 +56,9 @@ function verifiedRow(row,owner){
   row.content_kind===LIBRARY_MIME[row.content_type][0]&&
   row.file_size>=1&&row.file_size<=LIBRARY_MIME[row.content_type][2]&&
   /^[a-f0-9]{64}$/.test(row.object_sha256||"")&&
-  typeof row.file_name==="string"&&row.file_name.length<=160;
+  typeof row.file_name==="string"&&row.file_name.length<=160&&
+  [row.prompt_title,row.prompt_description,row.prompt_style].every(v=>v==null||typeof v==="string")&&
+  (row.prompt_title||"").length<=150&&(row.prompt_description||"").length<=900&&(row.prompt_style||"").length<=40;
 }
 export async function listMyMedia(client,{fetcher=fetch}={}){
  return withMember(client,async({ownerId,token})=>{
@@ -67,12 +69,15 @@ export async function listMyMedia(client,{fetcher=fetch}={}){
   return data.items;
  });
 }
-export async function uploadMyMedia(client,file,{fetcher=fetch,source=null}={}){
+export async function uploadMyMedia(client,file,{fetcher=fetch,source=null,prompt=null}={}){
  const error=validateLibraryFile(file);if(error)throw Error(error);
  return withMember(client,async({token})=>{
   const r=await requestMedia(fetcher,"POST","/api/media/library",token,{
    file,headers:{"content-type":file.type,"x-ifund-file-name":encodeURIComponent(file.name),
-     ...(source?{"x-ifund-media-source":source}:{})}
+     ...(source?{"x-ifund-media-source":source}:{}),
+     ...(prompt?{"x-ifund-prompt-title":encodeURIComponent(String(prompt.title||"").slice(0,150)),
+       "x-ifund-prompt-description":encodeURIComponent(String(prompt.description||"").slice(0,900)),
+       "x-ifund-prompt-style":encodeURIComponent(String(prompt.style||"").slice(0,40))}:{})}
   });
   if(r.status!==201)throw Error("Media upload did not return the required receipt.");
   const data=await r.json().catch(()=>null);

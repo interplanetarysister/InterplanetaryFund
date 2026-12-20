@@ -65,7 +65,12 @@ async function record(env,fetcher,actor,id){
  * upload route reuse the inventory it already fetched for its own checks.
  */
 export const MEDIA_PROVENANCE=Object.freeze(["uploaded","ifund-image","extracted-frame","ifund-video","self-hosted-video","concierge-video"]);
-export async function storeMemberMediaBytes(env,fetcher,bucket,actor,{bytes,type,name,knownRows=null,adminUnlimited=null,provenance="uploaded"}){
+export function cleanPromptMetadata(raw){
+ if(!raw||typeof raw!=="object")return{prompt_title:null,prompt_description:null,prompt_style:null};
+ const clean=(v,max)=>{const t=typeof v==="string"?v.replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,max):"";return t||null;};
+ return{prompt_title:clean(raw.title,150),prompt_description:clean(raw.description,900),prompt_style:clean(raw.style,40)};
+}
+export async function storeMemberMediaBytes(env,fetcher,bucket,actor,{bytes,type,name,knownRows=null,adminUnlimited=null,provenance="uploaded",promptMetadata=null}){
  const rule=MIME[type];
  if(!rule)fail(415,"Choose a supported image, video or audio file.");
  const rows=knownRows??await memberRows(env,fetcher,actor,"id,owner_id,file_size");
@@ -93,6 +98,7 @@ export async function storeMemberMediaBytes(env,fetcher,bucket,actor,{bytes,type
    method:"POST",admin:true,prefer:"return=representation",
    body:{id,owner_id:actor.id,content_kind:rule[0],content_type:type,file_name:name,
     provenance:MEDIA_PROVENANCE.includes(provenance)?provenance:"uploaded",
+    ...cleanPromptMetadata(rule[0]==="image"?promptMetadata:null),
     file_size:bytes.length,object_store:"r2",object_path:key,object_etag:head.etag,
     object_sha256:sha,object_verified_at:new Date().toISOString()}
   });
@@ -145,7 +151,12 @@ async function upload(request,env,fetcher,bucket,actor){
  // stills are labelled uploaded, never claimed IFund-generated.
  const claimed=request.headers.get("x-ifund-media-source")||"";
  const provenance=rule[0]==="image"&&["ifund-image","extracted-frame"].includes(claimed)?claimed:"uploaded";
- const stored=await storeMemberMediaBytes(env,fetcher,bucket,actor,{bytes,type,name,knownRows:rows,adminUnlimited:admin,provenance});
+ // Generator prompt metadata (title/description/style) rides with the
+ // library row so Editor/Video in any browser know the image's own
+ // description. Bounded + cleaned server-side; images only.
+ const promptHeader=(n)=>{const v=request.headers.get(n)||"";if(v.length>4000)fail(400,"Prompt metadata is invalid.");try{return decodeURIComponent(v);}catch{fail(400,"Prompt metadata is invalid.");}};
+ const promptMetadata=rule[0]==="image"?{title:promptHeader("x-ifund-prompt-title"),description:promptHeader("x-ifund-prompt-description"),style:promptHeader("x-ifund-prompt-style")}:null;
+ const stored=await storeMemberMediaBytes(env,fetcher,bucket,actor,{bytes,type,name,knownRows:rows,adminUnlimited:admin,provenance,promptMetadata});
  return json(201,stored);
 }
 async function download(env,fetcher,bucket,actor,id){
@@ -229,7 +240,7 @@ export async function routeMemberMedia(request,env,fetcher=fetch){
   const actor=await member(request,env,fetcher),bucket=env.IFUND_CAMPAIGN_MEDIA;
   if(parts.length===3&&request.method==="POST")return await upload(request,env,fetcher,bucket,actor);
   if(parts.length===3&&request.method==="GET"){
-   const rows=await memberRows(env,fetcher,actor,"id,owner_id,content_kind,content_type,file_name,file_size,created_at,deletion_requested_at,object_sha256,provenance");
+   const rows=await memberRows(env,fetcher,actor,"id,owner_id,content_kind,content_type,file_name,file_size,created_at,deletion_requested_at,object_sha256,provenance,prompt_title,prompt_description,prompt_style");
    return json(200,{items:rows});
   }
   if(parts.length===4&&parts[3]==="all"&&request.method==="DELETE"){
