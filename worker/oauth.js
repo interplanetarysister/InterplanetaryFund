@@ -179,6 +179,54 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const JSON_TYPE = /^application\/json(?:\s*;|\s*$)/i;
+// Some provider APIs (GitHub's api.github.com in particular) reject requests
+// without a User-Agent. Send an honest app identifier on every provider call.
+export const IFUND_OAUTH_USER_AGENT = 'InterplanetaryFund-Connections/1.0 (+https://interplanetaryfund.com)';
+const REDDIT_USER_AGENT = 'web:interplanetaryfund.connections:1.0 (contact: support@interplanetaryfund.com)';
+function providerUserAgent(config) {
+  return config?.useRedditUserAgent ? REDDIT_USER_AGENT : IFUND_OAUTH_USER_AGENT;
+}
+
+// Coded callback failure stages. The stage (plus a sanitized provider error
+// code / HTTP status) is safe to return to the member and to log; secret,
+// token, and authorization-code values must never ride along.
+export class OAuthStageError extends Error {
+  constructor(stage, options = {}) {
+    super(options.message || 'Provider authorization could not be verified.');
+    this.name = 'OAuthStageError';
+    this.stage = stage;
+    this.providerError = sanitizeProviderErrorCode(options.providerError);
+    this.providerStatus = Number.isInteger(options.providerStatus) ? options.providerStatus : null;
+    this.httpStatus = Number.isInteger(options.httpStatus) ? options.httpStatus : 400;
+  }
+}
+export function sanitizeProviderErrorCode(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return /^[A-Za-z0-9_.\-]{1,64}$/.test(trimmed) ? trimmed : null;
+}
+const CALLBACK_STAGE_MESSAGES = Object.freeze({
+  invalid_request: 'The provider response was incomplete. Return to Connections and start again.',
+  tx_not_found: 'This connection attempt could not be found. Return to Connections and start again.',
+  tx_expired: 'This connection attempt expired. Return to Connections and start again.',
+  exchange_rejected: 'The provider rejected the connection exchange. Return to Connections and start again.',
+  identity_rejected: 'The provider account identity could not be verified. Return to Connections and start again.',
+  store_failed: 'The connection was verified but could not be saved. Return to Connections and start again.',
+  callback_failed: 'Provider authorization could not be verified. Return to Connections and start again.',
+});
+function callbackStageResponse(error) {
+  const stage = error instanceof OAuthStageError ? error.stage : 'callback_failed';
+  const body = {
+    error: CALLBACK_STAGE_MESSAGES[stage] || CALLBACK_STAGE_MESSAGES.callback_failed,
+    stage,
+  };
+  if (error instanceof OAuthStageError) {
+    if (error.providerError) body.provider_error = error.providerError;
+    if (error.providerStatus) body.provider_status = error.providerStatus;
+    return response(error.httpStatus, body);
+  }
+  return response(400, body);
+}
 
 function base64url(bytes) {
   let binary = '';
@@ -388,9 +436,11 @@ export function providerConfig(provider, env) {
   };
   const approvalFlag = approvalFlags[provider];
   if (approvalFlag && env[approvalFlag] !== 'true') return null;
-  const clientId = env[config.clientId];
-  const clientSecret = env[config.clientSecret];
-  if (typeof clientId !== 'string' || !clientId.trim() || typeof clientSecret !== 'string' || !clientSecret.trim()) {
+  // Trim before use, not just for the emptiness check: a pasted secret with
+  // stray whitespace must not be sent to the provider verbatim.
+  const clientId = typeof env[config.clientId] === 'string' ? env[config.clientId].trim() : '';
+  const clientSecret = typeof env[config.clientSecret] === 'string' ? env[config.clientSecret].trim() : '';
+  if (!clientId || !clientSecret) {
     return null;
   }
   const scopes = [...config.scopes];
@@ -408,13 +458,27 @@ export function providerConfig(provider, env) {
   }
   return { ...config, scopes, clientId, clientSecret };
 }
+function providerResponseError(res, data) {
+  // Only a sanitized provider error CODE and the HTTP status are carried —
+  // never provider messages, which can echo request material.
+  const raw = typeof data?.error === 'string' ? data.error
+    : typeof data?.error?.code === 'string' ? data.error.code
+    : typeof data?.code === 'string' ? data.code : null;
+  return Object.assign(new Error('OAuth provider request failed.'), {
+    providerError: sanitizeProviderErrorCode(raw),
+    providerStatus: res.status,
+  });
+}
 export async function limitedJson(res) {
-  if (!res.ok) throw new Error('OAuth provider request failed.');
   const type = res.headers.get('content-type') || '';
-  if (!JSON_TYPE.test(type)) throw new Error('OAuth provider returned an invalid response.');
+  if (!JSON_TYPE.test(type)) {
+    throw Object.assign(new Error('OAuth provider returned an invalid response.'), { providerStatus: res.status });
+  }
   const declaredLength = Number(res.headers.get('content-length'));
   if (Number.isFinite(declaredLength) && declaredLength > 32768) throw new Error('OAuth provider response was too large.');
-  if (!res.body) throw new Error('OAuth provider returned an empty response.');
+  if (!res.body) {
+    throw Object.assign(new Error('OAuth provider returned an empty response.'), { providerStatus: res.status });
+  }
   const reader = res.body.getReader();
   const chunks = [];
   let length = 0;
@@ -432,8 +496,16 @@ export async function limitedJson(res) {
   let offset = 0;
   for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength; }
   const body = decoder.decode(merged);
-  const data = JSON.parse(body);
-  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('OAuth provider returned an invalid response.');
+  let data;
+  try {
+    data = JSON.parse(body);
+  } catch {
+    throw Object.assign(new Error('OAuth provider returned an invalid response.'), { providerStatus: res.status });
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw Object.assign(new Error('OAuth provider returned an invalid response.'), { providerStatus: res.status });
+  }
+  if (!res.ok) throw providerResponseError(res, data);
   return data;
 }
 // Workers supports manual redirects. The non-2xx checks below reject redirects
@@ -448,7 +520,7 @@ export async function supabaseRequest(env, path, options = {}, fetcher = fetch) 
   if (!res.ok) throw new Error('OAuth credential storage failed.');
   return res;
 }
-async function exchangeCode(provider, config, code, verifier, redirectUri, fetcher) {
+export async function exchangeCode(provider, config, code, verifier, redirectUri, fetcher) {
   const form = new URLSearchParams();
   if (!config.noGrantType) form.set('grant_type', 'authorization_code');
   form.set('code', code);
@@ -466,8 +538,7 @@ async function exchangeCode(provider, config, code, verifier, redirectUri, fetch
   if (config.pkce) form.set('code_verifier', verifier);
   for (const [key, value] of Object.entries(config.tokenParams || {})) form.set(key, value);
 
-  const headers = { accept: 'application/json' };
-  if (config.useRedditUserAgent) headers['user-agent'] = 'web:interplanetaryfund.connections:1.0 (contact: support@interplanetaryfund.com)';
+  const headers = { accept: 'application/json', 'user-agent': providerUserAgent(config) };
   let endpoint = config.token;
   let options;
   if (config.tokenMethod === 'GET') {
@@ -486,13 +557,29 @@ async function exchangeCode(provider, config, code, verifier, redirectUri, fetch
     };
   }
 
-  const res = await fetcher(endpoint, options);
-  const token = await limitedJson(res);
-  if (config.requireOk && token.ok !== true) throw new Error('OAuth provider rejected the exchange.');
+  let res;
+  let token;
+  try {
+    res = await fetcher(endpoint, options);
+    token = await limitedJson(res);
+  } catch (e) {
+    throw new OAuthStageError('exchange_rejected', {
+      providerError: e?.providerError, providerStatus: e?.providerStatus,
+    });
+  }
+  // GitHub (and Slack) report exchange failure in a 200 JSON body:
+  // { error: 'incorrect_client_credentials' } / { ok: false, error: '...' }.
+  // Parse that explicitly instead of falling through to a generic failure.
+  if (token.error || (config.requireOk && token.ok !== true)) {
+    throw new OAuthStageError('exchange_rejected', {
+      providerError: typeof token.error === 'string' ? token.error : null,
+      providerStatus: res.status,
+    });
+  }
   if (typeof token.access_token !== 'string' || !token.access_token ||
       (!config.allowMissingTokenType && token.token_type?.toLowerCase() !== 'bearer') ||
       (token.token_type && token.token_type.toLowerCase() !== 'bearer')) {
-    throw new Error('OAuth provider did not issue a bearer token.');
+    throw new OAuthStageError('exchange_rejected', { providerStatus: res.status });
   }
 
   // Instagram Login issues a short-lived token first. Exchange it server-side
@@ -503,18 +590,28 @@ async function exchangeCode(provider, config, code, verifier, redirectUri, fetch
     longLived.searchParams.set('client_secret', config.clientSecret);
     longLived.searchParams.set('access_token', token.access_token);
     const longResponse = await fetcher(longLived.toString(), {
-      method: 'GET', headers: { accept: 'application/json' },
+      method: 'GET', headers: { accept: 'application/json', 'user-agent': providerUserAgent(config) },
       redirect: 'manual', signal: AbortSignal.timeout(10000),
     });
-    const longToken = await limitedJson(longResponse);
-    if (typeof longToken.access_token !== 'string' || !longToken.access_token) {
-      throw new Error('Instagram did not issue a long-lived token.');
+    let longToken;
+    try {
+      longToken = await limitedJson(longResponse);
+    } catch (e) {
+      throw new OAuthStageError('exchange_rejected', {
+        providerError: e?.providerError, providerStatus: e?.providerStatus,
+      });
+    }
+    if (longToken.error || typeof longToken.access_token !== 'string' || !longToken.access_token) {
+      throw new OAuthStageError('exchange_rejected', {
+        providerError: typeof longToken.error === 'string' ? longToken.error : null,
+        providerStatus: longResponse.status,
+      });
     }
     return { ...token, ...longToken, permissions: token.permissions, scope: token.scope };
   }
   return token;
 }
-async function fetchIdentity(config, token, fetcher) {
+export async function fetchIdentity(config, token, fetcher) {
   // Providers whose identity arrives in the token response itself (Notion
   // MCP OAuth: user_id/workspace_id on code exchange, preserved in the
   // encrypted vault payload as `subject` for refresh rechecks). No profile
@@ -523,7 +620,7 @@ async function fetchIdentity(config, token, fetcher) {
     const subject = config.subjectFromToken(token);
     if ((typeof subject !== 'string' && typeof subject !== 'number') ||
         !String(subject) || String(subject).length > 255) {
-      throw new Error('OAuth provider identity could not be verified.');
+      throw new OAuthStageError('identity_rejected');
     }
     const scopeValue = token.scope || token.scopes;
     const grantedScopes = Array.isArray(scopeValue)
@@ -536,45 +633,69 @@ async function fetchIdentity(config, token, fetcher) {
   const res = await fetcher(config.profile, {
     headers: {
       authorization: 'Bearer ' + token.access_token, accept: 'application/json',
+      'user-agent': providerUserAgent(config),
       ...(config.profileClientId ? { 'Client-Id': config.clientId } : {}),
-      ...(config.useRedditUserAgent ? { 'user-agent': 'web:interplanetaryfund.connections:1.0 (contact: support@interplanetaryfund.com)' } : {}),
     },
     redirect: 'manual', signal: AbortSignal.timeout(10000),
   });
-  const data = await limitedJson(res);
-  if (config.requireOk && data.ok !== true) throw new Error('OAuth provider identity was rejected.');
-  const subject = config.subject(data);
-  if (typeof subject !== 'string' && typeof subject !== 'number') {
-    throw new Error('OAuth provider identity could not be verified.');
+  let data;
+  try {
+    data = await limitedJson(res);
+  } catch (e) {
+    throw new OAuthStageError('identity_rejected', {
+      providerError: e?.providerError, providerStatus: e?.providerStatus,
+    });
   }
-  if (!String(subject) || String(subject).length > 255) {
-    throw new Error('OAuth provider identity could not be verified.');
+  if (data.error || (config.requireOk && data.ok !== true)) {
+    throw new OAuthStageError('identity_rejected', {
+      providerError: typeof data.error === 'string' ? data.error : null,
+      providerStatus: res.status,
+    });
+  }
+  const subject = config.subject(data);
+  if ((typeof subject !== 'string' && typeof subject !== 'number') ||
+      !String(subject) || String(subject).length > 255) {
+    throw new OAuthStageError('identity_rejected', { providerStatus: res.status });
   }
 
   let grantedScopes = [];
   if (config.permissions) {
     const permissionResponse = await fetcher(config.permissions, {
-      headers: { authorization: 'Bearer ' + token.access_token, accept: 'application/json' },
+      headers: { authorization: 'Bearer ' + token.access_token, accept: 'application/json', 'user-agent': providerUserAgent(config) },
       redirect: 'manual', signal: AbortSignal.timeout(10000),
     });
-    const permissionData = await limitedJson(permissionResponse);
+    let permissionData;
+    try {
+      permissionData = await limitedJson(permissionResponse);
+    } catch (e) {
+      throw new OAuthStageError('identity_rejected', {
+        providerError: e?.providerError, providerStatus: e?.providerStatus,
+      });
+    }
     grantedScopes = (Array.isArray(permissionData.data) ? permissionData.data : [])
       .filter((item) => item?.status === 'granted')
       .map((item) => String(item.permission || ''))
       .filter(Boolean);
     if (config.requiredScopes?.some((scope) => !grantedScopes.includes(scope))) {
-      throw new Error('Required provider permissions were not granted.');
+      throw new OAuthStageError('identity_rejected', { providerStatus: permissionResponse.status });
     }
   }
 
   if (config.capability) {
     const capabilityResponse = await fetcher(config.capability, {
-      headers: { authorization: 'Bearer ' + token.access_token, accept: 'application/json' },
+      headers: { authorization: 'Bearer ' + token.access_token, accept: 'application/json', 'user-agent': providerUserAgent(config) },
       redirect: 'manual', signal: AbortSignal.timeout(10000),
     });
-    const capabilityData = await limitedJson(capabilityResponse);
+    let capabilityData;
+    try {
+      capabilityData = await limitedJson(capabilityResponse);
+    } catch (e) {
+      throw new OAuthStageError('identity_rejected', {
+        providerError: e?.providerError, providerStatus: e?.providerStatus,
+      });
+    }
     if (typeof config.verifyCapability === 'function' && !config.verifyCapability(capabilityData)) {
-      throw new Error('The required provider account capability could not be verified.');
+      throw new OAuthStageError('identity_rejected', { providerStatus: capabilityResponse.status });
     }
   }
 
@@ -629,8 +750,7 @@ async function refreshProviderToken(provider, config, previous, fetcher) {
   for (const [key, value] of Object.entries(config.tokenParams || {})) {
     if (provider !== 'facebook_pages') form.set(key, value);
   }
-  const headers = { accept: 'application/json' };
-  if (config.useRedditUserAgent) headers['user-agent'] = 'web:interplanetaryfund.connections:1.0 (contact: support@interplanetaryfund.com)';
+  const headers = { accept: 'application/json', 'user-agent': providerUserAgent(config) };
   let endpoint = config.token;
   let options;
   if (provider === 'facebook_pages' || config.tokenMethod === 'GET') {
@@ -967,77 +1087,125 @@ export async function routeOAuthRequest(request, env, fetcher = fetch) {
   if (!account) return response(401, { error: 'Sign in to finish provider authorization.' });
 
   try {
-    const body = await limitedRequestJson(request);
+    let body;
+    try {
+      body = await limitedRequestJson(request);
+    } catch {
+      throw new OAuthStageError('invalid_request');
+    }
     const code = typeof body.code === 'string' ? body.code : '';
     const state = typeof body.state === 'string' ? body.state : '';
     if (!code || code.length > 4096 || !state || state.length > 256 ||
         body.redirect_uri !== redirectUri) {
-      return response(400, { error: 'Provider authorization could not be verified.' });
+      throw new OAuthStageError('invalid_request');
     }
 
+    // Look the transaction up WITHOUT deleting it. The row is consumed only
+    // after the connection is stored, so an exchange/identity/store failure
+    // leaves a diagnosable trace and does not burn the state up front. A
+    // completed transaction is deleted below and can never be replayed;
+    // the provider authorization code is single-use at the provider, and
+    // the 10-minute TTL plus owner/provider/redirect binding still apply.
     const hash = await digest(state);
     const params = new URLSearchParams({
       select: 'state_hash,owner_id,provider,verifier_ciphertext,redirect_uri,expires_at,created_at',
       state_hash: 'eq.' + hash, provider: 'eq.' + provider,
       owner_id: 'eq.' + account.uid,
-      expires_at: 'gt.' + new Date().toISOString(),
     });
-    const txResponse = await supabaseRequest(env, 'ifund_oauth_transactions?' + params.toString(), {
-      method: 'DELETE', headers: { Prefer: 'return=representation' },
-    }, fetcher);
-    const rows = await txResponse.json();
+    let rows;
+    try {
+      const txResponse = await supabaseRequest(env, 'ifund_oauth_transactions?' + params.toString(), {}, fetcher);
+      rows = await txResponse.json();
+    } catch {
+      throw new OAuthStageError('callback_failed', { httpStatus: 503 });
+    }
     if (!Array.isArray(rows) || rows.length !== 1 || rows[0].provider !== provider ||
         rows[0].owner_id !== account.uid || rows[0].redirect_uri !== redirectUri ||
         !(await constantTimeEqual(rows[0].state_hash, hash))) {
-      return response(400, { error: 'Provider authorization could not be verified.' });
+      throw new OAuthStageError('tx_not_found');
+    }
+    if (!(Date.parse(rows[0].expires_at) > Date.now())) {
+      throw new OAuthStageError('tx_expired');
     }
 
-    const verifierRecord = await decryptOAuthValue(rows[0].verifier_ciphertext, env);
-    if (typeof verifierRecord.verifier !== 'string') throw new Error('Invalid PKCE verifier.');
+    let verifierRecord;
+    try {
+      verifierRecord = await decryptOAuthValue(rows[0].verifier_ciphertext, env);
+    } catch {
+      throw new OAuthStageError('callback_failed', { httpStatus: 503 });
+    }
+    if (typeof verifierRecord.verifier !== 'string') {
+      throw new OAuthStageError('callback_failed', { httpStatus: 503 });
+    }
     const token = await exchangeCode(provider, config, code, verifierRecord.verifier, redirectUri, fetcher);
     const identity = await fetchIdentity(config, token, fetcher);
-    const existingQuery = new URLSearchParams({
-      select: 'provider_subject,token_ciphertext', owner_id: 'eq.' + rows[0].owner_id,
-      status: 'eq.active',
-      provider: 'eq.' + provider, limit: '1',
-    });
-    const existingResponse = await supabaseRequest(env, 'ifund_provider_tokens?' + existingQuery.toString(), {}, fetcher);
-    const existingRows = await existingResponse.json();
-    let previousTokens = null;
-    if (Array.isArray(existingRows) && existingRows.length === 1 && existingRows[0].provider_subject === identity.subject) {
-      previousTokens = await decryptOAuthValue(existingRows[0].token_ciphertext, env);
+
+    let savedValue;
+    try {
+      const existingQuery = new URLSearchParams({
+        select: 'provider_subject,token_ciphertext', owner_id: 'eq.' + rows[0].owner_id,
+        status: 'eq.active',
+        provider: 'eq.' + provider, limit: '1',
+      });
+      const existingResponse = await supabaseRequest(env, 'ifund_provider_tokens?' + existingQuery.toString(), {}, fetcher);
+      const existingRows = await existingResponse.json();
+      let previousTokens = null;
+      if (Array.isArray(existingRows) && existingRows.length === 1 && existingRows[0].provider_subject === identity.subject) {
+        previousTokens = await decryptOAuthValue(existingRows[0].token_ciphertext, env);
+      }
+      const refreshToken = typeof token.refresh_token === 'string' && token.refresh_token
+        ? token.refresh_token : previousTokens?.refresh_token || null;
+      const tokenPayload = {
+        subject: identity.subject,
+        access_token: token.access_token,
+        refresh_token: refreshToken,
+        token_type: 'Bearer',
+        scope: typeof token.scope === 'string' ? token.scope : identity.grantedScopes.join(' '),
+        expires_at: Number.isFinite(Number(token.expires_in)) ? new Date(Date.now() + Number(token.expires_in) * 1000).toISOString() : null,
+        refresh_expires_at: Number.isFinite(Number(token.refresh_token_expires_in || token.refresh_expires_in))
+          ? new Date(Date.now() + Number(token.refresh_token_expires_in || token.refresh_expires_in) * 1000).toISOString()
+          : previousTokens?.refresh_expires_at || null,
+      };
+      const encryptedTokens = await encryptOAuthValue(tokenPayload, env);
+      // Granted scopes must come from the provider token/permission response,
+      // never from a browser-supplied callback query parameter.
+      const scopes = identity.grantedScopes;
+      const saved = await supabaseRequest(env, 'rpc/ifund_store_provider_connection_v3', {
+        method: 'POST', body: JSON.stringify({
+          p_owner_id: rows[0].owner_id, p_provider: provider,
+          p_provider_subject: identity.subject, p_token_ciphertext: encryptedTokens,
+          p_granted_scopes: scopes,
+          p_expires_at: tokenPayload.expires_at,
+          p_refresh_expires_at: tokenPayload.refresh_expires_at,
+          p_key_version: 1, p_event_type: 'connected', p_authorized_at: rows[0].created_at,
+        }),
+      }, fetcher);
+      savedValue = await saved.json();
+    } catch {
+      throw new OAuthStageError('store_failed', { httpStatus: 503 });
     }
-    const refreshToken = typeof token.refresh_token === 'string' && token.refresh_token
-      ? token.refresh_token : previousTokens?.refresh_token || null;
-    const tokenPayload = {
-      subject: identity.subject,
-      access_token: token.access_token,
-      refresh_token: refreshToken,
-      token_type: 'Bearer',
-      scope: typeof token.scope === 'string' ? token.scope : identity.grantedScopes.join(' '),
-      expires_at: Number.isFinite(Number(token.expires_in)) ? new Date(Date.now() + Number(token.expires_in) * 1000).toISOString() : null,
-      refresh_expires_at: Number.isFinite(Number(token.refresh_token_expires_in || token.refresh_expires_in))
-        ? new Date(Date.now() + Number(token.refresh_token_expires_in || token.refresh_expires_in) * 1000).toISOString()
-        : previousTokens?.refresh_expires_at || null,
-    };
-    const encryptedTokens = await encryptOAuthValue(tokenPayload, env);
-    // Granted scopes must come from the provider token/permission response,
-    // never from a browser-supplied callback query parameter.
-    const scopes = identity.grantedScopes;
-    const saved = await supabaseRequest(env, 'rpc/ifund_store_provider_connection_v3', {
-      method: 'POST', body: JSON.stringify({
-        p_owner_id: rows[0].owner_id, p_provider: provider,
-        p_provider_subject: identity.subject, p_token_ciphertext: encryptedTokens,
-        p_granted_scopes: scopes,
-        p_expires_at: tokenPayload.expires_at,
-        p_refresh_expires_at: tokenPayload.refresh_expires_at,
-        p_key_version: 1, p_event_type: 'connected', p_authorized_at: rows[0].created_at,
-      }),
-    }, fetcher);
-    if (await saved.json() !== true) return response(409, { error: 'The connection changed. Start a new authorization.' });
+    if (savedValue !== true) {
+      throw new OAuthStageError('store_failed', { httpStatus: 409 });
+    }
+
+    // Consume the transaction only now that the connection is stored. If
+    // this delete fails, the row still expires within its TTL and the
+    // provider code is already spent, so the callback cannot be replayed
+    // into a second connection.
+    try {
+      const consumeParams = new URLSearchParams({
+        state_hash: 'eq.' + hash, provider: 'eq.' + provider,
+        owner_id: 'eq.' + account.uid,
+      });
+      await supabaseRequest(env, 'ifund_oauth_transactions?' + consumeParams.toString(), {
+        method: 'DELETE', headers: { Prefer: 'return=minimal' },
+      }, fetcher);
+    } catch {
+      // Connection is stored; expiry + spent provider code bound the replay risk.
+    }
     return response(200, { provider, status: 'connected', verified: true });
-  } catch {
-    return response(400, { error: 'Provider authorization could not be verified.' });
+  } catch (e) {
+    return callbackStageResponse(e);
   }
 }
 

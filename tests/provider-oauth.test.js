@@ -344,7 +344,7 @@ test('Meta callback verifies granted Page scopes and a publishable Page before s
   const state = 'meta-state-token';
   const verifierCiphertext = await encryptOAuthValue({ verifier: 'unused-verifier' }, env);
   const tx = {
-    state_hash: await hash(state), owner_id: uid, provider: 'facebook_pages', verifier_ciphertext: verifierCiphertext, created_at: "2026-11-11T08:00:00Z",
+    state_hash: await hash(state), owner_id: uid, provider: 'facebook_pages', verifier_ciphertext: verifierCiphertext, created_at: "2026-11-11T08:00:00Z", expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
     redirect_uri: base + '/oauth/callback/facebook_pages',
   };
   const fetcher = async (url, options = {}) => {
@@ -393,7 +393,7 @@ test('Instagram callback exchanges short token for long-lived token before encry
   const state = 'instagram-state-token';
   const verifierCiphertext = await encryptOAuthValue({ verifier: 'unused-verifier' }, env);
   const tx = {
-    state_hash: await hash(state), owner_id: uid, provider: 'instagram', verifier_ciphertext: verifierCiphertext, created_at: "2026-11-11T08:00:00Z",
+    state_hash: await hash(state), owner_id: uid, provider: 'instagram', verifier_ciphertext: verifierCiphertext, created_at: "2026-11-11T08:00:00Z", expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
     redirect_uri: base + '/oauth/callback/instagram',
   };
   const fetcher = async (url, options = {}) => {
@@ -446,7 +446,7 @@ test('callback consumes one-use state, verifies identity, and persists only encr
   const stateHash = await hash(state);
   const verifierCiphertext = await encryptOAuthValue({ verifier }, env);
   const tx = {
-    state_hash: stateHash, owner_id: uid, provider: 'google', verifier_ciphertext: verifierCiphertext, created_at: "2026-11-11T08:00:00Z",
+    state_hash: stateHash, owner_id: uid, provider: 'google', verifier_ciphertext: verifierCiphertext, created_at: "2026-11-11T08:00:00Z", expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
     redirect_uri: base + '/oauth/callback/google',
   };
   const calls = [];
@@ -610,6 +610,8 @@ test('X confidential OAuth code exchange uses Basic auth without duplicate clien
     owner_id: uid,
     provider: 'x',
     verifier_ciphertext: await encryptOAuthValue({ verifier }, xEnv),
+    expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+    created_at: new Date().toISOString(),
     redirect_uri: base + '/oauth/callback/x',
   };
   const fetcher = async (url, options = {}) => {

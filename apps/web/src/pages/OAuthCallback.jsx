@@ -63,7 +63,18 @@ export default function OAuthCallback() {
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result.status !== "connected") {
-        throw new Error(result.error || "Provider authorization could not be verified.");
+        // Surface the server's failure stage (and sanitized provider error
+        // code) so a failed connection is diagnosable instead of generic.
+        const stage = typeof result.stage === "string" && /^[a-z_]{1,40}$/.test(result.stage)
+          ? result.stage : "";
+        const providerError = typeof result.provider_error === "string" &&
+          /^[A-Za-z0-9_.\-]{1,64}$/.test(result.provider_error)
+          ? result.provider_error : "";
+        const detail = [stage, providerError].filter(Boolean).join(": ");
+        throw new Error(
+          (result.error || "Provider authorization could not be verified.") +
+          (detail ? " (" + detail + ")" : ""),
+        );
       }
       return { connected: true };
     };
