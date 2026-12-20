@@ -141,7 +141,9 @@ test("production story config is enabled; preview config stays disabled", () => 
 });
 
 test("no-source worker configs omit main so deploys fail closed", () => {
-  for (const name of ["ifund-workflows", "ifund-notifications", "ifund-stitch-scheduler",
+  // ifund-notifications and ifund-stitch-scheduler left this list
+  // 2026-12-19: live source recovered byte-identical into the repo.
+  for (const name of ["ifund-workflows",
     "ifund-funding-source-monitor", "ifund-agent-ops-autonomy", "ifund-email-ingress"]) {
     const cfg = readFileSync(new URL(`../workers/${name}/wrangler.jsonc`, import.meta.url), "utf8");
     assert.doesNotMatch(cfg, /"main":/, name);

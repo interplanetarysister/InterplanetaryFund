@@ -1,11 +1,17 @@
 {
-  // Member-mail outbox dispatcher (Phase 3). Cron-only: no routes,
-  // workers_dev disabled, fetch handler returns 404. Serves every
+  // Member-mail outbox dispatcher (Phase 3). No routes, workers_dev
+  // disabled, and NO cron of its own: the account is at the Workers
+  // Free limit of five cron triggers, so ifund-stitch-scheduler's
+  // existing */5 tick triggers one pass via service binding
+  // (POST /internal/mail-dispatch, secret-gated; every other fetch
+  // 404s). Serves every
   // entitled member's queued mail; no account is special-cased.
   // Bindings (values set at deploy, never in repo):
   //   plain_text: IFUND_MAIL_DISPATCH_ENABLED ("enabled" to arm;
   //     anything else = fail-closed, claims nothing), SUPABASE_URL
-  //   secret_text: RESEND_API_KEY, SUPABASE_SECRET_KEY
+  //   secret_text: RESEND_API_KEY, SUPABASE_SECRET_KEY,
+  //     IFUND_MAIL_DISPATCH_TRIGGER_SECRET (shared with
+  //     ifund-stitch-scheduler; set via Cloudflare API only)
   //     (SUPABASE_SERVICE_ROLE_KEY accepted as fallback by the code)
   // Deploy must preserve existing bindings (keep_bindings/keep_vars).
   // Do NOT arm until: migration 20261219230000 applied, Resend domain
@@ -23,6 +29,5 @@
     "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": true },
     "traces": { "enabled": true, "persist": true, "head_sampling_rate": 0.1 },
     "issues": { "enabled": true }
-  },
-  "triggers": { "crons": ["*/5 * * * *"] }
+  }
 }

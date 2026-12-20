@@ -1,16 +1,28 @@
 {
-  // Production config record (verified against Cloudflare 2026-12-17).
+  // Production config record (bindings re-verified against Cloudflare
+  // 2026-12-19). Source recovered byte-identical 2026-12-19 (see
+  // README.md), then extended with the mail-dispatch piggyback: the
+  // account is at the Workers Free limit of five cron triggers, so
+  // this existing */5 tick triggers ifund-mail-dispatcher via service
+  // binding instead of the dispatcher owning a cron.
   // Binding VALUES are not recorded: deploys must preserve existing
-  // bindings (API keep_bindings / wrangler keep_vars) so plain_text and
-  // secret bindings survive. Observability is uniform across active
-  // Workers: logs 1.0 persisted, traces 0.1, issues, redacted query.
-  // CONFIG RECORD ONLY — no deployable source in this repo; "main" is
-  // deliberately omitted so a deploy fails closed instead of replacing
-  // the live Worker blind. Cron */5. Bindings: service IFUND_NOTIFICATION_HEALTH, IFUND_STITCH_OPPORTUNITIES, IFUND_WORKFLOW_HEALTH; plain_text IFUND_STITCH_*_ENABLED flags (10).
+  // bindings (API keep_bindings: plain_text, secret_text, service /
+  // wrangler keep_vars) so flags and the trigger secret survive.
+  // Bindings: service IFUND_NOTIFICATION_HEALTH (ifund-notifications),
+  // IFUND_STITCH_OPPORTUNITIES (ifund-funding-source-monitor),
+  // IFUND_WORKFLOW_HEALTH (ifund-workflows), IFUND_MAIL_DISPATCHER
+  // (ifund-mail-dispatcher); plain_text IFUND_STITCH_*_ENABLED flags
+  // (13, incl. IFUND_STITCH_MAIL_DISPATCH_ENABLED kill switch for the
+  // piggyback call only — it does not arm the dispatcher);
+  // secret_text IFUND_MAIL_DISPATCH_TRIGGER_SECRET (shared with the
+  // dispatcher, set via Cloudflare API only, never in repo).
+  // Cron */5 managed via the schedules API, unchanged by deploys.
   "$schema": "https://json.schemastore.org/wrangler.json",
   "name": "ifund-stitch-scheduler",
+  "main": "index.mjs",
   "compatibility_date": "2026-11-01",
   "workers_dev": false,
+  "keep_vars": true,
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,
@@ -18,5 +30,6 @@
     "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": true },
     "traces": { "enabled": true, "persist": true, "head_sampling_rate": 0.1 },
     "issues": { "enabled": true }
-  }
+  },
+  "triggers": { "crons": ["*/5 * * * *"] }
 }

@@ -22,3 +22,17 @@ Deploy only with bindings preserved (API `keep_bindings` /
 wrangler `keep_vars`): 3 service bindings, 12 `IFUND_STITCH_*_ENABLED`
 plain_text flags (values never in repo beyond the enabled/disabled
 state recorded in wrangler.jsonc comments).
+
+## Mail-dispatch piggyback (2026-12-19)
+
+The account is at the Workers Free limit of five cron triggers, so
+this existing `*/5` tick also triggers one `ifund-mail-dispatcher`
+pass via the `IFUND_MAIL_DISPATCHER` service binding
+(`POST /internal/mail-dispatch`, shared-secret header
+`IFUND_MAIL_DISPATCH_TRIGGER_SECRET`, secret_text on both Workers,
+set via the Cloudflare API only). It runs after all existing
+health/job work and log lines, is fully try/catch-wrapped with a
+120s timeout, and logs state codes/counts only. Kill switch:
+`IFUND_STITCH_MAIL_DISPATCH_ENABLED` (plain_text) gates only the
+call; it does not arm the dispatcher, which stays fail-closed until
+its own flag + Resend key + Supabase secret are set.

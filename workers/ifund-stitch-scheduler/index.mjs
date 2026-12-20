@@ -41,6 +41,35 @@ async function health(env){
  }
  return checks;
 }
+// Mail-dispatch piggyback (2026-12-19): the account is at the Workers
+// Free limit of five cron triggers, so this existing */5 tick also
+// triggers one ifund-mail-dispatcher pass via service binding. It
+// runs AFTER all existing health/job work and their log lines, is
+// wrapped so it can never break or delay-fail the host tick, and arms
+// nothing: the dispatcher stays fail-closed until its own
+// IFUND_MAIL_DISPATCH_ENABLED flag, Resend key, and Supabase secret
+// are set. The shared secret lives only in secret_text bindings on
+// both Workers (IFUND_MAIL_DISPATCH_TRIGGER_SECRET). Logs carry
+// state codes and counts only, never member content.
+export async function piggybackMailDispatch(env){
+ if(env.IFUND_STITCH_MAIL_DISPATCH_ENABLED!=="enabled")return{job:"mail-dispatch",state:"disabled"};
+ const bound=env.IFUND_MAIL_DISPATCHER;
+ const secret=typeof env.IFUND_MAIL_DISPATCH_TRIGGER_SECRET==="string"?env.IFUND_MAIL_DISPATCH_TRIGGER_SECRET.trim():"";
+ if(!bound||typeof bound.fetch!=="function")return{job:"mail-dispatch",state:"blocked_missing_binding"};
+ if(secret.length<32)return{job:"mail-dispatch",state:"blocked_missing_secret"};
+ try{
+  const r=await bound.fetch("https://ifund.internal/internal/mail-dispatch",{
+   method:"POST",
+   headers:{"x-ifund-mail-dispatch-secret":secret},
+   signal:AbortSignal.timeout(120000)
+  });
+  const d=await r.json().catch(()=>null);
+  if(r.status===200&&d?.ok===true)return{job:"mail-dispatch",state:"dispatched",claimed:d.claimed|0,sent:d.sent|0,requeued:d.requeued|0,failed:d.failed|0};
+  if(r.status===503&&d?.reason==="dispatcher_not_configured")return{job:"mail-dispatch",state:"dispatcher_not_configured"};
+  if(r.status===503)return{job:"mail-dispatch",state:"claim_unavailable"};
+  return{job:"mail-dispatch",state:"failed",status:r.status};
+ }catch{return{job:"mail-dispatch",state:"unavailable"};}
+}
 export async function runTick(event,env,emit=record=>console.log(JSON.stringify(record))){
  const scheduledTime=normalizeSlot(event?.scheduledTime);
  if(env.IFUND_STITCH_SCHEDULER_ENABLED!=="enabled"||scheduledTime===null)return [];
@@ -64,6 +93,9 @@ export async function runTick(event,env,emit=record=>console.log(JSON.stringify(
  }
  emit({service:"ifund-stitch-scheduler",scheduledTime,job:"dispatch",state:"completed",jobs:results.length});
  for(const result of results)emit({service:"ifund-stitch-scheduler",scheduledTime,...result});
+ const mail=await piggybackMailDispatch(env);
+ results.push(mail);
+ emit({service:"ifund-stitch-scheduler",scheduledTime,...mail});
  return results;
 }
 export default {

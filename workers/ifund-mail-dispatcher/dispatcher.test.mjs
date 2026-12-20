@@ -1,8 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import {
+import worker, {
   dispatchOnce,
+  handleTrigger,
+  secretMatches,
+  TRIGGER_HEADER,
+  TRIGGER_PATH,
   completionFor,
   classifyProviderStatus,
   backoffMs,
@@ -175,4 +179,79 @@ test("migration enforces generic caps and does not flip can_send_email", () => {
   assert.match(sql, /ifund_paid_campaign_email_inbound_recipient/);
   assert.doesNotMatch(sql, /'can_send_email',\s*true/);
   assert.doesNotMatch(sql, /hera|interplanetarysister|cuddleme/i);
+});
+
+
+// Internal trigger (stitch-scheduler piggyback). The trigger must arm
+// nothing: authorized-but-disarmed returns 503 with zero downstream
+// calls; anything unauthorized is an indistinguishable 404.
+const triggerSecret = "t".repeat(48);
+const triggerReq = (secret, method = "POST", path = TRIGGER_PATH) =>
+  new Request(`https://ifund.internal${path}`, {
+    method,
+    headers: secret ? { [TRIGGER_HEADER]: secret } : {},
+  });
+
+test("trigger: wrong/missing/short secret and wrong method/path all 404, zero calls", async () => {
+  let calls = 0;
+  const fetcher = async () => { calls += 1; throw new Error("must not be called"); };
+  const armed = { ...env, IFUND_MAIL_DISPATCH_TRIGGER_SECRET: triggerSecret };
+  for (const req of [
+    triggerReq(null),
+    triggerReq("x".repeat(48)),
+    triggerReq("short"),
+    triggerReq(triggerSecret, "GET"),
+    triggerReq(triggerSecret, "POST", "/internal/other"),
+    triggerReq(triggerSecret, "POST", "/"),
+  ]) {
+    const res = await handleTrigger(req, armed, fetcher);
+    assert.equal(res.status, 404);
+  }
+  // Secret not configured on the Worker: even a well-formed header 404s.
+  const res = await handleTrigger(triggerReq(triggerSecret), { ...env }, fetcher);
+  assert.equal(res.status, 404);
+  assert.equal(calls, 0);
+});
+
+test("trigger: authorized but disarmed -> 503 dispatcher_not_configured, zero calls", async () => {
+  let calls = 0;
+  const fetcher = async () => { calls += 1; throw new Error("must not be called"); };
+  const disarmed = {
+    IFUND_MAIL_DISPATCH_ENABLED: "disabled",
+    SUPABASE_URL: "https://example.supabase.co",
+    IFUND_MAIL_DISPATCH_TRIGGER_SECRET: triggerSecret,
+  };
+  const res = await handleTrigger(triggerReq(triggerSecret), disarmed, fetcher);
+  assert.equal(res.status, 503);
+  assert.deepEqual(await res.json(), {
+    ok: false, reason: "dispatcher_not_configured", claimed: 0,
+  });
+  assert.equal(calls, 0);
+});
+
+test("trigger: authorized and armed runs one dispatch pass, counts only", async () => {
+  const { fetcher, calls } = harness();
+  const armed = { ...env, IFUND_MAIL_DISPATCH_TRIGGER_SECRET: triggerSecret };
+  const res = await handleTrigger(triggerReq(triggerSecret), armed, fetcher);
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.sent, 1);
+  assert.equal(calls.filter((c) => String(c.url).includes("api.resend.com")).length, 1);
+  assert.doesNotMatch(JSON.stringify(body), /friend@example|Hello/);
+});
+
+test("fetch handler 404s everything except the gated trigger", async () => {
+  const armed = { ...env, IFUND_MAIL_DISPATCH_TRIGGER_SECRET: triggerSecret };
+  assert.equal((await worker.fetch(triggerReq(null), armed)).status, 404);
+  assert.equal((await worker.fetch(new Request("https://x/health"), armed)).status, 404);
+});
+
+test("secretMatches requires >=32 chars and exact equality", () => {
+  assert.equal(secretMatches(triggerSecret, triggerSecret), true);
+  assert.equal(secretMatches(triggerSecret + "x", triggerSecret), false);
+  assert.equal(secretMatches("t".repeat(31), "t".repeat(31)), false);
+  assert.equal(secretMatches("", triggerSecret), false);
+  assert.equal(secretMatches(triggerSecret, ""), false);
+  assert.equal(secretMatches(null, triggerSecret), false);
 });
