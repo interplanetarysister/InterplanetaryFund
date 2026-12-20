@@ -58,11 +58,17 @@ export async function memberApi(request, env, fetcher = fetch) {
         );
       if (r.status === 401) fail(401, "Please sign in again.");
       if (r.status === 403)
-        fail(403, "Your account cannot use this action yet.");
+        fail(403, "Your account cannot use this action yet.", data.code);
       if (data.code === "22023" || r.status === 400)
         fail(
           400,
-          "These message options could not be accepted. Check your selection and try again.",
+          // Preserve the database error code/message (sanitized, no
+          // values) so receipts can name the real cause instead of a
+          // generic 400 — the cover RPC 42702 was invisible this way.
+          typeof data.message === "string" && data.message
+            ? data.message.replace(/\s+/g, " ").slice(0, 220)
+            : "These message options could not be accepted. Check your selection and try again.",
+          data.code,
         );
       fail(503, "Your assistant is temporarily unavailable.");
     }

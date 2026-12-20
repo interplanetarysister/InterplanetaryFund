@@ -202,8 +202,13 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
             if(typeof bucket.delete==="function") await bucket.delete(key);
           } catch { /* retained for reviewed recovery */ }
           const status=Number(error?.status)||503;
+          const code=typeof error?.code==="string"&&/^[A-Z0-9]{5}$/.test(error.code)
+            ? ", code "+error.code : "";
+          const reason=typeof error?.message==="string"&&error.message&&
+            !/^image_|^cover_ledger/.test(error.message)
+            ? ": "+error.message.replace(/\s+/g," ").slice(0,180) : "";
           return receipt({status:"blocked",http_status:status,
-            detail:"Artwork storage could not be verified (HTTP "+status+
+            detail:"Artwork storage could not be verified (HTTP "+status+code+reason+
               "); check the media library before retrying."});
         }
       }

@@ -16,12 +16,12 @@ import { applyAnalysisRecommendation } from "./groundedAnalysisTool.mjs";
 
 export const MAX_RESPONSE_PARAGRAPHS = 2;
 // Executor action kinds chat can perform — registry derives from this.
-export const AGENT_ACTION_KINDS = Object.freeze(["create_campaign","update_campaign","apply_analysis_recommendation","write_story","list_campaigns","delete_draft_campaign","set_campaign_status","save_document_draft","save_budget_draft","save_media_brief","save_application_draft","create_owner_task","create_social_post","save_message_draft","update_profile","queue_external_publish"]);
+export const AGENT_ACTION_KINDS = Object.freeze(["create_campaign","attach_campaign_cover","update_campaign","apply_analysis_recommendation","write_story","list_campaigns","delete_draft_campaign","set_campaign_status","save_document_draft","save_budget_draft","save_media_brief","save_application_draft","create_owner_task","create_social_post","save_message_draft","update_profile","queue_external_publish"]);
 
 const CATEGORIES = ["medical","emergency","education","community","animals",
   "business","creative","memorial","disaster_relief","environment","other"];
 const CAMPAIGN_COLUMNS =
-  "id,owner_id,title,summary,story,category,goal_amount,status,created_at,updated_at";
+  "id,owner_id,title,summary,story,category,goal_amount,status,cover_image_url,created_at,updated_at";
 
 const clean = value => String(value || "").replace(/\s+/g, " ").trim();
 const lower = value => clean(value).toLocaleLowerCase("en-US");
@@ -424,6 +424,23 @@ export function detectAgentAction(question) {
   const requiredTitleLabel = parseRequiredTitleLabel(text);
   const reference = campaignReference(text);
 
+  // Attach/retry cover on an EXISTING draft wins over create patterns
+  // (cover repair 2026-12-20): "attach a cover to my existing draft",
+  // "retry the cover for the draft titled …", "do not create a new
+  // draft, add artwork to …" must never create a duplicate draft.
+  const coverAttachAsk =
+    /\b(?:attach|add|generate|create|make|retry|fix|put)\b[^.]{0,60}\b(?:cover|artwork|image)\b/i.test(text) &&
+    (/\b(?:existing|my|this|that|the)\s+(?:draft|campaign|fundraiser)\b/i.test(text) ||
+     /\bdo not create\b|\bdon't create\b|\bnot (?:a )?new\b/i.test(text) ||
+     reference.campaignId || reference.targetTitle);
+  if (coverAttachAsk &&
+      !/\b(?:create|make|start|set up|build)\s+(?:a\s+|an\s+|new\s+)*(?:campaign|fundraiser)\b[^.]{0,40}\b(?:and|with)\b[^.]{0,30}\bcover\b/i.test(text))
+    return { kind: "attach_campaign_cover", brief: text,
+      campaignId: reference.campaignId,
+      targetTitle: reference.targetTitle || requiredTitleLabel || title,
+      title: reference.targetTitle || requiredTitleLabel || title,
+      requiredTitleLabel, category: categoryOf(text), negatedPublish };
+
   if (/^(?:please\s+)?(?:(?:can|could|would) you\s+(?:please\s+)?)?(?:create|make|start|set up|setup|build|draft)\s+(?:(?:a|an|my|our|new|draft)\s+){0,3}(?:campaign|fundraiser|fundraising page)\b/i.test(text))
     return {kind:"create_campaign",
       title: requiredTitleLabel && title === requiredTitleLabel && !isExactTitleDirective(text) ? null : title,
@@ -722,8 +739,12 @@ export function authoredStory(purpose, goal, title) {
 }
 
 function authoredTitle(purpose) {
-  const words = clean(purpose).replace(/^(my|our|the|a|an)\s+/i, "").split(" ")
-    .filter(Boolean).slice(0, 10).join(" ");
+  const words = clean(purpose)
+    .replace(/[,;:]\s*[.,;:]+/g, " ")
+    .replace(/^(?:private|unpublished|draft|help)\s+/i, "")
+    .replace(/^(my|our|the|a|an)\s+/i, "").split(" ")
+    .filter(Boolean).slice(0, 10).join(" ")
+    .replace(/[\s,;:.-]+$/, "");
   if (!words) return "My campaign";
   const titled = words.charAt(0).toUpperCase() + words.slice(1);
   return trimToWordBoundary(
@@ -1034,15 +1055,31 @@ export async function executeAgentAction({ api, env, action, campaignId, request
     try {
       const existing=await api.rest("GET",
         `/rest/v1/ifund_campaigns?select=${CAMPAIGN_COLUMNS}&owner_id=eq.${api.user.id}&status=eq.draft&order=updated_at.desc&limit=50`);
-      duplicate=findDuplicateDraft(existing,{title:content.title,ownerId:api.user.id});
+      duplicate=findDuplicateDraft(existing,{title:content.title,ownerId:api.user.id,label});
     } catch { /* read failure: proceed, save verification still applies */ }
     if (duplicate) {
       todo.set("duplicate_check","done","Existing owner draft with this title found; no duplicate created.");
       todo.set("save","done","Existing verified draft reused.");
-      todo.set("cover","deferred","Cover unchanged on the existing draft.");
+      // A retry that asks for artwork attaches to the existing draft
+      // (cover repair 2026-12-20) instead of deferring or duplicating.
+      let coverNote = "";
+      let coverUrl = duplicate.cover_image_url || null;
+      if (!coverUrl && /\b(?:cover|artwork|image)\b/i.test(safeAction.brief) &&
+          !/\b(?:no|without|skip)\s+(?:cover|artwork|image)\b/i.test(safeAction.brief)) {
+        const cover = await createCampaignCover({api,env,campaignId:duplicate.id,
+          category:duplicate.category || category,brief:safeAction.brief,fetcher});
+        todo.set("cover",cover.status,cover.detail);
+        coverUrl = cover.cover_image_url || null;
+        coverNote = cover.status === "done"
+          ? " The AI cover is now attached to that draft."
+          : " Artwork remains incomplete: " + cover.detail;
+      } else {
+        todo.set("cover", coverUrl ? "done" : "deferred",
+          coverUrl ? "Existing draft already has a cover." : "Cover unchanged on the existing draft.");
+      }
       const link=campaignLink(duplicate.id,duplicate.status);
-      return done(`You already have a draft campaign "${clean(duplicate.title)}" — I opened that one instead of creating a duplicate: ${link.campaign_url}. It has not been published. Tell me what to change and I'll edit it.`,
-        {campaign_id:duplicate.id,status:duplicate.status,title:clean(duplicate.title),duplicate:true,...link,...options,checklist:todo.receipt()});
+      return done(`You already have a draft campaign "${clean(duplicate.title)}" — I opened that one instead of creating a duplicate: ${link.campaign_url}. It has not been published.${coverNote} Tell me what to change and I'll edit it.`,
+        {campaign_id:duplicate.id,status:duplicate.status,title:clean(duplicate.title),duplicate:true,...link,...options,...(coverUrl?{cover_image_url:coverUrl}:{}),checklist:todo.receipt()});
     }
     todo.set("duplicate_check","done","No existing owner draft with this title.");
     let saved;
@@ -1119,6 +1156,29 @@ export async function executeAgentAction({ api, env, action, campaignId, request
   const { campaign, rows } = await resolveCampaign(api, {
     campaignId: action.campaignId || campaignId,
     title: action.targetTitle || action.title });
+
+  if (action.kind === "attach_campaign_cover") {
+    // Attach artwork to the named existing draft only — never create.
+    if (!campaign) return chooseCampaignAnswer(rows, "attach a cover to");
+    const link = campaignLink(campaign.id, campaign.status);
+    if (campaign.status !== "draft")
+      return notDone(`"${clean(campaign.title)}" is ${campaign.status}, so I won't change its cover from chat — open its workspace to update the cover there: ${link.campaign_url}.`);
+    if (campaign.cover_image_url)
+      return { answer: `"${clean(campaign.title)}" already has a cover attached: ${link.campaign_url}. I didn't create or change anything.`,
+        actions_performed: false,
+        action: { kind: action.kind, campaign_id: campaign.id, duplicate: true,
+          cover_image_url: campaign.cover_image_url, ...link } };
+    const cover = await createCampaignCover({ api, env, campaignId: campaign.id,
+      category: campaign.category || action.category || "other",
+      brief: action.brief, fetcher });
+    if (cover.status === "done")
+      return done(`Done — I generated and attached the AI cover to your existing draft "${clean(campaign.title)}": ${link.campaign_url}. No new draft was created and it has not been published.`,
+        { campaign_id: campaign.id, duplicate: true,
+          cover_image_url: cover.cover_image_url, ...link });
+    return { answer: `I found your existing draft "${clean(campaign.title)}" (${link.campaign_url}) and did not create a duplicate, but artwork remains incomplete: ${cover.detail}`,
+      actions_performed: false,
+      action: { kind: action.kind, campaign_id: campaign.id, duplicate: true, ...link } };
+  }
 
   if (action.kind === "save_message_draft") {
     if (!campaign) return chooseCampaignAnswer(rows, "save that message draft for");
