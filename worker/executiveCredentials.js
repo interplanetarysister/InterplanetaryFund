@@ -37,6 +37,7 @@ export { executiveServiceHeaders, executiveReady } from './reads.js';
 export const EXECUTIVE_SCOPES = Object.freeze([
   'campaign:draft',
   'campaign:create',
+  'campaign:update',
   'story:generate',
   'media:generate',
   'social:draft',
@@ -212,6 +213,7 @@ export async function authorizeExecutive(request, env, scope, fetcher = fetch) {
  */
 export function executiveScopeForRoute(method, pathname) {
   if (method === 'POST' && pathname === '/api/campaigns') return 'campaign:create';
+  if (method === 'POST' && /^\/api\/campaigns\/[a-f0-9-]+\/updates$/i.test(pathname)) return 'campaign:update';
   if (method === 'PATCH' && /^\/api\/campaigns\/[^/]+$/.test(pathname)) return 'campaign:draft';
   if (method === 'GET' && (pathname === '/api/campaigns/mine' ||
       /^\/api\/campaigns\/[a-f0-9-]+\/draft$/i.test(pathname))) return 'campaign:draft';

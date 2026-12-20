@@ -1,4 +1,5 @@
 import AgentAdviceReview from "@/components/agents/AgentAdviceReview";
+import CampaignUpdateComposer from "@/components/campaigns/CampaignUpdateComposer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { authClient } from "@/api/auth";
@@ -562,8 +563,10 @@ export default function CampaignWorkspace() {
         <div role="tabpanel" id="workspace-panel-updates" aria-labelledby="workspace-tab-updates" className="space-y-4">
           <h2 className="text-xl font-semibold">Campaign updates</h2>
           <p className="text-sm text-muted-foreground">
-            Campaign updates are shared through IFund Social. This workspace keeps no separate updates list, so there is no update history here.
+            Publish a transmission here and it appears on your public campaign
+            page. You can also share it through IFund Social.
           </p>
+          <CampaignUpdateComposer campaignId={id} />
           <Link to="/social" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-6 font-semibold text-primary-foreground">
             Open the social composer
           </Link>

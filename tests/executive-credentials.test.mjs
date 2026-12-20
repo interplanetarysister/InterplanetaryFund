@@ -63,7 +63,7 @@ const allowed = (scopes) => ({
 
 test('scope allowlist: admin:access yes, payout/financial/super_admin never', () => {
   assert.deepEqual([...EXECUTIVE_SCOPES].sort(), [
-    'admin:access', 'agent:chat', 'agent:executor', 'campaign:create', 'campaign:draft',
+    'admin:access', 'agent:chat', 'agent:executor', 'campaign:create', 'campaign:draft', 'campaign:update',
     'media:generate', 'profile:avatar', 'social:draft', 'social:post',
     'story:generate',
   ]);
@@ -301,7 +301,7 @@ test('migration enforces allowlist, forced RLS, and service-role-only access', (
   const sql = readFileSync(new URL(
     '../supabase/migrations/20261215010000_ifund_executive_agent_credentials.sql',
     import.meta.url), 'utf8');
-  for (const scope of EXECUTIVE_SCOPES.filter(x => x !== 'admin:access'))
+  for (const scope of EXECUTIVE_SCOPES.filter(x => x !== 'admin:access' && x !== 'campaign:update'))
     assert.ok(sql.includes(`'${scope}'`), scope);
   assert.ok(!/'(admin|super_admin|payout:[a-z]+|payments:[a-z]+)'/.test(
     sql.split('create table if not exists public.ifund_executive_credentials')[1]

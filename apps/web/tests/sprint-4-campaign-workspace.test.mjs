@@ -119,7 +119,8 @@ test("Missions tab is labeled private and visibly separated from the public camp
 
 test("Updates, Finance Tasks and Spending tabs contain no fabricated data", () => {
   const page = read("src/pages/CampaignWorkspace.jsx");
-  assert.match(page, /Campaign updates are shared through IFund Social\. This workspace keeps no separate updates list, so there is no update history here\./);
+  assert.match(page, /Publish a transmission here and it appears on your public campaign/);
+  assert.match(page, /<CampaignUpdateComposer campaignId=\{id\} \/>/);
   assert.match(page, /to="\/social"/);
   assert.match(page, /Open the social composer/);
   assert.match(page, /Finance tasks are not yet tracked for this campaign\./);

@@ -67,6 +67,7 @@ export function mapCampaign(row = {}) {
     support_types: normalizeSupportTypes(row.support_types),
     template_style: validateTemplateStyle(row.template_style),
     template_params: validateTemplateParams(row.template_params),
+    updates: Array.isArray(row.updates) ? row.updates : [],
     preview_only: false,
     raised_amount: null,
     goal_amount: numOrNull(row.goal_amount),
@@ -129,7 +130,15 @@ export async function getCampaignDetail(id) {
   if (error) throw error;
   if (!data) return null;
   const funding = await attachVerifiedFunding([data]);
-  return funding[0];
+  // Transmissions: RLS exposes updates only on active campaigns. A read
+  // failure shows no updates rather than breaking the campaign page.
+  const { data: updates, error: updatesError } = await supabase()
+    .from("ifund_campaign_updates")
+    .select("id,title,body,image_url,source,created_at")
+    .eq("campaign_id", id)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  return { ...funding[0], updates: updatesError || !Array.isArray(updates) ? [] : updates };
 }
 
 export async function listRelatedCampaigns(category, excludeId, max = 3) {

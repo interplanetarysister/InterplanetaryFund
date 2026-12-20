@@ -1,5 +1,6 @@
 import { routeReadRequest, response } from './reads.js';
 import { routeCampaignWrite } from './campaignWrites.js';
+import { routeCampaignUpdates } from './campaignUpdates.js';
 import { routeCommunityWrite } from './communityWrites.js';
 import { routeAccountRequest } from './accountRoutes.js';
 import { oauthCorsOrigin, routeOAuthRequest } from './oauth.js';
@@ -219,6 +220,9 @@ export default {
     if (pathname === '/api/community/posts' ||
         /^\/api\/community\/posts\/[^/]+$/.test(pathname)) {
       return routeCommunityWrite(request, env, fetch, principal);
+    }
+    if (/^\/api\/campaigns\/[^/]+\/updates$/.test(pathname)) {
+      return routeCampaignUpdates(request, env, fetch, principal);
     }
     if (pathname === '/api/campaigns' || /^\/api\/campaigns\/[^/]+$/.test(pathname)) {
       return routeCampaignWrite(request, env, fetch, principal);

@@ -281,8 +281,14 @@ export default function CampaignDetail() {
               <ol className="space-y-4">{campaign.updates.map((u, i) => (
                 <li key={u.id || i} className="rounded-xl border border-stone-200/70 p-4">
                   {u.title && <p className="font-semibold text-stone-900">{u.title}</p>}
-                  <p className="text-sm leading-relaxed text-stone-600 whitespace-pre-wrap">{u.body || u.text || ""}</p>
-                  {u.created_at && <p className="mt-1 text-xs text-stone-500">{new Date(u.created_at).toLocaleDateString()}</p>}
+                  {u.image_url && <img src={u.image_url} alt="" loading="lazy" className="mt-2 aspect-[16/9] w-full rounded-xl object-contain object-center bg-slate-950" />}
+                  <p className="mt-2 text-sm leading-relaxed text-stone-600 whitespace-pre-wrap">{u.body || u.text || ""}</p>
+                  <p className="mt-1 text-xs text-stone-500">
+                    {u.source === "delegated_admin" ? "Shared by an IFund administrator on behalf of the creator"
+                      : u.source === "executive" ? "Posted by the creator's executive agent"
+                      : "Posted by the creator"}
+                    {u.created_at ? " · " + new Date(u.created_at).toLocaleDateString() : ""}
+                  </p>
                 </li>))}</ol>
             ) : <p className="text-sm text-stone-600">No transmissions yet — watch this campaign orbit to hear when the creator posts an update.</p>}
           </section>
