@@ -1,16 +1,20 @@
 {
-  // Production config record (verified against Cloudflare 2026-12-17).
-  // Binding VALUES are not recorded: deploys must preserve existing
-  // bindings (API keep_bindings / wrangler keep_vars) so plain_text and
-  // secret bindings survive. Observability is uniform across active
-  // Workers: logs 1.0 persisted, traces 0.1, issues, redacted query.
-  // CONFIG RECORD ONLY — no deployable source in this repo; "main" is
-  // deliberately omitted so a deploy fails closed instead of replacing
-  // the live Worker blind. Zone routes /api/notifications*. Bindings: plain_text IFUND_NOTIFICATIONS_ENABLED, MIGRATION_API_PREVIEW, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL. Deployed modules reference worker/notificationsWorker.js, absent from repo.
+  // ifund-notifications: source recovered from the live Worker
+  // 2026-12-19 (content/v2; module hashes in README.md match live).
+  // Routes (zone, managed outside this file): interplanetaryfund.com
+  // and www /api/notifications, /api/notifications/*,
+  // /api/notifications/health. Bindings (values preserved on deploy
+  // via keep_vars / API keep_bindings, never in repo): plain_text
+  // IFUND_NOTIFICATIONS_ENABLED, MIGRATION_API_PREVIEW,
+  // SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL. No secrets, no cron.
+  // Member-generic: authenticates the caller's Supabase JWT and
+  // reads/acknowledges only that member's ifund_notifications rows.
   "$schema": "https://json.schemastore.org/wrangler.json",
   "name": "ifund-notifications",
+  "main": "worker/notificationsWorker.js",
   "compatibility_date": "2026-10-23",
   "workers_dev": false,
+  "keep_vars": true,
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { authClient } from "@/api/auth";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { AUDIT_PAGE_SIZE, auditCursor, validateAuditRows } from "@/lib/adminAuditFeed.mjs";
+import AdminIssueQueue from "@/components/notifications/AdminIssueQueue";
 
 /**
  * Selected operational audit records only. Access is checked by the database
@@ -90,6 +91,7 @@ export default function AdminAudit() {
       </p>
       <Link className="inline-flex min-h-11 items-center text-sm text-primary underline" to="/ops">Return to operations</Link>
     </header>
+    <AdminIssueQueue />
     {phase === "loading" && <p role="status">Verifying operational history…</p>}
     {error && <section role="alert" className="space-y-3 rounded-xl border border-destructive/40 p-4">
       <p>{error}</p>

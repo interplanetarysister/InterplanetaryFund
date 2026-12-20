@@ -7,7 +7,7 @@ import { safeNoticeDestination } from "@/lib/notifications";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { moderationQueue } from "@/lib/socialCommunity";
-import { readMemberMailAccess, loadMemberMail, setMemberMailRead, composeMemberMail, cancelMemberMail } from "@/lib/memberMail.mjs";
+import { readMemberMailAccess, loadMemberMail, setMemberMailRead, composeMemberMail, cancelMemberMail, replyBusinessMail, loadBusinessMailOutbox } from "@/lib/memberMail.mjs";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 
 function localDestination(value) {
@@ -29,6 +29,10 @@ export default function Inbox() {
   const [businessMailStatus, setBusinessMailStatus] = useState("loading");
   const [businessMailError, setBusinessMailError] = useState("");
   const [businessMailBusy, setBusinessMailBusy] = useState("");
+  const [businessOutbox, setBusinessOutbox] = useState([]);
+  const [businessReply, setBusinessReply] = useState({ messageId: null, body: "" });
+  const [businessReplyBusy, setBusinessReplyBusy] = useState(false);
+  const [businessReplyNotice, setBusinessReplyNotice] = useState("");
   const [memberMail, setMemberMail] = useState(null);
   const [memberMailStatus, setMemberMailStatus] = useState("loading");
   const [memberMailError, setMemberMailError] = useState("");
@@ -92,6 +96,8 @@ export default function Inbox() {
     }
     setBusinessMail(data);
     setBusinessMailStatus("ready");
+    try { setBusinessOutbox(await loadBusinessMailOutbox(authClient())); }
+    catch { setBusinessOutbox([]); }
   }, []);
 
   useEffect(() => {
@@ -110,6 +116,24 @@ export default function Inbox() {
       setBusinessMail(rows => rows.map(m => m.id === id ? { ...m, is_read: read } : m));
     }
     setBusinessMailBusy("");
+  }
+
+  async function submitBusinessReply(event) {
+    event.preventDefault();
+    if (businessReplyBusy || !businessReply.messageId) return;
+    setBusinessReplyBusy(true); setBusinessMailError(""); setBusinessReplyNotice("");
+    try {
+      const queued = await replyBusinessMail(authClient(), {
+        messageId: businessReply.messageId, body: businessReply.body,
+        idempotencyKey: crypto.randomUUID(),
+      });
+      setBusinessReplyNotice(queued.status === "sent"
+        ? "Reply sent."
+        : `Reply queued from ${queued.from_address} to ${queued.to_address}. Sending opens once outbound mail is verified — it has not been sent yet.`);
+      setBusinessReply({ messageId: null, body: "" });
+      await loadBusinessMail();
+    } catch (err) { setBusinessMailError(err?.message || "Your reply could not be queued."); }
+    finally { setBusinessReplyBusy(false); }
   }
 
   useEffect(() => {
@@ -224,8 +248,39 @@ export default function Inbox() {
               </button>
             </div>
             <p className="whitespace-pre-wrap break-words text-sm">{message.body_text || "(No text body)"}</p>
+            {businessReply.messageId === message.id ? (
+              <form onSubmit={submitBusinessReply} className="space-y-2" aria-label={`Reply to ${message.sender_address}`}>
+                <textarea required value={businessReply.body} aria-label="Reply message" maxLength={12000} rows={4}
+                  onChange={e => setBusinessReply(r => ({ ...r, body: e.target.value }))}
+                  placeholder={`Reply as ${message.recipient_address}…`}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" />
+                <div className="flex gap-2">
+                  <button type="submit" disabled={businessReplyBusy}
+                    className="min-h-11 rounded-xl bg-cyan-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                    {businessReplyBusy ? "Queueing…" : "Queue reply"}
+                  </button>
+                  <button type="button" className="min-h-11 rounded-lg border border-border px-3 text-xs"
+                    onClick={() => setBusinessReply({ messageId: null, body: "" })}>Cancel</button>
+                </div>
+                <p className="text-xs text-muted-foreground">Replies queue safely and send once outbound mail is verified. A queued reply has not been sent.</p>
+              </form>
+            ) : (
+              <button type="button" className="min-h-11 rounded-lg border border-border px-3 text-xs"
+                onClick={() => setBusinessReply({ messageId: message.id, body: "" })}>Reply</button>
+            )}
           </article>
         ))}
+        {businessReplyNotice && <p role="status" className="text-sm text-emerald-700">{businessReplyNotice}</p>}
+        {businessMailStatus === "ready" && businessOutbox.length > 0 && <div className="space-y-2">
+          <h3 className="text-sm font-semibold">Business outbox</h3>
+          {businessOutbox.map(message => (
+            <p key={message.id} className="break-words rounded-xl border border-border bg-background p-3 text-sm">
+              From {message.from_address} to {message.to_address} — {message.subject || "(No subject)"} · <span className="capitalize">{message.status}</span>
+              {message.status === "queued" && <span className="text-muted-foreground"> (not sent yet{message.failure_reason ? ` — last attempt: ${String(message.failure_reason).replaceAll("_", " ")}; it will retry automatically` : " — outbound mail is being verified"})</span>}
+              {message.status === "failed" && <span className="text-muted-foreground"> (not sent{message.failure_reason ? ` — ${String(message.failure_reason).replaceAll("_", " ")}` : ""}. Reply again to try again.)</span>}
+            </p>
+          ))}
+        </div>}
       </section>}
       <section aria-label="Your IFund mailbox" aria-describedby={memberMailError && !recipientInvalid && !subjectInvalid && !bodyInvalid ? "member-mail-error" : undefined} className="space-y-3 rounded-2xl border border-cyan-700/30 bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -266,7 +321,8 @@ export default function Inbox() {
             {memberMail.outbox.map(message => (
               <p key={message.id} className="break-words rounded-xl border border-border bg-background p-3 text-sm">
                 To {message.to_address} — {message.subject || "(No subject)"} · <span className="capitalize">{message.status}</span>
-                {message.status === "queued" && <span className="text-muted-foreground"> (not sent yet — outbound mail is being verified)</span>}
+                {message.status === "queued" && <span className="text-muted-foreground"> (not sent yet{message.failure_reason ? ` — last attempt: ${String(message.failure_reason).replaceAll("_", " ")}; it will retry automatically` : " — outbound mail is being verified"})</span>}
+                {message.status === "failed" && <span className="text-muted-foreground"> (not sent{message.failure_reason ? ` — ${String(message.failure_reason).replaceAll("_", " ")}` : ""}. Compose a new message to try again.)</span>}
                 {message.status === "queued" && <button type="button" className="ml-2 min-h-11 rounded-lg border border-border px-3 text-xs"
                   onClick={async () => { try { await cancelMemberMail(authClient(), message.id); await loadMemberMailbox(); } catch (e) { setMemberMailError(e.message); } }}>Cancel queued</button>}
               </p>

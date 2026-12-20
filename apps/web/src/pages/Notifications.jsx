@@ -8,6 +8,7 @@ import DisasterCheckinCard from "@/components/notifications/DisasterCheckinCard"
 import { safeNoticeDestination } from "@/lib/notifications";
 import { Bell, CheckCheck, ChevronRight, ShieldCheck } from "lucide-react";
 import InAppReminders from "@/components/notifications/InAppReminders";
+import IssueReportCard from "@/components/notifications/IssueReportCard";
 import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
 
 export default function Notifications(){
@@ -164,6 +165,7 @@ export default function Notifications(){
         </li>;
       })}
     </ul>}
+    <IssueReportCard />
     <InAppReminders />
     </section>}
     {tab==="mail"&&<section role="tabpanel" id="notifications-panel-mail"

@@ -56,3 +56,29 @@ export async function cancelMemberMail(client, messageId) {
   if (error || data !== true) throw new Error("This queued message could not be cancelled.");
   return true;
 }
+
+// Business mail (support@ etc.): reply queues on the shared outbox as
+// kind='business'; recipient/subject are derived server-side from the
+// original message. Queued is not sent until dispatch is armed+proven.
+export async function replyBusinessMail(client, { messageId, body, idempotencyKey }) {
+  if (!UUID.test(messageId || "")) throw new Error("Invalid message.");
+  if (!/^[A-Za-z0-9_-]{16,100}$/.test(idempotencyKey || ""))
+    throw new Error("Reply could not be prepared safely. Reload and try again.");
+  const { data, error } = await client.rpc("ifund_admin_mail_reply", {
+    p_message: messageId, p_body: String(body || ""),
+    p_idempotency_key: idempotencyKey,
+  });
+  if (error || !data || data.ok !== true || !UUID.test(data.id || "") ||
+      !["queued", "sending", "sent"].includes(data.status))
+    throw new Error(error?.message || "Your reply could not be queued.");
+  return data;
+}
+
+export async function loadBusinessMailOutbox(client) {
+  const { data, error } = await client.rpc("ifund_admin_mail_outbox_list");
+  if (error || !Array.isArray(data) ||
+      data.some(m => !UUID.test(m?.id || "") ||
+        !["queued", "sending", "sent", "failed", "cancelled"].includes(m?.status)))
+    throw new Error("Business mail outbox could not be verified.");
+  return data;
+}
