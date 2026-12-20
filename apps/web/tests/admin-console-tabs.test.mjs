@@ -91,6 +91,7 @@ const EMBEDDED_TABS = Object.freeze([
   ["studio", "Website Studio"],
   ["help", "Loading protected Help Center articles"],
   ["sponsor-inquiries", "Sponsor review"],
+  ["agent-credentials", "Issue a credential"],
 ]);
 
 const SUPER_ADMIN_TABS = Object.freeze([
@@ -101,6 +102,7 @@ const SUPER_ADMIN_TABS = Object.freeze([
   ["studio", "Website Studio"],
   ["help", "Loading protected Help Center articles"],
   ["sponsor-inquiries", "Sponsor review"],
+  ["agent-credentials", "Issue a credential"],
 ]);
 
 test("tabFromParam allow-lists admin tabs and falls back to overview", () => {
@@ -198,6 +200,7 @@ test("admin console wiring keeps URL-driven tabs, gating and exclusions in sourc
   assert.match(page, /superAdminTabPanel\("studio", <AdminStudio \/>\)/);
   assert.match(page, /superAdminTabPanel\("help", <AdminHelpEditor \/>\)/);
   assert.match(page, /superAdminTabPanel\("sponsor-inquiries", <AdminSponsorInquiries \/>\)/);
+  assert.match(page, /superAdminTabPanel\("agent-credentials", <AdminExecutiveCredentials \/>\)/);
   assert.match(page, /elevated !== "super-admin"/);
   // No finance tab and no planetary-impact tab: finance stays a redirect
   // to /finances and planetary impact stays its own public destination.

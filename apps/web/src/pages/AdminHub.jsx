@@ -13,6 +13,7 @@ import AdminDeletionQueue from "./AdminDeletionQueue";
 import AdminStudio from "./AdminStudio";
 import AdminHelpEditor from "./AdminHelpEditor";
 import AdminSponsorInquiries from "./AdminSponsorInquiries";
+import AdminExecutiveCredentials from "./AdminExecutiveCredentials";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import { EditorialFeaturingAdmin } from "@/components/subscriptions/EditorialFeaturing";
 
@@ -62,6 +63,7 @@ const ADMIN_CONSOLE_TABS = Object.freeze([
   { id: "studio", label: "Website studio", superAdminOnly: true },
   { id: "help", label: "Help Center editor", superAdminOnly: true },
   { id: "sponsor-inquiries", label: "Sponsor inquiries", superAdminOnly: true },
+  { id: "agent-credentials", label: "Agent credentials", superAdminOnly: true },
 ]);
 
 // Tab state lives in the URL (?tab=audit) so Admin Console tabs are
@@ -200,6 +202,12 @@ export default function AdminHub() {
       {tab === "help" && (
         <div role="tabpanel" id="admin-panel-help" aria-labelledby="admin-tab-help">
           {superAdminTabPanel("help", <AdminHelpEditor />)}
+        </div>
+      )}
+
+      {tab === "agent-credentials" && (
+        <div role="tabpanel" id="admin-panel-agent-credentials" aria-labelledby="admin-tab-agent-credentials">
+          {superAdminTabPanel("agent-credentials", <AdminExecutiveCredentials />)}
         </div>
       )}
 
