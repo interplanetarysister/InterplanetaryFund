@@ -5,7 +5,7 @@ import { uploadCampaignCover } from "@/api/campaignCovers";
 import PremiumOpportunity from "@/components/subscriptions/PremiumOpportunity";
 import PublishingWorkflowNav from "@/components/communications/PublishingWorkflowNav";
 import TrialCreationBalance from "@/components/subscriptions/TrialCreationBalance";
-import { prepareReferenceJpeg, decodeGeneratedArtwork } from "@/lib/imageArtwork.mjs";
+import { prepareReferenceJpeg, decodeGeneratedArtwork, normalizeGeneratedArtworkToJpeg, generatedArtworkProviderLabel } from "@/lib/imageArtwork.mjs";
 import { overlayExactArtworkCaption, validateArtworkCaption } from "@/lib/exactArtworkCaption.mjs";
 import { suggestCaption } from "@/api/captionSuggestions";
 import { autoSaveGeneratedImage } from "@/lib/generatedImageLibrary.mjs";
@@ -50,6 +50,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
   const operationLock = useRef(false);
   const [busy, setBusy] = useState("");
   const [imageUrl, setImageUrl] = useState("");
+  const [providerLabel, setProviderLabel] = useState("");
   const [file, setFile] = useState(null);
   const [savedUrl, setSavedUrl] = useState("");
   // Auto-save guard: the server creates a new library row per upload, so
@@ -160,9 +161,9 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       if (improve && result?.improved !== true)
         throw new Error("The image improvement response could not be verified.");
       const bytes = decodeGeneratedArtwork(result);
-      const raw = new File([bytes], improve ? "ifund-improved-cover.jpg" : "ifund-generated-cover.jpg", {
-        type: "image/jpeg",
-      });
+      const raw = await normalizeGeneratedArtworkToJpeg(bytes, result.mime_type,
+        improve ? "ifund-improved-cover.jpg" : "ifund-generated-cover.jpg");
+      setProviderLabel(generatedArtworkProviderLabel(result));
       const jpeg = await overlayExactArtworkCaption(raw,exactCaption);
       const after = await client.auth.getUser();
       if (after.error || after.data?.user?.id !== before.data.user.id)
@@ -336,7 +337,8 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
     {imageUrl && <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
       <h3 className="text-xl font-semibold">Review {artworkKind === "improved" ? "improved" : "generated"} illustration</h3>
       <img src={imageUrl} alt={"AI illustration for " + title} className="max-h-[550px] w-full rounded-xl object-contain" />
-      {librarySaved && <div className="space-y-2"><p role="status" className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">Saved to your media library.</p><MediaLibraryLink label="Open it in your media library" /></div>}
+      {providerLabel && <p className="text-xs text-muted-foreground">{providerLabel}. Gemini helps with prompts only — its image models are not free through the API.</p>}
+          {librarySaved && <div className="space-y-2"><p role="status" className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">Saved to your media library.</p><MediaLibraryLink label="Open it in your media library" /></div>}
       {librarySaveError && <p role="alert" className="ifund-feedback-error">{librarySaveError}</p>}
       <div className="flex flex-wrap gap-3">
         <button type="button" onClick={save} className={button} disabled={Boolean(busy)}>

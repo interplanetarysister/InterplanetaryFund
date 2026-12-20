@@ -2,7 +2,7 @@ import { authenticatedUser, response } from './reads.js';
 import { verifyOwnerAIConsent } from './aiConsent.js';
 import { reserveTrialContent, completeTrialContent, releaseTrialContent } from './trialAiContent.js';
 import { readJsonBody, BodyError } from './bodyLimit.js';
-import { imageAIReady, consumeImageQuota, validateImageRequest, validImageBase64 } from './imageStudio.js';
+import { imageAIReady, consumeImageQuota, validateImageRequest, validImageBase64, detectImageMime, IMAGE_PROVIDER, IMAGE_PROVIDER_LABEL, IMAGE_MODEL_LABEL, isImageQuotaError } from './imageStudio.js';
 import { verifyImageLettering, MAX_IMAGE_GENERATIONS } from './imageTextCheck.js';
 import { bounded } from './agents/workerMeta.js';
 
@@ -114,8 +114,10 @@ export async function routeImageImprove(request, env, fetcher = fetch) {
         return response(503,{error:"Your generated artwork could not be finalized. No campaign was changed."});
       trialReceipt = null;
       return response(200, {
-        mime_type: 'image/jpeg', image_base64: image,
+        mime_type: detectImageMime(image), image_base64: image,
         style, generated: true, improved: true, model: IMAGE_EDIT_MODEL,
+        provider: IMAGE_PROVIDER, provider_label: IMAGE_PROVIDER_LABEL,
+        model_label: IMAGE_MODEL_LABEL, fallback_used: false, free_route: true,
         lettering_check: 'passed',
       });
     }
@@ -124,6 +126,8 @@ export async function routeImageImprove(request, env, fetcher = fetch) {
       : 'Improved artwork could not be verified.' });
   } catch (cause) {
     if (cause instanceof BodyError) return response(cause.status, { error: cause.message });
+    if (isImageQuotaError(cause))
+      return response(429, { code: 'free_image_capacity_used', error: 'IFund\'s free daily image capacity is used up. It resets at midnight UTC and never charges you. Try again tomorrow, or upload your own image.' }, { 'retry-after': '3600' });
     return response(503, { error: 'Image improvement could not be completed. Please try later.' });
   } finally {
     if (trialReceipt) await releaseTrialContent(env,trialJwt,trialReceipt,fetcher);

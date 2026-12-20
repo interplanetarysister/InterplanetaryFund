@@ -51,8 +51,8 @@ test("quota honesty copy is exact and names whose quota is spent", () => {
   assert.match(quotaHonestyText({ byok: { connected: true } }), /your own Google free quota/);
   assert.match(quotaHonestyText({ platformConfigured: true }), /shared free quota/);
   assert.equal(quotaHonestyText(null), QUOTA_HONESTY_TEXT);
-  assert.match(IMAGE_NEXT_SLICE_TEXT, /joins the studio generator next/);
-  assert.match(IMAGE_NEXT_SLICE_TEXT, /prompt assist works here now/);
+  assert.match(IMAGE_NEXT_SLICE_TEXT, /not free through the API/);
+  assert.match(IMAGE_NEXT_SLICE_TEXT, /Cloudflare Workers AI/);
 });
 
 test("appCheckLabel reads only the boolean status field", () => {

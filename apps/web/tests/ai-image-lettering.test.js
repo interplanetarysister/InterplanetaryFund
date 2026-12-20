@@ -173,7 +173,7 @@ function scriptedAI(images, transcriptions) {
       return { response: transcriptions[image] ?? "NONE" };
     }
     assert.equal(model, IMAGE_MODEL);
-    generations.push(options.prompt);
+    generations.push(await new Response(options.multipart.body).text());
     return { image: images[generations.length - 1] };
   } };
   return { ai, generations };

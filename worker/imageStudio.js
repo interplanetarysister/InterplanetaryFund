@@ -6,7 +6,20 @@ import { readJsonBody, BodyError } from './bodyLimit.js';
 import { verifyImageLettering, MAX_IMAGE_GENERATIONS } from './imageTextCheck.js';
 import { bounded } from './agents/workerMeta.js';
 
-export const IMAGE_MODEL = '@cf/black-forest-labs/flux-1-schnell';
+// Free generation agent (owner direction 2026-12-20): Cloudflare Workers AI
+// is the only recurring $0, no-card image API with clean commercial rights
+// (Apache 2.0 models, no watermark, fail-closed daily free allocation).
+// FLUX.2 klein 4B is primary (newer, ~95 images/day of the shared pool vs
+// ~57 for schnell); FLUX.1 schnell is the same-provider fallback for model
+// errors. Gemini image models are NOT free via API (free-tier limit 0,
+// verified 2026-12-20) and the keyless alternative's free output is
+// watermarked with unclear commercial licence, so neither is a route here.
+export const IMAGE_PROVIDER = 'cloudflare-workers-ai';
+export const IMAGE_PROVIDER_LABEL = 'Cloudflare Workers AI (free)';
+export const IMAGE_MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
+export const IMAGE_MODEL_LABEL = 'FLUX.2 klein 4B';
+export const FALLBACK_IMAGE_MODEL = '@cf/black-forest-labs/flux-1-schnell';
+export const FALLBACK_IMAGE_MODEL_LABEL = 'FLUX.1 schnell';
 export const IMAGE_STYLES = Object.freeze({
   interstellar: 'atmospheric nebula light, deep-space details and luminous gradients',
   futuristic: 'clean optimistic science-fiction editorial illustration',
@@ -85,12 +98,57 @@ export function validateImageRequest(input) {
   return { style: input.style, prompt };
 }
 
+export function detectImageMime(value) {
+  if (typeof value !== 'string') return null;
+  if (value.startsWith('/9j/')) return 'image/jpeg';
+  if (value.startsWith('iVBORw0KGgo')) return 'image/png';
+  return null;
+}
+
 export function validImageBase64(value) {
   if (typeof value !== 'string' || value.length < 64 || value.length > 7_000_000 ||
-      value.length % 4 !== 0 || !value.startsWith('/9j/') ||
+      value.length % 4 !== 0 || !detectImageMime(value) ||
       !/^[a-zA-Z0-9+/]+={0,2}$/.test(value)) return false;
   const padding = value.endsWith('==') ? 2 : value.endsWith('=') ? 1 : 0;
   return (value.length * 3 / 4 - padding) <= MAX_IMAGE_BYTES;
+}
+
+export function isImageQuotaError(cause) {
+  const text = String(cause?.message || cause || '');
+  return cause?.status === 429 || /\b429\b|3036|daily.*allocation|neurons|quota/i.test(text);
+}
+
+async function runKlein(env, prompt, timeoutMs) {
+  const form = new FormData();
+  form.append('prompt', prompt);
+  form.append('width', '1024');
+  form.append('height', '1024');
+  const formResponse = new Response(form);
+  const generated = await bounded(env.AI.run(IMAGE_MODEL, {
+    multipart: { body: formResponse.body, contentType: formResponse.headers.get('content-type') },
+  }), timeoutMs);
+  return generated?.image;
+}
+
+async function runSchnell(env, prompt, timeoutMs) {
+  const generated = await bounded(env.AI.run(FALLBACK_IMAGE_MODEL, { prompt, steps: 4 }), timeoutMs);
+  return generated?.image;
+}
+
+/** One render: klein primary, schnell fallback on model/format failure.
+ *  Quota exhaustion is shared-pool, so it never retries the fallback. */
+export async function renderFreeArtwork(env, prompt, timeoutMs = 120000) {
+  try {
+    const image = await runKlein(env, prompt, timeoutMs);
+    if (validImageBase64(image))
+      return { image, mimeType: detectImageMime(image), model: IMAGE_MODEL, modelLabel: IMAGE_MODEL_LABEL, fallbackUsed: false };
+    throw new Error('klein returned an unverifiable image');
+  } catch (cause) {
+    if (isImageQuotaError(cause)) throw cause;
+    const image = await runSchnell(env, prompt, timeoutMs);
+    if (!validImageBase64(image)) throw new Error('fallback returned an unverifiable image');
+    return { image, mimeType: detectImageMime(image), model: FALLBACK_IMAGE_MODEL, modelLabel: FALLBACK_IMAGE_MODEL_LABEL, fallbackUsed: true };
+  }
 }
 
 export async function routeImageStudio(request, env, fetcher = fetch, principal = null, options = {}) {
@@ -158,10 +216,15 @@ export async function routeImageStudio(request, env, fetcher = fetch, principal 
     let lastRenderedText = '';
     for (let attempt = 0; attempt < maxGenerations; attempt++) {
       const attemptPrompt = attempt === 0 ? prompt : prompt + CORRECTIVE_NO_LETTERING;
-      const generated = await bounded(env.AI.run(IMAGE_MODEL, { prompt: attemptPrompt, steps: 4 }), generationTimeoutMs);
-      const image = generated?.image;
-      if (!validImageBase64(image))
+      let rendered;
+      try {
+        rendered = await renderFreeArtwork(env, attemptPrompt, generationTimeoutMs);
+      } catch (cause) {
+        if (isImageQuotaError(cause))
+          return response(429, { code: 'free_image_capacity_used', error: 'IFund\'s free daily image capacity is used up. It resets at midnight UTC and never charges you. Try again tomorrow, or upload your own image.' }, { 'retry-after': '3600' });
         return response(502, { error: 'The generated artwork could not be verified.' });
+      }
+      const image = rendered.image;
       const lettering = await verifyImageLettering(env, image, '');
       if (lettering.state === 'unavailable')
         return response(503, { error: 'The generated artwork could not be verified. Please try later.' });
@@ -177,8 +240,11 @@ export async function routeImageStudio(request, env, fetcher = fetch, principal 
         return response(503,{error:"Your generated artwork could not be finalized. No campaign was changed."});
       trialReceipt = null;
       return response(200, {
-        mime_type: 'image/jpeg', image_base64: image, style, generated: true,
-        model: IMAGE_MODEL, lettering_check: 'passed',
+        mime_type: rendered.mimeType, image_base64: image, style, generated: true,
+        provider: IMAGE_PROVIDER, provider_label: IMAGE_PROVIDER_LABEL,
+        model: rendered.model, model_label: rendered.modelLabel,
+        fallback_used: rendered.fallbackUsed, free_route: true,
+        lettering_check: 'passed',
       });
     }
     return response(502, { error: letteringFailure

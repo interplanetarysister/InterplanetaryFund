@@ -116,7 +116,7 @@ test("cover generates in-process via AI binding when no service binding (agent-q
  assert.equal(result.route,"in-process");
  assert.equal(result.stage,"attach");
  assert.ok(result.detail.includes("[stage:attach route:in-process upload:public-origin]"));
- assert.deepEqual(aiCalls,["@cf/black-forest-labs/flux-1-schnell","@cf/meta/llama-3.2-11b-vision-instruct"]);
+ assert.deepEqual(aiCalls,["@cf/black-forest-labs/flux-2-klein-4b","@cf/meta/llama-3.2-11b-vision-instruct"]);
  assert.deepEqual(f.calls,["upload","patch"]);
 });
 test("cover failure receipt names stage, route and HTTP status",async()=>{
