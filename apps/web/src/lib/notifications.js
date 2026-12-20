@@ -21,12 +21,31 @@ export function safeNoticeDestination(path){
   try {
     const decoded=decodeURIComponent(path);
     if(decoded.startsWith("//") || decoded.includes("\\"))return null;
+    // Reject dot segments before URL normalization can collapse them
+    // (e.g. /campaign/../../admin must not become /admin).
+    if(/(?:^|\/)\.\.?(?:\/|$|[?#])/.test(decoded))return null;
     const url=new URL(path,"https://ifund.invalid");
     if(url.origin!=="https://ifund.invalid")return null;
-    // Strict internal destination allowlist; unknown source links remain text.
-    if(!/^\/(?:campaign\/[a-f0-9-]{36}|community(?:\/[a-f0-9-]{36})?|blogs(?:\/[a-f0-9-]{36})?|following|notifications|dashboard|inbox|mine)(?:[?#].*)?$/i.test(path))
-      return null;
-    return path;
+    // Strict internal destination allowlist: every producer link must reach
+    // the proof item or the page where it can be repaired. Unknown source
+    // links remain text. Query state is limited to bounded navigation keys
+    // (tab/section/item/campaign/request) so tokens, OAuth codes, and
+    // arbitrary state can never ride a notification link.
+    const uuid="[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}";
+    const route=new RegExp(
+      "^/(?:campaign/"+uuid+"|community(?:/"+uuid+")?|blogs(?:/"+uuid+")?"+
+      "|institutions(?:/"+uuid+")?|missions(?:/"+uuid+")?"+
+      "|admin(?:/(?:social-moderation|audit|help|ops|integrations|deletions|studio|sponsor-inquiries|sustainability))?"+
+      "|following|notifications|dashboard|inbox|mail|mine|agents|support|help"+
+      "|subscriptions|plans|profile|connections|permissions|messaging|finances"+
+      "|campaigns|ops|social|discover)$","i");
+    if(!route.test(url.pathname))return null;
+    for(const [key,value] of url.searchParams){
+      if(!/^(?:tab|section|item|campaign|request)$/.test(key))return null;
+      if(!/^[a-z0-9][a-z0-9-]{0,63}$/i.test(value))return null;
+    }
+    if(url.hash && !/^#[a-z0-9][a-z0-9-]{0,63}$/i.test(url.hash))return null;
+    return url.pathname+url.search+url.hash;
   } catch {return null;}
 }
 
