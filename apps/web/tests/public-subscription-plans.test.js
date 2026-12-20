@@ -55,12 +55,12 @@ test("trial disclosure follows the verified catalog stamp, card saved, no setup 
 
 test("help articles state 7%/3%/1% fee, held withdrawals, annual and trial", () => {
   const withdrawals = helpArticles.find(a => a.slug === "payment-holding-and-withdrawals");
-  assert.match(withdrawals.answer, /Withdrawals are not yet enabled/);
+  assert.match(withdrawals.answer, /Payout execution is not yet enabled/);
   assert.match(withdrawals.answer, /held for their designated campaigns/);
   assert.match(withdrawals.answer, /platform fee is 7% of the amount withdrawn on Free, 3% on Premium \(trial included\), and 1% on Unlimited/);
   assert.doesNotMatch(withdrawals.answer, /planned 7%/);
   const subs = helpArticles.find(a => a.slug === "subscriptions");
-  assert.match(subs.answer, /14 days/);
+  assert.match(subs.answer, /length shown at checkout is the length you get/);
   assert.match(subs.answer, /payment method is saved/);
   assert.match(subs.answer, /no grace period/);
   assert.match(subs.answer, /\$4\.99\/month/);

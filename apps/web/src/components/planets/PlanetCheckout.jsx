@@ -292,7 +292,7 @@ export default function PlanetCheckout({ pack, onPurchased, onReadinessChange, o
   }, [ready, native, complete, pack]);
 
   if (native) return <p className="text-sm text-muted-foreground">
-    In the app, planet purchases use the app store&apos;s billing.</p>;
+    Planet purchases are not available in the app yet — use the website when buying is shown as available.</p>;
   if (complete) return <div role="status" className="rounded-xl border border-emerald-500/30 p-4">
     <strong>+{plural(complete.planets, "planet")}</strong>
     {complete.balance !== undefined

@@ -57,9 +57,10 @@ test("planets help article is searchable", () => {
   const haystack = [article.question, article.description, article.answer, article.category].join(" ").toLowerCase();
   for (const term of ["planets", "upvote", "leaderboard", "featured", "no cash value", "maintenance"])
     assert.ok(haystack.includes(term), term);
-  // Buying is open on the web via IFund checkout; app uses store billing.
-  assert.match(article.answer, /Buying is open on the web through IFund checkout/);
-  assert.match(article.answer, /app store's billing/);
+  // Buying is readiness-gated on the web; not available in the app yet.
+  assert.match(article.answer, /When buying is shown as available on the web/);
+  assert.match(article.answer, /not available in the mobile app yet/);
+  assert.match(article.answer, /not available in the mobile app yet/);
   assert.match(article.answer, /not a tax-deductible donation/);
   assert.equal(new Set(helpArticles.map(a => a.slug)).size, helpArticles.length);
 });
