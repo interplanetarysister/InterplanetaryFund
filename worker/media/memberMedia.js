@@ -33,7 +33,12 @@ export function memberMediaSignature(bytes,type){
  return false;
 }
 async function memberRows(env,fetcher,actor,select){
- const rows=await supabase(env,fetcher,"/rest/v1/ifund_member_media?select="+select+"&owner_id=eq."+actor.id+"&order=created_at.desc&limit=100",{jwt:actor.jwt});
+ // Concierge return path holds no member JWT (shared-secret auth, owner
+ // proven from the job row): inventory must read with the service role,
+ // owner-filtered exactly as the member path. With a JWT present the
+ // member RLS path is unchanged.
+ const auth=actor.jwt?{jwt:actor.jwt}:{admin:true};
+ const rows=await supabase(env,fetcher,"/rest/v1/ifund_member_media?select="+select+"&owner_id=eq."+actor.id+"&order=created_at.desc&limit=100",auth);
  if(!Array.isArray(rows)||rows.length>100||rows.some(x=>x.owner_id!==actor.id))fail(503,"Media inventory could not be verified.");
  return rows;
 }

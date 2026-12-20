@@ -448,3 +448,31 @@ test("job frames ride in story order: scenes first, else start then end", () => 
   }), [scene]);
   assert.deepEqual(jobFrameRefs({ scenes: [] }), []);
 });
+
+test("concierge completion inventory reads service-role when no member JWT", async () => {
+  // Regression 2026-12-20 live: complete returned 403 "not authorized
+  // for this media" because memberRows used member RLS with no JWT.
+  const { storeMemberMediaBytes } = await import("../worker/media/memberMedia.js");
+  const seen = [];
+  const env = {
+    SUPABASE_URL: "https://ssibsfmtodgximseeqsv.supabase.co",
+    SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
+    SUPABASE_SECRET_KEY: "sb_secret_test",
+  };
+  const fetcher = async (url, options = {}) => {
+    seen.push({ url, headers: options.headers || {}, method: options.method || "GET" });
+    if (url.includes("ifund_current_user_is_verified_admin"))
+      return Response.json(false);
+    if (options.method === "POST" && url.includes("ifund_member_media")) {
+      const body = JSON.parse(options.body);
+      return Response.json([{ id: body.id, owner_id: body.owner_id, object_sha256: body.object_sha256 }]);
+    }
+    return Response.json([]);
+  };
+  const stored = await storeMemberMediaBytes(env, fetcher, fakeBucket(),
+    { id: OWNER }, { bytes: mp4Bytes(), type: "video/mp4",
+      name: "AI-generated video.mp4", provenance: "concierge-video" });
+  assert.ok(stored.id);
+  const inventory = seen.find((r) => r.method === "GET" && r.url.includes("ifund_member_media"));
+  assert.equal(inventory.headers.apikey, "sb_secret_test");
+});
