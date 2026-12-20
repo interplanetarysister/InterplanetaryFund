@@ -12,6 +12,7 @@ import { useAuthSession } from "@/hooks/useAuthSession";
 import HomeCampaignCards from "@/components/home/HomeCampaignCards";
 import { splitHomeCampaigns } from "@/lib/homeCampaigns.mjs";
 import { StepLinkCard } from "@/components/ui/StageKit";
+import HubbleArt from "@/components/cosmic/HubbleArt";
 
 // Public entry is deliberately focused. The full story lives at /our-story
 // as a standalone page, while the established three-step creator remains at /create.
@@ -110,6 +111,16 @@ export default function Home() {
         </div>
       </section>
     )}
+    <section className="mx-auto max-w-6xl px-5 pt-10 sm:px-8" aria-label="Featured cosmic art">
+      <div className="ifund-art-banner">
+        <HubbleArt surface="communityFeatured" />
+        <div className="ifund-art-banner-well">
+          <p className="text-sm font-semibold">A reef of new stars, a community of new beginnings</p>
+          <p className="mt-1 text-sm text-muted-foreground">Every mission below is real and live. Campaign photos are each organizer&rsquo;s own — theme art never replaces them.</p>
+        </div>
+      </div>
+      <div className="mt-4 sm:hidden"><HubbleArt surface="homeHeroMobile" decorative /></div>
+    </section>
     <div id="missions-in-orbit"><HomeCampaignCards campaigns={generalCampaigns} /></div>
     <section className="mx-auto grid max-w-6xl gap-4 px-5 py-12 sm:grid-cols-3 sm:px-8" aria-label="How IFund helps">
       {[

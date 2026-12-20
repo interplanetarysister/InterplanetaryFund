@@ -96,16 +96,16 @@ test("scanner self-check: synthetic positive tabindex is caught", () => {
   assert.deepEqual(positiveOf([{ value: "{0}" }, { value: "{tab === id ? 0 : -1}" }]), []);
 });
 
-test("tabindex inventory pinned: 39 attributes, zero positive, audited breakdown", () => {
+test("tabindex inventory pinned: 41 attributes, zero positive, audited breakdown", () => {
   const texts = scan();
-  assert.equal(texts.size, 261); // +AgentToolPermissions.jsx
+  assert.equal(texts.size, 263); // +HubbleArt/AgentPlanCard 2026-12-19
   const entries = tabIndexesOf(texts);
-  assert.equal(entries.length, 39); // +campaign-share anchor Phase 2
+  assert.equal(entries.length, 41); // +campaign-timeline/supporters anchors 2026-12-19
   assert.deepEqual(positiveOf(entries), []);
   const byValue = {};
   for (const { value } of entries) byValue[value] = (byValue[value] || 0) + 1;
   assert.deepEqual(byValue, {
-    "{-1}": 17,
+    "{-1}": 19,
     "{0}": 7,
     "{tab === item.id ? 0 : -1}": 9,
     "{tab===id?0:-1}": 2,
@@ -151,6 +151,8 @@ test("literal -1 targets are programmatic-only or decorative, none a needed stop
     "pages/CampaignDetail.jsx",
     "pages/CampaignDetail.jsx",
     "pages/CampaignDetail.jsx",
+    "pages/CampaignDetail.jsx", // campaign-timeline anchor 2026-12-19
+    "pages/CampaignDetail.jsx", // campaign-supporters anchor 2026-12-19
     "pages/CreateCampaign.jsx",
     "pages/Discover.jsx",
     "pages/Home.jsx",

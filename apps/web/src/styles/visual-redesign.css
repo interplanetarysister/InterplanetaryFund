@@ -1,0 +1,119 @@
+/* IFund visual redesign 2026-12-19 — coordinated Hubble art surfaces,
+   golden-geometry active navigation, starfield, per-context wells.
+   Layered last (main.jsx) so it reconciles legacy CSS by cascade
+   order, not by deleting rules other surfaces still depend on.
+   Eclipse art (cosmic-eclipse.svg) and geometry (this file) are
+   separate treatments and never blended on one surface. */
+
+/* --- Hubble art + visible linked credit (CC BY 4.0) --- */
+.ifund-hubble-art { margin: 0; min-width: 0; }
+.ifund-hubble-art-frame {
+  position: relative; display: block; overflow: hidden;
+  border-radius: 1rem; background: var(--ch-midnight-orbit, #080c19);
+}
+.ifund-hubble-art-frame > img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; display: block;
+}
+.ifund-hubble-credit {
+  margin-top: .375rem; font-size: .6875rem; line-height: 1.45;
+  color: hsl(var(--muted-foreground));
+}
+.ifund-hubble-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.ifund-hubble-credit a:focus-visible { outline: 2px solid var(--cn-cyan-ink, #0e7490); outline-offset: 2px; }
+.dark .ifund-hubble-credit { color: var(--ch-silver-mist, #a9b8ce); }
+.dark .ifund-hubble-credit a:focus-visible { outline-color: var(--cn-cyan, #72e8f3); }
+/* Credit over dark art (sidebar/drawer footers): near-opaque well so
+   the credit stays readable in both themes. */
+.ifund-hubble-credit-on-art {
+  background: rgb(4 7 17 / .82); color: #e8eef6; border-radius: .625rem;
+  padding: .375rem .5rem;
+}
+.ifund-hubble-credit-on-art a { color: #bfe9f5; }
+
+/* Sidebar art strip: Mystic Mountain behind the orbit card area,
+   text on a near-opaque well, never over raw imagery. */
+.ifund-sidebar-art { margin: .75rem .75rem 0; }
+.ifund-sidebar-art .ifund-hubble-art-frame { max-height: 7.5rem; }
+.ifund-rail .ifund-sidebar-art { display: none; }
+
+/* Banner surfaces (dashboard horizon, discover nebula, community
+   featured): art leads, heading text sits in a near-opaque well. */
+.ifund-art-banner { position: relative; }
+.ifund-art-banner .ifund-hubble-art-frame { max-height: 16rem; }
+.ifund-art-banner-well {
+  position: relative; margin: -3.5rem 1rem 0; border-radius: 1rem;
+  padding: 1rem 1.125rem;
+  background: hsl(var(--card) / .94); color: hsl(var(--card-foreground));
+  border: 1px solid hsl(var(--border));
+  box-shadow: 0 18px 40px rgb(4 7 17 / .18);
+}
+.dark .ifund-art-banner-well { background: rgb(19 28 48 / .94); color: #eef4ff; border-color: rgb(103 232 249 / .22); }
+
+/* --- Golden geometry: active navigation only --- */
+.ifund-sidebar a.ifund-nav-link[aria-current="page"],
+.ifund-mobile-nav a.ifund-bottom-tab[aria-current="page"] {
+  background-image:
+    repeating-conic-gradient(from 45deg at 50% 50%, rgb(251 191 36 / .16) 0deg 6deg, transparent 6deg 18deg),
+    linear-gradient(120deg, rgb(251 191 36 / .14), rgb(224 101 58 / .10));
+  box-shadow: inset 0 0 0 1px rgb(251 191 36 / .45);
+}
+.dark .ifund-sidebar a.ifund-nav-link[aria-current="page"],
+.dark .ifund-mobile-nav a.ifund-bottom-tab[aria-current="page"] {
+  background-image:
+    repeating-conic-gradient(from 45deg at 50% 50%, rgb(251 191 36 / .20) 0deg 6deg, transparent 6deg 18deg),
+    linear-gradient(120deg, rgb(251 191 36 / .16), rgb(224 101 58 / .12));
+  box-shadow: inset 0 0 0 1px rgb(251 191 36 / .55);
+}
+
+/* --- Starfield global (dark surfaces only; light stays clean) --- */
+.dark .ifund-stage {
+  background-image:
+    radial-gradient(1px 1px at 12% 22%, rgb(255 255 255 / .55) 50%, transparent 51%),
+    radial-gradient(1px 1px at 78% 8%, rgb(255 255 255 / .45) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 34% 64%, rgb(191 233 245 / .5) 50%, transparent 51%),
+    radial-gradient(1px 1px at 58% 38%, rgb(255 255 255 / .4) 50%, transparent 51%),
+    radial-gradient(1px 1px at 90% 72%, rgb(242 201 165 / .45) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 5% 86%, rgb(255 255 255 / .35) 50%, transparent 51%);
+  background-attachment: local;
+}
+
+/* --- Per-context expressions --- */
+/* Checkout / finance / admin: plain near-opaque wells, no glass,
+   tabular numerals — money surfaces stay quiet and high-contrast. */
+.ifund-plain-well {
+  background: hsl(var(--card)); color: hsl(var(--card-foreground));
+  border: 1px solid hsl(var(--border)); border-radius: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.dark .ifund-plain-well { background: #101a2e; color: #eef4ff; border-color: rgb(169 184 206 / .25); }
+/* Warm editorial public campaign story: ivory measure, serif display
+   already bundled (Fraunces), 68ch, drop cap on first paragraph. */
+.ifund-editorial { max-width: 68ch; }
+.ifund-editorial > p:first-of-type::first-letter {
+  font-family: 'Fraunces', Georgia, serif; font-size: 2.6em; line-height: .9;
+  float: left; padding-right: .12em; color: var(--cn-eclipse-copper, #e0653a);
+}
+/* Text-bearing card art header: theme art strip above card text;
+   campaign-uploaded covers are never given this treatment. */
+.ifund-card-art-strip .ifund-hubble-art-frame { max-height: 5.5rem; border-radius: .75rem .75rem 0 0; }
+.ifund-card-art-strip .ifund-hubble-credit { padding: 0 .75rem; }
+
+/* --- Motion timings (Cosmic Humanism table) + reduced motion --- */
+.ifund-nav-link, .ifund-bottom-tab { transition: background-color 200ms ease, box-shadow 250ms ease, transform 120ms ease; }
+.ifund-nav-link:active, .ifund-bottom-tab:active { transform: scale(.965); }
+.ifund-progress-fill { transition: width 500ms ease; }
+@media (prefers-reduced-motion: reduce) {
+  .ifund-nav-link, .ifund-bottom-tab, .ifund-progress-fill { transition: none; }
+  .ifund-nav-link:active, .ifund-bottom-tab:active { transform: none; }
+}
+
+/* Focus visibility on art-adjacent interactive surfaces. */
+.ifund-art-banner a:focus-visible, .ifund-sidebar-art a:focus-visible {
+  outline: 2px solid var(--cn-cyan-ink, #0e7490); outline-offset: 2px;
+}
+.dark .ifund-art-banner a:focus-visible, .dark .ifund-sidebar-art a:focus-visible {
+  outline-color: var(--cn-cyan, #72e8f3);
+}
+.ifund-agent-side-panel .ifund-hubble-art-frame { max-height: 6rem; }
+.ifund-sidebar-art .ifund-hubble-art-frame { max-height: 6rem; }

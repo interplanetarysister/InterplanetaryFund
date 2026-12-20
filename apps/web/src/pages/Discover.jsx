@@ -17,6 +17,7 @@ import Atlas from "./Atlas";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import SectorFilter, { NatureCredits } from "@/components/campaigns/SectorFilter";
 import { SECTORS, filterBySector } from "@/lib/sectorThemes.mjs";
+import HubbleArt from "@/components/cosmic/HubbleArt";
 
 // Funding totals are not in the public preview data yet; show a neutral
 // placeholder instead of a misleading zero.
@@ -125,6 +126,7 @@ export default function Discover() {
         </div>
         <div className="flex flex-wrap items-center gap-2">{shortsLink}<Link to="/globe" className="ifund-interactive inline-flex min-h-11 items-center gap-2 rounded-xl border border-cyan-400/50 px-4 text-sm font-semibold text-cyan-700 dark:text-cyan-300"><Globe2 className="h-4 w-4"/> Campaign Atlas</Link>{helpLink}<PageTips pageId="discover" /></div>
       </div>
+      <div className="mt-5"><HubbleArt surface="discoverNebula" decorative /></div>
     </section>
   );
 

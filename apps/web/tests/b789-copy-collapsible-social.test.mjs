@@ -44,13 +44,18 @@ test("B7 empty states carry in-context CTAs", () => {
   assert.match(referrals, /plural\(Number\(info\.successful_referrals/);
 });
 
-test("B7 copy truth: social video attachments and read-only mail", () => {
+test("B7 copy truth: social video attachments and mail reply", () => {
   const studio = src("pages/MediaStudio.jsx");
   assert.doesNotMatch(studio, /Social posts do not take video attachments yet/);
   assert.match(studio, /Attach this video to an IFund Social post/);
   const notifications = src("pages/Notifications.jsx");
   assert.doesNotMatch(notifications, /read and reply to messages/);
-  assert.match(notifications, /replying from Mail is not available yet/);
+  // Mail reply shipped (business reply + compose in Inbox, Dec 19 mail
+  // PRs); the old read-only claim must not return.
+  const inbox = src("pages/Inbox.jsx");
+  assert.match(inbox, /replyBusinessMail/);
+  assert.match(inbox, /composeMemberMail/);
+  assert.doesNotMatch(src("lib/helpArticles.js"), /replying from Mail are not available yet/);
 });
 
 test("B8 collapsible rollout reaches workspace, agents, admin and help", () => {

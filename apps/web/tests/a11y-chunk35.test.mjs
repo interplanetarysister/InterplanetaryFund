@@ -103,14 +103,14 @@ test("scanner self-check: synthetic focusable aria-hidden is caught", () => {
   assert.equal(focusableHidden('<button aria-label="Close">x</button>').length, 0);
 });
 
-test("aria-hidden inventory pinned: 329 literal true, none dynamic, none focusable", () => {
+test("aria-hidden inventory pinned: 330 literal true, none dynamic, none focusable", () => {
   const texts = scan();
-  assert.equal(texts.size, 261); // +AgentToolPermissions.jsx
+  assert.equal(texts.size, 263); // +HubbleArt/AgentPlanCard 2026-12-19
   // Traced scan on main (4cc21307) was 318 — the earlier 383 pin
   // overstated the literal count and failed on main. Phase 2 adds 7
   // decorative aria-hidden (vine leaves, orbit ring, hero backdrop,
   // milestone bloom glyph, sticky Heart, NEXUS Send repair).
-  assert.equal(count(texts, 'aria-hidden="true"'), 329);
+  assert.equal(count(texts, 'aria-hidden="true"'), 330); // +plan-card status glyph 2026-12-19
   assert.equal(count(texts, "aria-hidden={"), 0);
   assert.equal(count(texts, 'aria-hidden="false"'), 0);
   for (const [file, text] of texts) {
@@ -155,9 +155,9 @@ test("inert absent and unneeded; hidden-attribute panels really hide", () => {
   assert.equal(count(texts, "visually-hidden"), 0);
 });
 
-test("sr-only inventory pinned: 28 usages, focusable ones ring visibly", () => {
+test("sr-only inventory pinned: 30 usages, focusable ones ring visibly", () => {
   const texts = scan();
-  assert.equal(count(texts, "sr-only"), 29); // +sector sublabel Phase 2
+  assert.equal(count(texts, "sr-only"), 30); // +plan-card status text 2026-12-19
   // Never combined with aria-hidden on the same element (separate
   // elements on one line, e.g. CampaignDetail's spinner + status
   // text, are fine).

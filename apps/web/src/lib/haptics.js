@@ -1,12 +1,52 @@
-// Lightweight haptic feedback via the Vibration API. No-ops on devices/browsers
-// without support, so callers can use it freely.
-export function haptic(pattern = 10) {
+// Haptic feedback via the Vibration API (Cosmic Humanism spec):
+// primary 18ms, warm 14ms, surface 10ms, ghost 8ms,
+// milestone [20,60,20,60,40]. User toggle persists per device
+// (ifund-haptics); unsupported devices no-op with a one-time
+// fallback log so callers can use these freely.
+const STORAGE_KEY = "ifund-haptics";
+let fallbackLogged = false;
+
+export function hapticsEnabled() {
   try {
-    if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(pattern);
-  } catch { /* unsupported */ }
+    return typeof localStorage === "undefined" || localStorage.getItem(STORAGE_KEY) !== "off";
+  } catch { return true; }
 }
 
-export const hapticTap = () => haptic(8);
-export const hapticSelect = () => haptic(12);
-export const hapticSuccess = () => haptic([10, 24, 10]);
+export function setHapticsEnabled(enabled) {
+  try { localStorage.setItem(STORAGE_KEY, enabled ? "on" : "off"); } catch { /* ignore */ }
+  return enabled;
+}
+
+export function haptic(pattern = 10) {
+  if (!hapticsEnabled()) return false;
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      return navigator.vibrate(pattern);
+    }
+  } catch { /* unsupported */ }
+  if (!fallbackLogged && typeof console !== "undefined") {
+    fallbackLogged = true;
+    console.info("IFund haptics: Vibration API unsupported on this device; continuing without haptic feedback.");
+  }
+  return false;
+}
+
+export const HAPTIC_PATTERNS = Object.freeze({
+  primary: 18,
+  warm: 14,
+  surface: 10,
+  ghost: 8,
+  milestone: Object.freeze([20, 60, 20, 60, 40]),
+});
+
+export const hapticPrimary = () => haptic(HAPTIC_PATTERNS.primary);
+export const hapticWarm = () => haptic(HAPTIC_PATTERNS.warm);
+export const hapticSurface = () => haptic(HAPTIC_PATTERNS.surface);
+export const hapticGhost = () => haptic(HAPTIC_PATTERNS.ghost);
+export const hapticMilestone = () => haptic([...HAPTIC_PATTERNS.milestone]);
+
+// Existing caller names, mapped onto the spec patterns.
+export const hapticTap = hapticGhost;
+export const hapticSelect = hapticWarm;
+export const hapticSuccess = hapticMilestone;
 export const hapticWarn = () => haptic([20, 40, 20]);

@@ -173,11 +173,13 @@ export default function CampaignDetail() {
             </button>
           </div>
           <CampaignVisual key={campaign.id} campaign={campaign} />
-          <nav aria-label="Campaign sections" className="ifund-campaign-tabs grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <StepLinkCard n={1} name="Mission Log" hint="Story — why this matters" to="#campaign-story" className="!p-4" />
-            <StepLinkCard n={2} name="Transmissions" hint="Updates from the creator" to="#campaign-updates" className="!p-4" />
-            <StepLinkCard n={3} name="Visual Log" hint="Photos & media" to="#campaign-images" className="!p-4" />
-            <StepLinkCard n={4} name="Flight Plan" hint="Ways to help" to="#campaign-support" className="!p-4" />
+          <nav aria-label="Campaign sections" className="ifund-campaign-tabs grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <StepLinkCard n={1} name="Story" hint="Mission Log — why this matters" to="#campaign-story" className="!p-4" />
+            <StepLinkCard n={2} name="Updates" hint="Transmissions from the creator" to="#campaign-updates" className="!p-4" />
+            <StepLinkCard n={3} name="Photos" hint="Visual Log — photos & media" to="#campaign-images" className="!p-4" />
+            <StepLinkCard n={4} name="Timeline" hint="Launch, milestones & updates" to="#campaign-timeline" className="!p-4" />
+            <StepLinkCard n={5} name="Supporters" hint="Verified supporters" to="#campaign-supporters" className="!p-4" />
+            <StepLinkCard n={6} name="Flight Plan" hint="Ways to help" to="#campaign-support" className="!p-4" />
           </nav>
           {/* Phones: funding progress sits directly under the title. */}
           <div id="campaign-funding-mobile" tabIndex={-1} className="scroll-mt-24 lg:hidden">
@@ -186,7 +188,7 @@ export default function CampaignDetail() {
           {displayed.story && (
             <div id="campaign-story" tabIndex={-1} className="scroll-mt-24 ifund-campaign-surface bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm">
               <h2 className={`font-display text-xl mb-3 ${cardAccent}`}>Mission Log — 1. The story</h2>
-              <p dir={textDirection} className="text-stone-600 leading-relaxed whitespace-pre-wrap">{displayed.story}</p>
+              <div className="ifund-editorial"><p dir={textDirection} className="text-stone-600 leading-relaxed whitespace-pre-wrap">{displayed.story}</p></div>
             </div>
           )}
           {detailCallout && !detailCallout.empty && (
@@ -275,6 +277,31 @@ export default function CampaignDetail() {
               ))}
             </div>
             {campaign.cover_image_is_ai && <p className="mt-2 text-xs text-muted-foreground">AI-generated illustration · People shown may represent the campaign subjects.</p>}
+          </section>
+          <section id="campaign-timeline" tabIndex={-1} className="scroll-mt-24 ifund-campaign-surface bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm" aria-label="Campaign timeline">
+            <h2 className={`font-display text-xl mb-3 ${cardAccent}`}>Timeline — 4. The journey so far</h2>
+            <ol className="space-y-3 text-sm text-stone-600">
+              {campaign.created_at && <li><span className="font-semibold text-stone-900">{new Date(campaign.created_at).toLocaleDateString()}</span> — Mission launched on IFund.</li>}
+              {campaign.disaster_relief === true && campaign.disaster_relief_since && <li><span className="font-semibold text-stone-900">{new Date(campaign.disaster_relief_since).toLocaleDateString()}</span> — Disaster-relief area verified against an authoritative alert.</li>}
+              {blooms.filter((b) => b.reached).map((b) => (
+                <li key={b.mark}><span className="font-semibold text-stone-900">{b.mark}% milestone</span> — reached on provider-verified donations.</li>
+              ))}
+              {Array.isArray(campaign.updates) && campaign.updates.filter((u) => u.created_at).map((u, i) => (
+                <li key={u.id || i}><span className="font-semibold text-stone-900">{new Date(u.created_at).toLocaleDateString()}</span> — {u.title || "Creator update posted."}</li>
+              ))}
+            </ol>
+            {!campaign.created_at && blooms.every((b) => !b.reached) && <p className="mt-2 text-sm text-stone-600">Timeline events appear here as the mission launches, updates and reaches verified milestones.</p>}
+          </section>
+          <section id="campaign-supporters" tabIndex={-1} className="scroll-mt-24 ifund-campaign-surface bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm" aria-label="Campaign supporters">
+            <h2 className={`font-display text-xl mb-3 ${cardAccent}`}>Supporters — 5. Verified backing</h2>
+            {progress ? (
+              <p className="text-sm leading-relaxed text-stone-600">
+                {Number.isInteger(Number(campaign.donor_count)) && campaign.donor_count !== null && campaign.donor_count !== "" && Number(campaign.donor_count) >= 0 && <><span className="ifund-tabular font-bold text-stone-900">{Number(campaign.donor_count)}</span> verified supporter{Number(campaign.donor_count) === 1 ? "" : "s"} · </>}<span className="ifund-tabular font-bold text-stone-900">${progress.raised.toLocaleString()}</span> raised of ${progress.goal.toLocaleString()} goal.
+                Supporter names are shown only when a supporter chooses to share them; anonymous gifts stay anonymous. Every gift is recorded in the signed ledger and receipted to the giver.
+              </p>
+            ) : (
+              <p className="text-sm leading-relaxed text-stone-600">Verified supporter totals appear here once provider-confirmed donations are recorded. IFund never shows invented supporter counts.</p>
+            )}
           </section>
           <section id="campaign-support" tabIndex={-1} data-sector={sector.id} className="ifund-sector scroll-mt-24 ifund-campaign-surface bg-white rounded-2xl border border-stone-200/70 p-6 shadow-sm" aria-label="Flight Plan — ways to help">
             <h2 className={`font-display text-xl mb-3 ${cardAccent}`}>Flight Plan</h2>

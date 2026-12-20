@@ -1,6 +1,6 @@
 import React from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { Bot, Compass, House, PlusCircle, User } from "lucide-react";
+import { Bot, Compass, FolderKanban, House, PlusCircle, Users } from "lucide-react";
 import { BOTTOM_TABS, PUBLIC_BOTTOM_TABS } from "@/lib/navModel.mjs";
 import { owningNavigationTab } from "@/lib/navigation";
 import { hapticTap } from "@/lib/haptics";
@@ -11,7 +11,7 @@ import { hapticTap } from "@/lib/haptics";
 // AI Team (the public /agents page), Help, Log in — so visitors are never
 // shown member tabs or forced through register to reach a public page.
 // Destinations/labels live in lib/navModel.mjs; icons stay here.
-const TAB_ICONS = { compass: Compass, plus: PlusCircle, house: House, bot: Bot, user: User };
+const TAB_ICONS = { compass: Compass, plus: PlusCircle, house: House, bot: Bot, folder: FolderKanban, users: Users };
 export const IFUND_BOTTOM_TABS = BOTTOM_TABS.map((tab) => ({ ...tab, icon: TAB_ICONS[tab.icon] }));
 export const IFUND_PUBLIC_BOTTOM_TABS = PUBLIC_BOTTOM_TABS.map((tab) => ({ ...tab, icon: TAB_ICONS[tab.icon] }));
 export default function MobileBottomNav({ user, onNavigate }) {

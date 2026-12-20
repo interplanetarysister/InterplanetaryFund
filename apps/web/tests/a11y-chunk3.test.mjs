@@ -51,7 +51,7 @@ test("SupportTickets is h1 standalone and h2 embedded in Help", () => {
 test("CampaignDetail section headings are h2 under the campaign h1", () => {
   const code = src("pages/CampaignDetail.jsx");
   assert.ok(!code.includes("<h3"), "no h3 may skip the h2 level");
-  assert.equal(code.match(/<h2 className=\{`font-display text-xl mb-3/g)?.length, 5); // +Flight Plan h2 Phase 2
+  assert.equal(code.match(/<h2 className=\{`font-display text-xl mb-3/g)?.length, 7); // +Timeline/Supporters h2 2026-12-19
 });
 
 test("already-correct heading outlines stay untouched", () => {

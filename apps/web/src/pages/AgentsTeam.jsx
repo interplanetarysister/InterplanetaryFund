@@ -31,6 +31,7 @@ import { agentLiveState, AGENT_LIVE_LABELS } from "@/lib/agentRoster.mjs";
 import AgentTeamRoster from "@/components/agents/AgentTeamRoster";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import { useEnumParam, useHashScroll, useScrollRestoration } from "@/hooks/useUrlState";
+import HubbleArt from "@/components/cosmic/HubbleArt";
 
 const TEAM = AGENT_WORKSPACES.filter(agent => !agent.consolidatedInto).map(agent => agent.identity);
 /**
@@ -226,6 +227,13 @@ export default function AgentsTeam() {
         <span className="ifund-agents-chip">You approve actions</span>
       </div>
     </header>
+    <section className="ifund-art-banner" aria-label="Nexus cosmic geometry">
+      <HubbleArt surface="nexusPanel" decorative />
+      <div className="ifund-art-banner-well">
+        <p className="text-sm font-semibold">NEXUS — one conversation, the whole team as tools</p>
+        <p className="mt-1 text-sm text-muted-foreground">Ask in plain words. Specialists work behind NEXUS; receipts and plan cards come back here. Money, publishing and external posting always wait for your explicit approval.</p>
+      </div>
+    </section>
     <div role="tablist" aria-label="Agent sections" className="ifund-tabbar" onKeyDown={(e)=>handleTablistKeyDown(e,setTab)}>
       {AGENTS_PAGE_TABS.map((item) => (
         <button key={item.id} type="button" role="tab" id={`agents-tab-${item.id}`} data-tab-id={item.id} tabIndex={tab === item.id ? 0 : -1}

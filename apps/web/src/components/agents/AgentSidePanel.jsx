@@ -21,6 +21,7 @@ import AgentTeamRoster from "@/components/agents/AgentTeamRoster";
 import { useChatScroll } from "@/hooks/useChatScroll";
 import { chatGrowthCount } from "@/lib/chatScroll.mjs";
 import ChatNewMessagePill from "@/components/chat/ChatNewMessagePill";
+import HubbleArt from "@/components/cosmic/HubbleArt";
 
 // Single-agent chat (owner directive 2026-12-15): this panel is always
 // NEXUS. Specialists are the team behind NEXUS, shown in the roster and
@@ -71,7 +72,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
     if(!voiceSuggestion?.text || !agent || consumedSuggestion.current===voiceSuggestion.id)return;
     consumedSuggestion.current=voiceSuggestion.id;
     setQuestion(value=>[value,voiceSuggestion.text].filter(Boolean).join(" ").slice(0,2000));
-    if(canSpeak())setVoiceEnabled(true);
+    // Voice stays opt-in: prefill never enables spoken answers.
   },[voiceSuggestion,agent]);
 
   useEffect(() => {
@@ -146,7 +147,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
             setQuestion("");
             dictationBase.current="";
             stopListening();
-            if(canSpeak())speakAgent(feedback,"nexus");
+            if(voiceEnabled && canSpeak())speakAgent(feedback,"nexus");
             navigate(action.route);
             return;
           }
@@ -155,7 +156,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
           const goal=goalPromptFromVoice(final);
           if(goal){
             const narration="Let's explore possible funding, supplies, skills, and other support for your goal. Nothing is being published.";
-            if(canSpeak())speakAgent(narration,"nexus");
+            if(voiceEnabled && canSpeak())speakAgent(narration,"nexus");
             stopListening();
             navigate("/what-if",{state:{prompt:goal,source:"nexus-voice"}});
             return;
@@ -316,6 +317,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
       </div>
       <button type="button" onClick={() => { stopListening(); stopAudio(); onClose(); }} className="ifund-agent-panel-close inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-white/10" aria-label="Close agent panel"><X size={22}/></button>
     </header>
+    <div className="px-4 pb-2"><HubbleArt surface="nexusPopout" decorative creditClassName="ifund-hubble-credit-on-art" /></div>
     <p className="px-4 pb-2 text-sm text-slate-300">One chat with NEXUS while you browse — the specialist team works behind NEXUS and finished drafts come back here with a receipt.</p>
     <p role="status" className="px-4 pb-2 text-xs text-slate-400">{serviceStatus===undefined?"Checking agent connection…":AGENT_LIVE_LABELS[liveState]}</p>
     <div className="px-4 pb-2"><AgentTeamRoster compact onDark/></div>
@@ -372,13 +374,14 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
           {voiceEnabled ? "Voice on" : "Voice off"}
         </button>
         <button type="button" aria-label={handsFree?"Disable hands-free voice questions":"Enable hands-free voice questions"} aria-pressed={handsFree}
-          onClick={()=>{setHandsFree(old=>!old);setVoiceEnabled(true);}}
+          onClick={()=>{const next=!handsFree;setHandsFree(next);if(next)setVoiceEnabled(true);}}
           className="ifund-agent-panel-tool min-h-11 rounded-lg border border-slate-600 px-3 py-2 text-sm text-white">
           {handsFree?"Hands-free on":"Hands-free questions"}
         </button>
         {speaking && <button type="button" onClick={stopAudio} className="ifund-agent-panel-tool min-h-11 rounded-lg border border-slate-600 px-3 py-2 text-sm text-white">Stop audio</button>}
         {listening && <span role="status" className="text-xs text-cyan-300">Listening… you can say “open signup”, “create a campaign”, or “publish my update”.</span>}
       </div>
+      <p className="mb-2 text-xs text-slate-400">Voice is opt-in and off by default. Dictation uses your browser&rsquo;s speech service, which may process audio on the provider&rsquo;s servers. Never speak passwords or codes.</p>
       <form onSubmit={submit} className="flex gap-2">
         <label htmlFor="ifund-side-agent-question" className="sr-only">Message NEXUS</label>
         <textarea id="ifund-side-agent-question" rows={2} maxLength={2000}

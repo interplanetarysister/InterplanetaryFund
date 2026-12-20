@@ -111,10 +111,10 @@ test("scanner self-check: synthetic duplicates and dangling refs are caught", ()
   assert.deepEqual(danglingOf([{ id: "a" }], [{ target: "a" }]), []);
 });
 
-test("literal id inventory pinned: 223 ids, only the audited non-co-rendering duplicates", () => {
+test("literal id inventory pinned: 230 ids, only the audited non-co-rendering duplicates", () => {
   const { ids } = scan();
-  assert.equal(ids.length, 223); // +agent-tool-permissions-heading
-  assert.equal(new Set(ids.map(({ id }) => id)).size, 211); // +agent-tool-permissions-heading
+  assert.equal(ids.length, 230); // +5 mail drift on main, +campaign-timeline/supporters 2026-12-19
+  assert.equal(new Set(ids.map(({ id }) => id)).size, 218); // +5 mail drift, +timeline/supporters
   assert.deepEqual(duplicatesOf(ids), DUPLICATE_IDS);
   // saved-work: signed-out section vs signed-in details.
   const agents = src("pages/AgentsTeam.jsx");
@@ -133,14 +133,14 @@ test("literal id inventory pinned: 223 ids, only the audited non-co-rendering du
   assert.match(src("mobile/MobileMyCampaigns.jsx"), /\{selected\?\.id===c\.id&&<div id="campaign-detail"/);
 });
 
-test("literal references pinned: 134 total, dangling set is exactly the dynamic tab ids", () => {
+test("literal references pinned: 136 total, dangling set is exactly the dynamic tab ids", () => {
   const { ids, refs, texts } = scan();
-  assert.equal(refs.length, 134); // +aria-labelledby agent-tool-permissions-heading
+  assert.equal(refs.length, 136); // +2 mail drift on main (2026-12-19 audit)
   const byAttr = {};
   for (const ref of refs) byAttr[ref.attr] = (byAttr[ref.attr] || 0) + 1;
   assert.deepEqual(byAttr, {
     "aria-labelledby": 83,
-    htmlFor: 32, // +command-search label Phase 1
+    htmlFor: 34, // +2 mail drift on main
     "aria-controls": 12,
     "aria-describedby": 7,
   });

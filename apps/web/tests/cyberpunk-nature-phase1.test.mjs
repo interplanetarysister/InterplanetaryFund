@@ -63,8 +63,8 @@ test("B/G sections cover every item exactly once, routes unchanged", () => {
   const pg = PUBLIC_NAV_SECTIONS.flatMap((s) => sectionItems(s, pub).map((i) => i.to));
   assert.equal(pg.length, pub.length);
   assert.equal(workspaceSection("/dashboard", true), "Mission Control");
-  assert.deepEqual(BOTTOM_TABS.map((t) => t.label), ["Home", "Sectors", "Launch", "NEXUS", "Control"]);
-  assert.deepEqual(PUBLIC_BOTTOM_TABS.map((t) => t.to), ["/", "/discover", "/create", "/agents", "/login"]);
+  assert.deepEqual(BOTTOM_TABS.map((t) => t.label), ["Home", "Campaigns", "Launch", "Social", "NEXUS"]);
+  assert.deepEqual(PUBLIC_BOTTOM_TABS.map((t) => t.to), ["/", "/discover", "/create", "/social", "/agents"]);
   for (const t of [...BOTTOM_TABS, ...PUBLIC_BOTTOM_TABS]) assert.ok(t.sub, t.label);
 });
 

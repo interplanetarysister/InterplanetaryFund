@@ -137,12 +137,12 @@ test("scanner self-check: synthetic defects are caught, audited shapes are not",
   assert.equal(isSkip("h3", "h2"), false);
 });
 
-test("heading inventory pinned: 555 headings, multi-h1 files are the audited branch set", () => {
+test("heading inventory pinned: 561 headings, multi-h1 files are the audited branch set", () => {
   const { headings } = scan();
-  assert.equal(headings.length, 555); // -1 example-ideas h2 removed 2026-12-18
+  assert.equal(headings.length, 561); // +3 mail PRs drift on main, +3 visual redesign 2026-12-19
   const byTag = {};
   for (const site of headings) byTag[site.tag] = (byTag[site.tag] || 0) + 1;
-  assert.deepEqual(byTag, { h1: 121, h2: 274, h3: 130, h4: 24, h5: 6 });
+  assert.deepEqual(byTag, { h1: 121, h2: 277, h3: 133, h4: 24, h5: 6 });
   const h1ByFile = {};
   for (const site of headings.filter((s) => s.tag === "h1")) {
     h1ByFile[site.file] = (h1ByFile[site.file] || 0) + 1;
@@ -178,18 +178,18 @@ test("only source-order heading skip is CampaignAnalysis, covered by StepCard's 
   assert.match(stageKit, /<StageHeader n=\{n\} name=\{name\} hint=\{hint\} onDark=\{onDark\} compact=\{compact\} \/>/);
 });
 
-test("landmarks pinned: 224 total, every nav labeled, no duplicate nav names", () => {
+test("landmarks pinned: 225 total, every nav labeled, no duplicate nav names", () => {
   const { landmarks } = scan();
-  assert.equal(landmarks.length, 224); // +main/header in MediaKit
+  assert.equal(landmarks.length, 225); // +workspace groups nav 2026-12-19
   const byTag = {};
   for (const site of landmarks) byTag[site.tag] = (byTag[site.tag] || 0) + 1;
-  assert.deepEqual(byTag, { header: 91, main: 99, nav: 21, footer: 4, aside: 9 });
+  assert.deepEqual(byTag, { header: 91, main: 99, nav: 22, footer: 4, aside: 9 });
   assert.deepEqual(landmarks.filter(isUnlabeledNav), []);
   assert.deepEqual(landmarks.filter(isUnlabeledTopAside), []);
   // Literal nav names are unique; the one dynamic nav (StageKit)
   // takes its name from the caller's label prop.
   const labels = landmarks.filter((s) => s.tag === "nav" && s.label).map((s) => s.label);
-  assert.equal(labels.length, 20);
+  assert.equal(labels.length, 21);
   assert.equal(new Set(labels).size, labels.length);
   assert.match(src("components/ui/StageKit.jsx"), /<nav aria-label=\{label\}/);
   assert.match(src("pages/CampaignAnalysis.jsx"), /label="Report stages"/);

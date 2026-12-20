@@ -3,14 +3,16 @@
 // public set (Discover, Create, AI Team, Help, Log in) are shared by the responsive
 // web app and installed mobile PWA. Restricted destinations show login
 // or plan access. Destinations/labels live in lib/navModel.mjs.
-export const AUTH_TABS = Object.freeze(['/dashboard','/discover','/create','/agents','/profile']);
-export const PUBLIC_TABS = Object.freeze(['/','/discover','/create','/agents','/login']);
+export const AUTH_TABS = Object.freeze(['/dashboard','/campaigns','/create','/social','/agents']);
+export const PUBLIC_TABS = Object.freeze(['/','/discover','/create','/social','/agents']);
 // Which bottom tab "owns" a page, for the active pill and back fallback.
 // Every prefix is a final route or a legacy alias that lands there.
 const PREFIXES=Object.freeze({
-  '/discover':['/discover','/campaign','/community','/social','/events','/institutions','/fund-your-mission','/planetary-impact','/globe','/news','/blogs'],
+  '/discover':['/discover','/campaign','/institutions','/fund-your-mission','/planetary-impact','/globe'],
+  '/campaigns':['/campaigns','/workspace','/discover','/campaign'],
+  '/social':['/social','/community','/blogs','/news','/events'],
   '/create':['/create','/what-if','/templates'],
-  '/dashboard':['/dashboard','/campaigns','/workspace','/missions','/finances','/withdrawals','/following','/engagement','/donors','/ledger','/giving'],
+  '/dashboard':['/dashboard','/missions','/finances','/withdrawals','/following','/engagement','/donors','/ledger','/giving','/profile','/connections','/permissions','/plans'],
   '/':['/','/help','/our-story','/walkthrough','/download'],
   '/agents':['/agents','/mission','/messaging','/media-studio','/analytics','/communications','/strategy'],
   '/profile':['/profile','/u','/my-blog','/publication','/connections','/permissions','/devices','/plans','/subscriptions','/mail','/inbox','/notifications'],

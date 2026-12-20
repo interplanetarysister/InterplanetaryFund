@@ -194,15 +194,15 @@ test("scanner self-check: synthetic icon-only defects are caught, named ones pas
 
 test("every icon-only control has an accessible name (26 traced, 23 aria-named, 3 component-named)", () => {
   const controls = scanControls();
-  assert.equal(controls.length, 1319); // -2 prompt options, +1 CampaignAnalysis Apply button 2026-12-18
+  assert.equal(controls.length, 1337); // +11 mail drift on main, +7 visual redesign 2026-12-19
   const iconOnly = controls.filter(isIconOnly);
   assert.equal(iconOnly.length, 26); // +MediaKit copy button (aria-labelled)
   // Named through component content instead of an aria attribute:
   // AuthPage brand links (BrandLogo visible name; mark alt="" since chunk 35) and the
   // FollowedCampaigns cover link (Image alt = campaign title).
   const componentNamed = new Set([
-    "pages/AuthPage.jsx:279",
-    "pages/AuthPage.jsx:314",
+    "pages/AuthPage.jsx:280",
+    "pages/AuthPage.jsx:315",
     "pages/FollowedCampaigns.jsx:137",
   ]);
   for (const c of iconOnly) {

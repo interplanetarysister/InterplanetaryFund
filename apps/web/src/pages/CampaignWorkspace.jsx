@@ -9,7 +9,8 @@ import {
   emptyCampaignForm, validateCampaignForm, publishReadiness,
   campaignStatusLabel, campaignStatusTone, TITLE_MAX, SUMMARY_MAX, STORY_MAX, COVER_URL_MAX,
 } from "@/lib/campaignLifecycle";
-import { CAMPAIGN_WORKSPACE_TABS, tabForWorkspaceField, tabForValidationProblem } from "@/lib/campaignWorkspaceTabs.mjs";
+import { CAMPAIGN_WORKSPACE_TABS, WORKSPACE_GROUPS, groupForWorkspaceTab, tabForWorkspaceField, tabForValidationProblem } from "@/lib/campaignWorkspaceTabs.mjs";
+import HubbleArt from "@/components/cosmic/HubbleArt";
 import { createDraftAutosaver, draftAutosaveSnapshot } from "@/lib/campaignDraftAutosave";
 import { categoryLabels } from "@/components/campaigns/CampaignCard";
 import { WaysToHelp } from "@/components/campaigns/WaysToHelp";
@@ -429,6 +430,34 @@ export default function CampaignWorkspace() {
 
     {!donationsEnabled && <PrelaunchNotice compact />}
 
+    <nav aria-label="Campaign workspace groups" className="flex flex-wrap gap-2">
+      {WORKSPACE_GROUPS.map((group) => {
+        const activeGroup = groupForWorkspaceTab(tab).id === group.id;
+        const className = `inline-flex min-h-11 flex-col justify-center rounded-xl border px-4 py-2 text-left text-sm font-semibold ${activeGroup ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`;
+        if (group.id === "preview") {
+          return status === "active" ? (
+            <Link key={group.id} to={`/campaign/${id}`} className={className} aria-label="Preview — view public campaign page">
+              {group.label}<span className="text-xs font-medium opacity-80">{group.sub}</span>
+            </Link>
+          ) : (
+            <span key={group.id} className={`${className} opacity-60`} aria-label="Preview — publish to see the public page" title="Publish to preview the public page">
+              {group.label}<span className="text-xs font-medium opacity-80">Publish to preview</span>
+            </span>
+          );
+        }
+        return (
+          <button key={group.id} type="button" aria-pressed={activeGroup}
+            onClick={() => void switchTab(group.tabs[0])} className={className}
+            aria-label={`${group.label} — ${group.sub}`}>
+            {group.label}<span className="text-xs font-medium opacity-80">{group.sub}</span>
+          </button>
+        );
+      })}
+      <Link to="/connections" className="inline-flex min-h-11 flex-col justify-center rounded-xl border border-border bg-card px-4 py-2 text-left text-sm font-semibold" aria-label="Connected accounts — open Connections">
+        Connected accounts<span className="text-xs font-medium opacity-80">External posting needs your approval</span>
+      </Link>
+    </nav>
+
     <div role="tablist" aria-label="Campaign workspace sections" className="flex gap-2 overflow-x-auto pb-1" onKeyDown={(e) => handleTablistKeyDown(e, (id) => void switchTab(id))}>
       {CAMPAIGN_WORKSPACE_TABS.map((item) => (
         <button key={item.id} type="button" role="tab" id={`workspace-tab-${item.id}`} data-tab-id={item.id} tabIndex={tab === item.id ? 0 : -1}
@@ -603,6 +632,7 @@ export default function CampaignWorkspace() {
 
       {tab === "growth" && (
         <div role="tabpanel" id="workspace-panel-growth" aria-labelledby="workspace-tab-growth" className="space-y-5">
+          <div className="max-w-md"><HubbleArt surface="promotion" decorative /></div>
           <AgentAdviceReview ownerId={user?.id || null} campaignId={id} currentStory={form.story} disabled={disabled} onBusyChange={setHandoffBusy} onApply={text => { change("story",text); setNotice(""); setError(""); }} />
           <p className="text-sm text-muted-foreground">Open Campaign Strategy for writing guidance, or Analytics for Command Center reporting.</p>
           <div className="flex flex-wrap gap-3">
