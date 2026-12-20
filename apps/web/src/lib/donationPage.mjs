@@ -7,10 +7,63 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const clean = (v, max) => String(v || "").replace(/\s+/g, " ").trim().slice(0, max);
 
 export function extractGoal(text) {
-  const m = String(text || "").match(/\$\s?([0-9][0-9,]*(?:\.[0-9]{1,2})?)\b/);
+  const raw = String(text || "").trim();
+  if (/^[0-9][0-9,]*(?:\.[0-9]{1,2})?$/.test(raw)) {
+    const bare = Number(raw.replace(/,/g, ""));
+    return Number.isFinite(bare) && bare >= 1 && bare <= 1_000_000 ? String(Math.round(bare)) : "";
+  }
+  // Prefer an amount stated as the goal over any other dollar figure.
+  const m = raw.match(/(?:goal(?:\s+of|\s+is|:)?|raise|raising|target(?:\s+of)?)\s*\$?\s?([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i)
+    || raw.match(/\$\s?([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:goal|target)\b/i)
+    || raw.match(/\$\s?([0-9][0-9,]*(?:\.[0-9]{1,2})?)\b/);
   if (!m) return "";
   const n = Number(m[1].replace(/,/g, ""));
   return Number.isFinite(n) && n >= 1 && n <= 1_000_000 ? String(Math.round(n)) : "";
+}
+
+// Classification only: infer the editable category from words the user or
+// their page already supplied. Never invents facts about the cause.
+const CATEGORY_KEYWORDS = [
+  ["animals", /\b(animal|animals|pet|pets|dog|dogs|cat|cats|shelter|rescue|veterinary|vet bills?|wildlife|sanctuary)\b/i],
+  ["medical", /\b(medical|surgery|hospital|cancer|treatment|therapy|diagnosis|illness|disease|healthcare|medicine|recovery from)\b/i],
+  ["disaster_relief", /\b(disaster|hurricane|wildfire|flood|earthquake|tornado|evacuat\w*|relief fund)\b/i],
+  ["memorial", /\b(memorial|funeral|burial|in memory|passed away|laid to rest)\b/i],
+  ["education", /\b(school|student|students|tuition|classroom|education|scholarship|college|university|books for)\b/i],
+  ["environment", /\b(environment|climate|conservation|forest|ocean|river cleanup|planting trees|habitat|planet)\b/i],
+  ["business", /\b(business|startup|start-up|shop|store|restaurant|bakery|company|entrepreneur|small business|equipment for (my|our)|launch(ing)? (my|our) (business|shop|store|brand))\b/i],
+  ["creative", /\b(film|album|book|art project|music|theatre|theater|creative|documentary|game development)\b/i],
+  ["emergency", /\b(emergency|urgent|eviction|homeless|rent due|keep (our|my) home|basic needs)\b/i],
+  ["community", /\b(community|neighborhood|neighbours|neighbors|pantry|food bank|youth|families|volunteers)\b/i],
+];
+export function inferCategory(text) {
+  const raw = String(text || "");
+  let best = "other", bestScore = 0;
+  for (const [category, re] of CATEGORY_KEYWORDS) {
+    const hits = raw.match(new RegExp(re.source, "gi"))?.length || 0;
+    if (hits > bestScore) { best = category; bestScore = hits; }
+  }
+  return best;
+}
+export function normalizeCategory(value) {
+  const v = clean(value, 60).toLowerCase().replace(/[\s-]+/g, "_");
+  const aliases = { animal: "animals", pets: "animals", pet: "animals", health: "medical",
+    disaster: "disaster_relief", relief: "disaster_relief", funeral: "memorial",
+    school: "education", art: "creative", arts: "creative", nature: "environment" };
+  const known = ["medical", "emergency", "education", "community", "animals",
+    "business", "creative", "memorial", "disaster_relief", "environment", "other"];
+  return known.includes(v) ? v : (aliases[v] || "");
+}
+
+/** Strip a trailing " — Site Name" / " | Site Name" suffix from a title. */
+export function stripSiteSuffix(title, siteName = "") {
+  let out = clean(title, 160);
+  const names = [siteName, "Interplanetary Fund", "GoFundMe", "Kickstarter",
+    "Indiegogo", "Ko-fi", "Givebutter", "Fundly"].filter(Boolean);
+  for (const name of names) {
+    const re = new RegExp(`\\s*[\\u2014\\u2013\\-|·:]\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i");
+    if (re.test(out)) { out = out.replace(re, "").trim(); break; }
+  }
+  return out || clean(title, 160);
 }
 
 /** Text input -> editable donation-page draft fields (user's words only). */
@@ -25,7 +78,7 @@ export function draftFromText(text) {
     summary: clean(raw, 240),
     story: raw.slice(0, 6000),
     goal_amount: extractGoal(raw),
-    category: "other",
+    category: inferCategory(raw),
     cover_image_url: "",
     source: "text",
     provenance: "Written by you on IFund. Review every word before publishing.",
@@ -62,22 +115,48 @@ function decodeEntities(s) {
     .replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, " ");
 }
 
+function structuredData(page) {
+  const found = {};
+  for (const block of page.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    let data;
+    try { data = JSON.parse(decodeEntities(block[1])); } catch { continue; }
+    const walk = (node, depth) => {
+      if (!node || typeof node !== "object" || depth > 4) return;
+      for (const [key, value] of Object.entries(node)) {
+        const k = key.toLowerCase();
+        if (!found.goal && /^(goal|goalamount|goal_amount|target|targetamount|fundinggoal)$/.test(k)
+          && (typeof value === "number" || typeof value === "string")) found.goal = String(value);
+        if (!found.category && k === "category" && typeof value === "string") found.category = value;
+        if (value && typeof value === "object") walk(value, depth + 1);
+      }
+    };
+    walk(data, 0);
+  }
+  return found;
+}
+
 /** Public page HTML -> draft fields with provenance. Facts only from meta. */
 export function draftFromImportedPage(html, sourceUrl) {
   const page = String(html || "").slice(0, 400_000);
-  const title = clean(metaContent(page, ["og:title", "twitter:title"]) ||
-    decodeEntities((page.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1] || ""), 120);
+  const siteName = metaContent(page, ["og:site_name", "application-name"]);
+  const title = stripSiteSuffix(metaContent(page, ["og:title", "twitter:title"]) ||
+    decodeEntities((page.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1] || ""), siteName).slice(0, 120);
   const description = clean(metaContent(page, ["og:description", "twitter:description", "description"]), 1000);
   const image = metaContent(page, ["og:image", "twitter:image"]);
   const cover = validateImportUrl(image) && /\.(jpe?g|png|webp)(\?|$)/i.test(image) ? image : "";
   if (!title && !description) return null;
   const host = (() => { try { return new URL(sourceUrl).hostname; } catch { return "your other page"; } })();
+  const structured = structuredData(page);
+  const metaGoal = metaContent(page, ["ifund:goal_amount", "goal_amount", "fundraising:goal"]);
+  const metaCategory = metaContent(page, ["ifund:category", "category", "article:section"]);
   return {
     title: title || "My fundraiser",
     summary: clean(description, 240),
     story: description,
-    goal_amount: extractGoal(description),
-    category: "other",
+    goal_amount: extractGoal(metaGoal) || extractGoal(structured.goal)
+      || extractGoal(description) || extractGoal(clean(page.replace(/<[^>]+>/g, " "), 20000).match(/[^.]{0,80}\$[0-9,]+[^.]{0,40}(?:goal|target)[^.]{0,40}/i)?.[0] || ""),
+    category: normalizeCategory(metaCategory) || normalizeCategory(structured.category)
+      || inferCategory(`${title} ${description}`),
     cover_image_url: cover,
     source: "import",
     source_url: sourceUrl,

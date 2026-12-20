@@ -16,6 +16,7 @@ export default function GenerateDonationPage() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(null);
+  const [copied, setCopied] = useState(false);
 
   function generateFromText() {
     setError(""); setSaved(null);
@@ -139,11 +140,22 @@ export default function GenerateDonationPage() {
     {saved && <section className="space-y-3 rounded-2xl border border-border bg-card p-5" aria-label="Donation page saved">
       <h2 className="text-xl font-semibold">Your donation page is saved</h2>
       <p className="break-words text-sm">Your link: <span className="font-medium">{donationUrl}</span></p>
-      <p className="text-sm text-muted-foreground">Generated content you post from Eclipse/Media Studio will link here. Publish it from your workspace to start receiving donations.</p>
+      <p className="text-sm text-muted-foreground">Generated content you post from Eclipse/Media Studio will link here. Publish it from your workspace to start receiving donations. Until then the link opens privately for you as the owner.</p>
+      <div className="space-y-2">
+        <span className="font-medium">Share caption</span>
+        <textarea aria-label="Share caption" readOnly rows={2} className={field}
+          value={captionWithDonationLink("", donationUrl, saved.title)} />
+        {copied && <p role="status" className="text-sm font-medium">Share caption copied.</p>}
+      </div>
       <div className="flex flex-wrap gap-2">
         <Link to={`/workspace/campaign/${saved.id}`} className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 font-semibold text-primary-foreground">Open workspace</Link>
         <button type="button" className="min-h-11 rounded-xl border border-border px-4"
-          onClick={() => navigator.clipboard?.writeText(captionWithDonationLink("", donationUrl, saved.title))}>
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(captionWithDonationLink("", donationUrl, saved.title));
+              setCopied(true);
+            } catch { setError("Copy is unavailable — select the caption above and copy it by hand."); }
+          }}>
           Copy share caption
         </button>
         <Link to="/media-studio" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4">Create content for it</Link>
