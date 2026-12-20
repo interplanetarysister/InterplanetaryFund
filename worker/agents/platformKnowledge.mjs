@@ -22,7 +22,7 @@ export const REASONING_FIRST_RULE =
 const CORE_FEATURES = [
   { id: "media-studio", name: "Media Studio unified editor", route: "/media-studio",
     actions: ["generate image", "edit image", "generate video", "storyboard scenes", "audio/voiceover", "save draft", "post/publish"],
-    detail: "One fixed no-scroll screen; Image/Video/Scenes/Audio/Post tabs on the same project; Save/Generate/Post always reachable. IFund stills can be start/end frames or storyboard scenes for video. No API-key prompt ever appears for users." },
+    detail: "One fixed no-scroll screen; Image/Video/Scenes/Audio/Post tabs on the same project; Save/Generate/Post always reachable. IFund stills can be start/end frames or storyboard scenes for video. No API key is required; Eclipse Gemini prompt help optionally accepts the member's own free Gemini key on Connections." },
   { id: "video-concierge", name: "Video concierge (Prepared for you)", route: "/media-studio",
     actions: ["queue video", "check queue position", "receive finished video in personal library"],
     detail: "Automated operator works the queue (claims jobs, renders image-first with camera motion/captions/voiceover, delivers to the owner's private library with concierge provenance). Members never need to specify render mechanics; the agent reads their live queue state from context." },

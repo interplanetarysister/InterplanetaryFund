@@ -29,7 +29,7 @@ test("sweep covers the audited feature areas", () => {
     "ai-team-and-allowances", "media-studio", "account-security-and-deletion",
     "profile-devices-and-onboarding", "social-feed", "community-groups", "orbit-shorts",
     "stories-news-and-blogs", "messaging-mail-and-notifications", "safety-and-reporting",
-    "planets", "subscriptions",
+    "planets", "subscriptions", "generate-a-donation-page", "self-hosted-video",
   ]) bySlug(slug);
 });
 
@@ -44,7 +44,8 @@ test("money facts match implemented behavior", () => {
   assert.match(fees, /Crypto donations are not accepted yet/);
 
   const withdrawals = bySlug("payment-holding-and-withdrawals").answer;
-  assert.match(withdrawals, /Withdrawals are not yet enabled/);
+  assert.match(withdrawals, /reserve provider-cleared funds for payout review now/);
+  assert.match(withdrawals, /Payout execution is not yet enabled/);
   assert.match(withdrawals, /minimum withdrawal request is \$10/);
   assert.match(withdrawals, /7% of the amount withdrawn on Free, 3% on Premium \(trial included\), and 1% on Unlimited/);
   assert.match(withdrawals, /\$93\.00 net/);
@@ -54,7 +55,8 @@ test("money facts match implemented behavior", () => {
 
 test("premium facts: trial, prices, paused monthly, no pause feature", () => {
   const subs = bySlug("subscriptions").answer;
-  assert.match(subs, /14 days/);
+  assert.match(subs, /length shown at checkout is the length you get/);
+  assert.doesNotMatch(subs, /currently 14 days/);
   assert.match(subs, /payment method is saved/);
   assert.match(subs, /\$4\.99\/month/);
   assert.match(subs, /\$49\.99\/year/);
@@ -77,12 +79,14 @@ test("AI allowances distinguish creations from questions and trial limits", () =
 test("unbuilt or gated features are never promised as available", () => {
   const all = helpArticles.map((a) => a.answer).join("\n");
   assert.match(bySlug("messaging-mail-and-notifications").answer, /not private messaging between members/);
-  assert.match(bySlug("messaging-mail-and-notifications").answer, /Outbound sending stays off until the email provider is verified/);
-  assert.match(bySlug("messaging-mail-and-notifications").answer, /queued mail is shown honestly as not sent/);
+  assert.match(bySlug("messaging-mail-and-notifications").answer, /outbound sending stays off until the email provider is verified/i);
+  assert.match(bySlug("messaging-mail-and-notifications").answer, /Queued means not sent/);
   assert.match(bySlug("social-feed").answer, /no block or mute tool/);
   assert.match(bySlug("community-groups").answer, /Group-only posting is not connected yet/);
   assert.match(bySlug("planets").answer, /Betting planets is not available/);
   assert.match(bySlug("planets").answer, /no cash value/);
+  assert.match(bySlug("planets").answer, /When buying is shown as available/);
+  assert.doesNotMatch(bySlug("planets").answer, /Buying is open|app store's billing/);
   assert.doesNotMatch(all, /private messages between members are available|push notifications are enabled/i);
 });
 

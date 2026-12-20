@@ -124,9 +124,9 @@ test("checkout clones Premium mechanics against the planet contract", () => {
   assert.match(checkout, /createOrder: \(\) => createOrder\("paypal"\)/);
   assert.match(checkout, /createOrder: \(\) => createOrder\("card"\)/);
   assert.match(checkout, /cardSession\.current\.getState\(\)/);
-  // Native bundle blocked with app-store billing copy.
+  // Native bundle blocked with unavailable-in-app copy.
   assert.match(checkout, /isNativeBundle\(\)/);
-  assert.match(checkout, /In the app, planet purchases use the app store/);
+  assert.match(checkout, /Planet purchases are not available in the app yet/);
 });
 
 test("capture error never auto-retries: status check + reconcile copy", () => {
@@ -175,11 +175,11 @@ test("onPurchased refreshes wallet, clears needed, re-enables Upvote", () => {
   assert.match(checkout, /<strong>\+\{plural\(complete\.planets, "planet"\)\}<\/strong>/);
 });
 
-test("help article: buying open on web, app-store billing in app", () => {
+test("help article: buying readiness-gated on web, unavailable in app", () => {
   const article = helpArticleBySlug("planets");
   assert.ok(article);
-  assert.match(article.answer, /Buying is open on the web through IFund checkout/);
-  assert.match(article.answer, /app store's billing/);
+  assert.match(article.answer, /When buying is shown as available on the web/);
+  assert.match(article.answer, /not available in the mobile app yet/);
   assert.match(article.answer, /no cash value/);
   assert.match(article.answer, /points/);
   assert.match(article.answer, /not a tax-deductible donation/);
