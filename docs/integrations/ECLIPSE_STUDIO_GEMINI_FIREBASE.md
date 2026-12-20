@@ -46,7 +46,7 @@ Server-side (Cloudflare Worker/Pages bindings):
 - `GEMINI_API_KEY` — **secret**. The platform free-tier key. Mikki
   pastes it herself in her Cloudflare phone browser after the build;
   nobody else handles the value.
-- `FIREBASE_APPCHECK_SECRET` — **secret, server-side only**. Mikki's
+- `FIREBASE_APPCHECK_SECRET` (code also accepts `Firebase_appcheck_secret`, the mixed-case name saved in Cloudflare prod 2026-12-20) — **secret, server-side only**. Mikki's
   Firebase App Check secret. It is pasted by Mikki in her Cloudflare
   phone browser after the build, is never shipped to the client, never
   logged, and never named in client code. The status API exposes only

@@ -12,7 +12,9 @@
 // the owner's vault key cannot transfer here). Key values are never
 // returned, logged, or included in errors — status exposes last-4 only.
 //
-// FIREBASE_APPCHECK_SECRET is server-side only: status reports a
+// FIREBASE_APPCHECK_SECRET (also accepted as Firebase_appcheck_secret,
+// the mixed-case name saved in Cloudflare prod 2026-12-20) is server-side
+// only: status reports a
 // boolean, the value is never returned or logged, and no client-side
 // use is implemented here.
 import { memberApi, reply } from "./agents/memberApi.js";
@@ -284,7 +286,7 @@ export async function routeEclipseGemini(request, env = {}, fetcher = fetch, opt
         textModels: [...GEMINI_TEXT_MODELS],
         imageModels: [...GEMINI_IMAGE_MODELS],
         firebaseConfigured: !!(env.VITE_FIREBASE_PROJECT_ID || env.FIREBASE_PROJECT_ID),
-        firebaseAppCheckConfigured: !!env.FIREBASE_APPCHECK_SECRET,
+        firebaseAppCheckConfigured: !!(env.FIREBASE_APPCHECK_SECRET || env.Firebase_appcheck_secret),
       });
     }
 

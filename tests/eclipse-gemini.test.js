@@ -155,7 +155,7 @@ test("status masks keys: hint only, booleans for platform and App Check", async 
     ...baseEnv,
     GEMINI_API_KEY: platformKey,
     FIREBASE_PROJECT_ID: "ifund-test-project",
-    FIREBASE_APPCHECK_SECRET: "test-appcheck-secret-value-9999",
+    Firebase_appcheck_secret: "test-appcheck-secret-value-9999",
   };
   const res = await routeEclipseGemini(
     request("/api/eclipse/gemini/status"), env,
