@@ -6,7 +6,7 @@ import {
 } from "@/api/memberMedia";
 import {Link} from "react-router-dom";
 import {MediaKindIcon} from "@/components/media/MediaLibraryLink";
-import {MEDIA_GENERATOR_HREF,mediaKindMeta} from "@/lib/mediaStudio.mjs";
+import {MEDIA_GENERATOR_HREF,mediaKindMeta,provenanceMeta} from "@/lib/mediaStudio.mjs";
 
 const button="ifund-interactive min-h-11 rounded-xl border border-border px-4 py-2 text-sm font-semibold disabled:opacity-50";
 
@@ -160,6 +160,7 @@ export default function PrivateMediaLibrary({onOpenMedia}){
     <MediaKindIcon kind={item.content_kind}/>
     <div className="min-w-0 flex-1">
      <p className="truncate font-semibold">{item.file_name}</p>
+     <p className="mt-1"><span className={"inline-flex rounded-full px-2 py-0.5 text-xs font-bold "+provenanceMeta(item.provenance).chip}>{provenanceMeta(item.provenance).label}</span></p>
      <p className="text-xs text-muted-foreground">{mediaKindMeta(item.content_kind).label} · {(item.file_size/1048576).toFixed(2)} MB · {item.deletion_requested_at?"Deletion pending":"Private file"}</p>
     </div>
     <div className="flex flex-wrap gap-2">

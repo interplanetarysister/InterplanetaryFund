@@ -433,10 +433,10 @@ test("editor is one fixed screen: in-place tabs, persistent panels, sticky bar, 
   assert.match(component, /hidden=\{editorTab !== "storyboard"\}/);
   assert.match(component, /ifund-unified-bar/);
   assert.match(component, /Save project/);
-  assert.match(component, />\s*Publish\s*</);
+  assert.match(component, />\s*Post\s*</);
   // Type-to-find library picker, provenance labels, frame extract loop.
   assert.match(component, /Type part of the file name/);
-  assert.match(component, /<datalist/);
+  assert.doesNotMatch(component, /<datalist/); // visible options, Android-safe
   assert.match(component, /IFund-generated image/);
   assert.match(component, /labelled uploaded, never IFund-generated/);
   assert.match(component, /canvas\.toBlob/);
@@ -444,9 +444,9 @@ test("editor is one fixed screen: in-place tabs, persistent panels, sticky bar, 
   assert.match(component, /Move up/);
   assert.doesNotMatch(component, /\bdeck\b/i);
   // Fixed frame, internal panel scroll, sticky bar, phone-width rules.
-  assert.match(css, /\.ifund-unified-editor \{[^}]*height: calc\(100dvh/);
+  assert.match(css, /\.ifund-studio-screen \{\s*height: calc\(100dvh/);
   assert.match(css, /\.ifund-unified-panel \{[^}]*overflow-y: auto/);
-  assert.match(css, /\.ifund-unified-bar \{[^}]*position: sticky; bottom: 0/);
+  assert.match(css, /\.ifund-unified-bar \{\s*flex: 0 0 auto; display: flex/);
   assert.match(css, /@media \(max-width: 480px\) \{[\s\S]*?\.ifund-unified-tab/);
   assert.match(css, /\.ifund-unified-tab \{[^}]*min-width: 0/);
 });

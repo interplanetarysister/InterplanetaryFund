@@ -11,13 +11,15 @@
 // checks reuse the media modules' server-side Supabase reader.
 import { UUID, supabase } from "./privateDocuments.js";
 
-const FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(mp4|webm|png|jpg|webp|gif)$/i;
+const FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(mp4|webm|png|jpg|webp|gif|mp3|wav|ogg|m4a)$/i;
 const TYPES = Object.freeze({
   mp4: "video/mp4", webm: "video/webm", png: "image/png",
   jpg: "image/jpeg", webp: "image/webp", gif: "image/gif",
+  mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", m4a: "audio/mp4",
 });
 const MAX_SIZE = Object.freeze({ "video/mp4": 41943040, "video/webm": 41943040,
-  "image/png": 5242880, "image/jpeg": 5242880, "image/webp": 5242880, "image/gif": 5242880 });
+  "image/png": 5242880, "image/jpeg": 5242880, "image/webp": 5242880, "image/gif": 5242880,
+  "audio/mpeg": 16777216, "audio/wav": 16777216, "audio/ogg": 16777216, "audio/mp4": 16777216 });
 const json = (status, data) => Response.json(data, { status,
   headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
 const notFound = () => json(404, { error: "Not found." });
@@ -68,7 +70,8 @@ export async function routePublicPostMedia(request, env, fetcher = fetch) {
     const item = await mediaRow(env, fetcher, id);
     if (!item || item.id !== id || item.deletion_requested_at ||
         item.content_type !== TYPES[extension] ||
-        item.content_kind !== (extension === "mp4" || extension === "webm" ? "video" : "image") ||
+        item.content_kind !== (["mp4", "webm"].includes(extension) ? "video"
+          : ["mp3", "wav", "ogg", "m4a"].includes(extension) ? "audio" : "image") ||
         !Number.isInteger(item.file_size) || item.file_size < 1 ||
         item.file_size > MAX_SIZE[item.content_type] ||
         item.object_path !== `private/member-media/${item.owner_id}/${id}.${extension}` ||

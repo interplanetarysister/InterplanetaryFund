@@ -196,7 +196,7 @@ test("Library shows real Studio items with an honest empty state; Publish links 
   assert.match(page, /Open the social composer/);
   assert.match(page, /to="\/social"/);
   assert.match(page, /Copy post text with link/);
-  assert.match(page, /cannot be attached to an IFund Social post\n?\s*yet/);
+  assert.match(page, /carry into the composer, attached/);
   assert.match(page, /Save to IFund cover storage/);
   assert.match(page, /uploadCampaignCover\(authClient\(\), file\)/);
   assert.match(page, /Load into Audio mix/);

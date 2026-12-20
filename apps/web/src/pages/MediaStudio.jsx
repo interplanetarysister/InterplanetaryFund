@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { uploadMyMedia } from "@/api/memberMedia";
 import { authClient } from "@/api/auth";
 import { uploadCampaignCover } from "@/api/campaignCovers";
 import {deleteCampaignCover} from "@/api/campaignMedia.js";
@@ -41,6 +42,7 @@ import {
   toneForId,
   validateCustomPreset,
   TONE_PRESETS,
+  provenanceMeta,
 } from "@/lib/mediaStudio.mjs";
 import { encodeWavPCM16 } from "@/lib/audioExport.mjs";
 import { useEnumParam } from "@/hooks/useUrlState";
@@ -143,6 +145,8 @@ export default function MediaStudio() {
   const [items, setItems] = useState(() => loadPersistedLibrary());
   const [selectedId, setSelectedId] = useState("");
   const [notice, setNotice] = useState("");
+  const [caption, setCaption] = useState("");
+  const navigate = useNavigate();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const lastGeneratedRef = useRef(null);
@@ -228,9 +232,9 @@ export default function MediaStudio() {
   // load an uploaded track without a second upload. Linked videos carry
   // embed/provider/sourceUrl instead of a File: they play from their
   // provider and are session-only by design.
-  function addItem({ file, url, name, kind, source, savedUrl = "", sessionOnly = true, embed = false, provider = "", sourceUrl = "" }) {
+  function addItem({ file, url, name, kind, source, savedUrl = "", sessionOnly = true, embed = false, provider = "", sourceUrl = "", mediaId = "" }) {
     const item = {
-      id: nextItemId(), file, kind, name, url, savedUrl, source,
+      id: nextItemId(), file, kind, name, url, savedUrl, source, mediaId,
       sessionOnly, persisted: !sessionOnly, createdAt: Date.now(),
       embed, provider, sourceUrl,
     };
@@ -933,6 +937,36 @@ export default function MediaStudio() {
     setTab("audio");
   }
 
+  // Post carry-over: the selected video/image/audio and the caption go
+  // straight into the IFund Social composer, attached — no re-picking.
+  // Items not yet in the private library are uploaded there first.
+  async function postSelected() {
+    if (!selected || busy) return;
+    setBusy("post"); setError(""); setNotice("");
+    try {
+      let mediaId = selected.mediaId || "";
+      if (!mediaId) {
+        let file = selected.file || null;
+        if (!file && selected.url && !selected.embed) {
+          const response = await fetch(selected.url);
+          const blob = await response.blob();
+          file = new File([blob], selected.name || "ifund-media", { type: blob.type });
+        }
+        if (!file) throw new Error("This item has no file to attach. Download it, then upload it in the composer.");
+        const saved = await uploadMyMedia(authClient(), file);
+        mediaId = saved.id;
+        setItems((current) => current.map((entry) =>
+          entry.id === selected.id ? { ...entry, mediaId } : entry));
+      }
+      navigate("/social?attachMedia=" + encodeURIComponent(mediaId) +
+        "&caption=" + encodeURIComponent(caption));
+    } catch (cause) {
+      setError(cause?.message || "That item could not be prepared for posting.");
+    } finally {
+      setBusy("");
+    }
+  }
+
   function copyPostText() {
     if (!selected?.savedUrl) return;
     const text = `New artwork for my fundraiser:\n\n${selected.savedUrl}`;
@@ -945,29 +979,31 @@ export default function MediaStudio() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-8">
-      <header className="ifund-studio-hero space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-widest text-cyan-700 dark:text-cyan-300">IFund Creative Studio</p>
-        <h1 className="text-3xl font-bold">Media Studio</h1>
-        <p className="text-sm text-muted-foreground">Images, video, audio — one studio. Real files, real settings, no invented results.</p>
-        {tab !== "library" && <div className="pt-1"><MediaLibraryLink /></div>}
+    <main className="ifund-studio-screen mx-auto flex w-full max-w-6xl flex-col gap-2 overflow-hidden px-3 py-2 sm:gap-3 sm:px-6 sm:py-3">
+      <header className="ifund-studio-hero flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1">
+        <div className="min-w-0">
+          <p className="hidden text-xs font-semibold uppercase tracking-widest text-cyan-700 dark:text-cyan-300 sm:block">IFund Creative Studio</p>
+          <h1 className="text-xl font-bold leading-tight sm:text-3xl">Media Studio</h1>
+          <p className="hidden text-sm text-muted-foreground sm:block">Images, video, audio — one studio. Real files, real settings, no invented results.</p>
+        </div>
+        {tab !== "library" && <div className="ms-auto"><MediaLibraryLink /></div>}
       </header>
 
       <div className={hazardStripe} style={hazardStyle} aria-hidden="true" />
 
-      <div role="tablist" aria-label="Media Studio sections" className="ifund-tabbar" onKeyDown={(e) => handleTablistKeyDown(e, setTab)}>
+      <div role="tablist" aria-label="Media Studio sections" className="ifund-tabbar ifund-studio-tabbar shrink-0" onKeyDown={(e) => handleTablistKeyDown(e, setTab)}>
         {MEDIA_STUDIO_TABS.map((item, index) => (
           <button key={item.id} type="button" role="tab" id={`studio-tab-${item.id}`}
             data-tab-id={item.id} tabIndex={tab === item.id ? 0 : -1}
             aria-selected={tab === item.id} aria-controls={`studio-panel-${item.id}`} aria-label={`Stage ${index + 1}: ${item.label}`}
             className={`${tabButton} ifund-hub-tab ifund-studio-tab ${tab === item.id ? "" : "bg-card"}`}
             onClick={() => setTab(item.id)}>
-            {index + 1}. {item.label}
+            <span className="ifund-studio-tab-full">{index + 1}. {item.label}</span><span className="ifund-studio-tab-short" aria-hidden="true">{{ generator: "Create", editor: "Edit", audio: "Audio", library: "Library", publish: "Post" }[item.id] || item.label}</span>
           </button>
         ))}
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex shrink-0 gap-2">
         <button type="button" className="ifund-tap min-h-11 rounded-xl border-2 border-input px-3 text-sm font-semibold" onClick={() => window.dispatchEvent(new CustomEvent("ifund-collapsible-all", { detail: { open: true } }))}>Expand all</button>
         <button type="button" className="ifund-tap min-h-11 rounded-xl border-2 border-input px-3 text-sm font-semibold" onClick={() => window.dispatchEvent(new CustomEvent("ifund-collapsible-all", { detail: { open: false } }))}>Collapse all</button>
       </div>
@@ -976,35 +1012,30 @@ export default function MediaStudio() {
       {notice && <p role="status" className="ifund-feedback-success">{notice}</p>}
 
       {tab === "generator" && (
-        <div role="tabpanel" id="studio-panel-generator" aria-labelledby="studio-tab-generator" className="space-y-6">
-          <AIImageStudio
-            onArtworkReady={handleArtworkReady}
-            onArtworkSaved={handleArtworkSaved}
-            onSendToEditor={({ file, url, kind }) => {
-              // Match by File identity: the library item's url may already have
-              // been replaced by its data URL (see handleArtworkReady).
-              const item = items.find((entry) => entry.file === file || entry.url === url) || addItem({ file, url, name: file?.name || "Generated artwork", kind: "image", source: "generated" });
-              sendToEditor(item);
-            }}
-          />
-          <CollapsibleSection title="Make a video" accent="hazard" ariaLabel="Make a video" defaultOpen={false} storageKey="studio-generator-video"
-            description="Optional — tap to open.">
+        <div role="tabpanel" id="studio-panel-generator" aria-labelledby="studio-tab-generator" className="flex min-h-0 flex-1 flex-col">
           <AIVideoStudio
-            onSendToEditor={({ file, url, kind }) => {
-              // A finished video, or an extracted frame still headed to
-              // the image editor — same project, same library.
-              const item = addItem({ file, url,
+            imageStudio={(
+              <AIImageStudio
+                onArtworkReady={handleArtworkReady}
+                onArtworkSaved={handleArtworkSaved}
+                onSendToEditor={({ file, url, kind }) => {
+                  const item = items.find((entry) => entry.file === file || entry.url === url) || addItem({ file, url, name: file?.name || "Generated artwork", kind: "image", source: "generated" });
+                  sendToEditor(item);
+                }}
+              />
+            )}
+            onSendToEditor={({ file, url, kind, mediaId }) => {
+              const item = addItem({ file, url, mediaId,
                 name: file?.name || (kind === "image" ? "Extracted frame" : "Generated video"),
                 kind: kind === "image" ? "image" : "video", source: "generated" });
               sendToEditor(item);
             }}
           />
-          </CollapsibleSection>
         </div>
       )}
 
       {tab === "editor" && (
-        <div role="tabpanel" id="studio-panel-editor" aria-labelledby="studio-tab-editor" className="space-y-5">
+        <div role="tabpanel" id="studio-panel-editor" aria-labelledby="studio-tab-editor" className="ifund-studio-panel space-y-5">
           <section className="space-y-4 rounded-2xl border border-yellow-400/60 bg-[#0b0f1e] p-5 text-slate-100 sm:p-6" aria-label="Crash-test editor">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-mono text-lg font-bold tracking-wide">CRASH-TEST LAB // EDITOR</h2>
@@ -1235,7 +1266,7 @@ export default function MediaStudio() {
       )}
 
       {tab === "audio" && (
-        <div role="tabpanel" id="studio-panel-audio" aria-labelledby="studio-tab-audio" className="space-y-5">
+        <div role="tabpanel" id="studio-panel-audio" aria-labelledby="studio-tab-audio" className="ifund-studio-panel space-y-5">
           <h2 className="text-xl font-bold">Audio for social posts</h2>
           <CollapsibleSection title="1. Tracks" accent="hazard" ariaLabel="Stage 1: Tracks" storageKey="studio-audio-tracks"
             description="Voice, music, effects.">
@@ -1406,7 +1437,7 @@ export default function MediaStudio() {
       )}
 
       {tab === "library" && (
-        <div role="tabpanel" id="studio-panel-library" aria-labelledby="studio-tab-library" className="space-y-5">
+        <div role="tabpanel" id="studio-panel-library" aria-labelledby="studio-tab-library" className="ifund-studio-panel space-y-5">
           <StoredCoverLibrary/>
           <PrivateMediaLibrary onOpenMedia={async file=>{
             const item=await addUpload(file,"cloud-library");
@@ -1442,6 +1473,7 @@ export default function MediaStudio() {
                     <MediaItemThumb kind={item.kind} url={item.embed ? "" : item.url} name={item.name} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{item.name}</p>
+                      <p className="mt-1"><span className={"inline-flex rounded-full px-2 py-0.5 text-xs font-bold " + provenanceMeta(item.source === "generated" ? (item.kind === "video" ? "ifund-video" : "ifund-image") : "uploaded").chip}>{provenanceMeta(item.source === "generated" ? (item.kind === "video" ? "ifund-video" : "ifund-image") : "uploaded").label}</span></p>
                       <p className="text-xs text-muted-foreground">
                         {item.kind} · {item.source === "generated" ? "Generated here" : item.source === "saved" ? "Saved on this device" : "Uploaded"} · {item.sessionOnly ? "This session only" : "Saved on this device"}
                         {item.savedUrl ? " · Cover link saved" : ""}
@@ -1479,12 +1511,23 @@ export default function MediaStudio() {
       )}
 
       {tab === "publish" && (
-        <div role="tabpanel" id="studio-panel-publish" aria-labelledby="studio-tab-publish" className="space-y-5">
+        <div role="tabpanel" id="studio-panel-publish" aria-labelledby="studio-tab-publish" className="ifund-studio-panel space-y-5">
           <CollapsibleSection title="Publish" accent="hazard" ariaLabel="Publish finished media" storageKey="studio-publish"
             description="Share the finished item.">
             <p className="text-sm text-muted-foreground">
-              Post to IFund Social. Video/audio cannot be attached to an IFund Social post yet — download and share.
+              Post to IFund Social — the selected video, image, or audio and your caption carry into the composer, attached.
             </p>
+            <label className="block text-sm font-medium">Caption
+              <textarea className={field} rows={3} maxLength={1000} value={caption}
+                onChange={(e) => setCaption(e.target.value)}
+                placeholder="Say what this media is about…" />
+            </label>
+            {selected && !selected.embed && (
+              <button type="button" className="ifund-interactive min-h-11 rounded-xl bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-60"
+                disabled={Boolean(busy)} onClick={postSelected}>
+                {busy === "post" ? "Preparing…" : "Post to IFund Social"}
+              </button>
+            )}
             {items.length === 0 ? (
               <p className="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">
                 Nothing to publish yet. Make or upload media first.
@@ -1522,7 +1565,7 @@ export default function MediaStudio() {
                 )}
                 {selected && selected.kind === "video" && (
                   <div className="space-y-3">
-                    <p className="text-sm text-muted-foreground">Attach this video to an IFund Social post from your media library in the Social composer, or download the finished file to share it elsewhere.</p>
+                    <p className="text-sm text-muted-foreground">Post above carries this video and caption into the composer attached, or download the finished file to share it elsewhere.</p>
                     <div className="flex flex-wrap gap-3">
                       <button type="button" className={button} onClick={() => sendToEditor(selected)}>Edit</button>
                       <button type="button" className={button} onClick={() => downloadOriginal(selected)}>Download {selected.kind} file</button>
@@ -1532,7 +1575,7 @@ export default function MediaStudio() {
                 )}
                 {selected && selected.kind === "audio" && (
                   <div className="space-y-3">
-                    <p className="text-sm text-muted-foreground">IFund Social posts take video and image attachments, not audio-only files. Attach this clip to a video in the Audio tab, or download it to share elsewhere.</p>
+                    <p className="text-sm text-muted-foreground">Post above carries this audio and caption into the composer attached. You can also attach the clip to a video in the Audio tab.</p>
                     <div className="flex flex-wrap gap-3">
                       <button type="button" className={button} onClick={() => sendToEditor(selected)}>Edit</button>
                       <button type="button" className={button} onClick={() => downloadOriginal(selected)}>Download {selected.kind} file</button>

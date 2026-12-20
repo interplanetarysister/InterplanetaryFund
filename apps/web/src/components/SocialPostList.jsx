@@ -121,7 +121,8 @@ function SocialItem({ post, likes, onHidden, user, planetCount = 0, onPlanetCoun
     {video && <div className="mx-auto max-w-[240px] overflow-hidden rounded-xl" aria-label="Video shared with this post">
       <ShortsVideo key={post.id+":"+video.src} descriptionId={descriptionId} item={{ id: "post-"+post.id, kind:"Community", title: post.body?.slice(0, 160) || "Public video", video }} />
     </div>}
-    {mediaUrl && !mediaVideo && <Image src={mediaUrl} fittingType="fit" alt="Image shared with this post" loading="lazy"
+    {mediaUrl && /\.(mp3|wav|ogg|m4a)(\?|$)/i.test(mediaUrl) && <audio controls preload="metadata" src={mediaUrl} className="w-full" aria-label="Audio shared with this post" />}
+    {mediaUrl && !mediaVideo && !/\.(mp3|wav|ogg|m4a)(\?|$)/i.test(mediaUrl) && <Image src={mediaUrl} fittingType="fit" alt="Image shared with this post" loading="lazy"
       className="max-h-72 w-full rounded-xl object-contain" />}
     {externalUrl && <a href={externalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-primary underline">View original post</a>}
     <div className="flex flex-wrap items-center gap-4 border-t border-border pt-3 text-sm">

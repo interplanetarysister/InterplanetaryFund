@@ -114,7 +114,7 @@ test("detail copy folds, honest limits preserved, empty states go Next", () => {
   const studio = read("src/pages/MediaStudio.jsx");
   assert.match(studio, /Next: 1\. Generator/);
   // Library link hides on the Library stage itself.
-  assert.match(studio, /tab !== "library" && <div className="pt-1"><MediaLibraryLink \/><\/div>/);
+  assert.match(studio, /tab !== "library" && <div className="ms-auto"><MediaLibraryLink \/><\/div>/);
 });
 
 test("chip + link contrast passes AA in both themes", () => {

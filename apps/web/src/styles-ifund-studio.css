@@ -684,14 +684,44 @@ html:not(.dark) .ifund-night-card .ifund-card-title { color: #f7f3ec; }
   .ifund-collapsible-panel { animation: none !important; }
 }
 
-/* Unified image+video editor (owner direction 2026-12-20): one fixed
-   screen — Image/Video/Storyboard/Audio/Publish tabs switch in place,
-   the panel scrolls internally, the page does not, and the
-   Save/Generate/Publish bar is always reachable. Phone-first: tabs and
-   bar buttons share the width and never overflow it. */
+/* Unified image+video editor (owner direction 2026-12-20, repaired after
+   signed-in phone check): the whole Media Studio is one fixed screen.
+   The page never scrolls — tab panels scroll internally, the unified
+   editor's Image/Video/Scenes/Audio/Post tabs switch in place on the same
+   project, and Save/Generate/Post are always together at the bottom.
+   Height = viewport minus mobile header (~4.25rem) minus the shell scroll
+   container's 9rem bottom padding (bottom nav + quick actions). */
+.ifund-studio-screen {
+  height: calc(100dvh - 13.25rem - env(safe-area-inset-bottom));
+  min-height: 26rem;
+}
+@media (min-width: 768px) {
+  /* Desktop: workspace bar + 7rem bottom padding inside the scroll area. */
+  .ifund-studio-screen { height: calc(100dvh - 11.5rem); }
+}
+.ifund-studio-screen .ifund-studio-hero { padding: .625rem 1rem; }
+@media (min-width: 640px) {
+  .ifund-studio-screen .ifund-studio-hero { padding: 1rem 1.5rem; }
+}
+.ifund-studio-panel {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  overscroll-behavior: contain; padding-bottom: .5rem;
+}
+/* Studio stage tabs share the phone width equally — no sideways scroll,
+   no truncated labels (short labels under 640px, full names in aria). */
+.ifund-studio-tabbar { display: flex; gap: .25rem; overflow: visible; }
+.ifund-studio-tabbar > [role="tab"] {
+  flex: 1 1 0; min-width: 0; padding-inline: .25rem;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ifund-studio-tab-short { display: none; }
+@media (max-width: 639px) {
+  .ifund-studio-tab-full { display: none; }
+  .ifund-studio-tab-short { display: inline; }
+  .ifund-studio-tabbar > [role="tab"] { font-size: .8125rem; }
+}
 .ifund-unified-editor {
-  display: flex; flex-direction: column;
-  height: calc(100dvh - 10rem); min-height: 30rem; max-height: 58rem;
+  display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;
   overflow: hidden; border: 1px solid hsl(var(--border));
   border-radius: 1rem; background: hsl(var(--card));
 }
@@ -716,15 +746,17 @@ html:not(.dark) .ifund-night-card .ifund-card-title { color: #f7f3ec; }
   flex: 0 1 auto; max-height: 7rem; overflow-y: auto; padding: 0 1rem;
 }
 .ifund-unified-bar {
-  position: sticky; bottom: 0; flex: 0 0 auto; display: flex; gap: .5rem;
+  flex: 0 0 auto; display: flex; gap: .5rem;
   padding: .625rem .75rem calc(.625rem + env(safe-area-inset-bottom));
   border-top: 1px solid hsl(var(--border)); background: hsl(var(--card));
 }
-.ifund-unified-bar > button { flex: 1 1 0; min-width: 0; }
+.ifund-unified-bar > button, .ifund-unified-bar > a {
+  flex: 1 1 0; min-width: 0; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
 @media (max-width: 480px) {
-  .ifund-unified-editor { height: calc(100dvh - 8rem); min-height: 26rem; }
   .ifund-unified-tab { font-size: .75rem; }
   .ifund-unified-panel { padding: .75rem; }
   .ifund-unified-bar { gap: .375rem; padding-inline: .5rem; }
-  .ifund-unified-bar > button { padding-inline: .25rem; font-size: .8125rem; }
+  .ifund-unified-bar > button, .ifund-unified-bar > a { padding-inline: .25rem; font-size: .875rem; }
 }
