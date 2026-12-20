@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { uploadMyMedia, listMyMedia, downloadMyMedia } from "@/api/memberMedia";
 import { authClient } from "@/api/auth";
+import { listOwnerCampaigns } from "@/api/ownerCampaigns";
+import { captionWithDonationLink, donationPageUrl, pickDonationCampaign } from "@/lib/donationPage.mjs";
 import { uploadCampaignCover } from "@/api/campaignCovers";
 import {deleteCampaignCover} from "@/api/campaignMedia.js";
 import PrivateMediaLibrary from "@/components/media/PrivateMediaLibrary";
@@ -254,6 +256,7 @@ export default function MediaStudio() {
   const [selectedId, setSelectedId] = useState("");
   const [notice, setNotice] = useState("");
   const [caption, setCaption] = useState("");
+  const [donationCampaign, setDonationCampaign] = useState(undefined);
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -1201,6 +1204,18 @@ export default function MediaStudio() {
     setTab("audio");
   }
 
+  // Generated content links to the owner's donation page: resolve it once
+  // (newest active campaign, else newest draft) for publish captions.
+  useEffect(() => {
+    let active = true;
+    listOwnerCampaigns(authClient())
+      .then(rows => { if (active) setDonationCampaign(pickDonationCampaign(rows)); })
+      .catch(() => { if (active) setDonationCampaign(null); });
+    return () => { active = false; };
+  }, []);
+  const donationUrl = donationCampaign
+    ? donationPageUrl(window.location.origin, donationCampaign.id) : "";
+
   // Post carry-over: the selected video/image/audio and the caption go
   // straight into the IFund Social composer, attached — no re-picking.
   // Items not yet in the private library are uploaded there first.
@@ -1223,7 +1238,7 @@ export default function MediaStudio() {
           entry.id === selected.id ? { ...entry, mediaId } : entry));
       }
       navigate("/social?attachMedia=" + encodeURIComponent(mediaId) +
-        "&caption=" + encodeURIComponent(caption));
+        "&caption=" + encodeURIComponent(captionWithDonationLink(caption, donationUrl, donationCampaign?.title)));
     } catch (cause) {
       setError(cause?.message || "That item could not be prepared for posting.");
     } finally {
@@ -1233,7 +1248,7 @@ export default function MediaStudio() {
 
   function copyPostText() {
     if (!selected?.savedUrl) return;
-    const text = `New artwork for my fundraiser:\n\n${selected.savedUrl}`;
+    const text = captionWithDonationLink(`New artwork for my fundraiser:\n\n${selected.savedUrl}`, donationUrl, donationCampaign?.title);
     const done = () => {
       hapticSuccess();
       setNotice("Post text copied. Paste it into the social composer to share the link.");
@@ -1850,6 +1865,16 @@ export default function MediaStudio() {
                   </span>
                 </p>
               </div>
+            )}
+            {donationCampaign ? (
+              <p className="text-sm">Posts link to your donation page:{" "}
+                <Link className="font-semibold text-primary underline" to={`/campaign/${donationCampaign.id}`}>{donationCampaign.title}</Link>
+                {donationCampaign.status !== "active" && <span className="text-muted-foreground"> (draft — publish it to receive donations)</span>}
+              </p>
+            ) : donationCampaign === null && (
+              <p className="text-sm">No donation page yet.{" "}
+                <Link className="font-semibold text-primary underline" to="/donation-page">Generate one</Link>
+                {" "}so your content can link to it.</p>
             )}
             <label className="block text-sm font-medium">Caption
               <textarea className={field} rows={3} maxLength={1000} value={caption}

@@ -133,7 +133,7 @@ export function ShortsCard({ item, index, count, onMove }) {
           className="min-h-11 rounded-xl border border-slate-500 px-4 disabled:opacity-40">Previous</button>
         <button type="button" onClick={() => onMove(1)} disabled={index >= count - 1}
           className="min-h-11 rounded-xl border border-slate-500 px-4 disabled:opacity-40">Next</button>
-        <Link to={item.href} className="inline-flex min-h-11 items-center rounded-xl bg-cyan-400 px-4 font-semibold text-slate-950">{item.kind === "Campaign" ? "Full campaign story" : "View community post"}</Link>
+        <Link to={item.href} className="inline-flex min-h-11 items-center rounded-xl bg-cyan-400 px-4 font-semibold text-slate-950">{item.kind === "Campaign" ? "Donate" : "View community post"}</Link>
         {item.kind === "Campaign"
           ? <PlanetButton type="campaign" id={String(item.id).replace(/^campaign-/, "")} />
           : <PlanetButton type="post" id={String(item.id).replace(/^post-post-/, "").replace(/^post-/, "")} />}
