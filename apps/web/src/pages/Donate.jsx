@@ -11,6 +11,7 @@ import { PlanetPurchase } from "@/components/planets/PlanetButton";
 import { NatureCredits } from "@/components/campaigns/SectorFilter";
 import { natureImageForCategory } from "@/lib/sectorThemes.mjs";
 import { useNatureImage } from "@/lib/useNatureImage";
+import { campaignCoverSource, isCampaignVideo } from "@/lib/campaignTheme.mjs";
 
 // Sprint 7 (2026-11-25): standalone Donate / Checkout page (40-page list,
 // page 31). This page is an ADDITIONAL destination, not a replacement:
@@ -34,6 +35,8 @@ export default function Donate() {
   const [supportDialogOpen, setSupportDialogOpen] = useState(false);
   const [paid, setPaid] = useState(null);
   const natureSrc = useNatureImage(natureImageForCategory(campaign?.category));
+  const campaignCover = campaignCoverSource(campaign || {});
+  const campaignThumb = campaignCover && !isCampaignVideo(campaignCover) ? campaignCover : "";
 
   const loadCampaign = useCallback(async (campaignId) => {
     setCampaignPhase("loading");
@@ -105,9 +108,12 @@ export default function Donate() {
             className="mt-4 min-h-11 rounded-xl border border-border px-4 py-2 text-sm font-semibold">Retry</button>
         </section>}
         {campaignPhase === "ready" && campaign && <section className="ifund-stage-card space-y-4 rounded-2xl border border-border bg-card p-5">
-          {natureSrc && <div aria-hidden="true" className="ifund-fueling-backdrop" style={{ backgroundImage: `url(${natureSrc})` }} />}
+          {natureSrc && <div aria-hidden="true" className="ifund-fueling-backdrop" style={{ backgroundImage: `url(${natureSrc})`, height: 128 }} />}
           <div>
-            <h2 className="text-xl font-bold">{campaign.title}</h2>
+            <div className="flex items-start gap-3">
+              {campaignThumb && <img src={campaignThumb} alt="" loading="lazy" className="h-[72px] w-24 shrink-0 rounded-xl bg-slate-950 object-contain" />}
+              <h2 className="min-w-0 text-xl font-bold">{campaign.title}</h2>
+            </div>
             {campaign.summary && <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{campaign.summary}</p>}
             <Link to={`/campaign/${campaign.id}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">View campaign details</Link>
           </div>

@@ -15,10 +15,11 @@ export default function CampaignVisual({ campaign, compact = false }) {
   const onMediaError = () => setFailed(cover);
   const src = hasCover ? cover : natureSrc;
   const video = hasCover && isCampaignVideo(cover);
-  const mediaClass = "ifund-campaign-media-element block w-full h-full object-contain";
+  // User cover fits whole (contain); only template nature scenery fills.
+  const mediaClass = `ifund-campaign-media-element block w-full h-full ${hasCover ? "object-contain" : "object-cover"}`;
   return (
     <figure className={compact ? "ifund-campaign-media m-0" : "ifund-campaign-media rounded-2xl border overflow-hidden m-0"} data-media-role={hasCover ? "campaign" : "scenery"}>
-      <div className={compact ? "ifund-campaign-media-frame aspect-[16/9] max-h-44" : "ifund-campaign-media-frame"}>
+      <div className={compact ? "ifund-campaign-media-frame ifund-campaign-media-frame-compact aspect-[16/9] mx-auto w-full max-w-[calc(11rem*16/9)]" : "ifund-campaign-media-frame"}>
         {video ? (
           compact ? (
             <video src={src} onError={onMediaError} muted loop playsInline autoPlay={!prefersReducedMotion} preload="metadata"

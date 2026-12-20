@@ -8,7 +8,8 @@ import { authClient } from "@/api/auth";
 import { Link } from "react-router-dom";
 import { isNativeBundle } from "@/lib/nativeApi";
 import { FUELING_AMOUNT_CHIPS, feeScheduleLabel } from "@/lib/fuelingBay.mjs";
-import { natureImageForCategory } from "@/lib/sectorThemes.mjs";
+import { natureImageForCategory, NATURE_CREDITS } from "@/lib/sectorThemes.mjs";
+import { campaignCoverSource, isCampaignVideo } from "@/lib/campaignTheme.mjs";
 import { useNatureImage } from "@/lib/useNatureImage";
 
 // PayPal-hosted card fields; no cardholder PAN/CVV touches IFund.
@@ -63,7 +64,11 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
   const cardSession=useRef(null), tokens=useRef(new Map()), keys=useRef(new Map()), checkoutTokens=useRef(new Map()), latestPaid=useRef(onPaid);
   useEffect(()=>{latestPaid.current=onPaid;});
   const nativeCheckoutUnavailable = isNativeBundle();
-  const natureSrc = useNatureImage(natureImageForCategory(campaign?.category));
+  const natureKey = natureImageForCategory(campaign?.category);
+  const natureSrc = useNatureImage(natureKey);
+  const natureCredit = NATURE_CREDITS.find((credit) => credit.key === natureKey);
+  const campaignCover = campaignCoverSource(campaign || {});
+  const campaignThumb = campaignCover && !isCampaignVideo(campaignCover) ? campaignCover : "";
   // The preview site accepts only isolated PayPal sandbox payments.
   const sandboxMode = typeof window !== "undefined" &&
     /^(?:[a-z0-9-]+\.)?interplanetaryfund-migration\.pages\.dev$/.test(window.location.hostname);
@@ -278,8 +283,11 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
           <p className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[.16em] text-[#003087]"><HandHeart className="h-4 w-4" aria-hidden="true" /> Fueling Bay · Donate</p>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c5d6ee] bg-white px-3 py-1 text-xs font-semibold text-[#003087]"><LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" /> Secure checkout by PayPal</span>
         </div>
-        {natureSrc && <div aria-hidden="true" className="ifund-fueling-backdrop" style={{ backgroundImage: `url(${natureSrc})` }} />}
-        <DialogTitle className="pr-9 text-xl font-bold leading-snug text-[#11264b] sm:text-2xl">Fuel This Mission<span className="block text-sm font-semibold text-slate-600">Donate to {campaign?.title || "this campaign"}</span></DialogTitle>
+        {natureSrc && <div aria-hidden="true" className="ifund-fueling-backdrop" style={{ backgroundImage: `url(${natureSrc})`, height: 128 }} />}
+        <div className="flex items-start gap-3 pr-9">
+          {campaignThumb && <img src={campaignThumb} alt="" loading="lazy" className="h-[72px] w-24 shrink-0 rounded-xl bg-slate-950 object-contain" />}
+          <DialogTitle className="min-w-0 text-xl font-bold leading-snug text-[#11264b] sm:text-2xl">Fuel This Mission<span className="block text-sm font-semibold text-slate-600">Donate to {campaign?.title || "this campaign"}</span></DialogTitle>
+        </div>
         <DialogDescription className="text-sm text-slate-600">{sandboxMode
           ?"SANDBOX TEST ONLY - no real money, donation or withdrawal will be recorded. Use a PayPal sandbox Personal buyer account."
           :"Review your payment before approving it securely with PayPal. You do not need an IFund account, and you can choose to donate as a guest. PayPal decides whether guests can pay by card. Guest donations are not automatically added to an IFund giving history."}</DialogDescription>
@@ -391,6 +399,7 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
         {status==="capturing"&&<p role="status">Verifying PayPal capture and saving your donation… Please keep checkout open.</p>}
         {error&&!sdkFailed&&<p role="alert" className="text-xs text-red-700">{error}</p>}
       </div>}
+      {natureSrc && natureCredit && <p className="border-t border-[#e5ebf5] px-5 py-3 text-xs text-slate-500 sm:px-6">Nature scenery: {natureCredit.title} by {natureCredit.author} · {natureCredit.license}</p>}
     </DialogContent>
   </Dialog>;
 }

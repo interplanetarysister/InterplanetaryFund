@@ -192,11 +192,11 @@ test("scanner self-check: synthetic icon-only defects are caught, named ones pas
   assert.equal(isIconOnly({ ...ternaryIconText }), false);
 });
 
-test("every icon-only control has an accessible name (26 traced, 23 aria-named, 3 component-named)", () => {
+test("every icon-only control has an accessible name (27 traced, 24 aria-named, 3 component-named)", () => {
   const controls = scanControls();
-  assert.equal(controls.length, 1338); // +11 mail drift, +7 visual redesign, +1 drawer Account link repair2 (aria-labelled, visible text)
+  assert.equal(controls.length, 1339); // +11 mail drift, +7 visual redesign, +1 drawer Account, +1 gallery enlarge link (aria-labelled, fit pass)
   const iconOnly = controls.filter(isIconOnly);
-  assert.equal(iconOnly.length, 26); // +MediaKit copy button (aria-labelled)
+  assert.equal(iconOnly.length, 27); // +MediaKit copy button, +gallery enlarge link (both aria-labelled)
   // Named through component content instead of an aria attribute:
   // AuthPage brand links (BrandLogo visible name; mark alt="" since chunk 35) and the
   // FollowedCampaigns cover link (Image alt = campaign title).
@@ -209,7 +209,7 @@ test("every icon-only control has an accessible name (26 traced, 23 aria-named, 
     const where = `${c.file}:${c.line} <${c.tag}> icons=${c.icons} components=${c.components}`;
     assert.ok(c.named || c.srOnly || componentNamed.has(`${c.file}:${c.line}`), `unnamed icon-only control: ${where}`);
   }
-  assert.equal(iconOnly.filter((c) => c.named).length, 23);
+  assert.equal(iconOnly.filter((c) => c.named).length, 24);
   // No control relies on title alone for its name.
   assert.equal(iconOnly.filter((c) => c.titleOnly && !c.named).length, 0);
 });

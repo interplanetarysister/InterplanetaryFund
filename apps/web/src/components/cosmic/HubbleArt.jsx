@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { hubbleSurface, loadHubbleArt, HUBBLE_LICENSE } from "@/lib/hubbleArt.mjs";
+import { hubbleSurface, loadHubbleArt, loadHubbleVariant, HUBBLE_LICENSE } from "@/lib/hubbleArt.mjs";
 
 // One coordinated-art surface: a credited ESA/Hubble scene crop with
 // its full, visible, linked CC BY 4.0 credit rendered with the image
@@ -21,11 +21,11 @@ export default function HubbleArt({
   useEffect(() => {
     if (!info) return undefined;
     let active = true;
-    loadHubbleArt(info.scene, info.crop)
+    (info.variantInfo ? loadHubbleVariant(info.variantInfo.file) : loadHubbleArt(info.scene, info.crop))
       .then((url) => { if (active) setSrc(url); })
       .catch(() => { if (active) setSrc(null); });
     return () => { active = false; };
-  }, [info?.scene, info?.crop]);
+  }, [info?.scene, info?.crop, info?.variantInfo?.file]);
   if (!info) return null;
   const { sceneInfo, cropInfo } = info;
   return (
@@ -40,6 +40,7 @@ export default function HubbleArt({
             loading={eager ? "eager" : "lazy"}
             decoding="async"
             className={imgClassName}
+            style={{ objectPosition: info.position || "center" }}
           />
         )}
         {children}
@@ -49,7 +50,7 @@ export default function HubbleArt({
         <a href={sceneInfo.source} target="_blank" rel="noopener noreferrer">{sceneInfo.credit}</a>
         {" · "}
         <a href={HUBBLE_LICENSE.url} target="_blank" rel="noopener noreferrer">{HUBBLE_LICENSE.name}</a>
-        {" · cropped/resized"}
+        {info.variantInfo?.kind === "ai" ? " · AI-recreated adaptation of the credited image, cropped/resized" : " · cropped/resized"}
       </figcaption>
     </figure>
   );

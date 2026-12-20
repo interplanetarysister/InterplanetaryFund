@@ -30,12 +30,27 @@ test('night-card repair is unlayered, after Tailwind utilities, bg-card-qualifie
   assert.match(css, /html body \.ifund-cosmic-panel:not\(\.ifund-night-card\)/);
 });
 
-test('glass cards/sidebar with supports + reduced-transparency fallbacks', () => {
+test('glass cards/sidebar opaque nav, supports + reduced-transparency fallbacks', () => {
   const css = src('styles-connected-interactions.css');
   assert.match(css, /\.ifund-glass-sidebar/);
   assert.match(css, /\.ifund-glass-card/);
   assert.match(css, /@supports \(backdrop-filter: blur\(1px\)\)/);
   assert.match(css, /prefers-reduced-transparency: reduce/);
+  // 2026-12-20 readability refit: nav chrome + glass card carry no
+  // backdrop blur; sidebar reuses the reduced-transparency solid
+  // gradient, mobile/workspace bars the solid --card token fill.
+  assert.doesNotMatch(css, /(?:ifund-glass-sidebar|ifund-glass-card|ifund-mobile-nav|ifund-workspace-bar)[^}]*backdrop-filter:\s*blur/);
+  assert.match(css, /html body \.ifund-glass-sidebar \{[^}]*linear-gradient\(158deg, #fafbff, #f0f5ff\)/s);
+  assert.match(css, /html\.dark body \.ifund-glass-sidebar \{[^}]*linear-gradient\(167deg, #111c36, #0e1529\)/s);
+  assert.match(css, /html body :is\(\.ifund-mobile-nav, \.ifund-mobile-header, \.ifund-workspace-bar\) \{[^}]*background: hsl\(var\(--card\)\);[^}]*backdrop-filter: none;/s);
+  assert.match(css, /\.ifund-glass-card \{[^}]*linear-gradient\(160deg, #131C30, #0B1230\)/s);
+  // Social card: solid bg-card, radial wash only, no blur.
+  assert.doesNotMatch(src('styles-sacred-social.css'), /backdrop-filter\s*:/);
+  // Campaign pages no longer tint nav surfaces (border/active only).
+  const theme = src('styles/campaign-theme.css');
+  assert.doesNotMatch(theme, /:is\(\.ifund-sidebar, \.ifund-drawer\) \{[^}]*background-image/s);
+  assert.doesNotMatch(theme, /:is\(\.ifund-workspace-bar, \.ifund-mobile-header, \.ifund-mobile-nav\) \{[^}]*background-image/s);
+  assert.match(theme, /ifund-nav-link\[aria-current="page"\][^}]*box-shadow: inset 3px 0/s);
   assert.match(css, /prefers-reduced-motion: reduce/);
   assert.match(src('components/Layout.jsx'), /ifund-glass-sidebar/);
   assert.match(src('components/campaigns/CampaignCard.jsx'), /ifund-glass-card/);

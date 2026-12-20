@@ -99,7 +99,9 @@ const ResponsiveImage = React.forwardRef(
       setLoaded(false)
     }, [parsed.baseUrl])
 
-    const crop = fittingType !== "fit"
+    // Never fill-crop without a measured height: a zero-height box has no
+    // crop target, and height||width would square-crop the upload.
+    const crop = fittingType !== "fit" && Boolean(size?.height)
     // Respect explicit device data-saving preferences without degrading
     // default image quality for everyone else.
     const dataSaver = typeof navigator !== "undefined" && (
@@ -137,7 +139,7 @@ const ResponsiveImage = React.forwardRef(
             aria-hidden="true"
             className="w-full h-full inset-0 absolute"
             style={{
-              objectFit: fittingType === "fit" ? "contain" : "cover",
+              objectFit: crop ? "cover" : "contain",
               filter: "blur(10px)", transform: "scale(1.1)",
             }}
           />
@@ -151,7 +153,7 @@ const ResponsiveImage = React.forwardRef(
             className={cn(
               "block w-full h-auto",
               className,
-              fittingType === "fit" ? "object-contain" : "object-cover"
+              crop ? "object-cover" : "object-contain"
             )}
             onLoad={(e) => {
               setLoaded(true)

@@ -126,7 +126,7 @@ export default function Discover() {
         </div>
         <div className="flex flex-wrap items-center gap-2">{shortsLink}<Link to="/globe" className="ifund-interactive inline-flex min-h-11 items-center gap-2 rounded-xl border border-cyan-400/50 px-4 text-sm font-semibold text-cyan-700 dark:text-cyan-300"><Globe2 className="h-4 w-4"/> Campaign Atlas</Link>{helpLink}<PageTips pageId="discover" /></div>
       </div>
-      <div className="mt-5"><HubbleArt surface="discoverNebula" decorative /></div>
+      <div className="ifund-art-banner mt-5"><HubbleArt surface="discoverNebula" decorative /></div>
     </section>
   );
 
