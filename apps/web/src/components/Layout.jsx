@@ -215,7 +215,7 @@ export default function Layout() {
       </div>
     );
   };
-  const renderNav = (instance, railMode) => (
+  const renderNav = (instance, railMode, footer = null) => (
     <ScrollableNav>
       {!showMemberNav ? (
         <div className="flex flex-col gap-1.5 px-1" data-session-status={sessionStatus} aria-busy={!sessionResolved || undefined}>
@@ -229,6 +229,7 @@ export default function Layout() {
           {(isAdmin || isSuperAdmin) && renderCollapsible(instance, "administration", "Administration", visibleAdminItems, railMode, "Admin tools")}
         </div>
       )}
+      {footer}
     </ScrollableNav>
   );
   const yourOrbit = (
@@ -261,9 +262,10 @@ export default function Layout() {
           <p className="ifund-nav-label mt-3 font-display text-base brand-gradient-text">{SLOGAN}</p>
           <button type="button" onClick={toggleRail} aria-expanded={!rail} aria-controls="ifund-desktop-sidebar" aria-label={rail ? "Expand sidebar" : "Collapse sidebar to icons"} className="ifund-tap mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-current/15 px-3 text-sm font-semibold"><ChevronLeft className={`h-4 w-4 transition-transform duration-200 ${rail ? "rotate-180" : ""}`} aria-hidden="true" /><span className="ifund-nav-label">Collapse</span></button>
         </div>
-        {renderNav("desktop", rail)}
-        <HubbleArt surface="sidebar" decorative className="ifund-sidebar-art shrink-0" />
-        {yourOrbit}
+        {renderNav("desktop", rail, (<>
+          <HubbleArt surface="sidebar" decorative className="ifund-sidebar-art" />
+          {yourOrbit}
+        </>))}
       </aside>
 
       <header className="ifund-mobile-header md:hidden sticky top-0 z-40 flex min-w-0 items-center justify-between gap-2 px-3 py-3 pt-safe">
@@ -305,9 +307,10 @@ export default function Layout() {
               <span className="font-display text-base font-bold">Mission Control</span>
               <button type="button" ref={drawerCloseRef} onClick={() => setOpen(false)} className="ifund-sidebar-theme min-h-11 min-w-11 rounded-xl p-3" aria-label="Close navigation"><X className="w-5 h-5" aria-hidden="true" /></button>
             </div>
-            {renderNav("drawer", false)}
-            <HubbleArt surface="sidebar" decorative className="ifund-sidebar-art shrink-0" />
-            {yourOrbit}
+            {renderNav("drawer", false, (<>
+              <HubbleArt surface="sidebar" decorative className="ifund-sidebar-art" />
+              {yourOrbit}
+            </>))}
           </div>
         </>
       )}
@@ -317,7 +320,7 @@ export default function Layout() {
       {/* Scroll container only: each routed page owns the single main
           landmark, and LegalFooter below is its sibling so it renders as
           the top-level contentinfo instead of nesting inside main. */}
-      <div id="main-content" tabIndex={-1} data-page-scroll className="ifund-experience ifund-stage flex-1 min-h-0 w-full min-w-0 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-0 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-background text-foreground">
+      <div id="main-content" tabIndex={-1} data-page-scroll className="ifund-experience ifund-stage flex-1 min-h-0 w-full min-w-0 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-28 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-background text-foreground">
         <CosmicEventBackground event={eventForPath(pathname)} />
         <div className="ifund-workspace-bar ifund-command-bar hidden md:flex sticky top-0 z-20 items-center gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-3 min-w-0 shrink-0">

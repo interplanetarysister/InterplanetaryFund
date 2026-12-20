@@ -120,3 +120,50 @@ test("audit repairs: timeline date, crypto truth, chip contrast, theme pre-paint
   assert.match(layout, /previouslyFocused\?\.isConnected/);
   assert.match(read("src/pages/Donate.jsx"), /unchecked by default/);
 });
+
+test("repair round: credits never overlapped, banners fill width", () => {
+  const css = read("src/styles/visual-redesign.css");
+  // Caption well follows the credit in flow — no negative margin over it.
+  assert.doesNotMatch(css, /\.ifund-art-banner-well \{[^}]*margin:\s*-/);
+  assert.match(css, /\.ifund-art-banner-well \{[^}]*margin: \.75rem 1rem 0/);
+  // Capped frames fill container width at fixed height (aspect-ratio +
+  // max-height shrank banners to ~370px); cover keeps aspect undistorted.
+  assert.match(css, /\.ifund-art-banner \.ifund-hubble-art-frame \{ height: clamp\(10rem, 32vw, 16rem\)/);
+  assert.match(css, /aspect-ratio: auto !important/);
+  assert.match(css, /\.ifund-hubble-art-frame > img \{[^}]*object-fit: cover/);
+  assert.doesNotMatch(css, /\.ifund-(art-banner|sidebar-art|card-art-strip) \.ifund-hubble-art-frame \{ max-height/);
+  // Credit renders after the frame in DOM order, in normal flow.
+  const art = read("src/components/cosmic/HubbleArt.jsx");
+  assert.ok(art.indexOf("ifund-hubble-art-frame") < art.indexOf("ifund-hubble-credit"));
+});
+
+test("repair round: light home heading contrast, sidebar art in nav flow", () => {
+  const css = read("src/styles/visual-redesign.css");
+  // Eclipse layer is hero-only; below-hero light surface + token text.
+  assert.match(css, /\.ifund-eclipse \{ inset: 0 0 auto; height: min\(100dvh, 72rem\)/);
+  assert.match(read("src/components/home/HomeCampaignCards.jsx"), /Missions in Orbit<\/h2>/);
+  assert.match(read("src/components/home/HomeCampaignCards.jsx"), /text-foreground">Missions in Orbit/);
+  // Sidebar art + orbit render inside the scrollable nav, not fixed below it.
+  const layout = read("src/components/Layout.jsx");
+  assert.match(layout, /renderNav\("desktop", rail, \(<>/);
+  assert.match(layout, /renderNav\("drawer", false, \(<>/);
+  assert.doesNotMatch(layout, /ifund-sidebar-art shrink-0/);
+});
+
+test("repair round: no stray brace, floating controls yield to drawer", () => {
+  const companion = read("src/components/agents/GlobalAgentCompanion.jsx");
+  assert.doesNotMatch(companion, /AgentSidePanel[^>]*\/>\}/);
+  const css = read("src/styles/visual-redesign.css");
+  assert.match(css, /body:has\(#mobile-menu\) \.ifund-global-pill-rail/);
+  assert.match(css, /body:has\(#mobile-menu\) \.ifund-quick-actions/);
+  assert.match(read("src/components/QuickActions.jsx"), /ifund-quick-actions fixed/);
+  assert.match(css, /\[data-page-scroll\] \{ scroll-padding-bottom/);
+  assert.match(read("src/components/Layout.jsx"), /md:pb-28/);
+});
+
+test("repair round: tab rows wrap, Nexus voice controls reachable", () => {
+  const css = read("src/styles/visual-redesign.css");
+  assert.match(css, /\.ifund-tabbar \{ flex-wrap: wrap; overflow-x: visible/);
+  assert.match(css, /\.ifund-agent-side-panel \{ overflow-y: auto/);
+  assert.match(css, /\.ifund-agent-panel-compose \{\s*position: sticky; bottom: 0/);
+});

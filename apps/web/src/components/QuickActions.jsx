@@ -47,7 +47,7 @@ export default function QuickActions({user}) {
     document.addEventListener("pointerdown",onPointerDown);
     return()=>{document.removeEventListener("keydown",onKey);document.removeEventListener("pointerdown",onPointerDown);};
   },[open]);
-  return <div ref={rootRef} className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 left-3 md:left-6 right-auto z-30 flex flex-col items-start gap-2">
+  return <div ref={rootRef} className="ifund-quick-actions fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 left-3 md:left-6 right-auto z-30 flex flex-col items-start gap-2">
     {open&&<div ref={menuRef} id="ifund-quick-actions-menu" className="flex flex-col items-start gap-2 mb-1" role="menu" aria-label="Quick campaign and account actions">
       {actions.map(({to,label,icon:Icon})=><Link role="menuitem" key={label} to={to}
         onClick={()=>setOpen(false)} className="flex items-center gap-2 min-h-11">

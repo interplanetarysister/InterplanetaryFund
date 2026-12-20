@@ -45,8 +45,10 @@ test("signed-in sidebar: 14 primary, rest behind More/Administration", () => {
   assert.match(layout, /aria-expanded=\{expanded\}/);
   // A section containing the current page renders open; rail shows all.
   assert.match(layout, /railMode \|\| openSections\[sectionKey\] \|\| sectionHasActive/);
-  assert.match(layout, /\{renderNav\("desktop", rail\)\}/);
-  assert.match(layout, /\{renderNav\("drawer", false\)\}/);
+  // Sidebar art/orbit render inside the scrollable nav flow (repair
+  // 2026-12-20) so they never cut across destinations.
+  assert.match(layout, /renderNav\("desktop", rail,/);
+  assert.match(layout, /renderNav\("drawer", false,/);
 });
 
 test("every nav destination is a final non-redirect route, no duplicates", () => {
