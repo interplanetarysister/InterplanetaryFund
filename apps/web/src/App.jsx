@@ -54,6 +54,7 @@ const SocialPostPage = lazy(() => import("./pages/SocialPostPage"));
 const CreateCampaign = lazy(() => import("./pages/CreateCampaign"));
 const CampaignTemplates = lazy(() => import("./pages/CampaignTemplates"));
 const WhatIfStart = lazy(() => import("./pages/WhatIfStart"));
+const GenerateDonationPage = lazy(() => import("./pages/GenerateDonationPage"));
 const MyMissions = lazy(() => import("./pages/MyMissions"));
 const MissionWorkspace = lazy(() => import("./pages/MissionWorkspace"));
 // What If? / Missions launched 2026-12-02: the routes render unconditionally.
@@ -290,6 +291,7 @@ function AppRoutes() {
       <Route path="/community" element={<SocialFeedPage community />} />
       <Route path="/community/:id" element={<CommunityDetail />} />
       <Route path="/what-if" element={<MemberAccess><WhatIfStart/></MemberAccess>} />
+      <Route path="/donation-page" element={<MemberAccess><GenerateDonationPage/></MemberAccess>} />
       <Route path="/missions" element={<MemberAccess><MyMissions/></MemberAccess>} />
       <Route path="/missions/:id" element={<MemberAccess><MissionWorkspace/></MemberAccess>} />
       <Route path="/missions/:id/analysis" element={<MemberAccess><CampaignAnalysis kind="mission" /></MemberAccess>} />

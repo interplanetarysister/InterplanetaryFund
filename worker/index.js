@@ -10,6 +10,7 @@ import { routeVideoGeneration } from './videoGeneration.js';
 import { routeAudioClips } from './audioClips.js';
 import { routeCaptionGeneration } from './captionGeneration.js';
 import { routeEclipseGemini } from './eclipseGemini.js';
+import { routeDonationPageImport } from './donationPageImport.js';
 import { routeGeocodeCity } from './geocodeCity.js';
 import { routeNexusMaps } from './nexusMaps.js';
 import { routeAgentTools } from './tools/mcpRoute.js';
@@ -84,6 +85,7 @@ export default {
         return response(503, { error: 'Recurring email checkout is not configured.' });
       return env.IFUND_EMAIL_ADDON_BILLING.fetch(request);
     }
+    if (pathname === '/api/donation-page/import') return routeDonationPageImport(request, env);
     if (pathname === '/api/missions/explore') return routeMissionExplore(request, env);
     if (pathname === '/api/missions/plan') {
       // Mission inference uses isolated Workers AI only when explicitly enabled.

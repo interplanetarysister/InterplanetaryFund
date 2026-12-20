@@ -12,6 +12,7 @@ import { useAuthSession } from "@/hooks/useAuthSession";
 import PlanetButton, { PlanetFeatureButton } from "@/components/planets/PlanetButton";
 import { getPlanetCounts, planetTargetForEntry } from "@/lib/planetApi";
 import { plural } from "@/lib/plural.mjs";
+import { captionWithDonationLink, donationCtaForEntry } from "@/lib/donationPage.mjs";
 
 const SOURCE_LABELS = Object.freeze({ bluesky: "Bluesky", facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok", twitter: "X", x: "X", youtube: "YouTube", reddit: "Reddit", linkedin: "LinkedIn" });
 
@@ -27,7 +28,9 @@ function safeExternalUrl(raw) {
 async function sharePost(post) {
   const origin = publicShareOrigin(window.location.origin);
   const url = `${origin}/social/post/${encodeURIComponent(post.id)}`;
-  const data = { title: "Interplanetary Fund community update", text: post.body, url };
+  const cta = donationCtaForEntry(post, origin);
+  const text = cta ? captionWithDonationLink(post.body, cta.url) : post.body;
+  const data = { title: "Interplanetary Fund community update", text, url };
   if (isNativeBundle()) {
     try { await shareWithDevice(data); return; }
     catch (error) {
@@ -45,8 +48,8 @@ async function sharePost(post) {
       if (error?.name === "AbortError" || /cancel/i.test(String(error?.message || ""))) return;
     }
   }
-  try { await navigator.clipboard.writeText(`${post.body}\n${url}`); }
-  catch { window.prompt("Copy this community update:", `${post.body}\n${url}`); }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); }
+  catch { window.prompt("Copy this community update:", `${text}\n${url}`); }
 }
 
 function SocialItem({ post, likes, onHidden, user, planetCount = 0, onPlanetCount }) {
@@ -129,6 +132,7 @@ function SocialItem({ post, likes, onHidden, user, planetCount = 0, onPlanetCoun
       {likeId && <button type="button" disabled={!user || working} aria-pressed={liked} onClick={toggleLike} className="ifund-interactive inline-flex min-h-11 items-center gap-2 text-primary disabled:opacity-50"><Heart size={17} fill={liked ? "currentColor" : "none"} aria-hidden="true" /> {plural(count, "Like")}</button>}
       {id && <PlanetButton type="post" id={id} count={planetCount} onCount={onPlanetCount} />}
       {discussionId && <button type="button" aria-expanded={replyOpen} aria-controls={descriptionId+"-replies"} onClick={showReplies} className="ifund-interactive inline-flex min-h-11 items-center gap-2 text-primary"><MessageCircle size={17} aria-hidden="true" /> Replies</button>}
+      {donationCtaForEntry(post, origin) && <Link className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 font-semibold text-primary-foreground" to={donationCtaForEntry(post, origin).href}>Donate</Link>}
       <button type="button" className="ifund-interactive inline-flex min-h-11 items-center gap-2 text-primary" onClick={() => sharePost(post)}><Share2 size={17} aria-hidden="true" /> Share</button>
       {post.profile_id && <Link className="inline-flex min-h-11 items-center text-primary underline" to={`/u/${post.profile_id}`}>View member</Link>}
       {id && user && post.profile_id === user.id && <PlanetFeatureButton type="post" id={id} />}
@@ -170,6 +174,9 @@ function PublicCampaignVideoCard({ item, planetCount = 0, onPlanetCount }) {
     {item.image && <Image src={item.image} fittingType="fit" alt={`Cover image for ${item.title}`} loading="lazy" className="max-h-72 w-full rounded-xl object-contain" />}
     <div className="flex flex-wrap items-center gap-4">
       <Link to={item.href} className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 font-semibold text-primary-foreground">
+        Donate
+      </Link>
+      <Link to={item.href} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 font-semibold text-primary">
         View campaign
       </Link>
       <PlanetButton type="campaign" id={String(item.id).replace(/^campaign-/, "")} count={planetCount} onCount={onPlanetCount} />

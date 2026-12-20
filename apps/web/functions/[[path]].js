@@ -43,7 +43,7 @@ export const KNOWN_PATHS = new Set([
   "/admin/sponsor-inquiries", "/admin/finance", "/admin/studio",
   "/planetary-impact", "/admin/sustainability", "/admin/audit",
   "/admin/deletions", "/admin/integrations", "/admin/help", "/social",
-  "/admin/social-moderation", "/community", "/what-if", "/missions",
+  "/admin/social-moderation", "/community", "/what-if", "/donation-page", "/missions",
   "/create", "/templates", "/campaigns", "/profile", "/my-profile",
   "/connections", "/fundraising-partners", "/fundraising-hub", "/following",
   "/notifications", "/mail", "/inbox", "/blogs", "/blog", "/news",
