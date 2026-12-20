@@ -245,13 +245,68 @@ export async function dispatchOnce(env, fetcher = fetch, now = Date.now()) {
   return summary;
 }
 
+// Internal trigger (2026-12-19): the account is at the Workers Free
+// limit of five cron triggers, so ifund-stitch-scheduler's existing
+// */5 cron piggybacks one dispatch pass per tick through a service
+// binding. This Worker has no routes and workers.dev is disabled, so
+// fetch is reachable only via service bindings; the shared-secret
+// header is still required (defense in depth if a route is ever
+// added). The secret lives only in secret_text bindings on both
+// Workers (IFUND_MAIL_DISPATCH_TRIGGER_SECRET), set via the
+// Cloudflare API; it is never in the repo. Triggering arms nothing:
+// dispatchOnce stays fail-closed until IFUND_MAIL_DISPATCH_ENABLED,
+// RESEND_API_KEY, and the Supabase secret are all set.
+export const TRIGGER_PATH = "/internal/mail-dispatch";
+export const TRIGGER_HEADER = "x-ifund-mail-dispatch-secret";
+
+function notFound() {
+  return new Response("Not found", {
+    status: 404,
+    headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" },
+  });
+}
+
+// Constant-time comparison over the full presented value; length
+// mismatch still walks the expected secret so timing does not reveal
+// the expected length class beyond the >=32 floor.
+export function secretMatches(presented, expected) {
+  if (typeof presented !== "string" || typeof expected !== "string") return false;
+  if (expected.length < 32 || presented.length < 32) return false;
+  let diff = presented.length ^ expected.length;
+  for (let i = 0; i < expected.length; i += 1) {
+    diff |= expected.charCodeAt(i) ^ presented.charCodeAt(i % presented.length);
+  }
+  return diff === 0;
+}
+
+export async function handleTrigger(request, env, fetcher = fetch) {
+  const url = new URL(request.url);
+  if (request.method !== "POST" || url.pathname !== TRIGGER_PATH) return notFound();
+  const expected = await secretValue(env?.IFUND_MAIL_DISPATCH_TRIGGER_SECRET);
+  // Unconfigured secret or wrong secret: indistinguishable 404, no
+  // oracle, no state change, zero downstream calls.
+  if (!secretMatches(request.headers.get(TRIGGER_HEADER) || "", expected)) {
+    return notFound();
+  }
+  const summary = await dispatchOnce(env, fetcher);
+  console.log(JSON.stringify({ event: "mail_dispatch", via: "stitch_piggyback", ...summary }));
+  return new Response(JSON.stringify(summary), {
+    // 503 = authorized trigger but dispatcher disarmed/unconfigured or
+    // claim unavailable; counts only, never member content.
+    status: summary.ok ? 200 : 503,
+    headers: {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+    },
+  });
+}
+
 export default {
-  // Cron-only Worker: no public HTTP surface to trigger or probe.
-  async fetch() {
-    return new Response("Not found", {
-      status: 404,
-      headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" },
-    });
+  // No public HTTP surface: every path 404s except the secret-gated
+  // internal trigger above, reachable only via service binding.
+  async fetch(request, env) {
+    return handleTrigger(request, env);
   },
   async scheduled(_event, env, ctx) {
     const run = dispatchOnce(env).then((summary) => {
