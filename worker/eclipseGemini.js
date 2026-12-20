@@ -23,20 +23,31 @@ import { checkBurstLimit } from "./coordination.js";
 import { verifyOwnerAIConsent } from "./aiConsent.js";
 import { encryptOAuthValue, decryptOAuthValue, supabaseRequest } from "./oauth.js";
 
+// OFFICIAL free-only plan (owner delegation 2026-12-20): pinned models
+// only, no rolling alias in production. Primary gemini-3.5-flash-lite
+// (live-proven free reply 2026-12-20); gemini-4-hydrogen is the
+// quality/failover attempt with a short timeout (503 high-demand
+// observed 2026-12-20 — never the sole route). Free-tier content may
+// be human-reviewed by Google: non-sensitive content only.
 export const GEMINI_TEXT_MODELS = Object.freeze([
-  "gemini-flash-lite-latest",
-  "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
+  "gemini-3.5-flash-lite",
+  "gemini-4-hydrogen",
+]);
+export const GEMINI_TTS_MODELS = Object.freeze([
+  "gemini-3.1-flash-tts-preview",
 ]);
 export const GEMINI_IMAGE_MODELS = Object.freeze([
   "gemini-2.5-flash-image",
 ]);
 
 const GEMINI_ORIGIN = "https://generativelanguage.googleapis.com";
-const DEFAULT_TEXT_MODEL = "gemini-flash-lite-latest";
+const DEFAULT_TEXT_MODEL = "gemini-3.5-flash-lite";
+const FAILOVER_TEXT_MODEL = "gemini-4-hydrogen";
+const DEFAULT_TTS_MODEL = "gemini-3.1-flash-tts-preview";
 const DEFAULT_IMAGE_MODEL = "gemini-2.5-flash-image";
 const MAX_TEXT_PROMPT = 4000;
 const MAX_IMAGE_PROMPT = 1500;
+const MAX_TTS_PROMPT = 1000;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_RESPONSE_CHARS = 8 * 1024 * 1024;
 const IMAGE_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
@@ -87,16 +98,18 @@ export function validateGeminiGenerate(input) {
       Object.keys(input).some((key) => !["kind", "model", "prompt"].includes(key)))
     throw new BodyError(422, "Choose text or image and enter a prompt.");
   const kind = input.kind;
-  if (kind !== "text" && kind !== "image")
-    throw new BodyError(422, "Choose text or image generation.");
-  const allowlist = kind === "text" ? GEMINI_TEXT_MODELS : GEMINI_IMAGE_MODELS;
+  if (kind !== "text" && kind !== "image" && kind !== "tts")
+    throw new BodyError(422, "Choose text, image or voice generation.");
+  const allowlist = kind === "text" ? GEMINI_TEXT_MODELS
+    : kind === "tts" ? GEMINI_TTS_MODELS : GEMINI_IMAGE_MODELS;
   const model = input.model === undefined || input.model === null || input.model === ""
-    ? (kind === "text" ? DEFAULT_TEXT_MODEL : DEFAULT_IMAGE_MODEL)
+    ? (kind === "text" ? DEFAULT_TEXT_MODEL
+      : kind === "tts" ? DEFAULT_TTS_MODEL : DEFAULT_IMAGE_MODEL)
     : input.model;
   if (typeof model !== "string" || !allowlist.includes(model))
     throw new BodyError(422, "That Gemini model is not available for " + kind + " generation in Eclipse Studio.");
   const prompt = typeof input.prompt === "string" ? input.prompt.trim() : "";
-  const limit = kind === "text" ? MAX_TEXT_PROMPT : MAX_IMAGE_PROMPT;
+  const limit = kind === "text" ? MAX_TEXT_PROMPT : kind === "tts" ? MAX_TTS_PROMPT : MAX_IMAGE_PROMPT;
   if (!prompt || prompt.length > limit ||
       /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(prompt))
     throw new BodyError(422, "Enter a prompt up to " + limit + " characters.");
@@ -169,7 +182,12 @@ export async function callGeminiGenerate({ apiKey, model, kind, prompt, fetcher 
     contents: [{ parts: [{ text: validated.prompt }] }],
     ...(validated.kind === "image"
       ? { generationConfig: { responseModalities: ["IMAGE"] } }
-      : {}),
+      : validated.kind === "tts"
+        ? { generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } },
+          } }
+        : {}),
   };
   const res = await geminiFetch(
     fetcher,
@@ -194,6 +212,21 @@ export async function callGeminiGenerate({ apiKey, model, kind, prompt, fetcher 
       throw unavailableError("Gemini returned no text. Try again.", null, 502);
     }
     return { text };
+  }
+
+  if (validated.kind === "tts") {
+    const audioPart = parts.find((part) => part?.inlineData || part?.inline_data);
+    const audioInline = audioPart?.inlineData || audioPart?.inline_data;
+    const audioMime = audioInline?.mimeType || audioInline?.mime_type;
+    const audioBase64 = audioInline?.data;
+    if (typeof audioMime !== "string" || !audioMime.startsWith("audio/") ||
+        typeof audioBase64 !== "string" || audioBase64.length % 4 !== 0 ||
+        !/^[A-Za-z0-9+/]+={0,2}$/.test(audioBase64))
+      throw unavailableError("Gemini returned no usable voice audio. Try again.", null, 502);
+    const audioPadding = audioBase64.endsWith("==") ? 2 : audioBase64.endsWith("=") ? 1 : 0;
+    if ((audioBase64.length * 3) / 4 - audioPadding > MAX_IMAGE_BYTES)
+      throw unavailableError("Gemini returned voice audio that is too large to use.", null, 502);
+    return { mimeType: audioMime, audioBase64 };
   }
 
   const imagePart = parts.find((part) => part?.inlineData || part?.inline_data);
@@ -291,6 +324,11 @@ export async function routeEclipseGemini(request, env = {}, fetcher = fetch, opt
         byok,
         byokAvailable,
         textModels: [...GEMINI_TEXT_MODELS],
+        defaultTextModel: DEFAULT_TEXT_MODEL,
+        failoverTextModel: FAILOVER_TEXT_MODEL,
+        textNote: "Free-tier quota permitting; exact limits are per Google project. Free-tier content may be reviewed by Google — do not send sensitive or personal information.",
+        ttsModels: [...GEMINI_TTS_MODELS],
+        ttsNote: "Optional Gemini voiceover, free-tier quota permitting (live-proven 2026-12-20). This preview model shuts down Jan 30, 2027; migration to the 3.8 TTS model is planned. Device narration and record/import always work.",
         imageModels: [...GEMINI_IMAGE_MODELS],
         imageRoute: "byok_only",
         defaultImageRoute: "/api/eclipse/image/generate",
@@ -394,16 +432,47 @@ export async function routeEclipseGemini(request, env = {}, fetcher = fetch, opt
         defaultImageRoute: "/api/eclipse/image/generate",
       });
 
-    const result = await callGeminiGenerate({ apiKey, model, kind, prompt, fetcher });
-    const quotaNote = kind === "image"
+    let result;
+    let usedModel = model;
+    let failoverFrom = null;
+    try {
+      result = await callGeminiGenerate({
+        apiKey, model, kind, prompt, fetcher,
+        timeoutMs: model === FAILOVER_TEXT_MODEL ? 15000 : 60000,
+      });
+    } catch (error) {
+      // Text failover (official plan): one attempt on the other pinned
+      // model, same key, on quota/unavailable only. Key-rejected and
+      // prompt-blocked never fail over.
+      const canFailover = kind === "text" &&
+        (error?.code === "gemini_quota" || error?.code === "gemini_unavailable");
+      if (!canFailover) throw error;
+      const other = model === DEFAULT_TEXT_MODEL ? FAILOVER_TEXT_MODEL : DEFAULT_TEXT_MODEL;
+      result = await callGeminiGenerate({
+        apiKey, model: other, kind, prompt, fetcher,
+        timeoutMs: other === FAILOVER_TEXT_MODEL ? 15000 : 60000,
+      });
+      failoverFrom = model;
+      usedModel = other;
+    }
+    const quotaNote = kind === "tts"
+      ? "Optional Gemini voiceover on free-tier quota (preview model; shuts down Jan 30, 2027). Device narration and record/import always work."
+      : kind === "image"
       ? "Generated with your own Gemini API key (BYOK). Gemini image models are not free through the API; your Google billing/quota applies."
       : source === "member_key"
         ? "Generated with your own Gemini API key, using its free-tier quota."
         : "Generated with the shared IFund Gemini free-tier quota; limits may apply. Connect your own key for your own quota.";
     if (kind === "text")
-      return reply(200, { kind, model, source, text: result.text, quotaNote });
+      return reply(200, { kind, model: usedModel, ...(failoverFrom ? { failoverFrom } : {}), source, text: result.text, quotaNote });
+    if (kind === "tts")
+      return reply(200, {
+        kind, model: usedModel, source,
+        mime_type: result.mimeType,
+        audio_base64: result.audioBase64,
+        quotaNote,
+      });
     return reply(200, {
-      kind, model, source,
+      kind, model: usedModel, source,
       mime_type: result.mimeType,
       image_base64: result.imageBase64,
       quotaNote,
