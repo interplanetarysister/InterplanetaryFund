@@ -50,7 +50,7 @@ const NON_INTERACTIVE = new Set([
 // The 9 audited non-interactive handler sites, with the reason each
 // is keyboard-safe. Keyed file:line:tag like chunk 30's exceptions.
 const AUDITED = new Map([
-  ["components/Layout.jsx:303:div", "aria-hidden drawer backdrop; Close button + Escape"],
+  ["components/Layout.jsx:310:div", "aria-hidden drawer backdrop; Close button + Escape"],
   ["components/ScrollableNav.jsx:52:nav", "tabIndex=0 + Home/End/Page keys; pointer is drag-scroll"],
   ["components/atlas/CampaignGlobe.jsx:106:svg", "drag-rotate; Rotate west/east buttons"],
   ["components/atlas/CampaignGlobe.jsx:125:g", "role=button tabIndex=0 Enter/Space"],
@@ -124,12 +124,12 @@ test("scanner self-check: synthetic clickable div is a defect, audited pin is no
 
 test("every pointer handler is native-interactive or an audited exception (675 traced, 9 non-interactive)", () => {
   const { handlerSites } = scan();
-  assert.equal(handlerSites.length, 676); // +6 mail drift, +2 visual redesign, +1 drawer Account Link onClick repair2 (native-interactive)
+  assert.equal(handlerSites.length, 677); // +6 mail drift, +2 visual redesign, +1 drawer Account Link onClick repair2, +1 StepLinkCard hash-scroll onClick (native Link, drawer repair)
   const byTag = {};
   for (const site of handlerSites) byTag[site.tag] = (byTag[site.tag] || 0) + 1;
   assert.deepEqual(byTag, {
     // +1 NEXUS pill button Phase 1
-    button: 647, Link: 10, div: 3, NavLink: 1, nav: 1, a: 4,
+    button: 647, Link: 11, div: 3, NavLink: 1, nav: 1, a: 4, // Link +1 StepLinkCard hash-scroll
     ChatNewMessagePill: 4, svg: 1, g: 2, Button: 1, li: 1, section: 1,
   });
   const nonInteractive = handlerSites.filter((s) => NON_INTERACTIVE.has(s.tag));

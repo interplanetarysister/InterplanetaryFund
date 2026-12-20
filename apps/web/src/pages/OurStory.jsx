@@ -66,6 +66,19 @@ export default function OurStory() {
       {/* Signed-out, the story page carries its own CTAs; a floating
           quick-actions pill would only duplicate them. */}
       {isAuthenticated && <QuickActions user={user} />}
+      {/* Standalone page (outside Layout by design), but navigation
+          stays consistent and simple: one slim opaque top bar with
+          Home / Discover / Launch, plus the mobile bottom nav. */}
+      <header className="sticky top-0 z-40 border-b border-border bg-background/95 pt-safe">
+        <nav aria-label="IFund" className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 sm:px-8">
+          <Link to={isAuthenticated ? "/dashboard" : "/"} className="inline-flex min-h-11 items-center text-sm font-bold" aria-label={isAuthenticated ? "IFund — go to dashboard" : "IFund — go home"}>IFund</Link>
+          <span className="flex items-center gap-1">
+            <Link to="/discover" className="inline-flex min-h-11 items-center px-3 text-sm font-semibold">Discover</Link>
+            <Link to="/create" className="inline-flex min-h-11 items-center px-3 text-sm font-semibold">Launch</Link>
+            <Link to={isAuthenticated ? "/profile" : "/login"} className="inline-flex min-h-11 items-center px-3 text-sm font-semibold">{isAuthenticated ? "Account" : "Log in"}</Link>
+          </span>
+        </nav>
+      </header>
       <main>
       {platformOnlyMode && (
         <div className="max-w-5xl mx-auto px-4 sm:px-8 pt-4">
