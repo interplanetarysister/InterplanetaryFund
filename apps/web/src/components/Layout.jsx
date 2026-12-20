@@ -105,6 +105,11 @@ export default function Layout() {
       }
     };
     window.addEventListener("keydown", onKey);
+    // Resizing to desktop while open must not leave a scroll-locked
+    // page with focus on a hidden close button.
+    const desktopQuery = window.matchMedia("(min-width: 768px)");
+    const onDesktop = (e) => { if (e.matches) setOpen(false); };
+    desktopQuery.addEventListener?.("change", onDesktop);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   // Real Transmissions unread count + Your Orbit data. Failures stay
@@ -135,7 +140,7 @@ export default function Layout() {
     : orbit?.plan?.tier === "basic" ? "Premium · 3% withdrawal fee"
     : orbit?.ready ? "Free · 7% withdrawal fee" : null;
   const isRoot = ["/", "/dashboard", "/discover", "/social", "/inbox", "/mail", "/messaging",
-    "/profile", "/community", "/help", "/globe", "/campaigns"].includes(pathname);
+    "/profile", "/community", "/help", "/globe", "/campaigns", "/agents", "/social"].includes(pathname);
   const goBack = () => {
     if (canReturnWithinApp(window.history.state)) navigate(-1);
     else navigate(navigationBackFallback(pathname, !!user), { replace: true });
@@ -150,7 +155,8 @@ export default function Layout() {
       if (e.key === "Escape") { setOpen(false); return; }
       if (e.key !== "Tab") return;
       const drawer = document.getElementById("mobile-menu");
-      const items = Array.from(drawer?.querySelectorAll('a[href],button:not([disabled])') || []);
+      const items = Array.from(drawer?.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])') || [])
+        .filter((el) => el.offsetParent !== null || el === document.activeElement);
       if (!items.length) return;
       if (e.shiftKey && document.activeElement === items[0]) { e.preventDefault(); items.at(-1)?.focus(); }
       else if (!e.shiftKey && document.activeElement === items.at(-1)) { e.preventDefault(); items[0]?.focus(); }
@@ -162,8 +168,9 @@ export default function Layout() {
     return () => {
       window.cancelAnimationFrame(focusFrame);
       window.removeEventListener("keydown", onKey);
+      desktopQuery.removeEventListener?.("change", onDesktop);
       document.body.style.overflow = previousOverflow;
-      previouslyFocused?.focus?.();
+      if (previouslyFocused?.isConnected) previouslyFocused.focus?.();
     };
   }, [open]);
 

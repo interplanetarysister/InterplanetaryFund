@@ -104,3 +104,19 @@ test("no prompt suggestion chips, no user-facing deck labels, no Orbital Display
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /aria-current="page"/);
 });
+
+test("audit repairs: timeline date, crypto truth, chip contrast, theme pre-paint, drawer", () => {
+  assert.match(read("src/api/publicData.js"), /created_at: row\.created_at \|\| null/);
+  const dialog = read("src/components/payments/CampaignDonationDialog.jsx");
+  assert.doesNotMatch(dialog, /lower fee \(about 1%\)/);
+  assert.match(dialog, /Crypto donations are not accepted in this checkout yet/);
+  assert.match(dialog, /never hold your keys/);
+  assert.match(read("src/styles/visual-redesign.css"), /\.ifund-night-card \.ifund-sector-chip \{ color: var\(--sector-accent\)/);
+  const index = read("index.html");
+  assert.match(index, /Pre-paint theme/);
+  assert.match(index, /localStorage\.getItem\("ifund-theme"\)/);
+  const layout = read("src/components/Layout.jsx");
+  assert.match(layout, /min-width: 768px/);
+  assert.match(layout, /previouslyFocused\?\.isConnected/);
+  assert.match(read("src/pages/Donate.jsx"), /unchecked by default/);
+});
