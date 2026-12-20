@@ -128,11 +128,16 @@ test('QuickActions trigger is a labelled glass pill; Our Story mounts it signed-
     'Our Story does not mount QuickActions signed-out (its own CTAs stand)');
 });
 
-test('Back to top sits above the pill rail, not under Ask IFund', () => {
-  assert.match(backToTop, /bottom-\[calc\(9\.5rem\+env\(safe-area-inset-bottom\)\)\]/,
-    'mobile Back to top is above the 82-128px pill band');
-  assert.match(backToTop, /md:bottom-\[6\.25rem\]/, 'desktop Back to top clears the 26-74px pill band');
-  assert.doesNotMatch(backToTop, /bottom-\[calc\(5\.5rem/, 'old pill-band position is gone');
+test('Back to top is hidden below lg so it cannot obscure mobile content', () => {
+  // 2026-12-20 signed-in portrait recheck: the floating button overlaid
+  // left-edge text/controls (Planet leaderboard heading, dashboard/agents
+  // card icons, campaign Watch button). Bottom nav + native scroll
+  // suffice on mobile; desktop keeps the right-edge button.
+  assert.match(backToTop, /className="hidden lg:flex fixed right-4 bottom-\[6\.25rem\]/,
+    'Back to top renders only at lg+, anchored right clear of content');
+  assert.doesNotMatch(backToTop, /left-4/, 'no left-edge mobile position remains');
+  assert.doesNotMatch(backToTop, /bottom-\[calc\(9\.5rem/, 'old mobile pill-band position is gone');
+  assert.doesNotMatch(backToTop, /(?<!lg:)flex fixed/, 'button is not flex-visible below lg');
 });
 
 test('Campaign Donate button is inline and clears the floating launcher rail on mobile', () => {
