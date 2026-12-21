@@ -8,7 +8,6 @@ import { DONATE_TABS, donateModeFromParams } from "@/lib/donatePage.mjs";
 import { useEnumParam } from "@/hooks/useUrlState";
 import { handleTablistKeyDown } from "@/lib/tablistKeyboard.mjs";
 import { PlanetPurchase } from "@/components/planets/PlanetButton";
-import { NatureCredits } from "@/components/campaigns/SectorFilter";
 import { natureImageForCategory } from "@/lib/sectorThemes.mjs";
 import { useNatureImage } from "@/lib/useNatureImage";
 import { campaignCoverSource, isCampaignVideo } from "@/lib/campaignTheme.mjs";
@@ -172,7 +171,6 @@ export default function Donate() {
       <p className="text-sm text-muted-foreground">Planets are lifetime points and status only — never cash, nobody cashes out. Buying planets is a separate purchase from donating and helps fund IFund maintenance, with planets as a thank-you gift.</p>
       <PlanetPurchase />
     </section>
-    <NatureCredits />
   </main>;
 
   // The dialogs render below the page shell and own every payment call.

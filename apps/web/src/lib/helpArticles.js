@@ -242,7 +242,15 @@ export const helpArticles = Object.freeze([
     question: "Where are the legal and privacy documents?",
     description: "Public agreements, privacy and content permissions.",
     keywords: "legal terms privacy copyright policy rights documents",
-    answer: "Read the current Terms of Service at /terms and Privacy Policy at /privacy. Only the published, current legal documents control your rights; a help summary cannot replace their text. Contact the platform for questions about particular content licenses or permissions."
+    answer: "Read the current Terms of Service at /terms and Privacy Policy at /privacy. Only the published, current legal documents control your rights; a help summary cannot replace their text. Contact the platform for questions about particular content licenses or permissions.\n\nRelated: /help/image-credits and /help/legal-and-fees."
+  },
+  {
+    slug: "image-credits",
+    category: "Legal & Policies",
+    question: "Image credits: who made the artwork and photos on IFund?",
+    description: "Full linked credits for the ESA/Hubble space artwork and free-license nature backdrops.",
+    keywords: "image credits photo credits hubble esa nasa stsci cc by license nature backdrops attribution copyright artwork",
+    answer: "IFund uses credited artwork and free-license photography as scenery. The full, linked credits are listed below on this page.\n\nSpace artwork: the nebula scenes are ESA/Hubble images used under the Creative Commons Attribution 4.0 International license (CC BY 4.0), resized and cropped for IFund surfaces. Some wide banners are AI-recreated adaptations of the credited image and are labeled as such where they appear. Each artwork surface also shows its credit with the image. No endorsement by NASA, ESA, or STScI is implied.\n\nNature backdrops: the sector scenery photographs are free-license images, resized for IFund. They are scenery only and are never presented as a campaign's own photo. A campaign's uploaded cover always takes precedence. The lunar eclipse is original CSS artwork drawn for IFund, not a photograph.\n\nRelated: /help/copyright-and-intellectual-property and /help/legal-and-fees."
   }
 ]);
 export const helpArticleBySlug = (slug) => helpArticles.find((article) => article.slug === slug) || null;

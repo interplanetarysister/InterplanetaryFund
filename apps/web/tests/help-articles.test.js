@@ -29,7 +29,7 @@ test("sweep covers the audited feature areas", () => {
     "ai-team-and-allowances", "media-studio", "account-security-and-deletion",
     "profile-devices-and-onboarding", "social-feed", "community-groups", "orbit-shorts",
     "stories-news-and-blogs", "messaging-mail-and-notifications", "safety-and-reporting",
-    "planets", "subscriptions", "generate-a-donation-page", "self-hosted-video",
+    "planets", "subscriptions", "generate-a-donation-page", "self-hosted-video", "image-credits",
   ]) bySlug(slug);
 });
 
