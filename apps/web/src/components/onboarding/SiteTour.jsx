@@ -7,7 +7,7 @@ const HELP = Object.freeze({
   "/onboarding": ["Welcome to your workspace", "Your AI team helps with writing, budgets, outreach and strategy. Use the floating account button to sign in or open your profile. The nearby Ask IFund button opens your agent team on every page except Home."],
   "/dashboard": ["Your dashboard", "See your campaigns, followed updates and shortcuts. Ask IFund can stay open as you move around the site."],
   "/create": ["Build your campaign", "Start with a short idea. Add optional details if helpful, then use the icon steps to write, review and choose when to publish."],
-  "/agents": ["Meet your AI team", "ZENITH coordinates specialists; STORY writes, ORBIT explains finances, POLARIS plans, PULSE finds appropriate opportunities, and the other agents help with growth, messages and connections. Recommendations never automatically spend or publish."],
+  "/agents": ["Meet your AI team", "ZENITH coordinates specialists; SAGA writes, PERIGEE explains finances, MERIDIAN plans, AURORA finds appropriate opportunities, and the other agents help with growth, messages and connections. Recommendations never automatically spend or publish."],
   "/connections": ["Connect when you choose", "Review available services and authorize a connection only when you decide to connect it. You can disconnect later."],
   "/finances": ["Your financial center", "See verified receipts separately from pending amounts. Withdrawals and payments require their own security checks."],
   "/discover": ["Discover campaigns", "Browse published campaigns. See what each organizer is asking for."],

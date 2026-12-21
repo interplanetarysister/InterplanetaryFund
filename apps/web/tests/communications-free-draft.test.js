@@ -7,7 +7,7 @@ const ui=read("../src/pages/CommunicationsWorkspace.jsx");
 const app=read("../src/App.jsx");
 const identity=AGENT_WORKSPACES.find(x=>x.service==="communications_agent");
 
-test("ECHO is a free owner-scoped drafting tool, not an unapproved broadcast mechanism",()=>{
+test("RESONANCE is a free owner-scoped drafting tool, not an unapproved broadcast mechanism",()=>{
   assert.match(ui,/\.eq\("owner_id",user\.id\)/);
   assert.match(ui,/const client=authClient\(\)/);
   assert.match(ui,/client\.auth\.getUser\(\)/);
@@ -28,7 +28,7 @@ test("communications replace the placeholder route without lifting account contr
   assert.equal(identity?.path,"/communications");
 });
 
-test("ECHO clears unsent private content when member identity changes",()=>{
+test("RESONANCE clears unsent private content when member identity changes",()=>{
   assert.match(ui,/onAuthStateChange/);
   assert.match(ui,/setCampaignId\(""\)/);
   assert.match(ui,/setMessage\(""\)/);

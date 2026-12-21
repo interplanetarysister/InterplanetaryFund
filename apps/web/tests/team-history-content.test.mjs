@@ -7,7 +7,7 @@ import {
 } from "../src/lib/teamHistoryContent.mjs";
 import { groupMemberAgentHistory } from "../src/lib/memberAgentHistory.mjs";
 
-// Pre-existing STORY rows were recorded as raw JSON payloads and rendered
+// Pre-existing SAGA rows were recorded as raw JSON payloads and rendered
 // verbatim in Shared team history (live defect 2026-12-13). The story field
 // can also still carry the hosted model's artifact tail.
 const rawStoryRow = JSON.stringify({
@@ -18,7 +18,7 @@ const rawStoryRow = JSON.stringify({
   image_prompt: "A warm shelter pantry at golden hour",
 });
 
-test("raw JSON STORY history entry renders as clean prose, not JSON", () => {
+test("raw JSON SAGA history entry renders as clean prose, not JSON", () => {
   const shown = displayTeamHistoryContent(rawStoryRow);
   assert.ok(!shown.includes('{"'), "no raw JSON object");
   assert.ok(!shown.includes('"image_prompt"'), "no JSON field syntax");
@@ -123,7 +123,7 @@ test("chief-of-staff dispatch history entry renders as readable prose", () => {
   const shown = displayTeamHistoryContent(row);
   assert.ok(!shown.includes('{"'), "no raw JSON object");
   assert.ok(!shown.includes("chief_of_staff_dispatch"), "no JSON field syntax");
-  assert.match(shown, /^Prepared for STORY — Private AI campaign writing/);
+  assert.match(shown, /^Prepared for SAGA — Private AI campaign writing/);
   assert.match(shown, /Brief: Draft a story for the shelter pantry campaign/);
   assert.match(shown, /nothing has been sent or published/);
   assert.match(shown, /Workspace: \/agents\?agent=story$/);

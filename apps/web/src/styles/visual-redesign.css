@@ -159,7 +159,7 @@ html { scroll-padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
 /* Social/hub tab rows wrap instead of cutting the last tab. */
 .ifund-tabbar { flex-wrap: wrap; overflow-x: visible; scroll-snap-type: none; }
 
-/* Zenith panel scrolls as a whole; compose (voice controls) sticks
+/* ZENITH panel scrolls as a whole; compose (voice controls) sticks
    to the panel bottom so Speak/Voice/Hands-free stay reachable. */
 .ifund-agent-side-panel { overflow-y: auto; overscroll-behavior: contain; }
 .ifund-agent-panel-compose {

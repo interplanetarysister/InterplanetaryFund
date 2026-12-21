@@ -1,6 +1,6 @@
-> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, ZENITH single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, ZENITH (formerly NEXUS) single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
 
-# ZENITH week-46 specialist coordination exercise — 2026-11-15
+# NEXUS week-46 specialist coordination exercise — 2026-11-15
 
 **Status:** isolated real-source evaluation only; **not** an accepted specialist upgrade, live multi-agent routing, or model retraining.
 
@@ -13,13 +13,13 @@ Source read on `feature/route-completion-20261113`:
 
 The coordinator fetched the exact versioned directory source and evaluated its pure `recommendAgent` and `proposedSpecialistHandoff` exports in an isolated JavaScript function context, checking these assertions:
 
-1. Fictional request for a budget, story, outreach, and donation attribution is assigned to **ZENITH**.
+1. Fictional request for a budget, story, outreach, and donation attribution is assigned to **NEXUS**.
 2. Multi-topic workflow identifies **ORBIT**, **STORY**, **PULSE**, and **FORGE**.
 3. Returned handoff is `state:proposed`, `transmitted:false`, and `verifiedExecution:false`—no false successful handoff.
 4. Scope is `authenticated_owner_team`; cross-owner access remains denied.
 5. A budget-only referral from STORY identifies ORBIT.
-6. A mixed LINK/DISCOVER peer referral from PULSE is coordinated by ZENITH, not limited to STORY/ORBIT.
-7. ZENITH has all eight other roles in its reviewable consultation directory.
+6. A mixed LINK/DISCOVER peer referral from PULSE is coordinated by NEXUS, not limited to STORY/ORBIT.
+7. NEXUS has all eight other roles in its reviewable consultation directory.
 8. External sharing requires a separate authorization, and shared team context is explicitly marked unavailable at runtime.
 
 Observed result: **8 passed, 0 failed** on the exact source blob. These tests assert routing proposals and declared policy. They do **not** authenticate two users, read/write the live shared context, verify providers, complete an external action, or exercise actual specialist services.

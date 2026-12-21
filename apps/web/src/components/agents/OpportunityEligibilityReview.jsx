@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-/** PULSE's free manual evidence checklist. No eligibility decisions or external submissions. */
+/** AURORA's free manual evidence checklist. No eligibility decisions or external submissions. */
 export default function OpportunityEligibilityReview({opportunity}) {
   const [checked,setChecked]=useState({rules:false,region:false,deadline:false});
   const options=[
@@ -10,7 +10,7 @@ export default function OpportunityEligibilityReview({opportunity}) {
   ];
   const complete=Object.values(checked).every(Boolean);
   return <details className="mt-3 rounded-xl border border-border p-3 text-sm">
-    <summary className="cursor-pointer font-semibold">PULSE · Eligibility preparation checklist</summary>
+    <summary className="cursor-pointer font-semibold">AURORA · Eligibility preparation checklist</summary>
     <p className="mt-2 text-muted-foreground">Read the current program requirements on the provider's official website. This preparation guide does not decide eligibility, submit an application, or disclose private campaign text.</p>
     <fieldset className="mt-3 space-y-2"><legend className="font-medium">Owner verification steps</legend>
       {options.map(([key,label])=><label key={key} className="flex items-start gap-2">

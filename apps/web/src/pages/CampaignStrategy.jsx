@@ -111,7 +111,7 @@ export default function CampaignStrategy() {
           <AgentDocumentReferences campaignId={item.campaign_id}/>
           <GoalSuccessAnalysis campaign={item.campaign||item.ownerCampaign} />
           {item.editorial && [...item.editorial.findings, ...item.campaignWide.filter(f=>!item.editorial.findings.some(g=>g.id===f.id))].length>0 && <section className="space-y-3 rounded-xl border border-border p-3" aria-label="Contextual campaign writing guidance">
-            <h4 className="font-semibold">POLARIS · Writing improvements</h4>
+            <h4 className="font-semibold">MERIDIAN · Writing improvements</h4>
             <p className="text-xs text-muted-foreground">These recommendations come from this campaign's saved text. They never fabricate supporting facts or rewrite your story without approval.</p>
             <ul className="space-y-3">{[...item.editorial.findings, ...item.campaignWide.filter(f=>!item.editorial.findings.some(g=>g.id===f.id))].slice(0,6).map(finding=><li key={finding.id} className="rounded-lg bg-muted/40 p-3 text-sm">
               <p className="font-semibold">{finding.title}</p>
@@ -120,7 +120,7 @@ export default function CampaignStrategy() {
                 Open the relevant campaign field
               </Link>
               {fieldId(finding) === "campaign-story" && <Link className="ml-4 mt-2 inline-flex min-h-11 items-center underline" to={agentWorkspaceHref("story", item.campaign_id)}>
-                Edit this story with the Story Agent
+                Edit this story with SAGA
               </Link>}
             </li>)}</ul>
           </section>}
@@ -132,7 +132,7 @@ export default function CampaignStrategy() {
             </Link>
             <Link to={agentWorkspaceHref("story", item.campaign_id)}
               className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 font-semibold">
-              Edit story with the Story Agent
+              Edit story with SAGA
             </Link>
           </div>
         </article>}

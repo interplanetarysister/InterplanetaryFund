@@ -1,4 +1,4 @@
-> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, ZENITH single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, ZENITH (formerly NEXUS) single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
 
 # iFund cumulative release staging manifest
 
@@ -52,9 +52,9 @@ This manual Pages release does not automatically deploy the PayPal payment Worke
 - Production release may use a single controlled Git-triggered build because the source project has no manual workflow-dispatch API exposed to the current integration; restore production and preview auto-deploy settings to disabled immediately once build is accepted. Preserve preceding production deployment `f866dc50-8283-4da5-a05b-f588820450da` for rollback.
 
 ## Consolidated agent-audit follow-up release (2026-11-12 Pacific)
-- Eight original agent/prepublication migrations applied in canonical Supabase and their owner-specific grants verified. ZENITH cron created and active with zero preexisting opted-in subscriptions.
+- Eight original agent/prepublication migrations applied in canonical Supabase and their owner-specific grants verified. NEXUS cron created and active with zero preexisting opted-in subscriptions.
 - PULSE notifications fixed to use per-recipient operation keys, FORGE experiment quota serializes concurrent requests.
-- Prepublication owner edit screens include field-level navigation; ZENITH trends use only verified 7/30-day capture counts.
+- Prepublication owner edit screens include field-level navigation; NEXUS trends use only verified 7/30-day capture counts.
 - Root PGlite release suite now covers both Social Feed and new-publication grandfathering. Production build must pass both and the `apps/web` regression suite before publication.
 - Keep existing production deployment `58527559-a278-4cc7-ae48-9b2d88c9ede7` for rollback; restore Git-based automatic builds to disabled after this single release trigger.
 
@@ -63,6 +63,6 @@ This manual Pages release does not automatically deploy the PayPal payment Worke
 - The existing database 3,500-character new-publication trigger is verified. New stricter whitespace handling is staged in `20261113_ifund_prepublication_whitespace_alignment.sql`; not applied in this batch.
 - Campaign-wide punctuation and redundancy review now covers title, summary and full story with reversible proposals, and can queue ALL finding IDs in bounded batches after verifying the draft is saved.
 - New private editorial categories and owner feedback thread are staged in `20261113_ifund_editorial_campaignwide_discussions.sql`; independently verified AI peer discussion is **not** operational.
-- ZENITH prioritizes unresolved editorial work; POLARIS adds field-linked guidance; ECHO source stages recorded/read receipt statistics. Do not treat read counts as proof of a message reply.
+- NEXUS prioritizes unresolved editorial work; POLARIS adds field-linked guidance; ECHO source stages recorded/read receipt statistics. Do not treat read counts as proof of a message reply.
 - LINK's single-provider selection was changed on main; **reconcile** the independently prepared larger `feature/connections-icon-hub-20261112` reference branch before any promotion, including its 46-provider coverage and OAuth safety checks.
 - Test sources added; they have **not** been executed in this no-build turn. Use the cumulative release workflow only when owner authorizes one build.

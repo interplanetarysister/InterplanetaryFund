@@ -7,7 +7,7 @@ import { SHOWCASE_CAMPAIGNS } from "@/lib/unifiedDemoJourney.mjs";
 // Real AI creation happens in the linked signed-in Cloudflare Workers AI Studio.
 const AGENTS = [
   { id:"coach",name:"Campaign Coach",role:"Review needs, budget, and success measures" },
-  { id:"story",name:"Story Agent",role:"Strengthen the campaign story and calls to action" },
+  { id:"story",name:"SAGA",role:"Strengthen the campaign story and calls to action" },
   { id:"outreach",name:"Outreach Agent",role:"Plan consent-aware supporter communications" },
 ];
 

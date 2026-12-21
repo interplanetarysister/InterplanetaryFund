@@ -99,8 +99,8 @@ export default function MemberOnboarding({ embedded = false }) {
       <p className="mt-2 text-sm text-muted-foreground">Ten agent helpers are available for writing, campaign plans, finances, opportunities, growth, connections and communications. ZENITH helps you choose the right one. Advice is yours to review, and no message, post, payment or connection is authorized just by opening a chat.</p>
       <div className="ifund-card-grid mt-4 grid gap-2 sm:grid-cols-3">
         <div className="rounded-xl border border-border bg-card p-3"><strong className="text-sm">ZENITH</strong><p className="text-xs text-muted-foreground">Where do I begin?</p></div>
-        <div className="rounded-xl border border-border bg-card p-3"><strong className="text-sm">STORY</strong><p className="text-xs text-muted-foreground">Help me tell my story.</p></div>
-        <div className="rounded-xl border border-border bg-card p-3"><strong className="text-sm">ORBIT</strong><p className="text-xs text-muted-foreground">Help me understand my funds.</p></div>
+        <div className="rounded-xl border border-border bg-card p-3"><strong className="text-sm">SAGA</strong><p className="text-xs text-muted-foreground">Help me tell my story.</p></div>
+        <div className="rounded-xl border border-border bg-card p-3"><strong className="text-sm">PERIGEE</strong><p className="text-xs text-muted-foreground">Help me understand my funds.</p></div>
       </div>
       <p className="mt-3 text-sm">Look for <strong>Log in / Account</strong> and <strong>Ask IFund</strong> floating side by side at the bottom right. Log in / Account is on the homepage too; agent chat appears on other pages. The <strong>+</strong> button at bottom left opens quick actions.</p>
       <p className="mt-2 text-sm text-muted-foreground">A short guide pops up the first time you visit each main page after onboarding. Select Got it to dismiss that page's tip permanently in this browser.</p>

@@ -86,7 +86,7 @@ export const PUBLIC_MORE_NAV = Object.freeze([
 ]);
 
 // Bottom bar (2026-12-19 assignment): dashboard, campaigns, social,
-// Zenith — with Launch preserved in the center. Sectors/Discover and
+// ZENITH — with Launch preserved in the center. Sectors/Discover and
 // Control/Profile remain one tap away in the sidebar/drawer; no
 // destination or admin gate is removed.
 export const BOTTOM_TABS = Object.freeze([

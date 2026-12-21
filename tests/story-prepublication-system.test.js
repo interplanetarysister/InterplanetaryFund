@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { storyMessages } from "../worker/agents/story.js";
 
 const context={research:{available:false},campaign:null,preferences:[]};
-test("generated complete STORY targets 1,000–2,500 chars with no publication minimum",()=>{
+test("generated complete SAGA targets 1,000–2,500 chars with no publication minimum",()=>{
  const messages=storyMessages({details:"A verified community needs help with documented school supplies.",section:null},context);
  assert.match(messages[0].content,/between 1000 and 2500 characters/);
  assert.match(messages[0].content,/Avoid padding, redundant paragraphs/);

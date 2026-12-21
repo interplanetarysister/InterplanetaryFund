@@ -163,7 +163,7 @@ test("repair round: no stray brace, floating controls yield to drawer", () => {
   assert.match(read("src/components/Layout.jsx"), /md:pb-28/);
 });
 
-test("repair round: tab rows wrap, Zenith voice controls reachable", () => {
+test("repair round: tab rows wrap, ZENITH voice controls reachable", () => {
   const css = read("src/styles/visual-redesign.css");
   assert.match(css, /\.ifund-tabbar \{ flex-wrap: wrap; overflow-x: visible/);
   assert.match(css, /\.ifund-agent-side-panel \{ overflow-y: auto/);

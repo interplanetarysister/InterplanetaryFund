@@ -2,6 +2,8 @@
 
 Snapshot verified against `main` at `7fed589` (PR #545) on Dec 17, 2026. Dated handoffs are snapshots; reconcile with newer evidence before acting.
 
+> **Agent rename (Dec 20, 2026, after this snapshot):** display names are now ZENITH (nexus), BEACON (reach), SAGA (story), MERIDIAN (polaris), PERIGEE (orbit), RESONANCE (echo), AURORA (pulse), CRUCIBLE (forge), TETHER (link), ASTROLABE (discover). Internal ids/routes/keys unchanged; names below are as written on Dec 17. See AGENTS.md.
+
 ## Entity
 
 - Woman-owned, woman-developed AI-powered fundraising platform; founder/super_admin Michelle Rogers (Mikki), Everett, Washington.

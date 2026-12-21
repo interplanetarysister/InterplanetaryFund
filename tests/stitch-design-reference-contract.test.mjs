@@ -268,7 +268,7 @@ test("design references describe the current merged UI contracts", () => {
     "utf8",
   );
   assert.match(workspaces, /Your fundraising finances and verified donations/);
-  assert.match(workspaces, /ORBIT cannot move money or initiate withdrawals/);
+  assert.match(workspaces, /PERIGEE cannot move money or initiate withdrawals/);
 
   const goalAnalysis = readFileSync(
     path.join(repoDir, "apps/web/src/components/agents/GoalSuccessAnalysis.jsx"),

@@ -90,8 +90,8 @@ export default function CommunicationsWorkspace() {
   return <section className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-8">
     <PublishingWorkflowNav current="draft" campaignId={campaignId}/>
     <header>
-      <h2 className="text-3xl font-bold">ECHO · Communications workspace</h2>
-      <p className="mt-2 text-sm text-muted-foreground">Prepare a free, editable campaign message using your own campaign. This local template does not call an AI model or send email, direct messages, or social posts. The ECHO service below separately supports saved drafts, AI-assisted writing where authorized, and reviewed in-app updates.</p>
+      <h2 className="text-3xl font-bold">RESONANCE · Communications workspace</h2>
+      <p className="mt-2 text-sm text-muted-foreground">Prepare a free, editable campaign message using your own campaign. This local template does not call an AI model or send email, direct messages, or social posts. The RESONANCE service below separately supports saved drafts, AI-assisted writing where authorized, and reviewed in-app updates.</p>
     </header>
     {state.phase==="loading"&&<p role="status" className="ifund-feedback-loading">Loading your campaigns…</p>}
     {state.phase==="error"&&<p role="alert" className="ifund-feedback-error">{state.error}</p>}
@@ -136,7 +136,7 @@ export default function CommunicationsWorkspace() {
     </section>}
     {state.phase==="ready" && <section aria-label="Connected saved-message service" className="space-y-3">
       <h3 className="text-xl font-semibold">Saved messages and in-app delivery</h3>
-      <p className="text-sm text-muted-foreground">ECHO uses your verified account and campaign permissions. Drafts remain private until you review the exact text and eligible in-app recipients. If delivery is unavailable, drafts remain editable.</p>
+      <p className="text-sm text-muted-foreground">RESONANCE uses your verified account and campaign permissions. Drafts remain private until you review the exact text and eligible in-app recipients. If delivery is unavailable, drafts remain editable.</p>
       <SpecialistServiceWorkspace identity="echo" initialCampaignId={campaignId||requestedCampaign||null}/>
     </section>}
   </section>;

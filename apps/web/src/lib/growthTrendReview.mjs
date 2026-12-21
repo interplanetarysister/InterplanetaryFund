@@ -1,4 +1,4 @@
-/** Free, deterministic FORGE trend comparison. No automated posting/alerts. */
+/** Free, deterministic CRUCIBLE trend comparison. No automated posting/alerts. */
 const count=value=>{
   if(value===null||value===undefined||value===""||typeof value==="boolean")return null;
   if(typeof value==="string"&&!/^(0|[1-9]\d*)$/.test(value))return null;

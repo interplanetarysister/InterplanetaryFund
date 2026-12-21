@@ -31,7 +31,7 @@ function harness({failure=false,longFirst=false}={}){
      if(failure&&inferences.length===2)throw Error("Simulated specialist failure");
      if(longFirst&&inferences.length===1)
        return {response:"Verified evidence should be checked carefully before any claim is made. ".repeat(60)};
-     if(params.messages[0].content.includes("Story Agent"))
+     if(params.messages[0].content.includes("You are SAGA"))
        return {response:("Verified costs and beneficiary story should be clearly separated from assumptions. ".repeat(7).trim()+"\n\n"+"Supporters can follow updates here as the campaign grows and see how each contribution helps. ".repeat(7).trim())};
      return {response:"Verified costs and beneficiary story should be clearly separated from assumptions."};
    }}};
@@ -145,7 +145,7 @@ test("agent interfaces render genuine service receipts with their governed icons
  assert.match(page,/Specialists ZENITH will consult:/);
 });
 
-test("REACH front desk consults only its own backend specialists", async () => {
+test("BEACON front desk consults only its own backend specialists", async () => {
   const { planAgentConsultations, frontDeskSynthesisMessages } = await import("../worker/agents/teamOrchestration.js");
   const { recommendAgent, frontAgentForSpecialist, isFrontDeskAgent } = await import("../apps/web/src/lib/agentTrainingDirectory.mjs");
   assert.equal(isFrontDeskAgent("reach"), true);
@@ -154,17 +154,17 @@ test("REACH front desk consults only its own backend specialists", async () => {
   assert.equal(frontAgentForSpecialist("link"), "reach");
   assert.equal(frontAgentForSpecialist("forge"), "reach");
   assert.equal(frontAgentForSpecialist("story"), "story");
-  // A connections question routed to LINK is planned for REACH as a LINK consult.
+  // A connections question routed to TETHER is planned for BEACON as a TETHER consult.
   const rec = recommendAgent("my oauth connection repair for a linked account");
   const planned = planAgentConsultations({ question: "q", selected: "reach", recommendation: rec });
   assert.deepEqual(planned, ["link"]);
-  // Topics outside REACH's scope are never planned for it.
+  // Topics outside BEACON's scope are never planned for it.
   const storyRec = recommendAgent("help rewrite my campaign story headline");
   assert.deepEqual(planAgentConsultations({ question: "q", selected: "reach", recommendation: storyRec }), []);
-  // Synthesis presents one REACH voice and rejects non-backend consultations.
+  // Synthesis presents one BEACON voice and rejects non-backend consultations.
   const messages = frontDeskSynthesisMessages({ front: "reach", question: "How do I fix my connection?",
     consultations: [{ agent: "link", status: "completed", summary: "The OAuth grant expired." }] });
-  assert.match(messages[0].content, /You are REACH/);
+  assert.match(messages[0].content, /You are BEACON/);
   assert.match(messages[1].content, /connections/);
   assert.throws(() => frontDeskSynthesisMessages({ front: "reach", question: "q",
     consultations: [{ agent: "story", status: "completed", summary: "x" }] }), /front-desk/i);
@@ -338,7 +338,7 @@ function contextHarness(){
   return {fetcher,env,recorded,quotaAgents,rpc:base.rpc,inferences:base.inferences};
 }
 
-test("REACH question with team context enabled records under a backend identity", async () => {
+test("BEACON question with team context enabled records under a backend identity", async () => {
   const { TEAM_CONTEXT_AGENTS } = await import("../worker/agents/teamContext.js");
   const h=contextHarness();
   const response=await routeTeamQuestion(request("How do I fix my oauth connection?","reach"),h.env,h.fetcher);

@@ -29,8 +29,8 @@ export default function StoryVoicePreferences({onApply,disabled=false}) {
   }catch(e){setNotice(e.message||"Unable to save voice preference.");}
   finally{setBusy(false)}
  }
- return <section aria-label="STORY voice preferences" className="space-y-2 rounded-xl border border-border p-4">
-  <h3 className="font-semibold">STORY · Saved campaign voice</h3>
+ return <section aria-label="SAGA voice preferences" className="space-y-2 rounded-xl border border-border p-4">
+  <h3 className="font-semibold">SAGA · Saved campaign voice</h3>
   <p className="text-xs text-muted-foreground">Describe tone and style only. Never include passwords, donor identities or unverified facts. Applying adds your instructions to the editable brief; no AI request is sent automatically.</p>
   {state.phase==="loading"&&<p role="status">Loading your private voice profile…</p>}
   {state.phase==="error"&&<p role="alert">{state.error} <button type="button" className="underline" onClick={()=>setRetry(n=>n+1)}>Retry</button></p>}

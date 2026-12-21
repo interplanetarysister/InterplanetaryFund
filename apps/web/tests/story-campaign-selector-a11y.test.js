@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 const story = readFileSync(new URL("../src/pages/StoryAgent.jsx", import.meta.url), "utf8");
 
 // Regression for the 2026-12-02 live check (deployment 1190f8f8, signed in,
-// Agents page, Strategy workspace, STORY selected): every option of the
+// Agents page, Strategy workspace, SAGA selected): every option of the
 // UPPER "Campaign (optional)" selector was reported DISABLED in the page's
 // accessibility tree, even though the displayed value was correct and the
 // selector visibly worked once loading finished.

@@ -227,7 +227,7 @@ export default function AgentsTeam() {
         <span className="ifund-agents-chip">You approve actions</span>
       </div>
     </header>
-    <section className="ifund-art-banner ifund-art-integrated" aria-label="Zenith cosmic geometry">
+    <section className="ifund-art-banner ifund-art-integrated" aria-label="ZENITH cosmic geometry">
       <HubbleArt surface="nexusPanel" decorative>
       <div className="ifund-art-overlay">
         <p className="text-sm font-semibold">ZENITH — one conversation, the whole team as tools</p>
@@ -359,7 +359,7 @@ export default function AgentsTeam() {
     </section>}
     {user && <details id="saved-work" open={Boolean(savedWorkId)} className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="font-semibold">4. Shared team history</summary><div className="mt-3"><TeamConversationHistory highlightId={savedWorkId} /></div></details>}
     <CollapsibleSection title="5. Campaign writing studio" accent="fuchsia" ariaLabel="Campaign writing studio" defaultOpen={false}>
-      <p className="mt-2 text-sm text-muted-foreground">The Story Agent can prepare private campaign writing suggestions. ZENITH and STORY require sign-in and the one team AI permission; a paid plan is not required — AI writing comes with the free AI allowance, a trial, or an eligible plan.</p>
+      <p className="mt-2 text-sm text-muted-foreground">SAGA can prepare private campaign writing suggestions. ZENITH and SAGA require sign-in and the one team AI permission; a paid plan is not required — AI writing comes with the free AI allowance, a trial, or an eligible plan.</p>
       <button type="button" disabled={!user} className="mt-3 min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50" aria-expanded={showWriting} aria-controls="agents-writing-workspace" onClick={() => setShowWriting(v => !v)}>{showWriting ? "Close writing workspace" : "Open writing workspace"}</button>
       {!user && <p className="mt-2 text-sm"><Link className="inline-flex min-h-11 items-center text-primary underline" to="/login?returnTo=%2Fagents">Sign in</Link> to use private writing tools.</p>}
       {user && showWriting && <div id="agents-writing-workspace" className="mt-4"><StoryAgent key={selection.campaignId||"account"} initialCampaignId={selection.campaignId}/></div>}

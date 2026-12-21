@@ -14,7 +14,7 @@ export const WALKTHROUGH_STEPS = Object.freeze([
   { n: 2, name: "Tell us your idea", hint: "A sentence is enough.", to: "/create?manual=1", cta: "Start a campaign",
     detail: "Write what you want to make possible. It stays a private draft until you choose to publish. Add a goal, photo and details only when ready." },
   { n: 3, name: "Meet your AI team", hint: "ZENITH leads. Specialists help.", to: "/agents", cta: "Meet the agents",
-    detail: "Chat with ZENITH; STORY writes, ORBIT explains money, POLARIS plans, PULSE finds opportunities. Agents draft and prepare — publishing, posting and payments always need your go-ahead." },
+    detail: "Chat with ZENITH; SAGA writes, PERIGEE explains money, MERIDIAN plans, AURORA finds opportunities. Agents draft and prepare — publishing, posting and payments always need your go-ahead." },
   { n: 4, name: "Connect your accounts", hint: "Optional. Only what you choose.", to: "/connections", cta: "See connections",
     detail: "Link social or crowdfunding accounts so sharing is one tap. Nothing connects automatically, and you can disconnect anytime." },
   { n: 5, name: "Publish and share", hint: "You press publish. Then share.", to: "/discover", cta: "See live campaigns",

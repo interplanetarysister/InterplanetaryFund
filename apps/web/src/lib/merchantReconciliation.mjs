@@ -1,4 +1,4 @@
-// ORBIT: advisory-only integrity checks for already authorized merchant receipts.
+// PERIGEE: advisory-only integrity checks for already authorized merchant receipts.
 // Never allocates, refunds, captures, or settles payments.
 function cents(value) {
   if(value===null||value===undefined||value===""||typeof value==="boolean")return null;

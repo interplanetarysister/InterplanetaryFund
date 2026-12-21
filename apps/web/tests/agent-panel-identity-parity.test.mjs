@@ -9,5 +9,5 @@ test("persistent panel is the single ZENITH chat with the full team roster", () 
   assert.match(panel, /const identity = "nexus"/);
   assert.match(panel, /AgentTeamRoster/);
   assert.doesNotMatch(panel, /Switch agent/);
-  assert.match(identities, /discover:\s*\{\s*name: "DISCOVER"/);
+  assert.match(identities, /discover:\s*\{\s*name: "ASTROLABE"/);
 });

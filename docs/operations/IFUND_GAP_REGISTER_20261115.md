@@ -1,4 +1,4 @@
-> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, ZENITH single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, ZENITH (formerly NEXUS) single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
 
 # iFund coordination: unowned or under-executed work register (2026-11-15 02:50 PT)
 
@@ -35,6 +35,6 @@
 
 A1/A2 admin and public/member routes + A4 authenticated/negative acceptance; in parallel A2 atomic SQL -> A4 disposable PG -> A3 exact signed provider Edge caller -> A4 provider negatives. Reconcile evidence-backed source to main -> one immutable preview artifact -> full preview/browser/role/financial acceptance -> **separately owner-authorized** production promotion. No autonomous deployment for these tasks.
 
-## ZENITH coordination proof
+## NEXUS coordination proof
 
 `docs/agents/NEXUS_WEEK46_COORDINATOR_EVIDENCE_20261115.md` at commit `ae1d3d517dc39ad3996c2fcad1e28a217fc0ba21`: 8/8 isolated tests of actual versioned routing module passed, including mixed ORBIT/STORY/FORGE/PULSE and LINK/DISCOVER referrals. This is an unreviewed **synthetic proposal** only; no real specialist run or cross-user communication. Weekly lesson acceptance remains pending independent review.

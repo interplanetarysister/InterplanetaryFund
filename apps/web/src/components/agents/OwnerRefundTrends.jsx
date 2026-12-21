@@ -16,8 +16,8 @@ export default function OwnerRefundTrends(){
   }).catch(error=>{if(active)setState({phase:"error",rows:[],error:error.message||"Unavailable"});});
   return ()=>{active=false};
  },[retry]);
- return <section className="space-y-3 rounded-xl border border-border bg-card p-5" aria-label="ORBIT monthly refunds and captures">
-  <h2 className="text-lg font-semibold">ORBIT · Refund-aware monthly activity</h2>
+ return <section className="space-y-3 rounded-xl border border-border bg-card p-5" aria-label="PERIGEE monthly refunds and captures">
+  <h2 className="text-lg font-semibold">PERIGEE · Refund-aware monthly activity</h2>
   <p className="text-xs text-muted-foreground">Read-only grouped campaign events for your owned campaigns. Captures require recorded provider verification. Refund figures show recorded campaign-principal refunds with provider identifiers; pending or unmatched refunds are counted separately. These are not available withdrawal balances.</p>
   {state.phase==="loading"&&<p role="status">Loading owner-scoped financial activity…</p>}
   {state.phase==="error"&&<div role="alert" className="space-y-2">

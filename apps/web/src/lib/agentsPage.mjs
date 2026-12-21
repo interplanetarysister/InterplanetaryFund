@@ -53,7 +53,7 @@ export function agentsRedirectSearch(tab, search = "") {
 }
 
 // Every registered chat identity is a valid conversation identity in
-// Messaging, including the REACH front desk and the backend specialists
+// Messaging, including the BEACON front desk and the backend specialists
 // behind it (owner directive 2026-12-12). Keep in sync with
 // CHAT_AGENT_IDS in agentRoster.mjs.
 export const AGENT_MESSAGING_IDS = Object.freeze([

@@ -70,7 +70,7 @@ export async function createCampaignCover({api,env,campaignId,category,brief,fet
     detail:result.detail+" [stage:"+stage+" route:"+route+" upload:"+uploadRoute+"]"});
   try {
     const auth={authorization:"Bearer "+api.jwt, "content-type":"application/json"};
-    // Round 4 root cause (HTTP 522 persisted after round 3): Zenith runs
+    // Round 4 root cause (HTTP 522 persisted after round 3): ZENITH runs
     // in the ifund-agent-question Worker, NOT Pages. Verified live
     // 2026-12-18 via Cloudflare API: that Worker carries the AI binding
     // and IFUND_AGENT_CAMPAIGN_COVER_ENABLED=enabled, but no
