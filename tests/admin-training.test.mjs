@@ -37,7 +37,7 @@ function makeFetcher({ superAdmin = true, trainingOk = true, calls = [] } = {}) 
       });
     }
     if (u.includes('/rest/v1/ifund_platform_event'))
-      return Response.json([{ id: 'audit-1' }]);
+      return Response.json([{ id: JSON.parse(opts.body).id }]);
     return Response.json({}, { status: 404 });
   };
 }
@@ -74,7 +74,7 @@ test('super-admin run reuses training /run, forwards JWT, audit-logs', async () 
   const body = await response.json();
   assert.equal(body.ok, true);
   assert.equal(body.attempted, 3);
-  assert.equal(body.audit_id, 'audit-1');
+
   const run = calls.find((c) => c.url === TRAINING_RESEARCH_ORIGIN + '/run');
   assert.ok(run, 'existing training route called');
   assert.equal(run.opts.headers.Authorization, 'Bearer super-token');
@@ -82,7 +82,9 @@ test('super-admin run reuses training /run, forwards JWT, audit-logs', async () 
   const audit = calls.find((c) => c.url.includes('ifund_platform_event'));
   const auditBody = JSON.parse(audit.opts.body);
   assert.equal(auditBody.action, 'agent_training_run_started');
-  assert.equal(auditBody.category, 'agent_training');
+  assert.equal(auditBody.category, 'security');
+  assert.match(auditBody.details, /^\[agent_training\]/);
+  assert.equal(body.audit_id, auditBody.id);
 });
 
 test('upstream failure is honest 503 and still audit-logged', async () => {
