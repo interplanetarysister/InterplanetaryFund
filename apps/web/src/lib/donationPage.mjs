@@ -170,11 +170,44 @@ export function donationPageUrl(origin, campaignId) {
   return `${base}/campaign/${encodeURIComponent(campaignId)}`;
 }
 
-/** The user's donation page: newest active campaign, else newest draft. */
-export function pickDonationCampaign(campaigns = []) {
+/**
+ * The user's donation page: an explicitly requested campaign wins, but
+ * only when it is in the owner's own list (never someone else's page);
+ * otherwise newest active campaign, else newest draft.
+ */
+export function pickDonationCampaign(campaigns = [], preferredId = "") {
   const rows = (Array.isArray(campaigns) ? campaigns : [])
     .filter(c => c && UUID.test(c.id || "") && ["active", "draft"].includes(c.status));
+  if (UUID.test(preferredId || "")) {
+    const explicit = rows.find(c => c.id === preferredId);
+    if (explicit) return explicit;
+  }
   return rows.find(c => c.status === "active") || rows[0] || null;
+}
+
+/**
+ * Merge a studio carry-over caption into an existing composer draft:
+ * append it when its donation link is not already there, never
+ * duplicate it, and keep the link intact when capping the length.
+ */
+export function mergeCarryCaption(existing, carry, maxLength = 2000) {
+  const draft = String(existing || "").trim();
+  const incoming = String(carry || "").trim();
+  const cap = Number.isFinite(maxLength) && maxLength > 0 ? Math.floor(maxLength) : 2000;
+  if (!incoming) return draft.slice(0, cap);
+  const linkId = incoming.match(/\/campaign\/([0-9a-f-]{36})/i)?.[1] || "";
+  if (draft && (draft.includes(incoming) || (linkId && draft.includes(linkId))))
+    return draft.slice(0, cap);
+  const merged = draft ? `${draft}\n\n${incoming}` : incoming;
+  if (merged.length <= cap) return merged;
+  // Over the cap: shorten the prose, never the donation link line.
+  const lines = incoming.split("\n");
+  const linkLine = [...lines].reverse().find(line => /\/campaign\/[0-9a-f-]{36}/i.test(line)) || "";
+  if (!linkLine || linkLine.length >= cap) return merged.slice(0, cap);
+  const prose = [draft, lines.filter(line => line !== linkLine).join("\n").trim()]
+    .filter(Boolean).join("\n\n");
+  const room = cap - linkLine.length - 2;
+  return room > 0 ? `${prose.slice(0, room).trimEnd()}\n\n${linkLine}` : linkLine;
 }
 
 /** Append the donation link to a share/post caption exactly once. */

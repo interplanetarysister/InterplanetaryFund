@@ -220,7 +220,7 @@ export default function GenerateDonationPage() {
           }}>
           Copy share caption
         </button>
-        <Link to="/media-studio" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4">Create content for it</Link>
+        <Link to={`/media-studio?donationCampaign=${encodeURIComponent(saved.id)}`} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4">Create content for it</Link>
       </div>
     </section>}
   </main>;
