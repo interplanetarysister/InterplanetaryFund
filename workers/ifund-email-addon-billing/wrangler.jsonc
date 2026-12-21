@@ -2,8 +2,8 @@
   // Production config record (verified against Cloudflare 2026-12-17).
   // Binding VALUES are not recorded: deploys must preserve existing
   // bindings (API keep_bindings / wrangler keep_vars) so plain_text and
-  // secret bindings survive. Observability is uniform across active
-  // Workers: logs 1.0 persisted, traces 0.1, issues, redacted query.
+  // secret bindings survive. Desired Free-tier observability for active
+  // Workers: logs 0.01 persisted, traces 0.1, issues, redacted query.
   // Zone route: interplanetaryfund.com/api/payments/email-addon/*
   // Bindings: plain_text IFUND_EMAIL_ADDON_CHECKOUT_ENABLED,
   // IFUND_EMAIL_ADDON_PLAN_ID, IFUND_EMAIL_ADDON_WEBHOOK_ID,
@@ -16,11 +16,12 @@
   "main": "index.mjs",
   "compatibility_date": "2026-10-23",
   "workers_dev": false,
+  // Free-tier sampling target; verify deployed values separately.
   "observability": {
     "enabled": true,
-    "head_sampling_rate": 1,
+    "head_sampling_rate": 0.01,
     "redact_query_string": true,
-    "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": true },
+    "logs": { "enabled": true, "head_sampling_rate": 0.01, "persist": true, "invocation_logs": true },
     "traces": { "enabled": true, "persist": true, "head_sampling_rate": 0.1 },
     "issues": { "enabled": true }
   }
