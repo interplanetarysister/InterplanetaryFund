@@ -86,6 +86,13 @@ export default function Layout() {
   // support card / legal footer / floating quick actions do not render
   // below the editor — tab panels scroll internally instead.
   const isMediaStudio = pathname === "/media-studio" || pathname === "/media-studio/";
+  // Orbit Shorts is a full-screen vertical feed on mobile (owner
+  // direction 2026-12-20): the page container does not scroll there,
+  // the clip fills the screen between the social tabs and the bottom
+  // nav, and swipe/arrows move between clips. Desktop keeps scrolling.
+  const isShortsFeed = (pathname === "/social" || pathname === "/social/")
+    && new URLSearchParams(search).get("tab") === "shorts";
+  const isFullScreenRoute = isMediaStudio || isShortsFeed;
   const title = pageTitle(pathname, search);
   // Document title is set centrally in App.jsx (RouteTitle) for every
   // route — including standalone pages outside this Layout — on every
@@ -337,7 +344,7 @@ export default function Layout() {
       {/* Scroll container only: each routed page owns the single main
           landmark, and LegalFooter below is its sibling so it renders as
           the top-level contentinfo instead of nesting inside main. */}
-      <div id="main-content" tabIndex={-1} data-page-scroll className={`ifund-experience ifund-stage flex-1 min-h-0 w-full min-w-0 overflow-x-hidden overscroll-y-contain bg-background text-foreground ${isMediaStudio ? "ifund-studio-route overflow-hidden" : "pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-28 overflow-y-auto"}`}>
+      <div id="main-content" tabIndex={-1} data-page-scroll className={`ifund-experience ifund-stage flex-1 min-h-0 w-full min-w-0 overflow-x-hidden overscroll-y-contain bg-background text-foreground ${isMediaStudio ? "ifund-studio-route overflow-hidden" : isShortsFeed ? "ifund-shorts-route overflow-hidden pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:overflow-y-auto md:pb-28" : "pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-28 overflow-y-auto"}`}>
         <CosmicEventBackground event={eventForPath(pathname)} />
         <div className="ifund-workspace-bar ifund-command-bar hidden shrink-0 md:flex sticky top-0 z-20 items-center gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-3 min-w-0 shrink-0">
@@ -390,20 +397,20 @@ export default function Layout() {
             animate={{ opacity: 1, x: 0 }}
             exit={prefersReducedMotion ? { opacity: 1, x: 0 } : { opacity: 0, x: "100%" }}
             transition={{ duration: prefersReducedMotion ? 0 : 0.25, ease: "easeOut" }}
-            className={`relative z-10 w-full min-w-0 max-w-full overflow-x-hidden ${isMediaStudio ? "flex min-h-0 flex-1 flex-col" : ""}`}
+            className={`relative z-10 w-full min-w-0 max-w-full overflow-x-hidden ${isFullScreenRoute ? "flex min-h-0 flex-1 flex-col" : ""}`}
           >
             <ErrorBoundary key={pathname}>
-              <div key={pathname} className={`ifund-page-settle ${isMediaStudio ? "flex min-h-0 flex-1 flex-col" : ""}`}><Outlet /></div>
+              <div key={pathname} className={`ifund-page-settle ${isFullScreenRoute ? "flex min-h-0 flex-1 flex-col" : ""}`}><Outlet /></div>
             </ErrorBoundary>
           </motion.div>
         </AnimatePresence>
-        {!isMediaStudio && <QuickActions user={showMemberNav ? user : null} />}
-        {!isMediaStudio && <BackToTop />}
+        {!isFullScreenRoute && <QuickActions user={showMemberNav ? user : null} />}
+        {!isFullScreenRoute && <BackToTop />}
         {/* /donate renders its own platform-support card in-page; the
             footer card there duplicated it (audit 2026-12-16). Media
             Studio is a fixed screen: no support card or footer below it. */}
-        {!isMediaStudio && !pathname.startsWith("/campaign/") && !pathname.startsWith("/campaigns/") && !pathname.startsWith("/workspace/campaign/") && pathname !== "/donate" && pathname !== "/donate/" && <PlatformSupportHostedButton />}
-        {!isMediaStudio && <LegalFooter />}
+        {!isFullScreenRoute && !pathname.startsWith("/campaign/") && !pathname.startsWith("/campaigns/") && !pathname.startsWith("/workspace/campaign/") && pathname !== "/donate" && pathname !== "/donate/" && <PlatformSupportHostedButton />}
+        {!isFullScreenRoute && <LegalFooter />}
       </div>
     </div>
   );

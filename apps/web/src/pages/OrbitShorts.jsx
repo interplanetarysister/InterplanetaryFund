@@ -6,7 +6,7 @@ import { accessibilityIds, validateShortAccessibility, installCaptionTrack } fro
 import { listPublicPosts } from "@/lib/publicSocialFeed";
 import { createShortsFeedController, loadPublicVideoPosts, loadShortsFeed, moveShortIndex } from "@/lib/shortsFeed";
 import { publicMediaDirectSources } from "@/lib/videoLinks.js";
-import PlanetButton from "@/components/planets/PlanetButton";
+import { CampaignFeedActions, CommunityFeedActions } from "@/components/FeedCardActions";
 
 const initialFeed = { phase: "loading", items: [], partial: false };
 const loadPublicFeed = () => loadShortsFeed({
@@ -69,7 +69,7 @@ export function ShortsVideo({ item, descriptionId }) {
     return ()=>{if(syncMode)video.textTracks?.removeEventListener("change",syncMode);installed?.dispose();};
   },[phase,accessibility]);
   const fail = () => setPhase("failed");
-  return <div className="bg-slate-950">
+  return <div className="ifund-shorts-video bg-slate-950">
     <div className="flex flex-wrap items-center justify-center gap-2 px-3 py-3">
       <button type="button" onClick={() => setPhase(loaded ? "idle" : "loading")}
         aria-describedby={descriptionId}
@@ -88,7 +88,7 @@ export function ShortsVideo({ item, descriptionId }) {
       {direct && loaded && accessibility.phase==="none" && <p className="text-sm text-slate-100">Selectable captions are not supplied for this clip.</p>}
       {accessibility.phase==="ready" && <p id={extraDescriptionId} className="w-full break-words text-sm text-slate-100">Video description: {accessibility.metadata.description}</p>}
     </div>
-    <div className="relative aspect-[9/16] max-h-[65dvh] w-full">
+    <div className="ifund-shorts-stage relative aspect-[9/16] max-h-[65dvh] w-full">
       {!loaded ? <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center text-slate-100">
         <p className="text-sm">{phase === "failed" ? "The video could not be loaded. Try again or open its original page." : `Loading this clip connects your browser to ${item.video.provider}. Nothing plays until you choose to load it.`}</p>
       </div> : direct ? <video ref={videoRef} src={item.video.src} controls playsInline preload="metadata"
@@ -121,22 +121,25 @@ export function ShortsCard({ item, index, count, onMove }) {
       const dy = start.y - end.clientY, dx = start.x - end.clientX;
       if (Math.abs(dy) > 55 && Math.abs(dy) > Math.abs(dx)) onMove(dy > 0 ? 1 : -1);
     }}
-    className="overflow-hidden rounded-3xl border border-cyan-400/25 bg-slate-950 text-slate-100 shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400">
+    className="ifund-shorts-card overflow-hidden rounded-3xl border border-cyan-400/25 bg-slate-950 text-slate-100 shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400">
     <ShortsVideo key={item.id+":"+item.video.src} item={item} descriptionId={descriptionId} />
-    <div className="space-y-3 p-4">
+    <div className="ifund-shorts-info space-y-3 p-4">
       <p role="status" aria-atomic="true" className="text-xs font-semibold uppercase tracking-widest text-cyan-200">{item.kind} · {index + 1} of {count}</p>
       <h3 className="text-xl font-semibold">{item.title}</h3>
       <p id={descriptionId} className="break-words text-sm text-slate-200">{item.description || "No written description is available."}</p>
       {item.video.type === "direct" && <p className="text-xs text-slate-300">Caption availability is checked when you load this clip.</p>}
+      <p className="text-xs text-slate-300">{item.kind === "Campaign"
+        ? `Published campaign on IFund · video from ${item.video.provider}`
+        : `Community post${item.displayName ? ` by ${item.displayName}` : ""} · video from ${item.video.provider}${item.donateHref ? " · Donate goes to the campaign linked in this post" : ""}`}</p>
+      {item.kind === "Campaign"
+        ? <CampaignFeedActions campaignId={item.campaignId || String(item.id).replace(/^campaign-/, "")}
+            title={item.title} description={item.description} />
+        : <CommunityFeedActions item={item} />}
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => onMove(-1)} disabled={index <= 0}
           className="min-h-11 rounded-xl border border-slate-500 px-4 disabled:opacity-40">Previous</button>
         <button type="button" onClick={() => onMove(1)} disabled={index >= count - 1}
           className="min-h-11 rounded-xl border border-slate-500 px-4 disabled:opacity-40">Next</button>
-        <Link to={item.href} className="inline-flex min-h-11 items-center rounded-xl bg-cyan-400 px-4 font-semibold text-slate-950">{item.kind === "Campaign" ? "Donate" : "View community post"}</Link>
-        {item.kind === "Campaign"
-          ? <PlanetButton type="campaign" id={String(item.id).replace(/^campaign-/, "")} />
-          : <PlanetButton type="post" id={String(item.id).replace(/^post-post-/, "").replace(/^post-/, "")} />}
         <a href={item.video.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
           className="inline-flex min-h-11 items-center px-2 text-cyan-200 underline">Open on {item.video.provider}</a>
       </div>
@@ -155,10 +158,10 @@ export default function OrbitShorts({ loadFeed = loadPublicFeed }) {
     return () => { current.dispose(); if (controller.current === current) controller.current = null; };
   }, [loadFeed]);
   const item = feed.items[index];
-  return <section className="mx-auto max-w-xl space-y-5 px-3 py-6 sm:px-5">
-    <header className="space-y-2">
+  return <section className="ifund-shorts-feed mx-auto max-w-xl space-y-5 px-3 py-6 sm:px-5">
+    <header className="ifund-shorts-header space-y-2">
       <h2 className="font-heading text-3xl font-bold">Orbit Shorts</h2>
-      <p className="text-sm text-muted-foreground">Discover videos linked in published campaigns and public community posts.</p>
+      <p className="ifund-shorts-subtitle text-sm text-muted-foreground">Discover videos linked in published campaigns and public community posts.</p>
       <nav aria-label="Public discovery" className="flex flex-wrap items-center gap-4 text-sm text-primary underline">
         <Link className="inline-flex min-h-11 items-center" to="/discover">Campaign grid</Link>
         <Link className="inline-flex min-h-11 items-center" to="/social">Social feed</Link>
@@ -179,6 +182,6 @@ export default function OrbitShorts({ loadFeed = loadPublicFeed }) {
     </div>}
     {item && <ShortsCard item={item} index={index} count={feed.items.length}
       onMove={step => setIndex(current => moveShortIndex(current, step, feed.items.length))} />}
-    <p className="text-xs leading-relaxed text-muted-foreground">Swipe up for next, down for previous. Focus the video card and use arrow keys, or use the Previous and Next buttons. Players load only after your choice; no clip starts automatically. A video link is not evidence of a donation or campaign outcome.</p>
+    <p className="ifund-shorts-footnote text-xs leading-relaxed text-muted-foreground">Swipe up for next, down for previous. Focus the video card and use arrow keys, or use the Previous and Next buttons. Players load only after your choice; no clip starts automatically. A video link is not evidence of a donation or campaign outcome.</p>
   </section>;
 }

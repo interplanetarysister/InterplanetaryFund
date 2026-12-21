@@ -391,11 +391,11 @@ export default function SocialFeedPage({ community = false }) {
 
   // The video feed is a view of Social, not a separate top-level destination.
   // Keep the existing /shorts deep link working through its route redirect.
-  if (!community && tab === "shorts") return <main className="ifund-sacred-social mx-auto max-w-3xl space-y-5 px-4 py-8">
-    <header><h1 className="font-display text-3xl font-bold">IFund Social Feed</h1>
+  if (!community && tab === "shorts") return <main className="ifund-sacred-social ifund-shorts-page mx-auto max-w-3xl space-y-5 px-4 py-8">
+    <header className="ifund-shorts-page-header"><h1 className="font-display text-3xl font-bold">IFund Social Feed</h1>
       <p className="mt-2 text-muted-foreground">Community posts and campaign videos in one place.</p></header>
     {socialTabList}
-    <div role="tabpanel" id="social-panel-shorts" aria-labelledby="social-tab-shorts">
+    <div role="tabpanel" id="social-panel-shorts" aria-labelledby="social-tab-shorts" className="ifund-shorts-panel">
       <OrbitShorts />
     </div>
   </main>;

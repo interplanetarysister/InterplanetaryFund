@@ -32,3 +32,33 @@
     radial-gradient(circle at 100% 0%, rgba(64,191,224,.055), transparent 35%),
     radial-gradient(circle at 4% 100%, rgba(147,80,204,.045), transparent 32%);
 }
+
+/* Orbit Shorts full-screen vertical feed (mobile): one clip fills the
+   screen between the preserved social tabs and the bottom nav; the
+   page itself does not scroll — swipe up/down (or Previous/Next)
+   moves between clips. Desktop keeps the scrolling card layout. */
+@media (max-width: 767px) {
+  .ifund-shorts-page {
+    display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;
+    width: 100%; padding: .5rem .75rem; gap: .5rem;
+  }
+  .ifund-shorts-page > * { margin-top: 0; }
+  .ifund-shorts-page-header { display: none; }
+  .ifund-shorts-page .ifund-tabbar { flex: 0 0 auto; }
+  .ifund-shorts-panel { display: flex; flex: 1 1 auto; min-height: 0; }
+  .ifund-shorts-feed {
+    display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;
+    width: 100%; max-width: none; padding: 0; gap: .5rem;
+  }
+  .ifund-shorts-feed > * { margin-top: 0; }
+  .ifund-shorts-header { flex: 0 0 auto; }
+  .ifund-shorts-header h2 { font-size: 1.25rem; line-height: 1.75rem; }
+  .ifund-shorts-subtitle, .ifund-shorts-footnote { display: none; }
+  .ifund-shorts-card {
+    display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;
+    border-radius: 1.25rem; overscroll-behavior: contain; touch-action: pan-y;
+  }
+  .ifund-shorts-video { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  .ifund-shorts-stage { flex: 1 1 auto; min-height: 0; aspect-ratio: auto; max-height: none; }
+  .ifund-shorts-info { flex: 0 1 auto; max-height: 46dvh; overflow-y: auto; overscroll-behavior: contain; }
+}

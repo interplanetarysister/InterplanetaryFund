@@ -1,4 +1,5 @@
 import { clipDescription, resolvePublicMediaUrl, videoFromText, videoFromUrl } from "./videoLinks.js";
+import { donationCtaForEntry } from "./donationPage.mjs";
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const CAMPAIGN_ID = new RegExp("^" + UUID + "$", "i");
 const POST_ID = new RegExp("^(?:post-" + UUID + "|archive-[A-Za-z0-9_-]{1,128})$", "i");
@@ -11,14 +12,24 @@ export function collectShorts(campaigns, posts, options) {
     if (!campaign || !CAMPAIGN_ID.test(campaign.id) || campaign.status !== "active" || campaign.preview_only === true) continue;
     const video = videoFromUrl(campaign.cover_image_url, options) || videoFromText(campaign.story, options) || videoFromText(campaign.summary, options);
     if (video) add({ id: "campaign-" + campaign.id, video, title: String(campaign.title || "Campaign video").slice(0, 200),
-      description: clipDescription(campaign.summary), href: "/campaign/" + encodeURIComponent(campaign.id), kind: "Campaign" });
+      description: clipDescription(campaign.summary), href: "/campaign/" + encodeURIComponent(campaign.id), kind: "Campaign",
+      campaignId: campaign.id, donateHref: "/campaign/" + encodeURIComponent(campaign.id) });
   }
   for (const post of posts.slice(0, 100)) {
     // RPC IDs distinguish moderated public projections from raw/private rows.
     if (!post || !POST_ID.test(post.id) || typeof post.body !== "string" || post.visibility === "private" || ["draft", "removed", "hidden"].includes(post.status)) continue;
     const video = videoFromUrl(resolvePublicMediaUrl(post.media_url, options?.origin), options) || videoFromText(post.body, options) || videoFromUrl(post.external_url, options);
-    if (video) add({ id: "post-" + post.id, video, title: "Community video", description: clipDescription(post.body),
-      href: "/social/post/" + encodeURIComponent(post.id), kind: "Community" });
+    if (video) {
+      // Donate only to the exact campaign this post itself links
+      // (/campaign/<uuid> in its body) — never a guessed page.
+      const cta = donationCtaForEntry({ body: post.body });
+      add({ id: "post-" + post.id, video, title: "Community video", description: clipDescription(post.body),
+        href: "/social/post/" + encodeURIComponent(post.id), kind: "Community",
+        postId: post.id.startsWith("post-") ? post.id.slice(5) : post.id,
+        body: post.body.slice(0, 2000),
+        displayName: typeof post.display_name === "string" ? post.display_name.slice(0, 80) : "",
+        donateHref: cta ? cta.href : null });
+    }
   }
   return result;
 }

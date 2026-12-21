@@ -12,7 +12,9 @@ test("Shorts uses active canonical campaign IDs and moderated public RPC IDs onl
   assert.equal(items.length,2);
   assert.equal(items[0].href,"/campaign/"+UUID);
   assert.equal(items[1].href,"/social/post/post-"+UUID);
-  assert.deepEqual(Object.keys(items[0]).sort(),["description","href","id","kind","title","video"]);
+  assert.deepEqual(Object.keys(items[0]).sort(),["campaignId","description","donateHref","href","id","kind","title","video"]);
+  assert.equal(items[0].campaignId,UUID);assert.equal(items[0].donateHref,"/campaign/"+UUID);
+  assert.equal(items[1].postId,UUID);assert.equal(items[1].donateHref,null);
 });
 test("collection deduplicates stable item IDs and uses public archive media safely", () => {
   const items=collectShorts([campaign,campaign],[post,post,{id:"archive-public-1",body:"An old public clip",media_url:"https://vimeo.com/123456789"}]);
@@ -82,4 +84,13 @@ test("posts with attached native videos join Shorts as direct clips", async () =
   // Attached images are not Shorts.
   const image = { ...attached, media_url: "/api/media/public/file/" + UUID + ".png" };
   assert.equal(collectShorts([], [image], options).length, 0);
+});
+
+test("community Shorts Donate links the exact campaign named in the post, never a guess", () => {
+  const linked = { id: "post-" + UUID, display_name: "Mikki", body: "Watch " + clip + " Donate: https://interplanetaryfund.com/campaign/" + UUID };
+  const items = collectShorts([], [linked, { id: "archive-x1", body: "Clip " + clip }]);
+  assert.equal(items[0].donateHref, "/campaign/" + UUID);
+  assert.equal(items[0].displayName, "Mikki");
+  assert.equal(items[1].donateHref, null);
+  assert.equal(items[1].postId, "archive-x1");
 });

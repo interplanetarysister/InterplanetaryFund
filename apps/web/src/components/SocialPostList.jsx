@@ -10,6 +10,7 @@ import { getPostLikes, likePost, nativePostId, reportPost, readReplies, replyToP
 import { splitHashtags } from "@/lib/socialPosts.js";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import PlanetButton, { PlanetFeatureButton } from "@/components/planets/PlanetButton";
+import { CampaignFeedActions } from "@/components/FeedCardActions";
 import { getPlanetCounts, planetTargetForEntry } from "@/lib/planetApi";
 import { plural } from "@/lib/plural.mjs";
 import { captionWithDonationLink, donationCtaForEntry } from "@/lib/donationPage.mjs";
@@ -172,15 +173,9 @@ function PublicCampaignVideoCard({ item, planetCount = 0, onPlanetCount }) {
       <ShortsVideo item={{ id: item.id, title: item.title, video: item.video }} />
     </div>}
     {item.image && <Image src={item.image} fittingType="fit" alt={`Cover image for ${item.title}`} loading="lazy" className="max-h-72 w-full rounded-xl object-contain" />}
-    <div className="flex flex-wrap items-center gap-4">
-      <Link to={item.href} className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 font-semibold text-primary-foreground">
-        Donate
-      </Link>
-      <Link to={item.href} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 font-semibold text-primary">
-        View campaign
-      </Link>
-      <PlanetButton type="campaign" id={String(item.id).replace(/^campaign-/, "")} count={planetCount} onCount={onPlanetCount} />
-    </div>
+    <CampaignFeedActions campaignId={String(item.id).replace(/^campaign-/, "")}
+      title={item.title} description={item.description} image={item.image || ""}
+      planetCount={planetCount} onPlanetCount={onPlanetCount} />
   </article>;
 }
 

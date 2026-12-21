@@ -55,7 +55,7 @@ test("default (no ?tab) and unknown tabs show the Posts feed", () => {
 test("?tab=shorts still shows Shorts, unchanged apart from the shared tablist", () => {
   const page = read("src/pages/SocialFeedPage.jsx");
   assert.match(page, /if \(!community && tab === "shorts"\) return/);
-  assert.match(page, /<div role="tabpanel" id="social-panel-shorts" aria-labelledby="social-tab-shorts">\s*<OrbitShorts \/>\s*<\/div>/);
+  assert.match(page, /<div role="tabpanel" id="social-panel-shorts" aria-labelledby="social-tab-shorts" className="ifund-shorts-panel">\s*<OrbitShorts \/>\s*<\/div>/);
   assert.match(page, /import OrbitShorts from "@\/pages\/OrbitShorts";/);
 });
 

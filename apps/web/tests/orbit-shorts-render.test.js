@@ -17,7 +17,7 @@ test.before(async()=>{
  components=await import(pathToFileURL(output).href);
 });
 const render=element=>renderToStaticMarkup(createElement(MemoryRouter,null,element));
-const item={id:"campaign-public",title:"Public <campaign>",description:"A public story",href:"/campaign/11111111-1111-4111-8111-111111111111",kind:"Campaign",video:videoFromUrl("https://youtu.be/dQw4w9WgXcQ")};
+const item={id:"campaign-11111111-1111-4111-8111-111111111111",campaignId:"11111111-1111-4111-8111-111111111111",title:"Public <campaign>",description:"A public story",href:"/campaign/11111111-1111-4111-8111-111111111111",kind:"Campaign",video:videoFromUrl("https://youtu.be/dQw4w9WgXcQ")};
 test("public short card requires explicit player choice and provides accessible alternatives",()=>{
  const html=render(createElement(components.ShortsCard,{item,index:0,count:2,onMove(){}}));
  assert.match(html,/Load YouTube video/);assert.match(html,/Nothing plays until/);
@@ -25,13 +25,18 @@ test("public short card requires explicit player choice and provides accessible 
  assert.match(html,/aria-roledescription="video carousel"/);
  assert.match(html,/Public &lt;campaign&gt;/);
  assert.match(html,/disabled=""[^>]*>Previous/);
- assert.match(html,/Full campaign story/);assert.match(html,/Open on YouTube/);
+ assert.match(html,/Donate/);assert.match(html,/View campaign/);assert.match(html,/Share/);assert.match(html,/Discuss/);
+ assert.match(html,/shareCampaign=11111111-1111-4111-8111-111111111111/);
+ assert.match(html,/Published campaign on IFund/);assert.match(html,/Open on YouTube/);
  assert.match(html,/rel="noopener noreferrer"/);assert.match(html,/referrerPolicy="no-referrer"/i);
 });
 test("last short disables next without hiding the original public post",()=>{
- const post={...item,id:"post-public",kind:"Community",href:"/social/post/archive-public-1"};
+ const post={...item,id:"post-archive-public-1",kind:"Community",href:"/social/post/archive-public-1",postId:"archive-public-1",body:"Clip",displayName:"Mikki",donateHref:"/campaign/11111111-1111-4111-8111-111111111111"};
  const html=render(createElement(components.ShortsCard,{item:post,index:1,count:2,onMove(){}}));
  assert.match(html,/disabled=""[^>]*>Next/);assert.match(html,/View community post/);
+ assert.match(html,/Like/);assert.match(html,/Replies/);assert.match(html,/Share/);
+ assert.match(html,/href="\/campaign\/11111111-1111-4111-8111-111111111111"[^>]*>Donate/);
+ assert.match(html,/Community post by Mikki/);assert.match(html,/Donate goes to the campaign linked in this post/);
  assert.match(html,/2 of 2/);
 });
 test("initial page has an honest loading state and no autoplaying third-party player",()=>{
