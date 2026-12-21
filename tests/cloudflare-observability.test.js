@@ -5,10 +5,9 @@
 // invocation logs and traces off, so routine telemetry cannot consume the
 // shared account-level allowance or incur paid overage.
 //
-// Active production Workers are uniform by owner-directed Track A audit
-// (2026-12-17): logs 1.0 persisted with invocation logs, traces 0.1,
-// issues enabled, query strings redacted — already live via API; the
-// repo configs must record it so a deploy cannot silently drop it.
+// Owner-confirmed Free-tier source target: logs 0.01 persisted with
+// invocation logs, traces 0.1, issues enabled and query strings redacted.
+// Live settings must be verified independently; this is a source test.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -47,22 +46,24 @@ const ACTIVE_WORKER_CONFIGS = [
   "../workers/ifund-email-ingress/wrangler.jsonc",
   "../workers/ifund-workflows/wrangler.jsonc",
   "../workers/ifund-notifications/wrangler.jsonc",
+  "../workers/ifund-mail-dispatcher/wrangler.jsonc",
   "../workers/ifund-stitch-scheduler/wrangler.jsonc",
   "../workers/ifund-funding-source-monitor/wrangler.jsonc",
   "../workers/ifund-agent-ops-autonomy/wrangler.jsonc",
 ];
 
 for (const path of ACTIVE_WORKER_CONFIGS) {
-  test(`${path} records uniform observability`, () => {
+  test(`${path} records Free-tier observability`, () => {
     const config = readJsonc(path);
     assert.equal(config.observability.enabled, true);
-    assert.equal(config.observability.head_sampling_rate, 1);
+    assert.equal(config.observability.head_sampling_rate, 0.01);
     assert.equal(config.observability.redact_query_string, true);
     assert.equal(config.observability.logs.enabled, true);
-    assert.equal(config.observability.logs.head_sampling_rate, 1);
+    assert.equal(config.observability.logs.head_sampling_rate, 0.01);
     assert.equal(config.observability.logs.persist, true);
     assert.equal(config.observability.logs.invocation_logs, true);
     assert.equal(config.observability.traces.enabled, true);
+    assert.equal(config.observability.traces.persist, true);
     assert.equal(config.observability.traces.head_sampling_rate, 0.1);
     assert.equal(config.observability.issues.enabled, true);
   });

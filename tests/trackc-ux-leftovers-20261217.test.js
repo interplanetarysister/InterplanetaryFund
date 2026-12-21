@@ -73,14 +73,14 @@ test("legalPolicy canonical and legacy copies are byte-identical", () => {
   assert.equal(read("src/lib/legalPolicy.js"), read("apps/web/src/lib/legalPolicy.js"));
 });
 
-test("worker wrangler records preserve logs 1.0 / traces 0.1 observability", () => {
+test("worker wrangler records preserve logs 0.01 / traces 0.1 observability", () => {
   for (const path of [
     "workers/ifund-payments/wrangler.jsonc",
     "worker/training/wrangler.jsonc",
     "worker/training/wrangler.peer.jsonc",
   ]) {
     const src = read(path);
-    assert.match(src, /"logs": \{ "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": true \}/, path);
+    assert.match(src, /"logs": \{ "enabled": true, "head_sampling_rate": 0\.01, "persist": true, "invocation_logs": true \}/, path);
     assert.match(src, /"traces": \{ "enabled": true, "persist": true, "head_sampling_rate": 0\.1 \}/, path);
   }
 });
