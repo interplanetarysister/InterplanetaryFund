@@ -20,7 +20,6 @@
 // through one specialist's least-privilege matrix entry and the
 // agentActionPolicy tier check below.
 import { TRAINING_ROUTE_RULES } from "../../apps/web/src/lib/agentTrainingDirectory.mjs";
-import { agentDisplayName } from "../../apps/web/src/lib/agentRoster.mjs";
 import { redactTeamCredentials } from "./teamContext.js";
 import { agentDisplayName } from "./agentDisplayName.mjs";
 import { assessAgentAction } from "./agentActionPolicy.mjs";
