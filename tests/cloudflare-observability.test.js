@@ -46,6 +46,7 @@ const ACTIVE_WORKER_CONFIGS = [
   "../workers/ifund-email-ingress/wrangler.jsonc",
   "../workers/ifund-workflows/wrangler.jsonc",
   "../workers/ifund-notifications/wrangler.jsonc",
+  "../workers/ifund-mail-dispatcher/wrangler.jsonc",
   "../workers/ifund-stitch-scheduler/wrangler.jsonc",
   "../workers/ifund-funding-source-monitor/wrangler.jsonc",
   "../workers/ifund-agent-ops-autonomy/wrangler.jsonc",
@@ -62,6 +63,7 @@ for (const path of ACTIVE_WORKER_CONFIGS) {
     assert.equal(config.observability.logs.persist, true);
     assert.equal(config.observability.logs.invocation_logs, true);
     assert.equal(config.observability.traces.enabled, true);
+    assert.equal(config.observability.traces.persist, true);
     assert.equal(config.observability.traces.head_sampling_rate, 0.1);
     assert.equal(config.observability.issues.enabled, true);
   });
