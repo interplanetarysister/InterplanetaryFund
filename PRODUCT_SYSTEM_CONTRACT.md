@@ -24,4 +24,4 @@ Before retiring any file/repository/runtime, verify the separate consumers and p
 
 ## Current state pointer (2026-12-17)
 
-Tiers Free/Premium/Unlimited live; NEXUS single-agent front door; planets are lifetime points/status only, never cash; inbox + scheduling merged (PR #544); Terms `2026-12-17-v6` (PR #546, live). Detail: [docs/operations/CURRENT_STATE_20261217.md](docs/operations/CURRENT_STATE_20261217.md). Payout execution remains disabled.
+Tiers Free/Premium/Unlimited live; ZENITH single-agent front door; planets are lifetime points/status only, never cash; inbox + scheduling merged (PR #544); Terms `2026-12-17-v6` (PR #546, live). Detail: [docs/operations/CURRENT_STATE_20261217.md](docs/operations/CURRENT_STATE_20261217.md). Payout execution remains disabled.

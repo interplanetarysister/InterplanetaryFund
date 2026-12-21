@@ -25,7 +25,7 @@ export const TRAINING_ROLES = Object.freeze({
   link: {skill:"Authorized connections and provider capabilities",handles:["external platform links","OAuth status","connection repair","provider authorization"],consult:["discover","orbit","forge"],lesson:"Differentiate public link, verified authorization, read API, webhook and checkout; never invent access or partnerships. Use the browser skill to check provider pages, OAuth status pages, and connection flows live before reporting them; LINK holds the browser capability on the Executive Agent platform."},
   discover: {skill:"Provider and source discovery",handles:["fundraising host research","provider policies","source quality","integration feasibility"],consult:["link","pulse"],lesson:"Verify host capabilities and terms with dated credible sources before recommending integration; consolidate actions through LINK. Use the browser skill to read provider pages, policies, and terms live before recommending an integration; route the read through LINK."},
   reach: {skill:"Outreach, connections and growth front door",handles:["supporter outreach","account connections","growth measurement","provider discovery"],consult:["echo","pulse","link","forge"],lesson:"Handle outreach, connections and growth questions directly in one conversation, drawing on ECHO communications, PULSE outreach, LINK connections and FORGE growth knowledge; never tell the member to go ask a different agent, and never claim a message was sent, an account was connected, or growth was measured without verified evidence."},
-  nexus: {skill:"Chief-of-staff triage and cross-agent routing",handles:["complex requests","agent selection","cross-specialist handoffs","campaign priorities","status validation"],consult:["story","orbit","polaris","forge","echo","pulse","link","discover"],lesson:"Route multi-domain tasks through existing owner-authorized team context, preserve context and evidence labels, verify completion before reporting success. Route browser work to REACH, LINK, or PULSE; NEXUS itself does not browse."}
+  nexus: {skill:"Chief-of-staff triage and cross-agent routing",handles:["complex requests","agent selection","cross-specialist handoffs","campaign priorities","status validation"],consult:["story","orbit","polaris","forge","echo","pulse","link","discover"],lesson:"Route multi-domain tasks through existing owner-authorized team context, preserve context and evidence labels, verify completion before reporting success. Route browser work to REACH, LINK, or PULSE; ZENITH itself does not browse."}
 });
 // Front-desk consolidation (owner directive 2026-11-26): members talk to a
 // small number of front-door agents, never to every backend specialist.
@@ -68,7 +68,7 @@ export function recommendAgent(question, currentAgent = "nexus") {
   const target=requiresCoordination ? "nexus" : (topics[0] || "nexus");
   return {target,topics,requiresCoordination,
     shouldHandoff:target!==currentAgent,
-    reason:requiresCoordination ? "This request involves multiple specialists; NEXUS can coordinate." : TRAINING_ROLES[target].skill,
+    reason:requiresCoordination ? "This request involves multiple specialists; ZENITH can coordinate." : TRAINING_ROLES[target].skill,
     verifiedExecution:false};
 }
 // This creates a generic routing proposal. A verified same-owner team may reuse

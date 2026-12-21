@@ -13,6 +13,20 @@ export const CHAT_AGENT_IDS = Object.freeze([
 export const isChatAgentId = id =>
   typeof id === "string" && CHAT_AGENT_IDS.includes(id);
 
+// Display names by internal id. The chief of staff's internal id stays
+// "nexus" (data, routes, credentials); the member-facing name is ZENITH
+// (owner rename 2026-12-20). Never derive a display name by uppercasing
+// an id — use agentDisplayName so renames hold everywhere.
+export const AGENT_DISPLAY_NAMES = Object.freeze({
+  nexus: "ZENITH", reach: "REACH", story: "STORY", polaris: "POLARIS",
+  orbit: "ORBIT", echo: "ECHO", pulse: "PULSE", forge: "FORGE",
+  link: "LINK", discover: "DISCOVER",
+});
+
+export const agentDisplayName = id =>
+  (typeof id === "string" && AGENT_DISPLAY_NAMES[id]) ||
+  (typeof id === "string" && id ? id.toUpperCase() : "Agent");
+
 // Parse GET /api/agents/team/status into an honest live/unavailable state.
 // "live" only when the service reports itself configured AND (when it
 // names its agents) names this agent. A failed check is "unknown", never

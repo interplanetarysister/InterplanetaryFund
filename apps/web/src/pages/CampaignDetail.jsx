@@ -183,7 +183,7 @@ export default function CampaignDetail() {
             </div>
             {displayed.summary && <p dir={textDirection} className="mt-2 text-lg font-medium leading-relaxed whitespace-pre-wrap text-slate-100">{displayed.summary}</p>}
             {/* Inline on phones/tablets, so neither the cover nor global
-                Account/NEXUS controls can be obscured by a floating CTA. */}
+                Account/ZENITH controls can be obscured by a floating CTA. */}
             <button type="button"
               onClick={campaignCanDonate ? () => setDonationOpen(true) : scrollToFunding}
               className="ifund-campaign-fuel lg:hidden mt-4 min-h-11 rounded-full px-5 py-3 font-bold flex items-center justify-center gap-2"

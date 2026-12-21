@@ -238,7 +238,7 @@
       "allow_anonymous_access": false,
       "status_20261103_04": "blocked_by_previous_agent",
       "status": "source_integrated_team_context_on",
-      "source_state": "Source-integrated (Nexus ops room/team question/orchestration); hosted-fallback teamQuestion+opsAutonomy+missions/plan routes implemented locally, not merged",
+      "source_state": "Source-integrated (Zenith ops room/team question/orchestration); hosted-fallback teamQuestion+opsAutonomy+missions/plan routes implemented locally, not merged",
       "test_evidence": "ifund-agent-operations, ifund-agent-team-questions, workforce tests green (Phase 1 matrix)",
       "live_verification": "Team context evidently on 2026-12-13 (87 team events, latest Dec 12; PR #471); ops-room live E2E acceptance still pending",
       "remaining_gates": [

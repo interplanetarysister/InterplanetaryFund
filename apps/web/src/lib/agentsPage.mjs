@@ -10,7 +10,7 @@ import { validCampaignSelection } from "./agentFeatureRoutes.mjs";
 // (the Team), Ask Mission Control, the editorial queue, the shared team
 // history and the writing studio — the existing AgentsTeam content.
 // Analytics, Strategy and Communications are the folded legacy routes;
-// Recommendations surfaces real NEXUS triage plus the detailed checks that
+// Recommendations surfaces real ZENITH triage plus the detailed checks that
 // live in the Strategy and Analytics tabs. Messaging is NOT a tab here:
 // it stays a dedicated route behind the floating sidebar (owner decision 2,
 // 2026-11-25) and is linked from this page instead.

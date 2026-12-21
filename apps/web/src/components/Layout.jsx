@@ -358,9 +358,9 @@ export default function Layout() {
           </form>
           <div className="flex shrink-0 items-center gap-2">
             <button type="button" className="ifund-nexus-pill inline-flex min-h-11 items-center gap-2 px-3 text-xs font-bold"
-              aria-label="NEXUS online — chat with NEXUS, your IFund agent"
+              aria-label="ZENITH online — chat with ZENITH, your IFund agent"
               onClick={() => window.dispatchEvent(new CustomEvent("ifund-open-agent", { detail: { agent: "nexus" } }))}>
-              <span className="ifund-nexus-dot" aria-hidden="true" /> NEXUS online
+              <span className="ifund-nexus-dot" aria-hidden="true" /> ZENITH online
             </button>
             {showMemberNav && (
               <Link to="/notifications" className="ifund-workspace-utility relative inline-flex min-h-11 min-w-11 items-center justify-center px-2"

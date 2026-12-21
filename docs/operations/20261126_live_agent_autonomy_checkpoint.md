@@ -1,4 +1,4 @@
-> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, ZENITH single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
 
 # Production agent automation and R2 reference checkpoint — 2026-11-26 UTC
 
@@ -16,7 +16,7 @@
 - Supabase `ifund_private.ifund_ops_bot_control.enabled=true`; `IFUND_OPS_BOT_TOKEN` hash comparison is enforced by `ifund_private.ifund_ops_bot_valid`.
 - Cron `*/30 * * * *` (UTC, every 30 minutes).
 - `ifund_ops_bot_claim` enforces a hard **8-run UTC daily limit**, includes failed runs, leases claims, and prevents duplicate handling. Agent consultations remain advisory only.
-- **First fully verified cron execution**: run `b3fbd087-d629-4b83-bdb1-ea8f845aef9d` for previously posted admin discussion `1b1610b3-2dc3-4187-ba97-706638bfc7a0`; claimed at `2026-11-26T13:00:25Z`, status `completed` at `13:00:37Z`; three durable private messages: Discover analysis, Pulse analysis, NEXUS synthesis.
+- **First fully verified cron execution**: run `b3fbd087-d629-4b83-bdb1-ea8f845aef9d` for previously posted admin discussion `1b1610b3-2dc3-4187-ba97-706638bfc7a0`; claimed at `2026-11-26T13:00:25Z`, status `completed` at `13:00:37Z`; three durable private messages: Discover analysis, Pulse analysis, ZENITH synthesis.
 - The Worker cannot transfer funds, grant roles, publish content, perform external provider actions or modify subscriptions. Those stay in their dedicated authenticated owner workflows.
 - Existing `ifund-workflows` runs separately at `*/15 * * * *` and remains enabled; do not duplicate the job.
 

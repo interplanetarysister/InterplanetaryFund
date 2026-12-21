@@ -132,7 +132,7 @@ export function isExplicitEditRequest(question) {
     `\\b(?:can|could|would) you\\s+(?:please\\s+)?${EDIT_VERB}\\b`, "i");
   if (!imperative.test(text)) return false;
   // Mixed-topic improvement asks with no named target ("improve the
-  // campaign story and budget") are NEXUS consultation requests, not a
+  // campaign story and budget") are ZENITH consultation requests, not a
   // single-field edit on a resolvable campaign.
   const hasTarget = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i.test(text) ||
     /\b(?:titled|named|called)\b/i.test(text) || /["\u201c][^"\u201d]{3,}["\u201d]/.test(text);
@@ -226,7 +226,7 @@ export function stripFalseActionClaims(text) {
 
 
 // --- Grounding guard (live flaw 2026-12-14) ------------------------------
-// Prompt wording alone did not stop invented campaign context: NEXUS
+// Prompt wording alone did not stop invented campaign context: ZENITH
 // answered a generic budget/outreach question by assuming the member was
 // "stocking food and supplies for animals at your local shelter" — a
 // cause nowhere in the question. Same class as the Dec 13 invented

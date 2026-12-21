@@ -1,4 +1,4 @@
-// Acceptance repairs 2026-12-18: Nexus campaign creation grounding,
+// Acceptance repairs 2026-12-18: Zenith campaign creation grounding,
 // cover path, and edit/apply routing to an existing campaign.
 import test from "node:test";
 import assert from "node:assert/strict";

@@ -5,7 +5,7 @@ import { listPublishTargets, publishPost } from "@/lib/publishClient";
 import { AGENT_IDENTITIES, AgentIdentityIcon } from "@/components/agents/AgentIdentityIcon";
 
 const LABELS = {
-  story:"STORY", polaris:"POLARIS", echo:"ECHO", orbit:"ORBIT", nexus:"NEXUS", owner:"You",
+  story:"STORY", polaris:"POLARIS", echo:"ECHO", orbit:"ORBIT", nexus:"ZENITH", owner:"You",
 };
 function AgentLabel({ agent, children }) {
   const identity = Object.hasOwn(AGENT_IDENTITIES, agent) ? agent : null;

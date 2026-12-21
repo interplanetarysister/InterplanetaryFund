@@ -14,7 +14,7 @@ export const ANALYSIS_STAGES = Object.freeze([
   { n: 3, id: "funding", name: "Funding options", hint: "Channels + checked opportunities" },
   { n: 4, id: "next-steps", name: "Your next steps", hint: "One numbered checklist" },
   { n: 5, id: "groups", name: "Groups & accounts", hint: "Join here, or connect + approve" },
-  { n: 6, id: "ask-nexus", name: "Ask NEXUS", hint: "Optional AI summary" },
+  { n: 6, id: "ask-nexus", name: "Ask ZENITH", hint: "Optional AI summary" },
 ]);
 
 const STRATEGY_CHECKS = Object.freeze([

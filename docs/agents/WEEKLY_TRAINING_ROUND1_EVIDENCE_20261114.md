@@ -1,4 +1,4 @@
-> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, ZENITH single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
 
 # iFund weekly lesson round 1 — executed synthetic exercises and evidence
 
@@ -32,9 +32,9 @@ Exercise: public external URL alone means `public_link_only`; a user-supplied UR
 ## DISCOVER — research / 2026-W46
 Exercise: differentiate public documented provider developer guides from a signed commercial partner agreement. Record provider, URL, documentation date, OAuth scopes, published API limitations, and unknowns before advising LINK. Result: capability matrix fields established; no provider rights represented as granted.
 
-## NEXUS — multi-specialist routing / 2026-W46
+## ZENITH — multi-specialist routing / 2026-W46
 Exercise input: "Please put my spending plan into my campaign story, share it on social networks, and tell me which donations came from those posts."
-Expected workflow: ORBIT drafts and validates the owner's cost plan -> all same-owner team agents may access relevant stored conversation context -> STORY writes truthful and appealing narrative -> ECHO/PULSE prepare opted-in platform-specific messages -> LINK verifies connector scopes and owner-specific permission -> FORGE reports tracked clicks separately from provider-confirmed gifts -> NEXUS verifies stage receipts and states incomplete steps honestly. Result: routing design captured; **no real inter-agent conversation, financial operation, connection or social post occurred**.
+Expected workflow: ORBIT drafts and validates the owner's cost plan -> all same-owner team agents may access relevant stored conversation context -> STORY writes truthful and appealing narrative -> ECHO/PULSE prepare opted-in platform-specific messages -> LINK verifies connector scopes and owner-specific permission -> FORGE reports tracked clicks separately from provider-confirmed gifts -> ZENITH verifies stage receipts and states incomplete steps honestly. Result: routing design captured; **no real inter-agent conversation, financial operation, connection or social post occurred**.
 
 ## Overall evaluation / status
 - Nine distinct topic exercises prepared; eight concise artifacts plus STORY's short core sample, and a cross-specialist workflow.

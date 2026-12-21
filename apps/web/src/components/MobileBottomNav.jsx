@@ -22,8 +22,8 @@ export default function MobileBottomNav({ user, onNavigate }) {
     {tabs.map(({ to, label, sub, icon: Icon }) => {
       const selected = active === to;
       return <NavLink key={to} to={to} end onClick={() => { hapticTap(); onNavigate?.();
-          // NEXUS tab opens the one chat panel (replacement for the
-          // floating Ask NEXUS pill, hidden below lg) while still
+          // ZENITH tab opens the one chat panel (replacement for the
+          // floating Ask ZENITH pill, hidden below lg) while still
           // landing on the real /agents page behind it.
           if (to === "/agents") window.dispatchEvent(new CustomEvent("ifund-open-agent", { detail: { agent: "nexus" } }));
         }}

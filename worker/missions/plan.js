@@ -47,7 +47,7 @@ const promptFor=(mission)=>{
   };
   return [
     {role:"system",content:[
-      "You are NEXUS coordinating the nine Interplanetary Fund specialists for a PRIVATE Mission.",
+      "You are ZENITH coordinating the nine Interplanetary Fund specialists for a PRIVATE Mission.",
       "Return ONLY valid JSON with fields: summary (plain text <=2000 characters), fundraising (boolean),",
       "steps (array of 3-6 objects, each with title <=240, detail <=1400, agent).",
       "Agent values: nexus, polaris, orbit, discover, pulse, link, story, echo, forge.",

@@ -1,11 +1,12 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { AGENT_IDENTITIES, AgentIdentityIcon } from "@/components/agents/AgentIdentityIcon";
+import { agentDisplayName } from "@/lib/agentRoster.mjs";
 
 /**
- * Chief-of-staff dispatch card. Phase 1: NEXUS executes SAFE + SCOPED
+ * Chief-of-staff dispatch card. Phase 1: ZENITH executes SAFE + SCOPED
  * specialist draft/save work itself, so a completed card is a verified
- * receipt ("STORY drafted this, NEXUS verified it") linking to the saved
+ * receipt ("STORY drafted this, ZENITH verified it") linking to the saved
  * work. A prepared card is still only a request the member launches, and
  * a needs-input card names the one step waiting on the member. The card
  * never upgrades a status the server did not verify.
@@ -18,7 +19,7 @@ export default function AgentDispatchCard({ dispatch, onDark = false }) {
   if (!dispatch || dispatch.kind !== "chief_of_staff_dispatch" || !dispatch.workspace_path)
     return null;
   const identity = AGENT_IDENTITIES[dispatch.specialist];
-  const name = identity?.name || String(dispatch.specialist || "").toUpperCase();
+  const name = identity?.name || agentDisplayName(dispatch.specialist);
   if (dispatch.status === "completed" && dispatch.receipt_path) {
     return (
       <div className="mt-2 rounded-xl border border-emerald-300/30 bg-emerald-300/5 p-3">
@@ -29,7 +30,7 @@ export default function AgentDispatchCard({ dispatch, onDark = false }) {
           </p>
         </div>
         <p className={body}>
-          {name} drafted and saved this; NEXUS verified the save.
+          {name} drafted and saved this; ZENITH verified the save.
           {dispatch.checkpoint ? ` ${dispatch.checkpoint}` : ""}
         </p>
         <Link
@@ -69,7 +70,7 @@ export default function AgentDispatchCard({ dispatch, onDark = false }) {
         <p className={heading}>Prepared for {name} — {dispatch.tool}</p>
       </div>
       <p className={body}>
-        NEXUS saved your request{dispatch.context_saved ? " to your team context" : ""}. Launch it in {name}&rsquo;s workspace when you&rsquo;re ready — nothing has been sent or published.
+        ZENITH saved your request{dispatch.context_saved ? " to your team context" : ""}. Launch it in {name}&rsquo;s workspace when you&rsquo;re ready — nothing has been sent or published.
       </p>
       <Link
         className="mt-2 inline-flex min-h-11 items-center rounded-lg bg-cyan-400 px-4 font-semibold text-slate-950"

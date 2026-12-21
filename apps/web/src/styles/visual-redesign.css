@@ -159,7 +159,7 @@ html { scroll-padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
 /* Social/hub tab rows wrap instead of cutting the last tab. */
 .ifund-tabbar { flex-wrap: wrap; overflow-x: visible; scroll-snap-type: none; }
 
-/* Nexus panel scrolls as a whole; compose (voice controls) sticks
+/* Zenith panel scrolls as a whole; compose (voice controls) sticks
    to the panel bottom so Speak/Voice/Hands-free stay reachable. */
 .ifund-agent-side-panel { overflow-y: auto; overscroll-behavior: contain; }
 .ifund-agent-panel-compose {
@@ -186,11 +186,11 @@ html { scroll-padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
 .ifund-home-hero-strip a.ifund-strip-cta:hover { color: #020617; }
 .ifund-home-hero-strip a:focus-visible { outline: 2px solid #67e8f9; outline-offset: 2px; }
 
-/* (f) Floating overlay rail removed below lg: Account/Ask NEXUS/
+/* (f) Floating overlay rail removed below lg: Account/Ask ZENITH/
    Launch pills obscured text and tabs at load and common scroll
    positions in portrait. Replacements verified reachable without
-   it: bottom nav Launch + NEXUS (opens the one chat panel) below
-   md; sidebar/command bar (Launch Campaign, NEXUS online,
+   it: bottom nav Launch + ZENITH (opens the one chat panel) below
+   md; sidebar/command bar (Launch Campaign, ZENITH online,
    Account) md-lg; Account/Log in row at the top of the drawer;
    QuickActions destinations (Following, My campaigns, command
    center, Log out) in drawer nav / Profile / Dashboard.
@@ -354,7 +354,7 @@ html { scroll-padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
   opacity: 1;
 }
 
-/* --- NEXUS panel intro clipping repair 2026-12-20 ---
+/* --- ZENITH panel intro clipping repair 2026-12-20 ---
    The panel is a 100dvh flex column with overflow-y:auto; default
    flex-shrink let header/intro/status/roster shrink below their
    content height, so specialist chips clipped the intro line.
@@ -382,7 +382,7 @@ html { scroll-padding-bottom: calc(9rem + env(safe-area-inset-bottom)); }
    card. Wells are tokenized AA in both themes: light #ffffff/.94
    with card-foreground, dark rgb(19 28 48/.94) with #eef4ff;
    dark-overlay variant #0b1226/.88 with #e8eef6 for always-dark
-   surfaces (auth, NEXUS panel). Test-pinned contrast pairs. */
+   surfaces (auth, ZENITH panel). Test-pinned contrast pairs. */
 .ifund-art-integrated .ifund-hubble-art-frame,
 .ifund-art-banner.ifund-art-integrated .ifund-hubble-art-frame,
 .ifund-sidebar-art.ifund-art-integrated .ifund-hubble-art-frame,

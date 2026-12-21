@@ -14,7 +14,7 @@ test("dashboard: numbered stages, secondary modules folded, approval copy visibl
     "4. Following</summary>","5. Referrals","6. Plan","7. Events","8. Your saved campaigns",
     "9. Discover active campaigns</summary>","Meet your specialists</summary>",
     "Nothing posts, sends, pays, or publishes without your approval",
-    "One chat with NEXUS; specialists work behind it"])
+    "One chat with ZENITH; specialists work behind it"])
     assert.ok(s.includes(t), t);
   assert.ok(!s.includes("bg-cyan-600"));
 });
@@ -54,17 +54,17 @@ test("settings/connections: numbered color tabs, revocation+help folded not dele
     assert.ok(c.includes(t), t);
 });
 
-test("agents/messaging: NEXUS front door, detail folded, go-ahead copy preserved", () => {
+test("agents/messaging: ZENITH front door, detail folded, go-ahead copy preserved", () => {
   const s = read("src/pages/AgentsTeam.jsx");
-  for (const t of ["1. Your team behind NEXUS","Optional specialist workspaces</summary>",
-    "2. Ask NEXUS","How NEXUS works</summary>",
+  for (const t of ["1. Your team behind ZENITH","Optional specialist workspaces</summary>",
+    "2. Ask ZENITH","How ZENITH works</summary>",
     "publishing, sending, submissions and money always stop for your go-ahead",
     "About permission","3. Prepublication review queue</summary>",
     "4. Shared team history","5. Campaign writing studio","defaultOpen={false}",
     "text-red-700 dark:text-red-300"])
     assert.ok(s.includes(t), t);
   const m = read("src/pages/Messaging.jsx");
-  assert.ok(m.includes("Chat with NEXUS, your single IFund agent"));
+  assert.ok(m.includes("Chat with ZENITH, your single IFund agent"));
   assert.ok(m.includes("always stop for your go-ahead"));
   assert.ok(m.includes("text-cyan-800 dark:text-cyan-300"));
   assert.ok(!/text-cyan-800(?! dark:)/.test(m));

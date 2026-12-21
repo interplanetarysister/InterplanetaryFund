@@ -2,6 +2,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import {Link,useSearchParams} from "react-router-dom";
 import {authClient} from "@/api/auth";
 import {readAgentAdvice,forgetAgentAdvice,AgentAdviceHandoffError} from "@/lib/agentAdviceHandoff.mjs";
+import {agentDisplayName} from "@/lib/agentRoster.mjs";
 
 // Never saves or publishes a campaign. Only an explicit member click changes
 // the local editor; existing owner save/publish flows remain authoritative.
@@ -59,7 +60,7 @@ export default function AgentAdviceReview({ownerId,campaignId=null,currentStory=
   return <section aria-label="Review AI agent advice" className="space-y-4 rounded-2xl border border-cyan-400/40 bg-card p-5 sm:p-7">
     <div><p className="text-xs font-bold uppercase tracking-widest text-cyan-600">Agent Team handoff</p>
       <h2 className="mt-2 text-xl font-semibold">Review advice before adding it</h2>
-      <p className="mt-2 text-sm text-muted-foreground">This {advice.agent.toUpperCase()} answer is advisory text, not verified campaign facts. It will be appended to the story editor only if you choose. Review it carefully and save the campaign separately.</p>
+      <p className="mt-2 text-sm text-muted-foreground">This {agentDisplayName(advice.agent)} answer is advisory text, not verified campaign facts. It will be appended to the story editor only if you choose. Review it carefully and save the campaign separately.</p>
     </div>
     <div className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-border bg-background p-4 text-sm leading-relaxed">{advice.answer}</div>
     {overflow&&<p role="alert" className="text-sm text-destructive">Your story would exceed 12,000 characters. Shorten the story first; nothing has been changed.</p>}

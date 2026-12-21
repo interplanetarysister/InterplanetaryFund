@@ -10,6 +10,8 @@
 // Same artifact markers as worker/agents/story.js cleanGeneratedText: a
 // stored story field can still carry the hosted model's raw structured
 // tail ("…','image_prompt':'…'}<junk>") from before that repair.
+import { agentDisplayName } from "./agentRoster.mjs";
+
 const GENERATED_TEXT_ARTIFACTS = [
   /['"]\s*,\s*['"](?:image_prompt|titles|summaries|story|section|field|text)['"]\s*:/,
   /\{\s*['"](?:titles|summaries|story|image_prompt|section)['"]\s*:/,
@@ -54,7 +56,7 @@ function dispatchHistoryText(dispatch) {
       ? dispatch.workspace_path.trim()
       : "";
   if (!specialist && !tool && !brief) return null;
-  const name = specialist ? specialist.toUpperCase() : "a specialist";
+  const name = specialist ? agentDisplayName(specialist) : "a specialist";
   if (dispatch.status === "completed") {
     const deliverable = typeof dispatch.deliverable === "string"
       ? dispatch.deliverable.trim() : "";

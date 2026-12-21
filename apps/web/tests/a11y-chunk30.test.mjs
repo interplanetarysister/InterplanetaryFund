@@ -237,6 +237,6 @@ test("role=button pins and dialog close are named", () => {
 test("spot-check: header, theme, and send icon buttons keep their labels", () => {
   assert.match(src("components/Layout.jsx"), /aria-label="Open navigation"><Menu/);
   assert.match(src("components/Layout.jsx"), /aria-label="Visit IFund Help Center"><LifeBuoy/);
-  assert.match(src("components/agents/AgentSidePanel.jsx"), /aria-label="Send message to NEXUS"[\s\S]{0,300}?<Send size=\{18\} aria-hidden="true"\/><\/button>/);
+  assert.match(src("components/agents/AgentSidePanel.jsx"), /aria-label="Send message to ZENITH"[\s\S]{0,300}?<Send size=\{18\} aria-hidden="true"\/><\/button>/);
   assert.match(src("components/ThemeToggle.jsx"), /<button[^>]*aria-label=/);
 });

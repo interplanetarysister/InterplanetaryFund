@@ -2,7 +2,7 @@ import React from "react";
 
 /** Shared IFund agent identities. Presentation names are not backend permissions or IDs. */
 export const AGENT_IDENTITIES = Object.freeze({
-  nexus: { name: "NEXUS", role: "Chief of Staff", color: "#DCE3EB" },
+  nexus: { name: "ZENITH", role: "Chief of Staff", color: "#DCE3EB" },
   echo: { name: "ECHO", role: "Communications", color: "#409EFF" },
   pulse: { name: "PULSE", role: "Outreach", color: "#4DE2DB" },
   orbit: { name: "ORBIT", role: "Finance", color: "#39D6A0" },

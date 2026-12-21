@@ -59,7 +59,7 @@ export async function routeAgentOperations(request,env,fetcher=fetch){
        rows[0].body.trim().length<8)
        fail(403,"Only a saved administrator assignment or discussion can be analyzed.");
      if(rows[0].body.trim().length>1100)
-       fail(400,"This assignment is too long for a single NEXUS review. Summarize it to 1,100 characters.");
+       fail(400,"This assignment is too long for a single ZENITH review. Summarize it to 1,100 characters.");
      assignedText=rows[0].body.trim();
      sourceEvent=rows[0].event_type;
    }
@@ -73,7 +73,7 @@ export async function routeAgentOperations(request,env,fetcher=fetch){
      if(!existing.ok)fail(503,"Previous assignment processing could not be checked.","ops_review_check_unreachable");
      const prior=await existing.json().catch(()=>null);
      if(!Array.isArray(prior))fail(503,"Invalid assignment processing history.","ops_review_check_invalid");
-     if(prior.length)fail(409,"This message has already been reviewed by NEXUS.");
+     if(prior.length)fail(409,"This message has already been reviewed by ZENITH.");
    }
    // Read only the admin's private room under their verified JWT and RLS.
    const historyResponse=await fetcher(SUPABASE_ORIGIN+
@@ -107,7 +107,7 @@ export async function routeAgentOperations(request,env,fetcher=fetch){
      analysis.actions_performed!==false || typeof analysis.answer!=="string" ||
      !analysis.answer.trim())
      fail(503,"The specialists could not complete a verified advisory review.","ops_team_response_invalid");
-   // An over-long NEXUS answer is clamped to the same 6,000-char bound the
+   // An over-long ZENITH answer is clamped to the same 6,000-char bound the
    // question endpoint enforces (defect D1: length variance is not a failed
    // review), never a reason to discard a completed, verified review.
    const teamAnswer=analysis.answer.trim().slice(0,6000);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { nexusCampaignPriorities } from "../src/lib/nexusTriage.mjs";
 const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
-test("NEXUS ranks unresolved verified editorial tasks ahead of lower-priority campaign checks",()=>{
+test("ZENITH ranks unresolved verified editorial tasks ahead of lower-priority campaign checks",()=>{
  const owned=[{campaign_id:"a",campaign_title:"Community",campaign_status:"draft",verified_captures:0,active_followers:0}];
  const tasks=[{campaign_id:"a",review_status:"owner_action_needed"}];
  const pending=nexusCampaignPriorities(owned,[],tasks);

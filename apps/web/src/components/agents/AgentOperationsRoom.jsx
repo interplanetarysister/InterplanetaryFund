@@ -85,7 +85,7 @@ export default function AgentOperationsRoom({user}){
     });
     const result=await response.json().catch(()=>null);
     if(!response.ok || !Number.isInteger(result?.saved) || result.saved<1)
-      throw Error(typeof result?.error==="string"?result.error:"NEXUS could not complete this analysis.");
+      throw Error(typeof result?.error==="string"?result.error:"ZENITH could not complete this analysis.");
     return result;
   }
   async function runTraining(){
@@ -173,7 +173,7 @@ export default function AgentOperationsRoom({user}){
         <p className="text-sm text-slate-300">Admins only · Replies appear after verification</p>
       </div>
     </div>
-    <p className="hidden text-sm text-slate-300 sm:block">Only verified administrators can read or post. A question or task automatically requests a short advisory NEXUS review. Replies appear only after the backend confirms them.</p>
+    <p className="hidden text-sm text-slate-300 sm:block">Only verified administrators can read or post. A question or task automatically requests a short advisory ZENITH review. Replies appear only after the backend confirms them.</p>
     {automationStatus&&<p role="status" className="rounded-lg border border-slate-700/70 p-3 text-sm text-slate-300">
       Background review authorization: {automationStatus.configured?"enabled":"paused"} · {automationStatus.utc_day_used}/{automationStatus.utc_day_limit} daily runs used (UTC).
       {automationStatus.latest?<> Latest recorded run: {automationStatus.latest.state}
@@ -199,7 +199,7 @@ export default function AgentOperationsRoom({user}){
               {analyzingAssignment===item.id?"Reviewing…":
                 items.some(entry=>entry.speaker_type==="agent" &&
                   entry.source_receipt?.startsWith(item.event_type+"-"+item.id+":"))?"Review recorded":
-                  "Get NEXUS review"}
+                  "Get ZENITH review"}
             </button>}
         </div>
       </article>)}
@@ -228,7 +228,7 @@ export default function AgentOperationsRoom({user}){
         <button type="submit" disabled={!body.trim()||sending||analyzing} className="ifund-agent-panel-tool rounded-xl bg-cyan-700 px-4 text-sm font-semibold text-white disabled:opacity-40">{sending?"Saving…":"Post to private room"}</button>
         <button type="button" onClick={()=>askNexus()} disabled={analyzing||sending||body.trim().length<8||body.trim().length>1100}
           className="ifund-agent-panel-tool rounded-xl border border-cyan-500/70 px-4 text-sm font-semibold text-cyan-200 disabled:opacity-40">
-          {analyzing?"Getting a review…":"Get NEXUS review"}
+          {analyzing?"Getting a review…":"Get ZENITH review"}
         </button>
         <button type="button" onClick={()=>refresh().catch(()=>setError("Room refresh failed."))} className="ifund-agent-panel-tool rounded-xl border border-slate-600 px-4 text-sm">Refresh</button>
       </div>

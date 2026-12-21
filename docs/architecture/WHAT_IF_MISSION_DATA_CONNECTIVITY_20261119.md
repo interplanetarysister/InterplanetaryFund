@@ -1,4 +1,4 @@
-> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, ZENITH single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
 
 # What If? Engine — Mission database and platform connectivity
 Date: 2026-11-19 (Pacific). Target: canonical iFund \`apps/web\`, Cloudflare Pages + Worker and Supabase project \`ssibsfmtodgximseeqsv\`.
@@ -54,7 +54,7 @@ All nine are **private**: no \`anon\` grants, owner-filtered authenticated SELEC
 | Cloudflare Workers | canonical worker/index.js | /api/missions/explore feature-gated; other actions require audited worker routes | provisional static guidance only |
 | R2 | existing media store | owner-signed, verified private object operations; Postgres stores metadata | not implemented for Missions |
 | Mission AI inference | specialized Worker gateway (planned) | model selection, rate limits, redaction, evidence tags, bounded outputs | NOT connected |
-| iFund specialist agents | existing team services | NEXUS routes to nine roles; reviewed task payloads and receipts | no extra agent-execution grant |
+| iFund specialist agents | existing team services | ZENITH routes to nine roles; reviewed task payloads and receipts | no extra agent-execution grant |
 | Opportunities | ifund_opportunity (legacy text IDs) | audited source match and due date; proposed/verified evidence | candidates only |
 | Connections | ifund_connections, provider tokens | OAuth per provider, per-scope grants, token revocation | intent is NOT authorization |
 | PayPal | existing webhook-signed ledger | when separately published campaign accepts real gift | untouched by Mission migration |

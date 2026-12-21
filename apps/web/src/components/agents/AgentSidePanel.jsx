@@ -24,7 +24,7 @@ import ChatNewMessagePill from "@/components/chat/ChatNewMessagePill";
 import HubbleArt from "@/components/cosmic/HubbleArt";
 
 // Single-agent chat (owner directive 2026-12-15): this panel is always
-// NEXUS. Specialists are the team behind NEXUS, shown in the roster and
+// ZENITH. Specialists are the team behind ZENITH, shown in the roster and
 // named in receipts; there is no agent switcher. Their workspaces stay
 // reachable from the roster as optional shortcuts.
 /** A non-modal workspace companion: route changes must never reset a conversation. */
@@ -143,7 +143,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
           const action=interpretVoiceSiteCommand(final,{authenticated:Boolean(user?.id&&!user.is_anonymous&&user.email_confirmed_at)});
           if(action){
             const feedback=voiceSiteGuidance(action);
-            setVoiceError("NEXUS · "+feedback);
+            setVoiceError("ZENITH · "+feedback);
             setQuestion("");
             dictationBase.current="";
             stopListening();
@@ -211,7 +211,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
     const owner = user?.id;
     setAvailability({ loading: true, enabled: false, reason: "" });
     if (!owner) {
-      setAvailability({ loading: false, enabled: false, reason: "Sign in to chat with NEXUS." });
+      setAvailability({ loading: false, enabled: false, reason: "Sign in to chat with ZENITH." });
       return () => controller.abort();
     }
     (async () => {
@@ -228,7 +228,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
         if (controller.signal.aborted) return;
         setAvailability({
           loading: false, enabled: permitted && verified?.id === owner,
-          reason: !permitted ? "Enable AI assistance in your permissions to chat with NEXUS. One permission covers the whole team." : "",
+          reason: !permitted ? "Enable AI assistance in your permissions to chat with ZENITH. One permission covers the whole team." : "",
         });
       } catch {
         if (!controller.signal.aborted) setAvailability({ loading: false, enabled: false, reason: "Agent access could not be verified." });
@@ -238,7 +238,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
   }, [user?.id, consentRevision]);
 
   // Saved conversation (2026-12-17 round 2): the panel used to start
-  // empty on every page load, so a signed-in member opening Ask NEXUS
+  // empty on every page load, so a signed-in member opening Ask ZENITH
   // saw only the intro instead of their history at the newest message.
   // Load the same owner-scoped team history inline Messaging uses:
   // prefetch once sign-in resolves so the first open already shows it,
@@ -309,7 +309,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
 
   function submit(event){event.preventDefault();void sendAgentQuestion(question);}
   if (!agent) return null;
-  return <aside ref={panel} className="ifund-agent-side-panel" aria-label="Chat with NEXUS" aria-live="off"
+  return <aside ref={panel} className="ifund-agent-side-panel" aria-label="Chat with ZENITH" aria-live="off"
     role={compact ? "dialog" : undefined} aria-modal={compact ? "true" : undefined} tabIndex={compact ? -1 : undefined}>
     <header className="ifund-agent-panel-header shrink-0">
       <div className="flex items-center gap-3 min-w-0"><AgentIdentityIcon identity={identity} size={42}/>
@@ -317,7 +317,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
       </div>
       <button type="button" onClick={() => { stopListening(); stopAudio(); onClose(); }} className="ifund-agent-panel-close inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-white/10" aria-label="Close agent panel"><X size={22}/></button>
     </header>
-    <div className="ifund-art-integrated shrink-0 px-4 pb-2"><HubbleArt surface="nexusPopout" decorative creditClassName="ifund-hubble-credit-on-art"><p className="ifund-art-overlay ifund-art-overlay-dark ifund-agent-panel-intro text-sm leading-relaxed">One chat with NEXUS while you browse — the specialist team works behind NEXUS and finished drafts come back here with a receipt.</p></HubbleArt></div>
+    <div className="ifund-art-integrated shrink-0 px-4 pb-2"><HubbleArt surface="nexusPopout" decorative creditClassName="ifund-hubble-credit-on-art"><p className="ifund-art-overlay ifund-art-overlay-dark ifund-agent-panel-intro text-sm leading-relaxed">One chat with ZENITH while you browse — the specialist team works behind ZENITH and finished drafts come back here with a receipt.</p></HubbleArt></div>
     <p role="status" className="shrink-0 px-4 pb-2 text-xs text-slate-400">{serviceStatus===undefined?"Checking agent connection…":AGENT_LIVE_LABELS[liveState]}</p>
     <div className="shrink-0 px-4 pb-2"><AgentTeamRoster compact onDark/></div>
     {historyState.status === "error" && <p role="status" className="px-4 pb-2 text-xs text-amber-300">Saved history could not be loaded. You can still send a new message.</p>}
@@ -327,7 +327,7 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
         Loading your conversation…
       </div>}
       {messages.length === 0 && historyState.status !== "loading" && <div className="ifund-agent-panel-welcome">
-        Ask NEXUS anything, or request finished work. The right specialist does it; NEXUS verifies and returns the receipt.
+        Ask ZENITH anything, or request finished work. The right specialist does it; ZENITH verifies and returns the receipt.
       </div>}
       {messages.map((message) => <div key={message.id} className={"ifund-agent-message " + message.kind}>
         {message.kind === "answer" && <div className="mb-1 flex min-w-0 items-center gap-2">
@@ -382,11 +382,11 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
       </div>
       <p className="mb-2 text-xs text-slate-400">Voice is opt-in and off by default. Dictation uses your browser&rsquo;s speech service, which may process audio on the provider&rsquo;s servers. Never speak passwords or codes.</p>
       <form onSubmit={submit} className="flex gap-2">
-        <label htmlFor="ifund-side-agent-question" className="sr-only">Message NEXUS</label>
+        <label htmlFor="ifund-side-agent-question" className="sr-only">Message ZENITH</label>
         <textarea id="ifund-side-agent-question" rows={2} maxLength={2000}
-          value={question} onChange={event => setQuestion(event.target.value)} placeholder="Message NEXUS…"
+          value={question} onChange={event => setQuestion(event.target.value)} placeholder="Message ZENITH…"
           className="min-w-0 flex-1 resize-none rounded-xl border border-slate-500 bg-slate-950 p-3 text-sm text-white placeholder:text-slate-400"/>
-        <button type="submit" aria-label="Send message to NEXUS" disabled={!availability.enabled || busy || liveState==="unavailable" || question.trim().length < 1}
+        <button type="submit" aria-label="Send message to ZENITH" disabled={!availability.enabled || busy || liveState==="unavailable" || question.trim().length < 1}
           className="ifund-agent-panel-send inline-flex min-h-11 min-w-11 items-center justify-center self-end rounded-xl bg-cyan-700 p-3 text-white disabled:opacity-40"><Send size={18} aria-hidden="true"/></button>
       </form>
       <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">

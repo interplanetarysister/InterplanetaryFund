@@ -1,4 +1,4 @@
-> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, ZENITH single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
 
 # Official iFund outreach accounts — recovery and activation audit
 Date: 2026-11-20 UTC. Canonical stack: interplanetarysister/InterplanetaryFund main, Cloudflare Pages + Supabase.
@@ -25,7 +25,7 @@ Use truthful, descriptive language for iFund, explaining AI-assisted campaign wr
 
 Fundraising-platform prospects: GoFundMe, Patreon, Ko-fi, Buy Me a Coffee, Spotfund, FundRazr, GiveSendGo, Indiegogo and Kickstarter. Their payment and fundraising requirements vary: never create a fundraiser or direct a donation to an unrelated merchant as a promotional shortcut.
 
-**Agent responsibilities:** NEXUS verifies channel and policy, ECHO drafts platform-native educational posts, PULSE coordinates partner/funder introductions, LINK verifies destination URLs and account ownership. Drafting is available without external authority; any publication, account creation, direct message or financial enrollment requires the relevant provider's authenticated authorization and applicable user approval. Respect recipient opt-in and platform anti-spam policies; no bulk unsolicited campaigns.
+**Agent responsibilities:** ZENITH verifies channel and policy, ECHO drafts platform-native educational posts, PULSE coordinates partner/funder introductions, LINK verifies destination URLs and account ownership. Drafting is available without external authority; any publication, account creation, direct message or financial enrollment requires the relevant provider's authenticated authorization and applicable user approval. Respect recipient opt-in and platform anti-spam policies; no bulk unsolicited campaigns.
 
 ## Acceptance
 - Current owner/admin signs into each historical account and confirms current ownership, username, MFA and recovery email. Keep credentials in provider vaults, never code, notes, or agent prompts.

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { TRAINING_ROLES, TEAM_CONTEXT_POLICY, proposedSpecialistHandoff } from "../src/lib/agentTrainingDirectory.mjs";
 
-test("NEXUS proposes multi-specialist route without claiming execution", () => {
+test("ZENITH proposes multi-specialist route without claiming execution", () => {
   const r = proposedSpecialistHandoff(
     "Put a budget in my story, promote it through outreach, and show which donations came from the campaign.",
     "story"
@@ -23,7 +23,7 @@ test("single-specialist ORBIT handoff is a proposal and does not require interna
   assert.equal(r.requiresNewHandoffConsent, false);
 });
 
-test("NEXUS coordinates peer LINK/DISCOVER handoffs, not only STORY/ORBIT", () => {
+test("ZENITH coordinates peer LINK/DISCOVER handoffs, not only STORY/ORBIT", () => {
   const r = proposedSpecialistHandoff("Research provider comparison and connection repair", "pulse");
   assert.equal(r.target, "nexus");
   assert.deepEqual(r.topics, ["link", "discover"]);

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { authClient } from "@/api/auth";
 import { reviewCampaignPublication, proposePunctuationRepair, proposeRedundancyRepair } from "@/lib/prepublicationReview.mjs";
 import { reviewCampaignWideEditorial, proposeCampaignWidePunctuation, proposeCampaignWideRedundancy } from "@/lib/campaignEditorialImprovements.mjs";
+import { agentDisplayName } from "@/lib/agentRoster.mjs";
 
 /** Free, local prepublication editor with an optional owner-authorized team queue. */
 export default function PrepublicationGate({ form, campaignId, onApply, onApplyFields, disabled = false, canSend = true, onFocusField }) {
@@ -83,7 +84,7 @@ export default function PrepublicationGate({ form, campaignId, onApply, onApplyF
       {combinedFindings.length===0
         ? <p className="text-sm text-muted-foreground">No punctuation or redundancy issues found. Verify all claims yourself.</p>
         : <ul className="space-y-2">{combinedFindings.map(item=><li key={item.id} className="rounded-xl border border-border p-3 text-sm">
-          <strong>{item.title}</strong> <span className="text-xs text-muted-foreground">· {item.agent.toUpperCase()}</span>
+          <strong>{item.title}</strong> <span className="text-xs text-muted-foreground">· {agentDisplayName(item.agent)}</span>
           <p className="mt-1 text-muted-foreground">{item.advice}</p>
           <button type="button" disabled={disabled} onClick={() => focusImprovementField(item)} className="mt-2 inline-flex min-h-11 items-center text-primary underline disabled:opacity-50">Go to suggested field</button>
         </li>)}</ul>}
