@@ -16,6 +16,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     environment: native-store-release
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     # Signing secrets are step-scoped below, never job-level: npm/gradle build
     # steps must not run with keystore credentials in their environment.
     steps:

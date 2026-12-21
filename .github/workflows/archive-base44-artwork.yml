@@ -4,9 +4,15 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+concurrency:
+  group: ifund-archive-base44-artwork
+  cancel-in-progress: false
+
 jobs:
   archive:
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

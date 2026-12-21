@@ -29,15 +29,17 @@ on:
 
 permissions:
   contents: read
-  deployments: write
 
 concurrency:
-  # A single release lane: newer explicitly authorized dispatch supersedes older.
+  # A single release lane: dispatches queue, never cancel a release mid-flight.
   group: ifund-single-pages-release
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
+    permissions:
+      contents: read
+      deployments: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

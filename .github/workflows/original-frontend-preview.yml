@@ -8,6 +8,10 @@ on:
         type: string
 permissions:
   contents: read
+concurrency:
+  group: ifund-original-frontend-preview
+  cancel-in-progress: true
+
 jobs:
   original-preview:
     runs-on: ubuntu-latest
@@ -26,6 +30,7 @@ jobs:
           repository: interplanetarysister/interplanetary-fund2
           ref: ${{ inputs.source_ref }}
           token: ${{ secrets.IFUND_SOURCE_READ_TOKEN || github.token }}
+          persist-credentials: false
       - name: Record exact original-source revision
         env:
           SOURCE_REF: ${{ inputs.source_ref }}
