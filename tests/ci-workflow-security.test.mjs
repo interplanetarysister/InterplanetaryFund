@@ -67,6 +67,27 @@ for (const f of ['ifund-native-android-signed.yml', 'ifund-native-ios-signed.yml
   });
 }
 
+test('every external action in every workflow is pinned to a full commit SHA', () => {
+  let pinned = 0;
+  for (const f of files) {
+    for (const line of read(f).split('\n')) {
+      const m = line.match(/^\s*-?\s*uses:\s*(\S+)(?:\s+#\s*(v\d+\.\d+\.\d+))?\s*$/);
+      if (!m) continue;
+      const ref = m[1];
+      if (ref.startsWith('./')) continue; // local actions are repo code, untouched
+      if (ref.startsWith('docker://')) {
+        assert.match(ref, /@sha256:[0-9a-f]{64}$/, `${f}: docker action must be digest-pinned: ${ref}`);
+      } else {
+        assert.match(ref, /^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/,
+          `${f}: ${ref} must be pinned to a full 40-char commit SHA, not a tag/branch`);
+        assert.ok(m[2], `${f}: ${ref} must keep a version comment (# vX.Y.Z)`);
+      }
+      pinned += 1;
+    }
+  }
+  assert.ok(pinned >= 68, `expected >=68 pinned action uses, got ${pinned}`);
+});
+
 test('release and rollback stay manual and main-restricted', () => {
   for (const f of ['deploy-web-pages.yml', 'rollback-web-pages.yml']) {
     const t = read(f);
