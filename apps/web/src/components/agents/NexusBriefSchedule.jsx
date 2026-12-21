@@ -1,7 +1,7 @@
 import {useEffect,useState} from "react";
 import {authClient} from "@/api/auth";
 
-/** NEXUS mission brief schedule request, not proof the scheduler is active. */
+/** ZENITH mission brief schedule request, not proof the scheduler is active. */
 export default function NexusBriefSchedule() {
  const [state,setState]=useState({phase:"loading",enabled:false,days:7,next:null,error:""});
  const [busy,setBusy]=useState(false);
@@ -31,8 +31,8 @@ export default function NexusBriefSchedule() {
   }catch(e){setNotice(e.message||"Unable to update mission briefs.");}
   finally{setBusy(false)}
  }
- return <section className="rounded-xl border border-border p-4 space-y-2" aria-label="NEXUS scheduled mission briefs">
-  <h3 className="font-semibold">NEXUS · Scheduled mission briefs</h3>
+ return <section className="rounded-xl border border-border p-4 space-y-2" aria-label="ZENITH scheduled mission briefs">
+  <h3 className="font-semibold">ZENITH · Scheduled mission briefs</h3>
   <p className="text-xs text-muted-foreground">Opt into a daily or weekly in-app reminder to review campaign priorities and owner-approved agent tasks. Scheduling requires an independently enabled and verified worker; saving a preference is not confirmation of delivery.</p>
   {state.phase==="loading"&&<p role="status">Loading schedule preference…</p>}
   {state.phase==="error"&&<p role="alert">{state.error} <button type="button" className="underline" onClick={()=>setRetry(x=>x+1)}>Retry</button></p>}

@@ -1,6 +1,8 @@
+import { agentDisplayName } from "./agentRoster.mjs";
+
 // Display shaping for shared team-history entries.
 //
-// Some agent replies were recorded as structured JSON payloads (STORY
+// Some agent replies were recorded as structured JSON payloads (SAGA
 // drafts: {"titles":[…],"summaries":[…],"story":"…","image_prompt":"…"},
 // specialist receipts: {"summary":"…"}). History surfaces must show the
 // clean prose, never the raw JSON — including rows recorded before the
@@ -54,7 +56,7 @@ function dispatchHistoryText(dispatch) {
       ? dispatch.workspace_path.trim()
       : "";
   if (!specialist && !tool && !brief) return null;
-  const name = specialist ? specialist.toUpperCase() : "a specialist";
+  const name = agentDisplayName(specialist);
   if (dispatch.status === "completed") {
     const deliverable = typeof dispatch.deliverable === "string"
       ? dispatch.deliverable.trim() : "";

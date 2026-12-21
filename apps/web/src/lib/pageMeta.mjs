@@ -66,7 +66,7 @@ export const PAGE_TITLES = {
   "/what-if": "What If?", "/donation-page": "Build your donation page draft", "/missions": "My Missions", "/fund-your-mission": "Fund Your Mission", "/sponsor": "Sponsor with IFund", "/admin/sponsor-inquiries": "Sponsor Inquiries",
   "/admin": "Administration",
   "/dashboard": "Mission Control", "/help": "Help Center", "/fundraising-tips": "Fundraising Guide", "/admin/help": "Help Center Editor", "/devices": "Connected Devices",
-  "/discover": "Star Map", "/events": "Fundraising Events", "/shorts": "Orbit Shorts", "/globe": "Global Globe", "/finances": "Financial Center", "/giving": "My Giving", "/communications": "ECHO Outreach", "/agents": "Agents — Analysis & Recommendations", "/messaging": "Messaging", "/mail": "Mail",
+  "/discover": "Star Map", "/events": "Fundraising Events", "/shorts": "Orbit Shorts", "/globe": "Global Globe", "/finances": "Financial Center", "/giving": "My Giving", "/communications": "RESONANCE Outreach", "/agents": "Agents — Analysis & Recommendations", "/messaging": "Messaging", "/mail": "Mail",
   "/inbox": "Mail", "/following": "Near Orbit", "/mission": "Mission Control", "/media-studio": "Media Studio", "/ai-images": "AI Image Studio", "/ops": "Ops Center",
   "/connections": "Connections", "/community": "Community", "/institutions": "Grants & Opportunities",
   "/analytics": "Command Center", "/plans": "Warp Plans", "/subscriptions": "Subscriptions", "/withdrawals": "Withdrawals",

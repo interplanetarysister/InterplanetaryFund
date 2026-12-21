@@ -20,7 +20,7 @@ export default function AgentConsultationTrail({ consultations=[] }){
         : confirmed.length+" specialists consulted"}
     </summary>
     <div className="space-y-3 pb-3">
-      <p className="text-sm text-slate-300">NEXUS asked these specialists. Read-only suggestions — nothing was sent or changed.</p>
+      <p className="text-sm text-slate-300">ZENITH asked these specialists. Read-only suggestions — nothing was sent or changed.</p>
       {confirmed.map((call,index)=>{
         const identity=AGENT_IDENTITIES[call.agent];
         if(!identity || call.status!=="completed" || call.kind!=="advisory_analysis") return null;

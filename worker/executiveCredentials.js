@@ -50,7 +50,7 @@ export const EXECUTIVE_SCOPES = Object.freeze([
 const SCOPE_SET = new Set(EXECUTIVE_SCOPES);
 
 // User-issued agent social-post credentials (owner directive 2026-12-18):
-// a user authorizes the platform agents (NEXUS + specialists) to post on
+// a user authorizes the platform agents (ZENITH + specialists) to post on
 // the IFund feed on their behalf, authored as the user. Restricted scope
 // set only — never admin/payout/payment/campaign/profile/chat/media.
 // media:generate is excluded because credential principals bypass member
@@ -533,7 +533,7 @@ export async function routeUserAgentCredentials(request, env, fetcher = fetch) {
         return response(422, { error: 'Choose an agent, an expiry of 1–90 days, and a rate limit of 1–120 per hour.' });
       const agentHandle = body.agent_handle ?? 'nexus';
       if (!PLATFORM_AGENTS.includes(agentHandle))
-        return response(422, { error: 'Choose a platform agent (NEXUS covers the whole team).' });
+        return response(422, { error: 'Choose a platform agent (ZENITH covers the whole team).' });
       const days = body.expires_in_days ?? 30;
       if (!Number.isInteger(days) || days < 1 || days > 90)
         return response(422, { error: 'Expiry must be 1–90 days for agent posting credentials.' });

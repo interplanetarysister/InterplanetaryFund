@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
 
-test("PULSE deadline watches need explicit owner opt-in and verified source updates",()=>{
+test("AURORA deadline watches need explicit owner opt-in and verified source updates",()=>{
  const sql=read("../../../supabase/migrations/20261113_ifund_pulse_opportunity_watches.sql");
  const ui=read("../src/pages/Institutions.jsx");
  assert.match(sql,/revoke all on public\.ifund_opportunity_watches from public,anon,authenticated/);
@@ -17,7 +17,7 @@ test("PULSE deadline watches need explicit owner opt-in and verified source upda
  assert.match(ui,/rpc\("ifund_my_opportunity_watches"/);
  assert.match(ui,/does not continuously monitor the provider website/);
 });
-test("FORGE outreach journal cannot send external posts and only closes owner-owned experiments",()=>{
+test("CRUCIBLE outreach journal cannot send external posts and only closes owner-owned experiments",()=>{
  const sql=read("../../../supabase/migrations/20261113_ifund_growth_experiment_tracker.sql");
  const ui=read("../src/components/agents/GrowthExperimentTracker.jsx");
  const engagement=read("../src/pages/CampaignEngagement.jsx");

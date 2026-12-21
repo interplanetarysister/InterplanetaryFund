@@ -203,7 +203,7 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
       });
       if (alive.current) setNexus({ phase: "ready", answer: result.answer, error: "" });
     } catch (cause) {
-      if (alive.current) setNexus({ phase: "error", answer: "", error: cause?.message || "NEXUS is unavailable." });
+      if (alive.current) setNexus({ phase: "error", answer: "", error: cause?.message || "ZENITH is unavailable." });
     }
   }
 
@@ -408,13 +408,13 @@ export default function CampaignAnalysis({ kind = "campaign" }) {
 
       {stage === 6 && <>
         <p className="text-sm text-muted-foreground">Optional. One question counts toward your plan's AI question allowance (Free is capped). The answer is advice only — it submits, joins and publishes nothing.</p>
-        <label className="block text-sm font-semibold" htmlFor="analysis-nexus-question">Your question for NEXUS</label>
+        <label className="block text-sm font-semibold" htmlFor="analysis-nexus-question">Your question for ZENITH</label>
         <textarea id="analysis-nexus-question" value={question} onChange={e => setQuestion(e.target.value)}
           maxLength={2000} rows={4} placeholder="Ask about your report"
           className="analysis-field w-full rounded-xl px-4 py-3 text-base" />
         <button type="button" disabled={nexus.phase === "loading" || !question.trim()} onClick={askNexus}
           className="ifund-stage-button min-h-11 rounded-xl px-5 font-semibold disabled:opacity-50">
-          {nexus.phase === "loading" ? "Asking NEXUS…" : "Ask NEXUS"}</button>
+          {nexus.phase === "loading" ? "Asking ZENITH…" : "Ask ZENITH"}</button>
         {nexus.phase === "error" && <p role="alert" className="text-sm">{nexus.error}</p>}
         {nexus.phase === "ready" && <div className="space-y-2 rounded-xl border border-border p-4 text-sm" aria-live="polite">
           {nexus.answer.split(/\n\s*\n/).filter(Boolean).slice(0, 2).map((para, i) => <p key={i}>{para}</p>)}

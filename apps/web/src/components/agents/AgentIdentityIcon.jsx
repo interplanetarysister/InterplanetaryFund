@@ -2,16 +2,16 @@ import React from "react";
 
 /** Shared IFund agent identities. Presentation names are not backend permissions or IDs. */
 export const AGENT_IDENTITIES = Object.freeze({
-  nexus: { name: "NEXUS", role: "Chief of Staff", color: "#DCE3EB" },
-  echo: { name: "ECHO", role: "Communications", color: "#409EFF" },
-  pulse: { name: "PULSE", role: "Outreach", color: "#4DE2DB" },
-  orbit: { name: "ORBIT", role: "Finance", color: "#39D6A0" },
-  polaris: { name: "POLARIS", role: "Strategy", color: "#A98BFF" },
-  forge: { name: "FORGE", role: "Growth", color: "#FFB35B" },
-  link: { name: "LINK", role: "Managed Connections", color: "#8294FF" },
-  story: { name: "STORY", role: "Campaign Writing", color: "#F5B5D3" },
-  discover: { name: "DISCOVER", role: "Connection Discovery", color: "#9DE3FF" },
-  reach: { name: "REACH", role: "Outreach, Connections & Growth", color: "#7EE787" },
+  nexus: { name: "ZENITH", role: "Chief of Staff", color: "#DCE3EB" },
+  echo: { name: "RESONANCE", role: "Communications", color: "#409EFF" },
+  pulse: { name: "AURORA", role: "Outreach", color: "#4DE2DB" },
+  orbit: { name: "PERIGEE", role: "Finance", color: "#39D6A0" },
+  polaris: { name: "MERIDIAN", role: "Strategy", color: "#A98BFF" },
+  forge: { name: "CRUCIBLE", role: "Growth", color: "#FFB35B" },
+  link: { name: "TETHER", role: "Managed Connections", color: "#8294FF" },
+  story: { name: "SAGA", role: "Campaign Writing", color: "#F5B5D3" },
+  discover: { name: "ASTROLABE", role: "Connection Discovery", color: "#9DE3FF" },
+  reach: { name: "BEACON", role: "Outreach, Connections & Growth", color: "#7EE787" },
 });
 export function AgentIdentityIcon({ identity = "nexus", size = 48, className = "" }) {
   const knownIdentity = Object.hasOwn(AGENT_IDENTITIES, identity) ? identity : "nexus";

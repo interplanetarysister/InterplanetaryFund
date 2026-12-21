@@ -22,7 +22,7 @@ export default function GlobalAgentCompanion({ children }) {
   const signedIn = Boolean(user?.id && !user.is_anonymous);
   useEffect(() => {
     const openAgent = event => {
-      // Single-agent chat: every open request lands in the NEXUS chat,
+      // Single-agent chat: every open request lands in the ZENITH chat,
       // whatever specialist a legacy link named. Prefill is preserved.
       setActiveAgent("nexus");
       if(typeof event.detail?.prefill==="string" && event.detail.prefill.trim())setVoiceSuggestion({id:Date.now(),text:event.detail.prefill.slice(0,1600)});
@@ -54,10 +54,10 @@ export default function GlobalAgentCompanion({ children }) {
       )}
       {!isHome && activeAgent == null && <button type="button"
         className="ifund-global-agent-launcher"
-        aria-label="Chat with NEXUS, your IFund agent"
+        aria-label="Chat with ZENITH, your IFund agent"
         onClick={() => setActiveAgent("nexus")}>
         <Bot size={21} aria-hidden="true" />
-        <span>Ask NEXUS</span>
+        <span>Ask ZENITH</span>
         <Compass size={15} aria-hidden="true" />
       </button>}
     </div>

@@ -14,7 +14,7 @@ const proof = { identityVerified: true, ownerScoped: true, serverAuthorized: tru
   auditReady: true, idempotent: true };
 const REQ = "55555555-5555-4555-8555-555555555555";
 
-test("every specialist incl REACH has a write dispatch, none analyze-only", () => {
+test("every specialist incl BEACON has a write dispatch, none analyze-only", () => {
   for (const id of ["story","echo","polaris","orbit","forge","pulse","link","discover","reach"]) {
     assert.ok(SPECIALIST_WORKSPACES[id], id);
     assert.equal(SPECIALIST_TOOL_MATRIX[id].policy_action, "save_owner_draft", id);

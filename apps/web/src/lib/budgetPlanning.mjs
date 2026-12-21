@@ -1,4 +1,4 @@
-// POLARIS: local budget math in integer cents; no payment or payout operations.
+// MERIDIAN: local budget math in integer cents; no payment or payout operations.
 // Withdrawal fee is 7% on Free, 3% on Premium, 1% on Unlimited; planning defaults to
 // the Free rate unless the caller passes the Premium rate. The provider's
 // processing fees and available cleared balance are not inferred here.

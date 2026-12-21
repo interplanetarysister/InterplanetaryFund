@@ -29,7 +29,7 @@ export default function PulseApplicationPreparation({opportunity,campaign}) {
   try{await navigator.clipboard.writeText(guide);setNotice("Preparation worksheet copied for your review. No application was submitted.");}
   catch{setNotice("Clipboard unavailable. Select the worksheet text to copy manually.");}
  }
- return <section className="mt-3 rounded-xl border border-border p-3" aria-label="PULSE application preparation">
+ return <section className="mt-3 rounded-xl border border-border p-3" aria-label="AURORA application preparation">
   <button type="button" className="min-h-11 w-full text-left text-sm font-semibold" aria-expanded={expanded} aria-controls={panelId}
    onClick={()=>setExpanded(x=>!x)}>{expanded?"Hide":"Prepare"} an application worksheet</button>
   {expanded&&<div id={panelId} className="mt-3 space-y-3">

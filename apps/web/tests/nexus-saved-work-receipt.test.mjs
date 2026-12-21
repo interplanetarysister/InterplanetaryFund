@@ -1,4 +1,4 @@
-// NEXUS saved-work receipt (2026-12-16): "Open saved work" must land on
+// ZENITH saved-work receipt (2026-12-16): "Open saved work" must land on
 // the exact saved draft (/agents?saved=<id>#saved-work), not the generic
 // specialist workspace. The Agents page opens shared team history for a
 // valid saved id, highlights that entry, and signed-out visitors get a

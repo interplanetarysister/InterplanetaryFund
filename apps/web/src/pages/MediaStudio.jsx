@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { uploadMyMedia, listMyMedia, downloadMyMedia } from "@/api/memberMedia";
 import { authClient } from "@/api/auth";
 import { listOwnerCampaigns } from "@/api/ownerCampaigns";
@@ -1247,14 +1247,20 @@ export default function MediaStudio() {
   }
 
   // Generated content links to the owner's donation page: resolve it once
-  // (newest active campaign, else newest draft) for publish captions.
+  // for publish captions. An explicit ?donationCampaign=<id> (from the
+  // donation-page generator's "Create content for it") wins when that
+  // campaign is in the owner's own list; otherwise newest active, else
+  // newest draft. Someone else's id never links.
+  const [searchParams] = useSearchParams();
+  const explicitDonationCampaignId = searchParams.get("donationCampaign") || "";
   useEffect(() => {
     let active = true;
     listOwnerCampaigns(authClient())
-      .then(rows => { if (active) setDonationCampaign(pickDonationCampaign(rows)); })
+      .then(rows => { if (active)
+        setDonationCampaign(pickDonationCampaign(rows, explicitDonationCampaignId)); })
       .catch(() => { if (active) setDonationCampaign(null); });
     return () => { active = false; };
-  }, []);
+  }, [explicitDonationCampaignId]);
   const donationUrl = donationCampaign
     ? donationPageUrl(window.location.origin, donationCampaign.id) : "";
   // The composer caption itself carries the donation link exactly once:
@@ -1369,6 +1375,7 @@ export default function MediaStudio() {
             </div>
           </CollapsibleSection>
           <AIVideoStudio
+            donationCampaignId={explicitDonationCampaignId}
             generatedImage={generatedImage}
             videoFocusNonce={videoFocusNonce}
             imageStudio={(

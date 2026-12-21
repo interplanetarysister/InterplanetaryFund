@@ -1,5 +1,5 @@
 // Phase 1 single-agent orchestrator (owner approval 2026-12-15):
-// NEXUS executes specialist draft/save dispatch itself and returns the
+// ZENITH executes specialist draft/save dispatch itself and returns the
 // finished work + receipt URL in the same reply. Money/publish/send/
 // submit/consent checkpoints and advice questions never execute.
 import test from "node:test";
@@ -79,7 +79,7 @@ function harness({ campaigns = [], failAgentRecords = 0, termsVersion = "2026-12
     SUPABASE_PUBLISHABLE_KEY: "public-test",
     AI: { run: async (model, { messages }) => {
       const system = messages[0].content;
-      if (system.includes("Story Agent") || system.includes("story draft"))
+      if (system.includes("You are SAGA") || system.includes("story draft"))
         return { response: LONG_STORY };
       if (system.includes("supporter message draft"))
         return { response: JSON.stringify({ subject: "Thank you",
@@ -149,7 +149,7 @@ test("story draft with no campaign yet is saved as a private draft with receipt"
   assert.equal(body.dispatch.saved_record_id, RECORD);
   assert.match(body.answer, new RegExp(`agents\\?saved=${RECORD}#saved-work`));
   assert.doesNotMatch(body.answer, /agents\?agent=story/);
-  assert.match(body.answer, /STORY drafted and saved/);
+  assert.match(body.answer, /SAGA drafted and saved/);
   assert.ok(body.answer.length >= 1000, "finished story is in the same reply");
   const record = h.calls.find(([url, method, b]) =>
     url.endsWith("/rpc/ifund_team_record_agent") && method === "POST" &&
@@ -179,7 +179,7 @@ test("strategy brief and budget check execute as saved specialist drafts", async
   assert.equal(brief.dispatch.receipt_url,
     `https://interplanetaryfund.com/agents?saved=${RECORD}#saved-work`);
   assert.ok(countParagraphs(brief.answer) <= 2, "2-paragraph cap holds");
-  assert.match(brief.answer, /POLARIS drafted and saved/);
+  assert.match(brief.answer, /MERIDIAN drafted and saved/);
 
   const h2 = harness();
   const budget = await (await routeTeamQuestion(
@@ -190,7 +190,7 @@ test("strategy brief and budget check execute as saved specialist drafts", async
   assert.ok(countParagraphs(budget.answer) <= 2);
 });
 
-test("thank-you email draft saves via ECHO; sending stays a checkpoint", async () => {
+test("thank-you email draft saves via RESONANCE; sending stays a checkpoint", async () => {
   const h = harness({ campaigns: [ownCampaign] });
   const body = await (await routeTeamQuestion(
     request("Prepare a thank-you email for my supporters"), h.env, h.fetcher)).json();
@@ -219,7 +219,7 @@ test("advice and money asks never produce a completed dispatch", async () => {
   assert.equal(h.calls.some(([, method]) => method === "PATCH"), false);
 
   // Live flaw 2026-12-16: negated action verbs in an advice request
-  // ("don't create or change anything") produced a Prepared-for-POLARIS
+  // ("don't create or change anything") produced a Prepared-for-MERIDIAN
   // card instead of a direct answer.
   const h3 = harness({ campaigns: [ownCampaign] });
   const tip = await (await routeTeamQuestion(
@@ -301,12 +301,12 @@ test("completed dispatch history renders the saved draft, never raw JSON", async
     checkpoint: "Nothing has been published or sent.",
     result: { deliverable: "strategy brief draft", draft_text: "Start with the goal in one sentence." },
   } }));
-  assert.match(shown, /Done by POLARIS/);
+  assert.match(shown, /Done by MERIDIAN/);
   assert.match(shown, /Start with the goal/);
   assert.doesNotMatch(shown, /chief_of_staff_dispatch|draft_text/);
 });
 
-test("single-agent UI: NEXUS chat, team roster, no picker, one team permission", async () => {
+test("single-agent UI: ZENITH chat, team roster, no picker, one team permission", async () => {
   const { readFileSync } = await import("node:fs");
   const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
   const messaging = read("../apps/web/src/pages/Messaging.jsx");
@@ -314,26 +314,26 @@ test("single-agent UI: NEXUS chat, team roster, no picker, one team permission",
   assert.doesNotMatch(messaging, /Choose an agent|openAgent|AGENT_ORDER/);
   const chat = read("../apps/web/src/components/agents/MemberAgentChat.jsx");
   assert.match(chat, /const selected = "nexus"/);
-  assert.match(chat, /Chat with NEXUS/);
+  assert.match(chat, /Chat with ZENITH/);
   assert.match(chat, /AgentTeamRoster/);
-  assert.match(chat, /One permission covers NEXUS and the whole specialist team/);
+  assert.match(chat, /One permission covers ZENITH and the whole specialist team/);
   const panel = read("../apps/web/src/components/agents/AgentSidePanel.jsx");
   assert.match(panel, /const identity = "nexus"/);
   assert.doesNotMatch(panel, /Switch agent|ifund-agent-panel-choices/);
   const board = read("../apps/web/src/pages/AgentsTeam.jsx");
   assert.doesNotMatch(board, /Who should answer|Pick a specialist|select a specialist yourself/);
   assert.match(board, /const agentMode="nexus"/);
-  assert.match(board, /Your team behind NEXUS/);
-  assert.match(board, /One AI permission covers NEXUS and the whole team/);
+  assert.match(board, /Your team behind ZENITH/);
+  assert.match(board, /One AI permission covers ZENITH and the whole team/);
   const roster = read("../apps/web/src/components/agents/AgentTeamRoster.jsx");
-  assert.match(roster, /You chat with NEXUS — one agent, one conversation, no picking who to ask/);
-  assert.match(roster, /One AI permission covers NEXUS and the whole specialist team/);
+  assert.match(roster, /You chat with ZENITH — one agent, one conversation, no picking who to ask/);
+  assert.match(roster, /One AI permission covers ZENITH and the whole specialist team/);
   assert.match(roster, /money movement/);
-  assert.match(roster, /optional shortcuts — ask NEXUS here/);
+  assert.match(roster, /optional shortcuts — ask ZENITH here/);
   const consent = read("../apps/web/src/components/permissions/AIPermissionPreferences.jsx");
-  assert.match(consent, /a grant\n\/\/ for NEXUS is a grant for every IFund specialist/);
+  assert.match(consent, /a grant\n\/\/ for ZENITH is a grant for every IFund specialist/);
   assert.match(consent, /never grant access agent by agent/);
-  // History is one NEXUS thread; specialist attribution stays on items.
+  // History is one ZENITH thread; specialist attribution stays on items.
   const { groupMemberAgentHistory } = await import("../apps/web/src/lib/memberAgentHistory.mjs");
   const grouped = groupMemberAgentHistory([
     { event_key: "11111111-1111-4111-8111-111111111111", speaker: "agent", agent_id: "story", content: "Draft saved.", recorded_at: "2026-12-15T00:01:00Z" },

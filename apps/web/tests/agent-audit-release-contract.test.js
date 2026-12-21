@@ -14,19 +14,19 @@ test("publication editors expose stable field focus targets",() => {
   assert.match(gate,/Go to suggested field/);
   assert.match(gate,/\.focus\(\{ preventScroll: true \}\)/);
 });
-test("PULSE notifications are keyed to individual watchers, not only the opportunity",() => {
+test("AURORA notifications are keyed to individual watchers, not only the opportunity",() => {
   const sql=read("../../../supabase/migrations/20261113_ifund_pulse_opportunity_watches.sql");
   assert.match(sql,/v_watch\.owner_id::text/);
   assert.match(sql,/ifund_opportunity_watch_change_trigger/);
 });
-test("FORGE quota is race-safe and ECHO requires member opt-in",() => {
+test("CRUCIBLE quota is race-safe and RESONANCE requires member opt-in",() => {
   const forge=read("../../../supabase/migrations/20261113_ifund_growth_experiment_tracker.sql");
   const echo=read("../../../supabase/migrations/20261113_ifund_echo_opted_in_updates.sql");
   assert.match(forge,/pg_advisory_xact_lock/);
   assert.match(echo,/outreach_opt_in is true/);
   assert.match(echo,/v_actual<>v_eligible/);
 });
-test("NEXUS scheduler is bounded and opt-in, with no external callback",() => {
+test("ZENITH scheduler is bounded and opt-in, with no external callback",() => {
   const sql=read("../../../supabase/migrations/20261113_ifund_nexus_scheduled_briefs.sql");
   const cron=read("../../../supabase/migrations/20261113_ifund_nexus_opted_in_daily_cron.sql");
   assert.match(sql,/where p\.enabled and p\.next_run_at<=now\(\)/);

@@ -44,7 +44,7 @@ const PENDING = [
   "supabase/migrations/20261115_ifund_mobile_organizer_blocks.sql",
   "supabase/migrations/20261110_ifund_current_legal_terms_sync.sql",
   "supabase/migrations/20261110225840_ifund_campaign_creation_state_20261110.sql",
-  // Private operations room (NEXUS advisory analysis): canonical upstream
+  // Private operations room (ZENITH advisory analysis): canonical upstream
   // contract — table + RLS + browser write grants.
   "supabase/migrations/20261120114500_ifund_agent_operations_room.sql",
   // Review-completed PUBLIC revocation for the managed-campaign audit guard.

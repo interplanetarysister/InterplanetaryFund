@@ -9,7 +9,7 @@ import { authClient } from "@/api/auth";
 import { Link } from "react-router-dom";
 import { isNativeBundle } from "@/lib/nativeApi";
 import { FUELING_AMOUNT_CHIPS, feeScheduleLabel } from "@/lib/fuelingBay.mjs";
-import { natureImageForCategory, NATURE_CREDITS } from "@/lib/sectorThemes.mjs";
+import { natureImageForCategory } from "@/lib/sectorThemes.mjs";
 import { campaignCoverSource, isCampaignVideo } from "@/lib/campaignTheme.mjs";
 import { useNatureImage } from "@/lib/useNatureImage";
 
@@ -67,7 +67,6 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
   const nativeCheckoutUnavailable = isNativeBundle();
   const natureKey = natureImageForCategory(campaign?.category);
   const natureSrc = useNatureImage(natureKey);
-  const natureCredit = NATURE_CREDITS.find((credit) => credit.key === natureKey);
   const campaignCover = campaignCoverSource(campaign || {});
   const campaignThumb = campaignCover && !isCampaignVideo(campaignCover) ? campaignCover : "";
   // The preview site accepts only isolated PayPal sandbox payments.
@@ -386,7 +385,6 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
         {status==="capturing"&&<p role="status">Verifying PayPal capture and saving your donation… Please keep checkout open.</p>}
         {error&&!sdkFailed&&<p role="alert" className="text-xs text-red-700">{error}</p>}
       </div>}
-      {natureSrc && natureCredit && <p className="border-t border-[#e5ebf5] px-5 py-3 text-xs text-slate-500 sm:px-6">Nature scenery: {natureCredit.title} by {natureCredit.author} · {natureCredit.license}{natureCredit.retina?.includes("AI-recreated") ? " · AI-recreated adaptation" : ""}</p>}
     </DialogContent>
   </Dialog>;
 }

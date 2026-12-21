@@ -663,7 +663,7 @@ export default function CampaignWorkspace() {
       {tab === "map" && (
         <div role="tabpanel" id="workspace-panel-map" aria-labelledby="workspace-tab-map" className="space-y-5">
           <h2 className="text-xl font-semibold">Campaign map</h2>
-          <p className="text-sm text-muted-foreground">Approximate city-level location only — never your home address. Ask Nexus in the existing agent chat to find nearby opt-in campaigns; sponsor/venue discovery and routing stay off until a compliant free provider is enabled.</p>
+          <p className="text-sm text-muted-foreground">Approximate city-level location only — never your home address. Ask ZENITH in the existing agent chat to find nearby opt-in campaigns; sponsor/venue discovery and routing stay off until a compliant free provider is enabled.</p>
           <CampaignLocationFields form={form} change={change} disabled={disabled} />
           <ul className="space-y-2 text-sm" aria-label="Map capability status">
             <li className="rounded-xl border border-border p-3">Nearby IFund campaigns: available (opt-in, approximate)</li>

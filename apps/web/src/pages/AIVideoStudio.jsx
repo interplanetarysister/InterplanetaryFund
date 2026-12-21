@@ -11,6 +11,7 @@ import { plural } from "@/lib/plural.mjs";
 import MediaLibraryLink from "@/components/media/MediaLibraryLink";
 import { provenanceMeta } from "@/lib/mediaStudio.mjs";
 import { motionPromptForImage } from "@/lib/studioProjectState.mjs";
+import { captionWithDonationLink, donationPageUrl, pickDonationCampaign } from "@/lib/donationPage.mjs";
 import { Link } from "react-router-dom";
 
 const field = "mt-2 w-full min-h-11 rounded-xl border border-input bg-background px-4 py-2";
@@ -110,7 +111,7 @@ const SERVER_TYPES = [
  * the deployment has not enabled the provider flag, this section says so
  * plainly instead of pretending to generate.
  */
-export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedImage, videoFocusNonce } = {}) {
+export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedImage, videoFocusNonce, donationCampaignId = "" } = {}) {
   const [availability, setAvailability] = useState("checking");
   const [platformEnabled, setPlatformEnabled] = useState(false);
   const [selfHostedAvailable, setSelfHostedAvailable] = useState(false);
@@ -129,6 +130,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [pilot, setPilot] = useState(null);
   const [campaigns, setCampaigns] = useState([]);
+  const [campaignsLoaded, setCampaignsLoaded] = useState(false);
   const [campaignId, setCampaignId] = useState("");
   const [goalTitle, setGoalTitle] = useState("");
   const [goalCategory, setGoalCategory] = useState("");
@@ -241,8 +243,11 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
     // empty — the member can still name a goal or plan as the subject,
     // but a description alone is never enough to generate.
     listOwnerCampaigns(authClient())
-      .then((rows) => { if (mounted.current) setCampaigns(Array.isArray(rows) ? rows : []); })
-      .catch(() => { if (mounted.current) setCampaigns([]); });
+      .then((rows) => { if (mounted.current) {
+        setCampaigns(Array.isArray(rows) ? rows : []);
+        setCampaignsLoaded(true);
+      } })
+      .catch(() => { if (mounted.current) { setCampaigns([]); setCampaignsLoaded(true); } });
     // Library stills for start/end frames and storyboard scenes — IFund
     // image generator stills and uploaded stills alike, each labelled
     // with its stored provenance.
@@ -832,6 +837,17 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
     );
   }
 
+  // Generated content links to the owner's donation page: both Post
+  // carry-overs append it to the caption exactly once.
+  // undefined = still resolving; null = no donation page yet. An
+  // explicit owned campaign (from Media Studio) wins over the default.
+  const donationCampaign = campaignsLoaded
+    ? pickDonationCampaign(campaigns, donationCampaignId) : undefined;
+  const donationUrl = donationCampaign
+    ? donationPageUrl(window.location.origin, donationCampaign.id) : "";
+  const postCaption = captionWithDonationLink(
+    caption || prompt, donationUrl, donationCampaign?.title);
+
   if (availability !== "enabled") {
     // Image generation is independent of video availability: never hide
     // the embedded image studio behind a video status check.
@@ -1344,10 +1360,20 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
                 onChange={(e) => setCaption(e.target.value)}
                 placeholder="Say what this video is about…" />
             </label>
+            {donationCampaign ? (
+              <p className="text-sm">Posts link to your donation page:{" "}
+                <Link className="font-semibold text-primary underline" to={`/campaign/${donationCampaign.id}`}>{donationCampaign.title}</Link>
+                {donationCampaign.status !== "active" && <span className="text-muted-foreground"> (draft — publish it to receive donations)</span>}
+              </p>
+            ) : donationCampaign === null && (
+              <p className="text-sm">No donation page yet.{" "}
+                <Link className="font-semibold text-primary underline" to="/donation-page">Generate one</Link>
+                {" "}so your content can link to it.</p>
+            )}
             {job?.media_id && (
               <Link className={button + " inline-flex items-center"}
                 to={"/social?attachMedia=" + encodeURIComponent(job.media_id) +
-                  "&caption=" + encodeURIComponent(caption || prompt)}>
+                  "&caption=" + encodeURIComponent(postCaption)}>
                 Post to IFund Social — video and caption carry over
               </Link>
             )}
@@ -1420,7 +1446,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
           {job?.media_id && previewFile ? (
             <Link className={button + " inline-flex items-center justify-center"}
               to={"/social?attachMedia=" + encodeURIComponent(job.media_id) +
-                "&caption=" + encodeURIComponent(caption || prompt)}>
+                "&caption=" + encodeURIComponent(postCaption)}>
               Post
             </Link>
           ) : (

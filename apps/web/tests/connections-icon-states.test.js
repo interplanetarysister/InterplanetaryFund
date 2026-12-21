@@ -127,7 +127,7 @@ test("page bottom clears the fixed Account / Ask IFund pills", () => {
   assert.match(page, /pb-36 pt-8 sm:px-6 sm:pt-10 md:pb-28/);
 });
 
-test("the agent-switcher row wraps so DISCOVER is never cut off", () => {
+test("the agent-switcher row wraps so ASTROLABE is never cut off", () => {
   const choices = companionCss.match(/\.ifund-agent-panel-choices \{[^}]*\}/);
   assert.ok(choices, "panel choices rule exists");
   assert.match(choices[0], /flex-wrap:wrap/);

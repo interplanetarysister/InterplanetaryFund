@@ -13,7 +13,7 @@ const app = read("../src/App.jsx");
 const panels = [
   ["CampaignStrategy", /<h2 className="text-3xl font-bold">Strategy workspace<\/h2>/],
   ["Atlas", /<h2 className="font-display text-3xl font-bold sm:text-4xl">Your campaigns across America and beyond<\/h2>/],
-  ["CommunicationsWorkspace", /<h2 className="text-3xl font-bold">ECHO · Communications workspace<\/h2>/],
+  ["CommunicationsWorkspace", /<h2 className="text-3xl font-bold">RESONANCE · Communications workspace<\/h2>/],
 ];
 
 for (const [name, title] of panels) {
@@ -28,7 +28,7 @@ for (const [name, title] of panels) {
 test("panel subsections sit below the panel h2", () => {
   const strategy = read("../src/pages/CampaignStrategy.jsx");
   assert.match(strategy, /<h3 className="text-lg font-semibold">/);
-  assert.match(strategy, /<h4 className="font-semibold">POLARIS · Writing improvements<\/h4>/);
+  assert.match(strategy, /<h4 className="font-semibold">MERIDIAN · Writing improvements<\/h4>/);
   const atlas = read("../src/pages/Atlas.jsx");
   assert.match(atlas, /<h3>Where campaigns are located<\/h3>/);
   assert.match(atlas, /<h3 className="text-xl font-semibold">Campaign locations<\/h3>/);

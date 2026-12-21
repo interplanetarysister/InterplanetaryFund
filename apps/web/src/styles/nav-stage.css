@@ -219,7 +219,7 @@
 /* Acceptance repairs 2026-12-18 (mobile header / drawer / floating pills).
    This file is imported after index.css, so these rules win the cascade
    over the equal-specificity 9rem reserves in index.css /
-   styles-ifund-studio.css. At <=480px the Account + Ask NEXUS pills stack
+   styles-ifund-studio.css. At <=480px the Account + Ask ZENITH pills stack
    (bottom 82px + 46px + 10px gap + 46px = top edge 184px above the
    viewport bottom, plus safe-area), so the 9rem (144px) reserve left the
    last ~40px of scrollable content under the pills; 12.5rem (200px)

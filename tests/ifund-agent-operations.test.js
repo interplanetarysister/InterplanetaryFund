@@ -78,7 +78,7 @@ test("each analysis failure stage names itself instead of one flattened message"
  assert.equal(tooManyResponse.status,503);
  assert.equal(tooManyBody.code,"ops_evidence_invalid");
  assert.equal(tooMany.calls.some(c=>c.method==="POST"&&c.path.endsWith("/ifund_agent_operations_messages")),false);
- // D1 clamp: an over-long NEXUS answer is clamped and the review completes
+ // D1 clamp: an over-long ZENITH answer is clamped and the review completes
  // and is stored — length variance no longer fails the whole review.
  const longAnswer=harness({teamResult:{agent:"nexus",answer:"x".repeat(6001),actions_performed:false,consultations:[]}});
  const longResponse=await routeAgentOperations(REQUEST("Discuss the budget and story"),longAnswer.env,longAnswer.fetcher);
@@ -103,7 +103,7 @@ test("private UI depends on server-verified admin role and never posts as an age
  assert.match(router,/routeAgentOperations/);
 });
 
-test("only saved admin assignment may be sent to NEXUS by reference",async()=>{
+test("only saved admin assignment may be sent to ZENITH by reference",async()=>{
  const id="33333333-3333-4333-8333-333333333333";
  const valid={id,body:"Please review the campaign story and budget",event_type:"assignment",speaker_type:"admin",source_kind:"admin_post"};
  const h=harness({assignment:valid});
@@ -162,7 +162,7 @@ test("private discussion follows real saved room history and writes agent replie
  assert.equal(result.actions_performed,false);
  assert.ok(h.calls.some(c=>c.method==="POST"&&c.path.endsWith("/ifund_agent_operations_messages")));
 });
-test("private room UI links discussion posts and assignments to actual NEXUS responses",()=>{
+test("private room UI links discussion posts and assignments to actual ZENITH responses",()=>{
  const source=readFileSync(new URL("../apps/web/src/components/agents/AgentOperationsRoom.jsx",import.meta.url),"utf8");
  assert.match(source,/\["assignment","discussion"\]\.includes\(kind\)/);
  assert.match(source,/body:JSON\.stringify\(payload\)/);

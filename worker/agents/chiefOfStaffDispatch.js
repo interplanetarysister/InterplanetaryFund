@@ -1,10 +1,10 @@
-// NEXUS chief-of-staff dispatch + Phase 1 single-agent orchestration
+// ZENITH chief-of-staff dispatch + Phase 1 single-agent orchestration
 // (owner directives 2026-11-26 and 2026-12-15).
 //
-// NEXUS is the member-facing front door. When a member explicitly asks
-// NEXUS to DO a single-specialist draft/save task ("draft my story and
+// ZENITH is the member-facing front door. When a member explicitly asks
+// ZENITH to DO a single-specialist draft/save task ("draft my story and
 // save it", "prepare a strategy brief", "check my budget breakdown"),
-// NEXUS now executes that dispatch server-side in the same reply: the
+// ZENITH now executes that dispatch server-side in the same reply: the
 // specialist produces the draft, it is saved owner-scoped, the save is
 // verified, and the reply carries the finished work plus a receipt URL.
 // No workspace hop, no one-tap launch for SAFE + SCOPED draft/save work.
@@ -16,11 +16,12 @@
 // "prepared" (member launches the specialist workspace) or "needs_input"
 // (one clear question back), with actions_performed:false. Advice
 // questions are never dispatched and never produce a fake completed edit.
-// NEXUS itself holds no money/publish tools; every execution routes
+// ZENITH itself holds no money/publish tools; every execution routes
 // through one specialist's least-privilege matrix entry and the
 // agentActionPolicy tier check below.
 import { TRAINING_ROUTE_RULES } from "../../apps/web/src/lib/agentTrainingDirectory.mjs";
 import { redactTeamCredentials } from "./teamContext.js";
+import { agentDisplayName } from "./agentDisplayName.mjs";
 import { assessAgentAction } from "./agentActionPolicy.mjs";
 import {
   AGENT_GROUNDING_RULE, authoredStory, extractPurpose, hasNegatedPublish,
@@ -44,7 +45,7 @@ export const SPECIALIST_WORKSPACES = Object.freeze({
 });
 
 // Least-privilege tool matrix (Phase 1): the ONLY policy action each
-// specialist may execute through a NEXUS dispatch, the deliverable it
+// specialist may execute through a ZENITH dispatch, the deliverable it
 // produces, and the checkpoint that stays with the member. Anything not
 // listed here is not granted; model suggestions never confer capability.
 export const SPECIALIST_TOOL_MATRIX = Object.freeze({
@@ -259,14 +260,14 @@ const FALLBACK_DRAFTS = Object.freeze({
 
 function specialistMessages({ dispatch, question, history }) {
   const matrix = SPECIALIST_TOOL_MATRIX[dispatch.specialist];
-  const name = dispatch.specialist.toUpperCase();
+  const name = agentDisplayName(dispatch.specialist);
   const ownFacts = (Array.isArray(history) ? history : [])
     .filter(event => event?.speaker === "user" && typeof event.content === "string")
     .slice(-4).map(event => redactTeamCredentials(event.content).slice(0, 600));
   const story = dispatch.specialist === "story";
   return [
     { role: "system", content: [
-      `You are ${name}, an Interplanetary Fund specialist subagent. NEXUS dispatched this task to you; produce the finished ${matrix.deliverable} itself, not instructions for making one.`,
+      `You are ${name}, an Interplanetary Fund specialist subagent. ZENITH dispatched this task to you; produce the finished ${matrix.deliverable} itself, not instructions for making one.`,
       AGENT_GROUNDING_RULE,
       "Use only facts the member supplied. Never invent names, amounts, deadlines, donations, outcomes, provider terms, or eligibility.",
       "You have no money, publishing, sending, submission, or account-connection tools in this task, and you must not claim anything was sent, published, submitted, connected, or paid. This is a private draft the member reviews.",
@@ -343,8 +344,8 @@ export async function executeDispatchDraft({ dispatch, question, history = [], g
   const receiptPath = savedWorkReceiptPath(saved.id);
   const completed = { ...record, context_saved: true, saved_record_id: saved.id,
     receipt_path: receiptPath, receipt_url: RECEIPT_ORIGIN + receiptPath };
-  const name = dispatch.specialist.toUpperCase();
-  const receipt = `Done — ${name} drafted and saved your ${plan.deliverable}, and NEXUS verified the save: ${completed.receipt_url}. ${completed.checkpoint}`;
+  const name = agentDisplayName(dispatch.specialist);
+  const receipt = `Done — ${name} drafted and saved your ${plan.deliverable}, and ZENITH verified the save: ${completed.receipt_url}. ${completed.checkpoint}`;
   const answer = dispatch.specialist === "story"
     ? `${receipt}\n\n${draftText}`
     : limitParagraphs(`${receipt}\n\n${draftText}`);

@@ -2,7 +2,7 @@
  * Strict, local intent routing for optional spoken site navigation.
  * These intents NEVER publish, modify accounts, grant OAuth scopes or post.
  * Commands requiring authorization open the existing authenticated UI.
- * Unknown language falls through to the authorized NEXUS question service.
+ * Unknown language falls through to the authorized ZENITH question service.
  */
 const tidy = value => typeof value === "string"
   ? value.trim().toLowerCase().replace(/[.!?]+$/u, "").replace(/\s+/gu, " ")
@@ -18,7 +18,7 @@ const intents = Object.freeze([
   { id:"external_publish",route:"/connections",label:"Review connected-platform publishing",member:true,matcher:/^(?:(?:please )?(?:help me|take me to|open|go to) )?(?:publish|share|post) (?:my |a |the )?(?:fundraiser|campaign|update|post) (?:to|on|through) (?:my )?(?:connected (?:accounts?|platforms?)|facebook|instagram|tiktok|reddit|x|twitter|bluesky|linkedin)$/u },
   { id:"connections",route:"/connections",label:"Connected accounts",member:true,matcher:/^(?:(?:please )?(?:take me to|open|go to|show me|show my) )?(?:my )?(?:connections|connected accounts|connected platforms|integrations)$/u },
   { id:"dashboard",route:"/dashboard",label:"Dashboard",member:true,matcher:/^(?:(?:please )?(?:take me to|open|go to|show me|show my) )?(?:my )?(?:dashboard|workspace)$/u },
-  { id:"agents",route:"/agents",label:"Agent team",matcher:/^(?:(?:please )?(?:take me to|open|go to|show me|show my) )?(?:my )?(?:agent team|agents|chief of staff|nexus)$/u },
+  { id:"agents",route:"/agents",label:"Agent team",matcher:/^(?:(?:please )?(?:take me to|open|go to|show me|show my) )?(?:my )?(?:agent team|agents|chief of staff|zenith|nexus)$/u },
   { id:"discover",route:"/discover",label:"Discover campaigns",matcher:/^(?:(?:please )?(?:take me to|open|go to|show me|show my) )?(?:discover|explore campaigns|campaign discovery)$/u },
 ]);
 export function interpretVoiceSiteCommand(transcript,{authenticated=false}={}) {
@@ -49,7 +49,7 @@ export function voiceSiteGuidance(action) {
 // A user-triggered, local mic utterance can open a PRIVATE, unsaved Mission.
 // No account is created, and no fundraisers or provider actions are started.
 export function goalPromptFromVoice(transcript){
- const raw=typeof transcript==="string"?transcript.trim().replace(/^(?:hey |okay |ok )?(?:alexa|nexus|ifund)[,;.! ]+/i,""):"";
+ const raw=typeof transcript==="string"?transcript.trim().replace(/^(?:hey |okay |ok )?(?:alexa|zenith|nexus|ifund)[,;.! ]+/i,""):"";
  if(raw.length<18||raw.length>1500)return null;
  if(!/^(?:i|we|my family|our family) (?:want|need|wish|hope|would like|could use)\b/i.test(raw)&&
     !/^help me (?:with|to|achieve|start|build|find)\b/i.test(raw))return null;

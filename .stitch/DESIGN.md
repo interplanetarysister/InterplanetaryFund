@@ -6,6 +6,9 @@ description: >
   It captures the current shipped visual language so Stitch can generate new
   screens without replacing components, changing authorization, or touching
   payments. Tokens are normative; prose explains intent and application.
+# Rename 2026-12-20: chief-of-staff agent display name is now ZENITH
+# (formerly NEXUS; internal id stays "nexus"). Captures/references in this
+# folder predate the rename and keep the old name as historical record.
 # Revision 2026-11-25 (Cosmic Humanism 2027, owner decision; rebased onto
 # PR #378/#379 the same day): Stitch Cosmic Geometry is the canonical design
 # system. Dark theme is Midnight Orbit / Orbital Surface with Photon Cyan

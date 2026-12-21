@@ -55,12 +55,12 @@ test("audio splits into four numbered stages, only tracks open by default", () =
   assert.match(studio, /Music-softening under voice is live playback only and is not baked into the file/);
 });
 
-test("create summaries are 44px and optional help folds behind NEXUS cards", () => {
+test("create summaries are 44px and optional help folds behind ZENITH cards", () => {
   const create = read("src/pages/CreateCampaign.jsx");
   assert.doesNotMatch(create, /<summary className="cursor-pointer py-2/);
   assert.doesNotMatch(create, /min-h-10 items-center gap-2/);
-  for (const label of ["Name help from NEXUS (optional)", "Story help from NEXUS (optional)",
-    "More AI creations (optional)", "Talk through it with NEXUS (optional)"]) {
+  for (const label of ["Name help from ZENITH (optional)", "Story help from ZENITH (optional)",
+    "More AI creations (optional)", "Talk through it with ZENITH (optional)"]) {
     assert.ok(create.includes(label), label);
   }
   // Trial balance (quota honesty) and publish authorization stay visible.

@@ -1,5 +1,5 @@
 import "@/styles-sacred-social.css";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { getCampaignDetail, listPublicVideoCampaigns } from "@/api/publicData";
 import { unifiedSocialEntries } from "@/lib/unifiedSocialFeed.js";
@@ -19,6 +19,7 @@ import { loadServerSocialDraft, saveServerSocialDraft, clearServerSocialDraft } 
 import { listMyMedia, uploadMyMedia, validateLibraryFile } from "@/api/memberMedia";
 import MediaLibraryLink, { MediaKindIcon } from "@/components/media/MediaLibraryLink";
 import { socialComposeTargets } from "@/lib/socialComposeTargets.mjs";
+import { mergeCarryCaption } from "@/lib/donationPage.mjs";
 import PlanetLeaderboard from "@/components/planets/PlanetLeaderboard";
 import { getActiveFeatured, getPlanetCounts, planetTargetForEntry } from "@/lib/planetApi";
 import { rankFeed, chronologicalFeed } from "@/lib/planets.mjs";
@@ -182,10 +183,24 @@ export default function SocialFeedPage({ community = false }) {
     return () => { active = false; };
   }, [community]);
 
+  const lastDraftKey = useRef(null);
   useEffect(() => {
-    if (!draftKey) { setBody(""); return; }
-    try { setBody(localStorage.getItem(draftKey) || ""); } catch { setBody(""); }
-  }, [draftKey]);
+    if (!draftKey) { if (lastDraftKey.current) setBody(""); lastDraftKey.current = null; return; }
+    let stored = "";
+    try { stored = localStorage.getItem(draftKey) || ""; } catch { stored = ""; }
+    // Session resolves after mount: restoring the saved draft must not
+    // wipe a studio carry-over caption that already landed — merge it
+    // onto the saved draft (donation link exactly once). An account
+    // switch still replaces the previous account's draft outright.
+    const switched = lastDraftKey.current && lastDraftKey.current !== draftKey;
+    lastDraftKey.current = draftKey;
+    if (attachMediaId && carryCaption)
+      setBody(() => mergeCarryCaption(stored, carryCaption, MAX_POST_LENGTH));
+    else if (switched)
+      setBody(stored);
+    else
+      setBody(previous => previous || stored);
+  }, [draftKey, attachMediaId, carryCaption]);
 
   useEffect(() => {
     const id = campaignToShare;
@@ -257,14 +272,29 @@ export default function SocialFeedPage({ community = false }) {
     if (!draftKey || !canPost) return;
     let active = true;
     loadServerSocialDraft().then(saved => {
-      if (active && saved) setBody(previous => previous || saved);
+      if (!active || !saved) return;
+      setBody(previous => {
+        if (!previous) return saved;
+        // Carry-over landed before the account draft: append its
+        // caption (with donation link) to that draft, not instead of it.
+        if (attachMediaId && carryCaption && previous.trim() === carryCaption.trim())
+          return mergeCarryCaption(saved, carryCaption, MAX_POST_LENGTH);
+        return previous;
+      });
     }).catch(() => {});
     return () => { active = false; };
-  }, [draftKey, canPost]);
+  }, [draftKey, canPost, attachMediaId, carryCaption]);
 
   useEffect(() => {
-    if (carryCaption) setBody(previous => previous || carryCaption.slice(0, MAX_POST_LENGTH));
-  }, [carryCaption]);
+    if (!carryCaption) return;
+    // Studio Post carry-over (attachMedia): append its caption — with
+    // the donation link — to an existing draft instead of dropping it,
+    // unless that link is already in the draft.
+    if (attachMediaId)
+      setBody(previous => mergeCarryCaption(previous, carryCaption, MAX_POST_LENGTH));
+    else
+      setBody(previous => previous || carryCaption.slice(0, MAX_POST_LENGTH));
+  }, [carryCaption, attachMediaId]);
 
   useEffect(() => {
     if (!attachMediaId || !/^[0-9a-f-]{36}$/i.test(attachMediaId) || !user) return;

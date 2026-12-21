@@ -431,7 +431,7 @@ test("draft builder: editorial-review shape with agreed finding_id", () => {
   assert.equal(draft.finding_id, "disaster_promotion_abcdef12");
   assert.ok(draft.finding_id.length >= 4 && draft.finding_id.length <= 64);
   // Mirrors the ifund_disaster_checkin_answer insert exactly (the live path):
-  // ECHO leads the drafting task; the agents draft the post at review time.
+  // RESONANCE leads the drafting task; the agents draft the post at review time.
   assert.equal(draft.lead_agent, "echo");
   assert.deepEqual(draft.review_agents, ["echo", "story", "nexus"]);
   assert.equal(draft.task_title, "Draft disaster-relief promotion for the campaign");

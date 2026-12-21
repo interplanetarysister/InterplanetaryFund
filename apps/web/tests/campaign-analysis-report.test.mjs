@@ -20,7 +20,7 @@ const fixture = {
 test("report has six named+numbered stages in order", () => {
   assert.deepEqual(ANALYSIS_STAGES.map(s => [s.n, s.name]), [
     [1, "Ratings"], [2, "Fix first"], [3, "Funding options"],
-    [4, "Your next steps"], [5, "Groups & accounts"], [6, "Ask NEXUS"],
+    [4, "Your next steps"], [5, "Groups & accounts"], [6, "Ask ZENITH"],
   ]);
 });
 

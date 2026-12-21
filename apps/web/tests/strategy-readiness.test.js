@@ -28,9 +28,9 @@ test("Strategy workspace gives safe, non-autonomous editing guidance", () => {
   assert.equal(AGENT_WORKSPACES.find(x=>x.service==="strategy_agent")?.path,"/strategy");
 });
 
-test("Strategy analysis page connects the Story Agent for editing a campaign story", () => {
+test("Strategy analysis page connects SAGA for editing a campaign story", () => {
   const campaign = "11111111-1111-4111-8111-111111111111";
-  // The deep link the page renders must open the Story Agent workspace with
+  // The deep link the page renders must open the SAGA workspace with
   // this campaign preselected (AgentsTeam renders StoryAgent for
   // ?agent=story&campaign=<id>); a plain string URL here would bypass the
   // validated campaign-selection contract in agentFeatureRoutes.
@@ -44,8 +44,8 @@ test("Strategy analysis page connects the Story Agent for editing a campaign sto
   // Story findings offer the agent next to the plain-editor field link, and
   // every campaign card offers story-agent editing beside "Edit campaign".
   assert.match(ui, /fieldId\(finding\) === "campaign-story"/);
-  assert.match(ui, /Edit this story with the Story Agent/);
-  assert.match(ui, /Edit story with the Story Agent/);
+  assert.match(ui, /Edit this story with SAGA/);
+  assert.match(ui, /Edit story with SAGA/);
   // The plain-editor route is preserved: the agent link is an addition, not
   // a replacement for opening the campaign field directly.
   assert.match(ui, /\/campaigns\/" \+ encodeURIComponent\(item\.campaign_id\) \+ "\/edit#campaign-story"/);

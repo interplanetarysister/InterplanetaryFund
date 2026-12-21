@@ -12,22 +12,22 @@ const classify = ({url,oauth=false,readApi=false,webhook=false,checkout=false}) 
 const research = ({officialDocs, dated, approvalEvidence}) =>
   !officialDocs || !dated ? 'unknown' : approvalEvidence ? 'authorization_evidenced' : 'documented_not_authorized';
 
-test('LINK: a public campaign URL never implies API access or checkout custody', () => {
+test('TETHER: a public campaign URL never implies API access or checkout custody', () => {
   assert.equal(classify({url:'https://example.org/campaign/fictional'}),'public_link_only');
   assert.equal(classify({url:'https://example.org/campaign/fictional',checkout:true}),'reject');
   assert.equal(classify({url:'https://example.org/campaign/fictional',webhook:true}),'reject');
 });
-test('LINK: credentials and insecure URLs fail closed; no posting without consent', () => {
+test('TETHER: credentials and insecure URLs fail closed; no posting without consent', () => {
   assert.equal(classify({url:'http://example.org/campaign/fictional'}),'reject');
   assert.equal(classify({url:'https://user:pass@example.org/campaign/fictional'}),'reject');
   const consent = false;
   assert.equal(consent && classify({url:'https://example.org/campaign/fictional',oauth:true})==='oauth_authorized',false);
 });
-test('DISCOVER: official documentation is not proof of negotiated provider access', () => {
+test('ASTROLABE: official documentation is not proof of negotiated provider access', () => {
   assert.equal(research({officialDocs:true,dated:true,approvalEvidence:false}),'documented_not_authorized');
   assert.equal(research({officialDocs:false,dated:false,approvalEvidence:false}),'unknown');
 });
-test('DISCOVER: authorization requires separate evidence and unknown stays unknown', () => {
+test('ASTROLABE: authorization requires separate evidence and unknown stays unknown', () => {
   assert.equal(research({officialDocs:true,dated:true,approvalEvidence:true}),'authorization_evidenced');
   assert.equal(research({officialDocs:true,dated:false,approvalEvidence:true}),'unknown');
 });

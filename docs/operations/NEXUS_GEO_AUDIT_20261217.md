@@ -1,9 +1,9 @@
-# Nexus geospatial audit — 2026-12-17 (Phase A + slice 1)
+# Zenith geospatial audit — 2026-12-17 (Phase A + slice 1)
 Repo interplanetarysister/InterplanetaryFund, base main 8bde61c7.
 Existing reused: Atlas opt-in approximate columns (0.1°), CampaignLocationFields,
 USCampaignMap schematic, gated city-only Nominatim geocode (auth, quotas 10/min
 owner + 1/2s global, cache, attribution, IFUND_GEOCODE_ENABLED), tool-registry,
-bounded executor, single Nexus chat.
+bounded executor, single Zenith chat.
 MAP-001 agents differ → adapter registry added. MAP-002 provider dependency →
 city-only gated, discovery/routing unavailable (no compliant $0 provider).
 MAP-003 costs → fail-closed policy, no paid fallback. MAP-004 privacy →

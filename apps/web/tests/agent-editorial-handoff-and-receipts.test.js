@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { nexusCampaignPriorities } from "../src/lib/nexusTriage.mjs";
 const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
-test("NEXUS ranks unresolved verified editorial tasks ahead of lower-priority campaign checks",()=>{
+test("ZENITH ranks unresolved verified editorial tasks ahead of lower-priority campaign checks",()=>{
  const owned=[{campaign_id:"a",campaign_title:"Community",campaign_status:"draft",verified_captures:0,active_followers:0}];
  const tasks=[{campaign_id:"a",review_status:"owner_action_needed"}];
  const pending=nexusCampaignPriorities(owned,[],tasks);
@@ -13,7 +13,7 @@ test("NEXUS ranks unresolved verified editorial tasks ahead of lower-priority ca
  const done=nexusCampaignPriorities(owned,[],[{campaign_id:"a",review_status:"acknowledged"}]);
  assert.equal(done[0].priority,1);
 });
-test("POLARIS provides per-campaign writing advice with target-field links",()=>{
+test("MERIDIAN provides per-campaign writing advice with target-field links",()=>{
  const page=read("../src/pages/CampaignStrategy.jsx");
  const editor=read("../src/pages/CampaignWorkspace.jsx");
  assert.match(page,/reviewCampaignWideEditorial/);
@@ -23,7 +23,7 @@ test("POLARIS provides per-campaign writing advice with target-field links",()=>
  assert.match(editor,/useLocation\(\)/);
  assert.match(editor,/field\.focus\(\{ preventScroll: true \}\)/);
 });
-test("ECHO reporting counts only recorded in-app notifications and marked-read flags",()=>{
+test("RESONANCE reporting counts only recorded in-app notifications and marked-read flags",()=>{
  const sql=read("../../../supabase/migrations/20261113_ifund_echo_inapp_read_receipts.sql");
  const page=read("../src/components/agents/EchoApprovedMessaging.jsx");
  assert.match(sql,/where d\.owner_id=v_owner/);

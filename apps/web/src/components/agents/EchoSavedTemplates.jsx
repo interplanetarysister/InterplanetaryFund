@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { authClient } from "@/api/auth";
 import { useAuthSession } from "@/hooks/useAuthSession";
 
-/** Owner-only ECHO template library; saving is not consent to delivery. */
+/** Owner-only RESONANCE template library; saving is not consent to delivery. */
 export default function EchoSavedTemplates({message,onApply}) {
   const {user}=useAuthSession();
   const [state,setState]=useState({phase:"loading",rows:[],error:""});
@@ -47,8 +47,8 @@ export default function EchoSavedTemplates({message,onApply}) {
     }catch(e){setNotice(e.message||"Unable to remove template.");}
     finally{setBusy(false)}
   }
-  return <section className="rounded-xl border border-border p-4 space-y-3" aria-label="ECHO personal message templates">
-    <h2 className="font-semibold">ECHO · Reusable message templates</h2>
+  return <section className="rounded-xl border border-border p-4 space-y-3" aria-label="RESONANCE personal message templates">
+    <h2 className="font-semibold">RESONANCE · Reusable message templates</h2>
     <p className="text-xs text-muted-foreground">Save your approved text for future drafts. Templates are private to your account; saving or loading never sends a message.</p>
     {state.phase==="loading"&&<p role="status">Loading templates…</p>}
     {state.phase==="error"&&<p role="alert" className="text-red-600">{state.error}</p>}

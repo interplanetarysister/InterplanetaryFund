@@ -120,7 +120,7 @@ No account will be invented.
 
 ## User-issued agent social-post credentials (2026-12-18)
 
-Owner directive: platform agents (NEXUS + specialists) get social-post
+Owner directive: platform agents (ZENITH + specialists) get social-post
 credentials to automated-post on behalf of users who authorized them,
 authored as the user.
 
