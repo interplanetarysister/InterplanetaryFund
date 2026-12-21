@@ -63,7 +63,7 @@ export function mergeRedirectTarget(destination, search = "", hash = "") {
 }
 
 export const PAGE_TITLES = {
-  "/what-if": "What If?", "/donation-page": "Generate your donation page", "/missions": "My Missions", "/fund-your-mission": "Fund Your Mission", "/sponsor": "Sponsor with IFund", "/admin/sponsor-inquiries": "Sponsor Inquiries",
+  "/what-if": "What If?", "/donation-page": "Build your donation page draft", "/missions": "My Missions", "/fund-your-mission": "Fund Your Mission", "/sponsor": "Sponsor with IFund", "/admin/sponsor-inquiries": "Sponsor Inquiries",
   "/admin": "Administration",
   "/dashboard": "Mission Control", "/help": "Help Center", "/fundraising-tips": "Fundraising Guide", "/admin/help": "Help Center Editor", "/devices": "Connected Devices",
   "/discover": "Star Map", "/events": "Fundraising Events", "/shorts": "Orbit Shorts", "/globe": "Global Globe", "/finances": "Financial Center", "/giving": "My Giving", "/communications": "ECHO Outreach", "/agents": "Agents — Analysis & Recommendations", "/messaging": "Messaging", "/mail": "Mail",

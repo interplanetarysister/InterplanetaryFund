@@ -433,8 +433,9 @@ export default function StoryAgent({ initialCampaignId=null }) {
       )}
       {eligible === false && (
         <p role="status">
-          The writing assistant requires an eligible AI plan. Your account does
-          not have verified access yet.
+          AI writing is not active on your account yet. It comes with the
+          free AI allowance, a trial, or an eligible plan — a paid plan is
+          not required. Your account does not have verified access yet.
         </p>
       )}
       {eligible === null && !loading && error && (

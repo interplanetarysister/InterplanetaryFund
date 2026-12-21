@@ -8,6 +8,7 @@ import { uploadCampaignCover, validateCoverFile } from "@/api/campaignMedia";
 import { makeDraftRequest, requestCampaignDraft, requestFieldAdjust } from "@/api/campaignDraft";
 import FieldAiControls from "@/components/campaigns/FieldAiControls";
 import { nonprofitDescriptor } from "@/lib/storyFieldAdjust.mjs";
+import { isOutlineResult, writingDisclosure } from "@/lib/writingAssistance.mjs";
 import { loadCampaignSetup, saveCampaignSetup, campaignSetupPayload } from "@/api/campaignSetup";
 import { WIZARD_STEPS, emptyWizard, restoreWizard, rememberWizard, forgetWizard, importGuestWizard, withStoryVersion } from "@/lib/campaignWizard";
 import AgentFeatureLauncher from "@/components/agents/AgentFeatureLauncher";
@@ -453,7 +454,10 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
     try {
       const result = await requestCampaignDraft(authClient(), { ...input, campaign_id: linkedCampaignId }, { requestId: id });
       writingRequests.current.delete(key);
-      if(result?.ai_inference===true)window.dispatchEvent(new Event("ifund-ai-creation-completed"));
+      // Whole-draft/section validation keeps `assistance`, not
+      // `ai_inference`: only a real AI result counts as an AI creation;
+      // the free outline (assistance "outline") must not.
+      if(result?.assistance==="assisted")window.dispatchEvent(new Event("ifund-ai-creation-completed"));
       return result;
     } catch (error) {
       if (error?.code === "new_request_required") writingRequests.current.delete(key);
@@ -1042,13 +1046,13 @@ function CampaignComposer({ memberAccess = false, ownerId = null }) {
               <details className="ifund-stage-card border-t border-white/10 px-3 pt-1"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-cyan-100">More AI creations (optional)</summary><PremiumOpportunity context="creator" compact /></details>
               <label className="block text-sm font-medium">Direction for the next version (optional)<input maxLength={300} value={draftAdjustment} onChange={e=>setDraftAdjustment(e.target.value)} placeholder="e.g. Shorter, more urgent, emphasize the deadline" className={fld}/></label>
               <button type="button" onClick={()=>suggestDraft(Boolean(suggestions))} disabled={suggesting||busy||loadingDraft||Boolean(draftLoadError)||draftDetails.trim().length<12} className={btn+" w-full"} title="Generate campaign ideas">{suggesting?(suggestions?"Preparing a new version…":"Preparing ideas…"):(suggestions?"Generate a new version":"Help me write this with AI")}</button>
-              {suggestions&&<p className="text-xs text-slate-300">A new version is a fresh AI generation and uses another creation from your allowance. Your story stays as it is until you choose Use suggested story.</p>}
+              {suggestions&&<p className="text-xs text-slate-300">{isOutlineResult(suggestions)?"AI writing wasn't available for this draft, so you got a free outline of your own words. A new version asks again — if AI writing still isn't available, you'll get another free outline. Your story stays as it is until you choose Use this outline.":"A new version is a fresh AI generation and uses another creation from your allowance. Your story stays as it is until you choose Use suggested story."}</p>}
               {suggestionError&&<p id="campaign-suggestion-error" role="alert" className="text-sm text-amber-200">{suggestionError} <Link to="/permissions" className="underline">AI permissions</Link></p>}
               {writingQueued&&<Link to="/agents" className="text-sm underline">View queued writing request</Link>}
               <details className="ifund-stage-card border-t border-white/10 px-3 pt-1"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-cyan-100">Story help from NEXUS (optional)</summary>
               <FieldAiControls field="story" value={form.story} label="Story" disabled={disabled||suggesting||busy||loadingDraft||Boolean(draftLoadError)||draftDetails.trim().length<12} onGenerate={(action)=>adjustField("story",action,form.story)} onApply={(text)=>change("story",text)} /></details>
-              {suggestions&&<details open className="ifund-stage-card border-t border-white/10 px-3 pt-1"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-cyan-100">Review AI suggestions</summary><p className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap text-sm">{suggestions.story}</p><button type="button" className={btn} onClick={()=>change("story",suggestions.story)}>Use suggested story</button>
-                <details className="mt-3"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">Explore 5 campaign headlines and 2 short descriptions</summary><p className="mt-2 text-xs text-cyan-100/80">Choose the message that fits your real purpose and audience. Each option is a draft, not a promise of funding success.</p>{suggestions.titles.map((v,i)=><div key={i} className="mt-2 flex items-center gap-2 text-sm"><span className="flex-1">{v}</span><button type="button" className={btn} onClick={()=>change("title",v)}>Use</button></div>)}{suggestions.summaries.map((v,i)=><div key={i} className="mt-2 flex items-center gap-2 text-sm"><span className="flex-1">{v}</span><button type="button" className={btn} onClick={()=>change("summary",v)}>Use</button></div>)}</details>
+              {suggestions&&<details open className="ifund-stage-card border-t border-white/10 px-3 pt-1"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-cyan-100">{isOutlineResult(suggestions)?"Review your free outline":"Review AI suggestions"}</summary><p className="mt-2 text-xs text-amber-200">{writingDisclosure(suggestions)}</p><p className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap text-sm">{suggestions.story}</p><button type="button" className={btn} onClick={()=>change("story",suggestions.story)}>{isOutlineResult(suggestions)?"Use this outline":"Use suggested story"}</button>
+                <details className="mt-3"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">Explore 5 campaign headlines and 2 short descriptions</summary><p className="mt-2 text-xs text-cyan-100/80">Choose the message that fits your real purpose and audience. Each option is {isOutlineResult(suggestions)?"part of the free outline":"an AI draft"}, not a promise of funding success.</p>{suggestions.titles.map((v,i)=><div key={i} className="mt-2 flex items-center gap-2 text-sm"><span className="flex-1">{v}</span><button type="button" className={btn} onClick={()=>change("title",v)}>Use</button></div>)}{suggestions.summaries.map((v,i)=><div key={i} className="mt-2 flex items-center gap-2 text-sm"><span className="flex-1">{v}</span><button type="button" className={btn} onClick={()=>change("summary",v)}>Use</button></div>)}</details>
               </details>}
               <details className="ifund-stage-card border-t border-white/10 px-3 pt-1"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-cyan-100">Add photo or illustration (optional)</summary>
                 <div id="campaign-cover" className="mt-3 space-y-3">

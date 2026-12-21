@@ -1,11 +1,15 @@
 # Eclipse Studio — Gemini provider + Firebase saved creations
 
-Status: web + docs half built 2026-12-20 (Mikki go-ahead). Server routes
-are built in parallel to the contract below. Nothing here is live until
-the branch is merged, deployed, and signed-in verified; do not claim
-otherwise.
+Status: live 2026-12-20 (PRs #624/#625; signed-in Gemini prompt-assist
+proof PASS the same day). Studio image generation runs free on
+Cloudflare Workers AI (FLUX); Gemini image models are BYOK-only
+because the platform free-tier limit is 0 — never claim free platform
+Gemini image generation. The Firebase project was downgraded to the
+Spark (free) plan on 2026-12-20. Firebase saved creations and App
+Check registration remain open (see Open items); do not claim them
+live.
 
-## What shipped in this slice
+## What shipped
 
 - `apps/web/src/lib/eclipseGemini.mjs` — pure helpers (status label,
   quota honesty copy, key validation, generate/key payload builders,
@@ -17,8 +21,10 @@ otherwise.
   `apps/web/src/pages/Connections.jsx` right after the connection
   overview (Connections renders inside the Manage Permissions platforms
   section). Mobile-first, collapsible sections, masked key hint only.
-  Prompt-assist text generation works in the card; image generation
-  stays in the existing Media Studio flow for now (see Next slice).
+  Prompt-assist text generation works in the card. Studio image
+  generation runs on the free Cloudflare Workers AI FLUX route;
+  Gemini image generation is BYOK-only (platform free-tier limit 0)
+  and is not offered on the platform key (see Open items).
 - `apps/web/src/lib/firebaseCreations.mjs` — config-optional saved
   creation metadata (see Saved creations).
 - `firebase/firestore.rules` — owner-scoped rules, default deny.
@@ -37,7 +43,10 @@ otherwise.
 Errors are `{ error, code }`, including `429 gemini_quota` and
 `503 gemini_not_configured` / `gemini_disabled`. The card shows the
 quota message distinctly and never fakes success when disabled or
-unconfigured.
+unconfigured. `kind: "image"` is BYOK-only: the platform key's
+free-tier image limit is 0, so image generation on the platform key
+is refused honestly rather than billed or faked; the studio's free
+image route is Cloudflare Workers AI (FLUX).
 
 ## Environment names (names only — never values in code, chat, or docs)
 
@@ -91,6 +100,8 @@ entered by Mikki on her phone.
    reflects the removed state.
 5. Generation prefers the member's own key (their quota); otherwise
    the platform key's shared free quota is used when configured.
+   Exception: image generation is BYOK-only — the platform free-tier
+   image limit is 0, so the platform key never generates images.
 
 No Gemini key — platform or member — ever reaches client code or a
 direct client-to-Google call in this slice.
@@ -140,13 +151,15 @@ tier and is not offered through this provider.
   auth bridge exists, the owner-scoped rules reject unauthenticated
   writes, and that rejection surfaces honestly as `firestore_rejected`.
 
-## Next slice
+## Open items
 
-1. **Image seam in the studio generator** — wire
-   `POST /api/eclipse/gemini/generate` with `kind: "image"` into the
-   existing Media Studio / Eclipse Studio generator (same project,
-   modes on one spot, save + publish reachable), replacing the card's
-   "joins the studio generator next" copy.
+1. **Gemini BYOK image UI (optional, undecided)** — the server route
+   (`POST /api/eclipse/gemini/generate`, `kind: "image"`) exists but
+   has no UI. It is BYOK-only: the platform free-tier image limit is
+   0, so it must never be wired to the platform key or described as
+   free. The studio generator already generates images free on
+   Cloudflare Workers AI (FLUX); a BYOK Gemini image option would sit
+   alongside it, labelled with whose quota it spends.
 2. **Firebase Auth custom-token bridge** — mint Firebase custom
    tokens from the verified IFund session (uid = IFund member id) so
    `eclipse_creations` owner rules can pass; then deploy
@@ -158,11 +171,10 @@ tier and is not offered through this provider.
 ## Firebase project findings (2026-12-20, browser-verified)
 
 - Project **InterplanetaryFund**, ID `interplanetaryfund`, number
-  `149740266464`. It was **already on Blaze pay-as-you-go when found**;
-  nothing in this work changed billing, and no paid usage path is enabled
-  by default in code. **Cost risk:** Blaze can bill beyond free quotas.
-  Mikki decision owed: downgrade to Spark (if nothing needs Blaze) or
-  set budget alerts + spend caps and keep Blaze deliberately.
+  `149740266464`. It was **already on Blaze pay-as-you-go when found**
+  and was **downgraded to Spark (free) on 2026-12-20**; no paid usage
+  path is enabled in code. Do not re-upgrade to Blaze without an
+  explicit Mikki decision — Blaze can bill beyond free quotas.
 - AI Logic is enabled with the **Gemini Developer API** provider and the
   required APIs enabled; AI monitoring is off.
 - App Check is **Unregistered** for all three apps (Android

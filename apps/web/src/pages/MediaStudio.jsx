@@ -13,6 +13,7 @@ import AIImageStudio from "./AIImageStudio";
 import AIVideoStudio from "./AIVideoStudio";
 import VideoSoundtrackSection from "@/components/media/VideoSoundtrackSection";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
+import { generateWithGemini, geminiErrorText, isQuotaError } from "@/lib/eclipseGemini.mjs";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import {
   AUDIO_LAYERS,
@@ -179,6 +180,10 @@ export default function MediaStudio() {
   // Generator prompt lives here (controlled) so tab switches, editor
   // round-trips, remounts and session restore never lose it.
   const [imagePrompt, setImagePrompt] = useState({ title: "", description: "", style: "interstellar", exactCaption: "" });
+  const [geminiIdea, setGeminiIdea] = useState("");
+  const [geminiBusy, setGeminiBusy] = useState(false);
+  const [geminiMessage, setGeminiMessage] = useState("");
+  const [geminiError, setGeminiError] = useState("");
   useEffect(() => {
     let live = true;
     const apply = (user) => {
@@ -540,6 +545,43 @@ export default function MediaStudio() {
     fieldset.scrollIntoView({ behavior: "smooth", block: "nearest" });
     const first = fieldset.querySelector("button, input, select");
     if (first) first.focus();
+  }
+
+  // In-studio Gemini prompt assist (text only): Gemini writes a stronger
+  // image prompt from the member's own words and it fills the Generator
+  // description field for review — Gemini never generates the image here
+  // (image generation stays on the IFund generator; Gemini image is
+  // bring-your-own-key only), and no API key is asked for in the studio.
+  async function runGeminiPromptAssist() {
+    if (geminiBusy) return;
+    if (!geminiIdea.trim()) {
+      setGeminiError("Describe your idea in your own words first.");
+      return;
+    }
+    setGeminiBusy(true); setGeminiError(""); setGeminiMessage("");
+    try {
+      const result = await generateWithGemini(
+        { kind: "text",
+          prompt: "Write one vivid image-generation prompt for a fundraising campaign visual based on this idea. Reply with only the prompt text, no preamble, no list of options. Idea: " + geminiIdea.trim() },
+        { getToken: async () => {
+            const { data, error: sessionError } = await authClient().auth.getSession();
+            if (sessionError || !data?.session?.access_token)
+              throw new Error("Sign in again, then return here to use Gemini.");
+            return data.session.access_token;
+          } },
+      );
+      const text = typeof result?.text === "string" ? result.text.trim() : "";
+      if (!text) throw new Error("Gemini returned no text. Try rewording your idea.");
+      setImagePrompt((current) => ({ ...current, description: text }));
+      setGeminiMessage("Gemini filled the image description in the Image tab below — review or edit it, then Generate. Gemini wrote text only; the image itself is made by the IFund generator." +
+        (result.quotaNote ? " " + result.quotaNote : ""));
+    } catch (cause) {
+      setGeminiError(isQuotaError(cause)
+        ? geminiErrorText(cause) + " Your idea is still here — try again later, or write the description yourself in the Image tab."
+        : geminiErrorText(cause));
+    } finally {
+      setGeminiBusy(false);
+    }
   }
 
   // --- Generator wiring: AI Image Studio stays the only image generator. ---
@@ -1305,6 +1347,27 @@ export default function MediaStudio() {
           unmounted) so a generated image can auto-open in the Editor
           without losing the prompt, settings, or unified project. */}
         <div role="tabpanel" id="studio-panel-generator" aria-labelledby="studio-tab-generator" hidden={tab !== "generator"} className="ifund-studio-generator-panel flex min-h-0 flex-1 flex-col">
+          <CollapsibleSection title="Gemini prompt assist" accent="violet" defaultOpen={false}
+            description="Gemini writes text only — it fills your image description; the IFund generator makes the image.">
+            <div className="space-y-3">
+              <label className="block text-sm font-medium">Your idea, in your own words
+                <textarea className={field} rows={2} maxLength={1000}
+                  value={geminiIdea} disabled={geminiBusy}
+                  onChange={(e) => setGeminiIdea(e.target.value)}
+                  placeholder="e.g. neighbors planting a community garden at sunrise" />
+              </label>
+              <button type="button" className={button} disabled={geminiBusy}
+                onClick={runGeminiPromptAssist}>
+                {geminiBusy ? "Gemini is writing…" : "Write my image prompt with Gemini"}
+              </button>
+              <p className="text-xs text-muted-foreground">
+                Free Gemini text help, subject to its free quota. No API key is asked for here —
+                connect your own free key in Connections if the studio says none is configured.
+              </p>
+              {geminiMessage && <p role="status" className="ifund-feedback-success">{geminiMessage}</p>}
+              {geminiError && <p role="alert" className="ifund-feedback-error">{geminiError}</p>}
+            </div>
+          </CollapsibleSection>
           <AIVideoStudio
             generatedImage={generatedImage}
             videoFocusNonce={videoFocusNonce}
@@ -1336,7 +1399,7 @@ export default function MediaStudio() {
           <section className="space-y-4 rounded-2xl border border-yellow-400/60 bg-[#0b0f1e] p-5 text-slate-100 sm:p-6" aria-label="Crash-test editor">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-mono text-lg font-bold tracking-wide">CRASH-TEST LAB // EDITOR</h2>
-              <span className="rounded-full border border-yellow-400/70 px-3 py-1 font-mono text-xs font-semibold text-yellow-300">TEST RIG — PREVIEW ONLY</span>
+              <span className="rounded-full border border-yellow-400/70 px-3 py-1 font-mono text-xs font-semibold text-yellow-300">LIVE EDITOR — YOUR REAL FILE</span>
             </div>
             <div className={hazardStripe} style={hazardStyle} aria-hidden="true" />
             <p className="text-sm text-slate-300">Your real file, real settings — no audience scores, no invented reach.</p>

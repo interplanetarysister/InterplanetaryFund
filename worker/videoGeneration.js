@@ -35,6 +35,7 @@
 // request with neither is refused with an honest 422 before any allowance
 // is reserved — there is no context-free generation on either route.
 //   POST /api/ai/videos/jobs/:id/advance run provider, download, store
+//   POST /api/ai/videos/jobs/:id/cancel  cancel a still-queued own job
 //   GET  /api/ai/videos/jobs/:id         poll the job state
 //   GET  /api/ai/videos/status           public enabled/not-configured flag
 // Self-hosted routes (member's own server, provider 'self-hosted', chosen
@@ -814,6 +815,25 @@ async function patchJob(env, fetcher, actor, requestId, fields, filter = '') {
       body: { ...fields, updated_at: new Date().toISOString() } });
   if (!Array.isArray(rows) || rows.length > 1) fail(503, 'Video generation job update could not be verified.');
   return rows.length === 1 ? rows[0] : null;
+}
+
+// Member cancel for a still-queued job (2026-12-20): owner-checked CAS
+// only while unclaimed and queued, so a job the concierge/connector has
+// picked up can never be cancelled under it. No 'cancelled' state exists
+// in the DB constraint; the job lands in 'failed' with an honest
+// cancelled-by-you error and the allowance never completes.
+async function cancelJob(request, env, fetcher, requestId) {
+  const actor = await member(request, env, fetcher);
+  const job = await readJob(env, fetcher, actor, requestId);
+  if (!job) return response(404, { error: 'Video generation job not found.' });
+  if (!['awaiting_concierge', 'awaiting_self_hosted', 'submitted'].includes(job.state) || job.claimed_at)
+    return response(409, { error: 'This video is already being prepared and can no longer be cancelled.', job: publicJob(job) });
+  const cancelled = await patchJob(env, fetcher, actor, requestId,
+    { state: 'failed', error: 'Cancelled by you before it was prepared. No video was generated.' },
+    '&state=in.(awaiting_concierge,awaiting_self_hosted,submitted)&claimed_at=is.null');
+  if (!cancelled)
+    return response(409, { error: 'This video was just picked up and can no longer be cancelled.' });
+  return response(200, { job: publicJob(cancelled) });
 }
 
 async function submitJob(request, env, fetcher) {
@@ -2267,12 +2287,14 @@ export async function routeVideoGeneration(request, env, fetcher = fetch) {
       return await serveJobFrame(request, env, fetcher,
         jobFrameMatch[1].toLowerCase(), jobFrameMatch[2].toLowerCase(), 'signed');
     }
-    const jobMatch = /^\/api\/ai\/videos\/jobs\/([0-9a-f-]{36})(\/advance)?$/i.exec(path);
+    const jobMatch = /^\/api\/ai\/videos\/jobs\/([0-9a-f-]{36})(\/(advance|cancel))?$/i.exec(path);
     if (jobMatch && UUID.test(jobMatch[1])) {
       const requestId = jobMatch[1].toLowerCase();
       if (jobMatch[2]) {
         if (request.method !== 'POST') return response(405, { error: 'Method not allowed.' });
-        return await advanceJob(request, env, fetcher, requestId);
+        return jobMatch[3] === 'cancel'
+          ? await cancelJob(request, env, fetcher, requestId)
+          : await advanceJob(request, env, fetcher, requestId);
       }
       if (request.method !== 'GET') return response(405, { error: 'Method not allowed.' });
       if (!videoAIReady(env) && !selfHostedVideoReady(env))

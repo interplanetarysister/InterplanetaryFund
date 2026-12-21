@@ -16,11 +16,23 @@ import { Link } from "react-router-dom";
 const field = "mt-2 w-full min-h-11 rounded-xl border border-input bg-background px-4 py-2";
 const button = "ifund-interactive min-h-11 rounded-xl border border-border px-4 py-2 font-semibold disabled:opacity-60";
 
+// Speed/quality labels only: concierge and self-hosted routes are $0 to
+// the member, so no provider-cost claim belongs on this choice.
 const RESOLUTIONS = [
-  ["480P", "480p — fastest, lowest provider cost"],
-  ["720P", "720p"],
-  ["1080P", "1080p — highest provider cost"],
+  ["480P", "480p — fastest, smallest file"],
+  ["720P", "720p — balanced speed and sharpness"],
+  ["1080P", "1080p — sharpest, slowest to prepare"],
 ];
+const JOB_STATE_LABELS = {
+  awaiting_concierge: "Queued with the automated concierge",
+  awaiting_self_hosted: "Waiting for your server",
+  submitted: "Submitted",
+  running: "Generating",
+  provider_pending: "Generating",
+  provider_completed: "Generated — saving to your library",
+  completed: "Done — saved to your library",
+  failed: "Did not finish",
+};
 const RATIOS = [
   ["adaptive", "Adaptive"],
   ["9:16", "Vertical 9:16 (Shorts/Reels)"],
@@ -127,6 +139,8 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
   const [duration, setDuration] = useState(5);
   const [job, setJob] = useState(null);
   const [queueDepth, setQueueDepth] = useState(null);
+  const [myJobs, setMyJobs] = useState(null);
+  const [myJobsError, setMyJobsError] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -293,6 +307,23 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [providerChoice, serverLoaded]);
 
+  // Durable job list (owner-scoped RPC; the jobs table itself is never
+  // readable from the browser) so a queued concierge/self-hosted video
+  // stays visible after navigating away and back.
+  async function loadMyJobs() {
+    try {
+      const { data, error: rpcError } = await authClient().rpc("ifund_my_video_jobs");
+      if (!mounted.current) return;
+      if (rpcError) throw rpcError;
+      setMyJobs(Array.isArray(data) ? data : []);
+      setMyJobsError("");
+    } catch {
+      if (mounted.current)
+        setMyJobsError("Your video jobs could not be loaded right now. Queued videos still land in your media library when ready.");
+    }
+  }
+  useEffect(() => { loadMyJobs(); }, []);
+
   async function sessionToken() {
     const client = authClient();
     const before = await client.auth.getUser();
@@ -375,7 +406,9 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
       const result = await api("/api/ai/videos/self-hosted/server", token, "PUT", serverConfigBody());
       if (!mounted.current) return;
       setServer(result?.server || null);
-      setServerKey("");
+      // No server key is ever kept in this UI or browser storage: the
+      // one-time connector token below is the only secret shown, once,
+      // and it is cleared at the start of the next save/remove.
       if (result?.connector_token) setConnectorToken(result.connector_token);
       setServerMessage(result?.connector_token
         ? "Saved. Copy the connector token below now — it is shown only once. Start the Connector on your computer, then test the connection."
@@ -416,7 +449,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
       const token = await sessionToken();
       await api("/api/ai/videos/self-hosted/server", token, "DELETE");
       if (!mounted.current) return;
-      setServer(null); setServerKey("");
+      setServer(null); setConnectorToken("");
       setServerMessage("Your server setup was removed. Videos already in your library stay there.");
     } catch (cause) {
       if (mounted.current) setServerError(cause?.message || "Your server setup could not be removed.");
@@ -572,7 +605,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
     } catch (cause) {
       if (mounted.current) setError(cause?.message || "Video generation failed.");
     } finally {
-      if (mounted.current) setBusy("");
+      if (mounted.current) { setBusy(""); loadMyJobs(); }
     }
   }
 
@@ -1154,6 +1187,82 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
             </button>
           </div>
         )}
+        <CollapsibleSection title="Your video jobs" accent="cyan" defaultOpen={false}
+          description="Queued and finished videos stay listed here after you leave and come back.">
+          <div className="space-y-3">
+            {myJobsError && <p role="alert" className="ifund-feedback-error">{myJobsError}</p>}
+            {myJobs === null && !myJobsError && (
+              <p role="status" className="text-sm text-muted-foreground">Loading your video jobs…</p>
+            )}
+            {myJobs?.length === 0 && (
+              <p className="text-sm text-muted-foreground">No video jobs yet. Generate one above and it will be listed here until it lands in your library.</p>
+            )}
+            {myJobs?.length > 0 && (
+              <ul className="space-y-2" aria-label="Your recent video jobs">
+                {myJobs.map((row) => (
+                  <li key={row.request_id} className="space-y-1 rounded-xl border border-border p-3 text-sm">
+                    <p className="font-semibold">
+                      {JOB_STATE_LABELS[row.state] || row.state.replace(/_/g, " ")}
+                      {row.state === "awaiting_concierge" && typeof row.queue_position === "number"
+                        ? row.queue_position <= 1
+                          ? " · next in the queue"
+                          : ` · number ${row.queue_position} in the queue`
+                        : ""}
+                      {row.provider === "self-hosted" ? " · on your server" : ""}
+                    </p>
+                    {typeof row.prompt === "string" && row.prompt && (
+                      <p className="text-muted-foreground">{row.prompt}</p>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      Started {new Date(row.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                      {row.state === "awaiting_concierge"
+                        ? " · the automated concierge checks about every 15 minutes; you can cancel it below until it is picked up, and the finished video will be saved to your private media library."
+                        : ""}
+                    </p>
+                    {["awaiting_concierge", "awaiting_self_hosted", "submitted"].includes(row.state) && !row.claimed_at && (
+                      <button type="button" className={button} disabled={Boolean(busy)}
+                        onClick={async () => {
+                          setBusy("cancelling"); setError("");
+                          try {
+                            const token = await sessionToken();
+                            await api(`/api/ai/videos/jobs/${row.request_id}/cancel`, token, "POST", {});
+                            setMessage("That queued video was cancelled. No video was generated.");
+                            await loadMyJobs();
+                          } catch (e) { setError(e.message); }
+                          finally { setBusy(""); }
+                        }}>
+                        Cancel this queued video
+                      </button>
+                    )}
+                    {row.state === "failed" && row.error && (
+                      <p role="alert" className="ifund-feedback-error">{row.error}</p>
+                    )}
+                    {row.state === "failed" && row.campaign_id && typeof row.prompt === "string" && (
+                      <button type="button" className={button} disabled={Boolean(busy)}
+                        onClick={() => {
+                          promptEditedRef.current = true;
+                          setPrompt(row.prompt);
+                          setCampaignId(row.campaign_id);
+                          requestId.current = "";
+                          setError("");
+                          setMessage("That video's description and campaign are filled in above. Tap Generate to queue it again — a new try uses a new AI creation.");
+                        }}>
+                        Use this prompt again
+                      </button>
+                    )}
+                    {row.state === "completed" && (
+                      <MediaLibraryLink label="Open it in your media library" hint="Finished videos are saved there" />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button type="button" className={button} disabled={Boolean(busy)}
+              onClick={() => loadMyJobs()}>
+              Refresh job list
+            </button>
+          </div>
+        </CollapsibleSection>
         </div>
         <div role="tabpanel" id="unified-panel-storyboard" aria-labelledby="unified-tab-storyboard"
           hidden={editorTab !== "storyboard"} className="ifund-unified-panel space-y-4">
