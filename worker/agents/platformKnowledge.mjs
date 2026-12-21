@@ -12,7 +12,6 @@
 // registry version is a hash of the derived entries, exposed on the team
 // status endpoint so staleness is observable, never assumed.
 import { AGENT_WORKSPACES } from "../../apps/web/src/lib/agentWorkspaces.mjs";
-import { agentDisplayName } from "../../apps/web/src/lib/agentRoster.mjs";
 import { catalogCounts } from "../tools/mcpCatalog.js";
 import { helpArticles } from "../../apps/web/src/lib/helpArticles.js";
 import { AGENT_ACTION_KINDS } from "./agentActions.js";
