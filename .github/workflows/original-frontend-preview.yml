@@ -106,6 +106,8 @@ jobs:
           grep -Eo 'https://[[:alnum:].-]+\.pages\.dev' /tmp/ifund-pages-deploy.log | sort -u >> "$GITHUB_STEP_SUMMARY" || true
           echo "Deployment success does not establish visual or Base44 runtime parity; browser QA is still required." >> "$GITHUB_STEP_SUMMARY"
       - name: Verify live preview provenance and deep links
+        env:
+          SOURCE_REF: ${{ inputs.source_ref }}
         run: |
           set -euo pipefail
           PREVIEW_URL="$(grep -Eo 'https://[[:alnum:].-]+\.pages\.dev' /tmp/ifund-pages-deploy.log | head -n 1 || true)"
@@ -117,7 +119,7 @@ jobs:
             fi
             sleep 5
           done
-          SOURCE_REF="${{ inputs.source_ref }}" node --input-type=module -e '
+          node --input-type=module -e '
             import fs from "node:fs";
             const p = JSON.parse(fs.readFileSync("/tmp/ifund-live-source.json", "utf8"));
             if (p.source_repository !== "interplanetarysister/interplanetary-fund2" ||
