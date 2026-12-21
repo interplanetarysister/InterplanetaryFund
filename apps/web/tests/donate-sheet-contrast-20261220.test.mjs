@@ -82,7 +82,7 @@ test('amounts/fees truth and payment logic are untouched by the repair', () => {
   assert.match(dialog, /checked=\{!sandboxMode&&support\}/, '10% support still unchecked by default');
 });
 
-test('NEXUS panel intro cannot be clipped by specialist chips', () => {
+test('ZENITH panel intro cannot be clipped by specialist chips', () => {
   // Flex column panel: only the messages region may shrink.
   assert.match(css, /\.ifund-agent-side-panel > \* \{ flex-shrink: 0; \}/);
   assert.match(css, /\.ifund-agent-side-panel > \.relative \{\s*flex-shrink: 1; min-height: 0;\s*\}/);

@@ -22,7 +22,7 @@ test("ECHO may only notify followed campaigns when recipients separately opted i
  assert.match(ui,/No email or social message is sent/);
  assert.match(ui,/Email\/social delivery was not attempted/);
 });
-test("NEXUS briefs are owner opt-in, service-only, and scheduler activation is not implicit",()=>{
+test("ZENITH briefs are owner opt-in, service-only, and scheduler activation is not implicit",()=>{
  const sql=read("../../../supabase/migrations/20261113_ifund_nexus_scheduled_briefs.sql");
  const ui=read("../src/components/agents/NexusBriefSchedule.jsx");
  assert.match(sql,/enabled boolean not null default false/);

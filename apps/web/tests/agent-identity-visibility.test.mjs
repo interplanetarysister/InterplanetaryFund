@@ -24,7 +24,7 @@ test("shared team history shows icons for participating agents", () => {
 
 test("team recommendations show the target specialist icon", () => {
   assert.match(team, /<AgentIdentityIcon (?:decorative )?identity=\{recommendation\.target\}/);
-  assert.match(team, /Specialists NEXUS will consult:/);
+  assert.match(team, /Specialists ZENITH will consult:/);
 });
 
 test("campaign agent launcher shows each original agent icon", () => {
@@ -38,7 +38,7 @@ test("specialist workspaces show their original agent icons", () => {
   assert.match(specialist, /identity="link"/);
 });
 
-test("editorial queue and NEXUS brief show original agent icons", () => {
+test("editorial queue and ZENITH brief show original agent icons", () => {
   assert.match(editorial, /AgentIdentityIcon/);
   assert.match(nexusBrief, /<AgentIdentityIcon (?:decorative )?identity="nexus"/);
 });
@@ -54,7 +54,7 @@ test("mobile agent panel manages focus, Escape and background scroll", () => {
 });
 
 test("agent messaging keeps external-action checkpoints", () => {
-  assert.match(panel, /One chat with NEXUS while you browse/);
+  assert.match(panel, /One chat with ZENITH while you browse/);
   assert.match(team, /aria-label="Ask the IFund agent team"/);
   assert.doesNotMatch(panel, /Hands-free questions send the completed dictation/);
   assert.match(panel, /interpretVoiceSiteCommand\(final,/);

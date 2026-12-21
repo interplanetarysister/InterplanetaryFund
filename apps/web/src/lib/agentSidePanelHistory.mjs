@@ -1,5 +1,5 @@
 /**
- * Merge server-saved team history into the floating Ask NEXUS panel.
+ * Merge server-saved team history into the floating Ask ZENITH panel.
  *
  * The panel keeps in-session messages locally (random ids, no `saved`
  * flag); saved exchanges come from groupMemberAgentHistory() with

@@ -43,7 +43,7 @@ function mockBackend({quota=true,active=true,permission=true,futureAI=false,fore
   };
   return {fetcher,calls};
 }
-test("routing distinguishes specialist roles from mixed NEXUS coordination",()=>{
+test("routing distinguishes specialist roles from mixed ZENITH coordination",()=>{
   assert.equal(recommendAgent("Help me with a budget and spending plan").target,"orbit");
   assert.equal(recommendAgent("Help me with our story and costs").target,"nexus");
   assert.equal(recommendAgent("Can I connect my Instagram OAuth account?").target,"link");

@@ -51,7 +51,7 @@ test("empty or daily-limited room never runs model",async()=>{
    assert.deepEqual(h.calls.map(x=>x.name),["ifund_ops_bot_claim"]);
  }
 });
-test("background room performs two specialty analyses, peer-review and NEXUS synthesis",async()=>{
+test("background room performs two specialty analyses, peer-review and ZENITH synthesis",async()=>{
  const h=harness();
  const result=await processAgentOpsTick(h.env,h.fetcher);
  assert.equal(result.state,"completed");
@@ -61,7 +61,7 @@ test("background room performs two specialty analyses, peer-review and NEXUS syn
  assert.deepEqual(h.calls.map(x=>x.name),["ifund_ops_bot_claim","ifund_ops_bot_complete"]);
  assert.deepEqual(h.calls[1].body.p_messages.map(x=>x.agent),["orbit","story","nexus"]);
  assert.match(h.inferences[1].messages[1].content,/peer_review/);
- assert.match(h.inferences[2].messages[0].content,/NEXUS/);
+ assert.match(h.inferences[2].messages[0].content,/ZENITH/);
 });
 test("failed model inference records failure, not invented agent posts",async()=>{
  const h=harness({modelFail:true});

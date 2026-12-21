@@ -21,7 +21,7 @@ const src = (path) => readFileSync(new URL(path, srcRoot), "utf8");
 //   Campaign, CampaignAnalysis, AdminBuilderPanel), switch tracks
 //   beside (not wrapping) their peer sr-only input (AuthPage,
 //   AIPermissionPreferences), typing dots inside a role="status"
-//   article that already says NEXUS is working, the 404 numeral
+//   article that already says ZENITH is working, the 404 numeral
 //   beside its heading, alt="" PayPal wordmarks inside labelled
 //   buttons, the blur-placeholder img in ui/image, AudioVisualizer's
 //   canvas with state in adjacent text, and Layout's drawer backdrop
@@ -109,7 +109,7 @@ test("aria-hidden inventory pinned: 330 literal true, none dynamic, none focusab
   // Traced scan on main (4cc21307) was 318 — the earlier 383 pin
   // overstated the literal count and failed on main. Phase 2 adds 7
   // decorative aria-hidden (vine leaves, orbit ring, hero backdrop,
-  // milestone bloom glyph, sticky Heart, NEXUS Send repair).
+  // milestone bloom glyph, sticky Heart, ZENITH Send repair).
   assert.equal(count(texts, 'aria-hidden="true"'), 331); // +plan-card glyph, +drawer Account User icon repair2 (decorative, link named)
   assert.equal(count(texts, "aria-hidden={"), 0);
   assert.equal(count(texts, 'aria-hidden="false"'), 0);
@@ -222,5 +222,5 @@ test("lucide icon inventory pinned for the next sweep", () => {
     }
   }
   assert.equal(total, 460); // +drawer Account User icon repair2 // +3 lucide icons Phase 1 (Bell/Search/Rocket net)
-  assert.equal(hidden, 255); // +drawer Account User icon aria-hidden repair2 // traced 250 on main (earlier 311 pin overstated) + sticky Heart + NEXUS Send Phase 2
+  assert.equal(hidden, 255); // +drawer Account User icon aria-hidden repair2 // traced 250 on main (earlier 311 pin overstated) + sticky Heart + ZENITH Send Phase 2
 });

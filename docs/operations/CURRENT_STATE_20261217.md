@@ -12,7 +12,7 @@ Snapshot verified against `main` at `7fed589` (PR #545) on Dec 17, 2026. Dated h
 
 - No 40-page cap (removed Dec 12, PR #469); standalone routes incl. `/legal`, `/faq`, `/volunteer`, `/support/new`.
 - Glassy collapsible cards/sidebar, minimal wording, folding text-heavy surfaces (UX Slices 1–4 live Dec 15–16).
-- NEXUS single-agent front door (Phase 1, PR #519): specialists behind NEXUS; one permission = all IFund agents; money/publish checkpoints unchanged; 2-paragraph answer cap (story exempt).
+- ZENITH single-agent front door (Phase 1, PR #519): specialists behind ZENITH; one permission = all IFund agents; money/publish checkpoints unchanged; 2-paragraph answer cap (story exempt).
 - Tiers live Dec 15 (PR #509/#510): Free $0 (7%, 15 AI/7 days), Premium $4.99/mo · $49.99/yr · $4.99 once (3%, 50 AI/mo, 14-day trial, +$1 email add-on), Unlimited $9.99/mo · $99.99/yr (1%, unlimited AI 200/day fair-use, inbox included). Legacy tiers retired. PayPal plans ACTIVE; `/plans` verified live Dec 16.
 - Planets $1, lifetime points/status only, never cash. Donor fee cover 2.89% + $0.29, optional/pre-selected/reducible. Donations $1–$1,000,000, $10 withdrawal minimum, optional 10% platform support unchecked.
 - Inbox + scheduled-post queue/dispatch merged Dec 17 (PR #544); chat/training/mobile PR #545. Terms `2026-12-17-v6` current — merged Dec 17 (PR #546, legal disclosures) and live.

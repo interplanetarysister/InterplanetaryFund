@@ -36,9 +36,9 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
   const ownerGuard = useRef(ownerId);
   ownerGuard.current = ownerId;
 
-  // Single-agent chat (owner directive 2026-12-15): NEXUS is the chat,
+  // Single-agent chat (owner directive 2026-12-15): ZENITH is the chat,
   // whatever legacy ?agent= link brought the member here. Specialists
-  // work behind NEXUS and are named in receipts, never selected.
+  // work behind ZENITH and are named in receipts, never selected.
   const selected = "nexus";
   const [serviceStatus,setServiceStatus]=useState(undefined);
   useEffect(()=>{const c=new AbortController();
@@ -201,7 +201,7 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
     <header className="flex shrink-0 items-center gap-3">
       <AgentIdentityIcon decorative identity={selected} size={44}/>
       <div className="min-w-0">
-        <h2 className="text-xl font-semibold">Chat with NEXUS</h2>
+        <h2 className="text-xl font-semibold">Chat with ZENITH</h2>
         <p className="hidden text-sm text-muted-foreground sm:block">One chat for your whole IFund team · available to free and subscribed members</p>
         <p role="status" className="text-xs text-muted-foreground">{serviceStatus===undefined?"Checking agent connection…":AGENT_LIVE_LABELS[liveState]}</p>
       </div>
@@ -224,7 +224,7 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
     </details>
 
     <div className="relative min-h-40 flex-1">
-    <div ref={chat.scrollRef} {...chat.scrollProps} role="log" aria-label="Your conversation with NEXUS"
+    <div ref={chat.scrollRef} {...chat.scrollProps} role="log" aria-label="Your conversation with ZENITH"
       aria-live="polite" className="absolute inset-0 space-y-3 overflow-y-auto rounded-xl border border-border bg-background/70 p-3 sm:p-4">
       {messages.length===0&&<div className="space-y-2 py-6 text-center text-muted-foreground">
         <Sparkles className="mx-auto size-7 text-cyan-500" aria-hidden="true"/>
@@ -249,9 +249,9 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
         {message.kind==="answer"&&<GoalKnowledgeCard goalKnowledge={message.goalKnowledge}/>}
         {message.kind==="answer"&&<AgentActionReceiptCard action={message.action}/>}
       </article>)}
-      {busy&&<article role="status" aria-label="NEXUS is working" className="mr-auto flex max-w-[95%] items-center gap-2 rounded-xl border border-cyan-500/40 bg-card p-3 text-sm">
+      {busy&&<article role="status" aria-label="ZENITH is working" className="mr-auto flex max-w-[95%] items-center gap-2 rounded-xl border border-cyan-500/40 bg-card p-3 text-sm">
         <AgentIdentityIcon decorative identity="nexus" size={28}/>
-        <span><strong>NEXUS</strong> is working on it… <span className="text-muted-foreground">your message stays above; the result and receipt will land here in this feed.</span></span>
+        <span><strong>ZENITH</strong> is working on it… <span className="text-muted-foreground">your message stays above; the result and receipt will land here in this feed.</span></span>
         <span aria-hidden="true" className="ml-auto inline-flex gap-1"><span className="size-2 animate-pulse rounded-full bg-cyan-500"/><span className="size-2 animate-pulse rounded-full bg-cyan-500 [animation-delay:150ms]"/><span className="size-2 animate-pulse rounded-full bg-cyan-500 [animation-delay:300ms]"/></span>
       </article>}
     </div>
@@ -265,14 +265,14 @@ export default function MemberAgentChat({ user, agent, campaignId = null }) {
         onClick={() => setConsentRevision(value => value+1)}>Retry permission check</button>
     </div>}
     {permission.status==="ready"&&!permission.allowed&&<div className="space-y-3">
-      <p role="status" className="text-sm">Enable AI Assistance to chat with NEXUS. One permission covers NEXUS and the whole specialist team — a subscription is not required.</p>
+      <p role="status" className="text-sm">Enable AI Assistance to chat with ZENITH. One permission covers ZENITH and the whole specialist team — a subscription is not required.</p>
       <AIPermissionPreferences/>
     </div>}
     {error&&<p role="alert" className="rounded-xl border border-red-500/40 p-3 text-sm text-red-600 dark:text-red-300">{error}</p>}
 
     <form onSubmit={event=>submit(event,false)} className="shrink-0 space-y-2 bg-card pb-1">
       <label htmlFor="ifund-member-agent-message" className="block text-sm font-semibold">
-        Your message to NEXUS
+        Your message to ZENITH
       </label>
       <textarea id="ifund-member-agent-message" rows={2} required maxLength={MAX_MESSAGE_LENGTH}
         value={draft} onChange={event => setDrafts(previous => ({...previous,[selected]:event.target.value}))}

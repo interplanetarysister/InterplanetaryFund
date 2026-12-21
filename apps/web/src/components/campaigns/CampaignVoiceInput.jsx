@@ -44,7 +44,7 @@ export default function CampaignVoiceInput({ value, onChange, disabled = false }
           prefill:"Please help me build an accurate, compelling IFund campaign or Mission about: "+(latestValue.current.trim()||"my goal")+
           ". I may need money, supplies, skills, volunteers or other support. Guide me one step at a time."}}));
       }} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-violet-400/50 bg-violet-500/10 px-4 text-sm font-semibold disabled:opacity-50">
-        <Sparkles size={17}/> Ask NEXUS
+        <Sparkles size={17}/> Ask ZENITH
       </button>
       <button type="button" disabled={disabled} onClick={readPrompt} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-50"><Volume2 size={17}/> Hear the question</button>
     </div>

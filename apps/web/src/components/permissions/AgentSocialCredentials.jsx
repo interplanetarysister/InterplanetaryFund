@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authClient } from "@/api/auth";
 
-// User-issued credentials that let the member's own agent (NEXUS) post to
+// User-issued credentials that let the member's own agent (ZENITH) post to
 // the IFund feed as the member. The token is returned by the server exactly
 // once, at issue time: it lives only in this component's memory until the
 // member presses Done, is never stored, and is never logged.
@@ -163,7 +163,7 @@ export default function AgentSocialCredentials() {
     <header className="space-y-2">
       <h2 id="agent-credentials-heading" className="text-2xl font-semibold">Agent posting access</h2>
       <p className="text-sm text-muted-foreground">
-        Give NEXUS a key to post on the IFund feed as you. Revoke it anytime.
+        Give ZENITH a key to post on the IFund feed as you. Revoke it anytime.
       </p>
       <p className="text-sm text-muted-foreground">
         Automated posting is a Premium feature.{" "}

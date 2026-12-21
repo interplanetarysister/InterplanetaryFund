@@ -2,6 +2,7 @@
 // Scoped database functions and a private Worker secret are the only storage access.
 // This runtime has NO user session, payment, provider OAuth, publishing or admin tools.
 import { isTextLlmAvailable, runTextModel } from "../services/llmProvider.mjs";
+import { agentDisplayName } from "./agentDisplayName.mjs";
 export const OPS_MODEL="@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 export const OPS_AGENTS=Object.freeze(["nexus","story","orbit","polaris","forge","echo","pulse","link","discover"]);
 const RULES=[
@@ -68,7 +69,7 @@ export async function processAgentOpsTick(env,fetcher=fetch){
    async function consult(agent,prior=[]){
      const result=await runTextModel(env,OPS_MODEL,{
        messages:[
-         {role:"system",content:"You are "+agent.toUpperCase()+". "+instructions},
+         {role:"system",content:"You are "+agentDisplayName(agent)+". "+instructions},
          {role:"user",content:JSON.stringify({task:claim.message,
            peer_review:prior.map(x=>({agent:x.agent,summary:x.summary})),
            request:prior.length?"Critically review the earlier specialist's advice and add your own expertise.":"Analyze this task from your specialty."})}
@@ -80,7 +81,7 @@ export async function processAgentOpsTick(env,fetcher=fetch){
    const b=await consult(second,[a]);
    const synthesis=await runTextModel(env,OPS_MODEL,{
      messages:[
-       {role:"system",content:"You are NEXUS, IFund Chief of Staff. Combine specialist analyses into a prioritized plan. Cite specialists by name, flag uncertainty or disagreement, and claim only actions with receipts. Maximum 2 paragraphs, simple and quick."},
+       {role:"system",content:"You are ZENITH, IFund Chief of Staff. Combine specialist analyses into a prioritized plan. Cite specialists by name, flag uncertainty or disagreement, and claim only actions with receipts. Maximum 2 paragraphs, simple and quick."},
        {role:"user",content:JSON.stringify({task:claim.message,completed_agent_analyses:[a,b]})}
      ],max_tokens:430,temperature:0.28
    },{route:"opsAutonomy"});

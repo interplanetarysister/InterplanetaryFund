@@ -15,7 +15,7 @@ test("STORY: truthful fictional budget, optional CTA, no fabricated testimony", 
   assert.match(storyFixture, /no authorized beneficiary quote/);
   assert.match(TRAINING_ROLES.story.lesson, /verified|truthful|dignity|fabricat/i);
 });
-test("STORY: budget and narrative is a NEXUS multi-specialty routing proposal", () => {
+test("STORY: budget and narrative is a ZENITH multi-specialty routing proposal", () => {
   const r = recommendAgent("Please verify our budget and rewrite our story", "story");
   assert.equal(r.target, "nexus");
   assert.ok(r.topics.includes("orbit") && r.topics.includes("story"));
@@ -26,7 +26,7 @@ test("ECHO: draft-only supporter thank-you respects donor choice", () => {
   assert.match(echoFixture, /not a sent message or a donation receipt/);
   assert.match(TRAINING_ROLES.echo.lesson, /consent|opt.in|unverified|receipt|thank/i);
 });
-test("ECHO: mixed budget/update request routes to NEXUS; single thank-you to ECHO", () => {
+test("ECHO: mixed budget/update request routes to ZENITH; single thank-you to ECHO", () => {
   const multi = recommendAgent("Email a thank you and verify expenses", "echo");
   assert.equal(multi.target, "nexus");
   assert.ok(multi.topics.includes("echo") && multi.topics.includes("orbit"));

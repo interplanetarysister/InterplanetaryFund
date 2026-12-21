@@ -26,7 +26,7 @@ test("FORGE quota is race-safe and ECHO requires member opt-in",() => {
   assert.match(echo,/outreach_opt_in is true/);
   assert.match(echo,/v_actual<>v_eligible/);
 });
-test("NEXUS scheduler is bounded and opt-in, with no external callback",() => {
+test("ZENITH scheduler is bounded and opt-in, with no external callback",() => {
   const sql=read("../../../supabase/migrations/20261113_ifund_nexus_scheduled_briefs.sql");
   const cron=read("../../../supabase/migrations/20261113_ifund_nexus_opted_in_daily_cron.sql");
   assert.match(sql,/where p\.enabled and p\.next_run_at<=now\(\)/);

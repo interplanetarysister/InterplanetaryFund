@@ -1,7 +1,7 @@
 /* A single agent companion lives outside route transitions, including public pages. */
 .ifund-global-companion-shell { display:flex; width:100%; min-width:0; height:100dvh; overflow:hidden; }
 .ifund-global-companion-main { flex:1 1 auto; min-width:0; height:100dvh; overflow-y:auto; overscroll-behavior:contain; }
-/* One fixed flex rail holds both floating pills (account + Ask NEXUS).
+/* One fixed flex rail holds both floating pills (account + Ask ZENITH).
    The rail owns position/safe-area/gap; the pills themselves carry no
    magic right offsets, so they can never overlap each other. Labels are
    always visible: when the row would crowd the left-anchored QuickActions
@@ -108,7 +108,7 @@
  .ifund-dashboard-shortcut,.ifund-dashboard-mini-link{transition:none;}
 }
 
-/* Account pill: same dark glass treatment as Ask NEXUS, sized by the rail
+/* Account pill: same dark glass treatment as Ask ZENITH, sized by the rail
    (no fixed position or right offset of its own), outside the QuickActions plus-button lane on every device. */
 .ifund-global-account-launcher {
   display:inline-flex; gap:9px; align-items:center; justify-content:center;
@@ -137,7 +137,7 @@
   }
 }
 
-/* Tight widths (<=480px): the labelled row (Log in + Ask NEXUS) would crowd
+/* Tight widths (<=480px): the labelled row (Log in + Ask ZENITH) would crowd
    the labelled QuickActions pill on the left, so the rail stacks vertically
    at the right edge. Both labels stay visible; every pill keeps its 46px
    target. Scroll content reserves extra bottom room for the taller stack,
@@ -151,7 +151,7 @@
   .ifund-tour-card { bottom:calc(196px + env(safe-area-inset-bottom)); }
 }
 
-/* Cyberpunk-nature Phase 1: NEXUS co-pilot dock — glass + hairline,
+/* Cyberpunk-nature Phase 1: ZENITH co-pilot dock — glass + hairline,
    same real chat/actions; no fake activity loop. */
 .ifund-global-agent-launcher {
   border-color: rgb(103 232 249 / .55);

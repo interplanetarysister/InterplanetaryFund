@@ -7,7 +7,7 @@ const file = p => readFileSync(new URL("../"+p,import.meta.url),"utf8");
 test("notification links preserve original safe internal destinations",()=>{
   for(const s of ["/campaign/00000000-0000-0000-0000-000000000001",
     "/community","/blogs","/dashboard","/following","/notifications","/inbox",
-    // Producer proof/repair destinations (2026-12-19 repair): NEXUS briefs,
+    // Producer proof/repair destinations (2026-12-19 repair): ZENITH briefs,
     // PULSE watches, support replies, mail, admin queues, tab/item deep links.
     "/agents","/institutions","/support","/mail","/mail#business-mail","/mail#outbox",
     "/admin","/admin?tab=social-moderation","/admin?tab=audit","/help?tab=tickets",

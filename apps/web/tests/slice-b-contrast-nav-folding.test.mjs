@@ -90,7 +90,7 @@ test("plans: numbered folded stages 1-3", () => {
 
 test("messaging: intro folded, numbered folded stages, chat logic untouched", () => {
   assert.match(messaging, /How Messaging works/);
-  assert.match(messaging, /1\. Open chat with NEXUS/);
+  assert.match(messaging, /1\. Open chat with ZENITH/);
   assert.match(messaging, /2\. Private administrator operations room/);
   assert.match(messaging, /Optional specialist workspaces/);
   assert.doesNotMatch(messaging, /<details[^>]*\bopen\b/);

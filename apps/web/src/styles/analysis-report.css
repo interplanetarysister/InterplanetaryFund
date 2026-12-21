@@ -35,7 +35,7 @@ html.dark .ifund-stage.ifund-stage-button {
 .analysis-analyze-button:focus-visible { outline: 3px solid #6d28d9; outline-offset: 2px; }
 .dark .analysis-analyze-button:focus-visible { outline-color: #c4b5fd; }
 
-/* Entry fields (community filter, Ask NEXUS box): strengthened --input
+/* Entry fields (community filter, Ask ZENITH box): strengthened --input
    boundary from Slice 1, theme text/placeholder tokens, visible focus. */
 .analysis-field {
   background: hsl(var(--card));

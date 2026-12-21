@@ -28,7 +28,7 @@ clearance, do not publish them or unapproved substitutes.
 |---|---|---|---|
 | IFUND-VIS-001 | Mystic Mountain | https://esahubble.org/images/heic1007c/ | Discovery and dashboards |
 | IFUND-VIS-002 | Cosmic Reef | https://esahubble.org/images/heic2007a/ | Community and creation |
-| IFUND-VIS-003 | Mystic Mountain Infrared | https://esahubble.org/images/heic1007f/ | Nexus and navigation |
+| IFUND-VIS-003 | Mystic Mountain Infrared | https://esahubble.org/images/heic1007f/ | Zenith and navigation |
 | IFUND-VIS-004 | Bioluminescent alien forest | Exact source pending | Homepage |
 | IFUND-VIS-005 | Cosmic botanical landscape | Exact source pending | Discovery |
 | IFUND-VIS-006 | Emerald-purple geometry | Exact source pending | Interface |
@@ -47,7 +47,7 @@ complex. Registry: `FIT_VARIANTS` in `apps/web/src/lib/hubbleArt.mjs`
 (kind, dimensions, sha256, placement). Refit variants are focal
 crop/resize derivatives of the supplied desktop WebPs (real image, no
 upscale). AI variants (2048x640 wide banners for dashboard/discover/
-Nexus/home-featured) were generated 2026-12-20 using the supplied scene
+Zenith/home-featured) were generated 2026-12-20 using the supplied scene
 as reference; they are AI-recreated adaptations, NOT the Hubble
 photographs, and every rendering credit line says so while retaining the
 full original credit + CC BY 4.0 link. Cutouts assessed and rejected for

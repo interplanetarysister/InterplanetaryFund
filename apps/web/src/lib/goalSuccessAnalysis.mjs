@@ -4,7 +4,7 @@
  * The existing readiness RPC remains the sole campaign-readiness source.
  */
 export const SUPPORT_CHANNELS=Object.freeze([
-  {id:"crowdfunding",title:"Crowdfunding and donations",role:"NEXUS + STORY",kind:"funds",
+  {id:"crowdfunding",title:"Crowdfunding and donations",role:"ZENITH + STORY",kind:"funds",
     route:"/fundraising-partners",why:"Make the public story credible and choose the right fundraising host.",
     start:"Compare first-party fundraising and trusted external campaign hosts."},
   {id:"grants",title:"Grants and awards",role:"DISCOVER + POLARIS",kind:"funds",

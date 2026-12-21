@@ -1,4 +1,4 @@
-> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, NEXUS single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, ZENITH single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
 
 # Shared team context — canonical iFund behavior contract (2026-11-15)
 
@@ -21,7 +21,7 @@
 5. Verify service integration, multi-agent read-after-write and browser experiences on preview before production claims. A UI statement, policy file, or unit test alone is not runtime acceptance.
 
 ## Examples are not special cases
-STORY may consult ORBIT on finances; PULSE may consult LINK on platform authorization; FORGE may request source quality from DISCOVER; ECHO may reuse STORY tone preferences; NEXUS may coordinate any combination. Regardless of which agent the user opened, *every* authorized team agent can retrieve relevant prior interactions of that same user. Recommendations or suggestions are distinct from actual routed execution.
+STORY may consult ORBIT on finances; PULSE may consult LINK on platform authorization; FORGE may request source quality from DISCOVER; ECHO may reuse STORY tone preferences; ZENITH may coordinate any combination. Regardless of which agent the user opened, *every* authorized team agent can retrieve relevant prior interactions of that same user. Recommendations or suggestions are distinct from actual routed execution.
 
 **Current state:** policy and frontend guidance committed to existing source branch. The current code does not yet establish that complete cross-agent conversation ingestion or live retrieval is deployed. Do not claim operational team-wide shared memory until independently verified.
 

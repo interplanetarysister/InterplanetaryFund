@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { nexusCampaignPriorities } from "../src/lib/nexusTriage.mjs";
 const read=(path)=>readFileSync(new URL(path,import.meta.url),"utf8");
-test("NEXUS prioritizes draft, unverified activity, and no followers without inventing metrics",()=>{
+test("ZENITH prioritizes draft, unverified activity, and no followers without inventing metrics",()=>{
  const rows=[
   {campaign_id:"d",campaign_title:"Draft",campaign_status:"draft",verified_captures:0,active_followers:0},
   {campaign_id:"a",campaign_title:"Active",campaign_status:"active",verified_captures:0,active_followers:3},
@@ -14,11 +14,11 @@ test("NEXUS prioritizes draft, unverified activity, and no followers without inv
  assert.equal(nexusCampaignPriorities(null),null);
  assert.deepEqual(nexusCampaignPriorities([]),[]);
 });
-test("NEXUS ignores missing/unsafe counts instead of converting them to zero",()=>{
+test("ZENITH ignores missing/unsafe counts instead of converting them to zero",()=>{
  assert.deepEqual(nexusCampaignPriorities([{campaign_id:"a",campaign_status:"active",verified_captures:null,active_followers:0}]),[]);
  assert.deepEqual(nexusCampaignPriorities([{campaign_id:"a",campaign_status:"active",verified_captures:"1e30",active_followers:0}]),[]);
 });
-test("NEXUS only reads owner scope and never executes mutations or calls Base44",()=>{
+test("ZENITH only reads owner scope and never executes mutations or calls Base44",()=>{
  const source=read("../src/components/agents/NexusBrief.jsx");
  const team=read("../src/pages/AgentsTeam.jsx");
  assert.match(source,/rpc\("ifund_owner_campaign_engagement"\)/);
@@ -28,7 +28,7 @@ test("NEXUS only reads owner scope and never executes mutations or calls Base44"
  assert.match(team,/selected === "nexus"/);
 });
 
-test("NEXUS highlights verified recent capture dropoffs, without inventing income",()=>{
+test("ZENITH highlights verified recent capture dropoffs, without inventing income",()=>{
  const rows=[{campaign_id:"a",campaign_title:"A",campaign_status:"active",verified_captures:4,active_followers:6}];
  const trend=[{campaign_id:"a",new_verified_captures_7d:0,new_verified_captures_30d:4}];
  const actions=nexusCampaignPriorities(rows,trend);

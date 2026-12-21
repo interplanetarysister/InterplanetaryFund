@@ -17,7 +17,7 @@ test("DISCOVER researches fundraising platform options without claiming partner 
   assert.equal(r.verifiedExecution,false);
 });
 
-test("mixed LINK and DISCOVER requests route through NEXUS with no actual transmission", () => {
+test("mixed LINK and DISCOVER requests route through ZENITH with no actual transmission", () => {
   const r=proposedSpecialistHandoff("Research provider comparison and OAuth connection repair", "link");
   assert.equal(r.target,"nexus");
   assert.deepEqual(r.topics,["link","discover"]);

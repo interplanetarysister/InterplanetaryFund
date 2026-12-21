@@ -33,7 +33,7 @@ test("Mail is owner-scoped and does not accidentally expose the admin agent room
  assert.doesNotMatch(page,/AgentOperationsRoom/);
  assert.match(service,/\.eq\("owner_id", owner\)/);
 });
-test("Messaging is the single NEXUS chat with separate guarded operations room",()=>{
+test("Messaging is the single ZENITH chat with separate guarded operations room",()=>{
  const page=read("apps/web/src/pages/Messaging.jsx");
  const room=read("apps/web/src/components/agents/AgentOperationsRoom.jsx");
  assert.match(page,/agent="nexus"/);
@@ -49,7 +49,7 @@ test("Messaging is the single NEXUS chat with separate guarded operations room",
 });
 test("Messaging actions use readable IFund wording and touch-sized links",()=>{
  const page=read("apps/web/src/pages/Messaging.jsx");
- assert.match(page,/Chat with NEXUS, your single IFund agent/);
+ assert.match(page,/Chat with ZENITH, your single IFund agent/);
  assert.match(page,/inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline/);
  assert.match(page,/text-sm text-muted-foreground/);
  assert.doesNotMatch(page,/Choose an agent/);

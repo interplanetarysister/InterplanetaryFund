@@ -178,7 +178,7 @@ export default function MissionWorkspace(){
       </>:<p className="text-sm text-muted-foreground">No plan saved yet. Start with a simple worksheet, or ask for an AI suggestion if it is available here.</p>}
      <div className="flex flex-wrap gap-3">
       <button type="button" onClick={createStarter} disabled={!!busy} className={button}><Plus size={17}/> {current?"Create revised worksheet":"Create starter plan"}</button>
-      <button type="button" onClick={generate} disabled={!!busy} className={button}><Sparkles size={17}/> {busy==="ai"?"Planning…":"Ask NEXUS to suggest a plan"}</button>
+      <button type="button" onClick={generate} disabled={!!busy} className={button}><Sparkles size={17}/> {busy==="ai"?"Planning…":"Ask ZENITH to suggest a plan"}</button>
      </div>
     </article>
     {proposal&&<article className="space-y-4 rounded-2xl border border-cyan-400/40 bg-card p-5 sm:p-7" aria-label="Review proposed plan">

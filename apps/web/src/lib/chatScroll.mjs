@@ -92,7 +92,7 @@ export function scrollBehaviorFor({ instant = false, reducedMotion = false } = {
  *   cards — can flip the cached pin to unpinned without the reader
  *   moving at all; growth then must re-land instantly at the newest
  *   message, never offer the pill (2026-12-17 acceptance: floating
- *   Ask NEXUS first open stopped at an older message with the pill,
+ *   Ask ZENITH first open stopped at an older message with the pill,
  *   reopen landed correctly).
  * @returns {{action: "instant"|"smooth"|"pill"|"none", positioned: boolean}}
  */

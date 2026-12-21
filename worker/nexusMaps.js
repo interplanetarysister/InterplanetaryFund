@@ -1,4 +1,4 @@
-// Authenticated Nexus geospatial gateway. Identity from Supabase token only;
+// Authenticated Zenith geospatial gateway. Identity from Supabase token only;
 // campaign ownership checked server-side; quotas fail closed; activity events
 // reflect actual execution. Unavailable providers return blocked, not fake data.
 import { response } from './reads.js';

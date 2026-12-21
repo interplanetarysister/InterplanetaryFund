@@ -1,5 +1,5 @@
 // Phase 1 single-agent orchestrator (owner approval 2026-12-15):
-// NEXUS executes specialist draft/save dispatch itself and returns the
+// ZENITH executes specialist draft/save dispatch itself and returns the
 // finished work + receipt URL in the same reply. Money/publish/send/
 // submit/consent checkpoints and advice questions never execute.
 import test from "node:test";
@@ -306,7 +306,7 @@ test("completed dispatch history renders the saved draft, never raw JSON", async
   assert.doesNotMatch(shown, /chief_of_staff_dispatch|draft_text/);
 });
 
-test("single-agent UI: NEXUS chat, team roster, no picker, one team permission", async () => {
+test("single-agent UI: ZENITH chat, team roster, no picker, one team permission", async () => {
   const { readFileSync } = await import("node:fs");
   const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
   const messaging = read("../apps/web/src/pages/Messaging.jsx");
@@ -314,26 +314,26 @@ test("single-agent UI: NEXUS chat, team roster, no picker, one team permission",
   assert.doesNotMatch(messaging, /Choose an agent|openAgent|AGENT_ORDER/);
   const chat = read("../apps/web/src/components/agents/MemberAgentChat.jsx");
   assert.match(chat, /const selected = "nexus"/);
-  assert.match(chat, /Chat with NEXUS/);
+  assert.match(chat, /Chat with ZENITH/);
   assert.match(chat, /AgentTeamRoster/);
-  assert.match(chat, /One permission covers NEXUS and the whole specialist team/);
+  assert.match(chat, /One permission covers ZENITH and the whole specialist team/);
   const panel = read("../apps/web/src/components/agents/AgentSidePanel.jsx");
   assert.match(panel, /const identity = "nexus"/);
   assert.doesNotMatch(panel, /Switch agent|ifund-agent-panel-choices/);
   const board = read("../apps/web/src/pages/AgentsTeam.jsx");
   assert.doesNotMatch(board, /Who should answer|Pick a specialist|select a specialist yourself/);
   assert.match(board, /const agentMode="nexus"/);
-  assert.match(board, /Your team behind NEXUS/);
-  assert.match(board, /One AI permission covers NEXUS and the whole team/);
+  assert.match(board, /Your team behind ZENITH/);
+  assert.match(board, /One AI permission covers ZENITH and the whole team/);
   const roster = read("../apps/web/src/components/agents/AgentTeamRoster.jsx");
-  assert.match(roster, /You chat with NEXUS — one agent, one conversation, no picking who to ask/);
-  assert.match(roster, /One AI permission covers NEXUS and the whole specialist team/);
+  assert.match(roster, /You chat with ZENITH — one agent, one conversation, no picking who to ask/);
+  assert.match(roster, /One AI permission covers ZENITH and the whole specialist team/);
   assert.match(roster, /money movement/);
-  assert.match(roster, /optional shortcuts — ask NEXUS here/);
+  assert.match(roster, /optional shortcuts — ask ZENITH here/);
   const consent = read("../apps/web/src/components/permissions/AIPermissionPreferences.jsx");
-  assert.match(consent, /a grant\n\/\/ for NEXUS is a grant for every IFund specialist/);
+  assert.match(consent, /a grant\n\/\/ for ZENITH is a grant for every IFund specialist/);
   assert.match(consent, /never grant access agent by agent/);
-  // History is one NEXUS thread; specialist attribution stays on items.
+  // History is one ZENITH thread; specialist attribution stays on items.
   const { groupMemberAgentHistory } = await import("../apps/web/src/lib/memberAgentHistory.mjs");
   const grouped = groupMemberAgentHistory([
     { event_key: "11111111-1111-4111-8111-111111111111", speaker: "agent", agent_id: "story", content: "Draft saved.", recorded_at: "2026-12-15T00:01:00Z" },

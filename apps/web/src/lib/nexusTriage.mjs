@@ -1,5 +1,5 @@
 /**
- * Deterministic, no-cost NEXUS campaign triage.
+ * Deterministic, no-cost ZENITH campaign triage.
  * This is a read-only organizer checklist; it never claims to run specialist AI.
  * Use only owner-scoped counts returned by ifund_owner_campaign_engagement.
  */

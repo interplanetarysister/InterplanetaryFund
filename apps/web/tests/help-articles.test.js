@@ -72,7 +72,7 @@ test("AI allowances distinguish creations from questions and trial limits", () =
   assert.match(ai, /50 creations per month/);
   assert.match(ai, /20 questions per day/);
   assert.match(ai, /unlimited questions/i);
-  for (const name of ["NEXUS", "REACH", "STORY", "POLARIS", "ORBIT", "ECHO", "PULSE", "FORGE", "LINK", "DISCOVER"])
+  for (const name of ["ZENITH", "REACH", "STORY", "POLARIS", "ORBIT", "ECHO", "PULSE", "FORGE", "LINK", "DISCOVER"])
     assert.ok(ai.includes(name), name);
 });
 

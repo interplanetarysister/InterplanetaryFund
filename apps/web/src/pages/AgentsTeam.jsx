@@ -36,7 +36,7 @@ import HubbleArt from "@/components/cosmic/HubbleArt";
 const TEAM = AGENT_WORKSPACES.filter(agent => !agent.consolidatedInto).map(agent => agent.identity);
 /**
  * Single-agent front door (owner directive 2026-12-15): members chat with
- * NEXUS; specialists are the functioning team behind NEXUS, visible in the
+ * ZENITH; specialists are the functioning team behind ZENITH, visible in the
  * roster and named in receipts. No agent picker, no forced selection —
  * specialist workspaces below are optional shortcuts. The gateway status
  * check labels the chat live or unavailable honestly. Never send
@@ -46,7 +46,7 @@ const TEAM = AGENT_WORKSPACES.filter(agent => !agent.consolidatedInto).map(agent
  * Recommendations page (40-page list, page 28). The existing team directory
  * and Ask Mission Control live on the Overview tab; Analytics, Strategy and
  * Communications reuse the existing pages as tab panels, and
- * Recommendations surfaces the real NEXUS brief plus the detailed checks
+ * Recommendations surfaces the real ZENITH brief plus the detailed checks
  * in the Strategy and Analytics tabs. Messaging is NOT folded in here: it
  * stays a dedicated route (/messaging) behind the floating sidebar, linked
  * from this page with per-agent continue-conversation links.
@@ -78,7 +78,7 @@ export default function AgentsTeam() {
   useHashScroll([tab]);
   useScrollRestoration();
   function setSelected(identity,{replace=false}={}){const next=new URLSearchParams();if(identity)next.set("agent",identity);if(selection.campaignId)next.set("campaign",selection.campaignId);if(tab!=="overview")next.set("tab",tab);setParams(next,{replace});}
-  // NEXUS saved-work receipt (/agents?saved=<record id>#saved-work):
+  // ZENITH saved-work receipt (/agents?saved=<record id>#saved-work):
   // open shared team history straight at that exact saved draft.
   const savedParam=params.get("saved");
   const savedWorkId=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(savedParam||"")
@@ -98,7 +98,7 @@ export default function AgentsTeam() {
     return panel;
   }
   useEffect(()=>{setShowWriting(selected === "story");setShowService(false);},[selected,selection.campaignId]);
-  // The console always talks to NEXUS; specialists work behind it.
+  // The console always talks to ZENITH; specialists work behind it.
   const agentMode="nexus";
   const [agentReply,setAgentReply]=useState(null);
   const [questionError,setQuestionError]=useState("");
@@ -219,7 +219,7 @@ export default function AgentsTeam() {
     <header className="ifund-agents-hero">
       <p className="ifund-agents-kicker">Interplanetary Fund · Mission Control</p>
       <h1 className="ifund-agents-headline">Your mission. <span>Your AI Team.</span></h1>
-      <p className="ifund-agents-lede">Ideas, strategy, writing, finances, outreach — one chat with NEXUS, a whole specialist team behind it.</p>
+      <p className="ifund-agents-lede">Ideas, strategy, writing, finances, outreach — one chat with ZENITH, a whole specialist team behind it.</p>
       <a href="#ask-mission-control" onClick={() => setTab("overview")} className="ifund-agents-hero-link">Ask Mission Control <span aria-hidden="true">↗</span></a>
       <div className="ifund-agents-hero-foot" aria-label="Agent Team capabilities">
         <span className="ifund-agents-chip">One chat, specialist team</span>
@@ -227,11 +227,11 @@ export default function AgentsTeam() {
         <span className="ifund-agents-chip">You approve actions</span>
       </div>
     </header>
-    <section className="ifund-art-banner ifund-art-integrated" aria-label="Nexus cosmic geometry">
+    <section className="ifund-art-banner ifund-art-integrated" aria-label="Zenith cosmic geometry">
       <HubbleArt surface="nexusPanel" decorative>
       <div className="ifund-art-overlay">
-        <p className="text-sm font-semibold">NEXUS — one conversation, the whole team as tools</p>
-        <p className="mt-1 text-sm text-muted-foreground">Ask in plain words. Specialists work behind NEXUS; receipts and plan cards come back here. Money, publishing and external posting always wait for your explicit approval.</p>
+        <p className="text-sm font-semibold">ZENITH — one conversation, the whole team as tools</p>
+        <p className="mt-1 text-sm text-muted-foreground">Ask in plain words. Specialists work behind ZENITH; receipts and plan cards come back here. Money, publishing and external posting always wait for your explicit approval.</p>
       </div>
       </HubbleArt>
     </section>
@@ -249,10 +249,10 @@ export default function AgentsTeam() {
     {tab === "overview" && (<div role="tabpanel" id="agents-panel-overview" aria-labelledby="agents-tab-overview" className="space-y-6">
     {user && <AgentOperationsRoom key={user.id} user={user}/>}
     <section aria-label="Agent specialties" className="space-y-4">
-      <div className="ifund-agents-section-heading"><h2>1. Your team behind NEXUS</h2><p>They do the work; you keep one chat</p></div>
+      <div className="ifund-agents-section-heading"><h2>1. Your team behind ZENITH</h2><p>They do the work; you keep one chat</p></div>
       <AgentTeamRoster/>
       <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="font-semibold">Optional specialist workspaces</summary><div aria-label="IFund agents" className="ifund-agents-grid mt-3">
-      {TEAM.map(id => { const agent = AGENT_IDENTITIES[id]; return <button key={id} type="button" aria-label={agent.name + ", " + agent.role + ", on your team behind NEXUS. View optional workspace."} aria-pressed={selected === id}
+      {TEAM.map(id => { const agent = AGENT_IDENTITIES[id]; return <button key={id} type="button" aria-label={agent.name + ", " + agent.role + ", on your team behind ZENITH. View optional workspace."} aria-pressed={selected === id}
         onClick={() => { setSelected(id); setShowWriting(false); setShowService(false); }}
         className="ifund-agents-card" style={{"--agent-accent": agent.color}}>
         <AgentIdentityIcon decorative identity={id} size={70}/>
@@ -262,8 +262,8 @@ export default function AgentsTeam() {
       </div></details>
     </section>
     <section id="ask-mission-control" className="ifund-agents-console" aria-label="Ask the IFund agent team">
-      <div className="ifund-agents-section-heading"><h2>2. Ask NEXUS</h2><p>One chat. The right specialist does the work.</p></div>
-      <details className="ifund-stage-card mt-2 rounded-xl border border-border p-4"><summary className="font-semibold">How NEXUS works</summary><p className="ifund-agents-muted mt-2 max-w-2xl text-sm leading-relaxed">Describe what you need — a question, or finished work like “draft my story and save it”. NEXUS routes it to the right specialist, they do the work, and NEXUS verifies it and returns the result with a receipt here. One AI permission covers NEXUS and the whole team; publishing, sending, submissions and money always stop for your go-ahead.</p></details>
+      <div className="ifund-agents-section-heading"><h2>2. Ask ZENITH</h2><p>One chat. The right specialist does the work.</p></div>
+      <details className="ifund-stage-card mt-2 rounded-xl border border-border p-4"><summary className="font-semibold">How ZENITH works</summary><p className="ifund-agents-muted mt-2 max-w-2xl text-sm leading-relaxed">Describe what you need — a question, or finished work like “draft my story and save it”. ZENITH routes it to the right specialist, they do the work, and ZENITH verifies it and returns the result with a receipt here. One AI permission covers ZENITH and the whole team; publishing, sending, submissions and money always stop for your go-ahead.</p></details>
       <form className="mt-4 space-y-3" onSubmit={submitAgentQuestion}>
         <label className="block text-sm font-medium" htmlFor="agent-specialist-question">What would you like help with?</label>
         <textarea id="agent-specialist-question" rows={3} minLength={1} maxLength={2000}
@@ -271,31 +271,31 @@ export default function AgentsTeam() {
           placeholder="For example: How should I explain my spending plan in the story?"
           className="w-full min-h-[120px] resize-y p-4 text-sm leading-relaxed" />
         {recommendation && <div className="rounded-xl border border-border p-3" aria-live="polite">
-          <p className="flex flex-wrap items-center gap-2 text-sm"><span>NEXUS will bring in:</span>
+          <p className="flex flex-wrap items-center gap-2 text-sm"><span>ZENITH will bring in:</span>
             <AgentIdentityIcon decorative identity={recommendation.target} size={25}/>
             <strong>{AGENT_IDENTITIES[recommendation.target]?.name}</strong>
             <span>— {recommendation.reason}</span>
           </p>
-          {recommendation.requiresCoordination && <div className="mt-2 flex flex-wrap items-center gap-2" aria-label="Proposed NEXUS specialist routing">
+          {recommendation.requiresCoordination && <div className="mt-2 flex flex-wrap items-center gap-2" aria-label="Proposed ZENITH specialist routing">
             <AgentIdentityIcon decorative identity="nexus" size={30}/>
-            <span className="text-xs text-muted-foreground">Specialists NEXUS will consult:</span>
+            <span className="text-xs text-muted-foreground">Specialists ZENITH will consult:</span>
             {recommendation.topics.slice(0,2).map(id=><span className="inline-flex items-center gap-1" key={id}>
               <AgentIdentityIcon decorative identity={id} size={27}/>
               <span className="text-xs">{AGENT_IDENTITIES[id]?.name}</span>
             </span>)}
           </div>}
-          <p className="mt-1 text-xs text-muted-foreground">You do not need to choose — just send your message to NEXUS.</p>
+          <p className="mt-1 text-xs text-muted-foreground">You do not need to choose — just send your message to ZENITH.</p>
           <button type="button" onClick={()=>{setSelected(recommendation.target);setShowWriting(false);setShowService(false);}} className="mt-3 min-h-11 rounded-lg border border-border px-4 text-sm font-semibold">View optional specialist workspace</button>
         </div>}
-        {authStatus!=="loading" && !user && <p className="text-sm"><Link className="inline-flex min-h-11 items-center text-primary underline" to="/login?returnTo=%2Fagents">Sign in</Link> to chat with NEXUS.</p>}
+        {authStatus!=="loading" && !user && <p className="text-sm"><Link className="inline-flex min-h-11 items-center text-primary underline" to="/login?returnTo=%2Fagents">Sign in</Link> to chat with ZENITH.</p>}
         {gateway.status==="loading"&&<p role="status" className="text-sm text-muted-foreground">Checking agent service availability…</p>}
-        {gateway.status==="ready"&&<p role="status" className="text-sm text-muted-foreground">{AGENT_LIVE_LABELS[agentLiveState({configured:true,agents:gateway.agents},"nexus")]}. NEXUS and the specialist team behind it are ready.</p>}
+        {gateway.status==="ready"&&<p role="status" className="text-sm text-muted-foreground">{AGENT_LIVE_LABELS[agentLiveState({configured:true,agents:gateway.agents},"nexus")]}. ZENITH and the specialist team behind it are ready.</p>}
         {gateway.status==="unknown"&&<p role="status" className="text-sm text-muted-foreground">{AGENT_LIVE_LABELS.unknown}. You can still submit; the service will report any delivery error.</p>}
         {gateway.status==="unavailable"&&<p role="status" className="text-sm text-muted-foreground">{AGENT_LIVE_LABELS.unavailable}. Your question has not been sent; please try again shortly.</p>}
         {aiPermission.status==="loading"&&<p role="status" className="text-sm text-muted-foreground">Checking your AI permissions…</p>}
         {aiPermission.status==="unavailable"&&<p role="status" className="text-sm text-muted-foreground">AI permission check unavailable; retry once your session is verified.</p>}
         {aiPermission.status==="ready"&&!aiPermissionGranted&&<div className="space-y-3">
-          <p role="status" className="text-sm">AI help is switched off for your account. Turn it on right here to chat with NEXUS — one permission covers the whole specialist team, and a subscription is not required.</p>
+          <p role="status" className="text-sm">AI help is switched off for your account. Turn it on right here to chat with ZENITH — one permission covers the whole specialist team, and a subscription is not required.</p>
           <AIPermissionPreferences/>
         </div>}
         {questionError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{questionError}</p>}
@@ -305,7 +305,7 @@ export default function AgentsTeam() {
             instead of a silently dead button. */}
         <button type="submit" disabled={questionBusy || !user || gateway.status==="unavailable" || agentQuestion.trim().length<1}
           className="ifund-agents-submit">
-          {questionBusy ? "NEXUS and your team are working…" : "Ask NEXUS"}
+          {questionBusy ? "ZENITH and your team are working…" : "Ask ZENITH"}
         </button>
       </form>
       {agentReply && <article className="ifund-agents-reply mt-6 space-y-3" aria-live="polite">
@@ -323,7 +323,7 @@ export default function AgentsTeam() {
         <button type="button" onClick={reviewAnswerInCampaign} className="ifund-agents-action">Review this answer in a campaign editor</button>
         <p className="text-xs text-muted-foreground">Nothing here sends messages, moves money or publishes content without your go-ahead; saved drafts carry their receipt above.</p>
       </article>}
-      <details className="ifund-stage-card mt-3 rounded-xl border border-border p-4"><summary className="font-semibold">About permission &amp; free access</summary><p className="mt-2 text-xs text-muted-foreground">Chat with NEXUS is available to signed-in members, including free accounts. One AI permission covers NEXUS and every specialist on your team; inside the team each specialist only gets the tools its job needs, and changing a preference never authorizes outside posting or financial actions.</p></details>
+      <details className="ifund-stage-card mt-3 rounded-xl border border-border p-4"><summary className="font-semibold">About permission &amp; free access</summary><p className="mt-2 text-xs text-muted-foreground">Chat with ZENITH is available to signed-in members, including free accounts. One AI permission covers ZENITH and every specialist on your team; inside the team each specialist only gets the tools its job needs, and changing a preference never authorizes outside posting or financial actions.</p></details>
       <div className="mt-2 flex flex-wrap gap-4 text-sm"><Link to="/subscriptions" className="inline-flex min-h-11 items-center text-primary underline">Optional premium features</Link><Link to="/permissions?section=ai" className="inline-flex min-h-11 items-center text-primary underline">Manage AI permission</Link><Link to="/connections" className="inline-flex min-h-11 items-center text-primary underline">Connect your accounts</Link></div>
       <p className="mt-2 text-xs text-muted-foreground">Specialty directory: {TRAINING_VERSION}.</p>
     </section>
@@ -335,7 +335,7 @@ export default function AgentsTeam() {
       </div>
       <p className="mt-3 text-sm font-medium">Specialty: {TRAINING_ROLES[selected]?.skill}</p>
       <p className="mt-1 text-sm text-muted-foreground">Can help with: {TRAINING_ROLES[selected]?.handles.join(", ")}. Consults: {TRAINING_ROLES[selected]?.consult.map(id => AGENT_IDENTITIES[id]?.name).join(", ")}.</p>
-      <p role="status" className="ifund-agents-muted mt-4 text-sm">{workspace?.evidence} This workspace is an optional shortcut — asking NEXUS does the same work in one chat. Viewing it does not send a message or authorize financial or external actions.</p>
+      <p role="status" className="ifund-agents-muted mt-4 text-sm">{workspace?.evidence} This workspace is an optional shortcut — asking ZENITH does the same work in one chat. Viewing it does not send a message or authorize financial or external actions.</p>
       {!user && <p className="mt-3 text-sm"><Link className="inline-flex min-h-11 items-center text-primary underline" to="/login?returnTo=%2Fagents">Sign in</Link> to open private agent workspaces. Agent identities and specialties are public.</p>}
       {user && selected === "nexus" && <div className="mt-4"><NexusBrief /></div>}
       {user && ["polaris", "forge", "echo", "link"].includes(selected) && <div className="mt-4 space-y-4">
@@ -348,18 +348,18 @@ export default function AgentsTeam() {
           <button type="button" className="min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground" aria-expanded={showWriting} aria-controls="agents-writing-workspace" onClick={() => setShowWriting(true)}>Open Story writing assistant</button> :
           <Link className="ifund-agents-action" to={agentToolHref(selected,selection.campaignId)}>Open related tool: {workspace.tool}</Link>}
       </div>}
-      {user && <Link className="ifund-agents-action mt-3 inline-flex min-h-11 items-center" to={messagingHref(selected, selection.campaignId)}>Continue the conversation with NEXUS in Messaging</Link>}
+      {user && <Link className="ifund-agents-action mt-3 inline-flex min-h-11 items-center" to={messagingHref(selected, selection.campaignId)}>Continue the conversation with ZENITH in Messaging</Link>}
       <button type="button" className="mt-4 min-h-11 rounded-xl border border-border px-4 text-sm font-semibold" onClick={() => {setSelected(null);setShowService(false);}}>Return to team</button>
     </section>}
     {user && <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="font-semibold">3. Prepublication review queue</summary><div className="mt-3"><EditorialAgentQueue /></div></details>}
     {savedWorkId && !user && authStatus!=="loading" && <section id="saved-work" className="rounded-2xl border border-border bg-card p-5" aria-label="Sign in to view your saved work">
       <h2 className="text-lg font-semibold">Your saved work is private</h2>
-      <p className="mt-2 text-sm text-muted-foreground">Sign in to open the exact draft NEXUS saved for you.</p>
+      <p className="mt-2 text-sm text-muted-foreground">Sign in to open the exact draft ZENITH saved for you.</p>
       <Link className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-primary px-5 font-semibold text-primary-foreground" to={`/login?returnTo=${encodeURIComponent(`/agents?saved=${savedWorkId}#saved-work`)}`}>Sign in to open saved work</Link>
     </section>}
     {user && <details id="saved-work" open={Boolean(savedWorkId)} className="ifund-stage-card rounded-2xl border border-border bg-card p-4"><summary className="font-semibold">4. Shared team history</summary><div className="mt-3"><TeamConversationHistory highlightId={savedWorkId} /></div></details>}
     <CollapsibleSection title="5. Campaign writing studio" accent="fuchsia" ariaLabel="Campaign writing studio" defaultOpen={false}>
-      <p className="mt-2 text-sm text-muted-foreground">The Story Agent can prepare private campaign writing suggestions. NEXUS and STORY require sign-in and the one team AI permission; a paid plan is not required — AI writing comes with the free AI allowance, a trial, or an eligible plan.</p>
+      <p className="mt-2 text-sm text-muted-foreground">The Story Agent can prepare private campaign writing suggestions. ZENITH and STORY require sign-in and the one team AI permission; a paid plan is not required — AI writing comes with the free AI allowance, a trial, or an eligible plan.</p>
       <button type="button" disabled={!user} className="mt-3 min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50" aria-expanded={showWriting} aria-controls="agents-writing-workspace" onClick={() => setShowWriting(v => !v)}>{showWriting ? "Close writing workspace" : "Open writing workspace"}</button>
       {!user && <p className="mt-2 text-sm"><Link className="inline-flex min-h-11 items-center text-primary underline" to="/login?returnTo=%2Fagents">Sign in</Link> to use private writing tools.</p>}
       {user && showWriting && <div id="agents-writing-workspace" className="mt-4"><StoryAgent key={selection.campaignId||"account"} initialCampaignId={selection.campaignId}/></div>}
@@ -379,7 +379,7 @@ export default function AgentsTeam() {
       <div role="tabpanel" id="agents-panel-recommendations" aria-labelledby="agents-tab-recommendations" className="space-y-5">
         <CollapsibleSection title="Recommendations" accent="violet" ariaLabel="Agent recommendations" defaultOpen={false}>
           <p className="text-sm text-muted-foreground">Agent analysis and recommendations, built only from your own saved campaigns and verified records. Nothing here is invented: where a capability is not yet verified, this page says so instead of showing a fabricated result.</p>
-          <p className="text-sm text-muted-foreground">Chat with NEXUS is live on the Overview tab and in Messaging; the specialist team works behind NEXUS. The NEXUS brief below is a read-only checklist from your verified campaign records; the detailed checks live in the Strategy and Analytics tabs.</p>
+          <p className="text-sm text-muted-foreground">Chat with ZENITH is live on the Overview tab and in Messaging; the specialist team works behind ZENITH. The ZENITH brief below is a read-only checklist from your verified campaign records; the detailed checks live in the Strategy and Analytics tabs.</p>
           <div className="flex flex-wrap gap-3">
             <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-border px-4 py-2 font-semibold" onClick={() => setTab("strategy")}>See campaign readiness in Strategy</button>
             <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-border px-4 py-2 font-semibold" onClick={() => setTab("analytics")}>See AI analysis in Analytics</button>

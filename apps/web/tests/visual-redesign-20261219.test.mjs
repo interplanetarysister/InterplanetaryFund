@@ -163,7 +163,7 @@ test("repair round: no stray brace, floating controls yield to drawer", () => {
   assert.match(read("src/components/Layout.jsx"), /md:pb-28/);
 });
 
-test("repair round: tab rows wrap, Nexus voice controls reachable", () => {
+test("repair round: tab rows wrap, Zenith voice controls reachable", () => {
   const css = read("src/styles/visual-redesign.css");
   assert.match(css, /\.ifund-tabbar \{ flex-wrap: wrap; overflow-x: visible/);
   assert.match(css, /\.ifund-agent-side-panel \{ overflow-y: auto/);
@@ -210,9 +210,9 @@ test("(f) floating rail + QuickActions hidden below lg, replacements reachable",
   const { BOTTOM_TABS, PUBLIC_BOTTOM_TABS, PRIMARY_NAV, MORE_NAV } = await import("../src/lib/navModel.mjs");
   for (const tabs of [BOTTOM_TABS, PUBLIC_BOTTOM_TABS]) {
     assert.ok(tabs.some((t) => t.to === "/create" && t.label === "Launch"), "Launch in bottom nav");
-    assert.ok(tabs.some((t) => t.to === "/agents" && t.label === "NEXUS"), "NEXUS in bottom nav");
+    assert.ok(tabs.some((t) => t.to === "/agents" && t.label === "ZENITH"), "ZENITH in bottom nav");
   }
-  // Bottom-nav NEXUS opens the one chat panel, not just the page.
+  // Bottom-nav ZENITH opens the one chat panel, not just the page.
   assert.match(read("src/components/MobileBottomNav.jsx"),
     /to === "\/agents"\) window\.dispatchEvent\(new CustomEvent\("ifund-open-agent"/);
   // Account reachable: drawer row (signed-in profile / signed-out

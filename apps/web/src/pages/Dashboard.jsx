@@ -135,7 +135,7 @@ export default function Dashboard() {
       <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="ifund-dashboard-eyebrow">Your AI team</p>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">One chat with NEXUS; specialists work behind it. Nothing posts, sends, pays, or publishes without your approval.</p>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">One chat with ZENITH; specialists work behind it. Nothing posts, sends, pays, or publishes without your approval.</p>
         </div>
         <Link to="/agents" className="ifund-interactive ifund-dashboard-secondary">Meet the team <ArrowUpRight size={15}/></Link>
       </div>

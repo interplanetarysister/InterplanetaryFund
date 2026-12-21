@@ -110,7 +110,7 @@ test('Tight widths stack the rail vertically with labels and 46px targets intact
   assert.match(narrow, /\.ifund-global-pill-rail \{ flex-direction:column; align-items:flex-end; \}/,
     'rail stacks vertically instead of hiding labels');
   assert.match(companionCss, /\.ifund-global-agent-launcher \{ min-height:46px;/,
-    'Ask NEXUS keeps a 46px target on mobile');
+    'Ask ZENITH keeps a 46px target on mobile');
   assert.match(companionCss, /\.ifund-global-account-launcher \{ min-height:46px;/,
     'Log in/Account keeps a 46px target on mobile');
 });

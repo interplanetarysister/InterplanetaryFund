@@ -3,7 +3,7 @@
 // One path for every generation of a campaign title, short description or
 // story — the "Generate with AI" button in campaign creation, the per-field
 // Regenerate / Shorten / Make longer / More emotional / More factual
-// choices, and NEXUS voice generation. The server (worker/agents/story.js)
+// choices, and ZENITH voice generation. The server (worker/agents/story.js)
 // and the preview gateway (worker/services/campaign-preview.js) import
 // this module, as does the frontend, so the rules, the action set and the
 // voice question order cannot drift apart between surfaces.
@@ -150,7 +150,7 @@ export function adjustInstruction(field, action) {
   }
 }
 
-// --- NEXUS voice: missing-field questions ---------------------------------
+// --- ZENITH voice: missing-field questions ---------------------------------
 //
 // The voice guide must decide for itself what to ask, from what the
 // organizer has already supplied. Each parameter has one natural question.
@@ -243,7 +243,7 @@ export function missingFieldQuestions(values, field, { detailed = false, skipped
     .map((key) => FIELD_QUESTIONS[key]);
 }
 
-// The single next question NEXUS should ask, or null when there is nothing
+// The single next question ZENITH should ask, or null when there is nothing
 // left to ask for this field — generation may proceed. Never returns a
 // question for a parameter that is already supplied or already skipped.
 export function nextMissingFieldQuestion(values, field, options = {}) {

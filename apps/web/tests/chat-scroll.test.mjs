@@ -354,7 +354,7 @@ test("messaging mounts the chat only after its folded section is opened", () => 
   // stays folded by default (folding acceptance), but the chat itself
   // mounts on first open — with real layout — and stays mounted after.
   const page = src("pages/Messaging.jsx");
-  assert.match(page, /1\. Open chat with NEXUS/);
+  assert.match(page, /1\. Open chat with ZENITH/);
   assert.match(page, /onToggle=/);
   assert.match(page, /chatOpened/);
   assert.match(page, /chatOpened && <MemberAgentChat/);
@@ -398,7 +398,7 @@ test("hook verifies the instant jump landed and retries reveal paths", () => {
 
 test("floating panel first open: history refresh during landing re-lands, never pills", () => {
   // 2026-12-17 acceptance round 2: pill + Story passed, but floating
-  // Ask NEXUS first open intermittently stopped at an older message
+  // Ask ZENITH first open intermittently stopped at an older message
   // with the ↓ New pill; reopen opened at the newest. Sequence: panel
   // opens with prefetched history (reset -> instant, positioned), then
   // roster/status/compose layout settling shrinks the log box and the
