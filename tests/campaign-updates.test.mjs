@@ -33,7 +33,7 @@ function fetcher({ campaignOwner = OWNER, auditOk = true, existing = [], authUse
     if (u.includes('ifund_campaigns?'))
       return Response.json([{ id: CAMPAIGN, owner_id: campaignOwner, status: 'active' }]);
     if (u.includes('ifund_platform_event'))
-      return auditOk ? Response.json([{ id: 'audit-1' }]) : Response.json({}, { status: 500 });
+      return auditOk ? Response.json([{ id: JSON.parse(opts.body).id }]) : Response.json({}, { status: 500 });
     if (u.includes('ifund_campaign_updates?select') && (opts.method || 'GET') === 'GET')
       return Response.json(existing);
     if (u.includes('ifund_campaign_updates?select') && opts.method === 'POST') {
@@ -94,7 +94,7 @@ test('delegated admin: audit before insert, honest source; audit failure publish
   assert.equal(ok.status, 201);
   const data = await ok.json();
   assert.equal(data.update.source, 'delegated_admin');
-  assert.equal(data.audit_id, 'audit-1');
+  assert.equal(data.audit_id, JSON.parse(f.calls.find(c => c.url.includes('ifund_platform_event')).opts.body).id);
   const auditAt = f.calls.findIndex((c) => c.url.includes('ifund_platform_event'));
   const insertAt = f.calls.findIndex((c) => c.url.includes('ifund_campaign_updates') && c.opts.method === 'POST');
   assert.ok(auditAt >= 0 && insertAt > auditAt, 'audit must precede insert');

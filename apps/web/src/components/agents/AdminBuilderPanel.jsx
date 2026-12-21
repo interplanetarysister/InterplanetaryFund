@@ -14,6 +14,17 @@ const STAGES = [
   { n: 3, label: "Queue", chip: "bg-amber-700 text-white dark:bg-amber-300 dark:text-slate-950" },
 ];
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const HANDOFF_LABELS = {
+  awaiting_handoff: "Awaiting handoff", claimed: "Claimed for work",
+  review_requested: "Review requested (not verified)",
+};
+const TRANSITION_RECEIPTS = {
+  claim: { state: "queued", handoff: "claimed" },
+  complete: { state: "review_required", handoff: "review_requested" },
+  fail: { state: "failed", handoff: null },
+};
+
 async function builderFetch(path, { method = "GET", body } = {}) {
   const { data, error } = await authClient().auth.getSession();
   if (error || !data?.session?.access_token)
@@ -116,9 +127,10 @@ export default function AdminBuilderPanel() {
         method: "POST",
         body: { task, request_id: queueRequestRef.current, action_type: actionType, priority },
       });
-      if (result?.queued !== true || !result?.audit_id ||
-          !/^[0-9a-f-]{36}$/i.test(result?.task?.builder_task_id || "") ||
-          !["queued", "in_progress"].includes(result?.task?.builder_execution_state))
+      if (!UUID.test(result?.audit_id || "") || !UUID.test(result?.task?.builder_task_id || "") ||
+          !UUID.test(result?.task?.id || "") ||
+          !(result?.duplicate === true ||
+            (result?.queued === true && result?.task?.builder_execution_state === "queued")))
         throw new Error("Builder task receipt could not be verified.");
       queueRequestRef.current = null;
       setQueued(result.task);
@@ -126,11 +138,12 @@ export default function AdminBuilderPanel() {
       setMessages((m) => [...m, {
         id: crypto.randomUUID(),
         role: "builder",
-        text: `Queued task ${result.task.builder_task_id} · state: ${result.task.builder_execution_state || "queued"}. Recorded for handoff — not implemented or deployed.`,
+        text: `${result.duplicate ? "Recovered existing" : "Queued"} task ${result.task.builder_task_id} · ${HANDOFF_LABELS[result.task.handoff_state] || result.task.builder_execution_state}. This receipt does not prove implementation or deployment.`,
       }]);
       refreshStatus();
     } catch (e) {
       setError(e.message || "Builder task could not be queued.");
+      refreshStatus();
     } finally { setBusy(""); submittingRef.current = false; }
   }
 
@@ -143,11 +156,16 @@ export default function AdminBuilderPanel() {
         method: "POST",
         body: { task_id: task.id, transition: verb, request_id: crypto.randomUUID() },
       });
-      if (!result?.task?.id) throw new Error("Builder transition could not be verified.");
+      const expected = TRANSITION_RECEIPTS[verb];
+      if (!expected || result?.transitioned !== true || result?.transition !== verb ||
+          !UUID.test(result?.audit_id || "") || result?.task?.id !== task.id ||
+          result?.task?.builder_execution_state !== expected.state ||
+          result?.task?.handoff_state !== expected.handoff)
+        throw new Error("Builder transition could not be verified. Refresh status.");
       setMessages((m) => [...m, { id: crypto.randomUUID(), role: "builder",
-        text: `Task ${result.task.builder_task_id || result.task.id} is now ${result.task.builder_execution_state}.` }]);
+        text: `Task ${result.task.builder_task_id || result.task.id}: ${HANDOFF_LABELS[result.task.handoff_state] || result.task.builder_execution_state}. No deployment is attested by this action.` }]);
       refreshStatus();
-    } catch (e) { setError(e.message || "Builder transition unavailable."); }
+    } catch (e) { setError(e.message || "Builder transition unavailable."); refreshStatus(); }
     finally { setBusy(""); submittingRef.current = false; }
   }
 
@@ -203,7 +221,7 @@ export default function AdminBuilderPanel() {
       <label className="flex min-h-11 items-center gap-2 text-sm font-semibold text-card-foreground">
         Type
         <select aria-label="Builder task type" value={actionType}
-          onChange={(e) => setActionType(e.target.value)}
+          onChange={(e) => { setActionType(e.target.value); queueRequestRef.current = null; }}
           className="min-h-11 rounded-lg border-2 border-slate-500 bg-background px-2 text-foreground dark:border-slate-400">
           {["other", "code_change", "bug_fix", "feature", "audit", "deploy_request", "content"]
             .map((t) => <option key={t} value={t}>{t.replaceAll("_", " ")}</option>)}
@@ -212,7 +230,7 @@ export default function AdminBuilderPanel() {
       <label className="flex min-h-11 items-center gap-2 text-sm font-semibold text-card-foreground">
         Priority
         <select aria-label="Builder task priority" value={priority}
-          onChange={(e) => setPriority(e.target.value)}
+          onChange={(e) => { setPriority(e.target.value); queueRequestRef.current = null; }}
           className="min-h-11 rounded-lg border-2 border-slate-500 bg-background px-2 text-foreground dark:border-slate-400">
           {["low", "normal", "high", "urgent"].map((t) =>
             <option key={t} value={t}>{t}</option>)}
@@ -233,24 +251,25 @@ export default function AdminBuilderPanel() {
       : <ul className="mt-2 space-y-2">
           {tasks.map((t) => <li key={t.id}
             className="rounded-lg border border-border bg-background p-3 text-sm text-foreground">
-            <span className="font-semibold">{t.builder_execution_state || t.status || "recorded"}</span>
+            <span className="font-semibold">{HANDOFF_LABELS[t.handoff_state] || t.builder_execution_state || t.status || "recorded"}</span>
             {t.action_type ? ` · ${t.action_type.replaceAll("_", " ")}` : ""}
             {t.priority ? ` · ${t.priority}` : ""}
             {" · "}{t.summary || t.builder_task_id || t.id}
-            {(t.builder_execution_state === "queued" ||
-              t.builder_execution_state === "in_progress") &&
+            {(t.builder_execution_state === "queued" &&
+              ["awaiting_handoff", "claimed"].includes(t.handoff_state)) &&
               <span className="mt-2 flex flex-wrap gap-2">
-                {t.builder_execution_state === "queued" &&
+                {t.handoff_state === "awaiting_handoff" &&
                   <button type="button" disabled={Boolean(busy)}
                     onClick={() => transition(t, "claim")}
                     className="min-h-11 min-w-11 rounded-lg bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
                     Claim
                   </button>}
-                <button type="button" disabled={Boolean(busy)}
-                  onClick={() => transition(t, "complete")}
-                  className="min-h-11 min-w-11 rounded-lg bg-emerald-700 px-4 font-semibold text-white disabled:opacity-50 dark:bg-emerald-300 dark:text-slate-950">
-                  Complete
-                </button>
+                {t.handoff_state === "claimed" &&
+                  <button type="button" disabled={Boolean(busy)}
+                    onClick={() => transition(t, "complete")}
+                    className="min-h-11 min-w-11 rounded-lg bg-emerald-700 px-4 font-semibold text-white disabled:opacity-50 dark:bg-emerald-300 dark:text-slate-950">
+                    Request review
+                  </button>}
                 <button type="button" disabled={Boolean(busy)}
                   onClick={() => transition(t, "fail")}
                   className="min-h-11 min-w-11 rounded-lg border-2 border-slate-500 bg-card px-4 font-semibold text-card-foreground disabled:opacity-50 dark:border-slate-400">
