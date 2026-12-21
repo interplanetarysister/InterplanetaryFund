@@ -25,7 +25,7 @@ const src = (path) => readFileSync(new URL(path, srcRoot), "utf8");
 const cases = [
   // [file, exact opener snippet including the new attribute]
   ["components/Layout.jsx",
-    '<button ref={menuButtonRef} onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open} aria-controls="mobile-menu"'],
+    '<button ref={menuButtonRef} onClick={(event) => { if (isTactileActivation(event)) hapticSurface(); setOpen(true); }} aria-haspopup="dialog" aria-expanded={open} aria-controls="mobile-menu"'],
   ["components/coach/PageTips.jsx",
     'onClick={() => setOpen(true)}\n        aria-haspopup="dialog"'],
   ["components/payments/PayPalDonateButton.jsx",
