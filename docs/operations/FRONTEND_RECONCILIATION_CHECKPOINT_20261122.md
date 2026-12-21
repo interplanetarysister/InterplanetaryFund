@@ -1,4 +1,4 @@
-> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, ZENITH single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, ZENITH (formerly NEXUS) single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
 
 # Frontend reconciliation continuation checkpoint — 2026-11-22
 
@@ -24,9 +24,9 @@
 ### Full 76-commit branch-only inventory (chronological, merge-base → tip)
 
 ```
-8f84ccd1 feat(agents): share verified owner history and truthful skill/tool capabilities across ZENITH and specialists
+8f84ccd1 feat(agents): share verified owner history and truthful skill/tool capabilities across NEXUS and specialists
 042b5c11 fix(agents): redact consultation and chat output, harden shared history tests
-005d35ae test(agents): verify ZENITH shared history, tool boundaries and credential redaction
+005d35ae test(agents): verify NEXUS shared history, tool boundaries and credential redaction
 27cb512e feat(agents): execute safe specialist tools and enforce revocable autonomy and deployment approvals
 4707f08d feat(agents,billing): allowlisted research and fail-closed verified $5 subscription enrollment
 4a7b97ce fix(creator): keep optional readiness analysis out of three-step wizard

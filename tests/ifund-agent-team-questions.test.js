@@ -242,7 +242,7 @@ test("AI chat is on by default for accounts that never saved a preference", asyn
   assert.equal((await routeTeamQuestion(request("Help me improve my fundraising campaign idea"), env, noRow.fetcher)).status, 200);
 });
 
-test("client accepts REACH answers and passes prepared-work cards through sanitized", async () => {
+test("client accepts BEACON answers and passes prepared-work cards through sanitized", async () => {
   const { askIFundAgent } = await import("../apps/web/src/lib/agentQuestions.js");
   const user = { id: UID, email_confirmed_at: "2026-11-01T00:00:00Z", is_anonymous: false };
   const client = {

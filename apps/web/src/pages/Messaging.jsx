@@ -51,7 +51,7 @@ export default function Messaging() {
           {" · "}
           <Link to="/mail" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline">Mail</Link>
           {" · "}
-          <Link to="/communications" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline">ECHO Outreach</Link>
+          <Link to="/communications" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline">RESONANCE Outreach</Link>
         </p>
       </details>
     </header>

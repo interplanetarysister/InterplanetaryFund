@@ -1,4 +1,4 @@
-> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, ZENITH single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, ZENITH (formerly NEXUS) single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
 
 # Persistent owner build rules — copyable agent prompt (2026-11-20)
 
@@ -50,7 +50,7 @@
 42. **Keep campaign creation simple.** Retain the three-step save-or-publish editor; no required user story length, and no editorial score blocking publication.
 43. **Use reviewed AI-writing targets.** Generate five title ideas, two summaries and one 1,000–2,500-character AI story when requested; allow section-level regeneration.
 44. **Move advanced guidance to Command Center.** Keep readiness analysis, editorial review and deeper refinements optional, separate from simple campaign publishing.
-45. **Keep the nine-agent team coordinated.** ZENITH coordinates STORY, ECHO, PULSE, ORBIT, POLARIS, FORGE, LINK and DISCOVER without inventing backend capabilities.
+45. **Keep the nine-agent team coordinated.** NEXUS coordinates STORY, ECHO, PULSE, ORBIT, POLARIS, FORGE, LINK and DISCOVER without inventing backend capabilities.
 46. **Share owner-scoped agent context safely.** Allow all a member's agents to use relevant authorized team context, respecting corrections, redaction and account isolation.
 47. **Require capability registration.** An agent skill document or prompt never grants a live tool. Verify implementation version, provider, cost status, roles and audit receipts.
 48. **Keep builder and member-agent browser skills separate.** OpenCode Playwright is local QA; user-facing browser research requires its own registered, authorized, bounded backend adapter.

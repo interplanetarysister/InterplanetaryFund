@@ -14,8 +14,8 @@ export default function WithdrawalFeeEstimator(){
   },[]);
   const quote=quoteWithdrawalFee(amount,rateBps);
   const rateLabel=rateBps===300?"3% (Premium)":"7% (Free)";
-  return <section className="rounded-2xl border border-border bg-card p-5" aria-label="ORBIT estimated withdrawal fee">
-    <h2 className="text-xl font-semibold">ORBIT · withdrawal fee estimator</h2>
+  return <section className="rounded-2xl border border-border bg-card p-5" aria-label="PERIGEE estimated withdrawal fee">
+    <h2 className="text-xl font-semibold">PERIGEE · withdrawal fee estimator</h2>
     <p className="mt-2 text-sm text-muted-foreground">
       Informational estimate of IFund's withdrawal fee: 7% on Free, 3% on Premium, 1% on Unlimited (trial included). Your rate is resolved again when you request a withdrawal.
       This does not verify cleared balance, owner identity, MFA, provider availability, or additional PayPal transfer fees.

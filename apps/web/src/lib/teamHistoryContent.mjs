@@ -1,6 +1,8 @@
+import { agentDisplayName } from "./agentRoster.mjs";
+
 // Display shaping for shared team-history entries.
 //
-// Some agent replies were recorded as structured JSON payloads (STORY
+// Some agent replies were recorded as structured JSON payloads (SAGA
 // drafts: {"titles":[…],"summaries":[…],"story":"…","image_prompt":"…"},
 // specialist receipts: {"summary":"…"}). History surfaces must show the
 // clean prose, never the raw JSON — including rows recorded before the
@@ -10,8 +12,6 @@
 // Same artifact markers as worker/agents/story.js cleanGeneratedText: a
 // stored story field can still carry the hosted model's raw structured
 // tail ("…','image_prompt':'…'}<junk>") from before that repair.
-import { agentDisplayName } from "./agentRoster.mjs";
-
 const GENERATED_TEXT_ARTIFACTS = [
   /['"]\s*,\s*['"](?:image_prompt|titles|summaries|story|section|field|text)['"]\s*:/,
   /\{\s*['"](?:titles|summaries|story|image_prompt|section)['"]\s*:/,
@@ -56,7 +56,7 @@ function dispatchHistoryText(dispatch) {
       ? dispatch.workspace_path.trim()
       : "";
   if (!specialist && !tool && !brief) return null;
-  const name = specialist ? agentDisplayName(specialist) : "a specialist";
+  const name = agentDisplayName(specialist);
   if (dispatch.status === "completed") {
     const deliverable = typeof dispatch.deliverable === "string"
       ? dispatch.deliverable.trim() : "";

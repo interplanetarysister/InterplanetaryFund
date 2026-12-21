@@ -48,7 +48,7 @@ export default function OfficialOutreachRecovery(){
  return <section aria-label="Official account recovery" className="space-y-5 rounded-2xl border border-cyan-400/25 bg-card p-4 sm:p-6">
    <div className="flex flex-wrap items-start justify-between gap-3">
      <div className="max-w-2xl space-y-2">
-       <p className="text-xs font-semibold uppercase tracking-[0.15em] text-cyan-600 dark:text-cyan-300">ZENITH · ECHO · PULSE</p>
+       <p className="text-xs font-semibold uppercase tracking-[0.15em] text-cyan-600 dark:text-cyan-300">ZENITH · RESONANCE · AURORA</p>
        <h2 className="text-xl font-bold">Official outreach account recovery</h2>
        <p className="text-sm text-muted-foreground">Historical account leads recovered from the legacy repository. A listed profile, login email or old “active” label does not verify ownership or authorize an agent to publish. Only fresh provider authorization and approved posting rights do.</p>
      </div>
@@ -88,7 +88,7 @@ export default function OfficialOutreachRecovery(){
    {state==="ready"&&rows.length===0&&<p className="text-sm text-muted-foreground">No historical account leads available.</p>}
    <div className="space-y-3">
      <h3 className="text-lg font-bold">Official description and outreach copy</h3>
-     <p className="text-sm text-muted-foreground">Reviewed language for sharing IFund’s actual purpose. ECHO prepares educational posts, PULSE coordinates appropriate outreach, and ZENITH tracks review. These templates are not claims of live integrations, guaranteed donations or confirmed partnerships.</p>
+     <p className="text-sm text-muted-foreground">Reviewed language for sharing IFund’s actual purpose. RESONANCE prepares educational posts, AURORA coordinates appropriate outreach, and ZENITH tracks review. These templates are not claims of live integrations, guaranteed donations or confirmed partnerships.</p>
      {Object.entries(OFFICIAL_OUTREACH_COPY).map(([key,body])=><article key={key} className="space-y-3 rounded-xl border border-border p-4">
        <div className="flex flex-wrap items-center justify-between gap-3">
         <h4 className="font-semibold capitalize">{key==="short"?"Short introduction":key==="about"?"What IFund does":"Partner / funder introduction"}</h4>

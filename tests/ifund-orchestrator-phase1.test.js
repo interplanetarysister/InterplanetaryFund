@@ -79,7 +79,7 @@ function harness({ campaigns = [], failAgentRecords = 0, termsVersion = "2026-12
     SUPABASE_PUBLISHABLE_KEY: "public-test",
     AI: { run: async (model, { messages }) => {
       const system = messages[0].content;
-      if (system.includes("Story Agent") || system.includes("story draft"))
+      if (system.includes("You are SAGA") || system.includes("story draft"))
         return { response: LONG_STORY };
       if (system.includes("supporter message draft"))
         return { response: JSON.stringify({ subject: "Thank you",
@@ -149,7 +149,7 @@ test("story draft with no campaign yet is saved as a private draft with receipt"
   assert.equal(body.dispatch.saved_record_id, RECORD);
   assert.match(body.answer, new RegExp(`agents\\?saved=${RECORD}#saved-work`));
   assert.doesNotMatch(body.answer, /agents\?agent=story/);
-  assert.match(body.answer, /STORY drafted and saved/);
+  assert.match(body.answer, /SAGA drafted and saved/);
   assert.ok(body.answer.length >= 1000, "finished story is in the same reply");
   const record = h.calls.find(([url, method, b]) =>
     url.endsWith("/rpc/ifund_team_record_agent") && method === "POST" &&
@@ -179,7 +179,7 @@ test("strategy brief and budget check execute as saved specialist drafts", async
   assert.equal(brief.dispatch.receipt_url,
     `https://interplanetaryfund.com/agents?saved=${RECORD}#saved-work`);
   assert.ok(countParagraphs(brief.answer) <= 2, "2-paragraph cap holds");
-  assert.match(brief.answer, /POLARIS drafted and saved/);
+  assert.match(brief.answer, /MERIDIAN drafted and saved/);
 
   const h2 = harness();
   const budget = await (await routeTeamQuestion(
@@ -190,7 +190,7 @@ test("strategy brief and budget check execute as saved specialist drafts", async
   assert.ok(countParagraphs(budget.answer) <= 2);
 });
 
-test("thank-you email draft saves via ECHO; sending stays a checkpoint", async () => {
+test("thank-you email draft saves via RESONANCE; sending stays a checkpoint", async () => {
   const h = harness({ campaigns: [ownCampaign] });
   const body = await (await routeTeamQuestion(
     request("Prepare a thank-you email for my supporters"), h.env, h.fetcher)).json();
@@ -219,7 +219,7 @@ test("advice and money asks never produce a completed dispatch", async () => {
   assert.equal(h.calls.some(([, method]) => method === "PATCH"), false);
 
   // Live flaw 2026-12-16: negated action verbs in an advice request
-  // ("don't create or change anything") produced a Prepared-for-POLARIS
+  // ("don't create or change anything") produced a Prepared-for-MERIDIAN
   // card instead of a direct answer.
   const h3 = harness({ campaigns: [ownCampaign] });
   const tip = await (await routeTeamQuestion(
@@ -301,7 +301,7 @@ test("completed dispatch history renders the saved draft, never raw JSON", async
     checkpoint: "Nothing has been published or sent.",
     result: { deliverable: "strategy brief draft", draft_text: "Start with the goal in one sentence." },
   } }));
-  assert.match(shown, /Done by POLARIS/);
+  assert.match(shown, /Done by MERIDIAN/);
   assert.match(shown, /Start with the goal/);
   assert.doesNotMatch(shown, /chief_of_staff_dispatch|draft_text/);
 });

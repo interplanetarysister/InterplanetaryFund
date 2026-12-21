@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {authClient} from "@/api/auth";
 
-/** ECHO consent-only in-app notification delivery. Never email or cross-post. */
+/** RESONANCE consent-only in-app notification delivery. Never email or cross-post. */
 export default function EchoApprovedMessaging({campaignId,campaignStatus,message}) {
  const [approved,setApproved]=useState(false);
  const [busy,setBusy]=useState(false);
@@ -45,8 +45,8 @@ export default function EchoApprovedMessaging({campaignId,campaignStatus,message
   }catch(error){setNotice(error.message||"Delivery not confirmed.");}
   finally{setBusy(false)}
  }
- return <section aria-label="ECHO opt-in in-app campaign messaging" className="space-y-3 rounded-xl border border-border bg-card p-4">
-  <h2 className="font-semibold">ECHO · Approved in-app campaign updates</h2>
+ return <section aria-label="RESONANCE opt-in in-app campaign messaging" className="space-y-3 rounded-xl border border-border bg-card p-4">
+  <h2 className="font-semibold">RESONANCE · Approved in-app campaign updates</h2>
   <p className="text-xs text-muted-foreground">Send your reviewed message only to followers who explicitly opted into marketing updates. Maximum 50 eligible recipients and one update per campaign every 24 hours. No email or social message is sent.</p>
   {!ready&&<p className="text-sm text-muted-foreground">Choose an active owned campaign and prepare a message of 20–1,000 characters to enable sending.</p>}
   <label className="flex items-start gap-2 text-sm">

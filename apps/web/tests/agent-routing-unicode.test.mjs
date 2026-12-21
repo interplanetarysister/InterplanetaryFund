@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { recommendAgent, proposedSpecialistHandoff } from "../src/lib/agentTrainingDirectory.mjs";
 
-test("LINK handles OAuth connection repairs, not an unrelated default", () => {
+test("TETHER handles OAuth connection repairs, not an unrelated default", () => {
   const r=recommendAgent("Please repair my OAuth connection", "story");
   assert.equal(r.target,"link");
   assert.deepEqual(r.topics,["link"]);
@@ -10,14 +10,14 @@ test("LINK handles OAuth connection repairs, not an unrelated default", () => {
   assert.equal(r.verifiedExecution,false);
 });
 
-test("DISCOVER researches fundraising platform options without claiming partner access", () => {
+test("ASTROLABE researches fundraising platform options without claiming partner access", () => {
   const r=recommendAgent("Research fundraising platform options", "link");
   assert.equal(r.target,"discover");
   assert.deepEqual(r.topics,["discover"]);
   assert.equal(r.verifiedExecution,false);
 });
 
-test("mixed LINK and DISCOVER requests route through ZENITH with no actual transmission", () => {
+test("mixed TETHER and ASTROLABE requests route through ZENITH with no actual transmission", () => {
   const r=proposedSpecialistHandoff("Research provider comparison and OAuth connection repair", "link");
   assert.equal(r.target,"nexus");
   assert.deepEqual(r.topics,["link","discover"]);

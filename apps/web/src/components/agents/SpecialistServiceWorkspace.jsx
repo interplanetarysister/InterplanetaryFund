@@ -64,7 +64,7 @@ export function PlanningServiceWorkspace({ agent, ownerId, initialCampaignId=nul
     } catch (error) { setValidation(error.message); }
   }
   const growth = agent === "growth";
-  return <section className="space-y-5" aria-label={growth ? "FORGE saved growth reports" : "POLARIS saved strategy plans"} aria-describedby={validation ? "planning-validation-error" : undefined}>
+  return <section className="space-y-5" aria-label={growth ? "CRUCIBLE saved growth reports" : "MERIDIAN saved strategy plans"} aria-describedby={validation ? "planning-validation-error" : undefined}>
     <h3 className="flex items-center gap-2 text-xl font-semibold"><AgentIdentityIcon identity={growth ? "forge" : "polaris"} size={30}/>{growth ? "Saved growth reports" : "Saved strategy plans"}</h3>
     <p className="text-sm text-muted-foreground">Review priorities and save decisions without changing campaigns or publishing content. New report generation is available only when the service verifies its AI capability.</p>
     <SelectionNotice missing={missingCampaign}/>
@@ -146,7 +146,7 @@ export function CommunicationsServiceWorkspace({ ownerId, initialCampaignId=null
       });
     } catch (error) { setValidation(error.message); }
   }
-  return <section className="space-y-5" aria-label="ECHO saved supporter updates" aria-describedby={validation ? "communications-validation-error" : undefined}>
+  return <section className="space-y-5" aria-label="RESONANCE saved supporter updates" aria-describedby={validation ? "communications-validation-error" : undefined}>
     <h3 className="flex items-center gap-2 text-xl font-semibold"><AgentIdentityIcon identity="echo" size={30}/>Saved supporter updates</h3>
     <SelectionNotice missing={missingCampaign}/>
     <p className="text-sm text-muted-foreground">Save editable messages and review exact text and eligible audiences before in-app delivery. Email, social posting and autonomous messaging are not authorized here.</p>
@@ -219,7 +219,7 @@ export function ManagedConnectionsServiceWorkspace({ ownerId, initialCampaignId=
       setValidation("");
     } catch (error) { setValidation(error.message); }
   }
-  return <section className="space-y-5" aria-label="LINK scoped connection help" aria-describedby={validation ? "connections-validation-error" : undefined}>
+  return <section className="space-y-5" aria-label="TETHER scoped connection help" aria-describedby={validation ? "connections-validation-error" : undefined}>
     <SelectionNotice missing={missingCampaign}/>
     <h3 className="flex items-center gap-2 text-xl font-semibold"><AgentIdentityIcon identity="link" size={30}/>Scoped connection help</h3><p className="text-sm text-muted-foreground">Save provider-specific requests and review permissions. A saved request or public link is not provider authorization, account creation or permission to publish or move money.</p>
     <ServiceStatus service={service}/>

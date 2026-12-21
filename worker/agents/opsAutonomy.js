@@ -2,7 +2,7 @@
 // Scoped database functions and a private Worker secret are the only storage access.
 // This runtime has NO user session, payment, provider OAuth, publishing or admin tools.
 import { isTextLlmAvailable, runTextModel } from "../services/llmProvider.mjs";
-import { agentDisplayName } from "./agentDisplayName.mjs";
+import { agentDisplayName } from "../../apps/web/src/lib/agentRoster.mjs";
 export const OPS_MODEL="@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 export const OPS_AGENTS=Object.freeze(["nexus","story","orbit","polaris","forge","echo","pulse","link","discover"]);
 const RULES=[

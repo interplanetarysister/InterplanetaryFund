@@ -104,8 +104,8 @@ export default function AdminFinance({ embedded = false }) {
           Provider-backed platform income could not be verified. This is not a confirmed zero balance.
         </p>}
       {superAdminStatus === "super-admin" && reconciliation && reconciliation.length>0 &&
-        <section aria-label="ORBIT reconciliation exceptions" className="rounded-xl border border-amber-500/40 bg-card p-5 space-y-3">
-          <h2 className="text-lg font-semibold">ORBIT · Reconciliation exceptions ({reconciliation.length})</h2>
+        <section aria-label="PERIGEE reconciliation exceptions" className="rounded-xl border border-amber-500/40 bg-card p-5 space-y-3">
+          <h2 className="text-lg font-semibold">PERIGEE · Reconciliation exceptions ({reconciliation.length})</h2>
           <p className="text-sm text-muted-foreground">Read-only alerts. Origin alerts (originating site not independently verified) are separate from allocation status — a receipt can have a verified allocation and still have an unverified origin. Missing origin or amount mismatches require provider evidence; this report does not allocate merchant receipts.</p>
           <ul className="space-y-2">{reconciliation.map((r,i)=><li key={r.id+":"+i} className="rounded-lg border border-border p-3 text-sm">
             <strong className="font-mono">{r.id}</strong>

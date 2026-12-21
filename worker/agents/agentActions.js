@@ -1209,7 +1209,7 @@ export async function executeAgentAction({ api, env, action, campaignId, request
 
   if (action.kind === "write_story") {
     const story = await generateText(env,
-      "You are IFund's Story Agent. Write a truthful, specific campaign story (1000-2500 characters) using only facts in the member's request and campaign. Author it in your own words — never copy or echo the member's request text. Never invent names, amounts, diagnoses, deadlines or outcomes. Return only the story.",
+      "You are SAGA, IFund's campaign writing agent. Write a truthful, specific campaign story (1000-2500 characters) using only facts in the member's request and campaign. Author it in your own words — never copy or echo the member's request text. Never invent names, amounts, diagnoses, deadlines or outcomes. Return only the story.",
       JSON.stringify({ request: redactTeamCredentials(action.brief),
         campaign: campaign ? { title: campaign.title, summary: campaign.summary,
           story: String(campaign.story || "").slice(0, 3000), goal_amount: campaign.goal_amount } : null }),

@@ -28,7 +28,7 @@ const env = { IFUND_TEAM_QUESTIONS_ENABLED: "enabled",
         story: "Maya needs an accessible van.\n\nIt will get her to treatment safely.\n\nThank you for helping." }) };
     if (system.includes("community post"))
       return { response: "We are one step closer — thank you to everyone sharing our campaign!" };
-    if (system.includes("Story Agent"))
+    if (system.includes("You are SAGA"))
       return { response: "Para one.\n\nPara two.\n\nPara three.\n\nPara four." };
     return { response: "First paragraph answer.\n\nSecond paragraph detail.\n\nThird paragraph that must be cut.\n\nFourth too." };
   } } };

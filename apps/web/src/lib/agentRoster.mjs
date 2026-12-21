@@ -3,8 +3,8 @@
 // marked unavailable). Every id here is accepted directly by
 // POST /api/agents/team/question; no listed agent is silently remapped to
 // another identity in the chat surfaces. Backend specialists behind the
-// REACH front desk (ECHO, PULSE, LINK, FORGE) and DISCOVER remain directly
-// selectable as themselves, in addition to being reachable through REACH.
+// BEACON front desk (RESONANCE, AURORA, TETHER, CRUCIBLE) and ASTROLABE remain directly
+// selectable as themselves, in addition to being reachable through BEACON.
 export const CHAT_AGENT_IDS = Object.freeze([
   "nexus", "reach", "story", "polaris", "orbit",
   "echo", "pulse", "forge", "link", "discover",
@@ -13,19 +13,18 @@ export const CHAT_AGENT_IDS = Object.freeze([
 export const isChatAgentId = id =>
   typeof id === "string" && CHAT_AGENT_IDS.includes(id);
 
-// Display names by internal id. The chief of staff's internal id stays
-// "nexus" (data, routes, credentials); the member-facing name is ZENITH
-// (owner rename 2026-12-20). Never derive a display name by uppercasing
-// an id — use agentDisplayName so renames hold everywhere.
+// Display names (owner rename 2026-12-20). Internal ids above are unchanged
+// everywhere — routes, keys, env, connectors, audit/history records. Never
+// derive a display name by uppercasing an id; use this map.
 export const AGENT_DISPLAY_NAMES = Object.freeze({
-  nexus: "ZENITH", reach: "REACH", story: "STORY", polaris: "POLARIS",
-  orbit: "ORBIT", echo: "ECHO", pulse: "PULSE", forge: "FORGE",
-  link: "LINK", discover: "DISCOVER",
+  nexus: "ZENITH", reach: "BEACON", story: "SAGA", polaris: "MERIDIAN",
+  orbit: "PERIGEE", echo: "RESONANCE", pulse: "AURORA", forge: "CRUCIBLE",
+  link: "TETHER", discover: "ASTROLABE",
 });
 
-export const agentDisplayName = id =>
-  (typeof id === "string" && AGENT_DISPLAY_NAMES[id]) ||
-  (typeof id === "string" && id ? id.toUpperCase() : "Agent");
+export const agentDisplayName = (id, fallback = "a specialist") =>
+  (typeof id === "string" && AGENT_DISPLAY_NAMES[id.trim().toLowerCase()]) ||
+  fallback;
 
 // Parse GET /api/agents/team/status into an honest live/unavailable state.
 // "live" only when the service reports itself configured AND (when it

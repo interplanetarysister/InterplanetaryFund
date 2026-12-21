@@ -1,12 +1,11 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { AGENT_IDENTITIES, AgentIdentityIcon } from "@/components/agents/AgentIdentityIcon";
-import { agentDisplayName } from "@/lib/agentRoster.mjs";
 
 /**
  * Chief-of-staff dispatch card. Phase 1: ZENITH executes SAFE + SCOPED
  * specialist draft/save work itself, so a completed card is a verified
- * receipt ("STORY drafted this, ZENITH verified it") linking to the saved
+ * receipt ("SAGA drafted this, ZENITH verified it") linking to the saved
  * work. A prepared card is still only a request the member launches, and
  * a needs-input card names the one step waiting on the member. The card
  * never upgrades a status the server did not verify.
@@ -19,7 +18,7 @@ export default function AgentDispatchCard({ dispatch, onDark = false }) {
   if (!dispatch || dispatch.kind !== "chief_of_staff_dispatch" || !dispatch.workspace_path)
     return null;
   const identity = AGENT_IDENTITIES[dispatch.specialist];
-  const name = identity?.name || agentDisplayName(dispatch.specialist);
+  const name = identity?.name || "a specialist";
   if (dispatch.status === "completed" && dispatch.receipt_path) {
     return (
       <div className="mt-2 rounded-xl border border-emerald-300/30 bg-emerald-300/5 p-3">

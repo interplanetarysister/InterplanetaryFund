@@ -15,7 +15,7 @@ test("ZENITH proposes multi-specialist route without claiming execution", () => 
   assert.equal(r.verifiedExecution, false);
 });
 
-test("single-specialist ORBIT handoff is a proposal and does not require internal reconfirmation", () => {
+test("single-specialist PERIGEE handoff is a proposal and does not require internal reconfirmation", () => {
   const r = proposedSpecialistHandoff("Please explain this budget and expenses", "story");
   assert.equal(r.target, "orbit");
   assert.equal(r.shouldHandoff, true);
@@ -23,7 +23,7 @@ test("single-specialist ORBIT handoff is a proposal and does not require interna
   assert.equal(r.requiresNewHandoffConsent, false);
 });
 
-test("ZENITH coordinates peer LINK/DISCOVER handoffs, not only STORY/ORBIT", () => {
+test("ZENITH coordinates peer TETHER/ASTROLABE handoffs, not only SAGA/PERIGEE", () => {
   const r = proposedSpecialistHandoff("Research provider comparison and connection repair", "pulse");
   assert.equal(r.target, "nexus");
   assert.deepEqual(r.topics, ["link", "discover"]);

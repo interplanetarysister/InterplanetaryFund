@@ -1,16 +1,16 @@
-> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, ZENITH single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
+> **Historical / superseded where it conflicts.** Current state (Dec 17, 2026): [CURRENT_STATE_20261217.md](../operations/CURRENT_STATE_20261217.md) — tiers Free/Premium/Unlimited (7%/3%/1%), no 40-page cap, ZENITH (formerly NEXUS) single-agent front door, Supabase+Cloudflare canonical. Do not use old tier/fee/agent/Base44/Convex info below as current.
 
 # IFund agent and prepublication assessment — complete implementation register
 
-**Release state (November 13, 2026):** LATEST OWNER INSTRUCTION: code and verification work accumulate with **no new preview/production builds** until an explicit BUILD instruction. Eight earlier agent/prepublication migrations and one bounded ZENITH cron schedule were applied in canonical Supabase before this source-only continuation. SQL deployment and frontend compilation of the new amendments below remain pending. A migration or preview result does not prove a live member journey.
+**Release state (November 13, 2026):** LATEST OWNER INSTRUCTION: code and verification work accumulate with **no new preview/production builds** until an explicit BUILD instruction. Eight earlier agent/prepublication migrations and one bounded NEXUS cron schedule were applied in canonical Supabase before this source-only continuation. SQL deployment and frontend compilation of the new amendments below remain pending. A migration or preview result does not prove a live member journey.
 
 Statuses: **existing** = source capability precedes this change but live journey may be unverified; **staged** = source/SQL/tests committed, not compiled or deployed; **partial** = meaningful implementation exists but key acceptance/behavior remains; **pending** = not implemented.
 
 | # | Agent | Assessed improvement | Status | Evidence / remaining work |
 |---:|---|---|---|---|
-| 1 | ZENITH | Verified cross-agent handoffs | PARTIAL | Owner editorial handoffs and acknowledgments are staged; independent agent execution remains unavailable. |
-| 2 | ZENITH | Scheduled mission briefs | STAGED | Opt-in daily/weekly owner preference, service-only idempotent dispatcher and ZENITH controls staged. Cron activation separately approved; no scheduled delivery yet. |
-| 3 | ZENITH | Outcome-based priority ranking | PARTIAL | Existing campaign triage uses owner metrics but not measured task outcomes. |
+| 1 | NEXUS | Verified cross-agent handoffs | PARTIAL | Owner editorial handoffs and acknowledgments are staged; independent agent execution remains unavailable. |
+| 2 | NEXUS | Scheduled mission briefs | STAGED | Opt-in daily/weekly owner preference, service-only idempotent dispatcher and NEXUS controls staged. Cron activation separately approved; no scheduled delivery yet. |
+| 3 | NEXUS | Outcome-based priority ranking | PARTIAL | Existing campaign triage uses owner metrics but not measured task outcomes. |
 | 4 | ECHO | Approved recipient messaging | STAGED | Owner-approved in-app messaging to separately opted-in campaign followers with idempotency, 24-hour throttle, at most 50 recipients, and actual DB notification receipts. No email or social sends. |
 | 5 | ECHO | Reusable campaign templates | STAGED | Owner-private save/load/delete UI and guarded SQL staged. |
 | 6 | ECHO | Delivery and reply tracking | PARTIAL | Support replies exist; provider-delivery events for campaign outreach are not implemented. |
@@ -51,7 +51,7 @@ Statuses: **existing** = source capability precedes this change but live journey
 
 **Existing active campaigns:** production audit found 26 active campaigns whose story length is below the new 3,500-character threshold. The staged database trigger restricts new publication/resumption only; preserve existing active records and guide owners to expand their stories.
 
-**Canonical frontend:** `apps/web`. **Migrations from the original staging register (now applied; see below):** `20261113_ifund_prepublication_quality_and_agent_review.sql`, `20261113_ifund_echo_private_templates.sql`, `20261113_ifund_pulse_opportunity_watches.sql`, `20261113_ifund_growth_experiment_tracker.sql`, `20261113_ifund_owner_refund_trends.sql`, `20261113_ifund_story_voice_preferences.sql`, `20261113_ifund_nexus_scheduled_briefs.sql`, `20261113_ifund_echo_opted_in_updates.sql`. ZENITH cron is now scheduled daily with a maximum 100 opted-in users per run; no subscribed users or delivered notifications have yet been verified. See activation evidence below.
+**Canonical frontend:** `apps/web`. **Migrations from the original staging register (now applied; see below):** `20261113_ifund_prepublication_quality_and_agent_review.sql`, `20261113_ifund_echo_private_templates.sql`, `20261113_ifund_pulse_opportunity_watches.sql`, `20261113_ifund_growth_experiment_tracker.sql`, `20261113_ifund_owner_refund_trends.sql`, `20261113_ifund_story_voice_preferences.sql`, `20261113_ifund_nexus_scheduled_briefs.sql`, `20261113_ifund_echo_opted_in_updates.sql`. NEXUS cron is now scheduled daily with a maximum 100 opted-in users per run; no subscribed users or delivered notifications have yet been verified. See activation evidence below.
 
 ## Applied activation and safety evidence — November 12 Pacific
 
@@ -62,12 +62,12 @@ Statuses: **existing** = source capability precedes this change but live journey
 - FORGE: `ifund_growth_experiment_tracker_20261113` (owner experiment record; owner-count creation race repaired by a transaction-scoped lock).
 - PULSE: `ifund_pulse_opportunity_watches_20261113` (watch source-data changes; notification deduplication corrected per recipient, not only per opportunity).
 - ORBIT: `ifund_owner_refund_trends_20261113` (read-only provider-recorded monthly trends).
-- ZENITH: `ifund_nexus_scheduled_briefs_20261113` and `ifund_nexus_opted_in_daily_cron_20261113`. Verified `cron.job` `ifund-nexus-daily-briefs` active, at 15:00 UTC each day with at most 100 due, opted-in owner notifications.
+- NEXUS: `ifund_nexus_scheduled_briefs_20261113` and `ifund_nexus_opted_in_daily_cron_20261113`. Verified `cron.job` `ifund-nexus-daily-briefs` active, at 15:00 UTC each day with at most 100 due, opted-in owner notifications.
 - PREPUBLICATION: `ifund_prepublication_quality_and_agent_review_20261113` applied. A new publish/resume transition enforces a 3,500-character story while preserving all 26 previously active short-story campaigns without modifying them.
-- Verified 16 audited private RPC grants: `anon` denied, `authenticated` granted, and privileged ZENITH dispatch restricted to `service_role`. All seven new private tables started empty; this is not simulated user completion.
+- Verified 16 audited private RPC grants: `anon` denied, `authenticated` granted, and privileged NEXUS dispatch restricted to `service_role`. All seven new private tables started empty; this is not simulated user completion.
 - Browser owner acceptance, independent agent AI peer processing, external OAuth write scopes, provider message delivery and source polling remain **unverified**. Do not present these as completed features.
 
-**Frontend improvements in this release batch:** prepublication findings link to their actual title/summary/story fields; ZENITH uses verified 7/30-day captures when available and never turns missing data into zero. Source tests added. Only one consolidated production build should be triggered after completing checks, with Cloudflare Git auto-deploy disabled immediately afterward.
+**Frontend improvements in this release batch:** prepublication findings link to their actual title/summary/story fields; NEXUS uses verified 7/30-day captures when available and never turns missing data into zero. Source tests added. Only one consolidated production build should be triggered after completing checks, with Cloudflare Git auto-deploy disabled immediately afterward.
 
 ## Source-only continuation — November 13 (not built or published)
 
@@ -76,8 +76,8 @@ The original 35 improvement items remain in the register above. Additional chang
 - **Publication:** existing live database trigger enforces 3,500 characters on *new* active publication and resumption. A new additive SQL migration aligns trimming of leading/trailing whitespace; it has **not** been applied. Existing grandfathered active campaigns remain untouched.
 - **Campaign-wide editorial:** reusable punctuation and repeated-sentence proposals now cover title, description and story, detect full-summary duplication, shared complete sentences and headline duplication. Every proposed edit requires owner review and acceptance; review never invents facts. Both Create and Edit support the multi-field proposals.
 - **Team handoff:** the owner-initiated review button checks that the local text matches the saved campaign; it queues **all** applicable findings in sequential batches of at most 12 to avoid silent truncation. New issue categories and a private owner-comment RPC are in `20261113_ifund_editorial_campaignwide_discussions.sql`, **staged only**. Owner replies are not autonomous AI responses.
-- **Agent execution contract:** `20261113_ifund_editorial_worker_turns.sql` stages a service-role-only reviewer queue with 20-minute claims, three-attempt cap, idempotent worker analysis/critique/ZENITH synthesis, and source provenance. No agent Worker is wired to execute it yet, and unverified AI replies are not fabricated.
-- **ZENITH:** missing/acknowledged editorial tasks now affect priority ranking; acknowledged means owner reviewed the suggestion, never that an agent executed a rewrite.
+- **Agent execution contract:** `20261113_ifund_editorial_worker_turns.sql` stages a service-role-only reviewer queue with 20-minute claims, three-attempt cap, idempotent worker analysis/critique/NEXUS synthesis, and source provenance. No agent Worker is wired to execute it yet, and unverified AI replies are not fabricated.
+- **NEXUS:** missing/acknowledged editorial tasks now affect priority ranking; acknowledged means owner reviewed the suggestion, never that an agent executed a rewrite.
 - **POLARIS:** specific editorial checks derived from the owner campaign direct to the exact editor field; the campaign editor handles deep-link focus. No claim of context-aware AI generation.
 - **ECHO:** staged `20261113_ifund_echo_inapp_read_receipts.sql` counts stored and marked-read notifications without exposing recipient identities. This is not email/provider delivery or replies.
 - **LINK:** member interface places connection summaries and selectable platform marks above a single provider context, with more understandable status/permission language. Another independently authored `feature/connections-icon-hub-20261112` branch exists; reconcile its more extensive provider catalog and campaign-share features before merging to avoid duplicate UI/logic.

@@ -145,7 +145,7 @@ export const POLICY_PAGES = Object.freeze([
         heading: "Who the agents are",
         paragraphs: [
           "Hera is a disclosed AI executive marketing agent in training, working under human supervision. She is not a human spokesperson.",
-          "Your specialist team — ZENITH, REACH, STORY, POLARIS, ORBIT, ECHO, PULSE, FORGE, LINK, and DISCOVER — helps with writing, strategy, outreach, finance questions, and connections. If a helper is unavailable, Interplanetary Fund says so rather than pretending it replied.",
+          "Your specialist team — ZENITH, BEACON, SAGA, MERIDIAN, PERIGEE, RESONANCE, AURORA, CRUCIBLE, TETHER, and ASTROLABE — helps with writing, strategy, outreach, finance questions, and connections. If a helper is unavailable, Interplanetary Fund says so rather than pretending it replied.",
         ],
       },
       {

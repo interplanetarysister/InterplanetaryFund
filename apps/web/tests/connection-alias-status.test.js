@@ -7,7 +7,7 @@ import { matchesStoredConnection, CONNECTION_PROVIDER_ALIASES } from "../src/lib
 const hook=readFileSync(new URL("../src/hooks/useConnectionWorkspace.js",import.meta.url),"utf8");
 const panel=readFileSync(new URL("../src/components/connections/ConnectionDetailPanel.jsx",import.meta.url),"utf8");
 
-test("LINK recognizes existing provider aliases rather than showing false disconnected state",()=>{
+test("TETHER recognizes existing provider aliases rather than showing false disconnected state",()=>{
  assert.deepEqual(CONNECTION_PROVIDER_ALIASES.facebook_pages,["facebook_pages","facebook"]);
  assert.deepEqual(CONNECTION_PROVIDER_ALIASES.instagram,["instagram","instagram_business"]);
  assert.equal(matchesStoredConnection({provider:"facebook"},"facebook_pages"),true);
@@ -17,7 +17,7 @@ test("LINK recognizes existing provider aliases rather than showing false discon
  assert.equal(matchesStoredConnection({provider:"unknown"},"x"),false);
  assert.match(hook,/matchesStoredConnection\(row,selectedOAuth\)/);
 });
-test("LINK never counts a connected record as active until verification has a timestamp",()=>{
+test("TETHER never counts a connected record as active until verification has a timestamp",()=>{
  assert.match(hook,/row\.status==="connected" && Boolean\(row\.verified_at\)/);
  assert.match(panel,/Finish connecting/);
  assert.match(hook,/providerReady\[selectedOAuth\]===true/);

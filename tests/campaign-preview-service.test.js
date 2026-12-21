@@ -400,7 +400,7 @@ test("saved campaign reference is forwarded to owner-verified Story and invalid 
 
 const ID2 = "55555555-5555-4555-8555-555555555555";
 // A deliberate re-produce is a NEW request reference: the allowance
-// reserves (and charges) it as its own generation, the Story agent runs
+// reserves (and charges) it as its own generation, SAGA runs
 // a fresh draft for it, and completing the first generation never locks
 // the member out of the second.
 function reproduceBinding(reserveStates) {
@@ -476,7 +476,7 @@ test("a regeneration denied by the allowance keeps the honest denial, not a brok
   assert.equal(denied.code, "membership_required");
   assert.match(denied.error, /needs a trial or a subscription/);
   assert.doesNotMatch(denied.error, /could not be verified/);
-  // The denied regeneration never reached the Story agent.
+  // The denied regeneration never reached SAGA.
   assert.equal(f.draftCalls.length, 1);
 
   const g = reproduceBinding([

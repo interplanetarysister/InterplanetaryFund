@@ -75,7 +75,7 @@ test("plain-language labels; jargon labels retired from nav", () => {
   const labels = [...PRIMARY_NAV, ...MORE_NAV, ...ADMIN_NAV, ...PUBLIC_PRIMARY_NAV, ...PUBLIC_MORE_NAV]
     .map((i) => i.label);
   for (const jargon of ["What If? Engine", "Start a Mission", "Command Center",
-    "ECHO Outreach", "IFund Newscaster", "Public Discussions", "Ops Center", "Help Center Editor",
+    "RESONANCE Outreach", "IFund Newscaster", "Public Discussions", "Ops Center", "Help Center Editor",
     "Admin Integrations", "Fundraising Events"]) {
     assert.ok(!labels.includes(jargon), `${jargon} should be retired`);
   }
@@ -91,7 +91,7 @@ test("plain-language labels; jargon labels retired from nav", () => {
 });
 
 test("bottom dock is Home, Campaigns, Launch, Social, ZENITH", () => {
-  // 2026-12-19 assignment: dashboard/campaigns/social/Zenith with Launch
+  // 2026-12-19 assignment: dashboard/campaigns/social/ZENITH with Launch
   // preserved center. Discover/Sectors and Profile/Control remain in
   // the sidebar/drawer (asserted in the grouped-nav checks above).
   assert.deepEqual(BOTTOM_TABS.map((t) => t.label),

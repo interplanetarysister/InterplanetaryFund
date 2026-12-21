@@ -179,7 +179,7 @@ test("chat is labeled live only from the gateway status check", () => {
   assert.match(page, /Chat with ZENITH is live/);
 });
 
-test("shared team context is not restricted to STORY/ORBIT", () => {
+test("shared team context is not restricted to SAGA/PERIGEE", () => {
   const page = read("src/pages/AgentsTeam.jsx");
   assert.match(page, /\{user && <details id=\"saved-work\" open=\{Boolean\(savedWorkId\)\}[\s\S]*?4\. Shared team history[\s\S]*?<TeamConversationHistory highlightId=\{savedWorkId\} \/>/); // folded card, Slice 4d
   const history = read("src/components/agents/TeamConversationHistory.jsx");

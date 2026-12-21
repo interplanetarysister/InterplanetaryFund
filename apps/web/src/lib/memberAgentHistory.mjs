@@ -15,7 +15,7 @@ export function groupMemberAgentHistory(rows){
       || typeof row.content!=="string" || !row.content.trim()
       || typeof row.event_key!=="string") continue;
     const analysis=row.speaker==="user"&&row.content.startsWith(ANALYSIS_PREFIX);
-    // Agent replies recorded as structured JSON (e.g. STORY drafts) render
+    // Agent replies recorded as structured JSON (e.g. SAGA drafts) render
     // as clean prose; the member's own words are shown exactly as written.
     const text=analysis?row.content.slice(ANALYSIS_PREFIX.length)
       :row.speaker==="agent"?displayTeamHistoryContent(row.content):row.content;

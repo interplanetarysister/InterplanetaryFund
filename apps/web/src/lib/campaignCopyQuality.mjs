@@ -1,6 +1,6 @@
 /**
  * Shared campaign copy quality guidelines and output checks for the existing
- * Story Agent, creator preview and weekly specialist practicum.
+ * SAGA, creator preview and weekly specialist practicum.
  * This is editorial guidance, never donor profiling, inference permission,
  * payment authorization, or a claim that any message increases donations.
  */

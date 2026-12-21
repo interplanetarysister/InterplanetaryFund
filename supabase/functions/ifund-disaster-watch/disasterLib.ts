@@ -570,7 +570,7 @@ export function buildPromotionDraft(
         agent: "echo",
         kind: "rule_based_proposal",
         text:
-          "ECHO: Draft a short disaster-relief share post for this campaign " +
+          "RESONANCE: Draft a short disaster-relief share post for this campaign " +
           "(one concrete ask, campaign link, campaign image). Area verified by " +
           "an authoritative alert; the need is the owner's own statement.",
       },

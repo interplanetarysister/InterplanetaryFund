@@ -1,6 +1,6 @@
 # Interplanetary Fund public site (apps/web)
 
-> **Current state (Dec 17, 2026):** this file's porting notes are historical. Live product: tiers Free/Premium/Unlimited, ZENITH single-agent front door, planets points-only, inbox + scheduling merged (PR #544). See [../../docs/operations/CURRENT_STATE_20261217.md](../../docs/operations/CURRENT_STATE_20261217.md) and the root [README](../../README.md).
+> **Current state (Dec 17, 2026):** this file's porting notes are historical. Live product: tiers Free/Premium/Unlimited, ZENITH (formerly NEXUS) single-agent front door, planets points-only, inbox + scheduling merged (PR #544). See [../../docs/operations/CURRENT_STATE_20261217.md](../../docs/operations/CURRENT_STATE_20261217.md) and the root [README](../../README.md).
 
 
 Standalone React + Vite + Tailwind port of the public pages of the Interplanetary Fund web app, taken from the Base44 export (`migration/reference/2026-10-25-base44-export/`). It has no Base44 dependencies.
