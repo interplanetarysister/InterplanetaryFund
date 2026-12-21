@@ -19,7 +19,7 @@ export async function onRequest({ request, env }) {
       pathname !== "/api/ai/videos/self-hosted/server" &&
       pathname !== "/api/ai/videos/self-hosted/server/test" &&
       pathname !== "/api/ai/videos/self-hosted/pending" &&
-      !/^\/api\/ai\/videos\/jobs\/[0-9a-f-]{36}(\/advance)?$/i.test(pathname) &&
+      !/^\/api\/ai\/videos\/jobs\/[0-9a-f-]{36}(\/(advance|cancel))?$/i.test(pathname) &&
       !/^\/api\/ai\/videos\/jobs\/[0-9a-f-]{36}\/frames\/(start|end|scene-\d{1,2})$/i.test(pathname) &&
       !/^\/api\/ai\/videos\/concierge\/jobs\/[0-9a-f-]{36}\/(claim|release|complete|fail)$/i.test(pathname) &&
       !/^\/api\/ai\/videos\/concierge\/jobs\/[0-9a-f-]{36}\/frames\/(start|end|scene-\d{1,2})$/i.test(pathname) &&

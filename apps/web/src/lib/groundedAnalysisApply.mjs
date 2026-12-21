@@ -19,8 +19,11 @@
 // (embedded quotes/newlines, field-hijack words) cannot travel that route
 // safely, so they are sent as a structured action instead —
 //   action: { kind: "apply_analysis_recommendation", campaign_id, field, value }
-// — for backend routing to dispatch; until that lands they fail honestly
-// (never an authored substitute, never a false "saved").
+// — which the team/question endpoint allowlists and dispatches to the
+// same owner+draft compare-and-set apply (landed 2026-12-18:
+// validateStructuredApplyAction in worker/agents/teamQuestion.js).
+// Failures still surface honestly (never an authored substitute, never
+// a false "saved").
 //
 // Success is claimed ONLY on a verified receipt:
 // { action: { kind, applied: true, verified: true, campaign_id, field } }.

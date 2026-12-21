@@ -376,7 +376,7 @@ export default function SocialFeedPage({ community = false }) {
         <div className="ifund-art-overlay">
           <h1 className="font-display text-3xl font-bold">{community ? "IFund Community" : "IFund Social Feed"}</h1>
           <p className="mt-2 text-muted-foreground">Share updates and discover community conversations.</p>
-          <Link to="/donation-page" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-primary px-4 font-semibold text-primary-foreground">Generate your donation page</Link>
+          <Link to="/donation-page" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-primary px-4 font-semibold text-primary-foreground">Build your donation page draft</Link>
         </div>
       </HubbleArt>
     </header>
