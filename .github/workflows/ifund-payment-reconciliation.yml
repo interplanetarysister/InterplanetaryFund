@@ -5,6 +5,10 @@ on:
 
 permissions:
   contents: read
+concurrency:
+  group: ifund-payment-reconciliation
+  cancel-in-progress: false
+
 jobs:
   verify-payment-code:
     runs-on: ubuntu-latest

@@ -8,7 +8,7 @@ permissions:
 concurrency:
   group: ifund-atlas-source-${{ github.ref }}
   # Manual source checks must finish on their invoked SHA.
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   verify-atlas:
     runs-on: ubuntu-latest

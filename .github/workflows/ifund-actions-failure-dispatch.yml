@@ -27,14 +27,16 @@ on:
       - "IFund independent native candidates — QA only"
     types: [completed]
 permissions:
-  actions: read
-  issues: write
   contents: read
 concurrency:
   group: ifund-failure-dispatch
   cancel-in-progress: false
 jobs:
   dispatch-failure:
+    permissions:
+      actions: read
+      issues: write
+      contents: read
     if: github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 5

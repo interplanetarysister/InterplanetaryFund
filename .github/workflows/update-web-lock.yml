@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ifund-update-web-lock
+  cancel-in-progress: false
+
 jobs:
   lockfile:
     runs-on: ubuntu-latest

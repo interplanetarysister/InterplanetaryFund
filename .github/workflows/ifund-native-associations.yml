@@ -8,15 +8,23 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ifund-native-associations
+  cancel-in-progress: false
+
 jobs:
   prepare-associations:
+    if: github.ref == 'refs/heads/main'
     environment: native-store-release
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       IFUND_APPLE_TEAM_ID: ${{ vars.IFUND_APPLE_TEAM_ID }}
       IFUND_ANDROID_APP_SIGNING_SHA256: ${{ vars.IFUND_ANDROID_APP_SIGNING_SHA256 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'

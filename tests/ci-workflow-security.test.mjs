@@ -108,3 +108,56 @@ test('no workflow interpolates dispatch inputs directly into run scripts', () =>
     }
   }
 });
+
+test('every workflow is configured: timeout, concurrency, least-privilege, manual triggers', () => {
+  const queueNeverCancel = new Set([
+    'deploy-web-pages.yml', 'rollback-web-pages.yml',
+    'ifund-native-android-signed.yml', 'ifund-native-ios-signed.yml',
+    'ifund-native-associations.yml', 'ifund-payment-reconciliation.yml',
+    'archive-base44-artwork.yml', 'update-web-lock.yml',
+    'ifund-actions-failure-dispatch.yml', 'workflow-failure-circuit-breaker.yml',
+  ]);
+  for (const f of files) {
+    const t = read(f);
+    // Triggers: manual dispatch and/or workflow_run only — no push/PR automation.
+    assert.ok(!/^ {2}(push|pull_request|schedule):/m.test(t), `${f}: unexpected automatic trigger`);
+    // Concurrency declared; release/payment/signed lanes queue instead of cancelling.
+    assert.match(t, /^concurrency:\n(?:  #.*\n)?  group: \S+/m, `${f}: concurrency group required`);
+    const cancel = t.match(/^  cancel-in-progress: (true|false)$/m);
+    assert.ok(cancel, `${f}: cancel-in-progress must be explicit`);
+    if (queueNeverCancel.has(f)) {
+      assert.equal(cancel[1], 'false', `${f}: must queue, never cancel in progress`);
+    }
+    // Every job has a sane timeout.
+    const jobs = t.split(/^ {2}[\w-]+:\n/m).slice(1);
+    const runsOn = [...t.matchAll(/^    runs-on:/gm)].length;
+    const timeouts = [...t.matchAll(/^    timeout-minutes: (\d+)$/gm)].map((m) => Number(m[1]));
+    assert.equal(timeouts.length, runsOn, `${f}: every job needs timeout-minutes`);
+    for (const v of timeouts) assert.ok(v >= 3 && v <= 90, `${f}: timeout ${v} out of sane range`);
+    // Top-level permissions are read-only; writes are job-scoped.
+    const topPerm = t.match(/^permissions:\n((?:  .+\n)+)/m);
+    assert.ok(topPerm && !topPerm[1].includes(': write'), `${f}: top-level permissions must be read-only`);
+    // Checkout never persists credentials except the archive job that pushes.
+    const checkouts = [...t.matchAll(/actions\/checkout@/g)].length;
+    const persistedFalse = [...t.matchAll(/persist-credentials: false/g)].length;
+    const persistedTrue = [...t.matchAll(/persist-credentials: true/g)].length;
+    if (f === 'archive-base44-artwork.yml') {
+      assert.equal(persistedTrue, 1, 'archive pushes its commit, credentials scoped to that job');
+    } else {
+      assert.equal(persistedFalse, checkouts, `${f}: every checkout must set persist-credentials: false`);
+      assert.equal(persistedTrue, 0, `${f}: persist-credentials true not allowed`);
+    }
+    // Node 24 everywhere except the original-source preview (builds the old
+    // Base44 source revision, kept on its era's Node 22).
+    for (const m of t.matchAll(/node-version: '?(\d+)'?/g)) {
+      const expected = f === 'original-frontend-preview.yml' ? '22' : '24';
+      assert.equal(m[1], expected, `${f}: node-version must be ${expected}`);
+    }
+  }
+});
+
+test('native associations job is main-gated behind the release environment', () => {
+  const t = read('ifund-native-associations.yml');
+  assert.match(t, /if: github\.ref == 'refs\/heads\/main'/);
+  assert.match(t, /environment: native-store-release/);
+});

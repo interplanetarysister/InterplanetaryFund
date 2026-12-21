@@ -5,6 +5,10 @@ on:
 
 permissions:
   contents: read
+concurrency:
+  group: ifund-frontend-main-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
