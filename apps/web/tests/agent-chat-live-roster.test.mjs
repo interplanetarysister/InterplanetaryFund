@@ -8,7 +8,7 @@ import { groupMemberAgentHistory } from "../src/lib/memberAgentHistory.mjs";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
-test("single NEXUS chat with the specialist roster visible as the team behind it", () => {
+test("single ZENITH chat with the specialist roster visible as the team behind it", () => {
   assert.deepEqual([...CHAT_AGENT_IDS], [
     "nexus", "reach", "story", "polaris", "orbit",
     "echo", "pulse", "forge", "link", "discover",
@@ -19,7 +19,7 @@ test("single NEXUS chat with the specialist roster visible as the team behind it
     assert.equal(messagingHref(id), `/messaging?agent=${id}`);
     assert.ok(TRAINING_ROLES[id]?.skill, `${id} needs a training role`);
   }
-  // History is the single NEXUS thread; attribution stays on the item.
+  // History is the single ZENITH thread; attribution stays on the item.
   const grouped = groupMemberAgentHistory([{
     agent_id: "reach", speaker: "agent", content: "Hello",
     event_key: "11111111-1111-4111-8111-111111111111",
@@ -35,7 +35,7 @@ test("single NEXUS chat with the specialist roster visible as the team behind it
   assert.doesNotMatch(messaging, /Choose an agent/);
   const board = read("../src/pages/AgentsTeam.jsx");
   assert.doesNotMatch(board, /Who should answer/);
-  assert.match(board, /Your team behind NEXUS/);
+  assert.match(board, /Your team behind ZENITH/);
 });
 
 test("live state is honest: live only when configured and named", () => {

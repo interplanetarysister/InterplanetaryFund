@@ -20,7 +20,7 @@ export const PRIMARY_NAV = Object.freeze([
   { to: "/campaigns", label: "Active Missions", sub: "My campaigns", icon: "folder" },
   { to: "/missions", label: "My Missions", sub: "Mission workspace", icon: "orbit" },
   { to: "/what-if", label: "What If?", icon: "sparkles" },
-  { to: "/agents", label: "NEXUS Crew", sub: "AI Team", icon: "bot" },
+  { to: "/agents", label: "ZENITH Crew", sub: "AI Team", icon: "bot" },
   { to: "/messaging", label: "Transmissions", sub: "Messaging", icon: "message" },
   { to: "/media-studio", label: "Media Studio", icon: "media" },
   { to: "/community", label: "Community", icon: "users" },
@@ -86,7 +86,7 @@ export const PUBLIC_MORE_NAV = Object.freeze([
 ]);
 
 // Bottom bar (2026-12-19 assignment): dashboard, campaigns, social,
-// Nexus — with Launch preserved in the center. Sectors/Discover and
+// ZENITH — with Launch preserved in the center. Sectors/Discover and
 // Control/Profile remain one tap away in the sidebar/drawer; no
 // destination or admin gate is removed.
 export const BOTTOM_TABS = Object.freeze([
@@ -94,7 +94,7 @@ export const BOTTOM_TABS = Object.freeze([
   { to: "/campaigns", label: "Campaigns", sub: "My campaigns", icon: "folder" },
   { to: "/create", label: "Launch", sub: "Launch Campaign — create a campaign", icon: "plus" },
   { to: "/social", label: "Social", sub: "Community feed", icon: "users" },
-  { to: "/agents", label: "NEXUS", sub: "NEXUS Crew — AI Team", icon: "bot" },
+  { to: "/agents", label: "ZENITH", sub: "ZENITH Crew — AI Team", icon: "bot" },
 ]);
 
 // Signed-out bottom bar: same five slots with public destinations only.
@@ -106,7 +106,7 @@ export const PUBLIC_BOTTOM_TABS = Object.freeze([
   { to: "/discover", label: "Campaigns", sub: "Star Map — discover campaigns", icon: "compass" },
   { to: "/create", label: "Launch", sub: "Launch Campaign — create a campaign", icon: "plus" },
   { to: "/social", label: "Social", sub: "Community feed", icon: "users" },
-  { to: "/agents", label: "NEXUS", sub: "NEXUS Crew — AI Team", icon: "bot" },
+  { to: "/agents", label: "ZENITH", sub: "ZENITH Crew — AI Team", icon: "bot" },
 ]);
 
 export const ALL_NAV_ITEMS = Object.freeze([

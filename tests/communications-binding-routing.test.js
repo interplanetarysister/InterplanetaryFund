@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../worker/index.js";
 
-test("Cloudflare Pages forwards ECHO workspace and messaging operations to the configured isolated service",async()=>{
+test("Cloudflare Pages forwards RESONANCE workspace and messaging operations to the configured isolated service",async()=>{
   const routed=[];
   const env={IFUND_COMMUNICATIONS_AGENT:{fetch:async request=>{
     routed.push({url:request.url,method:request.method});
@@ -21,7 +21,7 @@ test("Cloudflare Pages forwards ECHO workspace and messaging operations to the c
   assert.equal(routed[0].method,"GET");
   assert.equal(routed[4].method,"POST");
 });
-test("missing ECHO service binding cannot invent successful communications or sends",async()=>{
+test("missing RESONANCE service binding cannot invent successful communications or sends",async()=>{
   const request=new Request("https://ifund.test/api/agents/communications/workspace");
   const response=await worker.fetch(request,{});
   assert.equal(response.status,503);

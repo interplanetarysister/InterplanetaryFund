@@ -1,5 +1,5 @@
 /**
- * LINK + former DISCOVER: connection state is distinct from publishing authority.
+ * TETHER + former ASTROLABE: connection state is distinct from publishing authority.
  * Never infer external posting permission from an OAuth identity record alone.
  */
 export function connectionCapabilityReadiness({record,authorizationEnabled,publishScopeVerified=false,providerGrantVerified=false}={}) {

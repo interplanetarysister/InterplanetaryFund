@@ -49,8 +49,8 @@ export default function GrowthExperimentTracker({campaigns=[]}) {
    }catch(x){setNotice(x.message||"Unable to close experiment.");}
    finally{setBusy("")}
  }
- return <section className="space-y-4 rounded-2xl border border-border bg-card p-5" aria-label="FORGE outreach experiments">
-  <h2 className="text-xl font-semibold">FORGE · Outreach experiment journal</h2>
+ return <section className="space-y-4 rounded-2xl border border-border bg-card p-5" aria-label="CRUCIBLE outreach experiments">
+  <h2 className="text-xl font-semibold">CRUCIBLE · Outreach experiment journal</h2>
   <p className="text-sm text-muted-foreground">Plan one campaign outreach approach at a time, record the observed results, and compare with verified activity trends. This journal cannot send posts or verify provider delivery.</p>
   <form className="space-y-3" onSubmit={create}>
    <label className="block text-sm font-semibold">Campaign

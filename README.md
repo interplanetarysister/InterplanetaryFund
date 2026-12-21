@@ -16,7 +16,7 @@ Interplanetary Fund (IFund) is a woman-owned, woman-developed, AI-powered fundra
 ## Current product (live)
 
 - **Guests browse; creating campaigns requires an account.** Mobile-first, glassy collapsible cards/sidebar, minimal wording with detail behind collapsibles.
-- **NEXUS single-agent front door:** users chat with NEXUS; specialist agents (STORY, ECHO, FORGE, ORBIT, POLARIS, DISCOVER, REACH, LINK, PULSE) work behind it. Permission for one agent covers all IFund agents; money/external-publishing checkpoints remain. Agent answers are capped at 2 paragraphs (story generation exempt; stories ≥2 paragraphs / 1,000 chars). Agents implement requested work within owner-scoped bounds, with truthful receipts.
+- **ZENITH single-agent front door:** users chat with ZENITH; specialist agents (SAGA, RESONANCE, CRUCIBLE, PERIGEE, MERIDIAN, ASTROLABE, BEACON, TETHER, AURORA) work behind it. Permission for one agent covers all IFund agents; money/external-publishing checkpoints remain. Agent answers are capped at 2 paragraphs (story generation exempt; stories ≥2 paragraphs / 1,000 chars). Agents implement requested work within owner-scoped bounds, with truthful receipts.
 - **Inbox + scheduling:** member mailbox (read/mark/reply/compose) and scheduled-post queue/dispatch merged Dec 17, 2026 (PR #544); chat/training/mobile repairs PR #545. Outbound provider delivery remains provider-dependent and fail-closed.
 - **Planets:** $1 each, **lifetime points/status only — never cash** for buyer or creator. Revenue is IFund's, framed as funding platform maintenance with planets as a gift. Not tax-deductible.
 - **Donor fee cover:** optional, pre-selected, reducible to $0, itemized "PayPal fees & handling" at **2.89% + $0.29**, one-time donations only.

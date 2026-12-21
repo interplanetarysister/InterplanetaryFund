@@ -40,7 +40,7 @@ const src = (path) => readFileSync(new URL(path, srcRoot), "utf8");
 //   app navigation" landmark with no distinguishing name.
 // - Layout's desktop sidebar <aside> is a top-level complementary
 //   landmark with no name; it coexists with labeled complementary
-//   asides (AgentSidePanel "Chat with NEXUS", PremiumOpportunity
+//   asides (AgentSidePanel "Chat with ZENITH", PremiumOpportunity
 //   "Optional premium features"), so it now carries a label too.
 
 const MULTI_H1_FILES = [
@@ -206,7 +206,7 @@ test("chunk 32 fixes: AuthPage nav and Layout sidebar aside carry distinguishing
     /<aside id="ifund-desktop-sidebar" aria-label="IFund sidebar"/,
   );
   // The labeled complementary asides it coexists with keep theirs.
-  assert.match(src("components/agents/AgentSidePanel.jsx"), /aria-label="Chat with NEXUS"/);
+  assert.match(src("components/agents/AgentSidePanel.jsx"), /aria-label="Chat with ZENITH"/);
   assert.match(src("components/subscriptions/PremiumOpportunity.jsx"), /aria-label="Optional premium features"/);
 });
 

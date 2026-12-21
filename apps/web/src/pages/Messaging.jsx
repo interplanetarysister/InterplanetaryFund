@@ -11,7 +11,7 @@ import { validCampaignSelection } from "@/lib/agentFeatureRoutes.mjs";
 
 /**
  * Single-agent messaging (owner directive 2026-12-15): members chat with
- * NEXUS only. Specialists are the functioning team behind NEXUS, shown in
+ * ZENITH only. Specialists are the functioning team behind ZENITH, shown in
  * the roster and named in receipts — there is no agent picker and no
  * forced selection. Specialist workspaces stay reachable as optional
  * shortcuts. Not user mail, CRM outreach, email, or social DMs. The
@@ -22,7 +22,7 @@ export default function Messaging() {
   const {user,status} = useAuthSession();
   const adminStatus=useAdminAccess(user);
   // Legacy per-agent links (/messaging?agent=echo&campaign=<uuid>) still
-  // land in the single NEXUS chat; the campaign stays in the URL so
+  // land in the single ZENITH chat; the campaign stays in the URL so
   // context is not lost, and the named specialist remains reachable as an
   // optional workspace from the roster/footer.
   // Folded by default, but the chat mounts only on first open (and
@@ -45,13 +45,13 @@ export default function Messaging() {
       <details className="ifund-stage-card rounded-2xl border border-border bg-card px-4 py-2">
         <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">How Messaging works</summary>
         <p className="pb-2 text-sm text-muted-foreground">
-          Chat with NEXUS, your single IFund agent. Drafts and saves are finished here with a receipt;
+          Chat with ZENITH, your single IFund agent. Drafts and saves are finished here with a receipt;
           publishing, payments, account changes, and external messages always stop for your go-ahead.{" "}
           <Link to="/help" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline">Help</Link>
           {" · "}
           <Link to="/mail" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline">Mail</Link>
           {" · "}
-          <Link to="/communications" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline">ECHO Outreach</Link>
+          <Link to="/communications" className="inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline">RESONANCE Outreach</Link>
         </p>
       </details>
     </header>
@@ -59,11 +59,11 @@ export default function Messaging() {
     {status==="loading" ? <p role="status">Verifying your account…</p> :
       <details className="ifund-stage-card rounded-2xl border border-border bg-card p-4"
         onToggle={event => { if (event.currentTarget.open) setChatOpened(true); }}>
-        <summary className="flex min-h-11 cursor-pointer items-center"><h2 className="text-lg font-semibold">1. Open chat with NEXUS</h2></summary>
+        <summary className="flex min-h-11 cursor-pointer items-center"><h2 className="text-lg font-semibold">1. Open chat with ZENITH</h2></summary>
         <div className="mt-3">
       {!user ? <section className="rounded-2xl border border-border bg-card p-5" aria-label="Sign in for AI chat">
-        <h2 className="text-lg font-semibold">Sign in to chat with NEXUS</h2>
-        <p className="mt-2 text-sm text-muted-foreground">Free and subscribed members can ask questions, request analysis, and get drafts saved by the specialist team behind NEXUS.</p>
+        <h2 className="text-lg font-semibold">Sign in to chat with ZENITH</h2>
+        <p className="mt-2 text-sm text-muted-foreground">Free and subscribed members can ask questions, request analysis, and get drafts saved by the specialist team behind ZENITH.</p>
         <Link to="/login?returnTo=%2Fmessaging" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-cyan-700 px-4 font-semibold text-white">Sign in</Link>
       </section> :
       chatOpened && <MemberAgentChat key={user.id} user={user} agent="nexus" campaignId={requestedCampaign}/>}

@@ -5,6 +5,7 @@ import { helpStudioAnswer, helpStudioSlug } from "@/lib/studioHelpContent.mjs";
 import usePageMeta from "@/hooks/usePageMeta";
 import { articleMeta } from "@/lib/pageMeta.mjs";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
+import { ImageCredits } from "@/components/campaigns/SectorFilter";
 
 export default function HelpArticle() {
   const { slug } = useParams();
@@ -50,6 +51,7 @@ export default function HelpArticle() {
         const related = relatedSlugs.map((relatedSlug) => helpArticleBySlug(relatedSlug)).filter(Boolean);
         return <>
           <div className="whitespace-pre-wrap leading-8 break-words">{body}</div>
+          {article.slug === "image-credits" && <ImageCredits />}
           {related.length > 0 && <nav aria-label="Related articles" className="mt-8">
             <h2 className="font-display text-xl">Related articles</h2>
             <ul className="mt-3 space-y-2">

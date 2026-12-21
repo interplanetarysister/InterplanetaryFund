@@ -1,4 +1,4 @@
-/** LINK/legacy DISCOVER: navigation alternatives, never a grant of OAuth scopes. */
+/** TETHER/legacy ASTROLABE: navigation alternatives, never a grant of OAuth scopes. */
 const suggestions=Object.freeze({
  facebook_pages:["Use the approved Facebook Page connection flow; direct posting requires Page permissions.","Use a campaign share URL manually if Page publishing is unavailable."],
  instagram:["Professional-account authorization and content-creation permission must both be verified.","Use a manual campaign link in your profile or post using the provider's own app."],

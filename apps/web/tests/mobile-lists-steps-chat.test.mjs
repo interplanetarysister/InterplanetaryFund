@@ -25,7 +25,7 @@ test("discover and help lists have searchable dropdowns", () => {
 
 test("agent chat keeps user and agent action in feed", () => {
   const chat = read("../src/components/agents/MemberAgentChat.jsx");
-  assert.match(chat, /NEXUS is working/);
+  assert.match(chat, /ZENITH is working/);
   assert.match(chat, /not delivered/);
   assert.doesNotMatch(chat, /filter\(item => item\.id !== requestId\)/);
 });

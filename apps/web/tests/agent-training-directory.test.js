@@ -26,7 +26,7 @@ test("story and attribution topics route to a specialist", () => {
   assert.equal(recommendAgent("Which provider should I connect to?", "story").target, "link");
 });
 
-test("unknown task stays with NEXUS; referral remains informational", () => {
+test("unknown task stays with ZENITH; referral remains informational", () => {
   assert.deepEqual(recommendAgent("Help coordinate my day","nexus").target, "nexus");
   assert.equal(recommendAgent("Help coordinate my day","nexus").verifiedExecution, false);
 });

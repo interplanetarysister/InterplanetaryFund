@@ -19,7 +19,7 @@ const src = (path) => readFileSync(new URL(path, srcRoot), "utf8");
 // Inline expanding forms/panels are disclosures, not dialogs, and were
 // deliberately left without aria-haspopup (Events creator/item forms,
 // connection disconnect confirm, saved-card form, agent workspaces,
-// media library, community create form); the Ask NEXUS panel is a
+// media library, community create form); the Ask ZENITH panel is a
 // dialog only in compact mode, so its launcher gets none either.
 
 const cases = [

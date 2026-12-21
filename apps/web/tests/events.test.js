@@ -71,7 +71,7 @@ test("event item normalizer validates ticket and auction item fields in integer 
 
 
 test("fundraising events are reachable from the Social bottom dock", () => {
-  // 2026-12-19 bottom bar: dashboard, campaigns, Launch, social, Nexus.
+  // 2026-12-19 bottom bar: dashboard, campaigns, Launch, social, ZENITH.
   // Events stays a primary sidebar item and its pages light the Social
   // tab; the /events route itself is unchanged.
   assert.deepEqual([...AUTH_TABS], ["/dashboard", "/campaigns", "/create", "/social", "/agents"]);

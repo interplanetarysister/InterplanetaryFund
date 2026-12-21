@@ -25,7 +25,7 @@ test("media kit copy: verified facts, no forbidden claims", () => {
   for (const fact of ["Michelle Rogers", "Mikki", "Everett, Washington", "woman-owned",
     "$4.99", "$9.99", "7%", "3%", "1%", "14-day trial", "2.89% + $0.29",
     "lifetime points and status", "never cash", "support@interplanetaryfund.com",
-    "Sole proprietorship", "NEXUS", "walkthrough"]) {
+    "Sole proprietorship", "ZENITH", "walkthrough"]) {
     assert.ok(all.includes(fact), `missing fact: ${fact}`);
   }
   for (const banned of ["Meagan", "Longfellow", "tax-deductible", "tax deductible",

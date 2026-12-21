@@ -380,7 +380,7 @@ export default function ConnectionDetailPanel({ workspace }) {
             <p>Secure sign-in ready: {selectedOAuth ? String(providerReady[selectedOAuth] === true) : "not applicable"}</p>
             <p>Connection service ready: {runtimeReady === null || runtimeReady === undefined ? "unknown" : String(runtimeReady)} (Admin &gt; Integrations names the exact runtime item when this is false)</p>
             <p>Provider grant: {account?.status || "no stored record"}</p>
-            <p>LINK publishing check: {connectionCapabilityReadiness({record:account,authorizationEnabled:canStart}).reason}</p>
+            <p>TETHER publishing check: {connectionCapabilityReadiness({record:account,authorizationEnabled:canStart}).reason}</p>
             {diagnosticError && <p>Read errors: {diagnosticError}</p>}
             <Link to="/admin/integrations" className="inline-flex min-h-11 items-center underline">
               Open admin integrations

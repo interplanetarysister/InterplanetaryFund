@@ -10,7 +10,7 @@ test("Mail and Messaging are separate authenticated routes with the legacy Inbox
  assert.match(app,/path="\/messaging" element=\{<MemberAccess><Messaging\s*\/><\/MemberAccess>\}/);
  assert.match(app,/path="\/inbox" element=\{<MemberAccess><Inbox\s*\/><\/MemberAccess>\}/);
  // Sprint 6 (2026-11-25): /communications folds into the tabbed Agents page;
- // the legacy route stays a MemberAccess-guarded redirect, so ECHO outreach
+ // the legacy route stays a MemberAccess-guarded redirect, so RESONANCE outreach
  // remains a separate destination from Mail and agent Messaging.
  assert.match(app,/path="\/communications" element=\{<MemberAccess><LegacyAgentsRedirect tab="communications" \/><\/MemberAccess>\}/);
 });
@@ -33,7 +33,7 @@ test("Mail is owner-scoped and does not accidentally expose the admin agent room
  assert.doesNotMatch(page,/AgentOperationsRoom/);
  assert.match(service,/\.eq\("owner_id", owner\)/);
 });
-test("Messaging is the single NEXUS chat with separate guarded operations room",()=>{
+test("Messaging is the single ZENITH chat with separate guarded operations room",()=>{
  const page=read("apps/web/src/pages/Messaging.jsx");
  const room=read("apps/web/src/components/agents/AgentOperationsRoom.jsx");
  assert.match(page,/agent="nexus"/);
@@ -49,7 +49,7 @@ test("Messaging is the single NEXUS chat with separate guarded operations room",
 });
 test("Messaging actions use readable IFund wording and touch-sized links",()=>{
  const page=read("apps/web/src/pages/Messaging.jsx");
- assert.match(page,/Chat with NEXUS, your single IFund agent/);
+ assert.match(page,/Chat with ZENITH, your single IFund agent/);
  assert.match(page,/inline-flex min-h-11 items-center font-semibold text-cyan-800 dark:text-cyan-300 underline/);
  assert.match(page,/text-sm text-muted-foreground/);
  assert.doesNotMatch(page,/Choose an agent/);

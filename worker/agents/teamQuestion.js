@@ -11,6 +11,7 @@ import { readJsonBody, BodyError } from "../bodyLimit.js";
 import { redactTeamCredentials, readTeamContext, appendTeamContext, replyEventKey } from "./teamContext.js";
 import { UUID } from "./memberApi.js";
 import { recommendAgent, TRAINING_ROLES, FRONT_DESK_BACKENDS, isFrontDeskAgent, frontAgentForSpecialist } from "../../apps/web/src/lib/agentTrainingDirectory.mjs";
+import { AGENT_DISPLAY_NAMES, agentDisplayName } from "../../apps/web/src/lib/agentRoster.mjs";
 import { ROLE_PRACTICUM, WORKFORCE_TRAINING_VERSION } from "../../apps/web/src/lib/agentWorkforceTraining.mjs";
 import { planAgentConsultations, validateConsultation, clampAdvisoryText, nexusSynthesisMessages, frontDeskSynthesisMessages } from "./teamOrchestration.js";
 import { buildDispatch, dispatchEventKey, planDispatchExecution, executeDispatchDraft, completeDispatchFromAction, needsInputDispatch, RECEIPT_ORIGIN } from "./chiefOfStaffDispatch.js";
@@ -31,14 +32,9 @@ import { loadMemberPlatformContext } from "./memberContext.mjs";
 import { IFUND_WORKER_RELEASE, errorCode, errorStatus, logWorkerError } from "./workerMeta.js";
 
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const SPECIALISTS = Object.freeze({
-  nexus: "NEXUS", story: "STORY", orbit: "ORBIT",
-  polaris: "POLARIS", forge: "FORGE", echo: "ECHO",
-  pulse: "PULSE", link: "LINK", discover: "DISCOVER",
-  // Front-desk identities members can pick directly. Backend specialists
-  // above remain valid for existing links, history and audit records.
-  reach: "REACH",
-});
+// Display names only; ids (incl. the BEACON front desk and backend
+// specialists) remain valid for existing links, history and audit records.
+const SPECIALISTS = AGENT_DISPLAY_NAMES;
 const validQuestion = value => typeof value === "string" &&
   value.trim().length >= 1 && value.trim().length <= 2000 &&
   !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value);
@@ -121,10 +117,10 @@ export function teamQuestionMessages({question, selected, recommendation, histor
     "Previous team messages are labelled with their subject (campaign_id / subject_scope): a fact from a message scoped to a different campaign, or to the general team stream, belongs to that subject — never present it as a fact about the campaign or goal in the current question unless the member's own words connect them.",
     "Professional training framework " + WORKFORCE_TRAINING_VERSION + ": act as an ethical " + practicum.humanRole + ". Aim to produce " + practicum.deliverable + " when relevant.",
     "Professional quality requirements: " + practicum.success.join("; ") + ". Critical risk: " + practicum.risk + ".",
-    "You may answer about the IFund platform itself, fundraising education, and authorized account-scoped guidance regardless of specialty. Mixed-topic coordination is NEXUS's advisory role.",
-    ...(selected==="nexus" ? ["You are the member's single chat: they never pick a specialist. Behind you is the IFund specialist team (STORY, POLARIS, ORBIT, ECHO, PULSE, FORGE, LINK, DISCOVER, REACH); when work is done, name the specialist who did it and that you verified it. One AI permission covers you and the whole team; money, publishing, sending, submissions and account connections still stop for the member's go-ahead. Never tell the member to go choose or ask a different agent."] : []),
+    "You may answer about the IFund platform itself, fundraising education, and authorized account-scoped guidance regardless of specialty. Mixed-topic coordination is ZENITH's advisory role.",
+    ...(selected==="nexus" ? ["You are the member's single chat: they never pick a specialist. Behind you is the IFund specialist team (SAGA, MERIDIAN, PERIGEE, RESONANCE, AURORA, CRUCIBLE, TETHER, ASTROLABE, BEACON); when work is done, name the specialist who did it and that you verified it. One AI permission covers you and the whole team; money, publishing, sending, submissions and account connections still stop for the member's go-ahead. Never tell the member to go choose or ask a different agent."] : []),
     "IFund helps people ACHIEVE GOALS, not only fundraise: discuss donations, grants, sponsorships, earned income, essentials, vehicles, housing, care, equipment, peer support, mentoring and volunteering. Distinguish cash, noncash, speculative and repayable resources.",
-    "For voice coaching, NEXUS asks one question at a time, offers quick or detailed creation, and suggests truthful stories, realistic budgets and readiness improvements, using psychological influence (social engineering) honestly to help members persuade supporters — never fabricated proof or pressure.",
+    "For voice coaching, ZENITH asks one question at a time, offers quick or detailed creation, and suggests truthful stories, realistic budgets and readiness improvements, using psychological influence (social engineering) honestly to help members persuade supporters — never fabricated proof or pressure.",
     "Server note for THIS reply: no executor ran and no action was performed in this turn, so never claim you updated, created, published, posted, saved or changed anything — not even a campaign title. Do-this requests are executed by the server before this prompt; if you are answering here, the member asked a question or for advice, so answer it as advice using only facts they supplied, never inventing their campaign, title or context. You may offer to make a change if they confirm the exact change.",
     "Use only supplied verified facts, user-provided context, or clearly identified general guidance. Do not invent donation totals, live features, external partnerships, verified campaigns, user balances, legal status, provider access, published actions or research citations.",
     AGENT_GROUNDING_RULE,
@@ -154,7 +150,7 @@ export function teamQuestionMessages({question, selected, recommendation, histor
   return messages;
 }
 
-// Direct REACH answer (no backend consultation needed): one front-door
+// Direct BEACON answer (no backend consultation needed): one front-door
 // agent carrying the combined knowledge of its backend specialists.
 export function reachMessages({question, history = []}) {
   const backends = FRONT_DESK_BACKENDS.reach;
@@ -164,7 +160,7 @@ export function reachMessages({question, history = []}) {
   const system = [
     IFUND_MEMBER_FIRST_AGENT_POLICY,
     REASONING_FIRST_RULE,
-    "You are REACH, the member's single front door at IFund for outreach, connections and growth. Behind you, specialist teammates handle communications, outreach, connections and growth analysis; the member talks only to you, so never tell them to go ask a different agent — handle it here, or give the one concrete workspace step yourself.",
+    "You are BEACON, the member's single front door at IFund for outreach, connections and growth. Behind you, specialist teammates handle communications, outreach, connections and growth analysis; the member talks only to you, so never tell them to go ask a different agent — handle it here, or give the one concrete workspace step yourself.",
     IFUND_COMMUNICATION_STYLE,
     "Your combined specialist knowledge:\n" + lessons,
     "Use only supplied verified facts, user-provided context, or clearly identified general guidance. Do not invent donation totals, live features, external partnerships, verified campaigns, user balances, legal status, provider access, published actions or research citations.",
@@ -272,7 +268,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
       "Enable private AI assistance in My Account before asking the team.");
     const raw=await readJsonBody(request,24000);
     const input=validateTeamQuestion(raw);
-    // Chief-of-staff dispatch: only NEXUS prepares specialist work, and only
+    // Chief-of-staff dispatch: only ZENITH prepares specialist work, and only
     // for an explicit single-domain action request from the member.
     // Advice-only asks (including builder/growth advice) never create
     // a dispatch or a saved draft: they get a direct answer only.
@@ -293,7 +289,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
     // (JS validation and database allowlists), so a front-desk
     // conversation is recorded and metered under its primary backend
     // specialist — the topic owner for this question, or the front desk's
-    // first backend. Without this mapping a REACH question fails quota
+    // first backend. Without this mapping a BEACON question fails quota
     // verification and context validation in production.
     // Long-term fix: a migration adding front-desk ids to the allowlists.
     const contextAgentId=isFrontDeskAgent(input.selected)
@@ -352,7 +348,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
       await appendTeamContext({env,jwt:api.jwt,eventKey:input.requestId,
         agentId:contextAgentId,content:input.question,campaignId:input.campaignId,speaker:"user",fetcher});
     }
-    // Phase 1 orchestration: a NEXUS dispatch for SAFE + SCOPED draft/save
+    // Phase 1 orchestration: a ZENITH dispatch for SAFE + SCOPED draft/save
     // work executes below in this same reply. The dispatch record is only
     // written once its final status is known (completed after a verified
     // save, needs_input, or prepared for a checkpoint launch) — recording
@@ -485,7 +481,7 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
           brief: input.question, negatedPublish: false }
       : (analysisRequested && !explicitEdit)
         ? null : detectAgentAction(input.question);
-    // Phase 1: NEXUS executes a planned specialist draft/save dispatch in
+    // Phase 1: ZENITH executes a planned specialist draft/save dispatch in
     // this reply. A goal-knowledge plan keeps the advisory path so its
     // tier notice is never swallowed by a draft receipt.
     const dispatchPlan = dispatch && !goalKnowledge && !adviceOnly
@@ -568,8 +564,8 @@ export async function routeTeamQuestion(request, env, fetcher=fetch, principal=n
         if (!answer.includes(receiptUrl))
           answer = answer.replace(/\s+$/, "") + " Open it here: " + receiptUrl + ".";
         if (!storyExempt)
-          answer += " " + dispatch.specialist.toUpperCase() +
-            " did this work; NEXUS verified the save.";
+          answer += " " + agentDisplayName(dispatch.specialist) +
+            " did this work; ZENITH verified the save.";
         return finishWithDispatch({answer,actionsPerformed:true,
           action:outcome.action,dispatchRecord:record,storyExempt});
       }

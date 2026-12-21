@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 // is an AI-output target only. It is NOT a publish requirement on an
 // organizer's own story: publishing requires a nonempty story and
 // nothing more. These pins keep the surfaces that state the rule from
-// drifting apart again — the wizard copy, the Story Agent prompt and
+// drifting apart again — the wizard copy, the SAGA prompt and
 // schema, the prepublication review, the publish validation, and the
 // product contract. The workspace docs that misstated the rule as a
 // flat requirement (content-generation-context.md §3,
@@ -23,7 +23,7 @@ test("wizard copy states publishing has no story-length target", () => {
   );
 });
 
-test("story agent enforces 1,000–2,500 chars only on generated output", () => {
+test("SAGA enforces 1,000–2,500 chars only on generated output", () => {
   const story = read("../../../worker/agents/story.js");
   assert.match(
     story,
@@ -32,11 +32,11 @@ test("story agent enforces 1,000–2,500 chars only on generated output", () => 
   );
   assert.ok(
     story.includes("This length target applies only to generated complete stories"),
-    "Story Agent prompt must scope the length target to generated stories",
+    "SAGA prompt must scope the length target to generated stories",
   );
   assert.ok(
     story.includes("no minimum story length blocks publishing"),
-    "Story Agent prompt must state no minimum blocks publishing",
+    "SAGA prompt must state no minimum blocks publishing",
   );
 });
 

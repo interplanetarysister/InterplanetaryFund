@@ -130,7 +130,7 @@ export async function runGroundedAnalysis({ api, question, campaignId = null, fe
     c.campaign_id=c.id; delete c.id;
   }
 
-  // Live research from the allowlisted sources available to NEXUS.
+  // Live research from the allowlisted sources available to ZENITH.
   // Failures degrade to "unavailable" per source; nothing is fabricated.
   const all=availableResearch("nexus");
   const relevant=/\b(outreach|social|promot|donor|market)/i.test(question)?"individual_giving":/\b(plan|goal|budget|strateg)/i.test(question)?"practical_planning":"case_support";

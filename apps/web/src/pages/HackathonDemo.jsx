@@ -237,7 +237,7 @@ export default function HackathonDemo() {
       <p className="text-sm text-slate-300">Explore the actual IFund features below. Protected features need sign-in; provider status varies. These links open separately, so this page stays your entry point.</p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {[
-          ["/agents","AI Story Agent & specialist identities","Story writing requires an eligible account; specialist chat is not fully connected"],
+          ["/agents","SAGA & specialist identities","Story writing requires an eligible account; specialist chat is not fully connected"],
           ["/create","AI-assisted campaign creator","Five title choices, two summaries, editable story sections"],
           ["/discover","Campaign discovery","Browse actually published campaigns"],
           ["/social","IFund Social","Explore community posts and engagement"],

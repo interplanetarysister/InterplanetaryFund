@@ -43,7 +43,7 @@ test("campaign prompt starts with prefilled words and optional refinements stay 
   assert.match(creator, /Already fundraising somewhere else\? \(optional\)/);
   assert.match(creator, /restoreBrowserCampaign\(sessionStorage,ownerId\)/);
 });
-test("ORBIT uses member-facing language without changing authenticated finance permissions", () => {
+test("PERIGEE uses member-facing language without changing authenticated finance permissions", () => {
   const workspaces=read("../src/lib/agentWorkspaces.mjs");
   const app=read("../src/App.jsx");
   assert.match(workspaces, /identity:"orbit".*tool:"Your fundraising finances and verified donations"/);

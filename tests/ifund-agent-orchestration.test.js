@@ -31,13 +31,13 @@ function harness({failure=false,longFirst=false}={}){
      if(failure&&inferences.length===2)throw Error("Simulated specialist failure");
      if(longFirst&&inferences.length===1)
        return {response:"Verified evidence should be checked carefully before any claim is made. ".repeat(60)};
-     if(params.messages[0].content.includes("Story Agent"))
+     if(params.messages[0].content.includes("You are SAGA"))
        return {response:("Verified costs and beneficiary story should be clearly separated from assumptions. ".repeat(7).trim()+"\n\n"+"Supporters can follow updates here as the campaign grows and see how each contribution helps. ".repeat(7).trim())};
      return {response:"Verified costs and beneficiary story should be clearly separated from assumptions."};
    }}};
  return {fetcher,env,rpc,inferences};
 }
-test("NEXUS schedules specialist calls only for real mixed-topic requests",()=>{
+test("ZENITH schedules specialist calls only for real mixed-topic requests",()=>{
  const multi=validateTeamQuestion({request_id:KEY,question:"Review my campaign story and budget spending",agent:"auto"});
  assert.equal(multi.selected,"nexus");
  assert.deepEqual(planAgentConsultations(multi),["orbit","story"]);
@@ -46,7 +46,7 @@ test("NEXUS schedules specialist calls only for real mixed-topic requests",()=>{
  assert.ok(MAX_NEXUS_SPECIALISTS<=2);
  assert.deepEqual(planAgentConsultations(validateTeamQuestion({request_id:KEY,question:"Review my campaign story",agent:"auto"})),[]);
 });
-test("NEXUS executes specialists then synthesis; response holds genuine icon receipts",async()=>{
+test("ZENITH executes specialists then synthesis; response holds genuine icon receipts",async()=>{
  const h=harness();
  const response=await routeTeamQuestion(request("Please improve the campaign story and budget"),h.env,h.fetcher);
  const body=await response.json();
@@ -59,7 +59,7 @@ test("NEXUS executes specialists then synthesis; response holds genuine icon rec
  assert.ok(body.consultations.every(call=>call.status==="completed"&&call.kind==="advisory_analysis"));
  assert.match(h.inferences[1].at(-1).content,/previous_specialist_findings/);
  assert.match(h.inferences[1].at(-1).content,/orbit/);
- assert.match(h.inferences[2][0].content,/NEXUS/);
+ assert.match(h.inferences[2][0].content,/ZENITH/);
  assert.match(h.inferences[2][1].content,/completed_read_only_specialist_analyses/);
  assert.doesNotMatch(h.inferences[0][0].content,/Integrate the independent specialist findings/);
 });
@@ -82,7 +82,7 @@ test("failed consultation cannot be displayed as completed; quota released",asyn
  assert.deepEqual(h.rpc,["reserve","release"]);
  assert.equal(h.inferences.length,2);
 });
-test("untrusted specialist text is bounded before NEXUS synthesis",()=>{
+test("untrusted specialist text is bounded before ZENITH synthesis",()=>{
  const item=validateConsultation({response:"Evidence-based recommendations."},"story");
  assert.equal(item.status,"completed");
  assert.equal(item.clamped,undefined);
@@ -122,7 +122,7 @@ test("clamp cuts at sentence, then word, boundaries before ever cutting mid-word
  assert.equal(item.status,"completed");
  assert.equal(item.clamped,true);
 });
-test("over-long specialist output completes the whole NEXUS question (D1 regression)",async()=>{
+test("over-long specialist output completes the whole ZENITH question (D1 regression)",async()=>{
  const h=harness({longFirst:true});
  const response=await routeTeamQuestion(request("Please improve the campaign story and budget"),h.env,h.fetcher);
  assert.equal(response.status,200);
@@ -142,10 +142,10 @@ test("agent interfaces render genuine service receipts with their governed icons
  assert.match(trail,/call.status!=="completed"/);
  assert.match(panel,/AgentConsultationTrail consultations=\{message.consultations\}/);
  assert.match(page,/AgentConsultationTrail consultations=\{agentReply.consultations\}/);
- assert.match(page,/Specialists NEXUS will consult:/);
+ assert.match(page,/Specialists ZENITH will consult:/);
 });
 
-test("REACH front desk consults only its own backend specialists", async () => {
+test("BEACON front desk consults only its own backend specialists", async () => {
   const { planAgentConsultations, frontDeskSynthesisMessages } = await import("../worker/agents/teamOrchestration.js");
   const { recommendAgent, frontAgentForSpecialist, isFrontDeskAgent } = await import("../apps/web/src/lib/agentTrainingDirectory.mjs");
   assert.equal(isFrontDeskAgent("reach"), true);
@@ -154,23 +154,23 @@ test("REACH front desk consults only its own backend specialists", async () => {
   assert.equal(frontAgentForSpecialist("link"), "reach");
   assert.equal(frontAgentForSpecialist("forge"), "reach");
   assert.equal(frontAgentForSpecialist("story"), "story");
-  // A connections question routed to LINK is planned for REACH as a LINK consult.
+  // A connections question routed to TETHER is planned for BEACON as a TETHER consult.
   const rec = recommendAgent("my oauth connection repair for a linked account");
   const planned = planAgentConsultations({ question: "q", selected: "reach", recommendation: rec });
   assert.deepEqual(planned, ["link"]);
-  // Topics outside REACH's scope are never planned for it.
+  // Topics outside BEACON's scope are never planned for it.
   const storyRec = recommendAgent("help rewrite my campaign story headline");
   assert.deepEqual(planAgentConsultations({ question: "q", selected: "reach", recommendation: storyRec }), []);
-  // Synthesis presents one REACH voice and rejects non-backend consultations.
+  // Synthesis presents one BEACON voice and rejects non-backend consultations.
   const messages = frontDeskSynthesisMessages({ front: "reach", question: "How do I fix my connection?",
     consultations: [{ agent: "link", status: "completed", summary: "The OAuth grant expired." }] });
-  assert.match(messages[0].content, /You are REACH/);
+  assert.match(messages[0].content, /You are BEACON/);
   assert.match(messages[1].content, /connections/);
   assert.throws(() => frontDeskSynthesisMessages({ front: "reach", question: "q",
     consultations: [{ agent: "story", status: "completed", summary: "x" }] }), /front-desk/i);
 });
 
-test("NEXUS dispatch prepares explicit single-domain action requests only", async () => {
+test("ZENITH dispatch prepares explicit single-domain action requests only", async () => {
   const { detectDispatchIntent, buildDispatch, dispatchEventKey } = await import("../worker/agents/chiefOfStaffDispatch.js");
   const { replyEventKey } = await import("../worker/agents/teamContext.js");
   // Explicit action + one specialist domain -> dispatch.
@@ -338,7 +338,7 @@ function contextHarness(){
   return {fetcher,env,recorded,quotaAgents,rpc:base.rpc,inferences:base.inferences};
 }
 
-test("REACH question with team context enabled records under a backend identity", async () => {
+test("BEACON question with team context enabled records under a backend identity", async () => {
   const { TEAM_CONTEXT_AGENTS } = await import("../worker/agents/teamContext.js");
   const h=contextHarness();
   const response=await routeTeamQuestion(request("How do I fix my oauth connection?","reach"),h.env,h.fetcher);

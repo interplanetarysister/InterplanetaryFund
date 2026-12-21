@@ -43,7 +43,7 @@ function mockBackend({quota=true,active=true,permission=true,futureAI=false,fore
   };
   return {fetcher,calls};
 }
-test("routing distinguishes specialist roles from mixed NEXUS coordination",()=>{
+test("routing distinguishes specialist roles from mixed ZENITH coordination",()=>{
   assert.equal(recommendAgent("Help me with a budget and spending plan").target,"orbit");
   assert.equal(recommendAgent("Help me with our story and costs").target,"nexus");
   assert.equal(recommendAgent("Can I connect my Instagram OAuth account?").target,"link");
@@ -242,7 +242,7 @@ test("AI chat is on by default for accounts that never saved a preference", asyn
   assert.equal((await routeTeamQuestion(request("Help me improve my fundraising campaign idea"), env, noRow.fetcher)).status, 200);
 });
 
-test("client accepts REACH answers and passes prepared-work cards through sanitized", async () => {
+test("client accepts BEACON answers and passes prepared-work cards through sanitized", async () => {
   const { askIFundAgent } = await import("../apps/web/src/lib/agentQuestions.js");
   const user = { id: UID, email_confirmed_at: "2026-11-01T00:00:00Z", is_anonymous: false };
   const client = {

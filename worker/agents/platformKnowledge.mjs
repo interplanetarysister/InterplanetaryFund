@@ -15,6 +15,7 @@ import { AGENT_WORKSPACES } from "../../apps/web/src/lib/agentWorkspaces.mjs";
 import { catalogCounts } from "../tools/mcpCatalog.js";
 import { helpArticles } from "../../apps/web/src/lib/helpArticles.js";
 import { AGENT_ACTION_KINDS } from "./agentActions.js";
+import { agentDisplayName } from "./agentDisplayName.mjs";
 
 export const REASONING_FIRST_RULE =
   "Reason first, ask last: use the platform knowledge and this member's own live context (their campaigns, queues, library, connections) supplied in this request to infer sensible specifics yourself — subject, format, length, style, destination — and state the assumptions you chose in one short clause. Never ask the member to specify details you can derive from their context or platform defaults (exact dimensions, durations, file names, queue mechanics, which library item). Ask at most one question, only when a genuinely member-only fact is missing (their goal, consent, money, publishing go-ahead), and still deliver everything you can without it. Variable platform state (queue position, job state, library contents) comes from the supplied live context, never from the member and never invented: if a source is marked unavailable, say so in one sentence and proceed with the rest.";
@@ -35,9 +36,9 @@ const CORE_FEATURES = [
   { id: "campaigns", name: "Campaigns", route: "/my-campaigns",
     actions: ["create draft", "edit title/summary/story/goal", "analysis + apply recommendation", "publish with go-ahead", "share to social"],
     detail: "Guests browse; creating needs an account. Fees: Free 7%, Premium 3%, Unlimited 1% at withdrawal; $10 withdrawal minimum; optional donor fee cover 2.89%+$0.29; optional 10% platform support unchecked. Never claim fundraising is entirely free." },
-  { id: "agents", name: "Agent team (NEXUS front door)", route: "/agents",
+  { id: "agents", name: "Agent team (ZENITH front door)", route: "/agents",
     actions: ["chat", "implement edits on own campaigns/content", "grounded analysis", "refine goal knowledge (subscriber)"],
-    detail: "Single NEXUS chat, specialists behind it; one AI permission covers the team. Money, publishing, sending and connections stop for the member's go-ahead. Replies max 2 paragraphs (story exempt)." },
+    detail: "Single ZENITH chat, specialists behind it; one AI permission covers the team. Money, publishing, sending and connections stop for the member's go-ahead. Replies max 2 paragraphs (story exempt)." },
   { id: "connections", name: "Platform connections", route: "/connections",
     actions: ["connect OAuth providers", "check connection", "save public page links"],
     detail: "Connected providers verified live per member; GitHub/LinkedIn/Discord may need secret re-paste by the owner. Agents read the member's own connection state, never another member's." },
@@ -60,7 +61,7 @@ const CORE_FEATURES = [
 
 function derivedEntries() {
   const workspaces = AGENT_WORKSPACES.map((w) => ({
-    id: "workspace-" + w.identity, name: w.identity.toUpperCase() + " workspace",
+    id: "workspace-" + w.identity, name: agentDisplayName(w.identity) + " workspace",
     route: w.path, actions: [w.tool], detail: w.evidence,
   }));
   const counts = catalogCounts();

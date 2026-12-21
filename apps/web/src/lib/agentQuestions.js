@@ -41,7 +41,7 @@ export async function askIFundAgent(client,{question,agent="auto",ownerId,campai
     throw Error("The agent response could not be verified.");
   // Never fabricate model/tool activity in the UI. Only accept complete,
   // correctly-shaped consultation receipts from the authorized backend.
-  // Both coordinating identities (NEXUS and the REACH front desk) return
+  // Both coordinating identities (ZENITH and the BEACON front desk) return
   // consultations with backend specialists.
   const consultations=Array.isArray(result.consultations) &&
     result.consultations.length<=2 &&

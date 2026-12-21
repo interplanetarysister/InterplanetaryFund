@@ -75,27 +75,27 @@ test("plain-language labels; jargon labels retired from nav", () => {
   const labels = [...PRIMARY_NAV, ...MORE_NAV, ...ADMIN_NAV, ...PUBLIC_PRIMARY_NAV, ...PUBLIC_MORE_NAV]
     .map((i) => i.label);
   for (const jargon of ["What If? Engine", "Start a Mission", "Command Center",
-    "ECHO Outreach", "IFund Newscaster", "Public Discussions", "Ops Center", "Help Center Editor",
+    "RESONANCE Outreach", "IFund Newscaster", "Public Discussions", "Ops Center", "Help Center Editor",
     "Admin Integrations", "Fundraising Events"]) {
     assert.ok(!labels.includes(jargon), `${jargon} should be retired`);
   }
-  for (const plain of ["Mission Control", "Star Map", "Launch Campaign", "Active Missions", "NEXUS Crew",
+  for (const plain of ["Mission Control", "Star Map", "Launch Campaign", "Active Missions", "ZENITH Crew",
     "Transmissions", "Community", "Events", "Mail", "Ship Settings", "Help Center",
     "Analytics", "Outreach", "News", "Supporters", "Warp Plans", "Press Dock", "Near Orbit", "Home"]) {
     assert.ok(labels.includes(plain), `${plain} missing`);
   }
   // Every renamed item carries a plain-English sublabel.
   const subs = [...PRIMARY_NAV, ...MORE_NAV, ...PUBLIC_PRIMARY_NAV, ...PUBLIC_MORE_NAV]
-    .filter((i) => ["Mission Control","Star Map","Launch Campaign","Active Missions","NEXUS Crew","Transmissions","Ship Settings","Warp Plans","Press Dock","Near Orbit","Home"].includes(i.label));
+    .filter((i) => ["Mission Control","Star Map","Launch Campaign","Active Missions","ZENITH Crew","Transmissions","Ship Settings","Warp Plans","Press Dock","Near Orbit","Home"].includes(i.label));
   for (const item of subs) assert.ok(item.sub && item.sub.length > 2, `${item.label} needs plain sublabel`);
 });
 
-test("bottom dock is Home, Campaigns, Launch, Social, NEXUS", () => {
-  // 2026-12-19 assignment: dashboard/campaigns/social/Nexus with Launch
+test("bottom dock is Home, Campaigns, Launch, Social, ZENITH", () => {
+  // 2026-12-19 assignment: dashboard/campaigns/social/ZENITH with Launch
   // preserved center. Discover/Sectors and Profile/Control remain in
   // the sidebar/drawer (asserted in the grouped-nav checks above).
   assert.deepEqual(BOTTOM_TABS.map((t) => t.label),
-    ["Home", "Campaigns", "Launch", "Social", "NEXUS"]);
+    ["Home", "Campaigns", "Launch", "Social", "ZENITH"]);
   assert.deepEqual(BOTTOM_TABS.map((t) => t.to),
     ["/dashboard", "/campaigns", "/create", "/social", "/agents"]);
   assert.deepEqual([...AUTH_TABS], ["/dashboard", "/campaigns", "/create", "/social", "/agents"]);
@@ -104,7 +104,7 @@ test("bottom dock is Home, Campaigns, Launch, Social, NEXUS", () => {
   // Signed-out variant: public labels only, AI Team to the public /agents
   // page, honest Log in tab; no member labels, no register forcing.
   assert.deepEqual(PUBLIC_BOTTOM_TABS.map((t) => t.label),
-    ["Home", "Campaigns", "Launch", "Social", "NEXUS"]);
+    ["Home", "Campaigns", "Launch", "Social", "ZENITH"]);
   assert.deepEqual(PUBLIC_BOTTOM_TABS.map((t) => t.to),
     ["/", "/discover", "/create", "/social", "/agents"]);
   assert.match(bottomNav, /user \? IFUND_BOTTOM_TABS : IFUND_PUBLIC_BOTTOM_TABS/);
@@ -128,7 +128,7 @@ test("active state: exactly one item, tab/hash destinations included", () => {
     sidebar.filter((i) => isNavItemActive(i.to, pathname, search, hash)).map((i) => i.label);
   assert.deepEqual(activeAt("/discover"), ["Star Map"]);
   assert.deepEqual(activeAt("/discover", "?tab=globe"), ["Global Globe"]);
-  assert.deepEqual(activeAt("/agents"), ["NEXUS Crew"]);
+  assert.deepEqual(activeAt("/agents"), ["ZENITH Crew"]);
   assert.deepEqual(activeAt("/agents", "?tab=analytics"), ["Analytics"]);
   assert.deepEqual(activeAt("/agents", "?tab=communications"), ["Outreach"]);
   assert.deepEqual(activeAt("/social"), ["Social Feed"]);

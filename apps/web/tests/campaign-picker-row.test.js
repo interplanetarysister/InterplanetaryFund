@@ -80,7 +80,7 @@ test("the campaign-picker lists use the image-and-title row", () => {
   // render only in the selected campaign's detail panel below the list.
   assert.match(strategy, /aria-label="Choose a campaign to work on"/);
   assert.match(strategy, /agentWorkspaceHref\("story", item\.campaign_id\)/);
-  assert.match(strategy, /Edit story with the Story Agent/);
+  assert.match(strategy, /Edit story with SAGA/);
 
   const myCampaigns = read("../src/pages/MyCampaigns.jsx");
   assert.match(myCampaigns, /import CampaignPickerRow from "@\/components\/campaigns\/CampaignPickerRow"/);

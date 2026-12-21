@@ -1,8 +1,9 @@
 import { AGENT_WORKSPACES } from './agentWorkspaces.mjs';
+import { agentDisplayName } from './agentRoster.mjs';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ROLES=Object.freeze(Object.fromEntries(AGENT_WORKSPACES.map(role=>[role.identity,role])));
-export const AGENT_FEATURES=Object.freeze(AGENT_WORKSPACES.map(role=>Object.freeze({identity:role.identity,name:role.identity.toUpperCase(),tool:role.tool,service:role.service})));
+export const AGENT_FEATURES=Object.freeze(AGENT_WORKSPACES.map(role=>Object.freeze({identity:role.identity,name:agentDisplayName(role.identity),tool:role.tool,service:role.service})));
 export function validCampaignSelection(value){return typeof value==='string'&&UUID.test(value)?value.toLowerCase():null;}
 function roleFor(identity){
  if(typeof identity!=='string'||!Object.hasOwn(ROLES,identity))throw Error('Choose an available fundraising agent.');

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
 
-test("ECHO may only notify followed campaigns when recipients separately opted in",()=>{
+test("RESONANCE may only notify followed campaigns when recipients separately opted in",()=>{
  const sql=read("../../../supabase/migrations/20261113_ifund_echo_opted_in_updates.sql");
  const ui=read("../src/components/agents/EchoApprovedMessaging.jsx");
  assert.match(sql,/f\.campaign_id=p_campaign_id and f\.owner_id<>v_owner/);
@@ -22,7 +22,7 @@ test("ECHO may only notify followed campaigns when recipients separately opted i
  assert.match(ui,/No email or social message is sent/);
  assert.match(ui,/Email\/social delivery was not attempted/);
 });
-test("NEXUS briefs are owner opt-in, service-only, and scheduler activation is not implicit",()=>{
+test("ZENITH briefs are owner opt-in, service-only, and scheduler activation is not implicit",()=>{
  const sql=read("../../../supabase/migrations/20261113_ifund_nexus_scheduled_briefs.sql");
  const ui=read("../src/components/agents/NexusBriefSchedule.jsx");
  assert.match(sql,/enabled boolean not null default false/);

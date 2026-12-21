@@ -29,7 +29,7 @@ test("request categories cover money and nonfinancial human needs without fake U
  assert.equal(missionSupportPrompt("unspecified"),"");
  assert.match(missionSupportSummary("transport"),/A car \/ vehicle/);
 });
-test("NEXUS spoken commands only navigate to existing user-reviewed endpoints",()=>{
+test("ZENITH spoken commands only navigate to existing user-reviewed endpoints",()=>{
  assert.equal(interpretVoiceSiteCommand("open signup")?.route,"/register");
  assert.equal(interpretVoiceSiteCommand("create a campaign")?.route,"/create?manual=1");
  assert.equal(interpretVoiceSiteCommand("publish my campaign",{authenticated:true})?.route,"/campaigns");
@@ -47,7 +47,7 @@ test("NEXUS spoken commands only navigate to existing user-reviewed endpoints",(
  assert.equal(interpretVoiceSiteCommand("withdraw all funds"),null);
  assert.match(voiceSiteGuidance(interpretVoiceSiteCommand("publish my campaign",{authenticated:true})),/confirm publication/);
 });
-test("NEXUS can introduce goals before account creation but never claims to save them",()=>{
+test("ZENITH can introduce goals before account creation but never claims to save them",()=>{
  assert.match(goalPromptFromVoice("Hey Alexa, I want to help my kids start a lemonade stand without money"),/lemonade stand/);
  assert.equal(goalPromptFromVoice("publish everything right now"),null);
  assert.equal(goalPromptFromVoice("my password is 1234"),null);
@@ -89,7 +89,7 @@ test("replaced geometry and eclipse milestone preserve dashboard Earth surface",
  assert.match(creator,/ifund-eclipse-moment/);
  assert.match(css,/ifund-symmetric-drift/);
 });
-test("NEXUS voice handoff stays in verified gateway and publishing review remains separate",()=>{
+test("ZENITH voice handoff stays in verified gateway and publishing review remains separate",()=>{
  const panel=read("../src/components/agents/AgentSidePanel.jsx");
  const training=read("../../../worker/agents/teamQuestion.js");
  const voice=read("../src/components/campaigns/CampaignVoiceGuide.jsx");

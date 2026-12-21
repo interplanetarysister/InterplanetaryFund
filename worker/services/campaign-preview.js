@@ -1,7 +1,7 @@
 import { BodyError, readJsonBody } from "../bodyLimit.js";
 import { storyOutput } from "../agents/story.js";
 import { freeCopyOutlineOptions, findCampaignCopyDiscretionViolations, findPublicFacingViolations } from "../../apps/web/src/lib/campaignCopyQuality.mjs";
-// Same shared field/adjust contract as the Story Agent — see
+// Same shared field/adjust contract as SAGA — see
 // apps/web/src/lib/storyFieldAdjust.mjs.
 import { isStoryField, isStoryAdjustAction, DEFAULT_NONPROFIT_DESCRIPTOR, redactNonprofitName } from "../../apps/web/src/lib/storyFieldAdjust.mjs";
 import { reserveTrialContent, completeTrialContent, releaseTrialContent } from "../trialAiContent.js";
@@ -90,7 +90,7 @@ export function campaignPreviewInput(raw) {
       invalidControl(raw.section))
   )
     fail(400, "Choose a story section of up to 4,000 characters.");
-  // Per-field generation/adjustment (same contract as the Story Agent):
+  // Per-field generation/adjustment (same contract as SAGA):
   // one field, one action, the current wording being rewritten, and — when
   // the organizer named a nonprofit — whether documented permission exists.
   if (raw.field != null && !isStoryField(raw.field))
@@ -365,7 +365,7 @@ export async function campaignPreview(request, env, fetcher = fetch) {
         fail(502, "The writing assistant returned an incomplete suggestion.");
     } else if (findCampaignCopyDiscretionViolations(output, input.details, Boolean(input.section)).length)
       fail(502, "The writing assistant returned an incomplete suggestion.");
-    // Nonprofit generic-descriptor rule, second layer: the Story Agent
+    // Nonprofit generic-descriptor rule, second layer: SAGA
     // redacts deterministically, but a stored draft that predates that
     // enforcement must not reach the organizer with the name in it.
     if (input.nonprofit?.name && !input.nonprofit.permissionDocumented) {

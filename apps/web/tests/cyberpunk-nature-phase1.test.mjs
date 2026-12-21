@@ -35,7 +35,7 @@ test("A3-A5 glass, 44px, reduced motion, motif layer", () => {
   assert.match(navStage, /env\(safe-area-inset-bottom\)/);
 });
 
-test("B wrapper: 68px command bar, real search/NEXUS/Transmissions/Orbit", () => {
+test("B wrapper: 68px command bar, real search/ZENITH/Transmissions/Orbit", () => {
   assert.match(cosmic, /\.ifund-command-bar \{ min-height: 68px; height: 68px;/);
   assert.match(layout, /Search missions…/);
   assert.match(layout, /\/discover\?q=\$\{encodeURIComponent\(q\)\}/);
@@ -63,7 +63,7 @@ test("B/G sections cover every item exactly once, routes unchanged", () => {
   const pg = PUBLIC_NAV_SECTIONS.flatMap((s) => sectionItems(s, pub).map((i) => i.to));
   assert.equal(pg.length, pub.length);
   assert.equal(workspaceSection("/dashboard", true), "Mission Control");
-  assert.deepEqual(BOTTOM_TABS.map((t) => t.label), ["Home", "Campaigns", "Launch", "Social", "NEXUS"]);
+  assert.deepEqual(BOTTOM_TABS.map((t) => t.label), ["Home", "Campaigns", "Launch", "Social", "ZENITH"]);
   assert.deepEqual(PUBLIC_BOTTOM_TABS.map((t) => t.to), ["/", "/discover", "/create", "/social", "/agents"]);
   for (const t of [...BOTTOM_TABS, ...PUBLIC_BOTTOM_TABS]) assert.ok(t.sub, t.label);
 });

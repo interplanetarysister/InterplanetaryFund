@@ -92,7 +92,7 @@ export default function DemoJourney({ onFinanceFilter }) {
       </div>
       <div className="flex flex-wrap gap-3">
         <Link to="/create" target="_blank" rel="noopener noreferrer" className={linkStyle}>Try actual AI campaign creator</Link>
-        <Link to="/agents" target="_blank" rel="noopener noreferrer" className={linkStyle}>Open authenticated Story Agent</Link>
+        <Link to="/agents" target="_blank" rel="noopener noreferrer" className={linkStyle}>Open authenticated SAGA</Link>
         <a href="#promote" className={linkStyle}>Continue to sharing</a>
       </div>
       <p className="text-xs text-slate-400">Live AI generation depends on the connected service and account access. Fictional sample wording cannot be submitted as evidence of a successful AI call.</p>

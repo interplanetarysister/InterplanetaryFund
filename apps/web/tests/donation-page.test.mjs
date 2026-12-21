@@ -128,3 +128,50 @@ test("wiring: route, generator, feed Donate, studio caption link", () => {
   assert.match(read("../../../worker/index.js"), /\/api\/donation-page\/import/);
   assert.match(read("../../../worker/donationPageImport.js"), /authenticatedUser/);
 });
+
+test("Eclipse CTA loop: explicit owned campaign, carry merge, studio wiring", async () => {
+  const { mergeCarryCaption } = await import("../src/lib/donationPage.mjs");
+  const other = "ac68f0a7-5e39-4834-b8c6-a39f2b1a53ca";
+  const rows = [
+    { id: other, status: "active", title: "Active" },
+    { id: ID, status: "draft", title: "Just generated" },
+  ];
+  // Explicit just-generated draft wins over the older active page…
+  assert.equal(pickDonationCampaign(rows, ID).id, ID);
+  // …but an id outside the owner's list never links; default applies.
+  assert.equal(pickDonationCampaign(rows, "11111111-2222-4333-8444-555555555555").id, other);
+  assert.equal(pickDonationCampaign(rows, "not-a-uuid").id, other);
+
+  const carry = captionWithDonationLink("New video!", `https://interplanetaryfund.com/campaign/${ID}`, "Just generated");
+  // Appends to an existing draft when the link is absent…
+  const merged = mergeCarryCaption("My saved draft", carry, 2000);
+  assert.match(merged, /^My saved draft\n\nNew video!/);
+  assert.equal(merged.split(ID).length - 1, 1);
+  // …never duplicates when the link is already there…
+  assert.equal(mergeCarryCaption(merged, carry, 2000), merged);
+  assert.equal(mergeCarryCaption(`see /campaign/${ID}`, carry, 2000), `see /campaign/${ID}`);
+  // …fills an empty composer, and keeps the link intact at the cap.
+  assert.equal(mergeCarryCaption("", carry, 2000), carry);
+  const capped = mergeCarryCaption("x".repeat(1990), carry, 2000);
+  assert.ok(capped.length <= 2000);
+  assert.ok(capped.endsWith(`/campaign/${ID}`));
+
+  const read = p => readFileSync(new URL(p, import.meta.url), "utf8");
+  const video = read("../src/pages/AIVideoStudio.jsx");
+  assert.match(video, /listOwnerCampaigns\(authClient\(\)\)/);
+  assert.match(video, /pickDonationCampaign\(campaigns, donationCampaignId\)/);
+  assert.equal(video.split("encodeURIComponent(postCaption)").length - 1, 2);
+  assert.match(video, /No donation page yet/);
+  assert.match(video, /to="\/donation-page">Generate one/);
+  const social = read("../src/pages/SocialFeedPage.jsx");
+  assert.match(social, /mergeCarryCaption\(previous, carryCaption, MAX_POST_LENGTH\)/);
+  assert.match(social, /mergeCarryCaption\(stored, carryCaption, MAX_POST_LENGTH\)/);
+  const gen = read("../src/pages/GenerateDonationPage.jsx");
+  assert.match(gen, /\/media-studio\?donationCampaign=\$\{encodeURIComponent\(saved\.id\)\}/);
+  const studio = read("../src/pages/MediaStudio.jsx");
+  assert.match(studio, /pickDonationCampaign\(rows, explicitDonationCampaignId\)/);
+  assert.match(studio, /donationCampaignId=\{explicitDonationCampaignId\}/);
+  // No key prompt, no payout surface added by this slice.
+  for (const src of [video, social, gen])
+    assert.doesNotMatch(src, /payout/i);
+});

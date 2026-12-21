@@ -49,7 +49,7 @@ async function specialistModule(){
  }}],logLevel:'silent'});
  return fixtureModule=await import(pathToFileURL(outfile).href);
 }
-test('rendered ECHO scope selects the requested owned campaign and clears it for another owner',async()=>{
+test('rendered RESONANCE scope selects the requested owned campaign and clears it for another owner',async()=>{
  const {default:Workspace}=await specialistModule();
  try{
   globalThis.__agentFeatureFixture={owner,service:{phase:'ready',locked:false,busy:false,workspace:{campaigns:[{id:campaign,owner_id:owner,title:'Owned campaign'}],messages:[]},reload(){}}};

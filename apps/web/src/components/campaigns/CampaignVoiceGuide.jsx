@@ -9,7 +9,7 @@ import {nextMissingFieldQuestion} from "@/lib/storyFieldAdjust.mjs";
 import {Mic,Volume2} from "lucide-react";
 
 const QUESTIONS={
- mode:"Welcome. I am NEXUS, your IFund Chief of Staff. Would you like a quick setup, or to go through each detail together?",
+ mode:"Welcome. I am ZENITH, your IFund Chief of Staff. Would you like a quick setup, or to go through each detail together?",
  details:"Tell me what you would like to make possible.",
  beneficiary:"Who or what will benefit from this goal? You can say skip.",
  need:"What funding, supplies, connections, or help would help most? You can say skip.",
@@ -126,8 +126,8 @@ export default function CampaignVoiceGuide({supportType,values={},targetField="s
    <p>Your answers are in the campaign editor. Review your draft and choose an illustration or photo when you are ready.</p>
    <button type="button" onClick={()=>{skipped.current=new Set();setStep("mode");setMode("");}} className="min-h-11 rounded-lg border border-border px-3">Start voice guide again</button>
  </div>;
- return <details className="rounded-xl border border-cyan-400/35 p-3" aria-label="NEXUS spoken campaign walkthrough">
-   <summary className="cursor-pointer text-sm font-semibold">Have NEXUS guide me by voice (optional)</summary>
+ return <details className="rounded-xl border border-cyan-400/35 p-3" aria-label="ZENITH spoken campaign walkthrough">
+   <summary className="cursor-pointer text-sm font-semibold">Have ZENITH guide me by voice (optional)</summary>
    <p className="mt-3 text-xs text-muted-foreground">Answer each question aloud. You stay in control. Spoken answers only fill draft fields. The microphone is not kept on, and voice answers do not authorize publication.</p>
    <p className="mt-3 font-medium">{QUESTIONS[step]}</p>
    {step==="mode"&&<div className="mt-2 flex flex-wrap gap-2">

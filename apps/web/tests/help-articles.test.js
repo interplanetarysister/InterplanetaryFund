@@ -29,7 +29,7 @@ test("sweep covers the audited feature areas", () => {
     "ai-team-and-allowances", "media-studio", "account-security-and-deletion",
     "profile-devices-and-onboarding", "social-feed", "community-groups", "orbit-shorts",
     "stories-news-and-blogs", "messaging-mail-and-notifications", "safety-and-reporting",
-    "planets", "subscriptions", "generate-a-donation-page", "self-hosted-video",
+    "planets", "subscriptions", "generate-a-donation-page", "self-hosted-video", "image-credits",
   ]) bySlug(slug);
 });
 
@@ -72,7 +72,7 @@ test("AI allowances distinguish creations from questions and trial limits", () =
   assert.match(ai, /50 creations per month/);
   assert.match(ai, /20 questions per day/);
   assert.match(ai, /unlimited questions/i);
-  for (const name of ["NEXUS", "REACH", "STORY", "POLARIS", "ORBIT", "ECHO", "PULSE", "FORGE", "LINK", "DISCOVER"])
+  for (const name of ["ZENITH", "BEACON", "SAGA", "MERIDIAN", "PERIGEE", "RESONANCE", "AURORA", "CRUCIBLE", "TETHER", "ASTROLABE"])
     assert.ok(ai.includes(name), name);
 });
 

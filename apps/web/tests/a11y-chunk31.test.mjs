@@ -128,7 +128,7 @@ test("every pointer handler is native-interactive or an audited exception (675 t
   const byTag = {};
   for (const site of handlerSites) byTag[site.tag] = (byTag[site.tag] || 0) + 1;
   assert.deepEqual(byTag, {
-    // +1 NEXUS pill button Phase 1
+    // +1 ZENITH pill button Phase 1
     button: 647, Link: 11, div: 3, NavLink: 1, nav: 1, a: 4, // Link +1 StepLinkCard hash-scroll
     ChatNewMessagePill: 4, svg: 1, g: 2, Button: 1, li: 1, section: 1,
   });

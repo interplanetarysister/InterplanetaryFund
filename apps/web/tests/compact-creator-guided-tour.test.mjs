@@ -19,7 +19,7 @@ test("sign up gives a simple agent introduction and page tours are account-scope
  const onboarding=read("../src/pages/MemberOnboarding.jsx");
  const tour=read("../src/components/onboarding/SiteTour.jsx");
  assert.match(onboarding,/Meet your team/);
- assert.match(onboarding,/NEXUS/);
+ assert.match(onboarding,/ZENITH/);
  assert.match(onboarding,/floating side by side/);
  assert.match(tour,/tourKey\(id\)/);
  assert.match(tour,/pageKey\(id,page\)/);

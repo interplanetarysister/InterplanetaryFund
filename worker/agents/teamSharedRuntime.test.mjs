@@ -9,7 +9,7 @@ const history=[
   content:"Bearer abcdefghijklmnopqrstu"},
 ];
 const consultation=[{agent:"orbit",status:"completed",kind:"advisory_analysis",summary:"Explain budget categories clearly"}];
-test("NEXUS synthesis receives only bounded verified owner team context",()=>{
+test("ZENITH synthesis receives only bounded verified owner team context",()=>{
  const messages=nexusSynthesisMessages({question:"Help with my campaign",consultations:consultation,history});
  const payload=JSON.parse(messages[1].content);
  assert.equal(payload.verified_owner_team_history.length,2);
@@ -18,7 +18,7 @@ test("NEXUS synthesis receives only bounded verified owner team context",()=>{
  assert.ok(!messages[1].content.includes("abcdefghijklmnopqrstu"));
  assert.equal(payload.completed_read_only_specialist_analyses.length,1);
 });
-test("NEXUS synthesis strips credentials from question and consultation text",()=>{
+test("ZENITH synthesis strips credentials from question and consultation text",()=>{
  const messages=nexusSynthesisMessages({
   question:"Bearer abcdefghijklmnopqrstu",
   consultations:[{...consultation[0],summary:"Bearer abcdefghijklmnopqrstu"}],
@@ -26,13 +26,13 @@ test("NEXUS synthesis strips credentials from question and consultation text",()
  assert.ok(!messages[1].content.includes("abcdefghijklmnopqrstu"));
  assert.match(messages[0].content,/execute server-side with receipts/);
 });
-test("NEXUS cannot claim consultations when records are malformed",()=>{
+test("ZENITH cannot claim consultations when records are malformed",()=>{
  assert.throws(()=>nexusSynthesisMessages({question:"x",consultations:[]}),/Verified specialist/);
  assert.throws(()=>nexusSynthesisMessages({question:"x",consultations:[
   ...consultation,...consultation,...consultation
  ]}),/Verified specialist/);
 });
-test("NEXUS hands no other user's unverified history directly to synthesis",()=>{
+test("ZENITH hands no other user's unverified history directly to synthesis",()=>{
  const p=JSON.parse(nexusSynthesisMessages({question:"q",consultations:consultation})[1].content);
  assert.deepEqual(p.verified_owner_team_history,[]);
 });
@@ -51,7 +51,7 @@ test("agent responses and peer summaries redact repeated bearer secrets",()=>{
  const advice=validateConsultation({response:"Bearer abcdefghijklmnopqrstu"},"orbit");
  assert.ok(!advice.summary.includes("abcdefghijklmnopqrstu"));
 });
-test("NEXUS consultation planning never executes actions or chooses unknown agents",()=>{
+test("ZENITH consultation planning never executes actions or chooses unknown agents",()=>{
  const planned=planAgentConsultations({question:"Budget and outreach strategy",selected:"nexus",
   recommendation:{topics:["orbit","pulse","unknown"],target:"nexus"}});
  assert.deepEqual(planned,["orbit","pulse"]);

@@ -7,8 +7,8 @@ export default function CampaignBudgetPlanner() {
   const [items,setItems]=useState([{id:"a",label:"Primary expenses",amount:""},{id:"b",label:"Other verified costs",amount:""}]);
   const plan=useMemo(()=>planCampaignBudget(items),[items]);
   function change(id,key,value){setItems(list=>list.map(row=>row.id===id?{...row,[key]:value}:row))}
-  return <section className="space-y-3 rounded-xl border border-border bg-card p-5" aria-label="POLARIS campaign budget planner">
-    <h2 className="text-lg font-semibold">POLARIS · Campaign budget planner</h2>
+  return <section className="space-y-3 rounded-xl border border-border bg-card p-5" aria-label="MERIDIAN campaign budget planner">
+    <h2 className="text-lg font-semibold">MERIDIAN · Campaign budget planner</h2>
     <p className="text-sm text-muted-foreground">Estimate expenses and a target that accounts for IFund's withdrawal fee (7% Free, 3% Premium, 1% Unlimited; estimated here at the Free rate). No payment is made, and this does not verify donor or processor fees.</p>
     {items.map((row,index)=><div key={row.id} className="grid gap-2 sm:grid-cols-[1fr_9rem_auto]">
       <label className="text-sm">Expense {index+1}

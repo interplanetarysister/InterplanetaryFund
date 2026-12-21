@@ -9,10 +9,10 @@ const hook=readFileSync(new URL("../src/hooks/useConnectionWorkspace.js",import.
 const panel=readFileSync(new URL("../src/components/connections/ConnectionDetailPanel.jsx",import.meta.url),"utf8");
 const loginHosts=readFileSync(new URL("../src/lib/connectionLoginHosts.mjs",import.meta.url),"utf8");
 
-// The redesigned LINK page selects platforms by query parameter, not the
+// The redesigned TETHER page selects platforms by query parameter, not the
 // deprecated local selectedProvider state. Assert current behavior rather than
 // anchoring tests to removed component variable names.
-test("LINK shows connection totals and selected-provider instructions",()=>{
+test("TETHER shows connection totals and selected-provider instructions",()=>{
   assert.match(source,/Connection overview/);
   assert.match(source,/>Actively connected</);
   assert.match(source,/>Available to connect</);
