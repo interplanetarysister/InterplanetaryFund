@@ -1,9 +1,9 @@
 import React from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Bot, Compass, FolderKanban, House, PlusCircle, Users } from "lucide-react";
 import { BOTTOM_TABS, PUBLIC_BOTTOM_TABS } from "@/lib/navModel.mjs";
-import { owningNavigationTab } from "@/lib/navigation";
-import { hapticTap } from "@/lib/haptics";
+import { isCurrentTabActivation, owningNavigationTab } from "@/lib/navigation";
+import { hapticTap, isTactileActivation } from "@/lib/haptics";
 
 // A single mobile tab bar shared by the public home, web app and installed
 // PWA. Signed-in (UX Slice 3 owner plan): Discover, Create, My Campaigns,
@@ -21,7 +21,10 @@ export default function MobileBottomNav({ user, onNavigate }) {
   return <nav aria-label="Bottom navigation" className="ifund-mobile-nav ifund-dock md:hidden fixed inset-x-0 bottom-0 z-40 flex pb-safe">
     {tabs.map(({ to, label, sub, icon: Icon }) => {
       const selected = active === to;
-      return <NavLink key={to} to={to} end onClick={() => { hapticTap(); onNavigate?.();
+      return <Link key={to} to={to} onClick={(event) => {
+          if (!isCurrentTabActivation(event)) return;
+          if (isTactileActivation(event)) hapticTap();
+          onNavigate?.();
           // NEXUS tab opens the one chat panel (replacement for the
           // floating Ask NEXUS pill, hidden below lg) while still
           // landing on the real /agents page behind it.
@@ -35,7 +38,7 @@ export default function MobileBottomNav({ user, onNavigate }) {
             full lines ("My" / "Campaigns"); the 56px min-height fits icon +
             two label lines and stays well over the 44px target minimum. */}
         <span className="max-w-full text-center leading-[1.15] [overflow-wrap:anywhere]">{label}</span>
-      </NavLink>;
+      </Link>;
     })}
   </nav>;
 }

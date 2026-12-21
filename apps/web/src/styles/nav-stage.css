@@ -208,9 +208,13 @@
 
 /* Cyberpunk-nature Phase 1 wrapper geometry: rail 250px -> 74px,
    drawer capped for phones, hairline glass, dock safe-area. */
+.ifund-shell {
+  --ifund-sidebar-wide: 250px;
+  --ifund-sidebar-compact: 74px;
+}
 @media (min-width: 768px) {
-  .ifund-desktop-sidebar { width: 250px; }
-  .ifund-desktop-sidebar.ifund-rail { width: 74px; }
+  .ifund-desktop-sidebar { width: var(--ifund-sidebar-wide, 250px); }
+  .ifund-desktop-sidebar.ifund-rail { width: var(--ifund-sidebar-compact, 74px); }
 }
 .ifund-drawer { width: min(86vw, 320px); }
 .ifund-sidebar { border-right: 1px solid var(--cn-hairline, rgb(103 232 249 / .28)); }
@@ -299,8 +303,8 @@
   inline-size: auto; width: 100%; align-self: stretch;
 }
 @media (min-width: 768px) {
-  .ifund-desktop-sidebar { inline-size: 250px; }
-  .ifund-desktop-sidebar.ifund-rail { inline-size: 74px; }
+  .ifund-desktop-sidebar { inline-size: var(--ifund-sidebar-wide, 250px); }
+  .ifund-desktop-sidebar.ifund-rail { inline-size: var(--ifund-sidebar-compact, 74px); }
 }
 .ifund-drawer { inline-size: min(86vw, 320px); }
 .ifund-sidebar a.ifund-nav-link,
@@ -321,3 +325,15 @@
 }
 /* Rail (icon-only) keeps its tighter padding; label/chevron hidden. */
 .ifund-rail a.ifund-nav-link { padding-inline: .6rem; }
+
+
+/* The global launcher stays in the left action lane, but the canonical
+   desktop shell starts that lane after the real sidebar or icon rail. */
+@media (min-width: 1024px) {
+  #ifund-desktop-sidebar ~ #main-content .ifund-quick-actions {
+    inset-inline-start: calc(var(--ifund-sidebar-wide) + 1.5rem);
+  }
+  #ifund-desktop-sidebar.ifund-rail ~ #main-content .ifund-quick-actions {
+    inset-inline-start: calc(var(--ifund-sidebar-compact) + 1.5rem);
+  }
+}

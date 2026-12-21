@@ -347,40 +347,45 @@ export default function AgentSidePanel({ agent, onSelect, onClose, voiceSuggesti
     <ChatNewMessagePill show={chat.showNew} onClick={chat.jumpToBottom}/>
     </div>
     <div className="ifund-agent-panel-compose">
-      <nav aria-label="Quick site navigation" className="mb-3 flex flex-wrap gap-2 text-xs">
-        <Link to="/help" className="inline-flex min-h-11 items-center rounded-xl border border-slate-600 px-3 text-cyan-200">Site help</Link>
-        <Link to="/create?manual=1" className="inline-flex min-h-11 items-center rounded-xl border border-slate-600 px-3 text-cyan-200">Create a campaign</Link>
-        <Link to="/discover" className="inline-flex min-h-11 items-center rounded-xl border border-slate-600 px-3 text-cyan-200">Discover</Link>
-        {user && <Link to="/dashboard" className="inline-flex min-h-11 items-center rounded-xl border border-slate-600 px-3 text-cyan-200">Dashboard</Link>}
-      </nav>
 
       {!availability.enabled && <p role="status" className="mb-2 text-sm text-slate-200">{availability.loading ? "Checking agent access…" : availability.reason}{" "}
         {!user ? <Link className="underline" to={"/login?returnTo=" + encodeURIComponent(location.pathname)}>Sign in</Link> :
           <Link className="underline" to="/permissions?section=ai">Turn on AI assistance in Permissions</Link>}
       </p>}
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        <button type="button" aria-label={listening ? "Stop dictation" : "Dictate a message"} aria-pressed={listening}
-          disabled={busy} onClick={toggleDictation}
-          className="ifund-agent-panel-tool inline-flex min-h-11 items-center gap-1 rounded-lg border border-slate-600 px-3 py-2 text-sm text-white disabled:opacity-40">
-          {listening ? <MicOff size={16}/> : <Mic size={16}/>}
-          {listening ? "Stop listening" : "Speak"}
-        </button>
-        <button type="button" aria-label={voiceEnabled ? "Turn off spoken answers" : "Turn on spoken answers"}
-          aria-pressed={voiceEnabled} disabled={!canSpeak()}
-          onClick={() => { if (voiceEnabled) stopAudio(); setVoiceEnabled(value => !value); }}
-          className="ifund-agent-panel-tool inline-flex min-h-11 items-center gap-1 rounded-lg border border-slate-600 px-3 py-2 text-sm text-white disabled:opacity-40">
-          {voiceEnabled ? <Volume2 size={16}/> : <VolumeX size={16}/>}
-          {voiceEnabled ? "Voice on" : "Voice off"}
-        </button>
-        <button type="button" aria-label={handsFree?"Disable hands-free voice questions":"Enable hands-free voice questions"} aria-pressed={handsFree}
-          onClick={()=>{const next=!handsFree;setHandsFree(next);if(next)setVoiceEnabled(true);}}
-          className="ifund-agent-panel-tool min-h-11 rounded-lg border border-slate-600 px-3 py-2 text-sm text-white">
-          {handsFree?"Hands-free on":"Hands-free questions"}
-        </button>
-        {speaking && <button type="button" onClick={stopAudio} className="ifund-agent-panel-tool min-h-11 rounded-lg border border-slate-600 px-3 py-2 text-sm text-white">Stop audio</button>}
-        {listening && <span role="status" className="text-xs text-cyan-300">Listening… you can say “open signup”, “create a campaign”, or “publish my update”.</span>}
-      </div>
-      <p className="mb-2 text-xs text-slate-400">Voice is opt-in and off by default. Dictation uses your browser&rsquo;s speech service, which may process audio on the provider&rsquo;s servers. Never speak passwords or codes.</p>
+      <details className="ifund-agent-composer-options">
+        <summary>Voice controls and shortcuts{listening ? " · Listening" : speaking ? " · Speaking" : ""}</summary>
+        <div className="ifund-agent-composer-options-body">
+          <nav aria-label="Quick site navigation" className="mb-3 flex flex-wrap gap-2 text-xs">
+            <Link to="/help" className="inline-flex min-h-11 items-center rounded-xl border border-slate-600 px-3 text-cyan-200">Site help</Link>
+            <Link to="/create?manual=1" className="inline-flex min-h-11 items-center rounded-xl border border-slate-600 px-3 text-cyan-200">Create a campaign</Link>
+            <Link to="/discover" className="inline-flex min-h-11 items-center rounded-xl border border-slate-600 px-3 text-cyan-200">Discover</Link>
+            {user && <Link to="/dashboard" className="inline-flex min-h-11 items-center rounded-xl border border-slate-600 px-3 text-cyan-200">Dashboard</Link>}
+          </nav>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <button type="button" aria-label={listening ? "Stop dictation" : "Dictate a message"} aria-pressed={listening}
+              disabled={busy} onClick={toggleDictation}
+              className="ifund-agent-panel-tool inline-flex min-h-11 items-center gap-1 rounded-lg border border-slate-600 px-3 py-2 text-sm text-white disabled:opacity-40">
+              {listening ? <MicOff size={16}/> : <Mic size={16}/>}
+              {listening ? "Stop listening" : "Speak"}
+            </button>
+            <button type="button" aria-label={voiceEnabled ? "Turn off spoken answers" : "Turn on spoken answers"}
+              aria-pressed={voiceEnabled} disabled={!canSpeak()}
+              onClick={() => { if (voiceEnabled) stopAudio(); setVoiceEnabled(value => !value); }}
+              className="ifund-agent-panel-tool inline-flex min-h-11 items-center gap-1 rounded-lg border border-slate-600 px-3 py-2 text-sm text-white disabled:opacity-40">
+              {voiceEnabled ? <Volume2 size={16}/> : <VolumeX size={16}/>}
+              {voiceEnabled ? "Voice on" : "Voice off"}
+            </button>
+            <button type="button" aria-label={handsFree?"Disable hands-free voice questions":"Enable hands-free voice questions"} aria-pressed={handsFree}
+              onClick={()=>{const next=!handsFree;setHandsFree(next);if(next)setVoiceEnabled(true);}}
+              className="ifund-agent-panel-tool min-h-11 rounded-lg border border-slate-600 px-3 py-2 text-sm text-white">
+              {handsFree?"Hands-free on":"Hands-free questions"}
+            </button>
+            {speaking && <button type="button" onClick={stopAudio} className="ifund-agent-panel-tool min-h-11 rounded-lg border border-slate-600 px-3 py-2 text-sm text-white">Stop audio</button>}
+            {listening && <span role="status" className="text-xs text-cyan-300">Listening… you can say “open signup”, “create a campaign”, or “publish my update”.</span>}
+          </div>
+          <p className="mb-2 text-xs text-slate-400">Voice is opt-in and off by default. Dictation uses your browser&rsquo;s speech service, which may process audio on the provider&rsquo;s servers. Never speak passwords or codes.</p>
+        </div>
+      </details>
       <form onSubmit={submit} className="flex gap-2">
         <label htmlFor="ifund-side-agent-question" className="sr-only">Message NEXUS</label>
         <textarea id="ifund-side-agent-question" rows={2} maxLength={2000}

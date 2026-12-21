@@ -33,3 +33,14 @@ export function navigationBackFallback(pathname,isAuthenticated=false){
 export function canReturnWithinApp(historyState){
   return Number.isInteger(historyState?.idx)&&historyState.idx>0;
 }
+
+
+// Match React Router's same-tab link semantics. The side effects of a
+// navigation (drawer dismissal, chat and feedback) must not run when someone
+// opens a link in a separate tab or another handler cancels the activation.
+export function isCurrentTabActivation(event) {
+  const target = event?.currentTarget?.getAttribute?.("target");
+  return !!event && !event.defaultPrevented && event.button === 0
+    && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey
+    && (!target || target === "_self");
+}

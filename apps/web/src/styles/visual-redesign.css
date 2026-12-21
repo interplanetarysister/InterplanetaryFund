@@ -50,20 +50,35 @@
 }
 .dark .ifund-art-banner-well { background: rgb(19 28 48 / .94); color: #eef4ff; border-color: rgb(103 232 249 / .22); }
 
-/* --- Golden geometry: active navigation only --- */
+/* Shared visual rules: quiet surfaces for text, artwork in the existing
+   dedicated frames, and a thin gold inset only for the active destination.
+   The sidebar and dock retain their separate contrast colors. */
+:root {
+  --ifund-nav-trim: #835618;
+  --ifund-nav-glint: rgb(251 191 36 / .095);
+  --ifund-dock-material: #f9f7ff;
+}
+.dark {
+  --ifund-nav-trim: #edbf70;
+  --ifund-nav-glint: rgb(251 191 36 / .12);
+  --ifund-dock-material: #11152a;
+}
+.ifund-shell .ifund-mobile-nav { background-color: var(--ifund-dock-material); }
 .ifund-sidebar a.ifund-nav-link[aria-current="page"],
 .ifund-mobile-nav a.ifund-bottom-tab[aria-current="page"] {
-  background-image:
-    repeating-conic-gradient(from 45deg at 50% 50%, rgb(251 191 36 / .16) 0deg 6deg, transparent 6deg 18deg),
-    linear-gradient(120deg, rgb(251 191 36 / .14), rgb(224 101 58 / .10));
-  box-shadow: inset 0 0 0 1px rgb(251 191 36 / .45);
+  background-image: linear-gradient(125deg, var(--ifund-nav-glint), transparent 56%);
+  box-shadow: inset 0 0 0 1px var(--ifund-nav-trim);
 }
-.dark .ifund-sidebar a.ifund-nav-link[aria-current="page"],
-.dark .ifund-mobile-nav a.ifund-bottom-tab[aria-current="page"] {
-  background-image:
-    repeating-conic-gradient(from 45deg at 50% 50%, rgb(251 191 36 / .20) 0deg 6deg, transparent 6deg 18deg),
-    linear-gradient(120deg, rgb(251 191 36 / .16), rgb(224 101 58 / .12));
-  box-shadow: inset 0 0 0 1px rgb(251 191 36 / .55);
+.ifund-sidebar a.ifund-nav-link[aria-current="page"] .ifund-nav-icon {
+  color: inherit;
+  background: transparent;
+}
+@media (prefers-contrast: more) {
+  .ifund-sidebar a.ifund-nav-link[aria-current="page"],
+  .ifund-mobile-nav a.ifund-bottom-tab[aria-current="page"] {
+    background-image: none;
+    box-shadow: inset 0 0 0 2px currentColor;
+  }
 }
 
 /* --- Starfield global (dark surfaces only; light stays clean) --- */

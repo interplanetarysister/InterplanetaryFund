@@ -30,8 +30,8 @@ test("A3-A5 glass, 44px, reduced motion, motif layer", () => {
   assert.match(cosmic, /\.ifund-motif::before/);
   assert.match(cosmic, /prefers-reduced-motion: reduce/);
   assert.match(layout, /min-h-11/);
-  assert.match(navStage, /\.ifund-desktop-sidebar \{ width: 250px; \}/);
-  assert.match(navStage, /\.ifund-desktop-sidebar\.ifund-rail \{ width: 74px; \}/);
+  assert.match(navStage, /\.ifund-desktop-sidebar \{ width: var\(--ifund-sidebar-wide, 250px\); \}/);
+  assert.match(navStage, /\.ifund-desktop-sidebar\.ifund-rail \{ width: var\(--ifund-sidebar-compact, 74px\); \}/);
   assert.match(navStage, /env\(safe-area-inset-bottom\)/);
 });
 

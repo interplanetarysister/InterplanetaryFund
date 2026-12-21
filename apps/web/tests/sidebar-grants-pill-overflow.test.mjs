@@ -27,7 +27,7 @@ test("cascade premise: nav-stage.css loads after index.css (studio rules)", () =
 
 test("nav stretches to sidebar/drawer instead of sizing to max-content", () => {
   assert.match(css, /\.ifund-sidebar-nav \{\s*inline-size: auto; width: 100%; align-self: stretch;\s*\}/);
-  assert.match(css, /@media \(min-width: 768px\) \{\s*\.ifund-desktop-sidebar \{ inline-size: 250px; \}\s*\.ifund-desktop-sidebar\.ifund-rail \{ inline-size: 74px; \}\s*\}/);
+  assert.match(css, /@media \(min-width: 768px\) \{\s*\.ifund-desktop-sidebar \{ inline-size: var\(--ifund-sidebar-wide, 250px\); \}\s*\.ifund-desktop-sidebar\.ifund-rail \{ inline-size: var\(--ifund-sidebar-compact, 74px\); \}\s*\}/);
   assert.match(css, /\.ifund-drawer \{ inline-size: min\(86vw, 320px\); \}/);
 });
 

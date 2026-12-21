@@ -18,7 +18,7 @@ test("drawer cleanup references only in-scope values; focus returns to menu butt
   assert.doesNotMatch(drawerEffect, /desktopQuery|onDesktop/);
   assert.match(drawerEffect, /document\.body\.style\.overflow = previousOverflow/);
   assert.match(drawerEffect, /menuButtonRef\.current/);
-  assert.match(layout, /ref=\{menuButtonRef\} onClick=\{\(\) => setOpen\(true\)\}/);
+  assert.match(layout, /ref=\{menuButtonRef\} onClick=\{\(event\) => \{ if \(isTactileActivation\(event\)\) hapticSurface\(\); setOpen\(true\); \}\}/);
   // All close paths still wired.
   assert.match(layout, /ifund-drawer-backdrop[^>]*onClick=\{\(\) => setOpen\(false\)\}/);
   assert.match(layout, /aria-label="Close navigation"/);

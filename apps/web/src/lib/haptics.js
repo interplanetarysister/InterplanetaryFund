@@ -50,3 +50,15 @@ export const hapticTap = hapticGhost;
 export const hapticSelect = hapticWarm;
 export const hapticSuccess = hapticMilestone;
 export const hapticWarn = () => haptic([20, 40, 20]);
+
+
+// Desktop mouse and keyboard remain visually responsive without vibration.
+// Legacy mobile browsers may omit pointerType from click events; only fall
+// back when the click has a pointer count and the primary pointer is coarse.
+export function isTactileActivation(event, hasCoarsePointer = () =>
+  typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) {
+  if (!event || event.defaultPrevented || event.detail === 0 || event.button !== 0
+      || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return false;
+  const pointer = event.nativeEvent?.pointerType || event.pointerType;
+  return pointer ? pointer === "touch" || pointer === "pen" : event.detail > 0 && hasCoarsePointer();
+}

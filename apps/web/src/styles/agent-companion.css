@@ -160,3 +160,36 @@
   box-shadow: 0 8px 30px rgb(0 0 0 / .45), inset 0 1px 0 rgb(103 232 249 / .25);
 }
 .ifund-agent-side-panel { border-left: 1px solid rgb(103 232 249 / .35); }
+
+
+/* Put the prompt first on short screens. The optional controls can be
+   explored without squeezing the messages or submit button off screen. */
+.ifund-agent-composer-options {
+  margin-bottom: .65rem;
+  border: 1px solid #52627c;
+  border-radius: .75rem;
+  background: #141d33;
+}
+.ifund-agent-composer-options > summary {
+  min-block-size: 44px;
+  padding: .65rem .8rem;
+  line-height: 1.45;
+  color: #e5ebff;
+  cursor: pointer;
+}
+.ifund-agent-composer-options > summary:focus-visible {
+  outline: 3px solid #6be9dc;
+  outline-offset: -3px;
+  border-radius: .75rem;
+}
+.ifund-agent-composer-options-body {
+  padding: .35rem .75rem .5rem;
+  max-block-size: min(14rem, 31dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ifund-agent-panel-compose form:focus-within {
+  border-radius: .75rem;
+  outline: 1px solid #6b85be;
+  outline-offset: 2px;
+}

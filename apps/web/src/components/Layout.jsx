@@ -17,8 +17,8 @@ import QuickActions from "@/components/QuickActions";
 import ScrollableNav from "@/components/ScrollableNav";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import HubbleArt from "@/components/cosmic/HubbleArt";
-import { hapticsEnabled, setHapticsEnabled, hapticSurface } from "@/lib/haptics";
-import { navigationBackFallback, canReturnWithinApp } from "@/lib/navigation";
+import { hapticsEnabled, setHapticsEnabled, hapticSurface, hapticTap, hapticSelect, isTactileActivation } from "@/lib/haptics";
+import { isCurrentTabActivation, navigationBackFallback, canReturnWithinApp } from "@/lib/navigation";
 import { helpPathForLocation } from "@/lib/helpCenter";
 import { pageTitle } from "@/lib/pageMeta.mjs";
 import { useAuthSession } from "@/hooks/useAuthSession";
@@ -194,7 +194,7 @@ export default function Layout() {
     return (
       <Link key={to} to={to} aria-label={accessible} title={accessible}
         aria-current={active ? "page" : undefined}
-        onClick={() => setOpen(false)}
+        onClick={(event) => { if (!isCurrentTabActivation(event)) return; if (isTactileActivation(event)) hapticTap(); setOpen(false); }}
         className="ifund-nav-link flex min-h-11 min-w-0 items-center gap-2.5 px-3 py-2.5 text-sm font-semibold">
         <span className="ifund-nav-icon"><Icon className="w-5 h-5 shrink-0" strokeWidth={1.85} aria-hidden="true" /></span>
         <span className="ifund-nav-label flex min-w-0 flex-col leading-tight"><span>{label}</span>{sub && <span className="ifund-nav-sub">{sub}</span>}</span>
@@ -213,7 +213,7 @@ export default function Layout() {
       <div key={key} data-ifund-nav-group={label}>
         {!railMode && (
           <button type="button" aria-expanded={expanded} aria-controls={`ifund-nav-${sectionKey}`}
-            onClick={() => toggleSection(sectionKey)}
+            onClick={(event) => { if (isTactileActivation(event)) hapticSelect(); toggleSection(sectionKey); }}
             className="ifund-nav-section-toggle flex min-h-11 min-w-0 items-center gap-2.5 px-3 py-2.5 text-sm font-bold">
             <span className="ifund-nav-label flex min-w-0 flex-col leading-tight"><span>{label}</span>{sub && <span className="ifund-nav-sub">{sub}</span>}</span>
             <ChevronDown className="ifund-nav-section-chevron ifund-nav-chevron h-4 w-4" aria-hidden="true" />
@@ -284,7 +284,7 @@ export default function Layout() {
             action cluster is shrink-0, so the wordmark can shrink/wrap
             inside its own box but never slide under the bell. */}
         <div className="flex min-w-0 flex-1 items-center gap-1">
-          <button ref={menuButtonRef} onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open} aria-controls="mobile-menu"
+          <button ref={menuButtonRef} onClick={(event) => { if (isTactileActivation(event)) hapticSurface(); setOpen(true); }} aria-haspopup="dialog" aria-expanded={open} aria-controls="mobile-menu"
                   className="ifund-header-action p-2 min-w-[44px] min-h-[44px] flex items-center justify-center"
                   aria-label="Open navigation"><Menu className="w-5 h-5" aria-hidden="true" /></button>
           {!isRoot && (
@@ -316,7 +316,7 @@ export default function Layout() {
                className="ifund-sidebar ifund-glass-sidebar ifund-drawer md:hidden fixed inset-y-0 left-0 z-[70] pt-safe pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl flex flex-col overflow-hidden">
             <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-3 border-b border-current/10">
               <span className="font-display text-base font-bold">Mission Control</span>
-              <button type="button" ref={drawerCloseRef} onClick={() => setOpen(false)} className="ifund-sidebar-theme min-h-11 min-w-11 rounded-xl p-3" aria-label="Close navigation"><X className="w-5 h-5" aria-hidden="true" /></button>
+              <button type="button" ref={drawerCloseRef} onClick={(event) => { if (isTactileActivation(event)) hapticTap(); setOpen(false); }} className="ifund-sidebar-theme min-h-11 min-w-11 rounded-xl p-3" aria-label="Close navigation"><X className="w-5 h-5" aria-hidden="true" /></button>
             </div>
             {/* Account always reachable without the floating pill
                 (hidden below lg): signed-in profile, signed-out login. */}
