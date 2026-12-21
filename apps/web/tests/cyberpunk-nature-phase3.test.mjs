@@ -73,7 +73,12 @@ test("image credits complete with eclipse artwork disclosure", () => {
   }
   const credits = read("src/components/campaigns/SectorFilter.jsx");
   assert.match(credits, /lunar eclipse is original CSS artwork/);
-  assert.match(donate, /<NatureCredits \/>/);
+  // Mikki 2026-12-20: image credits live in Help, not the Fueling Bay.
+  assert.doesNotMatch(donate, /NatureCredits/);
+  assert.doesNotMatch(dialog, /Nature scenery:/);
+  assert.match(credits, /export function ImageCredits/);
+  assert.match(credits, /HUBBLE_SCENES/);
+  assert.match(read("src/pages/HelpArticle.jsx"), /image-credits.*<ImageCredits \/>/s);
   // Home cards show the same nature fallbacks, so credits render there.
   assert.match(read("src/components/home/HomeCampaignCards.jsx"), /<NatureCredits \/>/);
   // Fueling nature strip: taller, focal point raised (2026-12-20 refit).

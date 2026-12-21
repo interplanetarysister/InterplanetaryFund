@@ -59,7 +59,8 @@ export function natureImageForCategory(category) {
 // longer carry them), so those retina variants are AI-recreated
 // adaptations from the credited reference and are labeled as such
 // wherever credits render. Credit lines render in the Photo credits
-// collapsible on Discover and campaign pages and in the Fueling Bay.
+// collapsible on Discover and campaign pages and in full in Help
+// (/help/image-credits) — not in the Fueling Bay (Mikki 2026-12-20).
 export const NATURE_CREDITS = Object.freeze([
   { key: "canopy", title: "Trees and sunshine (Muir Woods sequoias)", author: "Richs5812", license: "Public domain", source: "https://commons.wikimedia.org/wiki/File:Trees_and_sunshine.JPG", retina: "1600x1200, re-sourced from the 2048x1536 original" },
   { key: "seedling", title: "Hands holding soil and a young seedling", author: "Madara", license: "Unsplash License", source: "https://ksda1.net/development", retina: "1600x856 AI-recreated adaptation of the credited image (original high-res unavailable)" },
