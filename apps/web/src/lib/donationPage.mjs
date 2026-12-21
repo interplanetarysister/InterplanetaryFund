@@ -81,7 +81,7 @@ export function draftFromText(text) {
     category: inferCategory(raw),
     cover_image_url: "",
     source: "text",
-    provenance: "Written by you on IFund. Review every word before publishing.",
+    provenance: "Built from your words on IFund — no AI was used. Review every word before publishing.",
   };
 }
 

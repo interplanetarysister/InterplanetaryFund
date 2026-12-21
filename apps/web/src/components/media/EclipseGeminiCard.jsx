@@ -18,10 +18,11 @@ import {
 } from "@/lib/eclipseGemini.mjs";
 import { readFirebaseConfig, firebaseCreationsStatus } from "@/lib/firebaseCreations.mjs";
 
-// Eclipse Studio — Gemini card (Connections). Prompt assist works here
-// now; image generation joins the studio generator in the next slice
-// (the server route already exists). The member's key is sent once to
-// the server, cleared from this form immediately, and never kept in
+// Eclipse Studio — Gemini card (Connections). Prompt assist works here.
+// Studio image generation runs free on Cloudflare Workers AI (FLUX);
+// Gemini image models are BYOK-only (platform free-tier limit 0), so
+// no platform Gemini image generation is offered. The member's key is
+// sent once to the server, cleared from this form immediately, and never kept in
 // browser storage — only the server's masked hint is shown back.
 async function memberToken() {
   const { data, error } = await authClient().auth.getSession();

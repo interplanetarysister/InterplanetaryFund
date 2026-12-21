@@ -1,5 +1,9 @@
 import AgentAdviceReview from "@/components/agents/AgentAdviceReview";
 import CampaignUpdateComposer from "@/components/campaigns/CampaignUpdateComposer";
+import FieldAiControls from "@/components/campaigns/FieldAiControls";
+import CampaignImageChoices from "@/components/campaigns/CampaignImageChoices";
+import { requestFieldAdjust } from "@/api/campaignDraft";
+import { uploadCampaignCover, validateCoverFile } from "@/api/campaignMedia";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { authClient } from "@/api/auth";
@@ -8,7 +12,7 @@ import { getCampaignDetail } from "@/api/publicData";
 import { listMissions, listMissionCampaignLinks, listMissionTasks, setMissionTaskState } from "@/api/missions";
 import {
   emptyCampaignForm, validateCampaignForm, publishReadiness,
-  campaignStatusLabel, campaignStatusTone, TITLE_MAX, SUMMARY_MAX, STORY_MAX, COVER_URL_MAX,
+  campaignStatusLabel, campaignStatusTone, coverImageUrl, coverIsAI, TITLE_MAX, SUMMARY_MAX, STORY_MAX, COVER_URL_MAX,
 } from "@/lib/campaignLifecycle";
 import { CAMPAIGN_WORKSPACE_TABS, WORKSPACE_GROUPS, groupForWorkspaceTab, tabForWorkspaceField, tabForValidationProblem } from "@/lib/campaignWorkspaceTabs.mjs";
 import HubbleArt from "@/components/cosmic/HubbleArt";
@@ -105,6 +109,12 @@ export default function CampaignWorkspace() {
   const [allMissions, setAllMissions] = useState([]);
   const [linkedError, setLinkedError] = useState("");
   const [taskBusy, setTaskBusy] = useState("");
+  const [coverUploading, setCoverUploading] = useState(false);
+  const [coverMessage, setCoverMessage] = useState("");
+  const coverUploadLock = useRef(false);
+  // Serializes per-field writing requests across the three fields, the
+  // same one-at-a-time rule the campaign creator applies.
+  const writingLock = useRef(false);
 
   const load = useCallback(async () => {
     setPhase("loading"); setLoadError(""); setError("");
@@ -118,6 +128,7 @@ export default function CampaignWorkspace() {
         category: campaign.category || "community",
         goal_amount: Number(campaign.goal_amount) > 0 ? String(campaign.goal_amount) : "",
         cover_image_url: campaign.cover_image_url || "",
+        cover_image_is_ai: coverIsAI(campaign.cover_image_url || ""),
         map_opt_in: campaign.map_opt_in === true,
         public_location_label: campaign.public_location_label || "",
         map_latitude: campaign.map_latitude === null ? "" : String(campaign.map_latitude),
@@ -268,6 +279,81 @@ export default function CampaignWorkspace() {
 
   const change = (key, value) => setForm((current) => ({ ...current, [key]: value }));
   const disabled = busy || handoffBusy || phase !== "ready";
+
+  // Per-field writing help for an existing campaign, through the same
+  // campaign-preview gateway and requestFieldAdjust contract the creator
+  // uses. Context is the campaign's own current title, summary and story
+  // (this workspace has no separate writing brief), linked to this
+  // campaign id so the server owner-checks it. The full result — including
+  // its assistance/ai_inference state — returns to FieldAiControls, which
+  // labels a free-outline result as such; nothing is applied until the
+  // owner chooses "Use this version", and applying only fills the field:
+  // drafts then autosave, a live campaign still needs Save changes.
+  const writingContext = [form.title, form.summary, form.story]
+    .map((value) => (value || "").trim()).filter(Boolean).join("\n\n").slice(0, 1500);
+  async function adjustField(field, action) {
+    if (writingLock.current)
+      throw new Error("Another writing request is running. Wait for it to finish, then try again.");
+    if (writingContext.length < 12)
+      throw new Error("Add a title, short description or story first — the writing assistant works from your own words.");
+    const currentText = form[field] || "";
+    if (action !== "regenerate" && currentText.length > 12000)
+      throw new Error("This text is too long to adjust in one request. Shorten it first, or choose Regenerate for a fresh version.");
+    writingLock.current = true;
+    try {
+      const result = await requestFieldAdjust(authClient(), {
+        details: writingContext,
+        beneficiary: "",
+        need: "",
+        cause: form.category,
+        goal: form.goal_amount,
+        field,
+        adjust: action,
+        currentText: action === "regenerate" ? "" : currentText,
+        campaign_id: id,
+      });
+      if (result?.ai_inference === true) window.dispatchEvent(new Event("ifund-ai-creation-completed"));
+      return result;
+    } finally {
+      writingLock.current = false;
+    }
+  }
+  const fieldAiDisabled = disabled || writingContext.length < 12;
+  function applyFieldSuggestion(field, text) {
+    change(field, text);
+    setError(""); setNotice("");
+  }
+
+  // Cover selection (uploaded photo or generated illustration) only fills
+  // cover_image_url in the form; it persists through the existing
+  // saveOwnerCampaign path — draft autosave, or Save changes on a live
+  // campaign — with the AI-artwork provenance flag riding the payload.
+  function applyCover(url, isAi, message) {
+    setForm((current) => ({ ...current, cover_image_url: coverImageUrl(url), cover_image_is_ai: isAi === true }));
+    setError("");
+    setCoverMessage(message + (status === "active"
+      ? " Choose Save changes to keep it on your live campaign."
+      : " It autosaves with your draft — Save changes keeps it too."));
+  }
+  async function handleCoverUpload(file) {
+    if (coverUploadLock.current || !file) return;
+    const problem = validateCoverFile(file);
+    if (problem) { setError(problem); return; }
+    coverUploadLock.current = true;
+    setCoverUploading(true);
+    setCoverMessage("");
+    setError("");
+    try {
+      const url = await uploadCampaignCover(authClient(), file);
+      if (!alive.current) return;
+      applyCover(url, false, "Cover image uploaded and selected.");
+    } catch (cause) {
+      if (alive.current) setError(cause?.message || "The cover image could not be uploaded. Try a smaller JPG or PNG.");
+    } finally {
+      coverUploadLock.current = false;
+      if (alive.current) setCoverUploading(false);
+    }
+  }
   const readiness = publishReadiness(form);
 
   // Autosave snapshot: the canonical payload the next save would write,
@@ -301,7 +387,7 @@ export default function CampaignWorkspace() {
   const EDITABLE_TABS = ["story", "media", "goals"];
   function editCurrentTab() {
     const panel = document.getElementById(`workspace-panel-${tab}`);
-    const field = panel?.querySelector("input:not([disabled]), textarea:not([disabled]), select:not([disabled])");
+    const field = panel?.querySelector("input:not([disabled]):not([type=\"file\"]), textarea:not([disabled]), select:not([disabled])");
     if (field) {
       field.scrollIntoView({ behavior: "smooth", block: "center" });
       field.focus({ preventScroll: true });
@@ -479,15 +565,34 @@ export default function CampaignWorkspace() {
             <input id="campaign-title" required maxLength={TITLE_MAX} value={form.title} disabled={disabled}
               onChange={(e) => change("title", e.target.value)} className={fieldClass} />
           </label>
+          <div className="rounded-2xl bg-slate-950 p-4 text-white">
+            <FieldAiControls field="title" value={form.title} label="Campaign title" disabled={fieldAiDisabled}
+              onGenerate={(action) => adjustField("title", action)} onApply={(text) => applyFieldSuggestion("title", text)} />
+          </div>
           <label className="block font-semibold">Short description
             <textarea id="campaign-summary" aria-label="Short description" rows={3} maxLength={SUMMARY_MAX} value={form.summary} disabled={disabled}
               onChange={(e) => change("summary", e.target.value)} className="mt-2 w-full rounded-xl border border-input bg-background p-4" />
           </label>
+          <div className="rounded-2xl bg-slate-950 p-4 text-white">
+            <FieldAiControls field="summary" value={form.summary} label="Short description" disabled={fieldAiDisabled}
+              onGenerate={(action) => adjustField("summary", action)} onApply={(text) => applyFieldSuggestion("summary", text)} />
+          </div>
           <p className="text-sm text-muted-foreground">Story format: 2–3 paragraphs, separated by a blank line, with 3–5 complete sentences each.</p>
           <label className="block font-semibold">Your story
             <textarea id="campaign-story" aria-label="Your story" rows={8} maxLength={STORY_MAX} value={form.story} disabled={disabled}
               onChange={(e) => change("story", e.target.value)} className="mt-2 w-full rounded-xl border border-input bg-background p-4" />
           </label>
+          <div className="rounded-2xl bg-slate-950 p-4 text-white">
+            <FieldAiControls field="story" value={form.story} label="Story" disabled={fieldAiDisabled}
+              onGenerate={(action) => adjustField("story", action)} onApply={(text) => applyFieldSuggestion("story", text)} />
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {writingContext.length < 12
+              ? "Writing help works from your own words — add a title, short description or story first."
+              : status === "active"
+                ? "Suggestions never replace your text on their own. Use this version fills the field; Save changes keeps it on your live campaign."
+                : "Suggestions never replace your text on their own. Use this version fills the field and your draft autosaves."}
+          </p>
           <label className="block font-semibold">Category
             <select id="campaign-category" value={form.category} disabled={disabled}
               onChange={(e) => change("category", e.target.value)} className={fieldClass}>
@@ -522,10 +627,6 @@ export default function CampaignWorkspace() {
 
       {tab === "media" && (
         <div role="tabpanel" id="workspace-panel-media" aria-labelledby="workspace-tab-media" className="space-y-5">
-          <label className="block font-semibold">Cover image URL (optional)
-            <input id="campaign-cover" type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} inputMode="url" maxLength={COVER_URL_MAX} value={form.cover_image_url} disabled={disabled}
-              onChange={(e) => change("cover_image_url", e.target.value)} className={fieldClass} />
-          </label>
           {/^https?:\/\//i.test(form.cover_image_url.trim()) && (
             <figure className="m-0">
               <div className="aspect-[16/9] w-full max-w-md overflow-hidden rounded-xl bg-slate-950">
@@ -533,14 +634,28 @@ export default function CampaignWorkspace() {
                   ? <video src={form.cover_image_url.trim()} controls playsInline preload="metadata" aria-label="Current cover video preview" className="h-full w-full object-contain" />
                   : <img src={form.cover_image_url.trim()} alt="Current cover preview" className="h-full w-full object-contain" />}
               </div>
-              <figcaption className="mt-1 text-xs text-muted-foreground">Current cover preview — shown whole, never cropped.</figcaption>
+              <figcaption className="mt-1 text-xs text-muted-foreground">Current cover preview — shown whole, never cropped.{form.cover_image_is_ai ? " IFund-generated illustration." : ""}</figcaption>
             </figure>
           )}
+          <label className="block font-semibold">Upload your cover photo
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" disabled={disabled || coverUploading}
+              onChange={(e) => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ""; if (file) void handleCoverUpload(file); }}
+              className="mt-2 block min-h-12 w-full rounded-xl border border-input bg-background p-3 text-sm font-normal" />
+          </label>
+          {coverUploading && <p role="status" className="text-sm text-muted-foreground">Uploading photo…</p>}
+          {coverMessage && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{coverMessage}</p>}
+          <CampaignImageChoices title={form.title} description={(form.summary || form.story).slice(0, 900)}
+            onApply={(url, provenance) => applyCover(url, provenance?.cover_image_is_ai === true, "Your IFund illustration is selected as the cover.")}
+            disabled={disabled || coverUploading} />
+          <label className="block font-semibold">Or paste a cover image URL (optional)
+            <input id="campaign-cover" type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} inputMode="url" maxLength={COVER_URL_MAX} value={form.cover_image_url} disabled={disabled}
+              onChange={(e) => { const url = e.target.value; setForm((current) => ({ ...current, cover_image_url: url, cover_image_is_ai: coverIsAI(url) })); setCoverMessage(""); }} className={fieldClass} />
+          </label>
           <CampaignDocuments key={(user?.id||"guest")+":"+id} campaignId={id} ownerId={user?.id||null} />
           <p className="text-sm text-muted-foreground">
-            Image and video tools live in Media Studio. Make images in{" "}
-            <Link to="/media-studio?tab=generator" className="font-semibold text-primary underline">Media Studio</Link>{" "}
-            and paste the cover link above.
+            More image and video tools live in{" "}
+            <Link to="/media-studio?tab=generator" className="font-semibold text-primary underline">Media Studio</Link>.
+            {status === "active" ? " A new cover reaches your live campaign when you choose Save changes." : " A new cover autosaves with your draft."}
           </p>
         </div>
       )}
