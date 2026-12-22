@@ -18,12 +18,12 @@
 ## Added (genuinely useful, free tier)
 - `workers/ifund-coordination` Worker exporting SQLite classes:
   - `RateLimiter` — atomic per-key burst windows (alarm-pruned). Wired into
-    Zenith maps gateway at 60/min/user, fail-open; Supabase tier quotas remain
+    Nexus maps gateway at 60/min/user, fail-open; Supabase tier quotas remain
     authoritative. AI counters were NOT moved: existing Supabase RPCs are
     atomic and tier-aware; duplicating them in DOs would split authority.
   - `ActivityRoom` — per-user/campaign live activity ring buffer (100 events,
     24h alarm prune) with hibernating WebSocket subscribers, replacing
-    polling. Zenith maps publishes real running events. Subscribers read-only;
+    polling. Nexus maps publishes real running events. Subscribers read-only;
     publishing only via authenticated gateway.
 - `worker/coordination.js` fail-open helpers + `GET /api/coordination/status`.
 
