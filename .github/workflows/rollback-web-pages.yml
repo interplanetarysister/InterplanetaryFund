@@ -53,7 +53,10 @@ jobs:
             echo "::error::Target must be a verified successful production deployment"; exit 1;
           }
           LIVE=$(curl -fsS --retry 2 -H "Authorization: Bearer $CF_TOKEN" "$BASE")
-          echo "$LIVE" | jq -e --arg id "$ID" '.success == true and .result.canonical_deployment.id != $id' >/dev/null || {
+          echo "$LIVE" | jq -e --arg id "$ID" '
+            .success == true
+            and (.result.canonical_deployment.id | strings | test("^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$"))
+            and .result.canonical_deployment.id != $id' >/dev/null || {
             echo "::error::Target is already live, or live state is unknown"; exit 1;
           }
           curl -fsS --retry 2 -X POST -H "Authorization: Bearer $CF_TOKEN" \
