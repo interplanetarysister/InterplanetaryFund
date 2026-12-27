@@ -94,7 +94,7 @@ test("B4 shared URL pattern is wired into tabbed/filter pages", () => {
     ["pages/Discover.jsx", /useScrollRestoration/],
     ["pages/SocialFeedPage.jsx", /useEnumParam\(\{ param: "tab", allowed: SOCIAL_FEED_TABS/],
     ["pages/AdminHub.jsx", /useEnumParam\(\{ param: "tab", allowed: ADMIN_CONSOLE_TABS/],
-    ["pages/MediaStudio.jsx", /useEnumParam\(\{ param: "tab", allowed: MEDIA_STUDIO_TABS/],
+    ["pages/MediaStudio.jsx", /useEnumParam\(\{ param: "tab", allowed: PROJECT_ROUTES/],
     ["pages/AgentsTeam.jsx", /useEnumParam\(\{param:"tab",allowed:AGENTS_PAGE_TABS/],
     ["pages/AgentsTeam.jsx", /useHashScroll/],
     ["pages/AgentsTeam.jsx", /useScrollRestoration/],

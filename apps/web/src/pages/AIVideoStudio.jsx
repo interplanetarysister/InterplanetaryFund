@@ -43,7 +43,7 @@ const RATIOS = [
   ["3:4", "Portrait 3:4"],
 ];
 const ACTIVE_STATES = new Set(["submitted", "running", "provider_pending"]);
-const SELF_HOSTED_ACTIVE_STATES = new Set(["awaiting_self_hosted", "running", "provider_pending"]);
+const SELF_HOSTED_ACTIVE_STATES = new Set(["awaiting_self_hosted", "running", "provider_pending", "saving"]);
 const EDITOR_TABS = [
   ["image", "Image", "Image"], ["video", "Video", "Video"],
   ["storyboard", "Scenes", "Storyboard"], ["audio", "Audio", "Audio"],
@@ -111,11 +111,11 @@ const SERVER_TYPES = [
  * the deployment has not enabled the provider flag, this section says so
  * plainly instead of pretending to generate.
  */
-export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedImage, videoFocusNonce, donationCampaignId = "" } = {}) {
+export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedImage, videoFocusNonce, activeSection, onSectionChange, generateRef, initialDraft, onDraftChange, projectCampaignId, onCampaignChange, promptValues, onPromptChange, onVideoReady, donationCampaignId = "" } = {}) {
   const [availability, setAvailability] = useState("checking");
   const [platformEnabled, setPlatformEnabled] = useState(false);
   const [selfHostedAvailable, setSelfHostedAvailable] = useState(false);
-  const [providerChoice, setProviderChoice] = useState("platform");
+  const [providerChoice, setProviderChoice] = useState(initialDraft?.providerChoice||"platform");
   const [provider, setProvider] = useState(null);
   const [server, setServer] = useState(null);
   const [serverLoaded, setServerLoaded] = useState(false);
@@ -131,14 +131,22 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
   const [pilot, setPilot] = useState(null);
   const [campaigns, setCampaigns] = useState([]);
   const [campaignsLoaded, setCampaignsLoaded] = useState(false);
-  const [campaignId, setCampaignId] = useState("");
-  const [goalTitle, setGoalTitle] = useState("");
-  const [goalCategory, setGoalCategory] = useState("");
-  const [prompt, setPrompt] = useState("");
+  const [localCampaignId,setLocalCampaignId]=useState("");
+  const campaignId=projectCampaignId??localCampaignId;
+  const setCampaignId=onCampaignChange||setLocalCampaignId;
+  const [localGoalTitle,setLocalGoalTitle]=useState("");
+  const goalTitle=promptValues?promptValues.videoGoal||"":localGoalTitle;
+  const setGoalTitle=value=>promptValues?onPromptChange?.(prev=>({...prev,videoGoal:value})):setLocalGoalTitle(value);
+  const [localGoalCategory,setLocalGoalCategory]=useState("");
+  const goalCategory=promptValues?promptValues.videoCategory||"":localGoalCategory;
+  const setGoalCategory=value=>promptValues?onPromptChange?.(prev=>({...prev,videoCategory:value})):setLocalGoalCategory(value);
+  const [localPrompt,setLocalPrompt]=useState("");
+  const prompt=promptValues?promptValues.videoPrompt||"":localPrompt;
+  const setPrompt=value=>promptValues?onPromptChange?.(prev=>({...prev,videoPrompt:value})):setLocalPrompt(value);
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
-  const [resolution, setResolution] = useState("480P");
-  const [ratio, setRatio] = useState("9:16");
-  const [duration, setDuration] = useState(5);
+  const [resolution, setResolution] = useState(initialDraft?.resolution||"480P");
+  const [ratio, setRatio] = useState(initialDraft?.ratio||"9:16");
+  const [duration, setDuration] = useState(initialDraft?.duration||5);
   const [job, setJob] = useState(null);
   const [queueDepth, setQueueDepth] = useState(null);
   const [myJobs, setMyJobs] = useState(null);
@@ -150,18 +158,22 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
   const [previewFile, setPreviewFile] = useState(null);
   // Unified image + video project (one project across every editor tab;
   // switching tabs never unmounts a panel, so nothing typed is lost).
-  const [editorTab, setEditorTab] = useState("video");
+  const [localTab,setLocalTab]=useState("video");
+  const editorTab=activeSection||localTab;
+  const setEditorTab=onSectionChange||setLocalTab;
   const [libraryImages, setLibraryImages] = useState([]);
   const [libraryError, setLibraryError] = useState("");
-  const [startFrame, setStartFrame] = useState(null);
-  const [endFrame, setEndFrame] = useState(null);
-  const [scenes, setScenes] = useState([]);
+  const [startFrame, setStartFrame] = useState(initialDraft?.startFrame||null);
+  const [endFrame, setEndFrame] = useState(initialDraft?.endFrame||null);
+  const [scenes, setScenes] = useState(initialDraft?.scenes||[]);
   const [sceneStill, setSceneStill] = useState(null);
   const [extractAt, setExtractAt] = useState(0);
   const [extracted, setExtracted] = useState(null);
   const [draftMessage, setDraftMessage] = useState("");
   const [caption, setCaption] = useState("");
   const [stillQuery, setStillQuery] = useState({});
+  useEffect(()=>{onDraftChange?.({startFrame,endFrame,scenes,resolution,ratio,duration,providerChoice});},[startFrame,endFrame,scenes,resolution,ratio,duration,providerChoice,onDraftChange]);
+  useEffect(()=>{if(generateRef){generateRef.current=generate;return()=>{generateRef.current=null}}});
   const mounted = useRef(true);
   const objectUrl = useRef("");
   const requestId = useRef("");
@@ -184,7 +196,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
             thumb_url: generatedImage.url || "",
             description: generatedImage.description || "",
             provenance: generatedImage.provenance || "ifund-image" });
-          if (!promptEditedRef.current && generatedImage.description)
+          if (!promptValues && !promptEditedRef.current && !prompt.trim() && generatedImage.description)
             setPrompt(motionPromptForImage(generatedImage.description));
           requestId.current = "";
           refreshLibrary().catch(() => {});
@@ -192,7 +204,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
         }
         if (!generatedImage.file) return;
         const receipt = await uploadMyMedia(authClient(), generatedImage.file,
-          { source: generatedImage.provenance || "ifund-image",
+          { source: "uploaded",
             prompt: generatedImage.description
               ? { title: generatedImage.title || "", description: generatedImage.description, style: generatedImage.style || "" }
               : null });
@@ -203,8 +215,8 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
           file_name: row?.file_name || generatedImage.fileName || "Generated artwork",
           thumb_url: generatedImage.url || "",
           description: generatedImage.description || row?.prompt_description || "",
-          provenance: row?.provenance || generatedImage.provenance || "ifund-image" });
-        if (!promptEditedRef.current && generatedImage.description)
+          provenance: row?.provenance || "uploaded" });
+        if (!promptEditedRef.current && !prompt.trim() && generatedImage.description)
           setPrompt(motionPromptForImage(generatedImage.description));
         requestId.current = "";
       } catch (cause) {
@@ -257,7 +269,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
       .catch(() => { if (mounted.current)
         setLibraryError("Your media library could not be loaded, so library stills cannot be picked right now. You can still upload a still or use an image link."); });
     try {
-      const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+      const draft = null; // embedded project owns account-scoped draft restore; legacy unscoped key is ignored
       if (draft && typeof draft === "object") {
         if (typeof draft.prompt === "string" && draft.prompt && !appliedGeneratedNonce.current) {
           promptEditedRef.current = true;
@@ -391,7 +403,9 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
     const url = URL.createObjectURL(blob);
     objectUrl.current = url;
     setPreviewUrl(url);
-    setPreviewFile(new File([blob], row.file_name, { type: row.content_type }));
+    const file=new File([blob], row.file_name, { type: row.content_type });
+    setPreviewFile(file);
+    onVideoReady?.({file,url:objectUrl.current,mediaId:row.id,provenance:row.provenance||"uploaded"});
   }
 
   function serverConfigBody() {
@@ -600,7 +614,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
       else if (finished.state === "completed") {
         await showStoredVideo(finished);
         window.dispatchEvent(new Event("ifund-ai-creation-completed"));
-        setEditorTab("publish");
+        if(!activeSection)setEditorTab("publish");
         setMessage(finished.provider === "self-hosted"
           ? "Generated on your server and saved to your private media library. Add sound in Audio, extract a frame, or publish from here."
           : "Video generated and saved to your private media library. Add sound in Audio, extract a frame, or publish from here.");
@@ -668,9 +682,11 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
   }
 
 
-  function saveDraft() {
+  async function saveDraft() {
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+      const {data}=await authClient().auth.getUser();
+      if(!data?.user?.id)throw Error("Sign in first");
+      localStorage.setItem(DRAFT_KEY+":"+data.user.id, JSON.stringify({
         prompt, startFrame, endFrame, scenes, goalTitle,
       }));
       setDraftMessage("Project saved on this device — frames, storyboard, and description stay together across tabs.");
@@ -893,7 +909,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
           own form. Nested forms made the image submit bubble into video
           validation, switching tabs and looking like a silent reset. */}
       <div className="ifund-unified-editor" role="group" aria-label="Unified image and video editor">
-        <div role="tablist" aria-label="Editor sections" className="ifund-unified-tabs">
+        {!activeSection&&<div role="tablist" aria-label="Editor sections" className="ifund-unified-tabs">
           {EDITOR_TABS.map(([id, label, fullLabel]) => (
             <button key={id} type="button" role="tab" id={"unified-tab-" + id}
               aria-selected={editorTab === id} aria-controls={"unified-panel-" + id} aria-label={fullLabel}
@@ -903,8 +919,8 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
               {label}
             </button>
           ))}
-        </div>
-        <div role="tabpanel" id="unified-panel-image" aria-labelledby="unified-tab-image"
+        </div>}
+        <div role="tabpanel" id="unified-panel-image" aria-label="Image tools"
           hidden={editorTab !== "image"} className="ifund-unified-panel space-y-4">
           {imageStudio}
           <p className="text-sm text-muted-foreground">
@@ -930,7 +946,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
             Frame videos generate at 720p/1080p.
           </p>
         </div>
-        <div role="tabpanel" id="unified-panel-video" aria-labelledby="unified-tab-video"
+        <div role="tabpanel" id="unified-panel-video" aria-label="Video tools"
           hidden={editorTab !== "video"} className="ifund-unified-panel space-y-4">
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">Where this video is made</legend>
@@ -986,14 +1002,13 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
             </label>
             {serverType !== "connector" ? (
               <label className="block text-sm font-medium">Server address
-                <input className={field} type="url" autoComplete="off" autoCapitalize="off"
-                  spellCheck={false} inputMode="url" maxLength={2048}
+                <input className={field} type="url" autoComplete="off" autoCapitalize="off" spellCheck={false} inputMode="url"
+                  maxLength={2048}
                   value={serverUrl} disabled={Boolean(busy || serverBusy)}
                   onChange={(e) => setServerUrl(e.target.value)}
                   placeholder="https://your-server.example.com" />
                 <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                  Must be a public https address. A computer at home with no public
-                  address uses the IFund Connector instead — no port forwarding.
+                  Must be a public HTTPS address without API-key authentication. For password-protected or local servers use the IFund Connector — no port forwarding.
                 </span>
               </label>
             ) : (
@@ -1080,7 +1095,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
             </span>
           </label>
         )}
-        {!campaignId && (
+        {!campaignId && !promptValues && (
           <>
             <label className="block text-sm font-medium">Goal or plan this video promotes
               <input className={field} type="text" maxLength={120}
@@ -1099,12 +1114,13 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
             </label>
           </>
         )}
-        <label className="block text-sm font-medium">Describe the video
+        {!promptValues&&<label className="block text-sm font-medium">Describe the video
           <textarea className={field} rows={3} maxLength={900}
             value={prompt} disabled={Boolean(busy)}
             onChange={(e) => { promptEditedRef.current = true; setPrompt(e.target.value); }}
-            placeholder="Describe how this image should move — for example, a slow zoom as light warms the scene" />
+            placeholder="Describe how this image should move" />
         </label>
+        }
         {startFrame || endFrame || scenes.length > 0 ? (
           <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
             {startFrame && <FrameThumb frame={startFrame} libraryImages={libraryImages} />}
@@ -1179,7 +1195,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
             <p role="status" className="text-sm text-muted-foreground">
               {job.state === "awaiting_self_hosted"
                 ? "Waiting for your server to pick this up"
-                : "Rendering on your server"}
+                : job.state === "saving" ? "Saving the finished video to your library" : "Rendering on your server"}
               {" "}— {Math.floor(elapsedSeconds / 60)}m {elapsedSeconds % 60}s elapsed
               {typeof job.progress === "number" ? `, ${Math.round(job.progress)}% reported by your server` : ""}.
               Keep your server or Connector running. The finished video lands in your
@@ -1280,7 +1296,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
           </div>
         </CollapsibleSection>
         </div>
-        <div role="tabpanel" id="unified-panel-storyboard" aria-labelledby="unified-tab-storyboard"
+        <div role="tabpanel" id="unified-panel-storyboard" aria-label="Storyboard tools"
           hidden={editorTab !== "storyboard"} className="ifund-unified-panel space-y-4">
           <p className="text-sm text-muted-foreground">
             Sequence your stills into scenes. Each scene animates from its still with its own
@@ -1330,7 +1346,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
             </fieldset>
           ))}
         </div>
-        <div role="tabpanel" id="unified-panel-audio" aria-labelledby="unified-tab-audio"
+        <div role="tabpanel" id="unified-panel-audio" aria-label="Audio tools"
           hidden={editorTab !== "audio"} className="ifund-unified-panel space-y-4">
           {job?.state === "completed" && job?.media_id ? (
             <>
@@ -1347,7 +1363,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
             </p>
           )}
         </div>
-        <div role="tabpanel" id="unified-panel-publish" aria-labelledby="unified-tab-publish"
+        <div role="tabpanel" id="unified-panel-publish" aria-label="Publish tools"
           hidden={editorTab !== "publish"} className="ifund-unified-panel space-y-4">
         {previewUrl && (
           <div className="space-y-3">
@@ -1384,7 +1400,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
               </button>
               {onSendToEditor && previewFile && (
                 <button type="button" className={button}
-                  onClick={() => onSendToEditor({ file: previewFile, url: previewUrl, kind: "video", mediaId: job?.media_id || "" })}>
+                  onClick={() => onSendToEditor({ file: previewFile, url: previewUrl, kind: "video", mediaId: job?.media_id || "",provenance:job?.provenance||"uploaded" })}>
                   Edit
                 </button>
               )}
@@ -1396,7 +1412,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
             <fieldset className="space-y-2 rounded-xl border border-border p-3">
               <legend className="px-1 text-sm font-medium">Extract a frame</legend>
               <label className="block text-sm font-medium">At second
-                <input className={field} type="number" min="0" step="0.1" value={extractAt}
+                <input className={field} type="number" inputMode="decimal" min="0" step="0.1" value={extractAt}
                   disabled={Boolean(busy)}
                   onChange={(e) => setExtractAt(e.target.value)} />
               </label>
@@ -1410,7 +1426,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
                   <div className="flex flex-wrap gap-2">
                     {onSendToEditor && (
                       <button type="button" className={button}
-                        onClick={() => onSendToEditor({ file: extracted.file, url: extracted.url, kind: "image" })}>
+                        onClick={() => onSendToEditor({ file: extracted.file, url: extracted.url, kind: "image",mediaId:extracted.frame?.media_id,provenance:extracted.frame?.provenance||"uploaded" })}>
                         Edit this frame</button>
                     )}
                     <button type="button" className={button} disabled={Boolean(busy)}
@@ -1436,7 +1452,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
           {message && <p role="status" className="ifund-feedback-success">{message}</p>}
           {draftMessage && <p role="status" className="text-xs text-muted-foreground">{draftMessage}</p>}
         </div>
-        <div className="ifund-unified-bar">
+        {!activeSection&&<div className="ifund-unified-bar">
           <button type="button" className={button} onClick={saveDraft} disabled={Boolean(busy)} aria-label="Save project">
             Save
           </button>
@@ -1455,7 +1471,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
               Post
             </button>
           )}
-        </div>
+        </div>}
       </div>
     </section>
   );

@@ -28,11 +28,14 @@ test("provenance carries through Library -> Editor -> start frame, never Uploade
 test("loading a library row references it; no duplicate copy", () => {
   const items = dedupeStudioItems([
     { id: "a", mediaId: "m1", provenance: "uploaded", name: "x.jpg" },
-    { id: "b", mediaId: "m1", provenance: "ifund-image", name: "x.jpg", file: {} },
+    { id: "b", mediaId: "m1", provenance: "ifund-image", name: "x.jpg", file: {},provenanceVerified:true },
     { id: "c", mediaId: "m2", provenance: "uploaded", name: "y.jpg" },
   ]);
   assert.equal(items.length, 2);
   assert.equal(items[0].provenance, "ifund-image");
+  const conflict=dedupeStudioItems([{id:"old",mediaId:"m1",provenance:"ifund-image"},{id:"verified",mediaId:"m1",provenance:"uploaded",provenanceVerified:true}]);
+  assert.equal(conflict[0].provenance,"uploaded");
+  assert.equal(dedupeStudioItems([{id:"old",mediaId:"m1",provenance:"ifund-image"},{id:"unverified",mediaId:"m1",provenance:"uploaded"}])[0].provenance,"uploaded");
   assert.match(page, /const existing = itemsRef\.current\.find\(\(entry\) => entry\.mediaId === mediaId\)/);
   assert.match(page, /async function openLibraryRow\(row\)/);
 });

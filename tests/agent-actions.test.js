@@ -34,6 +34,9 @@ const env = { IFUND_TEAM_QUESTIONS_ENABLED: "enabled",
   } } };
 
 function backend({ campaigns = [] } = {}) {
+  // Simulate a persistent, owner-scoped database: independent GET after a
+  // write must return committed data, not the stale input fixture or PATCH echo.
+  const state=campaigns.map(row=>({...row}));
   const calls = [];
   const fetcher = async (url, options = {}) => {
     calls.push([url, options.method || "GET", options.body ? JSON.parse(options.body) : null]);
@@ -51,18 +54,32 @@ function backend({ campaigns = [] } = {}) {
       return Response.json([{ owner_id: UID, terms_version: "2026-11-10-v4", explicit_consent: true }]);
     if (url.includes("/rest/v1/ifund_campaigns?")) {
       const method = options.method || "GET";
-      if (method === "GET") return Response.json(campaigns);
-      const body = JSON.parse(options.body);
-      if (method === "POST")
-        return Response.json([{ id: CAMP, owner_id: UID, status: "draft",
-          title: body.title, summary: body.summary, story: body.story,
-          category: body.category, goal_amount: body.goal_amount }], { status: 201 });
-      if (method === "PATCH") {
-        const base = campaigns[0] || { id: CAMP, owner_id: UID, title: "Help Maya", status: "draft", goal_amount: 5000, story: "Story" };
-        return Response.json([{ ...base, ...body }]);
+      const params=new URL(url).searchParams;
+      const matches=row=>["id","owner_id","status"].every(key=>{
+        const filter=params.get(key);
+        return !filter || (filter.startsWith("eq.")&&String(row[key])===filter.slice(3));
+      });
+      if (method === "GET") return Response.json(state.filter(matches));
+      if (method === "POST") {
+        const body = JSON.parse(options.body);
+        const created={id:CAMP,owner_id:UID,status:"draft",title:body.title,summary:body.summary,story:body.story,
+          category:body.category,goal_amount:body.goal_amount};
+        state.push(created);
+        return Response.json([created],{status:201});
       }
-      if (method === "DELETE")
-        return Response.json([{ id: CAMP, owner_id: UID, status: "draft" }]);
+      if (method === "PATCH") {
+        const body = JSON.parse(options.body);
+        const updated=[];
+        for(let i=0;i<state.length;i++) if(matches(state[i])) {
+          state[i]={...state[i],...body};updated.push(state[i]);
+        }
+        return Response.json(updated);
+      }
+      if (method === "DELETE") {
+        const deleted=state.filter(matches);
+        for(let i=state.length-1;i>=0;i--)if(matches(state[i]))state.splice(i,1);
+        return Response.json(deleted);
+      }
     }
     if (url.includes("/rest/v1/ifund_posts?")) {
       const body = JSON.parse(options.body);
@@ -531,4 +548,24 @@ test("Analyze button with a requested action stays read only",async()=>{
  assert.equal(body.actions_performed,false);
  assert.ok(body.analysis);
  assert.ok(!calls.some(([url,method])=>url.includes("/ifund_campaigns?")&&method==="POST"));
+});
+
+
+test("campaign update refuses stale, cross-owner or unavailable independent readback", async()=>{
+  for(const mode of ["stale","wrong-owner","unavailable"]){
+    const fixture=backend({campaigns:[ownCampaign]});
+    const fetcher=async(url,options={})=>{
+      const result=await fixture.fetcher(url,options);
+      if(url.includes("/rest/v1/ifund_campaigns?")&&(options.method||"GET")==="GET"&&url.includes("id=eq."+CAMP)){
+        if(mode==="stale") return Response.json([ownCampaign]);
+        if(mode==="wrong-owner")return Response.json([{...ownCampaign,owner_id:"99999999-9999-4999-8999-999999999999",goal_amount:7500}]);
+        return Response.json({error:"unavailable"},{status:503});
+      }
+      return result;
+    };
+    const body=await (await routeTeamQuestion(request("Change my campaign goal to $7,500"),env,fetcher)).json();
+    assert.equal(body.actions_performed,false,mode);
+    assert.match(body.answer,/could not verify the saved result/);
+    assert.doesNotMatch(body.answer,/nothing was changed|Done —/);
+  }
 });

@@ -38,7 +38,7 @@ test("subscription button instantly opens the existing payment choices", () => {
 
 test("studio descriptions are a couple of words, disclosures kept short or collapsible", () => {
   const studio = read("src/pages/MediaStudio.jsx");
-  assert.match(studio, /Images, video, audio — one studio./);
+  assert.match(studio, /PROJECT_TABS\.map/);
   assert.doesNotMatch(studio, /Nothing here invents an audience result/);
   const image = read("src/pages/AIImageStudio.jsx");
   assert.match(image, /AI artwork for your campaign\. Nothing publishes automatically\./);
@@ -57,7 +57,7 @@ test("tab and caption buttons use crash-test hazard yellow/black, not purple", (
   const studio = read("src/pages/MediaStudio.jsx");
   assert.doesNotMatch(studio, /TAB_ACCENTS|ifund-accent-\$\{/);
   assert.match(studio, /ifund-studio-tab/);
-  assert.match(studio, /aria-selected=\{tab === item\.id\}/);
+  assert.match(studio, /aria-selected=\{mode===item\.id\}/);
   const css = read("src/styles-ifund-studio.css");
   const tabBlock = css.slice(css.indexOf(".ifund-studio-tab {"), css.indexOf("/* Generated-video sound"));
   assert.match(tabBlock, /repeating-linear-gradient\(-45deg, #facc15 0 10px, #0b0f1e 10px 20px\)/);

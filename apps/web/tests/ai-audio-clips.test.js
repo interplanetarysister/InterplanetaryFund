@@ -42,6 +42,7 @@ function fakeServices({ admin = false, aiBytes = null } = {}) {
     mediaRow(SHARED_AUDIO_ID, OTHER, "audio", "audio/mpeg", "mp3"),
   ];
   const soundtracks = [];
+  const posts = [], reports = [];
   const objects = new Map();
   const bucket = {
     async put(key, bytes, options) {
@@ -87,6 +88,7 @@ function fakeServices({ admin = false, aiBytes = null } = {}) {
   const applyFilters = (rows, filters) => rows.filter((row) => Object.entries(filters).every(([field, { op, value }]) => {
     if (op === "eq") return String(row[field]) === value;
     if (op === "is" && value === "null") return row[field] === null;
+    if (op === "in") return value.slice(1, -1).split(",").includes(row[field]);
     return true;
   }));
   const fetcher = async (url, options = {}) => {
@@ -102,6 +104,15 @@ function fakeServices({ admin = false, aiBytes = null } = {}) {
     if (url.endsWith("/rpc/ifund_ai_content_reserve"))
       return Response.json({ allowed: true, state: "reserved", limit: 15, remaining: 14 });
     if (url.endsWith("/rpc/ifund_ai_content_complete")) return Response.json(true);
+    if (url.endsWith("/rpc/ifund_delete_unattached_sound_clip")) {
+      const {p_owner_id, p_clip_id} = JSON.parse(options.body);
+      assert.equal(options.headers.apikey, env.SUPABASE_SECRET_KEY);
+      const row = clips.find(c => c.id === p_clip_id && c.owner_id === p_owner_id);
+      if (!row) return Response.json({status:"not_found"});
+      if (soundtracks.some(track=>track.clip_id===p_clip_id)) return Response.json({status:"attached"});
+      clips.splice(clips.indexOf(row),1);
+      return Response.json({status:"deleted",clip_id:p_clip_id,owner_id:p_owner_id});
+    }
     if (url.endsWith("/rpc/ifund_current_user_is_verified_admin"))
       return Response.json(admin);
     if (url.includes("/rest/v1/ifund_sound_clips")) {
@@ -122,6 +133,11 @@ function fakeServices({ admin = false, aiBytes = null } = {}) {
         const rows = applyFilters(clips, filters);
         for (const row of rows) Object.assign(row, JSON.parse(options.body));
         return Response.json(rows);
+      }
+      if (method === "DELETE") {
+        const removed = applyFilters(clips, filters);
+        for (const row of removed) clips.splice(clips.indexOf(row), 1);
+        return Response.json(removed);
       }
       throw Error("Unexpected sound_clips method " + method);
     }
@@ -165,9 +181,11 @@ function fakeServices({ admin = false, aiBytes = null } = {}) {
       }
       throw Error("Unexpected soundtracks method " + method);
     }
+    if (url.includes("/rest/v1/ifund_posts?")) return Response.json(applyFilters(posts, parseQuery(url).filters));
+    if (url.includes("/rest/v1/ifund_social_reports?")) return Response.json(applyFilters(reports, parseQuery(url).filters));
     throw Error("Unexpected external network call: " + url);
   };
-  return { env, fetcher, clips, media, soundtracks, bucket, objects };
+  return { env, fetcher, clips, media, soundtracks, bucket, objects, posts, reports };
 }
 
 const authed = (path, method = "GET", body = undefined) => new Request(API + path, {
@@ -286,8 +304,8 @@ test("share: only the admin who added the clip can share it", async () => {
   assert.equal((await unshared.json()).clip.shared, false);
 });
 
-test("soundtrack: owner sets and clears it; guests read it; other owners cannot attach it", async () => {
-  const { env, fetcher, clips } = fakeServices();
+test("soundtrack: owner sets and clears it; guests read only published tracks; other owners cannot attach it", async () => {
+  const { env, fetcher, clips, posts, reports } = fakeServices();
   const empty = await routeAudioClips(guest(`/api/ai/videos/${VIDEO_ID}/soundtrack`), env, fetcher);
   assert.deepEqual(await empty.json(), { clip_id: null });
   const created = await routeAudioClips(authed("/api/ai/audio/clips", "POST", { media_id: AUDIO_ID, title: "Mine", layer: "music" }), env, fetcher);
@@ -296,7 +314,14 @@ test("soundtrack: owner sets and clears it; guests read it; other owners cannot 
   assert.equal(set.status, 200);
   assert.deepEqual(await set.json(), { clip_id: clipId, gain: 0.5 });
   const read = await routeAudioClips(guest(`/api/ai/videos/${VIDEO_ID}/soundtrack`), env, fetcher);
-  assert.equal((await read.json()).clip_id, clipId);
+  assert.equal((await read.json()).clip_id, null);
+  const ownRead = await routeAudioClips(authed(`/api/ai/videos/${VIDEO_ID}/soundtrack`), env, fetcher);
+  assert.equal((await ownRead.json()).clip_id, clipId);
+  const postId = "99999999-9999-4999-8999-999999999999";
+  posts.push({ id: postId, media_id: VIDEO_ID, author_id: OWNER });
+  assert.equal((await (await routeAudioClips(guest(`/api/ai/videos/${VIDEO_ID}/soundtrack`), env, fetcher)).json()).clip_id, clipId);
+  reports.push({ id: AUDIO_ID, post_id: postId, status: "open" });
+  assert.equal((await (await routeAudioClips(guest(`/api/ai/videos/${VIDEO_ID}/soundtrack`), env, fetcher)).json()).clip_id, null);
   const badGain = await routeAudioClips(authed(`/api/ai/videos/${VIDEO_ID}/soundtrack`, "POST", { clip_id: clipId, gain: 2 }), env, fetcher);
   assert.equal(badGain.status, 400);
   const foreign = clips.find((clip) => clip.owner_id === OTHER);
@@ -309,7 +334,7 @@ test("soundtrack: owner sets and clears it; guests read it; other owners cannot 
 });
 
 test("clip bytes: owner and shared readers pass; private clips stay hidden from guests", async () => {
-  const { env, fetcher, clips, soundtracks } = fakeServices();
+  const { env, fetcher, clips, soundtracks, posts, reports } = fakeServices();
   const created = await routeAudioClips(authed("/api/ai/audio/clips", "POST", { media_id: AUDIO_ID, title: "Mine", layer: "music" }), env, fetcher);
   const clipId = (await created.json()).clip.id;
   const guestPrivate = await routeAudioClips(guest(`/api/ai/audio/clips/${clipId}`), env, fetcher);
@@ -319,9 +344,48 @@ test("clip bytes: owner and shared readers pass; private clips stay hidden from 
   assert.equal(owner.headers.get("content-type"), "audio/mpeg");
   clips.find((clip) => clip.id === clipId).shared = true;
   const guestShared = await routeAudioClips(guest(`/api/ai/audio/clips/${clipId}`), env, fetcher);
-  assert.equal(guestShared.status, 200);
+  assert.equal(guestShared.status, 404);
   clips.find((clip) => clip.id === clipId).shared = false;
   soundtracks.push({ video_media_id: VIDEO_ID, clip_id: clipId, owner_id: OWNER, gain: 0.8 });
   const guestAttached = await routeAudioClips(guest(`/api/ai/audio/clips/${clipId}`), env, fetcher);
-  assert.equal(guestAttached.status, 200);
+  assert.equal(guestAttached.status, 404);
+  const postId = "99999999-9999-4999-8999-999999999999";
+  posts.push({ id: postId, media_id: VIDEO_ID, author_id: OWNER });
+  assert.equal((await routeAudioClips(guest(`/api/ai/audio/clips/${clipId}`), env, fetcher)).status, 200);
+  reports.push({ id: AUDIO_ID, post_id: postId, status: "removed" });
+  assert.equal((await routeAudioClips(guest(`/api/ai/audio/clips/${clipId}`), env, fetcher)).status, 404);
+
+});
+
+test("clip rename/delete requires exact owner; attached clips cannot be deleted and underlying audio is retained", async () => {
+  const { env, fetcher, clips, media, soundtracks } = fakeServices();
+  const made = await routeAudioClips(authed("/api/ai/audio/clips", "POST", { media_id: AUDIO_ID, title: "Mine", layer: "music" }), env, fetcher);
+  const id = (await made.json()).clip.id, path = `/api/ai/audio/clips/${id}`;
+  assert.equal((await routeAudioClips(guest(path, "DELETE"), env, fetcher)).status, 401);
+  assert.equal((await routeAudioClips(authed(path, "PATCH", { title: "Renamed", owner_id: OTHER }), env, fetcher)).status, 400);
+  clips[0].owner_id = OTHER;
+  assert.equal((await routeAudioClips(authed(path, "PATCH", { title: "Renamed" }), env, fetcher)).status, 404);
+  assert.equal((await routeAudioClips(authed(path, "DELETE"), env, fetcher)).status, 404);
+  clips[0].owner_id = OWNER;
+  const renamed = await routeAudioClips(authed(path, "PATCH", { title: "Renamed" }), env, fetcher);
+  assert.equal((await renamed.json()).clip.title, "Renamed");
+  soundtracks.push({ video_media_id: VIDEO_ID, clip_id: id, owner_id: OWNER, gain: 0.8 });
+  assert.equal((await routeAudioClips(authed(path, "DELETE"), env, fetcher)).status, 409);
+  soundtracks.length = 0;
+  const deleted = await routeAudioClips(authed(path, "DELETE"), env, fetcher);
+  assert.deepEqual(await deleted.json(), { deleted: true, clip_id: id });
+  assert.equal(clips.length, 0);
+  assert.ok(media.some(item => item.id === AUDIO_ID));
+});
+
+test("narration preserves real MP3 signature and refuses unknown audio bytes", async () => {
+  const mp3 = new Uint8Array(1200); mp3.set([73, 68, 51]); // test signature, mocked provider
+  const f = fakeServices({ aiBytes: mp3 });
+  const request = () => authed("/api/ai/audio/narrate", "POST", { text: "Narrate this sample for the regression test." });
+  const created = await routeAudioClips(request(), f.env, f.fetcher);
+  assert.equal(created.status, 201);
+  assert.equal((await created.json()).clip.content_type, "audio/mpeg");
+  const bad = fakeServices({ aiBytes: new Uint8Array(1200) });
+  assert.equal((await routeAudioClips(request(), bad.env, bad.fetcher)).status, 503);
+  assert.equal(bad.clips.length, 0);
 });

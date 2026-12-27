@@ -150,7 +150,10 @@ def comfy_upload_image(comfy_url, api_key, image_url, request_id,
             content_type = response.headers.get_content_type()
     if not data or len(data) > 10 * 1024 * 1024:
         raise RuntimeError("starting image is empty or larger than 10 MB")
-    filename = "ifund-%s-%s.jpg" % (slot, request_id)
+    extensions = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
+    if content_type not in extensions:
+        raise RuntimeError("frame still type is unsupported")
+    filename = "ifund-%s-%s.%s" % (slot, request_id, extensions[content_type])
     boundary = "ifund-" + uuid.uuid4().hex
     body = b"".join([
         ("--%s\r\n" % boundary).encode(),
@@ -179,6 +182,8 @@ def render_with_comfyui(job, comfy_url, api_key, ifund_url=None, token=None):
     # The pinned Wan workflow takes a start image; an end still and
     # storyboard scenes ride the brief (a custom render command receives
     # them in the job JSON with local frame files).
+    if job.get("end_frame") or job.get("scenes"):
+        raise RuntimeError("The bundled ComfyUI workflow only animates a start frame. Use --command for an end frame or storyboard, or choose another renderer.")
     image_name = None
     start_frame = job.get("start_frame")
     if start_frame:
@@ -187,9 +192,6 @@ def render_with_comfyui(job, comfy_url, api_key, ifund_url=None, token=None):
             frame=start_frame, ifund_url=ifund_url, token=token, slot="start")
     elif job.get("mode") == "image" and job.get("image_url"):
         image_name = comfy_upload_image(comfy_url, api_key, job["image_url"], job["request_id"])
-    if job.get("end_frame") or job.get("scenes"):
-        log("This job carries an end frame / storyboard in its brief; "
-            "the pinned ComfyUI workflow animates from the start still.")
     payload = {"prompt": build_workflow(job, image_name),
                "client_id": "ifund-connector-" + job["request_id"]}
     headers = {"Content-Type": "application/json"}

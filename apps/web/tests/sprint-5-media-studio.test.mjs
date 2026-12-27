@@ -18,6 +18,8 @@ import {
   toneForId,
 } from "../src/lib/mediaStudio.mjs";
 
+import {PROJECT_TABS,PROJECT_ROUTES} from "../src/lib/mediaProject.mjs";
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path) => readFileSync(resolve(root, path), "utf8");
 
@@ -41,12 +43,14 @@ test("studio tabs are exactly the five approved tabs, in order, deep-linked by ?
   const page = read("src/pages/MediaStudio.jsx");
   for (const tab of MEDIA_STUDIO_TABS) {
     assert.ok(page.includes(`id="studio-panel-${tab.id}"`), `missing panel ${tab.id}`);
-    assert.ok(page.includes(`aria-labelledby="studio-tab-${tab.id}"`), `missing tab button ${tab.id}`);
+    assert.ok(page.includes(`id="studio-panel-${tab.id}"`), `missing legacy tool panel ${tab.id}`);
   }
   assert.match(page, /role="tablist"/);
-  assert.match(page, /aria-selected=\{tab === item\.id\}/);
+  assert.deepEqual(PROJECT_TABS.map(tab=>tab.label),["Image","Video","Audio","Storyboard","Publish"]);
+  assert.ok(PROJECT_ROUTES.some(tab=>tab.id==="library"));
+  assert.match(page, /aria-selected=\{mode===item\.id\}/);
   // B4: shared useEnumParam tab pattern (push + normalization).
-  assert.match(page, /useEnumParam\(\{ param: "tab", allowed: MEDIA_STUDIO_TABS, fallback: "generator" \}\)/);
+  assert.match(page, /useEnumParam\(\{ param: "tab", allowed: PROJECT_ROUTES, fallback: "generator" \}\)/);
 });
 
 test("viewing controls build the exact live filter string for the preview", () => {
@@ -85,7 +89,7 @@ test("viewing controls build the exact live filter string for the preview", () =
   assert.match(page, /drawImage\(video,/);
   assert.match(page, /Download frame still \(current look \+ frame\)/);
   assert.match(page, /The original file is unchanged/);
-  assert.match(page, /CRASH-TEST LAB \/\/ EDITOR/);
+  assert.match(page, /Edit your media/);
 });
 
 test("Generator reuses the existing image studio and states video generation honestly", () => {
@@ -108,7 +112,7 @@ test("Generator reuses the existing image studio and states video generation hon
   assert.doesNotMatch(page, /\/api\/ai\/images\/generate/);
   assert.doesNotMatch(page, /flux-1-schnell/);
   const studio = read("src/pages/AIImageStudio.jsx");
-  assert.match(studio, /AIImageStudio\(\{ onArtworkReady, onArtworkSaved, onSendToEditor, onArtworkStored, promptValue, onPromptChange \}/);
+  assert.match(studio, /AIImageStudio\(\{ onArtworkReady, onArtworkSaved, onSendToEditor, onArtworkStored, promptValue, onPromptChange, usePromptDock=false \}/);
   assert.match(studio, /onArtworkReady\?\.\(\{ file: jpeg, url, kind:/);
   assert.match(studio, /onArtworkSaved\?\.\(url\)/);
   // Owner decision 2026-11-30: the review button is labelled "Edit" (it
@@ -180,7 +184,7 @@ test("Audio tab mixes real uploaded layers with the Web Audio API", () => {
 test("Library shows real Studio items with an honest empty state; Publish links to the social composer", () => {
   const page = read("src/pages/MediaStudio.jsx");
   assert.match(page, /No media on this device yet\. Generate artwork or upload a file above/);
-  assert.match(page, /Next: 1\. Generator/);
+  assert.match(page, /Make an image/);
   // The previous session-only warning was replaced by a persistent owner-scoped R2 library.
   assert.match(page, /<PrivateMediaLibrary/);
   assert.match(page, /<StoredCoverLibrary/);

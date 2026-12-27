@@ -284,9 +284,9 @@ export async function applyAnalysisRecommendation({ api, campaignId, field, valu
         : String(row[field]) !== String(patch[field])))
     throw Error("analysis_apply_unverified");
   const readback = await api.rest("GET",
-    `/rest/v1/ifund_campaigns?select=id,owner_id,status,title,summary,story,goal_amount&id=eq.${campaignId}&owner_id=eq.${api.user.id}&limit=1`);
+    `/rest/v1/ifund_campaigns?select=id,owner_id,status,title,summary,story,goal_amount&id=eq.${campaignId}&owner_id=eq.${api.user.id}&status=eq.draft&limit=1`);
   const verifiedRow = Array.isArray(readback) && readback.length === 1 ? readback[0] : null;
-  if (!verifiedRow || verifiedRow.id !== campaignId ||
+  if (!verifiedRow || verifiedRow.id !== campaignId || verifiedRow.owner_id !== api.user.id || verifiedRow.status !== "draft" ||
       (field === "goal_amount"
         ? Number(verifiedRow[field]) !== Number(patch[field])
         : String(verifiedRow[field]) !== String(patch[field])))

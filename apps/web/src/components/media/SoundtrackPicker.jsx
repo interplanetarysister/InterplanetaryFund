@@ -14,7 +14,7 @@ import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { uploadMyMedia, validateLibraryFile } from "@/api/memberMedia";
 import MediaLibraryLink from "@/components/media/MediaLibraryLink";
 import {
-  listSoundClips, registerSoundClip, narrateSoundClip, shareSoundClip, unshareSoundClip,
+  listSoundClips, registerSoundClip, narrateSoundClip, shareSoundClip, unshareSoundClip, renameSoundClip, deleteSoundClip,
   clipAudioBlobUrl, getVideoSoundtrack, setVideoSoundtrack, audioSessionToken,
   AUDIO_LAYER_LABELS, NARRATION_LANGS, clampGain,
 } from "@/api/audioClips";
@@ -39,10 +39,16 @@ export default function SoundtrackPicker({ videoMediaId, videoTitle = "this vide
   const [uploadLayer, setUploadLayer] = useState("music");
   const [narrationText, setNarrationText] = useState("");
   const [narrationLang, setNarrationLang] = useState("en");
+  const [search, setSearch] = useState("");
+  const [editingClip, setEditingClip] = useState(null);
+  const [confirmRemoval, setConfirmRemoval] = useState(null);
   const mounted = useRef(true);
 
   useEffect(() => {
     mounted.current = true;
+    let active = true;
+    setCurrent(null); setGain(0.8); setPreviewId(""); setPreviewUrl("");
+    setEditingClip(null); setConfirmRemoval(null); setNotice("");
     (async () => {
       setLoading(true);
       setError("");
@@ -51,19 +57,20 @@ export default function SoundtrackPicker({ videoMediaId, videoTitle = "this vide
           listSoundClips(),
           getVideoSoundtrack(videoMediaId),
         ]);
-        if (!mounted.current) return;
+        if (!active) return;
         setClips(found);
         if (track?.clip_id) {
           setCurrent(track);
           setGain(clampGain(track.gain, 0.8));
         }
       } catch (cause) {
-        if (mounted.current) setError(cause?.message || "Sound clips could not be loaded.");
+        if (active) setError(cause?.message || "Sound clips could not be loaded.");
       } finally {
-        if (mounted.current) setLoading(false);
+        if (active) setLoading(false);
       }
     })();
     return () => {
+      active = false;
       mounted.current = false;
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
     };
@@ -76,24 +83,65 @@ export default function SoundtrackPicker({ videoMediaId, videoTitle = "this vide
     } catch { /* list already shown; a failed refresh keeps the last list */ }
   }
 
+  async function persistAttachment(clipId, level) {
+    const saved = await setVideoSoundtrack(videoMediaId, { clipId, gain: clampGain(level, 0.8) });
+    if (mounted.current) {
+      setCurrent(saved);
+      onAttached?.(saved);
+      window.dispatchEvent(new CustomEvent("ifund-soundtrack-changed", { detail: { videoMediaId } }));
+    }
+    return saved;
+  }
+
   async function attach(clipId, level = gain) {
     if (!clipId || busy) return;
     setBusy("attach");
     setError("");
     setNotice("");
     try {
-      const saved = await setVideoSoundtrack(videoMediaId, { clipId, gain: clampGain(level, 0.8) });
+      const saved = await persistAttachment(clipId, level);
       const clip = clips.find((entry) => entry.id === clipId);
       if (mounted.current) {
-        setCurrent(saved);
-        setNotice(`Sound attached — ${videoTitle} now plays with “${clip?.title || "sound clip"}”.`);
-        onAttached?.(saved);
+        setNotice(`Sound attached — ${videoTitle} now plays with “${saved.clip?.title || clip?.title || "sound clip"}”.`);
       }
     } catch (cause) {
       if (mounted.current) setError(cause?.message || "The sound could not be attached.");
     } finally {
       if (mounted.current) setBusy("");
     }
+  }
+
+  async function saveClipName(event) {
+    event.preventDefault();
+    const title = editingClip?.title?.trim();
+    if (!editingClip || !title || busy) return;
+    setBusy("rename-" + editingClip.id); setError(""); setNotice("");
+    try {
+      const changed = await renameSoundClip(editingClip.id, title);
+      if (mounted.current) {
+        setClips(items => items.map(item => item.id === changed.id ? changed : item));
+        setCurrent(item => item?.clip_id === changed.id ? { ...item, clip: changed } : item);
+        setEditingClip(null); setNotice("Clip name saved.");
+      }
+    } catch (cause) { if (mounted.current) setError(cause?.message || "The clip name could not be saved."); }
+    finally { if (mounted.current) setBusy(""); }
+  }
+
+  async function removeClip(id) {
+    if (busy || confirmRemoval !== id) return;
+    setBusy("delete-" + id); setError(""); setNotice("");
+    try {
+      await deleteSoundClip(id);
+      if (mounted.current) {
+        setClips(items => items.filter(item => item.id !== id));
+        if (previewId === id) {
+          setPreviewId(""); setPreviewUrl("");
+          if (previewUrlRef.current) { URL.revokeObjectURL(previewUrlRef.current); previewUrlRef.current = ""; }
+        }
+        setConfirmRemoval(null); setNotice("Clip removed. Its source file remains in your private media library.");
+      }
+    } catch (cause) { if (mounted.current) setError(cause?.message || "The clip could not be removed."); }
+    finally { if (mounted.current) setBusy(""); }
   }
 
   async function removeSoundtrack() {
@@ -107,6 +155,7 @@ export default function SoundtrackPicker({ videoMediaId, videoTitle = "this vide
         setCurrent(null);
         setNotice("Attached sound removed. Only sound already in the video file (if any) will play.");
         onAttached?.({ clip_id: null });
+        window.dispatchEvent(new CustomEvent("ifund-soundtrack-changed", { detail: { videoMediaId } }));
       }
     } catch (cause) {
       if (mounted.current) setError(cause?.message || "The sound could not be removed.");
@@ -200,8 +249,15 @@ export default function SoundtrackPicker({ videoMediaId, videoTitle = "this vide
       if (!mounted.current) return;
       setClips((current) => [clip, ...current]);
       setNarrationText("");
-      await attach(clip.id, gain);
-      setNotice(`Narration generated and attached to ${videoTitle}.`);
+      try {
+        await persistAttachment(clip.id, gain);
+        if (mounted.current) setNotice(`Narration generated and attached to ${videoTitle}.`);
+      } catch (cause) {
+        if (mounted.current) {
+          setNotice("Narration saved to your clips, but attachment was not confirmed.");
+          setError(cause?.message || "Choose the saved clip and retry attaching it.");
+        }
+      }
     } catch (cause) {
       if (mounted.current) setError(cause?.message || "The narration could not be generated.");
     } finally {
@@ -209,8 +265,9 @@ export default function SoundtrackPicker({ videoMediaId, videoTitle = "this vide
     }
   }
 
-  const mine = clips.filter((clip) => clip.owner_id === user?.id);
-  const shared = clips.filter((clip) => clip.owner_id !== user?.id);
+  const matches = clip => `${clip.title || ""} ${AUDIO_LAYER_LABELS[clip.layer] || clip.layer || ""}`.toLowerCase().includes(search.trim().toLowerCase());
+  const mine = clips.filter((clip) => clip.owner_id === user?.id && matches(clip));
+  const shared = clips.filter((clip) => clip.owner_id !== user?.id && matches(clip));
   const isAdmin = adminStatus === "admin";
 
   if (loading) return <p role="status" className="text-sm text-muted-foreground">Loading sound clips…</p>;
@@ -249,8 +306,11 @@ export default function SoundtrackPicker({ videoMediaId, videoTitle = "this vide
 
       <section className="space-y-3" aria-label="Your sound clips">
         <h3 className="font-semibold">Your clips</h3>
+        <label className="block text-sm font-medium">Find a sound clip
+          <input type="search" inputMode="search" autoComplete="off" value={search} onChange={event => setSearch(event.target.value)} className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2" placeholder="Search title or layer" />
+        </label>
         {mine.length === 0 ? (
-          <p className="text-sm text-muted-foreground">You have no sound clips yet. Upload audio or generate a narration below.</p>
+          <p className="text-sm text-muted-foreground">{search ? "No matching clips." : "You have no sound clips yet. Upload audio or generate a narration below."}</p>
         ) : (
           <ul className="space-y-2">
             {mine.map((clip) => (
@@ -272,6 +332,8 @@ export default function SoundtrackPicker({ videoMediaId, videoTitle = "this vide
                     <button type="button" className={primaryButton} disabled={busy === "attach" || current?.clip_id === clip.id} onClick={() => attach(clip.id)}>
                       {current?.clip_id === clip.id ? "Attached" : "Attach"}
                     </button>
+                    <button type="button" className={button} disabled={Boolean(busy)} onClick={() => { setEditingClip({ id: clip.id, title: clip.title }); setConfirmRemoval(null); setNotice(""); setError(""); }}>Rename</button>
+                    <button type="button" className={button} disabled={Boolean(busy) || current?.clip_id === clip.id} onClick={() => { setConfirmRemoval(clip.id); setEditingClip(null); setNotice(""); setError(""); }}>Remove clip</button>
                     {isAdmin && (
                       <button type="button" className={button} disabled={busy === "share-" + clip.id} onClick={() => share(clip)}>
                         {clip.shared ? "Unshare" : "Share with all members"}
@@ -279,6 +341,16 @@ export default function SoundtrackPicker({ videoMediaId, videoTitle = "this vide
                     )}
                   </div>
                 </div>
+                {editingClip?.id === clip.id && <form className="flex flex-wrap gap-2" onSubmit={saveClipName}>
+                  <input aria-label="New clip name" value={editingClip.title} maxLength={120} required onChange={e => setEditingClip({ id: clip.id, title: e.target.value })} className="min-w-0 flex-1 rounded-xl border border-input bg-background px-3 py-2" />
+                  <button type="submit" className={primaryButton} disabled={Boolean(busy) || !editingClip.title.trim()}>Save name</button>
+                  <button type="button" className={button} disabled={Boolean(busy)} onClick={() => { setEditingClip(null); setNotice(""); }}>Cancel</button>
+                </form>}
+                {confirmRemoval === clip.id && <div className="space-y-2" role="group" aria-label="Confirm clip removal">
+                  <p className="text-sm">Remove this clip from your sound list? The original audio file stays in your media library.</p>
+                  <button type="button" className={button} disabled={Boolean(busy)} onClick={() => removeClip(clip.id)}>Confirm remove</button>{" "}
+                  <button type="button" className={button} disabled={Boolean(busy)} onClick={() => setConfirmRemoval(null)}>Cancel</button>
+                </div>}
                 {previewId === clip.id && previewUrl && (
                   <audio src={previewUrl} controls preload="auto" className="w-full" aria-label={`Preview ${clip.title}`} />
                 )}

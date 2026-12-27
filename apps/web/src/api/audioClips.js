@@ -4,9 +4,8 @@
 //
 // Playback note: clip bytes are fetched with fetch + a blob URL (never a
 // bare <audio src>), because the bytes endpoint authenticates with a bearer
-// token that an <audio> element cannot send. Guests can still hear a clip
-// that is shared or attached as a soundtrack — the endpoint allows those
-// without a token.
+// token that an <audio> element cannot send. Guests can only hear clips
+// that the server independently verifies belong to a public publication.
 import { authClient } from "./auth.js";
 
 export const NARRATION_LANGS = Object.freeze([
@@ -87,9 +86,26 @@ export async function unshareSoundClip(id, { fetcher = fetch } = {}) {
   return data.clip;
 }
 
-// Clip bytes as a blob URL for an <audio> element. Guests pass no token:
-// shared and soundtrack-attached clips are public by design, private clips
-// stay hidden (the endpoint returns 404 for them without a token).
+export async function renameSoundClip(id, title, { fetcher = fetch } = {}) {
+  const token = await audioSessionToken();
+  const data = await callClips(`/api/ai/audio/clips/${id}`, {
+    method: "PATCH", token, fetcher, body: { title },
+  });
+  if (data?.clip?.id !== id || data.clip.title !== title.trim())
+    throw new Error("The renamed clip could not be verified.");
+  return data.clip;
+}
+
+export async function deleteSoundClip(id, { fetcher = fetch } = {}) {
+  const token = await audioSessionToken();
+  const data = await callClips(`/api/ai/audio/clips/${id}`, { method: "DELETE", token, fetcher });
+  if (data?.deleted !== true || data.clip_id !== id)
+    throw new Error("Clip removal could not be verified.");
+  return data;
+}
+
+// Authenticated clients may preview their own or administrator-shared clips;
+// guests can only preview a soundtrack with a verified public destination.
 export async function clipAudioBlobUrl(id, { token, fetcher = fetch } = {}) {
   const headers = {};
   if (token) headers.Authorization = "Bearer " + token;
@@ -102,9 +118,14 @@ export async function clipAudioBlobUrl(id, { token, fetcher = fetch } = {}) {
   return URL.createObjectURL(blob);
 }
 
-export async function getVideoSoundtrack(videoMediaId, { fetcher = fetch } = {}) {
-  const data = await callClips(`/api/ai/videos/${videoMediaId}/soundtrack`, { fetcher });
-  return data?.clip_id ? data : { clip_id: null };
+export async function getVideoSoundtrack(videoMediaId, { token, fetcher = fetch } = {}) {
+  if (token === undefined) {
+    try { token = await audioSessionToken(); } catch { token = null; }
+  }
+  const data = await callClips(`/api/ai/videos/${videoMediaId}/soundtrack`, { token, fetcher });
+  if (!data || !Object.hasOwn(data, "clip_id") || (data.clip_id !== null && typeof data.clip_id !== "string"))
+    throw new Error("The soundtrack could not be read back.");
+  return data.clip_id ? data : { clip_id: null };
 }
 
 export async function setVideoSoundtrack(videoMediaId, { clipId, gain }, { fetcher = fetch } = {}) {
@@ -112,7 +133,20 @@ export async function setVideoSoundtrack(videoMediaId, { clipId, gain }, { fetch
   const data = await callClips(`/api/ai/videos/${videoMediaId}/soundtrack`, {
     method: "POST", token, fetcher, body: { clip_id: clipId ?? null, gain },
   });
-  return data?.clip_id ? data : { clip_id: null };
+  const expected = clipId ?? null;
+  if (!data || !Object.hasOwn(data, "clip_id") || data.clip_id !== expected)
+    throw new Error("The soundtrack change could not be verified.");
+  const saved = await getVideoSoundtrack(videoMediaId, { token, fetcher });
+  if (!isConfirmedSoundtrack(saved, expected, gain))
+    throw new Error("The soundtrack was not confirmed on readback. Refresh before retrying.");
+  return saved;
+}
+
+export function isConfirmedSoundtrack(saved, expected, gain) {
+  if (!saved || !Object.hasOwn(saved, "clip_id") || saved.clip_id !== expected) return false;
+  if (expected === null) return true;
+  const actual = Number(saved.gain);
+  return saved.gain !== null && saved.gain !== "" && Number.isFinite(actual) && Math.abs(actual - clampGain(gain)) <= 0.001;
 }
 
 // Music and effects repeat under a video that outlasts them; a voice clip

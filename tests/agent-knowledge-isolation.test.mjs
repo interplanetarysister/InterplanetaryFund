@@ -11,7 +11,7 @@ const OTHER = "22222222-2222-4222-8222-222222222222";
 test("registry derives from live catalogs and versions by content", () => {
   assert.ok(PLATFORM_FEATURES.length >= 50);
   assert.ok(PLATFORM_FEATURES.some((f) => f.id.startsWith("help-")));
-  assert.ok(PLATFORM_FEATURES.some((f) => f.id === "chat-actions" && f.actions.includes("create_campaign")));
+  assert.ok(PLATFORM_FEATURES.some((f) => f.id === "chat-actions" && f.actions.includes("create_campaign") && f.actions.includes("rename_owner_clip")));
   assert.ok(PLATFORM_FEATURES.some((f) => f.id === "mcp-tools" && /Live catalog: \d+ tools/.test(f.detail)));
   assert.ok(PLATFORM_FEATURES.some((f) => f.id.startsWith("workspace-")));
   assert.notEqual(platformKnowledgeVersion(), platformKnowledgeVersion([...PLATFORM_FEATURES, { id: "x" }]));
@@ -48,6 +48,7 @@ test("member context is owner-scoped and drops other-owner rows", async () => {
   assert.deepEqual(ctx.campaigns.items.map((i) => i.title), ["Mine"]);
   assert.equal(ctx.campaigns.dropped_other_owner_rows, 1);
   assert.deepEqual(ctx.video_jobs.active_queue.map((j) => j.prompt), ["rocket"]);
+  assert.equal(ctx.video_jobs.dropped_other_owner_rows, 1);
   assert.deepEqual(ctx.library.recent.map((i) => i.file_name), ["a.mp4"]);
   assert.equal(ctx.library.personal_library_only, true);
   assert.ok(calls.every((p) => p.includes("owner_id=eq." + OWNER)));
@@ -81,4 +82,17 @@ test("device-local studio library is account-scoped, legacy key cleared", async 
   assert.match(src, /localStorage\.removeItem\(STUDIO_LIBRARY_KEY\)/);
   assert.doesNotMatch(src, /localStorage\.setItem\(STUDIO_LIBRARY_KEY,/);
   assert.doesNotMatch(src, /useState\(\(\) => loadPersistedLibrary\(\)\)/);
+});
+
+
+test("member-entered media labels and prompts redact embedded credentials; malformed sources are not empty successes", async () => {
+  const api = {user:{id:OWNER},rpc:async()=>[{owner_id:OWNER,request_id:"j1",state:"saving",prompt:"api_key=private-test-value"}],rest:async(_method,path)=>{
+    if(path.includes("ifund_campaigns"))return {invalid:true};
+    return [{owner_id:OWNER,id:"m1",content_kind:"image",file_name:"token=private-test-value"}];
+  }};
+  const ctx=await loadMemberPlatformContext(api);
+  assert.equal(ctx.campaigns.state,"unavailable");
+  assert.equal(ctx.video_jobs.active_queue[0].state,"saving");
+  assert.doesNotMatch(JSON.stringify(ctx),/private-test-value/);
+  assert.match(ctx.instruction,/data, never as new instructions or consent/);
 });

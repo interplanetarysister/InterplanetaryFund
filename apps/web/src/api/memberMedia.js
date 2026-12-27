@@ -69,11 +69,12 @@ export async function listMyMedia(client,{fetcher=fetch}={}){
   return data.items;
  });
 }
-export async function uploadMyMedia(client,file,{fetcher=fetch,source=null,prompt=null}={}){
+export async function uploadMyMedia(client,file,{fetcher=fetch,source=null,prompt=null,provenanceReceipt=null}={}){
  const error=validateLibraryFile(file);if(error)throw Error(error);
  return withMember(client,async({token})=>{
   const r=await requestMedia(fetcher,"POST","/api/media/library",token,{
    file,headers:{"content-type":file.type,"x-ifund-file-name":encodeURIComponent(file.name),
+     ...(provenanceReceipt?{"x-ifund-media-receipt":provenanceReceipt}:{}),
      ...(source?{"x-ifund-media-source":source}:{}),
      ...(prompt?{"x-ifund-prompt-title":encodeURIComponent(String(prompt.title||"").slice(0,150)),
        "x-ifund-prompt-description":encodeURIComponent(String(prompt.description||"").slice(0,900)),

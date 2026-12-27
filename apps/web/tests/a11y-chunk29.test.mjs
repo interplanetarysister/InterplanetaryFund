@@ -77,7 +77,7 @@ test("controlled media remain labeled and counts hold (coverage is load-bearing)
     }
   };
   walk(srcRoot);
-  assert.deepEqual(counts, { video: 12, audio: 3, canvas: 2 }); // +1 workspace cover preview video (controls + aria-label, fit pass)
+  assert.deepEqual(counts, { video: 12, audio: 4, canvas: 2 }); // +1 workspace cover preview video (controls + aria-label, fit pass)
   for (const path of [
     "components/media/PostAccessibilityEditor.jsx",
     "components/media/VideoWithSoundtrack.jsx",

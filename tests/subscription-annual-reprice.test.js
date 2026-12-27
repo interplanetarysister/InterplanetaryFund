@@ -241,18 +241,25 @@ async function seedSubscription(db, { intent, member, interval, amount, plan, su
 }
 
 test("annual entitlement runs a full year from the verified payment; monthly runs one month", async () => {
+  // Use a non-expired receipt in the current UTC month. The old fixed
+  // Nov 20 receipt expired on Dec 20, 2026, correctly triggering SQL denial.
+  const date = new Date();
+  date.setUTCDate(1); date.setUTCHours(0,0,0,0);
+  const paidAt = date.toISOString();
+  const annualExpiry = new Date(date); annualExpiry.setUTCFullYear(date.getUTCFullYear()+1);
+  const monthlyExpiry = new Date(date); monthlyExpiry.setUTCMonth(date.getUTCMonth()+1);
   const db = await entitlementDb();
   try {
     await seedSubscription(db, { intent: "33333333-3333-4333-8333-333333333333", member: A,
-      interval: "annual", amount: 4999, plan: ANNUAL_ID, subscription: "I-ANNUALTEST01", paidAt: "2026-11-20T12:00:00Z" });
+      interval: "annual", amount: 4999, plan: ANNUAL_ID, subscription: "I-ANNUALTEST01", paidAt });
     const annual = (await db.query("select status,valid_until from ifund_access.member_entitlements where owner_id=$1", [A])).rows[0];
     assert.equal(annual.status, "active");
-    assert.equal(new Date(annual.valid_until).toISOString(), "2027-11-20T12:00:00.000Z");
+    assert.equal(new Date(annual.valid_until).toISOString(), annualExpiry.toISOString());
     await seedSubscription(db, { intent: "44444444-4444-4444-8444-444444444444", member: B,
-      interval: "monthly", amount: 499, plan: MONTHLY_ID, subscription: "I-MONTHLYTEST1", paidAt: "2026-11-20T12:00:00Z" });
+      interval: "monthly", amount: 499, plan: MONTHLY_ID, subscription: "I-MONTHLYTEST1", paidAt });
     const monthly = (await db.query("select status,valid_until from ifund_access.member_entitlements where owner_id=$1", [B])).rows[0];
     assert.equal(monthly.status, "active");
-    assert.equal(new Date(monthly.valid_until).toISOString(), "2026-12-20T12:00:00.000Z");
+    assert.equal(new Date(monthly.valid_until).toISOString(), monthlyExpiry.toISOString());
     await db.exec("set role service_role");
     await db.query("update public.ifund_subscription_intents set status='canceled' where member_id=$1", [A]);
     await db.exec("reset role");

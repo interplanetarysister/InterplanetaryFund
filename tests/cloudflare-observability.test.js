@@ -53,13 +53,16 @@ const ACTIVE_WORKER_CONFIGS = [
 ];
 
 for (const path of ACTIVE_WORKER_CONFIGS) {
-  test(`${path} records uniform observability`, () => {
+  test(`${path} records approved observability`, () => {
     const config = readJsonc(path);
+    // Dec 20 production readback: agent-question uses the owner-approved
+    // free-tier 1% sampling; other configuration records retain their rates.
+    const expectedLogRate = path === "../workers/ifund-agent-question/wrangler.jsonc" ? 0.01 : 1;
     assert.equal(config.observability.enabled, true);
-    assert.equal(config.observability.head_sampling_rate, 1);
+    assert.equal(config.observability.head_sampling_rate, expectedLogRate);
     assert.equal(config.observability.redact_query_string, true);
     assert.equal(config.observability.logs.enabled, true);
-    assert.equal(config.observability.logs.head_sampling_rate, 1);
+    assert.equal(config.observability.logs.head_sampling_rate, expectedLogRate);
     assert.equal(config.observability.logs.persist, true);
     assert.equal(config.observability.logs.invocation_logs, true);
     assert.equal(config.observability.traces.enabled, true);

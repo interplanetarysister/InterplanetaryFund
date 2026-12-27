@@ -9,13 +9,13 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 // the whole studio is one fixed no-scroll screen, the unified editor is
 // the Generator tab (image studio inside its Image tab, same project),
 // tab labels fit a phone, and Save/Generate/Post stay together.
-test("media studio is one fixed no-scroll screen with the unified editor first", () => {
+test("media studio outer shell is fixed; project content has its own panel and pinned controls", () => {
   const studio = read("../src/pages/MediaStudio.jsx");
   const video = read("../src/pages/AIVideoStudio.jsx");
   const css = read("../src/styles-ifund-studio.css");
 
   // Fixed screen shell; panels scroll internally, the page does not.
-  assert.match(studio, /ifund-studio-screen mx-auto flex w-full max-w-6xl flex-col/);
+  assert.match(studio, /ifund-studio-screen ifund-project-frame mx-auto flex w-full max-w-6xl flex-col/);
   assert.match(css, /\.ifund-studio-screen \{\s*flex: 1 1 auto; min-height: 0;/);
   assert.doesNotMatch(css, /\.ifund-studio-screen \{[^}]*100dvh/);
 
@@ -58,11 +58,15 @@ test("media studio is one fixed no-scroll screen with the unified editor first",
   assert.match(video, /\["storyboard", "Scenes", "Storyboard"\]/);
   assert.match(video, /\["publish", "Post", "Publish"\]/);
   assert.match(video, /aria-label=\{fullLabel\}/);
-  assert.match(studio, /ifund-studio-tab-short/);
+  assert.match(studio, /PROJECT_TABS\.map/);
+  assert.match(studio,/className="ifund-project-tabs|ifund-project-tabs shrink-0/);
+  assert.match(css,/\.ifund-project-content \{[^}]*overflow:auto/);
   assert.match(css, /\.ifund-studio-tabbar > \[role="tab"\] \{\s*flex: 1 1 0; min-width: 0;/);
 
   // Save / Generate / Post: one bar, never wraps, always reachable.
-  assert.match(video, /aria-label="Save project">\s*Save\s*</);
+  assert.match(studio,/onClick=\{storeProject\}>Save draft/);
+  assert.match(studio,/onClick=\{requestGenerate\}>Generate/);
+  assert.match(studio,/goMode\("publish"\)\}>Post \/ Publish/);
   assert.match(video, /"Generate"\}/);
   assert.match(video, />\s*Post\s*<\/button>/);
   assert.match(css, /\.ifund-unified-bar > button, \.ifund-unified-bar > a \{\s*flex: 1 1 0; min-width: 0; white-space: nowrap;/);

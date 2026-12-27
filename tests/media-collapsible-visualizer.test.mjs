@@ -32,12 +32,13 @@ test("generated-video preview attaches sound visuals and stays honest about the 
   assert.match(src, /Sound attached:/);
   assert.match(src, /not baked into the video file/); // B8 upload-safe wording
   const studio = read("apps/web/src/pages/AIVideoStudio.jsx");
-  assert.match(studio, /<CollapsibleSection title="Add sound to this video"/);
+  assert.match(studio, /<SoundtrackPicker videoMediaId=\{job\.media_id\}/);
+  assert.match(studio, /hidden=\{editorTab !== "audio"\}/);
 });
 
 test("Media Studio is colorful and its major sections collapse", () => {
   const src = read("apps/web/src/pages/MediaStudio.jsx");
-  assert.match(src, /ifund-studio-hero/);
+  assert.match(src, /ifund-project-heading/);
   // Hazard yellow/black studio tabs replaced per-tab accent colors (owner directive 2026-12-12/13); the web declutter test forbids TAB_ACCENTS.
   assert.match(src, /ifund-studio-tab/);
   assert.doesNotMatch(src, /TAB_ACCENTS/);

@@ -2,6 +2,7 @@
 // A missing AI binding or unapproved quota migration fails closed with HTTP 503.
 // No duplicate token vault, image storage, service-role key or model credentials here.
 import { routeImageStudio } from "../../../../../../worker/imageStudio.js";
+import { attestTrustedImageResponse } from "../../../../../../worker/mediaProvenance.js";
 import { routeImageImprove } from "../../../../../../worker/imageImprove.js";
 import {
   hasExecutiveToken,
@@ -44,6 +45,7 @@ export async function onRequest({ request, env }) {
           : pathname === "/api/ai/images/improve"
             ? await routeImageImprove(request, env)
             : await routeImageStudio(request, env);
+      result = await attestTrustedImageResponse(request, result, env);
     }
     const headers = new Headers(result.headers);
     headers.set("cache-control", "no-store");

@@ -5,10 +5,12 @@
 // When there is no soundtrack, or the clip cannot be loaded, the video
 // simply plays without sound and says so — nothing is faked as embedded.
 import { useEffect, useRef, useState } from "react";
-import { getVideoSoundtrack, clipAudioBlobUrl, clipLoops, clampGain } from "@/api/audioClips";
+import { getVideoSoundtrack, clipAudioBlobUrl, clipLoops, clampGain, audioSessionToken } from "@/api/audioClips";
+import { useAuthSession } from "@/hooks/useAuthSession";
 import AudioVisualizer from "./AudioVisualizer";
 
 export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className = "", label = "Video" }) {
+  const { user } = useAuthSession();
   const videoRef = useRef(null);
   const audioRef = useRef(null);
   const audioUrlRef = useRef("");
@@ -16,6 +18,15 @@ export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className 
   const [audioUrl, setAudioUrl] = useState("");
   const [audioError, setAudioError] = useState("");
   const [playing, setPlaying] = useState(false);
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    function changed(event) {
+      if (event.detail?.videoMediaId === videoMediaId) setRevision(value => value + 1);
+    }
+    window.addEventListener("ifund-soundtrack-changed", changed);
+    return () => window.removeEventListener("ifund-soundtrack-changed", changed);
+  }, [videoMediaId]);
 
   useEffect(() => {
     let alive = true;
@@ -26,11 +37,12 @@ export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className 
     if (!videoMediaId) return () => { alive = false; };
     (async () => {
       try {
-        const found = await getVideoSoundtrack(videoMediaId);
+        const token = await audioSessionToken().catch(() => null);
+        const found = await getVideoSoundtrack(videoMediaId, { token });
         if (!alive) return;
         if (!found?.clip_id) { setSoundtrack(null); return; }
         setSoundtrack(found);
-        const url = await clipAudioBlobUrl(found.clip_id);
+        const url = await clipAudioBlobUrl(found.clip_id, { token });
         if (!alive) { URL.revokeObjectURL(url); return; }
         audioUrlRef.current = url;
         setAudioUrl(url);
@@ -42,7 +54,7 @@ export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className 
       alive = false;
       if (audioUrlRef.current) { URL.revokeObjectURL(audioUrlRef.current); audioUrlRef.current = ""; }
     };
-  }, [videoMediaId]);
+  }, [videoMediaId, user?.id, revision]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -55,7 +67,10 @@ export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className 
     const video = videoRef.current;
     const audio = audioRef.current;
     if (!video || !audio || !audioUrl) return;
-    if (Math.abs(audio.currentTime - video.currentTime) > 0.3) audio.currentTime = video.currentTime;
+    const duration = audio.duration;
+    if (!Number.isFinite(duration) || duration <= 0) return;
+    const target = clipLoops(soundtrack?.clip?.layer) ? video.currentTime % duration : Math.min(video.currentTime, duration);
+    if (Math.abs(audio.currentTime - target) > 0.3) audio.currentTime = target;
   }
 
   function onPlay() {
@@ -107,12 +122,12 @@ export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className 
             It is not baked into the video file, so a downloaded copy will not include this clip.
           </p>
         </>
+      ) : audioError ? (
+        <p className="mt-2 text-xs text-amber-600" role="status">{audioError}</p>
       ) : soundtrack?.clip_id ? (
         <p className="mt-2 text-xs text-muted-foreground" role="status">
           Loading the attached sound clip…
         </p>
-      ) : audioError ? (
-        <p className="mt-2 text-xs text-amber-600" role="status">{audioError}</p>
       ) : null}
     </div>
   );

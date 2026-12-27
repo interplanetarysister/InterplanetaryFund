@@ -19,6 +19,12 @@ const rid = (n) => `33333333-3333-4333-8333-33333333333${n}`;
 function mp4Bytes(size = 2048) {
   const bytes = new Uint8Array(size);
   bytes.set([0, 0, 0, 24, 102, 116, 121, 112, 105, 115, 111, 109], 0);
+  // Minimal valid ftyp + moov/mvhd duration metadata (five seconds).
+  const view = new DataView(bytes.buffer);
+  view.setUint32(24, 36); bytes.set(new TextEncoder().encode('moov'),28);
+  view.setUint32(32, 28); bytes.set(new TextEncoder().encode('mvhd'),36);
+  view.setUint32(52, 1000); view.setUint32(56, 5000);
+  view.setUint32(60, size - 60); bytes.set(new TextEncoder().encode('mdat'),64);
   return bytes;
 }
 function fakeBucket() {
@@ -111,8 +117,8 @@ function fakeServices(external = () => { throw new Error("unexpected external ca
         return Response.json(job ? [job] : []);
       }
       if (requestId) {
-        const job = [...jobs.values()].find((row) => row.request_id === requestId);
-        return Response.json(job ? [job] : []);
+        return Response.json([...jobs.values()].filter(row => row.request_id === requestId)
+          .slice(0, Number(parsed.searchParams.get("limit") || 100)));
       }
       // List reads: active-job count and connector pending.
       let rows = [...jobs.values()];
@@ -177,6 +183,7 @@ test("SSRF: only public https URLs pass", () => {
     "https://100.64.0.1", "https://0.0.0.0", "https://198.18.0.1", "https://192.0.2.1",
     "https://[::1]", "https://[fe80::1]", "https://[fd00::1]", "https://[::ffff:127.0.0.1]",
     "https://[::ffff:7f00:1]", "https://2130706433", // decimal loopback normalizes
+    "https://224.0.0.1", "https://239.1.2.3", "https://[::127.0.0.1]", "https://[2002:c0a8:1::1]",
     "https://intranet", "not a url", "", "ftp://gpu.example.com",
   ];
   for (const url of blocked)
@@ -207,6 +214,23 @@ test("safeFetch refuses redirects to private addresses and strips auth cross-ori
   assert.equal(res.status, 200);
   assert.equal(seen[0].auth, "Bearer member-key");
   assert.equal(seen[1].auth, undefined);
+});
+
+
+test("safeFetch rejects cross-origin body redirects before forwarding any private bytes", async () => {
+  let calls=0;
+  for (const status of [301,302,303,307,308]) {
+    calls=0;
+    await assert.rejects(()=>safeFetch(async()=>{calls++;return new Response(null,{status,headers:{location:"https://other.example.com"}})},
+      "https://gpu.example.com/jobs",{method:"POST",body:"private frame or callback secret"}),SelfHostedConfigError);
+    assert.equal(calls,1);
+  }
+});
+
+test("pinned workflow refuses unsupported end frame and unused custom start frame", () => {
+  const input={prompt:"p",width:480,height:480,durationSeconds:5};
+  assert.throws(()=>buildComfyUiWorkflow({...input,endImageName:"end.jpg"}),/does not accept an end frame/);
+  assert.throws(()=>buildComfyUiWorkflow({...input,imageName:"start.jpg",workflow:{"1":{inputs:{x:"unused"}}}}),/does not accept a start frame/);
 });
 
 // --- Config, payloads, state mapping --------------------------------------
@@ -346,14 +370,15 @@ test("server save never accepts or returns a key, and delete removes it", async 
 });
 
 test("connection test really probes ComfyUI and records the honest result", async () => {
-  const external = async (url) => {
+  const external = async (url, options = {}) => {
+    assert.equal(options.headers?.Authorization, undefined);
     if (url === "https://gpu.example.com/system_stats") return Response.json({ system: {} });
     if (url === "https://gpu.example.com/models/diffusion_models")
       return Response.json(["wan2.2_ti2v_5B_fp16.safetensors"]);
     throw new Error("unexpected " + url);
   };
   const service = fakeServices(external);
-  const env = baseEnv(fakeBucket());
+  const env = { ...baseEnv(fakeBucket()), SELF_HOSTED_VIDEO_API_KEY: "must-not-leak" };
   await routeVideoGeneration(memberReq("/api/ai/videos/self-hosted/server", "PUT",
     { type: "comfyui", base_url: "https://gpu.example.com" }), env, service.fetcher);
   const tested = await routeVideoGeneration(
@@ -386,7 +411,7 @@ test("custom server lifecycle: dispatch, poll with progress, store with provenan
   const external = async (url, options = {}) => {
     if (url === "https://gpu.example.com/jobs" && options.method === "POST") {
       dispatched = JSON.parse(options.body);
-      assert.equal(options.headers.Authorization, "Bearer member-secret-key");
+      assert.equal(options.headers.Authorization, undefined);
       return Response.json({ accepted: true, server_job_id: "srv-1" });
     }
     if (url === "https://gpu.example.com/jobs/srv-1") {
@@ -400,7 +425,7 @@ test("custom server lifecycle: dispatch, poll with progress, store with provenan
     throw new Error("unexpected " + url);
   };
   const service = fakeServices(external);
-  // Credential comes from the server-side env binding only.
+  // A legacy deployment-wide credential must NOT be disclosed to a member URL.
   const env = { ...baseEnv(fakeBucket()), SELF_HOSTED_VIDEO_API_KEY: "member-secret-key" };
   await routeVideoGeneration(memberReq("/api/ai/videos/self-hosted/server", "PUT",
     { type: "custom", base_url: "https://gpu.example.com" }),
@@ -501,8 +526,10 @@ test("connector lifecycle: token shown once, pickup, return bytes, idempotent", 
       headers: { "x-ifund-connector-token": token, "content-type": "video/mp4" },
       body: mp4Bytes(),
     }), env, service.fetcher);
-  const done = await complete();
-  assert.equal((await done.json()).job.state, "completed");
+  const responses = await Promise.all([complete(), complete()]);
+  const states = await Promise.all(responses.map(async res => (await res.json()).job.state));
+  assert.ok(states.includes("completed"));
+  assert.ok(states.every(state => ["saving", "completed"].includes(state)));
   assert.equal(service.media.length, 1);
   assert.equal(service.state.ownerCompleteCalls, 1);
   const again = await complete();
@@ -546,7 +573,7 @@ test("signed custom callback completes and stores; bad signature is refused", as
     throw new Error("unexpected " + url);
   };
   const service = fakeServices(external);
-  // Credential comes from the server-side env binding only.
+  // A legacy deployment-wide credential must NOT be disclosed to a member URL.
   const env = { ...baseEnv(fakeBucket()), SELF_HOSTED_VIDEO_API_KEY: "member-secret-key" };
   await routeVideoGeneration(memberReq("/api/ai/videos/self-hosted/server", "PUT",
     { type: "custom", base_url: "https://gpu.example.com" }), env, service.fetcher);

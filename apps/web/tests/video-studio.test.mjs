@@ -43,7 +43,7 @@ test("video studio component drives the real job lifecycle and never fakes a res
   assert.match(component, /labelled uploaded, never IFund-generated/);
   // The context doc shapes short clips for vertical feeds: 9:16 is the
   // default format, one idea per video, one clear ask.
-  assert.match(component, /const \[ratio, setRatio\] = useState\("9:16"\)/);
+  assert.match(component, /const \[ratio, setRatio\] = useState\(initialDraft\?\.ratio\|\|"9:16"\)/);
   assert.match(component, /One idea per video, with one clear ask/);
 });
 

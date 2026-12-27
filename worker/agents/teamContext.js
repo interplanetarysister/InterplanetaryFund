@@ -62,9 +62,9 @@ export function redactTeamCredentials(value) {
     .replace(/\b(Authorization\s*:\s*(?:Basic|Bearer)\s+)[A-Za-z0-9+/_=-]{4,}/gi,"$1[redacted]")
     .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9+/_=-]{8,}/gi,"$1 [redacted]")
     .replace(/\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,"[redacted credential]")
-    .replace(/\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{12,}|xox[baprs]-[A-Za-z0-9-]{12,})\b/g,"[redacted credential]")
+    .replace(/\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{12,}|github_pat_[A-Za-z0-9_]{12,}|xox[baprs]-[A-Za-z0-9-]{12,})\b/g,"[redacted credential]")
     // Prefixed environment variable names such as PAYPAL_CLIENT_SECRET.
-    .replace(/\b((?:[A-Za-z0-9]+_)*(?:password|passphrase|api_key|access_token|refresh_token|client_secret|private_key|oauth_code|authorization|secret))(\s*[:=]\s*)(["']?)([^\s,;}"']+)(["']?)/gi,
+    .replace(/\b((?:[A-Za-z0-9]+_)*(?:password|passphrase|api_key|access_token|refresh_token|client_secret|private_key|oauth_code|authorization|token|secret))(\s*[:=]\s*)(["']?)([^\s,;}"']+)(["']?)/gi,
       (_match,key,separator,open,_secret,close)=>key+separator+open+"[redacted]"+close);
 }
 

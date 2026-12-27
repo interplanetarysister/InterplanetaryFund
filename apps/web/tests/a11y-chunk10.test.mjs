@@ -81,7 +81,7 @@ const at = (input) => `${input.file}:${input.line}`;
 
 test("every search input declares inputMode=search and autoComplete=off", () => {
   const search = byType("search");
-  assert.equal(search.length, 11, // +command-bar search Phase 1
+  assert.equal(search.length, 14, // +command-bar search Phase 1
      search.map(at).join(", "));
   for (const input of search) {
     assert.match(input.tag, /\binputMode="search"/, at(input));
@@ -91,7 +91,7 @@ test("every search input declares inputMode=search and autoComplete=off", () => 
 
 test("every url input declares inputMode=url", () => {
   const url = byType("url");
-  assert.equal(url.length, 12, url.map(at).join(", "));
+  assert.equal(url.length, 13, url.map(at).join(", "));
   for (const input of url) {
     assert.match(input.tag, /\binputMode="url"/, at(input));
     // Autocorrect guard from chunk 2 stays on every URL field.

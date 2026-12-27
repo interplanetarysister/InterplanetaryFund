@@ -139,10 +139,10 @@ test("scanner self-check: synthetic defects are caught, audited shapes are not",
 
 test("heading inventory pinned: 561 headings, multi-h1 files are the audited branch set", () => {
   const { headings } = scan();
-  assert.equal(headings.length, 561); // +3 mail PRs drift on main, +3 visual redesign 2026-12-19
+  assert.equal(headings.length, 563); // +3 mail PRs drift on main, +3 visual redesign 2026-12-19
   const byTag = {};
   for (const site of headings) byTag[site.tag] = (byTag[site.tag] || 0) + 1;
-  assert.deepEqual(byTag, { h1: 121, h2: 277, h3: 133, h4: 24, h5: 6 });
+  assert.deepEqual(byTag, { h1: 121, h2: 278, h3: 134, h4: 24, h5: 6 });
   const h1ByFile = {};
   for (const site of headings.filter((s) => s.tag === "h1")) {
     h1ByFile[site.file] = (h1ByFile[site.file] || 0) + 1;
@@ -180,10 +180,10 @@ test("only source-order heading skip is CampaignAnalysis, covered by StepCard's 
 
 test("landmarks pinned: 227 total, every nav labeled, no duplicate nav names", () => {
   const { landmarks } = scan();
-  assert.equal(landmarks.length, 227); // +workspace groups nav 2026-12-19, +Our Story header+nav (labelled IFund) drawer repair
+  assert.equal(landmarks.length, 228); // +workspace groups nav 2026-12-19, +Our Story header+nav (labelled IFund) drawer repair
   const byTag = {};
   for (const site of landmarks) byTag[site.tag] = (byTag[site.tag] || 0) + 1;
-  assert.deepEqual(byTag, { header: 92, main: 99, nav: 23, footer: 4, aside: 9 });
+  assert.deepEqual(byTag, { header: 92, main: 99, nav: 23, footer: 5, aside: 9 });
   assert.deepEqual(landmarks.filter(isUnlabeledNav), []);
   assert.deepEqual(landmarks.filter(isUnlabeledTopAside), []);
   // Literal nav names are unique; the one dynamic nav (StageKit)

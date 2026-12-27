@@ -779,3 +779,68 @@ html:not(.dark) .ifund-night-card .ifund-card-title { color: #f7f3ec; }
    prompt and unified project survive auto-opening a generated image
    in the Editor. */
 .ifund-studio-generator-panel[hidden] { display: none; }
+
+/* Shared media project frame uses the shell's measured nav clearance,
+   not a second viewport subtraction. Long forms stay inside the viewport. */
+.ifund-project-frame {position:relative; min-height:0;}
+.ifund-project-heading,.ifund-project-tools,.ifund-project-current,.ifund-project-actions,.ifund-project-prompt,.ifund-project-entry,.ifund-project-tour {background:color-mix(in srgb,hsl(var(--card)) 94%,transparent);border:1px solid hsl(var(--border));border-radius:.9rem;padding:.3rem .5rem;box-shadow:0 2px 9px #0001;}
+.ifund-project-heading,.ifund-project-current,.ifund-project-actions,.ifund-project-tools {display:flex;align-items:center;justify-content:space-between;gap:.35rem;min-width:0;flex-shrink:0;}
+.ifund-project-workspace {display:flex;flex:1 1 auto;min-height:0;flex-direction:column;gap:.3rem;overflow:hidden;}
+.ifund-project-frame [hidden] {display:none!important;}
+.ifund-project-tabs {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.25rem;}
+.ifund-project-tabs button {min-width:0;padding:.35rem .1rem;font-size:clamp(.65rem,2.8vw,.9rem);min-height:40px;}
+.ifund-project-tools {justify-content:flex-start;flex-wrap:wrap;}
+.ifund-project-tools button {flex:1 1 auto;min-height:35px;font-size:.75rem;font-weight:600;border-radius:.5rem;background:hsl(var(--muted));padding:0 .2rem;}
+.ifund-project-current {font-size:.78rem;min-height:1.8rem;}
+.ifund-project-current strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
+.ifund-project-current span {flex-shrink:0;max-width:55%;overflow-wrap:anywhere}
+.ifund-project-status {flex-shrink:0;overflow:auto;max-height:3rem;}
+.ifund-project-status:empty {display:none;}
+.ifund-project-content {flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding:.5rem;border-radius:.7rem;padding:.15rem;}
+.ifund-project-content .ifund-studio-panel,.ifund-project-content .ifund-unified-editor,.ifund-project-content .ifund-unified-panel {height:auto;max-height:none;overflow:visible;display:block;}
+.ifund-project-entry-wrap {overflow:auto;min-height:0;display:grid;place-items:center;flex:1 1 auto;}
+.ifund-project-entry {width:min(100%,42rem);padding:.75rem;display:grid;gap:.5rem;}
+.ifund-project-entry-action {min-height:44px;text-align:left;border-radius:.7rem;padding:.4rem .6rem;border:1px solid hsl(var(--border));font-weight:600;background:hsl(var(--muted));}
+.ifund-project-entry-action small {display:block;font-weight:400;color:hsl(var(--muted-foreground));}
+.ifund-project-entry-action:disabled {opacity:.55;}
+.ifund-project-actions button {flex:1;font-size:.8rem;white-space:nowrap;padding:.35rem;}
+.ifund-project-prompt {flex-shrink:0;font-size:.88rem;}
+.ifund-project-tour {position:absolute;inset:auto .6rem .6rem;z-index:15;padding:.8rem;max-height:85%;overflow:auto;background:hsl(var(--card));box-shadow:0 8px 25px #0006;display:grid;gap:.5rem;}
+.ifund-project-tour button {min-height:44px;padding:.2rem .6rem;border:1px solid hsl(var(--border));border-radius:.6rem;}
+.ifund-project-finder{flex-shrink:0;position:relative;z-index:10}
+.ifund-project-finder label{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+.ifund-project-finder input{min-height:35px;font-size:.85rem}
+@media(max-height:620px){.ifund-project-heading p,.ifund-project-current{display:none}.ifund-project-tools button,.ifund-project-tabs button{min-height:30px}.ifund-project-heading button,.ifund-project-actions button{min-height:36px}.ifund-project-prompt textarea{min-height:1.6rem}}
+
+/* Eclipse: one persistent canvas above the bounded tool inspector.
+ * The same video element stays mounted when switching tool or Player mode. */
+.ifund-project-frame .ifund-project-heading h1 {font-size:clamp(.95rem,3.4vw,1.25rem);line-height:1.2;}
+.ifund-project-frame .ifund-project-heading button {min-height:44px;padding:.35rem .45rem;font-size:.75rem;white-space:nowrap;}
+.ifund-project-frame .ifund-project-heading {gap:.25rem;}
+.ifund-eclipse-stage {display:grid;place-items:center;flex:0 1 clamp(7rem,26dvh,18rem);min-height:3.75rem;overflow:hidden;container-type:size;background:#080d1a;border-radius:.65rem;border:1px solid hsl(var(--border));}
+.ifund-eclipse-stage-expanded {flex:1 1 auto;min-height:0;}
+.ifund-eclipse-canvas {height:auto;width:min(100cqw,calc(100cqh * var(--eclipse-ratio)));max-width:100cqw;max-height:100cqh;min-width:0;overflow:hidden;background:#050816;position:relative;}
+/* Use the project's aspect ratio, fitted inside both dimensions. */
+.ifund-eclipse-canvas > div {height:100%;width:100%;}
+.ifund-eclipse-stage .ifund-eclipse-canvas video,.ifund-eclipse-stage .ifund-eclipse-canvas img {display:block;width:100%;height:100%;}
+.ifund-project-frame .ifund-project-current {min-height:1.8rem;}
+@media(max-width:380px){.ifund-project-frame .ifund-project-heading button {font-size:.68rem;padding:.2rem .3rem;}}
+@media(max-height:620px){.ifund-eclipse-stage:not(.ifund-eclipse-stage-expanded){flex-basis:7rem;}}
+
+/* EclipseStudio Android Color.kt (owner's original), adapted to the IFund
+ * workspace. Keep IFund's light theme; the media viewport itself stays dark. */
+.ifund-project-frame {--eclipse-void:#05070f;--eclipse-orbit:#0c1120;--eclipse-panel:#12182b;--eclipse-panel-high:#19223b;--eclipse-border:#253052;--eclipse-amber:#ffb347;--eclipse-amber-ink:#1c1000;--eclipse-cyan:#5ce1e6;--eclipse-muted:#9aa7c7;--eclipse-ink:#f2f5fc;}
+.ifund-project-frame .ifund-project-heading h1 {font-family:'Space Grotesk',var(--font-heading),sans-serif;font-weight:700;letter-spacing:-.025em;}
+.ifund-project-frame .ifund-eclipse-stage {background:var(--eclipse-void);border-color:var(--eclipse-border);border-radius:1rem;}
+.ifund-project-frame .ifund-eclipse-canvas {background:var(--eclipse-orbit);}
+.ifund-project-frame .ifund-project-tabs button {min-height:44px;}
+.dark .ifund-project-frame :is(.ifund-project-heading,.ifund-project-current,.ifund-project-actions,.ifund-project-prompt,.ifund-project-entry,.ifund-project-tour,.ifund-project-tools,.ifund-project-tabs) {background:var(--eclipse-orbit);border-color:var(--eclipse-border);color:var(--eclipse-ink);}
+.dark .ifund-project-frame :is(.ifund-project-tools button,.ifund-project-entry-action,.ifund-project-tabs button) {background:var(--eclipse-panel);color:var(--eclipse-ink);border-color:var(--eclipse-border);}
+.dark .ifund-project-frame .ifund-project-tabs button[aria-selected="true"],
+.dark .ifund-project-frame .ifund-project-heading button[aria-pressed="true"] {background:var(--eclipse-amber);color:var(--eclipse-amber-ink);border-color:var(--eclipse-amber);}
+.dark .ifund-project-frame .ifund-project-tabs button[aria-selected="true"]::after {opacity:0;}
+.dark .ifund-project-frame .ifund-project-heading .text-muted-foreground,
+.dark .ifund-project-frame .ifund-project-entry-action small {color:var(--eclipse-muted);}
+.ifund-project-frame :is(button,input,textarea,select):focus-visible {outline:2px solid #1b8294;outline-offset:2px;}
+.dark .ifund-project-frame :is(button,input,textarea,select):focus-visible {outline-color:var(--eclipse-cyan);}
+@media(max-height:620px){.ifund-project-frame .ifund-project-tabs button {min-height:36px;}}
