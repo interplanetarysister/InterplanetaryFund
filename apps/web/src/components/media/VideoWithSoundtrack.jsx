@@ -9,9 +9,10 @@ import { getVideoSoundtrack, clipAudioBlobUrl, clipLoops, clampGain, audioSessio
 import { useAuthSession } from "@/hooks/useAuthSession";
 import AudioVisualizer from "./AudioVisualizer";
 
-export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className = "", label = "Video" }) {
+export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className = "", label = "Video", externalVideoRef, videoClassName, videoStyle, onLoadedMetadata, compact = false }) {
   const { user } = useAuthSession();
-  const videoRef = useRef(null);
+  const internalVideoRef = useRef(null);
+  const videoRef = externalVideoRef || internalVideoRef;
   const audioRef = useRef(null);
   const audioUrlRef = useRef("");
   const [soundtrack, setSoundtrack] = useState(null);
@@ -30,6 +31,7 @@ export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className 
 
   useEffect(() => {
     let alive = true;
+    audioRef.current?.pause();
     setSoundtrack(null);
     setAudioUrl("");
     setAudioError("");
@@ -52,6 +54,7 @@ export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className 
     })();
     return () => {
       alive = false;
+      audioRef.current?.pause();
       if (audioUrlRef.current) { URL.revokeObjectURL(audioUrlRef.current); audioUrlRef.current = ""; }
     };
   }, [videoMediaId, user?.id, revision]);
@@ -73,6 +76,9 @@ export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className 
     if (Math.abs(audio.currentTime - target) > 0.3) audio.currentTime = target;
   }
 
+  function onAudioCanPlay(){
+    if(videoRef.current && !videoRef.current.paused){syncAudioToVideo();audioRef.current?.play().catch(()=>{});}
+  }
   function onPlay() {
     setPlaying(true);
     const audio = audioRef.current;
@@ -90,8 +96,8 @@ export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className 
   }
 
   return (
-    <div className={className}>
-      <div className={soundtrack?.clip_id ? "ifund-video-sound-frame" : ""}>
+    <div className={compact ? "relative h-full w-full" : className}>
+      <div className={compact ? "h-full w-full" : soundtrack?.clip_id ? "ifund-video-sound-frame" : ""}>
       <video
         ref={videoRef}
         src={videoSrc}
@@ -99,7 +105,9 @@ export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className 
         playsInline
         preload="metadata"
         aria-label={label}
-        className="w-full rounded-xl bg-black"
+        className={videoClassName || "w-full rounded-xl bg-black"}
+        style={videoStyle}
+        onLoadedMetadata={onLoadedMetadata}
         onPlay={onPlay}
         onPause={onPause}
         onSeeking={syncAudioToVideo}
@@ -107,8 +115,8 @@ export default function VideoWithSoundtrack({ videoSrc, videoMediaId, className 
         onEnded={onEnded}
       />
       </div>
-      {audioUrl && <audio ref={audioRef} src={audioUrl} preload="auto" className="hidden" />}
-      {soundtrack?.clip_id && audioUrl ? (
+      {audioUrl && <audio ref={audioRef} src={audioUrl} preload="auto" onCanPlay={onAudioCanPlay} className="hidden" />}
+      {compact ? (soundtrack?.clip_id || audioError ? <span role="status" className="pointer-events-none absolute left-1 top-1 max-w-[90%] rounded bg-black/80 px-2 py-1 text-xs text-white">{audioError ? "Attached sound unavailable" : audioUrl ? "Sound attached" : "Loading sound…"}</span> : null) : soundtrack?.clip_id && audioUrl ? (
         <>
           <p className="mt-3">
             <span className="ifund-sound-pill">

@@ -1265,10 +1265,12 @@ html.dark body .ifund-cosmic-panel:not(.ifund-night-card) {
    4.51:1 / 4.13:1 against background and 4.72:1 / 3.60:1 against card.
    Unlayered so it wins over the border-border utility; cards, buttons and
    other decorative borders keep --border. Focus ring (--ring) is 4.88:1
-   light / 13.52:1 dark against background. */
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="hidden"]).border-border,
-textarea.border-border,
-select.border-border {
+   light / 13.52:1 dark against background. Attribute selectors intentionally
+   avoid Tailwind expanding this authored .border-border rule inside the global
+   @apply border-border and producing invalid input* / textarea* selectors. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="hidden"])[class~="border-border"],
+textarea[class~="border-border"],
+select[class~="border-border"] {
   border-color: hsl(var(--input));
 }
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="hidden"]):focus-visible,

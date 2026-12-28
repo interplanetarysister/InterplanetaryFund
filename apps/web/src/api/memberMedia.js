@@ -20,10 +20,11 @@ export function validateLibraryFile(file){
    return "Use a valid file name and extension matching the chosen media format.";
  return "";
 }
-async function withMember(client,work){
+async function withMember(client,work,expectedOwnerId){
  const before=await client.auth.getUser(),user=before.data?.user;
  if(before.error||!isVerifiedEmailUser(user)||!UUID.test(user?.id||""))
   throw Error("Sign in with a confirmed email account to manage uploaded media.");
+ if(expectedOwnerId!==undefined&&user.id!==expectedOwnerId)throw Error("Your account changed before the media request.");
  const guard=createOwnerSessionGuard(client.auth,user.id);
  try{return await guard.run(async()=>{
   const status=await verifyAccountLifecycle(client,user);
@@ -69,7 +70,7 @@ export async function listMyMedia(client,{fetcher=fetch}={}){
   return data.items;
  });
 }
-export async function uploadMyMedia(client,file,{fetcher=fetch,source=null,prompt=null,provenanceReceipt=null}={}){
+export async function uploadMyMedia(client,file,{fetcher=fetch,source=null,prompt=null,provenanceReceipt=null,expectedOwnerId}={}){
  const error=validateLibraryFile(file);if(error)throw Error(error);
  return withMember(client,async({token})=>{
   const r=await requestMedia(fetcher,"POST","/api/media/library",token,{
@@ -86,7 +87,7 @@ export async function uploadMyMedia(client,file,{fetcher=fetch,source=null,promp
    data.kind!==LIBRARY_MIME[file.type][0]||!/^[a-f0-9]{64}$/.test(data.sha256||""))
    throw Error("Uploaded media receipt was invalid.");
   return data;
- });
+ },expectedOwnerId);
 }
 export async function downloadMyMedia(client,item,{fetcher=fetch}={}){
  return withMember(client,async({ownerId,token})=>{

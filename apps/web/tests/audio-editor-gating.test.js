@@ -37,7 +37,7 @@ test("video studio shows the sound picker after a video completes; media studio 
   assert.match(video, /<SoundtrackPicker videoMediaId=\{job\.media_id\}/);
   const studio = read("../src/pages/MediaStudio.jsx");
   assert.match(studio, /import VideoSoundtrackSection from "@\/components\/media\/VideoSoundtrackSection";/);
-  assert.match(studio, /<VideoSoundtrackSection \/>/);
+  assert.match(studio, /<VideoSoundtrackSection projectItem=\{selected\}/);
   assert.doesNotMatch(studio, /There is\s+no audio backend/);
 });
 

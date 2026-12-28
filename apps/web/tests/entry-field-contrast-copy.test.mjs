@@ -47,7 +47,7 @@ test('entry-field --input and focus --ring clear 3:1 in both themes', () => {
     assert.ok(ratio(ring, card) >= 3, label + ' ring vs card ' + ratio(ring, card).toFixed(2));
   }
   // Fields that use the decorative border token get the input boundary.
-  assert.match(css, /textarea\.border-border,\nselect\.border-border \{\n  border-color: hsl\(var\(--input\)\);/);
+  assert.match(css, /textarea\[class~="border-border"\],\nselect\[class~="border-border"\] \{\n  border-color: hsl\(var\(--input\)\);/);
   assert.match(css, /textarea:focus-visible,\nselect:focus-visible \{\n  outline: 2px solid hsl\(var\(--ring\)\);/);
 });
 

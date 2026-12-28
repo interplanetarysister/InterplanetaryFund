@@ -106,7 +106,7 @@ test("graded video export records the preview with its sound and refuses honestl
   assert.match(page, /Clips longer than 2 minutes cannot be exported/);
   assert.match(page, /This browser cannot record a graded video/);
   assert.match(page, /This browser cannot bake the viewing settings into a video/);
-  assert.match(page, /records the clip in real time with its sound/);
+  assert.match(page, /records the clip in real time with sound from the original file, not a separately attached soundtrack/);
   assert.match(page, /The original file is unchanged/);
   // A natural end pauses the element too — only a real mid-clip pause
   // may fail the export.

@@ -5,7 +5,11 @@ const source = readFileSync(new URL("../src/pages/MediaStudio.jsx", import.meta.
 const css = readFileSync(new URL("../src/styles-ifund-studio.css", import.meta.url), "utf8");
 
 test("the primary visual canvas is shared across editing tools and expanded Player mode", () => {
-  assert.equal((source.match(/ref=\{videoRef\}/g) || []).length, 1);
+  assert.equal((source.match(/externalVideoRef=\{videoRef\}/g) || []).length, 1);
+  assert.doesNotMatch(source, /<video[\s>]/);
+  const player=readFileSync(new URL("../src/components/media/VideoWithSoundtrack.jsx",import.meta.url),"utf8");
+  assert.match(player,/const videoRef = externalVideoRef \|\| internalVideoRef/);
+  assert.match(player,/onSeeking=\{syncAudioToVideo\}/);
   assert.match(source, /started && hasVisual && <section aria-label="Eclipse media player"/);
   assert.match(source, /showPlayer \? "ifund-eclipse-stage-expanded"/);
   assert.match(source, /safeZone && editing && !showPlayer/);
@@ -18,7 +22,7 @@ test("the primary visual canvas is shared across editing tools and expanded Play
 test("account changes close Player and guard late private-library and Gemini responses", () => {
   assert.match(source, /setPlayerMode\(false\);setCampaignId/);
   assert.match(source, /if \(!authRevision\) apply\(data\?\.user\)/);
-  assert.match(source, /const blob = await downloadMyMedia\(authClient\(\), row\);\s*if \(ownerRef\.current !== owner\) return;/);
+  assert.match(source, /const blob = await downloadMyMedia\(authClient\(\), row\);\s*if \(ownerRef\.current !== owner \|\| !isCurrentProject\(scope\)\) return;/);
   assert.match(source, /data\.session\.user\?\.id !== owner \|\| ownerRef\.current !== owner/);
   assert.match(source, /if \(ownerRef\.current !== owner\) return;\s*const text = typeof result\?\.text/);
 });

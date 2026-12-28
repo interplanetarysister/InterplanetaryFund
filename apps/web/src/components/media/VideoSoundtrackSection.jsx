@@ -9,7 +9,22 @@ import SoundtrackPicker from "./SoundtrackPicker";
 import VideoWithSoundtrack from "./VideoWithSoundtrack";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
 
-export default function VideoSoundtrackSection() {
+export default function VideoSoundtrackSection({projectItem, onChooseLibrary, onSaveVideo, saving=false}={}) {
+  if(onChooseLibrary) return (
+    <CollapsibleSection title="Sound for your video" accent="violet" ariaLabel="Sound for your selected video"
+      description="Sound plays in the shared Eclipse player. It is not baked into downloaded video files.">
+      {projectItem?.kind==="video" && projectItem.mediaId ? (
+        <SoundtrackPicker key={projectItem.mediaId} videoMediaId={projectItem.mediaId} videoTitle={projectItem.name}/>
+      ) : projectItem?.kind==="video" && projectItem.file ? (
+        <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-input px-4 font-semibold" disabled={saving} onClick={onSaveVideo}>{saving?"Saving…":"Save video to attach sound"}</button>
+      ) : (
+        <button type="button" className="ifund-interactive min-h-11 rounded-xl border border-input px-4 font-semibold" onClick={onChooseLibrary}>Choose a saved video from Library</button>
+      )}
+    </CollapsibleSection>
+  );
+  return <SavedVideoSoundtrackSection/>;
+}
+function SavedVideoSoundtrackSection() {
   const [videos, setVideos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

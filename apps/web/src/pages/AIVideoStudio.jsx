@@ -111,7 +111,7 @@ const SERVER_TYPES = [
  * the deployment has not enabled the provider flag, this section says so
  * plainly instead of pretending to generate.
  */
-export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedImage, videoFocusNonce, activeSection, onSectionChange, generateRef, initialDraft, onDraftChange, projectCampaignId, onCampaignChange, promptValues, onPromptChange, onVideoReady, donationCampaignId = "" } = {}) {
+export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedImage, videoFocusNonce, activeSection, onSectionChange, generateRef, initialDraft, onDraftChange, projectCampaignId, onCampaignChange, promptValues, onPromptChange, onVideoReady, projectOwnerId, donationCampaignId = "" } = {}) {
   const [availability, setAvailability] = useState("checking");
   const [platformEnabled, setPlatformEnabled] = useState(false);
   const [selfHostedAvailable, setSelfHostedAvailable] = useState(false);
@@ -196,15 +196,17 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
             thumb_url: generatedImage.url || "",
             description: generatedImage.description || "",
             provenance: generatedImage.provenance || "ifund-image" });
-          if (!promptValues && !promptEditedRef.current && !prompt.trim() && generatedImage.description)
-            setPrompt(motionPromptForImage(generatedImage.description));
+          if (!promptEditedRef.current && generatedImage.description) {
+            if(promptValues)onPromptChange?.(prev=>prev.videoPrompt?.trim()?prev:{...prev,videoPrompt:motionPromptForImage(generatedImage.description)});
+            else if(!prompt.trim())setPrompt(motionPromptForImage(generatedImage.description));
+          }
           requestId.current = "";
           refreshLibrary().catch(() => {});
           return;
         }
         if (!generatedImage.file) return;
         const receipt = await uploadMyMedia(authClient(), generatedImage.file,
-          { source: "uploaded",
+          { source: "uploaded", expectedOwnerId: generatedImage.ownerId,
             prompt: generatedImage.description
               ? { title: generatedImage.title || "", description: generatedImage.description, style: generatedImage.style || "" }
               : null });
@@ -216,8 +218,10 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
           thumb_url: generatedImage.url || "",
           description: generatedImage.description || row?.prompt_description || "",
           provenance: row?.provenance || "uploaded" });
-        if (!promptEditedRef.current && !prompt.trim() && generatedImage.description)
-          setPrompt(motionPromptForImage(generatedImage.description));
+        if (!promptEditedRef.current && generatedImage.description) {
+          if(promptValues)onPromptChange?.(prev=>prev.videoPrompt?.trim()?prev:{...prev,videoPrompt:motionPromptForImage(generatedImage.description)});
+          else if(!prompt.trim())setPrompt(motionPromptForImage(generatedImage.description));
+        }
         requestId.current = "";
       } catch (cause) {
         if (mounted.current)
@@ -708,7 +712,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
     if (!file || busy) return;
     setBusy("upload"); setError("");
     try {
-      const receipt = await uploadMyMedia(authClient(), file, { source: "uploaded" });
+      const receipt = await uploadMyMedia(authClient(), file, { source: "uploaded", expectedOwnerId:projectOwnerId });
       const images = await refreshLibrary();
       const row = images.find((item) => item.id === receipt.id);
       if (!row) throw new Error("The still was uploaded but is not in your library list yet. Refresh in a moment.");
@@ -747,7 +751,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
       if (!blob) throw new Error("That frame could not be captured.");
       const file = new File([blob], "extracted-frame.jpg", { type: "image/jpeg" });
-      const receipt = await uploadMyMedia(authClient(), file, { source: "extracted-frame" });
+      const receipt = await uploadMyMedia(authClient(), file, { source: "extracted-frame", expectedOwnerId:projectOwnerId });
       const images = await refreshLibrary();
       const row = images.find((item) => item.id === receipt.id);
       const frame = { media_id: receipt.id, file_name: row?.file_name || file.name,
@@ -1347,8 +1351,8 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
           ))}
         </div>
         <div role="tabpanel" id="unified-panel-audio" aria-label="Audio tools"
-          hidden={editorTab !== "audio"} className="ifund-unified-panel space-y-4">
-          {job?.state === "completed" && job?.media_id ? (
+          hidden={editorTab !== "audio" || Boolean(onVideoReady)} className="ifund-unified-panel space-y-4">
+          {!onVideoReady && (job?.state === "completed" && job?.media_id ? (
             <>
               <p className="text-sm text-muted-foreground">
                 Generated videos are silent until you attach a clip — narration, music, or
@@ -1361,16 +1365,17 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
               Sound attaches to the finished video. Generate in the Video tab first — the
               project stays put while you switch tabs — then add narration or music here.
             </p>
-          )}
+          ))}
         </div>
         <div role="tabpanel" id="unified-panel-publish" aria-label="Publish tools"
           hidden={editorTab !== "publish"} className="ifund-unified-panel space-y-4">
         {previewUrl && (
           <div className="space-y-3">
-            <VideoWithSoundtrack videoSrc={previewUrl} videoMediaId={job?.media_id} label="Generated video preview" />
+            {!onVideoReady && <VideoWithSoundtrack videoSrc={previewUrl} videoMediaId={job?.media_id} label="Generated video preview" />}
             <p role="status" className="text-sm font-semibold">
               {job?.provenance ? job.provenance + " — saved" : "Saved"} to your private media library.
             </p>
+            {!onVideoReady && <>
             <label className="block text-sm font-medium">Caption
               <textarea className={field} rows={3} maxLength={1000} value={caption}
                 onChange={(e) => setCaption(e.target.value)}
@@ -1393,6 +1398,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
                 Post to IFund Social — video and caption carry over
               </Link>
             )}
+            </>}
             <MediaLibraryLink label="Open it in your media library" />
             <div className="flex flex-wrap gap-3">
               <button type="button" className={button} onClick={retrySave} disabled={Boolean(busy)}>
@@ -1439,7 +1445,7 @@ export default function AIVideoStudio({ onSendToEditor, imageStudio, generatedIm
               )}
             </fieldset>
           )}
-          {!previewUrl && (
+          {!previewUrl && !onVideoReady && (
             <p className="text-sm text-muted-foreground">
               Nothing to publish yet. The finished video lands here and in your private
               library — send it to the Editor, attach it to a campaign or post, or download it.

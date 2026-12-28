@@ -17,6 +17,7 @@ import MediaLibraryLink, { MediaItemThumb } from "@/components/media/MediaLibrar
 import AIImageStudio from "./AIImageStudio";
 import AIVideoStudio from "./AIVideoStudio";
 import VideoSoundtrackSection from "@/components/media/VideoSoundtrackSection";
+import VideoWithSoundtrack from "@/components/media/VideoWithSoundtrack";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import { generateWithGemini, geminiErrorText, isQuotaError } from "@/lib/eclipseGemini.mjs";
 import SearchableSelect from "@/components/ui/SearchableSelect";
@@ -192,6 +193,19 @@ export default function MediaStudio() {
   itemsRef.current = items;
   const [libraryOwnerId, setLibraryOwnerId] = useState(null);
   const ownerRef = useRef(undefined);
+  const projectEpoch = useRef(0);
+  const playbackEpoch = useRef(0);
+  const captureProject = () => ({ owner: ownerRef.current, epoch: projectEpoch.current });
+  const renderedEpoch=projectEpoch.current;
+  const isCurrentProject = scope => scope.epoch === projectEpoch.current && scope.owner === ownerRef.current;
+  function invalidateProject() {
+    projectEpoch.current++;
+    setBusy("");
+    stopMix();
+    stopTone();
+    audioRef.current.buffers = new WeakMap();
+    videoRef.current?.pause();
+  }
   const [libraryRows, setLibraryRows] = useState([]);
   // Generator prompt lives here (controlled) so tab switches, editor
   // round-trips, remounts and session restore never lose it.
@@ -210,6 +224,8 @@ export default function MediaStudio() {
       // are. Resetting here emptied the Editor after generation.
       if (ownerRef.current === ownerId) return;
       ownerRef.current = ownerId;
+      invalidateProject();
+      const scope = captureProject();
       setLibraryOwnerId(ownerId);
       setDraft(loadProject(localStorage,ownerId));
       setPlayerMode(false);setCampaignId("");setVideoPrompt({});setVideoDraft({});setRestoreVideo(null);setProjectRevision(x=>x+1);
@@ -254,14 +270,14 @@ export default function MediaStudio() {
         const byId=new Map(rows.map(row=>[row.id,row]));
         setItems(prev=>prev.map(item=>byId.has(item.mediaId)?{...item,provenance:byId.get(item.mediaId).provenance||"uploaded",provenanceVerified:true}:item));
         const wanted = snapshot?.selected?.mediaId;
-        if (!wanted) return;
+        if (!wanted || !isCurrentProject(scope)) return;
         const existing = itemsRef.current.find((entry) => entry.mediaId === wanted);
         if (existing) { setSelectedId(existing.id); return; }
         const row = rows.find((entry) => entry.id === wanted && !entry.deletion_requested_at);
         if (!row) return;
         try {
           const blob = await downloadMyMedia(authClient(), row);
-          if (!live || ownerRef.current !== ownerId) return;
+          if (!live || !isCurrentProject(scope)) return;
           const file = new File([blob], row.file_name, { type: row.content_type });
           const rowPrompt = promptMetadataFromRow(row);
           const item = addItem({
@@ -287,7 +303,7 @@ export default function MediaStudio() {
       if (event === "TOKEN_REFRESHED") return;
       apply(session?.user || null);
     });
-    return () => { live = false; ownerRef.current = undefined; data?.subscription?.unsubscribe(); };
+    return () => { live = false; ownerRef.current = undefined; projectEpoch.current++; playbackEpoch.current++; data?.subscription?.unsubscribe(); };
     // addItem is a stable-enough helper defined below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -341,7 +357,7 @@ export default function MediaStudio() {
   const [activeSnapshot, setActiveSnapshot] = useState("");
   const [toneId, setToneId] = useState("528");
   const [tonePlaying, setTonePlaying] = useState("");
-  const audioRef = useRef({ ctx: null, master: null, analyser: null, panner: null, gainNodes: {}, sources: [], raf: 0, buffers: new Map(), tone: null, voiceAnalyser: null, clarityFilter: null, duckFactor: 1, duckingEnabled: false, baseMusicGain: 0 });
+  const audioRef = useRef({ ctx: null, master: null, analyser: null, panner: null, gainNodes: {}, sources: [], raf: 0, buffers: new WeakMap(), tone: null, voiceAnalyser: null, clarityFilter: null, duckFactor: 1, duckingEnabled: false, baseMusicGain: 0 });
   const spectrumRef = useRef(null);
 
   const selected = items.find((item) => item.id === selectedId) || null;
@@ -351,6 +367,7 @@ export default function MediaStudio() {
   const editing=tab==="editor";
   function goMode(next){setPlayerMode(false);setStarted(true);setTab(next);viewportRef.current?.scrollTo({top:0});}
   function resetProject(next="image",campaign=""){
+    invalidateProject();
     setSelectedId("");setImagePrompt({title:campaigns.find(c=>c.id===campaign)?.title||"", description:"", style:"interstellar",exactCaption:""});
     setCaption("");setGeneratedImage(null);setVideoFocusNonce(0);setVideoMeta(null);setCampaignId(campaign);setVideoPrompt({});setVideoDraft({});setRestoreVideo(null);
     setProjectRevision(x=>x+1);stopMix();stopTone();setTracks({voice:null,music:null,effects:null});
@@ -358,12 +375,13 @@ export default function MediaStudio() {
     setGains({...presetForId("balanced").gains});setMuted({voice:false,music:false,effects:false});setSoloed({voice:false,music:false,effects:false});setPresetId("balanced");setClarityState(0);setDuckingState(false);setBalance(0);setSnapshotA(null);setSnapshotB(null);
     goMode(next);
   }
-  async function startUpload(file){resetProject(kindForFile(file));const item=await addUpload(file);if(!item)return;
+  async function startUpload(file){resetProject(kindForFile(file));const scope=captureProject();const item=await addUpload(file);if(!item||!isCurrentProject(scope))return;
     setSelectedId(item.id);if(item.kind==="audio"){setTracks({voice:item.file,music:null,effects:null});goMode("audio")}else goMode("editor");
   }
   async function continueProject(){
     if(!draft)return;
     resetProject(draft.editing?"editor":draft.mode,draft.campaignId);
+    const scope=captureProject();
     setImagePrompt(draft.imagePrompt||imagePrompt);setCaption(draft.caption||"");
     setVideoPrompt(draft.promptFields||{});setRestoreVideo(draft.video||{});setVideoDraft(draft.video||{});
     const editor=draft.editor||{},audio=draft.audio||{};
@@ -374,14 +392,15 @@ export default function MediaStudio() {
     else if(draft.mediaId){
       const owner=ownerRef.current;
       try{
-        const rows=await listMyMedia(authClient());const row=rows.find(r=>r.id===draft.mediaId&&!r.deletion_requested_at);
+        const rows=await listMyMedia(authClient());if(!isCurrentProject(scope))return;const row=rows.find(r=>r.id===draft.mediaId&&!r.deletion_requested_at);
         if(!row)throw Error("Saved media is no longer in your library.");
         const blob=await downloadMyMedia(authClient(),row);
-        if(ownerRef.current!==owner)return;
+        if(ownerRef.current!==owner||!isCurrentProject(scope))return;
         const item=addItem({file:new File([blob],row.file_name,{type:row.content_type}),url:URL.createObjectURL(blob),name:row.file_name,kind:row.content_kind,mediaId:row.id,provenance:row.provenance||"uploaded",provenanceVerified:true,source:sourceForProvenance(row.provenance),sessionOnly:false});
         setSelectedId(item.id);
-      }catch(e){setError(e.message||"Your saved media could not be reopened. Choose it from Library.");}
+      }catch(e){if(isCurrentProject(scope))setError(e.message||"Your saved media could not be reopened. Choose it from Library.");}
     }
+    if (!isCurrentProject(scope)) return;
     setNotice(draft.pendingMedia?"Draft settings reopened on this device. Reopen any session-only media or audio tracks.":"On-device draft reopened.");
   }
   function storeProject(){
@@ -502,6 +521,7 @@ export default function MediaStudio() {
   async function openLibraryRow(row) {
     if (!row) return;
     const owner = ownerRef.current;
+    const scope=captureProject();
     if (!owner) return;
     const rowPrompt = promptMetadataFromRow(row);
     if (rowPrompt.title || rowPrompt.description)
@@ -519,7 +539,7 @@ export default function MediaStudio() {
     setError("");
     try {
       const blob = await downloadMyMedia(authClient(), row);
-      if (ownerRef.current !== owner) return;
+      if (ownerRef.current !== owner || !isCurrentProject(scope)) return;
       const file = new File([blob], row.file_name, { type: row.content_type });
       const item = addItem({
         file, url: URL.createObjectURL(blob), name: row.file_name,
@@ -533,12 +553,13 @@ export default function MediaStudio() {
       });
       sendToEditor(item);
     } catch (cause) {
-      setError(cause?.message || "That library item could not be opened.");
+      if(isCurrentProject(scope))setError(cause?.message || "That library item could not be opened.");
     }
   }
 
   async function addUpload(file, source = "uploaded") {
     if (!file) return null;
+    const scope=captureProject();
     const kind = kindForFile(file);
     const url = URL.createObjectURL(file);
     const item = addItem({ file, url, name: file.name, kind, source });
@@ -546,9 +567,10 @@ export default function MediaStudio() {
       const dataUrl = await readAsDataUrl(file);
       // Prefer the data URL as the item's address: the blob URL is owned by
       // the uploader and may be revoked, while the data URL survives.
+      if (!isCurrentProject(scope)) return null;
       if (dataUrl) setItems((current) => current.map((entry) => (entry.id === item.id ? { ...entry, dataUrl, url: dataUrl } : entry)));
     }
-    return item;
+    return isCurrentProject(scope) ? item : null;
   }
 
   // Import a public video from a link for preview: YouTube / Vimeo play
@@ -671,6 +693,7 @@ export default function MediaStudio() {
 
   // --- Generator wiring: AI Image Studio stays the only image generator. ---
   function handleArtworkReady({ file, url, kind, prompt }) {
+    if(ownerRef.current!==libraryOwnerId||projectEpoch.current!==renderedEpoch)return;
     if (!file || !url) return;
     const item = addItem({ file, url, name: file.name || "Generated artwork", kind: "image", source: "generated", provenance: kind === "improved" ? "uploaded" : "ifund-image",
       promptTitle: prompt?.title || imagePrompt.title,
@@ -694,11 +717,12 @@ export default function MediaStudio() {
   // Auto-save receipt: attach the private-library row to the studio
   // item and hand the still to the unified project as its start frame.
   function handleArtworkStored({ mediaId, file, kind, prompt, provenance }) {
+    if(ownerRef.current!==libraryOwnerId||projectEpoch.current!==renderedEpoch)return;
     if (!mediaId) return;
     const targetId = lastGeneratedRef.current?.id;
     setItems((current) => current.map((entry) =>
       (entry.id === targetId || entry.file === file ? { ...entry, mediaId, provenance: provenance || "uploaded", provenanceVerified:true, sessionOnly: false } : entry)));
-    setGeneratedImage({ nonce: Date.now(), mediaId, file,
+    setGeneratedImage({ nonce: Date.now(), ownerId: ownerRef.current, mediaId, file,
       fileName: file?.name || "Generated artwork",
       description: prompt?.description || imagePrompt.description,
       title: prompt?.title || imagePrompt.title,
@@ -711,6 +735,7 @@ export default function MediaStudio() {
   // start frame in the unified project and its Video tab opens.
   async function turnIntoVideo(item) {
     if (!item || item.kind !== "image") return;
+    const scope=captureProject();
     setSelectedId(item.id);
     let file = item.file || null;
     if (!item.mediaId && !file && (item.dataUrl || item.url)) {
@@ -722,12 +747,13 @@ export default function MediaStudio() {
         file = new File([blob], item.name || "studio-image.jpg", { type: blob.type || "image/jpeg" });
       } catch { file = null; }
     }
+    if (!isCurrentProject(scope)) return;
     if (!item.mediaId && !file) {
       setError("This image cannot be loaded as a start frame from this session. Download it, then pick it from your library stills in the Generator Image tab.");
       return;
     }
     setError("");
-    setGeneratedImage({ nonce: Date.now(), mediaId: item.mediaId || "",
+    setGeneratedImage({ nonce: Date.now(), ownerId: scope.owner, mediaId: item.mediaId || "",
       file, fileName: item.name || "Generated artwork",
       url: item.dataUrl || item.url || "",
       description: descriptionForTurnIntoVideo(item, imagePrompt, lastGeneratedRef.current?.id),
@@ -740,6 +766,7 @@ export default function MediaStudio() {
   }
 
   function handleArtworkSaved(savedUrl) {
+    if(ownerRef.current!==libraryOwnerId||projectEpoch.current!==renderedEpoch)return;
     if (!savedUrl) return;
     const targetId = lastGeneratedRef.current?.id;
     setItems((current) => {
@@ -752,6 +779,8 @@ export default function MediaStudio() {
 
   async function saveItemToCoverStorage(item) {
     if (!item || item.kind !== "image" || busy) return;
+    const scope=captureProject();
+    if(!scope.owner)return;
     setBusy("save-cover"); setError(""); setNotice("");
     try {
       let file = item.file || null;
@@ -767,21 +796,37 @@ export default function MediaStudio() {
       if (!file) {
         throw new Error("This image lives only in this browser session. Download it first, then upload it from the Editor to save it.");
       }
-      const savedUrl = await uploadCampaignCover(authClient(), file);
+      if(!isCurrentProject(scope))return;
+      const savedUrl = await uploadCampaignCover(authClient(), file, {expectedOwnerId:scope.owner});
+      if(!isCurrentProject(scope))return;
       setItems((current) => current.map((entry) => (entry.id === item.id ? { ...entry, savedUrl, sessionOnly: false, persisted: true } : entry)));
       setNotice("Saved to IFund cover storage. The link is ready in the Publish tab.");
       hapticSuccess();
     } catch (cause) {
-      hapticWarn();
-      setError(cause?.message || "The image could not be saved.");
+      if(isCurrentProject(scope)){hapticWarn();setError(cause?.message || "The image could not be saved.");}
     } finally {
-      setBusy("");
+      if(isCurrentProject(scope))setBusy("");
     }
+  }
+
+  async function saveSelectedVideoForSoundtrack() {
+    if (!selected || selected.kind!=="video" || selected.mediaId || !selected.file || busy) return;
+    const scope=captureProject();
+    if(!scope.owner)return;
+    setBusy("save-video");setError("");
+    try {
+      const saved=await uploadMyMedia(authClient(), selected.file, {expectedOwnerId:scope.owner});
+      if(!isCurrentProject(scope))return;
+      setItems(current=>current.map(item=>item.id===selected.id?{...item,mediaId:saved.id,provenance:saved.provenance||"uploaded",provenanceVerified:true,sessionOnly:false}:item));
+      setNotice("Video saved. Choose a soundtrack for it below.");
+    }catch(cause){if(isCurrentProject(scope))setError(cause?.message||"The video could not be saved.");}
+    finally{if(isCurrentProject(scope))setBusy("");}
   }
 
   // --- Editor: frame still export (real render of the current preview). ---
   async function downloadFrameStill() {
     if (!selected || busy) return;
+    const scope=captureProject();
     setBusy("frame"); setError(""); setNotice("");
     try {
       const [widthRatio, heightRatio] = frame.aspect.split("/").map(Number);
@@ -813,14 +858,15 @@ export default function MediaStudio() {
       }
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
       if (!blob) throw new Error("The frame still could not be rendered.");
+      if(!isCurrentProject(scope))return;
       downloadBlob(blob, `ifund-frame-${frameId.replace(":", "x")}.jpg`);
       setNotice(`Frame still downloaded at ${frameId} with the current viewing settings applied. The original file is unchanged.`);
       hapticSuccess();
     } catch (cause) {
       hapticWarn();
-      setError(cause?.message || "The frame still could not be downloaded.");
+      if(isCurrentProject(scope))setError(cause?.message || "The frame still could not be downloaded.");
     } finally {
-      setBusy("");
+      if(isCurrentProject(scope))setBusy("");
     }
   }
 
@@ -834,6 +880,7 @@ export default function MediaStudio() {
   // silent ungraded file.
   async function downloadGradedVideo() {
     if (!selected || selected.kind !== "video" || selected.embed || busy) return;
+    const scope=captureProject();
     setBusy("graded-video"); setError(""); setNotice("");
     const video = videoRef.current;
     let raf = 0;
@@ -910,6 +957,7 @@ export default function MediaStudio() {
         video.volume = 1;
         video.currentTime = 0;
         await video.play();
+        if(!isCurrentProject(scope)){video.pause();return;}
         recorder.start(250);
         raf = requestAnimationFrame(drawFrame);
         const watchdog = window.setTimeout(stopRecording, Math.ceil(video.duration * 1000) + 15000);
@@ -919,17 +967,18 @@ export default function MediaStudio() {
         video.removeEventListener("ended", onEnded);
         video.removeEventListener("pause", onPaused);
       }
+      if(!isCurrentProject(scope))return;
       if (exportError) throw exportError;
       const blob = new Blob(chunks, { type: "video/webm" });
       if (!blob.size) throw new Error("The graded video came out empty. Download a frame still instead.");
       downloadBlob(blob, gradedExportFilename(frameId));
       setNotice(`Graded video downloaded at ${frameId} with the current viewing settings applied. The original file is unchanged.`);
     } catch (cause) {
-      setError(cause?.message || "The graded video could not be exported.");
+      if(isCurrentProject(scope))setError(cause?.message || "The graded video could not be exported.");
       try { video?.pause(); } catch { /* already paused */ }
     } finally {
       if (raf) cancelAnimationFrame(raf);
-      setBusy("");
+      if(isCurrentProject(scope))setBusy("");
     }
   }
 
@@ -1025,11 +1074,11 @@ export default function MediaStudio() {
 
   async function decodeTrack(file) {
     const engine = ensureAudioEngine();
-    const key = `${file.name}:${file.size}:${file.lastModified}`;
-    if (engine.buffers.has(key)) return engine.buffers.get(key);
+    const cache=engine.buffers;
+    if (cache.has(file)) return cache.get(file);
     const bytes = await file.arrayBuffer();
     const buffer = await engine.ctx.decodeAudioData(bytes);
-    engine.buffers.set(key, buffer);
+    cache.set(file, buffer);
     return buffer;
   }
 
@@ -1072,34 +1121,43 @@ export default function MediaStudio() {
   }
 
   async function playMix({ keepSnapshot = false, mutedOverride, soloedOverride } = {}) {
+    const scope=captureProject();
+    const playback=++playbackEpoch.current;
+    const active=()=>isCurrentProject(scope)&&playback===playbackEpoch.current;
+    stopSources();
     setError(""); setNotice("");
     try {
       // Overrides exist so "Listen alone" can start playback with the
       // solo it just set, before React has flushed the state update.
       const engine = ensureAudioEngine(mutedOverride ?? muted, soloedOverride ?? soloed);
       if (engine.ctx.state === "suspended") await engine.ctx.resume();
-      stopSources();
+      if(!active())return;
       engine.duckFactor = 1;
-      let loaded = 0;
+      const loaded = [];
       for (const layer of AUDIO_LAYERS) {
         const file = tracks[layer.id];
         if (!file) continue;
         const buffer = await decodeTrack(file);
+        if(!active())return;
+        loaded.push({layer,buffer});
+      }
+      if (!loaded.length) throw new Error("Add at least one audio file — voice, music, or effects — before playing the mix.");
+      const startAt=engine.ctx.currentTime+0.03;
+      for(const {layer,buffer} of loaded){
         const source = engine.ctx.createBufferSource();
         source.buffer = buffer;
         source.connect(engine.gainNodes[layer.id]);
-        source.start();
+        source.start(startAt);
         engine.sources.push(source);
-        loaded += 1;
       }
-      if (!loaded) throw new Error("Add at least one audio file — voice, music, or effects — before playing the mix.");
       engine.panner.pan.value = balance;
       applyGains(gains, engine, mutedOverride ?? muted, soloedOverride ?? soloed);
       setPlaying(true);
       if (!keepSnapshot) setActiveSnapshot("");
       drawSpectrum();
     } catch (cause) {
-      // A failed decode mid-mix must not leave earlier layers playing.
+      // A stale play request must not stop a newer mix.
+      if(!active())return;
       stopSources();
       setPlaying(false);
       setError(cause?.message || "The mix could not be played.");
@@ -1107,6 +1165,7 @@ export default function MediaStudio() {
   }
 
   function stopMix() {
+    playbackEpoch.current++;
     stopSources();
     setPlaying(false);
     setMeter({ peak: 0, rms: 0 });
@@ -1208,6 +1267,7 @@ export default function MediaStudio() {
   // playback setting and is not baked into the file. Nothing is uploaded.
   async function downloadMix() {
     if (busy) return;
+    const scope=captureProject();
     setBusy("export-mix"); setError(""); setNotice("");
     try {
       const loaded = AUDIO_LAYERS.filter((layer) => tracks[layer.id]);
@@ -1252,12 +1312,13 @@ export default function MediaStudio() {
         channels: [rendered.getChannelData(0), rendered.getChannelData(1)],
         sampleRate,
       });
+      if(!isCurrentProject(scope))return;
       downloadBlob(new Blob([bytes], { type: "audio/wav" }), "ifund-mix.wav");
       setNotice("Mix downloaded as a WAV file with the current levels, balance, and voice clarity applied. The live mix is unchanged.");
     } catch (cause) {
-      setError(cause?.message || "The mix could not be exported.");
+      if(isCurrentProject(scope))setError(cause?.message || "The mix could not be exported.");
     } finally {
-      setBusy("");
+      if(isCurrentProject(scope))setBusy("");
     }
   }
 
@@ -1367,6 +1428,8 @@ export default function MediaStudio() {
   // Items not yet in the private library are uploaded there first.
   async function postSelected() {
     if (!selected || busy) return;
+    const scope=captureProject();
+    if(!scope.owner)return;
     setBusy("post"); setError(""); setNotice("");
     try {
       let mediaId = selected.mediaId || "";
@@ -1378,17 +1441,20 @@ export default function MediaStudio() {
           file = new File([blob], selected.name || "ifund-media", { type: blob.type });
         }
         if (!file) throw new Error("This item has no file to attach. Download it, then upload it in the composer.");
-        const saved = await uploadMyMedia(authClient(), file);
+        if(!isCurrentProject(scope))return;
+        const saved = await uploadMyMedia(authClient(), file, {expectedOwnerId:scope.owner});
+        if(!isCurrentProject(scope))return;
         mediaId = saved.id;
         setItems((current) => current.map((entry) =>
           entry.id === selected.id ? { ...entry, mediaId, provenance: saved.provenance || "uploaded", provenanceVerified:true, sessionOnly: false } : entry));
       }
+      if(!isCurrentProject(scope))return;
       navigate("/social?attachMedia=" + encodeURIComponent(mediaId) +
         "&caption=" + encodeURIComponent(captionWithDonationLink(caption, donationUrl, donationCampaign?.title)));
     } catch (cause) {
-      setError(cause?.message || "That item could not be prepared for posting.");
+      if(isCurrentProject(scope))setError(cause?.message || "That item could not be prepared for posting.");
     } finally {
-      setBusy("");
+      if(isCurrentProject(scope))setBusy("");
     }
   }
 
@@ -1437,8 +1503,8 @@ export default function MediaStudio() {
                           className="h-full w-full border-0" allowFullScreen
                           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" />
                       ) : selected.kind === "video" ? (
-                        <video ref={videoRef} key={selected.id} src={selected.url} controls playsInline aria-label={`Preview of ${selected.name}`}
-                          className="h-full w-full object-cover" style={{ filter, objectPosition: anchorPosition }}
+                        <VideoWithSoundtrack externalVideoRef={videoRef} key={selected.id} videoSrc={selected.url} videoMediaId={selected.mediaId} compact label={`Preview of ${selected.name}`}
+                          videoClassName="h-full w-full object-cover" videoStyle={{ filter, objectPosition: anchorPosition }}
                           onLoadedMetadata={(e) => {
                             const video = e.currentTarget;
                             setVideoMeta({
@@ -1488,24 +1554,26 @@ export default function MediaStudio() {
           </>}
           <AIVideoStudio key={"video-"+libraryOwnerId+"-"+projectRevision}
             activeSection={mode==="library"?"image":mode} onSectionChange={goMode} generateRef={videoGenerateRef} initialDraft={restoreVideo} onDraftChange={setVideoDraft} projectCampaignId={campaignId} onCampaignChange={setCampaignId} promptValues={videoPrompt} onPromptChange={setVideoPrompt}
-            donationCampaignId={campaignId || explicitDonationCampaignId}
+            projectOwnerId={libraryOwnerId} donationCampaignId={campaignId || explicitDonationCampaignId}
             generatedImage={generatedImage}
             videoFocusNonce={videoFocusNonce}
             imageStudio={(
               <AIImageStudio
-                promptValue={imagePrompt} usePromptDock={true}
+                promptValue={imagePrompt} usePromptDock={true} projectOwnerId={libraryOwnerId}
                 onPromptChange={setImagePrompt}
                 onArtworkReady={handleArtworkReady}
                 onArtworkSaved={handleArtworkSaved}
                 onArtworkStored={handleArtworkStored}
                 onSendToEditor={({ file, url, kind }) => {
+                  if(ownerRef.current!==libraryOwnerId||projectEpoch.current!==renderedEpoch)return;
                   const item = items.find((entry) => entry.file === file || entry.url === url) || addItem({ file, url, name: file?.name || "Generated artwork", kind: "image", source: "generated" });
                   sendToEditor(item);
                 }}
               />
             )}
-            onVideoReady={({file,url,mediaId,provenance})=>{const item=addItem({file,url:URL.createObjectURL(file),name:file.name,kind:"video",source:"generated",mediaId,provenance:provenance||"uploaded",provenanceVerified:true,sessionOnly:false});setSelectedId(item.id);setTab("editor");setNotice("Video saved to your private library and opened in the Editor.");}}
+            onVideoReady={({file,url,mediaId,provenance})=>{if(ownerRef.current!==libraryOwnerId||projectEpoch.current!==renderedEpoch)return;const item=addItem({file,url:URL.createObjectURL(file),name:file.name,kind:"video",source:"generated",mediaId,provenance:provenance||"uploaded",provenanceVerified:true,sessionOnly:false});setSelectedId(item.id);setTab("editor");setNotice("Video saved to your private library and opened in the Editor.");}}
             onSendToEditor={({ file, url, kind, mediaId, provenance }) => {
+              if(ownerRef.current!==libraryOwnerId||projectEpoch.current!==renderedEpoch)return;
               const item = addItem({ file, url, mediaId,
                 name: file?.name || (kind === "image" ? "Extracted frame" : "Generated video"),
                 kind: kind === "image" ? "image" : "video", source: "generated",
@@ -1740,7 +1808,7 @@ export default function MediaStudio() {
                 </div>
                 {selected.kind === "video" && !selected.embed && (
                   <p className="text-xs text-slate-400">
-                    It records the clip in real time with its sound. Clips longer than 2 minutes cannot be exported here.
+                    It records the clip in real time with sound from the original file, not a separately attached soundtrack. Clips longer than 2 minutes cannot be exported here.
                   </p>
                 )}
               </>
@@ -1933,7 +2001,7 @@ export default function MediaStudio() {
               </div>
             </div>
           </CollapsibleSection>
-          <VideoSoundtrackSection />
+          <VideoSoundtrackSection projectItem={selected} onChooseLibrary={()=>goMode("library")} onSaveVideo={saveSelectedVideoForSoundtrack} saving={busy==="save-video"} />
         </div>
 
         <div hidden={tab !== "library"} role="region" id="studio-panel-library" aria-label="Media library" className="ifund-studio-panel space-y-5">

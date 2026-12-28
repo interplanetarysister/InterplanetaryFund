@@ -100,7 +100,7 @@ test("post carries media and caption into the social composer", () => {
   const social = read("../src/pages/SocialFeedPage.jsx");
   assert.match(video, /attachMedia=" \+ encodeURIComponent\(job\.media_id\)/);
   assert.match(studio, /navigate\("\/social\?attachMedia="/);
-  assert.match(studio, /uploadMyMedia\(authClient\(\), file\)/);
+  assert.match(studio, /uploadMyMedia\(authClient\(\), file, \{expectedOwnerId:scope.owner\}\)/);
   assert.match(social, /params\.get\("attachMedia"\)/);
   assert.match(social, /params\.get\("caption"\)/);
   assert.match(social, /\["video", "image", "audio"\]\.includes\(entry\.content_kind\)/);

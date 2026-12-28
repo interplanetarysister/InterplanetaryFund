@@ -25,7 +25,7 @@ test("CampaignDetail videos are labeled and loading/not-found announce", () => {
 });
 
 test("MediaStudio selected-video preview is labeled", () => {
-  assert.match(src("pages/MediaStudio.jsx"), /<video ref=\{videoRef\}[^>]*aria-label=\{`Preview of \$\{selected\.name\}`\}/);
+  assert.match(src("pages/MediaStudio.jsx"), /<VideoWithSoundtrack externalVideoRef=\{videoRef\}[^>]*label=\{`Preview of \$\{selected\.name\}`\}/);
 });
 
 test("plain links get the branded focus-visible ring", () => {

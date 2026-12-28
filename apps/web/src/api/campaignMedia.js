@@ -11,10 +11,11 @@ export function validateCoverFile(file){
   if(!file||!file.size||file.size>5*1024*1024)return "Select a cover image smaller than 5 MB.";
   return MIME.has(file.type)?"":"Choose a JPG, PNG, WebP, AVIF, or GIF image.";
 }
-export async function uploadCampaignCover(client,file,{fetcher=fetch,origin=globalThis.location?.origin}={}){
+export async function uploadCampaignCover(client,file,{fetcher=fetch,origin=globalThis.location?.origin,expectedOwnerId}={}){
   if(!file||!MIME.has(file.type)||!file.size||file.size>5*1024*1024)throw Error("Choose a PNG, JPG, WEBP, AVIF, or GIF image smaller than 5 MB.");
   const before=await client.auth.getUser(),user=before.data?.user;
   if(before.error||!isVerifiedEmailUser(user)||!UUID.test(user.id))throw Error("Sign in with a confirmed, active account before uploading.");
+  if(expectedOwnerId!==undefined&&user.id!==expectedOwnerId)throw Error("Your account changed before uploading.");
   const scope=createOwnerSessionGuard(client.auth,user.id);
   try {
   return await scope.run(async()=>{

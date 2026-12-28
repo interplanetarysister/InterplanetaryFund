@@ -29,7 +29,7 @@ const button = "ifund-interactive min-h-11 rounded-xl border-2 border-black bg-y
  * instead. No image is attached to a campaign merely because it was
  * generated or saved in either store.
  */
-export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendToEditor, onArtworkStored, promptValue, onPromptChange, usePromptDock=false } = {}) {
+export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendToEditor, onArtworkStored, promptValue, onPromptChange, usePromptDock=false, projectOwnerId } = {}) {
   // Controlled when embedded in Media Studio: the prompt survives tab
   // switches, editor round-trips, remounts and session restore.
   const [localPrompt, setLocalPrompt] = useState({ title: "", description: "", style: "interstellar", exactCaption: "" });
@@ -63,6 +63,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
   const [error, setError] = useState("");
   const objectUrl = useRef("");
   const mounted = useRef(true);
+  const artworkOwner=useRef(null);
   useEffect(() => {
     authClient().rpc("ifund_ai_image_access_status").then(({data,error})=>{if(mounted.current&&!error)setAccess(data);}).catch(()=>{});
   },[]);
@@ -129,8 +130,11 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
     setBusy(improve ? "improve" : "generate"); setError(""); setMessage("");
     clearArtwork();
     try {
-      const reference = improve ? await prepareReferenceJpeg(referenceFile) : null;
       const client = authClient();
+      const initial=await client.auth.getUser();
+      const initiatingOwner=initial.data?.user?.id;
+      if(initial.error||!initiatingOwner||(projectOwnerId!==undefined&&projectOwnerId!==initiatingOwner)||!mounted.current)throw Error("Your account changed before artwork generation.");
+      const reference = improve ? await prepareReferenceJpeg(referenceFile) : null;
       // Refresh a near-expiry session before the long generation, so
       // completion lands in the Editor instead of bouncing to login.
       try {
@@ -142,7 +146,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       const before = await client.auth.getUser();
       const { data: session, error: sessionError } = await client.auth.getSession();
       if (before.error || sessionError || !before.data?.user?.id ||
-          before.data.user.id !== session?.session?.user?.id ||
+          before.data.user.id !== initiatingOwner || before.data.user.id !== session?.session?.user?.id || !mounted.current ||
           !session.session.access_token)
         throw new Error("Sign in to a verified account before generating artwork.");
       const response = await fetch(improve ? "/api/ai/images/improve" : "/api/ai/images/generate", {
@@ -172,6 +176,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       if (!mounted.current) return;
       const url = URL.createObjectURL(jpeg);
       objectUrl.current = url;
+      artworkOwner.current=initiatingOwner;
       setFile(jpeg);
       setImageUrl(url);
       // Sprint 5: Media Studio listens for generated artwork so it can be
@@ -187,7 +192,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
       // cover-storage Save still works.
       try {
         const exactBytes = !improve && !exactCaption.trim() && result.mime_type === "image/jpeg";
-        const receipt = await autoSaveGeneratedImage(client, jpeg, autoSavedShaRef.current, { source: exactBytes ? "ifund-image" : "uploaded", provenanceReceipt: exactBytes ? result.provenance_receipt : null, prompt: { title: title.trim(), description: description.trim(), style } });
+        const receipt = await autoSaveGeneratedImage(client, jpeg, autoSavedShaRef.current, { source: exactBytes ? "ifund-image" : "uploaded", provenanceReceipt: exactBytes ? result.provenance_receipt : null, expectedOwnerId: initiatingOwner, prompt: { title: title.trim(), description: description.trim(), style } });
         // The private-library row id lets the unified project use this
         // exact still as a video start frame without a second upload.
         if (!mounted.current) return;
@@ -224,7 +229,7 @@ export default function AIImageStudio({ onArtworkReady, onArtworkSaved, onSendTo
     operationLock.current = true;
     setBusy("upload"); setError(""); setMessage("");
     try {
-      const url = await uploadCampaignCover(authClient(), file);
+      const url = await uploadCampaignCover(authClient(), file, {expectedOwnerId:artworkOwner.current});
       if (!mounted.current) return;
       setSavedUrl(url);
       onArtworkSaved?.(url);

@@ -76,7 +76,7 @@ test("viewing controls build the exact live filter string for the preview", () =
   assert.deepEqual(FRAME_OPTIONS.map((option) => option.id), ["1:1", "4:5", "9:16", "16:9"]);
   assert.deepEqual(VIEW_GRADES.map((grade) => grade.id), ["none", "warm", "cool", "bold", "soft"]);
   const page = read("src/pages/MediaStudio.jsx");
-  assert.match(page, /<video[^>]*style=\{\{ filter, objectPosition: anchorPosition \}\}/);
+  assert.match(page, /<VideoWithSoundtrack[^>]*videoStyle=\{\{ filter, objectPosition: anchorPosition \}\}/);
   assert.match(page, /<img[^>]*style=\{\{ filter, objectPosition: anchorPosition \}\}/);
   assert.match(page, /buildVideoFilter\(viewing\)/);
   assert.match(page, /VIEWING CONTROLS — UNDER THE VIDEO, LIVE AS CHANGED/);
@@ -112,7 +112,7 @@ test("Generator reuses the existing image studio and states video generation hon
   assert.doesNotMatch(page, /\/api\/ai\/images\/generate/);
   assert.doesNotMatch(page, /flux-1-schnell/);
   const studio = read("src/pages/AIImageStudio.jsx");
-  assert.match(studio, /AIImageStudio\(\{ onArtworkReady, onArtworkSaved, onSendToEditor, onArtworkStored, promptValue, onPromptChange, usePromptDock=false \}/);
+  assert.match(studio, /AIImageStudio\(\{ onArtworkReady, onArtworkSaved, onSendToEditor, onArtworkStored, promptValue, onPromptChange, usePromptDock=false, projectOwnerId \}/);
   assert.match(studio, /onArtworkReady\?\.\(\{ file: jpeg, url, kind:/);
   assert.match(studio, /onArtworkSaved\?\.\(url\)/);
   // Owner decision 2026-11-30: the review button is labelled "Edit" (it
@@ -174,7 +174,8 @@ test("Audio tab mixes real uploaded layers with the Web Audio API", () => {
   // Manual-trace repairs: a failed decode must stop already-started layers;
   // A/B listen must keep its indicator while playback starts; unmount must
   // stop the tone's source, not call .stop() on the { source, gain } holder.
-  assert.match(page, /A failed decode mid-mix must not leave earlier layers playing/);
+  assert.match(page, /if\(!active\(\)\)return;\s*stopSources\(\);/);
+  assert.match(page, /const startAt=engine.ctx.currentTime\+0.03/);
   assert.match(page, /stopSources\(\);\r?\n\s*setPlaying\(false\);/);
   assert.match(page, /playMix\(\{ keepSnapshot = false, mutedOverride, soloedOverride \} = \{\}\)/);
   assert.match(page, /void playMix\(\{ keepSnapshot: true \}\)/);
@@ -203,7 +204,7 @@ test("Library shows real Studio items with an honest empty state; Publish links 
   assert.match(page, /Copy post text with link/);
   assert.match(page, /carry into the composer, attached/);
   assert.match(page, /Save to IFund cover storage/);
-  assert.match(page, /uploadCampaignCover\(authClient\(\), file\)/);
+  assert.match(page, /uploadCampaignCover\(authClient\(\), file, \{expectedOwnerId:scope.owner\}\)/);
   assert.match(page, /Load into Audio mix/);
   assert.match(page, /function loadAudioItem\(item\)/);
   assert.match(page, /loaded as the .* track/);
@@ -227,8 +228,8 @@ test("Media Studio contains no test content, fabricated results, or Stitch jargo
     assert.doesNotMatch(source, /audience stress telemetry/i);
     assert.doesNotMatch(source, /lorem/i);
   }
-  assert.match(page, /no audience scores/);
-  assert.match(page, /no invented reach/);
+  assert.match(page, /No tracking and no score/);
+  assert.match(page, /measured live from your mix/);
 });
 
 test("routes, titles, navigation and acceptance entries wire the Studio in", () => {
@@ -257,6 +258,6 @@ test("routes, titles, navigation and acceptance entries wire the Studio in", () 
   // The third-party Stitch tour inventory must list the new route exactly,
   // with /ai-images marked as the redirect it now is.
   const tour = read("public/stitch-review/index.html");
-  assert.match(tour, /"path":"\/media-studio","label":"Media Studio","access":"Member"/);
-  assert.match(tour, /"path":"\/ai-images","label":"AI Image Studio","access":"Member","group":"Discover & Tools","dynamic":false,"redirected":true/);
+  assert.match(tour, /"path":\s*"\/media-studio",\s*"label":\s*"Media Studio",\s*"access":\s*"Member"/);
+  assert.match(tour, /"path":\s*"\/ai-images",\s*"label":\s*"AI Image Studio",\s*"access":\s*"Member",\s*"group":\s*"Discover & Tools",\s*"dynamic":\s*false,\s*"redirected":\s*true/);
 });

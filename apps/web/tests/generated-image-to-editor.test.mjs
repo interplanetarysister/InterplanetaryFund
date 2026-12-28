@@ -27,7 +27,7 @@ test("auto-save receipt hands the private-library row to the unified project", (
   assert.match(imageStudio, /const receipt = await autoSaveGeneratedImage/);
   assert.match(imageStudio, /onArtworkStored\?\.\(\{ mediaId: receipt\.id/);
   assert.match(page, /onArtworkStored=\{handleArtworkStored\}/);
-  assert.match(page, /setGeneratedImage\(\{ nonce: Date\.now\(\), mediaId/);
+  assert.match(page, /setGeneratedImage\(\{ nonce: Date\.now\(\), ownerId: ownerRef.current, mediaId/);
 });
 
 test("generated image becomes the video start frame; Turn into a video opens Video tab", () => {
