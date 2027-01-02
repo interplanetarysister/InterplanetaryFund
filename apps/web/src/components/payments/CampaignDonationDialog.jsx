@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { CreditCard, Loader2, ShieldCheck, LockKeyhole, CircleCheck, HandHeart } from "lucide-react";
 import { paymentQuoteCents, parseProcessingFeeSchedule, processingFeeCents, sliderCoverCents } from "@/lib/paymentQuote";
@@ -12,6 +12,7 @@ import { FUELING_AMOUNT_CHIPS, feeScheduleLabel } from "@/lib/fuelingBay.mjs";
 import { natureImageForCategory } from "@/lib/sectorThemes.mjs";
 import { campaignCoverSource, isCampaignVideo } from "@/lib/campaignTheme.mjs";
 import { useNatureImage } from "@/lib/useNatureImage";
+import { allRequiredFieldsRendered, providerFormValid, withCheckoutTimeout } from "@/lib/hostedCheckout.mjs";
 
 // PayPal-hosted card fields; no cardholder PAN/CVV touches IFund.
 let sdkPromise, sdkClient;
@@ -19,8 +20,8 @@ function loadPayPal(clientId, sandbox=false) {
   const sdkKey=(sandbox?"sandbox:":"live:")+clientId;
   if (sdkPromise) return sdkClient === sdkKey ? sdkPromise : Promise.reject(new Error("Reload checkout: account changed"));
   sdkClient = sdkKey;
-  sdkPromise = new Promise((resolve, reject) => {
-    const script = document.createElement("script");
+  const script = document.createElement("script");
+  sdkPromise = withCheckoutTimeout(() => new Promise((resolve, reject) => {
     script.src = "https://www.paypal.com/sdk/js?client-id=" + encodeURIComponent(clientId)
       + (sandbox?"&components=buttons,card-fields":"&components=buttons,card-fields,googlepay")
       + "&currency=USD&intent=capture";
@@ -28,7 +29,7 @@ function loadPayPal(clientId, sandbox=false) {
     script.onload = () => window.paypal?.Buttons ? resolve(window.paypal) : reject(new Error("Secure checkout is unavailable."));
     script.onerror = () => reject(new Error("Secure checkout is unavailable."));
     document.head.appendChild(script);
-  }).catch(e => { sdkPromise = null; sdkClient = null; throw e; });
+  })).catch(e => { script.remove(); sdkPromise = null; sdkClient = null; throw e; });
   return sdkPromise;
 }
 async function api(path, options={}) {
@@ -48,6 +49,7 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
   const [status,setStatus]=useState("idle");
   const [error,setError]=useState("");
   const [eligible,setEligible]=useState(null);
+  const [cardValid,setCardValid]=useState(false);
   const [complete,setComplete]=useState(false);
   const [fieldErrors,setFieldErrors]=useState({number:false,expiry:false,cvv:false});
   const [walletNotice,setWalletNotice]=useState("");
@@ -62,6 +64,7 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
   const [coverOn,setCoverOn]=useState(true);
   const [coverChoice,setCoverChoice]=useState(null);
   const paypalHost=useRef(null), numberHost=useRef(null),expiryHost=useRef(null),cvvHost=useRef(null);
+  const latestCheckout=useRef(null), submitting=useRef(false), orderStarted=useRef(false);
   const cardSession=useRef(null), tokens=useRef(new Map()), keys=useRef(new Map()), checkoutTokens=useRef(new Map()), latestPaid=useRef(onPaid);
   useEffect(()=>{latestPaid.current=onPaid;});
   const nativeCheckoutUnavailable = isNativeBundle();
@@ -73,10 +76,11 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
   const sandboxMode = typeof window !== "undefined" &&
     /^(?:[a-z0-9-]+\.)?interplanetaryfund-migration\.pages\.dev$/.test(window.location.hostname);
   const mode = sandboxMode ? "sandbox" : "live";
-  const checkoutLocked=status==="capturing"||complete;
+  const checkoutLocked=status==="capturing"||status==="submitting"||status==="authorizing"||complete;
   const parsedGift=parseDonationCents(amount);
   const gift=parsedGift ?? 0;
   const valid=parsedGift !== null;
+  const checkoutAllowed=valid&&(!sandboxMode||gift<=10000);
   const tip=valid&&support&&!sandboxMode?Math.round(gift*.10):0;
   const suggestedFee=valid?processingFeeCents(gift+tip,feeSchedule):null;
   // The cover is the donor-chosen part of the computed fee. An invalid
@@ -94,14 +98,17 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
     return keys.current.get(key);
   };
   const begin=async channel=>{
+    if(status==="capturing"||status==="authorizing"||(orderStarted.current&&status==="error")||(submitting.current&&channel!=="card"))throw new Error("Check your payment status before starting another checkout.");
     if(!valid||!campaign?.id)throw new Error("Enter a donation of at least $1");
     if(campaign.status!=="active"||campaign.preview_only)throw new Error("This campaign is not accepting donations.");
+    if(channel==="paypal")setStatus("authorizing");
     if(sandboxMode){
       // Sandbox test payments carry no processing fee: the fee is a live
       // PayPal charge and the sandbox credits nothing.
       if(tip!==0)throw new Error("Sandbox checkout cannot include platform support.");
       if(coverCents!==0)throw new Error("Sandbox checkout cannot include a processing-fee cover.");
       if(gift>10000)throw new Error("Sandbox test amount must be between $1 and $100.");
+      orderStarted.current=true;
       const result=await api("/api/paypal/sandbox/orders",{method:"POST",
         body:JSON.stringify({campaign_id:campaign.id,amount_cents:gift})});
       if(result.mode!=="sandbox"||!result.order_id)
@@ -123,6 +130,7 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
     if(sessionError) throw new Error("Account session could not be checked. Sign in again before donating.");
     const session=sessionData?.session;
     const accessToken=session && !session.user?.is_anonymous ? session.access_token : null;
+    orderStarted.current=true;
     const data=await api("/api/payments/create-order",{method:"POST",
       headers:accessToken?{"authorization":"Bearer "+accessToken}:{},
       body:JSON.stringify({
@@ -167,18 +175,56 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
     if(result.ok!==true||result.status!=="captured"||!result.donation_id)throw new Error("This payment needs review. No payment was confirmed.");
     tokens.current.delete(id);setComplete(true);setStatus("complete");latestPaid.current?.(result);
   };
+  // Keep the mounted PayPal fields across valid quote edits; order creation
+  // still uses the latest committed quote, not the mount-time amount.
+  useLayoutEffect(()=>{latestCheckout.current={begin,capture};});
+  useEffect(()=>{
+    setServerFee(null);setServerTotal(null);
+  },[campaign?.id,gift,tip,coverCents]);
+  const retryCheckout=()=>{
+    if(orderStarted.current||submitting.current||checkoutLocked)return;
+    setSdkFailed(false);setLoadAttempt(n=>n+1);
+  };
+  const submitCard=async()=>{
+    if(submitting.current||!cardSession.current||!cardValid||status!=="ready")return;
+    submitting.current=true;setStatus("submitting");setError("");
+    try{
+      const card=cardSession.current;
+      const state=await withCheckoutTimeout(()=>card.getState());
+      if(cardSession.current!==card)throw new Error("Checkout changed");
+      if(!providerFormValid(state)){
+        setCardValid(false);setStatus("ready");
+        setError("Check all three card fields before confirming.");
+        return;
+      }
+      await cardSession.current.submit();
+    }catch(_){
+      setCardValid(false);
+      if(orderStarted.current){
+        setStatus("error");
+        setError("Card checkout could not be confirmed. If you approved a payment, check your receipt or donation history before retrying.");
+      }else{
+        setStatus("ready");
+        setError("Secure card fields stopped responding. Reload the secure checkout before trying again.");
+      }
+    }finally{
+      submitting.current=false;
+      setStatus(previous=>previous==="submitting"?"ready":previous);
+    }
+  };
   useEffect(()=>{
     // Do not load PayPal buttons or hosted card fields inside an unapproved
     // native store build. The website checkout remains unchanged.
     if(nativeCheckoutUnavailable)return;
-    if(!open||!valid||!campaign?.id||campaign.status!=="active"||campaign.preview_only)return;
+    if(!open||!checkoutAllowed||!campaign?.id||campaign.status!=="active"||campaign.preview_only)return;
     let cancelled=false,buttons=null,sdkLoaded=false;
-    setError("");setStatus("loading");setEligible(null);
+    const fields=[];
+    setError("");setStatus("loading");setEligible(null);setCardValid(false);
     setFieldErrors({number:false,expiry:false,cvv:false});
     setWalletNotice("");setSdkFailed(false);
     (async()=>{
       try{
-        const config=await api(sandboxMode?"/api/paypal/sandbox/config":"/api/payments/config");
+        const config=await withCheckoutTimeout(()=>api(sandboxMode?"/api/paypal/sandbox/config":"/api/payments/config"));
         if(cancelled)return;
         if(config.environment!==mode||!config.client_id)
           throw new Error((sandboxMode?"Sandbox test":"Live")+" checkout is unavailable. No payment was started.");
@@ -189,36 +235,38 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
         sdkLoaded=true;
         if(cancelled)return;
         const onApprove=async data=>{
-          try{await capture(data);}catch(e){if(!cancelled){setError(e.message);setStatus("error");}}
+          try{await latestCheckout.current.capture(data);}catch(e){if(!cancelled){setError(e.message);setStatus("error");}}
         };
         buttons=paypal.Buttons({
-          createOrder:()=>begin("paypal"),onApprove,
-          onError:()=>{if(!cancelled){setStatus("error");setError("PayPal reported an error. If you approved a payment, check your receipt or donation history before retrying.");}},
-          onCancel:()=>{if(!cancelled)setStatus("ready");},
+          createOrder:()=>{if(cancelled||submitting.current)throw new Error("Checkout is busy");return latestCheckout.current.begin("paypal");},onApprove,
+          onError:()=>{if(!cancelled){setStatus(orderStarted.current?"error":"ready");setError(orderStarted.current?"PayPal reported an error. If you approved a payment, check your receipt or donation history before retrying.":"PayPal checkout could not load. Reload secure checkout or use an available payment option.");}},
+          onCancel:()=>{if(!cancelled){orderStarted.current=false;setStatus("ready");}},
           style:{layout:"vertical",shape:"rect",label:"paypal"},
         });
         // Wallet rendering is decoupled from card checkout: a wallet failure
         // is a non-fatal notice, never an error that hides the card form.
         // Guard the deferred render so a dialog closed first never renders
         // PayPal buttons into a detached node.
-        if(paypalHost.current)void Promise.resolve().then(()=>{
+        if(paypalHost.current)void withCheckoutTimeout(()=>{
           if(cancelled||!paypalHost.current?.isConnected)return;
           return buttons.render(paypalHost.current);
         }).catch(()=>{if(!cancelled)setWalletNotice("PayPal wallet checkout is unavailable. Direct card checkout may still be available.");});
         if(typeof paypal.CardFields==="function"){
           const card=paypal.CardFields({
-            createOrder:()=>begin("card"),onApprove,
-            onError:()=>{if(!cancelled){setStatus("error");setError("Card checkout reported an error. If you approved a payment, check your receipt or donation history before retrying.");}},
-            onCancel:()=>{if(!cancelled)setStatus("ready");},
+            createOrder:()=>{if(cancelled)throw new Error("Checkout closed");return latestCheckout.current.begin("card");},onApprove,
+            inputEvents:{onChange:state=>{if(!cancelled)setCardValid(providerFormValid(state));}},
+            onError:()=>{if(!cancelled){setCardValid(false);setStatus(orderStarted.current?"error":"ready");setError(orderStarted.current?"Card checkout reported an error. If you approved a payment, check your receipt or donation history before retrying.":"Secure card fields could not respond. Reload the secure checkout before trying again.");}},
+            onCancel:()=>{if(!cancelled){orderStarted.current=false;setStatus("ready");}},
           });
           if(card.isEligible()){
-            cardSession.current=card;
-            // Render the three hosted fields independently: one field
-            // failure must not kill the form. Each failed field names its
-            // own fallback below; the form stays usable when any field loads.
+            // All three fields are mandatory. Close stale provider instances
+            // instead of only detaching their iframes on a mobile browser.
             const renderField=(field,host)=>{
-              try{return field.render(host);}
-              catch(e){return Promise.reject(e);}
+              fields.push(field);
+              return withCheckoutTimeout(()=>{
+                if(cancelled||!host?.isConnected)throw new Error("Checkout closed");
+                return field.render(host);
+              });
             };
             const results=await Promise.allSettled([
               renderField(card.NumberField(),numberHost.current),
@@ -229,7 +277,9 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
             const failed={number:results[0].status==="rejected",
               expiry:results[1].status==="rejected",cvv:results[2].status==="rejected"};
             setFieldErrors(failed);
-            setEligible(!results.every(result=>result.status==="rejected"));
+            const ready=allRequiredFieldsRendered(results);
+            cardSession.current=ready?card:null;
+            setEligible(ready);
           }else if(!cancelled)setEligible(false);
         }else if(!cancelled)setEligible(false);
         if(!cancelled)setStatus("ready");
@@ -237,13 +287,16 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
     })();
     return ()=>{
       cancelled=true;
-      try{buttons?.close?.();}catch(_){}
+      try{Promise.resolve(buttons?.close?.()).catch(()=>{});}catch(_){}
+      for(const field of fields){
+        try{Promise.resolve(field.close?.()).catch(()=>{});}catch(_){}
+      }
       cardSession.current=null;
       for(const node of [paypalHost.current,numberHost.current,expiryHost.current,cvvHost.current]) {
         try{node?.replaceChildren();}catch(_){}
       }
     };
-  },[nativeCheckoutUnavailable,open,campaign?.id,campaign?.status,campaign?.preview_only,gift,tip,coverCents,valid,sandboxMode,mode,loadAttempt]);
+  },[nativeCheckoutUnavailable,open,campaign?.id,campaign?.status,campaign?.preview_only,checkoutAllowed,sandboxMode,mode,loadAttempt]);
   // Native payment eligibility remains provider- and store-policy gated.
   // Preserve access to financial history while preventing an unusable PayPal
   // iframe or a misleading payment success state inside the native shell.
@@ -269,8 +322,8 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
   );
   const field="min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 py-2";
   return <Dialog open={open} onOpenChange={value=>{
-    if(!value&&status==="capturing")return;
-    if(!value){tokens.current.clear();keys.current.clear();checkoutTokens.current.clear();setComplete(false);setError("");}
+    if(!value&&(status==="capturing"||status==="authorizing"||submitting.current))return;
+    if(!value){orderStarted.current=false;setServerFee(null);setServerTotal(null);setCardValid(false);tokens.current.clear();keys.current.clear();checkoutTokens.current.clear();setComplete(false);setError("");}
     onOpenChange?.(value);
   }}>
     <DialogContent className="ifund-donate-sheet flex max-h-[calc(100dvh-1rem)] flex-col gap-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-3xl border border-[#dce4f2] bg-white p-0 shadow-[0_24px_80px_rgba(0,48,135,.2)] sm:max-h-[min(90dvh,52rem)] sm:max-w-xl">
@@ -345,28 +398,31 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
             {status==="loading"&&<p role="status" className="flex items-center gap-2 text-xs"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true"/> Loading secure checkout…</p>}
             {sdkFailed?<div role="alert" className="space-y-3 rounded-2xl border border-red-200 bg-red-50 p-4">
               <p className="text-sm font-bold text-red-800">Secure checkout could not load.</p>
-              <p className="text-xs leading-relaxed text-red-700">{error||"Secure checkout is unavailable."} No payment was started. The card form is hidden until checkout loads — check your connection and retry.</p>
-              <button type="button" onClick={()=>{setSdkFailed(false);setLoadAttempt(n=>n+1);}} className="min-h-11 rounded-xl bg-[#003087] px-4 py-2 text-sm font-semibold text-white">Retry secure checkout</button>
+              <p className="text-xs leading-relaxed text-red-700">{error||"Secure checkout is unavailable."} {orderStarted.current?"Check your receipt before retrying.":"No payment was started. The card form is hidden until checkout loads — check your connection and retry."}</p>
+              <button type="button" onClick={retryCheckout} disabled={orderStarted.current} className="min-h-11 rounded-xl bg-[#003087] px-4 py-2 text-sm font-semibold text-white">Retry secure checkout</button>
             </div>:<>
             <section aria-busy={status==="capturing"} className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3" aria-label="Credit or debit card checkout" style={{display:eligible===false?"none":"block"}}>
               <h3 className="flex gap-2 items-center text-sm font-semibold text-slate-900"><CreditCard className="h-4 w-4" aria-hidden="true"/> Credit or debit card</h3>
               <p className="text-xs text-slate-500">Secure card checkout supports eligible Visa, Mastercard, Discover, and American Express cards when enabled by PayPal for this merchant. American Express uses a four-digit security code. No PayPal account is required for eligible direct card payments.</p>
               <label className="block text-xs">Card number<div ref={numberHost} className={field}/></label>
-              {fieldErrors.number&&<p role="alert" className="text-xs text-red-700">Card number field could not load. PayPal checkout below remains available.</p>}
+
               <div className="grid grid-cols-2 gap-2">
                 <label className="block text-xs">Expiration<div ref={expiryHost} className={field}/></label>
                 <label className="block text-xs">Security code<div ref={cvvHost} className={field}/></label>
               </div>
-              {fieldErrors.expiry&&<p role="alert" className="text-xs text-red-700">Expiration field could not load. PayPal checkout below remains available.</p>}
-              {fieldErrors.cvv&&<p role="alert" className="text-xs text-red-700">Security code field could not load. PayPal checkout below remains available.</p>}
             </section>
-            {eligible===false&&<p className="text-xs text-slate-500">Direct card fields are unavailable for this account or device. Choose PayPal wallet checkout only if you prefer that separate payment method.</p>}
+            {eligible===false&&<div role="status" className="space-y-1 text-xs text-slate-500">
+              <p>Direct card checkout could not load all required fields or is unavailable on this device. Use an available wallet option or reload secure checkout.</p>
+              {fieldErrors.number&&<p>Card number field could not load.</p>}
+              {fieldErrors.expiry&&<p>Expiration field could not load.</p>}
+              {fieldErrors.cvv&&<p>Security code field could not load.</p>}
+            </div>}
             <section aria-label="Confirm card payment" className="space-y-3 border-t border-slate-200 bg-white pt-4">
               <div className="space-y-1 text-center"><h3 className="text-sm font-bold text-[#003087]">Confirm Fueling<span className="block text-xs font-semibold text-slate-600">Confirm your payment securely</span></h3><p className="text-xs text-slate-600">You will approve {"$"+(displayedTotal/100).toFixed(2)} USD before any capture.</p></div>
               {eligible===true&&<button type="button" className="min-h-12 w-full rounded-xl bg-[#003087] px-4 font-semibold text-white shadow-sm hover:bg-[#002466] disabled:opacity-50"
-                disabled={status!=="ready"||!eligible}
-                onClick={async()=>{setError("");try{await cardSession.current.submit();}catch(_){setError("Card checkout could not be confirmed. If you approved a payment, check your receipt or donation history before retrying.");}}}>
-                {status==="capturing"?"Verifying donation…":<>Confirm Fueling<span className="block text-xs font-semibold opacity-85">Confirm card payment</span></>}
+                disabled={status!=="ready"||!eligible||!cardValid}
+                onClick={submitCard}>
+                {status==="capturing"||status==="submitting"?"Verifying donation…":<>Confirm Fueling<span className="block text-xs font-semibold opacity-85">Confirm card payment</span></>}
               </button>}
             </section>
             {!sandboxMode&&<section aria-label="Google Pay checkout" className="space-y-2 border-t border-slate-200 bg-white pt-4">
@@ -380,6 +436,10 @@ export default function CampaignDonationDialog({ campaign, open, onOpenChange, o
               {walletNotice&&<p role="status" className="text-xs text-slate-500">{walletNotice}</p>}
               <p className="flex items-center justify-center gap-2 text-center text-xs text-slate-500"><ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#003087]" aria-hidden="true"/> Checkout and card fields securely provided by PayPal. Your payment details are never stored by IFund.</p>
             </section>
+            {!orderStarted.current&&!checkoutLocked&&status!=="loading"&&<div className="space-y-2 rounded-xl border border-slate-200 px-3 py-3 text-xs text-slate-600">
+              <p>Payment fields blank or not responding? Reload the secure checkout. Any card details entered in PayPal will be cleared.</p>
+              <button type="button" onClick={retryCheckout} className="min-h-11 rounded-xl border border-current px-4 py-2 font-semibold">Reload secure checkout</button>
+            </div>}
             </>}
           </>}
         {status==="capturing"&&<p role="status">Verifying PayPal capture and saving your donation… Please keep checkout open.</p>}
