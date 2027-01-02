@@ -24,7 +24,8 @@ test("payment buttons remain provider controlled with verified capture",()=>{
   assert.match(dialog,/window\.paypal\?\.Buttons/);
   assert.match(dialog,/paypal\.Buttons\(/);
   assert.match(dialog,/card\.isEligible\(\)/);
-  assert.match(dialog,/cardSession\.current\.submit\(\)/);
+  assert.match(dialog,/withCheckoutTimeout\(\(\)=>card\.submit\(\),180000\)/);
+  assert.match(dialog,/cardSession\.current!==card/);
   assert.match(dialog,/data\.checkout_token!==checkoutToken/);
   assert.match(dialog,/result\.status!=="captured"/);
   assert.match(dialog,/!result\.donation_id/);

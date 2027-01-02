@@ -25,10 +25,10 @@ test("pending or rejected provider frames fail with a bounded deadline",async()=
   await assert.rejects(withCheckoutTimeout(()=>{throw Error("provider rejected")},100), /provider rejected/);
 });
 test("quote edits preserve card iframe instances but create orders with current quote",()=>{
-  assert.match(src,/useLayoutEffect\(\(\)=>\{latestCheckout\.current=\{begin,capture\};\}\)/);
+  assert.match(src,/useLayoutEffect\(\(\)=>\{latestCheckout\.current=\{begin,capture,providerError,providerCancel\};\}\)/);
   assert.match(src,/latestCheckout\.current\.begin\("card"\)/);
   assert.match(src,/latestCheckout\.current\.begin\("paypal"\)/);
-  assert.match(src,/\},\[nativeCheckoutUnavailable,open,campaign\?\.id,campaign\?\.status,campaign\?\.preview_only,checkoutAllowed,sandboxMode,mode,loadAttempt\]\)/);
+  assert.match(src,/\},\[nativeCheckoutUnavailable,open,campaign\?\.id,campaign\?\.status,campaign\?\.preview_only,checkoutAllowed,sandboxMode,mode,loadAttempt,checkRequired\]\)/);
   assert.match(src,/setServerFee\(null\);setServerTotal\(null\)/);
 });
 test("failed hosted frames cannot be submitted and are disposed on explicit retry",()=>{
@@ -38,5 +38,5 @@ test("failed hosted frames cannot be submitted and are disposed on explicit retr
   assert.match(src,/if\(orderStarted\.current\|\|submitting\.current\|\|checkoutLocked\)return/);
   assert.match(src,/Reload secure checkout/);
   assert.match(src,/if\(submitting\.current\|\|!cardSession\.current\|\|!cardValid/);
-  assert.match(src,/check your receipt or donation history before retrying/i);
+  assert.match(src,/check your PayPal receipt or My Giving before attempting another payment/i);
 });
