@@ -28,7 +28,10 @@ test("both embedded checkouts require only three hosted card fields",()=>{
    assert.match(source,/card\.ExpiryField\(\)/);
    assert.match(source,/card\.CVVField\(\)/);
    assert.doesNotMatch(source,/NameField\(|nameHost/);
-   assert.match(source,/cardSession\.current\.submit\(\)/);
+   if(source===donation){
+     assert.match(source,/cardSession\.current!==card/);
+     assert.match(source,/withCheckoutTimeout\(\(\)=>card\.submit\(\),180000\)/);
+   }else assert.match(source,/cardSession\.current\.submit\(\)/);
  }
 });
 test("subscription card availability has an explicit retry and charge remains verified",()=>{

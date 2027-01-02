@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { withCheckoutTimeout } from "@/lib/hostedCheckout.mjs";
 
 // The production checkout uses PayPal JavaScript SDK v5 for hosted CardFields
 // and Buttons. Google Pay must use the *same* SDK instance, not v6.
@@ -20,13 +21,13 @@ function loadGooglePay() {
 }
 
 export default function GooglePayDonationButton({
-  campaignId, platformSupport = false, amountCents, enabled, begin, capture,
+  campaignId, platformSupport = false, amountCents, enabled, begin, capture, onInterrupted,
 }) {
   const host = useRef(null);
-  const current = useRef({ begin, capture });
+  const current = useRef({ begin, capture, onInterrupted });
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => { current.current = { begin, capture }; });
+  useEffect(() => { current.current = { begin, capture, onInterrupted }; });
 
   useEffect(() => {
     let cancelled = false;
@@ -53,25 +54,28 @@ export default function GooglePayDonationButton({
                 transactionState: "ERROR",
                 error: { intent: "PAYMENT_AUTHORIZATION", message },
               });
+              let orderId;
+              const interrupted = () => { if(orderId) current.current.onInterrupted?.(orderId); };
               try {
                 if (cancelled) return failure("Checkout was closed");
-                const orderId = await current.current.begin("googlepay");
-                const confirmation = await paypalGooglePay.confirmOrder({
-                  orderId,
-                  paymentMethodData: paymentData.paymentMethodData,
-                });
+                orderId = await current.current.begin("googlepay");
+                const confirm=()=>paypalGooglePay.confirmOrder({orderId,paymentMethodData:paymentData.paymentMethodData});
+                const confirmation = await (onInterrupted?withCheckoutTimeout(confirm,180000):confirm());
                 if (confirmation?.status === "PAYER_ACTION_REQUIRED") {
-                  const action = await paypalGooglePay.initiatePayerAction({ orderId });
-                  if (!action || action.liabilityShift === "NO")
-                    return failure("Additional bank verification was not completed");
+                  const initiate=()=>paypalGooglePay.initiatePayerAction({orderId});
+                  const action = await (onInterrupted?withCheckoutTimeout(initiate,180000):initiate());
+                  if (!action || action.liabilityShift === "NO"){
+                    interrupted();return failure("Additional bank verification was not completed");
+                  }
                 } else if (confirmation?.status !== "APPROVED") {
-                  return failure("The payment was not authorized");
+                  interrupted();return failure("The payment was not authorized");
                 }
                 // This endpoint verifies PayPal's captured transaction, signed
                 // ledger intent and exact cents, then persists the donation once.
                 await current.current.capture({ orderID: orderId });
                 return { transactionState: "SUCCESS" };
               } catch (_) {
+                interrupted();
                 if (!cancelled) setError("Google Pay could not confirm your donation. If you approved a payment, check your receipt or My Giving before retrying.");
                 return failure("Payment could not be confirmed. Check your receipt before retrying.");
               }
